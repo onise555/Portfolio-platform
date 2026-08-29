@@ -102,7 +102,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <span><b>44</b> enum</span>
     <span><b>200</b> enum-მნიშვნელობა</span>
     <span><b>13</b> ცხრილი დღეს</span>
-    <span><b>+11</b> ახალი</span>
+    <span><b>31</b> სამიზნეში</span>
+    <span><b>14</b> ხარვეზი ნაპოვნი</span>
   </div>
 </header>
 
@@ -118,6 +119,7 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <li><a href="#json"><span>7</span> JSON რუკა</a></li>
     <li><a href="#en"><span>8</span> Enum-ები</a></li>
     <li><a href="#delta"><span>9</span> დელტა</a></li>
+    <li><a href="#d5"><span>10</span> მართვის ფენა</a></li>
   </ol>
 </nav>
 
@@ -617,6 +619,184 @@ erDiagram
       და ბაზაში მონაცემი არ წევს</b>. პირველი მიგრაციისა და პირველი რეალური
       case study-ის შემდეგ TPH-იდან facet-ებზე გადასვლა მონაცემთა მიგრაციად
       იქცევა. ეს არის ერთადერთი მიზეზი, რის გამოც ეტაპი 01 პირველია.
+    </p>
+  </div>
+</section>
+
+<section id="d5">
+  <h2 class="h"><span class="n">10</span> მართვის ფენა</h2>
+
+  <p class="lede">
+    სისტემატურმა აუდიტმა აჩვენა, რომ სქემას აკლდა მთელი ფენა — <b>საიტის მართვა</b>.
+    ყოველი ქვემოთ ჩამოთვლილი ხარვეზი კოდზეა გადამოწმებული, არა ნავარაუდევი.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+erDiagram
+    PORTFOLIOS ||..o| SITESETTINGS : "one per portfolio"
+    PORTFOLIOS ||..o{ PAGES : "PortfolioId"
+    PORTFOLIOS ||..o{ REDIRECTS : "manual, not slug history"
+    PORTFOLIOS ||..o{ SPECPRESETS : "saved layout motion card"
+    PRESENTATIONPROFILES ||..o{ CONTENTSNAPSHOTS : "themes versioned too"
+    MEDIAASSETS ||--o{ MEDIACOLLECTIONITEMS : "FK cascade"
+    MEDIACOLLECTIONS ||--o{ MEDIACOLLECTIONITEMS : "FK cascade"
+
+    SITESETTINGS {
+        uuid Id PK
+        uuid PortfolioId "unique"
+        string SiteName "80"
+        string DefaultMetaTitle "70"
+        string DefaultMetaDescription "160"
+        uuid DefaultOgImage "MediaId nullable"
+        uuid Favicon "MediaId nullable"
+        string RobotsPolicy "allow deny custom"
+        bool IndexingEnabled "kill switch"
+        string CanonicalHost "nullable"
+        string TimeZone "IANA"
+        uuid ConcurrencyStamp
+    }
+    PAGES {
+        uuid Id PK
+        uuid PortfolioId
+        string Slug "80 unique per portfolio"
+        string Title "120"
+        int Kind "Privacy Imprint Uses Now Custom"
+        json BlocksJson "same 8 block types"
+        json SeoJson
+        int State "Draft Published"
+        bool ShowInFooter
+        int Order
+        uuid ConcurrencyStamp
+    }
+    REDIRECTS {
+        bigint Sequence PK
+        uuid PortfolioId
+        string FromPath "300 unique"
+        string ToPath "300"
+        int StatusCode "301 or 302"
+        datetime CreatedAt
+        int HitCount "is it still needed"
+    }
+    SPECPRESETS {
+        uuid Id PK
+        uuid PortfolioId
+        string Name "60"
+        int Kind "Layout Motion Card Style"
+        json SpecJson
+        datetime CreatedAt
+    }
+    MEDIACOLLECTIONS {
+        uuid Id PK
+        uuid OwnerId
+        string Name "80"
+        int Kind "Board Gallery References Loose"
+        uuid WorkItemId "nullable - board belongs to an item"
+    }
+    MEDIACOLLECTIONITEMS {
+        uuid CollectionId PK
+        uuid MediaId PK
+        int Order
+    }
+  </pre></div>
+
+  <p class="cap">
+    ეს შვიდი ცხრილი აკლდა. ისინი არ ეხება კონტენტს — ისინი <b>საიტის მართვას</b> ეხება,
+    და მათ გარეშე მფლობელი საიტის სახელსაც კი ვერ შეცვლის დეპლოის გარეშე.
+  </p>
+
+  <h3>ხარვეზების რეესტრი — კრიტიკული</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>ხარვეზი</th><th>რატომ კრიტიკული</th><th>გამოსავალი</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">G1</td>
+        <td><b><code>Portfolio</code>-ს SEO მეტამონაცემი არ აქვს.</b> <code>WorkItem</code>-ს <code>SeoJson</code> აქვს, პორტფოლიოს — არა (გადამოწმებულია: 0 დამთხვევა)</td>
+        <td>მთავარი გვერდი — ყველაზე მნიშვნელოვანი — meta title-სა და description-ს ვერ აკონტროლებს</td>
+        <td><code>SiteSettings</code> + <code>Portfolio.SeoJson</code></td>
+      </tr>
+      <tr>
+        <td class="num">G2</td>
+        <td><b><code>Page</code> აგრეგატი არ არსებობს.</b> მხოლოდ work item-ები და მყარად ჩაწერილი მარშრუტები</td>
+        <td>კონფიდენციალურობის პოლიტიკას <b>ადგილი არ აქვს</b> — და სპეციფიკაცია §7.4 GDPR-ს მოითხოვს. imprint, „uses", „now" ასევე</td>
+        <td>ახალი <code>Pages</code> — იგივე რვა ბლოკი</td>
+      </tr>
+      <tr>
+        <td class="num">G3</td>
+        <td><b><code>Feedback.Author</code>-ს თანხმობა არ აქვს.</b> ველებია <code>DisplayName</code>, <code>Email?</code>, <code>UserId?</code>, <code>Context?</code></td>
+        <td>რეცენზიის სახელით გამოქვეყნება ჩაწერილი თანხმობის გარეშე — <b>სპეციფიკაციის საკუთარი GDPR თავის დარღვევა</b></td>
+        <td>+<code>ConsentedAt</code>, <code>ConsentText</code></td>
+      </tr>
+      <tr>
+        <td class="num">G4</td>
+        <td><b>მედიას ორგანიზაცია არ აქვს.</b> ერთადერთი ინდექსი <code>(OwnerId, Kind)</code> — არც სახელი, არც საქაღალდე, არც ტეგი</td>
+        <td>40-პანელიანი დაფა × რამდენიმე ფილმი = <b>ასობით სურათი ბრტყელ სიაში</b>. ადმინი გამოუყენებელი ხდება</td>
+        <td><code>MediaCollections</code> + <code>MediaAsset.Title</code></td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <h3>მაღალი — მფლობელი დეპლოის გარეშე ვერ მართავს</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>ხარვეზი</th><th>გამოსავალი</th></tr></thead>
+    <tbody>
+      <tr><td class="num">G5</td><td><b><code>SiteSettings</code> არ არსებობს.</b> საიტის სახელი, favicon, ნაგულისხმევი OG სურათი, robots პოლიტიკა — ყველა <code>appsettings.json</code>-შია</td><td>ახალი ცხრილი, თითო პორტფოლიოზე ერთი</td></tr>
+      <tr><td class="num">G6</td><td><b>ხელით რედირექტები არ არსებობს.</b> <code>SlugRedirects</code> მხოლოდ ავტომატურია</td><td><code>Redirects</code> — ძველი საიტის URL-ები 404-ად არ იქცევა</td></tr>
+      <tr><td class="num">G7</td><td><b>Preset-ები არ არსებობს.</b> სპეც. §2.1 („MotionPreset = შენახული MotionSpec") და §11 ორივე ითხოვდა — კოდში მხოლოდ <b>ერთი კომენტარია</b></td><td><code>SpecPresets</code> — Layout, Motion, Card, Style</td></tr>
+      <tr><td class="num">G8</td><td><b>დაგეგმილი გამოქვეყნება არ არსებობს.</b> publish მხოლოდ მყისიერია</td><td><code>WorkItem.ScheduledPublishAt</code> + outbox handler</td></tr>
+      <tr><td class="num">G9</td><td><b>თემა არ ვერსირდება.</b> <code>ContentSnapshot</code> მხოლოდ work item-სა და პორტფოლიოს ფარავს</td><td>snapshot <code>PresentationProfile</code>-ზეც — ცუდი პალიტრა მთელ საიტს ცვლის</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>საშუალო — იაფი ახლა, ძვირი მოგვიანებით</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>ხარვეზი</th><th>გადაწყვეტილება</th></tr></thead>
+    <tbody>
+      <tr><td class="num">G10</td><td><code>LocalizedText</code> არ არსებობს — და i18n v2-შია</td><td><b>ფორმა ახლა გადაწყდეს</b>, აშენდეს მოგვიანებით. ლოკალიზაციის რეტროფიტი კლასიკური ძვირი მიგრაციაა</td></tr>
+      <tr><td class="num">G11</td><td>მედიას ლიცენზია/ატრიბუცია არ აქვს</td><td>+<code>License</code>, <code>Attribution</code> — სტოკის ან კლიენტის მასალაზე იურიდიულია</td></tr>
+      <tr><td class="num">G12</td><td><code>User</code>-ს <code>TimeZone</code>/<code>Locale</code> არ აქვს</td><td>ორი ველი — ადმინში თარიღები სწორად ჩანს</td></tr>
+      <tr><td class="num">G13</td><td>მონაცემთა ექსპორტი არ არსებობს</td><td><code>GET /api/v1/portfolios/{id}/export</code> — GDPR პორტაბელობა</td></tr>
+      <tr><td class="num">G14</td><td><code>MediaAsset</code>-ს სათაური არ აქვს — მხოლოდ <code>StorageKey</code> და alt text</td><td>+<code>Title</code> — ბიბლიოთეკაში ძებნისთვის</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რასაც <em>არ</em> ვამატებ — და რატომ</h3>
+
+  <p>
+    სია, რომელიც მხოლოდ იზრდება, დიზაინი არ არის. ოთხი რამ განზრახ რჩება გარეთ:
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>რატომ არა</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>Soft delete / სანაგვე</b></td>
+        <td><code>Archived</code> მდგომარეობა და snapshot-ები უმეტესს ფარავს. <code>DeletedAt</code> <b>ყოველ მოთხოვნას ფილტრს ამატებს</b> და ერთი დავიწყებული <code>WHERE</code> წაშლილს აჩენს. ფასი სარგებელს აღემატება</td>
+      </tr>
+      <tr>
+        <td><b>საკუთარი დომენი პორტფოლიოზე</b></td>
+        <td>multi-tenant მოდელია, single-tenant გაშვება. დომენი reverse proxy-ის კონფიგურაციაა და არა დომენური მოდელის</td>
+      </tr>
+      <tr>
+        <td><b>დაკავშირებული სამუშაოს ხელით გადაფარვა</b></td>
+        <td>ალგორითმი + <code>Showcase</code> + <code>Thread</code> სამი ბერკეტია. მეოთხე — ხელით სია — იმას ნიშნავს, რომ ალგორითმს არ ენდობი, და მაშინ ალგორითმი უნდა გასწორდეს</td>
+      </tr>
+      <tr>
+        <td><b>ცალკე <code>ContactMessage</code></b></td>
+        <td><code>FeedbackKind.PrivateNote</code> + პოლიტიკა უკვე ფარავს. ორი აგრეგატი ერთი ფორმისთვის დუბლიკატია</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">განახლებული დელტა</span>
+    <p>
+      <b>13 ცხრილი დღეს · +11 (ეტაპი 01) · +7 (მართვის ფენა) = 31.</b>
+      აგრეგატები 10 → 16. ინვარიანტები 11 → 24.
+      მართვის ფენის შვიდი ცხრილი ბლოკავს არა კონტენტს, არამედ <b>საიტის ფლობას</b> —
+      მათ გარეშე ყოველი ცვლილება დეპლოია.
     </p>
   </div>
 </section>
