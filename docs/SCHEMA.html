@@ -103,7 +103,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <span><b>200</b> enum-მნიშვნელობა</span>
     <span><b>13</b> ცხრილი დღეს</span>
     <span><b>31</b> სამიზნეში</span>
-    <span><b>14</b> ხარვეზი ნაპოვნი</span>
+    <span><b>16</b> ხარვეზი ნაპოვნი</span>
+    <span><b>+47</b> ველი</span>
   </div>
 </header>
 
@@ -120,6 +121,7 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <li><a href="#en"><span>8</span> Enum-ები</a></li>
     <li><a href="#delta"><span>9</span> დელტა</a></li>
     <li><a href="#d5"><span>10</span> მართვის ფენა</a></li>
+    <li><a href="#d6"><span>11</span> ველების შევსება</a></li>
   </ol>
 </nav>
 
@@ -797,6 +799,226 @@ erDiagram
       აგრეგატები 10 → 16. ინვარიანტები 11 → 24.
       მართვის ფენის შვიდი ცხრილი ბლოკავს არა კონტენტს, არამედ <b>საიტის ფლობას</b> —
       მათ გარეშე ყოველი ცვლილება დეპლოია.
+    </p>
+  </div>
+</section>
+
+<section id="d6">
+  <h2 class="h"><span class="n">11</span> ველების შევსება</h2>
+
+  <p class="lede">
+    კლას-კლას გავლა, ყოველი ველი დათვლილი. ერთი ხარვეზი <b>ყველა აგრეგატს</b>
+    ეხება და ის ყველაზე მნიშვნელოვანია.
+  </p>
+
+  <div class="note">
+    <span class="lb">სისტემური — არცერთ აგრეგატს არ აქვს UpdatedAt</span>
+    <p>
+      <code>Portfolio</code>-ს აქვს მხოლოდ <code>PublishedAt</code>. <code>WorkItem</code>-ს —
+      მხოლოდ <code>PublishedAt</code>. <code>MediaAsset</code>-ს, <code>Technology</code>-ს,
+      <code>Tool</code>-ს, <code>Tag</code>-ს, <code>PresentationProfile</code>-ს —
+      <b>დროის არცერთი ნიშანი</b>. მხოლოდ <code>ShareLink</code>-სა და
+      <code>User</code>-ს აქვთ შექმნის თარიღი, და <b>განახლების თარიღი არცერთს</b>.
+    </p>
+    <p>
+      შედეგები: ადმინი „ბოლოს რედაქტირებულით" ვერ დაალაგებს · case study ვერ
+      აჩვენებს „განახლდა 3 დღის წინ" (2023-ის პროექტი, გასულ თვეს განახლებული,
+      სხვანაირად იკითხება) · sitemap-ის <code>lastmod</code> <code>PublishedAt</code>-ს
+      იყენებს, რაც რედაქტირების შემდეგ <b>მცდარია</b> და ინდექსაციას აზიანებს ·
+      „ბოლოს შეცვლილი" ხედი შეუძლებელია.
+    </p>
+    <p>
+      <b>გამოსავალი იაფია და ერთადგილიანი:</b> <code>CreatedAt</code> და
+      <code>UpdatedAt</code> shadow property-ებად, ცენტრალურად დამატებული
+      <code>OnModelCreating</code>-ში და interceptor-ით შევსებული — ზუსტად ისე,
+      როგორც concurrency stamp უკვე კეთდება. ანუ ახალი აგრეგატი მათ გარეშე ვერ შემოვა.
+    </p>
+  </div>
+
+  <h3>კლას-კლას — რა აკლია</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>კლასი</th><th>დღეს</th><th>დასამატებელი</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>Portfolio</code></td><td class="num">15</td>
+        <td><code>Seo</code> <span class="t g">G1</span> · <code>CreatedAt</code> · <code>UpdatedAt</code> · <code>DefaultLocale</code></td>
+      </tr>
+      <tr>
+        <td><code>WorkItem</code></td><td class="num">13</td>
+        <td><code>Facets</code> · <code>Disciplines</code> · <code>ScheduledPublishAt</code> <span class="t g">G8</span> · <code>CreatedAt</code> · <code>UpdatedAt</code><br><span class="t g">−12</span> TPH-ის ქვეტიპების ველები</td>
+      </tr>
+      <tr>
+        <td><code>Technology</code></td><td class="num">2</td>
+        <td><b><code>Slug</code></b> — <code>Tag</code>-ს აქვს, ამას არა. ანუ <code>/work?tech=dotnet</code> შეუძლებელია · <code>WebsiteUrl</code> · <code>Icon</code> · <code>CreatedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>Tool</code></td><td class="num">2</td>
+        <td>იგივე: <b><code>Slug</code></b> · <code>WebsiteUrl</code> · <code>Icon</code> · <code>CreatedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>Tag</code></td><td class="num">2</td>
+        <td><code>CreatedAt</code> — <code>Slug</code> უკვე აქვს</td>
+      </tr>
+      <tr>
+        <td><code>MediaAsset</code></td><td class="num">6</td>
+        <td><code>Title</code> <span class="t g">G14</span> · <code>FocalX/Y</code> <span class="t g">G4</span> · <code>DurationMs</code> · <code>Placeholder</code> · <code>Bytes</code> · <code>ContentType</code> · <code>License</code> + <code>Attribution</code> <span class="t g">G11</span> · <code>OriginalFileName</code> · <b><code>Checksum</code></b> — მისი გარეშე ერთი და იგივე სურათი ორჯერ აიტვირთება და ორ ჩანაწერად დაჯდება · <code>CreatedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>Feedback</code></td><td class="num">11</td>
+        <td><code>ConsentedAt</code> + <code>ConsentText</code> <span class="t g">G3</span> · <b><code>PublishedAt</code></b> — დღეს მხოლოდ <code>Status</code>-ია, ანუ დამტკიცების თარიღით დალაგება შეუძლებელია · <code>ModeratedBy</code> · <code>ModeratedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>ShareLink</code></td><td class="num">11</td>
+        <td><code>Focus</code> · <code>IncludesDrafts</code> · <code>ScopedTo</code> · <b><code>CreatedBy</code></b> — მხოლოდ <code>PortfolioId</code>-ია, ანუ ვინ შექმნა არ ჩანს · <code>PrivateNote</code></td>
+      </tr>
+      <tr>
+        <td><code>PresentationProfile</code></td><td class="num">10</td>
+        <td><code>PreviewImage</code> — თემის ამრჩევს მინიატურა სჭირდება · <code>CreatedAt</code> · <code>UpdatedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>User</code></td><td class="num">11</td>
+        <td><code>TotpSecret</code> · <code>FailedAttempts</code> · <code>LockedUntil</code> · <code>SecurityStamp</code> · <code>TimeZone</code> + <code>Locale</code> <span class="t g">G12</span> · <code>Avatar</code> · <code>UpdatedAt</code></td>
+      </tr>
+      <tr>
+        <td><code>SoftwareProject</code><br><code>MediaProduction</code><br><code>DesignWork</code></td>
+        <td class="num">3·5·4</td>
+        <td><span class="t g">იშლება</span> — facet-ები ცვლის სამივეს</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <h3>ორი ხარვეზი, რომელიც განსაკუთრებით ღირს ხაზგასმა</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>რა</th><th>შედეგი</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">G15</td>
+        <td><b><code>Technology</code>-სა და <code>Tool</code>-ს <code>Slug</code> არ აქვთ</b>, <code>Tag</code>-ს კი აქვს</td>
+        <td>ტექნოლოგიით ფილტრი URL-ით მისამართებადი ვერ ხდება. „აჩვენე ყველაფერი .NET-ზე" ბმულად ვერ გაიგზავნება — და სწორედ ეს ბმულია, რომელსაც რეკრუტერს გაუგზავნიდი</td>
+      </tr>
+      <tr>
+        <td class="num">G16</td>
+        <td><b><code>MediaAsset</code>-ს <code>Checksum</code> არ აქვს</b></td>
+        <td>ერთი და იგივე ფაილი ორჯერ აიტვირთება და ორ ჩანაწერად დაჯდება. ასობით პანელის ბიბლიოთეკაში ეს გარდაუვალია — და <code>ReferenceGuard</code> ორივეს ცალკე ითვლის</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <h3>დომენის ობიექტური მოდელი</h3>
+
+  <p>
+    ER დიაგრამები ცხრილებს აჩვენებს. ეს — <b>ობიექტებს</b>: რას <em>ფლობს</em>
+    აგრეგატი (კომპოზიცია, JSON-ად ინახება) და რას <em>მიმართავს</em> id-ით.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+classDiagram
+    class Portfolio {
+        +PortfolioId Id
+        +UserId OwnerId
+        +Slug Slug
+        +PublicationState State
+        +SeoMetadata Seo NEW
+        +DateTimeOffset CreatedAt NEW
+        +DateTimeOffset UpdatedAt NEW
+    }
+    class WorkItem {
+        +WorkItemId Id
+        +PortfolioId PortfolioId
+        +string Title
+        +Slug Slug
+        +MediaId CoverImage
+        +PublicationState State
+        +DateTimeOffset ScheduledPublishAt NEW
+    }
+    class MediaAsset {
+        +MediaId Id
+        +string AltText required
+        +decimal FocalX NEW
+        +string Checksum NEW
+        +string License NEW
+    }
+    class Feedback {
+        +FeedbackId Id
+        +ModerationStatus Status
+        +DateTimeOffset ConsentedAt NEW
+        +DateTimeOffset PublishedAt NEW
+    }
+    class ShareLink {
+        +ShareLinkId Id
+        +ShareToken Token
+        +AudienceLens Lens
+        +DisciplineId Focus NEW
+        +bool IncludesDrafts NEW
+    }
+    class Thread {
+        +ThreadId Id
+        +string Title
+        +string Claim
+    }
+
+    Portfolio *-- Profile : owns
+    Portfolio *-- ContactInfo : owns
+    Portfolio *-- PortfolioSection : owns many
+    Portfolio *-- ExperienceEntry : owns many
+    Portfolio *-- EducationEntry : owns many
+    Portfolio *-- CertificateEntry : owns many
+    Portfolio *-- LanguageSkill : owns many
+    Portfolio *-- SkillEmphasis : owns many
+
+    WorkItem *-- ContentBlock : owns 8 types
+    WorkItem *-- WorkFacet : owns 7 types NEW
+    WorkItem *-- SeoMetadata : owns
+    WorkItem *-- LayoutSpec : owns
+
+    WorkFacet <|-- CodeFacet
+    WorkFacet <|-- GameFacet
+    WorkFacet <|-- FilmFacet
+    WorkFacet <|-- SequenceFacet
+    WorkFacet <|-- GalleryFacet
+    WorkFacet <|-- DesignFacet
+    WorkFacet <|-- ProvenanceFacet
+
+    GameFacet *-- SystemNote : owns many
+    SequenceFacet *-- Panel : owns min 3
+    ProvenanceFacet *-- GenerationStep : owns many
+
+    ContentBlock <|-- RichTextBlock
+    ContentBlock <|-- MediaBlock
+    ContentBlock <|-- CodeBlock
+    ContentBlock <|-- DiagramBlock
+    ContentBlock <|-- ComparisonBlock
+    ContentBlock <|-- DecisionBlock
+    ContentBlock <|-- MetricsBlock
+    ContentBlock <|-- EmbedBlock
+
+    Thread *-- ThreadEvidence : owns min 2 disciplines
+
+    Portfolio ..> User : OwnerId
+    Portfolio ..> PresentationProfile : ThemeId
+    WorkItem ..> Portfolio : PortfolioId
+    WorkItem ..> MediaAsset : CoverImage
+    Panel ..> MediaAsset : Image and DeliveredShot
+    Feedback ..> Portfolio : PortfolioId
+    ShareLink ..> Portfolio : PortfolioId
+    ThreadEvidence ..> WorkItem : WorkItemId
+    SkillEmphasis ..> Technology : TechnologyId
+  </pre></div>
+
+  <p class="cap">
+    უწყვეტი რომბი <code>*--</code> — <b>ფლობა</b>: ობიექტი აგრეგატის შიგნითაა და
+    JSON სვეტში ინახება. წყვეტილი ისარი <code>..&gt;</code> — <b>მითითება id-ით</b>,
+    სხვა აგრეგატზე, ბაზაში შეზღუდვის გარეშე.
+  </p>
+
+  <div class="note">
+    <span class="lb">საბოლოო ანგარიში</span>
+    <p>
+      <b>16 ხარვეზი</b> სულ. ცხრილები <b>13 → 31</b>. აგრეგატები <b>10 → 16</b>.
+      ინვარიანტები <b>11 → 24</b>. ველები 13 კლასზე: <b>+47</b>, <b>−12</b> (TPH).
+      ყოველი მათგანი დღეს ერთი მიგრაციაა, რომელიც ჯერ არ დაწერილა.
     </p>
   </div>
 </section>

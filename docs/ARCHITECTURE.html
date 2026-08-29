@@ -2234,7 +2234,8 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <p>Facet-ები · <code>Discipline</code> ტაქსონომია · სექციის <code>Key</code> ·
            <code>Thread</code> + უნარების დისციპლინური ატრიბუცია · ტესტების xUnit-ზე გადატანა ·
            <code>SystemNote</code> + <code>Panel.DeliveredShot</code> (სიღრმის მოდელი) ·
-           <code>Portfolio.SeoJson</code> · <code>Author.ConsentedAt</code> · <code>MediaAsset</code>-ის 6 ველი ·
+           <code>Portfolio.SeoJson</code> · <code>Author.ConsentedAt</code> · <code>MediaAsset</code>-ის 10 ველი ·
+           <b><code>CreatedAt</code>/<code>UpdatedAt</code> ყველა აგრეგატზე</b> · <code>Technology</code>/<code>Tool</code> slug-ები ·
            <b>საპროექციო ცხრილები</b> (facet/tag/tech/tool/discipline) + სინქრონიზაციის interceptor ·
            პირველი EF მიგრაცია · default-deny ავტორიზაცია ·
            სტატუს-რუკის და forwarded headers გასწორება</p>
@@ -2597,6 +2598,24 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><b>მედიას ორგანიზაცია არ აქვს.</b> ერთი ინდექსი <code>(OwnerId,Kind)</code> — ასობით პანელი ბრტყელ სიაში</td>
         <td><code>MediaAsset</code> + ახალი ცხრილი</td>
         <td>0.5 დღე</td>
+      </tr>
+      <tr>
+        <td class="num-col">22</td>
+        <td><b>არცერთ აგრეგატს <code>UpdatedAt</code> არ აქვს</b>, უმეტესს <code>CreatedAt</code>-იც. ადმინი „ბოლოს რედაქტირებულით" ვერ ალაგებს, sitemap-ის <code>lastmod</code> რედაქტირების შემდეგ მცდარია, „განახლდა 3 დღის წინ" შეუძლებელია</td>
+        <td>ცენტრალურად, concurrency stamp-ის მსგავსად</td>
+        <td>1 სთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">23</td>
+        <td><code>Technology</code>-სა და <code>Tool</code>-ს <b><code>Slug</code> არ აქვთ</b>, <code>Tag</code>-ს კი აქვს — ანუ „აჩვენე ყველაფერი .NET-ზე" ბმულად ვერ გაიგზავნება</td>
+        <td><code>Technology.cs</code> · <code>Tool.cs</code></td>
+        <td>1 ველი თითო</td>
+      </tr>
+      <tr>
+        <td class="num-col">24</td>
+        <td><code>MediaAsset</code>-ს <b><code>Checksum</code> არ აქვს</b> — ერთი ფაილი ორჯერ აიტვირთება და ორ ჩანაწერად ჯდება</td>
+        <td><code>MediaAsset.cs</code></td>
+        <td>1 ველი + unique ინდექსი</td>
       </tr>
     </tbody>
   </table>
