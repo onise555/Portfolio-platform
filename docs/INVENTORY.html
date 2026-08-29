@@ -1,0 +1,424 @@
+<title>Folio Capability Inventory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --b:#2F6B4F;--b-bg:#E2EDE7;
+  --p:#8A6414;--p-bg:#F4EBD8;
+  --l:#4A5C6A;--l-bg:#E7ECEF;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --b:#7FB894;--b-bg:#1D2A22;--p:#D6AC5A;--p-bg:#2C2418;--l:#9FB4C2;--l-bg:#1D242A;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --b:#7FB894;--b-bg:#1D2A22;--p:#D6AC5A;--p-bg:#2C2418;--l:#9FB4C2;--l-bg:#1D242A;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);max-width:1180px;margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
+@media (min-width:1040px){.wrap{grid-template-columns:196px minmax(0,1fr);gap:var(--s7);align-items:start}}
+.mast{grid-column:1/-1;border-bottom:1px solid var(--rule);padding-bottom:var(--s5)}
+.kick{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.2rem,5vw,3.1rem);line-height:1.04;letter-spacing:-.025em;font-weight:700;margin:0 0 var(--s3);max-inline-size:14ch;text-wrap:balance}
+.stand{font-size:1.14rem;color:var(--ink-2);max-inline-size:60ch;margin:0 0 var(--s4)}
+.nums{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:13px;color:var(--muted)}
+.nums b{color:var(--accent);font-weight:500}
+nav{font-family:var(--sans);font-size:13px}
+@media (min-width:1040px){nav{position:sticky;top:var(--s4)}}
+nav h2{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--rule)}
+nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--ink-2);text-decoration:none;display:grid;grid-template-columns:1.5em 1fr;gap:6px;padding:3px 0}
+nav a:hover,nav a:hover span{color:var(--accent)}
+nav a span{color:var(--muted);font-family:var(--mono)}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--s7)}
+section{scroll-margin-top:var(--s4)}
+h2.h{font-size:1.9rem;line-height:1.14;letter-spacing:-.018em;font-weight:700;margin:0 0 var(--s3);display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline;text-wrap:balance}
+h2.h .n{font-family:var(--mono);font-size:1rem;color:var(--accent);font-weight:500}
+h3{font-size:1.2rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s3)}
+h3:first-of-type{margin-top:var(--s5)}
+p{margin:0 0 var(--s3);max-inline-size:66ch}
+.lede{font-size:1.06rem;color:var(--ink-2);max-inline-size:62ch}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.08em .32em}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;margin:0 0 var(--s4)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+th{font-family:var(--sans);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td code{font-size:.86em;white-space:nowrap}
+td:first-child{white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.t{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+.t.b{color:var(--b);background:var(--b-bg);border-color:var(--b)}
+.t.p{color:var(--p);background:var(--p-bg);border-color:var(--p)}
+.t.l{color:var(--l);background:var(--l-bg);border-color:var(--l)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:center;font-size:13.5px;color:var(--muted);margin-bottom:var(--s3)}
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note .lb{font-family:var(--sans);font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note p:last-child{margin-bottom:0}
+footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);font-family:var(--sans);font-size:12.5px;color:var(--muted);max-inline-size:66ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="kick">Folio · სრული ინვენტარი</p>
+  <h1>Folio Capability Inventory</h1>
+  <p class="stand">
+    ყველაფერი, რაც პორტფოლიოს ექნება — მარშრუტი-მარშრუტ, შესაძლებლობა-შესაძლებლობა.
+    შეჯამების გარეშე.
+  </p>
+  <div class="nums">
+    <span><b>104</b> ენდპოინტი დღეს</span>
+    <span><b>+18</b> გეგმაში</span>
+    <span><b>17</b> საჯარო მარშრუტი</span>
+    <span><b>12</b> ადმინის რედაქტორი</span>
+    <span><b>7</b> facet</span>
+    <span><b>8</b> ბლოკი</span>
+    <span><b>24</b> ინვარიანტი</span>
+  </div>
+</header>
+
+<nav aria-label="სარჩევი">
+  <h2>ინვენტარი</h2>
+  <ol>
+    <li><a href="#p"><span>1</span> საჯარო</a></li>
+    <li><a href="#o"><span>2</span> მფლობელი</a></li>
+    <li><a href="#c"><span>3</span> კონტენტი</a></li>
+    <li><a href="#a"><span>4</span> ავტომატური</a></li>
+    <li><a href="#r"><span>5</span> წესები</a></li>
+    <li><a href="#e"><span>6</span> რედაქტორები</a></li>
+    <li><a href="#i"><span>7</span> ინტეგრაციები</a></li>
+    <li><a href="#v"><span>8</span> ვერსიები</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="p">
+  <h2 class="h"><span class="n">1</span> საჯარო ზედაპირი</h2>
+  <p class="lede">ყველაფერი, რასაც ვიზიტორი აღწევს — ავტორიზაციის გარეშე.</p>
+
+  <div class="legend">
+    <span class="t b">არის</span> დღეს მუშაობს
+    <span class="t p">v1</span> გეგმაში
+    <span class="t l">v2/v3</span> მოგვიანებით
+  </div>
+
+  <div class="tw"><table>
+    <thead><tr><th>მარშრუტი</th><th>რას აბრუნებს</th><th></th></tr></thead>
+    <tbody>
+      <tr><td><code>/p/{slug}</code></td><td>პროფილი, ხელმისაწვდომობა, სექციები, showcase, უნარები, კონტაქტი</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/p/{slug}/work</code></td><td>გვერდებიანი სია, ფილტრი facet-ით, დისციპლინით, ტეგით</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/p/{slug}/work/{workSlug}</code></td><td>case study — რვავე ბლოკი, facet-ების შეჯამება, SEO</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>…/work/{slug}/board</code></td><td>სთორიბორდის პანელები, 24-ად</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>…/work/{slug}/systems</code></td><td><code>SystemNote</code>-ების სრული ტექსტი</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>…/work/{slug}/play</code></td><td>WebGL build ან store ბმულები, პლატფორმები, ზომა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/p/{slug}/search</code></td><td>ძებნა სათაურზე, შეჯამებაზე, ბლოკებზე</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/p/{slug}/cv?lens=&amp;focus=</code></td><td>CV სამ წაკითხვად, დისციპლინის წონით</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/p/{slug}/feedback</code></td><td>გამოქვეყნებული რეცენზიები, გვერდებით</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>POST /p/{id}/feedback</code></td><td>ფიდბექის გაგზავნა, 5/10წთ ლიმიტით</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/method</code></td><td>Thread-ები — არგუმენტები მტკიცებულებით</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/architecture</code></td><td>Roslyn-ის გრაფი + 494 guardrail-ის შედეგი</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/s/{token}</code></td><td>მიზნობრივი ლინკი — intro, highlighted, lens, focus</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/preview/{token}</code></td><td>დაუსრულებელი ნამუშევარი, ვადიანი</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/{pageSlug}</code></td><td>privacy · imprint · uses · now</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/sitemap.xml</code> · <code>video-sitemap.xml</code></td><td>ინდექსაცია, ვიდეო ცალკე არხად</td><td><span class="t p">ნაწილობრივ</span></td></tr>
+      <tr><td><code>/llms.txt</code> · <code>/robots.txt</code></td><td>AI აგენტებისთვის ციტირებადი შეჯამება</td><td><span class="t b">არის</span></td></tr>
+      <tr><td><code>/api/v1/errors</code></td><td>შეცდომების კატალოგი — კოდი, სტატუსი, მნიშვნელობა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><code>/media/{key}</code></td><td>სურათები ვარიანტებით — AVIF · WebP · JPEG × 4 სიგანე</td><td><span class="t p">ნაწილობრივ</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="o">
+  <h2 class="h"><span class="n">2</span> მფლობელის შესაძლებლობები</h2>
+  <p class="lede">104 ენდპოინტი 13 ჯგუფად. ყოველი use case HTTP-ზე მისაწვდომია — ამას guardrail ამოწმებს.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>ჯგუფი</th><th class="num">EP</th><th>რას აკეთებ</th></tr></thead>
+    <tbody>
+      <tr><td><b>პორტფოლიო</b></td><td class="num">19</td><td>შექმნა · პროფილი · კონტაქტი · slug · სექციები · showcase · გამოცდილება · განათლება · სერტიფიკატები · ენები · უნარები · ფიდბექის პოლიტიკა · თემა · გამოქვეყნება · გაუქმება · წაშლა</td></tr>
+      <tr><td><b>ნამუშევრები</b></td><td class="num">23</td><td>შექმნა სამი სახით · საბაზისო · slug · SEO · ყდა · ბლოკები (სრული, დამატება, წაშლა) · layout · ტეგები · ტიპ-სპეციფიკური · გამოქვეყნება · გაუქმება · არქივი · წაშლა</td></tr>
+      <tr><td><b>ტაქსონომია</b></td><td class="num">10</td><td>ტექნოლოგიები და ინსტრუმენტები — სრული CRUD</td></tr>
+      <tr><td><b>ფიდბექი</b></td><td class="num">9</td><td>სია · იმპორტი · ნახვა · მოდერაცია · პასუხი · გამოხმობა · წაშლა</td></tr>
+      <tr><td><b>ShareLink</b></td><td class="num">7</td><td>სია · შექმნა · ნახვა · რედაქტირება · გაუქმება · წაშლა · გახსნა</td></tr>
+      <tr><td><b>ადმინი</b></td><td class="num">7</td><td>ტეგების CRUD · audit ჟურნალი · outbox-ის რიგი</td></tr>
+      <tr><td><b>ავთენტიფიკაცია</b></td><td class="num">6</td><td>შესვლა · გასვლა · ვინ ვარ · პაროლის დავიწყება · აღდგენა · ცვლილება</td></tr>
+      <tr><td><b>მედია</b></td><td class="num">6</td><td>სია · ნახვა · შექმნა · რედაქტირება · ატვირთვა · წაშლა</td></tr>
+      <tr><td><b>მომხმარებლები</b></td><td class="num">6</td><td>რეგისტრაცია · სია · ნახვა · რედაქტირება · დაბლოკვა · აღდგენა</td></tr>
+      <tr><td><b>თემები</b></td><td class="num">5</td><td>სია · შექმნა · ნახვა · რედაქტირება · წაშლა</td></tr>
+      <tr><td><b>SEO</b></td><td class="num">4</td><td>sitemap · llms.txt · CV · robots</td></tr>
+      <tr><td><b>ძებნა</b> · <b>მედია-ფაილი</b></td><td class="num">2</td><td>ძებნა · ფაილის სერვირება</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რაც v1-ში ემატება</h3>
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th class="num">EP</th></tr></thead>
+    <tbody>
+      <tr><td>Facet-ების მართვა — შვიდივე</td><td class="num">7</td></tr>
+      <tr><td>Thread-ები — CRUD + მტკიცებულება</td><td class="num">5</td></tr>
+      <tr><td>Snapshot-ები — სია, ნახვა, rollback</td><td class="num">3</td></tr>
+      <tr><td>დისციპლინები — CRUD</td><td class="num">5</td></tr>
+      <tr><td>გვერდები — CRUD</td><td class="num">5</td></tr>
+      <tr><td>SiteSettings · Redirects · Presets · Collections</td><td class="num">12</td></tr>
+      <tr><td>ექსპორტი · შეცდომების კატალოგი · სიღრმის მარშრუტები</td><td class="num">5</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="c">
+  <h2 class="h"><span class="n">3</span> კონტენტის ტიპები</h2>
+
+  <h3>შვიდი facet — რას ატარებს ნამუშევარი</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Facet</th><th>ველები</th></tr></thead>
+    <tbody>
+      <tr><td><code>Code</code></td><td>tech stack · რეპოზიტორია · live · package · როლი · გუნდი · repo stats</td></tr>
+      <tr><td><code>Game</code></td><td>ძრავა · ვერსია · pipeline · პლატფორმები · შეყვანა · ჟანრი · სტატუსი · playable · მაღაზიები · გუნდი · როლი · jam · build-ის ზომა · სათამაშო დრო · <b>სისტემები</b></td></tr>
+      <tr><td><code>Film</code></td><td>ვიდეო · პოსტერი · ხანგრძლივობა · ფორმატი · როლი · კლიენტი · ინსტრუმენტები · თანაფარდობა · ენა · სუბტიტრები · გარე ბმული · <b>კრედიტები</b></td></tr>
+      <tr><td><code>Sequence</code></td><td>პანელები (≥3) · თანაფარდობა · frame rate · შენიშვნა</td></tr>
+      <tr><td><code>Gallery</code></td><td>მოწესრიგებული სურათები წარწერებით · განლაგება</td></tr>
+      <tr><td><code>Design</code></td><td>დისციპლინა · კლიენტი · ინსტრუმენტები · მიწოდებები</td></tr>
+      <tr><td><code>Provenance</code></td><td>ნაბიჯები — მოდელი · prompt · seed · რეფერენსები · იტერაციები · საჯაროობა</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რვა ბლოკი — რისგან შედგება case study</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ბლოკი</th><th>რას ატარებს</th></tr></thead>
+    <tbody>
+      <tr><td><code>RichText</code></td><td>Markdown, 68ch საზომით</td></tr>
+      <tr><td><code>Media</code></td><td>სურათი ან ვიდეო — inline · wide · full-bleed, წარწერით</td></tr>
+      <tr><td><code>Code</code></td><td>ენა, კოდი, ხაზების გამოყოფა — სერვერზე ხაზგასმული</td></tr>
+      <tr><td><code>Diagram</code></td><td>წყარო + ნაბიჯები, ინტერაქტიული</td></tr>
+      <tr><td><code>Comparison</code></td><td>მდე / შემდეგ — slider · side-by-side · toggle</td></tr>
+      <tr><td><code>Decision</code></td><td>სათაური · კონტექსტი · არჩევანი · <b>ფასი</b></td></tr>
+      <tr><td><code>Metrics</code></td><td>ეტიკეტი · მნიშვნელობა · ერთეული, ტაბულარული ციფრებით</td></tr>
+      <tr><td><code>Embed</code></td><td>YouTube · Vimeo · CodePen · Figma</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>პორტფოლიოს ჩანაწერები</h3>
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th class="num">ლიმიტი</th><th>ველები</th></tr></thead>
+    <tbody>
+      <tr><td>გამოცდილება</td><td class="num">20</td><td>როლი · კომპანია · პერიოდი · ტიპი · შეჯამება · მთავარი პუნქტები · ბმული</td></tr>
+      <tr><td>განათლება</td><td class="num">20</td><td>დაწესებულება · პროგრამა · პერიოდი · აღწერა</td></tr>
+      <tr><td>სერტიფიკატები</td><td class="num">30</td><td>სათაური · გამცემი · თარიღი · დამადასტურებელი · სურათი</td></tr>
+      <tr><td>უნარები</td><td class="num">15</td><td>ტექნოლოგია · tier · დონე · შენიშვნა · <b>დისციპლინები · მტკიცებულება</b></td></tr>
+      <tr><td>ენები</td><td class="num">10</td><td>სახელი · დონე (Basic → Native)</td></tr>
+      <tr><td>Showcase</td><td class="num">4</td><td>ხელით არჩეული, <b>≥2 დისციპლინა სავალდებულო</b></td></tr>
+      <tr><td>სექციები</td><td class="num">9 სახე</td><td>About · Skills · Work · Experience · Education · Testimonials · Contact · <b>Languages · Certificates</b></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="a">
+  <h2 class="h"><span class="n">4</span> ავტომატური ქცევა</h2>
+  <p class="lede">რაც ხდება ისე, რომ არავინ არაფერს აკეთებს.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>როდის</th><th>რა ხდება</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>slug იცვლება</td><td>301 გადამისამართება იწერება; ჯაჭვი ერთ ნახტომად იკეცება</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ნამუშევარი ქვეყნდება</td><td>ქეში იწმინდება tag-ით · snapshot იწერება · sitemap განახლდება · IndexNow</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ნებისმიერი ცვლილება</td><td>audit ჟურნალი — ვინ, რა, როდის, <em>რომელი თვისებები</em></td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ყოველი ჩაწერა</td><td>concurrency stamp ახლდება — ორი ტაბი კონფლიქტს იძლევა და არა დაკარგვას</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ყოველი ჩაწერა</td><td>საპროექციო ცხრილები სინქრონდება იმავე ტრანზაქციაში</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ყოველი ჩაწერა</td><td><code>CreatedAt</code> / <code>UpdatedAt</code> ავტომატურად</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>სურათი აიტვირთება</td><td>magic bytes · EXIF იშლება · ვარიანტები · blurhash · checksum</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>საჯარო წაკითხვა</td><td>ETag → 304 უცვლელზე · output cache 10 წთ</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ShareLink იხსნება</td><td>მთვლელი, თარიღი, ივენთი outbox-ში</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>დაგეგმილი დრო დგება</td><td>ნამუშევარი თავისით ქვეყნდება</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ივენთი იშვება</td><td>outbox იმავე ტრანზაქციაში; მიწოდება retry-ით, იდემპოტენტურად</td><td><span class="t b">არის</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="r">
+  <h2 class="h"><span class="n">5</span> წესები, რომლებსაც სისტემა აღასრულებს</h2>
+  <p class="lede">24 ინვარიანტი. არცერთი არ არის რეკომენდაცია — დომენი უარს ამბობს.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>წესი</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>სურათი <b>ვერ იქმნება</b> alt text-ის გარეშე და <b>ვერ კარგავს</b> მას</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>პალიტრა WCAG AA-ს ქვემოთ <b>ვერ ინახება</b> — ფონზეც და ზედაპირზეც</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>მოძრაობა reduced-motion fallback-ის გარეშე <b>უარყოფილია</b></td><td><span class="t b">არის</span></td></tr>
+      <tr><td>უსაფრთხო spec ვერ გამოაცხადებს ზედმეტ fallback-ს</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>გამოქვეყნებას სჭირდება ყდა <b>და</b> ≥1 ბლოკი</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>პორტფოლიოს გამოქვეყნებას — headline და ≥1 ხილული სექცია</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ბლოკების რიგი კონტიგუალურია; ხარვეზი უარყოფილია</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>სექციის სახე არ მეორდება; რიგი არ წყდება</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>Showcase ≤4, დუბლიკატის გარეშე</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ფიდბექი Pending → Published მხოლოდ; პასუხი დამტკიცებამდე უარყოფილია</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ShareLink წარსული ვადით არ იქმნება</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>Reset token SHA-256 digest-ია, ერთჯერადი, ერთი საათი</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>საერთო მონაცემი არ იშლება სანამ მითითებულია — 409 რაოდენობით</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>Layout პრიმიტივი და spec ზუსტად ემთხვევა; responsive არ იბუდება</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>ერთი facet ერთხელ; გამოქვეყნებას სჭირდება ≥1 facet</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ნამუშევარს ≥1 დისციპლინა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>სთორიბორდს ≥3 პანელი; shot number უნიკალური</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>გამოშვებულ თამაშს playable ბმული ან მაღაზია</b></td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>Jam-ს სახელი; გუნდურ ნამუშევარს როლი</b></td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ვიდეოს ხანგრძლივობა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Thread-ს ≥2 დისციპლინა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>Advanced/Expert უნარს მტკიცებულება</b></td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Showcase ფარავს ≥2 დისციპლინას</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>ხედში focus-ის გარდა ≥1 დისციპლინა</b></td><td><span class="t p">v1</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="e">
+  <h2 class="h"><span class="n">6</span> ადმინის რედაქტორები</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>რედაქტორი</th><th>რას აკეთებს</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>ძირითადი</td><td>სათაური, შეჯამება, slug, პერიოდი, ყდა, ტეგები, დისციპლინები, SEO</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ბლოკები</td><td>რვა ტიპი, გადათრევით რიგი, ვარიანტი, live preview</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Code facet</td><td>tech picker, სამი URL, როლი, გუნდი, stats</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Game facet</td><td>ძრავა, პლატფორმები, სტატუსი (jam პირობით), მაღაზიები, <b>სისტემები</b></td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Film facet</td><td>ატვირთვა, ხანგრძლივობის ავტო-ამოღება, როლი, ფორმატი, კრედიტები</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>Sequence</b></td><td>ბადე გადათრევით, მასობრივი ატვირთვა, ავტო-ნუმერაცია, პანელის ინსპექტორი, საბოლოო კადრის მიბმა, ანიმატიკის გადახედვა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>მედია</td><td>ატვირთვა, <b>alt text სავალდებულო</b>, კოლექციები, გამოყენების მრიცხველი</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ფიდბექი</td><td>inbox, დამტკიცება, უარყოფა, პასუხი</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>ვერსიები</td><td>revision-ების სია, diff, rollback</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Provenance</td><td>ნაბიჯები, prompt-ები, საჯაროობის გადამრთველი</td><td><span class="t l">v2</span></td></tr>
+      <tr><td>Thread</td><td>claim, მტკიცებულების ამრჩევი დისციპლინის მრიცხველით</td><td><span class="t l">v2</span></td></tr>
+      <tr><td>კომპოზიცია</td><td>Monaco + JSON Schema + live preview</td><td><span class="t l">v2</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">წესი ადმინისთვის</span>
+    <p>
+      რედაქტორი <b>არასდროს იმეორებს დომენის წესს</b> — ის სერვერის სტაბილურ კოდს
+      გასაგებ ტექსტად თარგმნის. „ეს თამაში Released-ია, მაგრამ არც playable ბმული
+      აქვს და არც მაღაზია" არის <code>facet.game_unreachable</code>-ის თარგმანი და
+      არა კლიენტზე დაწერილი ვალიდაცია.
+    </p>
+  </div>
+</section>
+
+<section id="i">
+  <h2 class="h"><span class="n">7</span> ინტეგრაციები</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>რისთვის</th><th></th></tr></thead>
+    <tbody>
+      <tr><td><b>itch.io</b></td><td>WebGL build-ები — კომპრესია და MIME უფასოდ</td><td><span class="t p">v1</span></td></tr>
+      <tr><td><b>YouTube / Vimeo</b></td><td>ფილმის ვიდეო — 130 MB თვითჰოსტინგში არ ეტევა</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>IndexNow</td><td>გამოქვეყნებაზე ინდექსაციის ping</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>SQL Server / SQLite</td><td>პროდაქშენი / დეველოპმენტი</td><td><span class="t b">არის</span></td></tr>
+      <tr><td>OpenTelemetry</td><td>traces და metrics</td><td><span class="t p">v1</span></td></tr>
+      <tr><td>Telegram</td><td>შეტყობინებები ღილაკებით მოდერაციისთვის</td><td><span class="t l">v2</span></td></tr>
+      <tr><td>ელფოსტა (SPF/DKIM/DMARC)</td><td>CV-ის გაგზავნა, bounce-ების დამუშავება</td><td><span class="t l">v2</span></td></tr>
+      <tr><td>Cloudflare CDN</td><td>edge cache, purge by tag</td><td><span class="t l">v2</span></td></tr>
+      <tr><td>Embedding მოდელი</td><td>სემანტიკური ძებნა, alt-text</td><td><span class="t l">v3</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="v">
+  <h2 class="h"><span class="n">8</span> ვერსიების სრული გაყოფა</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th></th><th>v1 — 10–14 კვირა</th><th>v2 — 3–4</th><th>v3 — 4–6</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>კონტენტი</b></td>
+        <td>7 facet · 8 ბლოკი · სიღრმის პანელები · Thread · ჯილდოები · კრედიტები</td>
+        <td>—</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>ციკლი</b></td>
+        <td>Snapshot · rollback · preview · დაგეგმილი გამოქვეყნება</td>
+        <td>—</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>დიზაინი</b></td>
+        <td>თემები · preset-ები · SiteSettings</td>
+        <td>Monaco რედაქტორი</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>უსაფრთხოება</b></td>
+        <td>default-deny · TOTP · lockout · token hash · sanitization</td>
+        <td>passkeys · Turnstile</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>მედია</b></td>
+        <td>EXIF · ვარიანტები · blurhash · კოლექციები</td>
+        <td>HLS transcode</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>აღმოჩენადობა</b></td>
+        <td>schema.org · video sitemap · IndexNow · llms.txt · SQL ძებნა</td>
+        <td>CDN</td><td>სემანტიკური ძებნა</td>
+      </tr>
+      <tr>
+        <td><b>ოპერაციები</b></td>
+        <td>OTel · Polly · health · backup drill · Stryker · fault injection</td>
+        <td>Redis</td><td>—</td>
+      </tr>
+      <tr>
+        <td><b>კავშირი</b></td>
+        <td>—</td>
+        <td>Telegram · ელფოსტა · ანალიტიკა · i18n</td>
+        <td>alt-text · CV იმპორტი</td>
+      </tr>
+      <tr>
+        <td><b>ასისტენტი</b></td>
+        <td>—</td><td>—</td>
+        <td>ჩატი — <b>რეკომენდაცია: არა</b></td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">რა ნიშნავს v1-ის დასრულება</span>
+    <p>
+      სრული, მუშა, პროფესიონალური პორტფოლიო: რეგისტრაცია, ავთენტიფიკაცია,
+      კონტენტის მართვა სამივე დისციპლინისთვის, სიღრმის პანელები, თვითმართვადი
+      დიზაინი, ვერსიები და აღდგენა, SEO და მანქანური წაკითხვადობა, ფიდბექი,
+      მიზნობრივი ლინკები და CV სამ წაკითხვად.
+    </p>
+    <p>
+      <b>v2 და v3 არ არის აუცილებელი იმისთვის, რომ ეს იმუშაოს.</b> ისინი
+      ზედნაშენია და მათზე გადაწყვეტილება მაშინ მიიღება, როცა ნამდვილი
+      ვიზიტორები გეყოლება.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  ენდპოინტები და მარშრუტები ამოღებულია <code>folio-v3.0.2/src/Folio.Api/Endpoints</code>-იდან.
+  ველების სრული განსაზღვრება — <code>FIELD-REFERENCE.html</code> · ცხრილები და კავშირები —
+  <code>SCHEMA.html</code> · აშენების რიგი — <code>BUILD-PLAN.html</code>.
+</footer>
+
+</div>
