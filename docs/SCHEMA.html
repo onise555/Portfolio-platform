@@ -103,7 +103,7 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <span><b>200</b> enum-მნიშვნელობა</span>
     <span><b>13</b> ცხრილი დღეს</span>
     <span><b>31</b> სამიზნეში</span>
-    <span><b>16</b> ხარვეზი ნაპოვნი</span>
+    <span><b>18</b> ხარვეზი ნაპოვნი</span>
     <span><b>+47</b> ველი</span>
   </div>
 </header>
@@ -761,6 +761,8 @@ erDiagram
       <tr><td class="num">G12</td><td><code>User</code>-ს <code>TimeZone</code>/<code>Locale</code> არ აქვს</td><td>ორი ველი — ადმინში თარიღები სწორად ჩანს</td></tr>
       <tr><td class="num">G13</td><td>მონაცემთა ექსპორტი არ არსებობს</td><td><code>GET /api/v1/portfolios/{id}/export</code> — GDPR პორტაბელობა</td></tr>
       <tr><td class="num">G14</td><td><code>MediaAsset</code>-ს სათაური არ აქვს — მხოლოდ <code>StorageKey</code> და alt text</td><td>+<code>Title</code> — ბიბლიოთეკაში ძებნისთვის</td></tr>
+      <tr><td class="num">G17</td><td><b>ჯილდო / აღიარება არსად არ ინახება.</b> jam-ის ადგილი, ფესტივალის შერჩევა, hackathon-ის მოგება — არცერთს არ აქვს სახლი. <code>CertificateEntry</code> პორტფოლიოს დონეზეა და სერტიფიკატისთვისაა, არა კონკრეტული ნამუშევრის აღიარებისთვის</td><td><code>WorkItem.Awards[]</code> — owned კოლექცია. სამივე დისციპლინას ეხება და CV-ის მასალაა</td></tr>
+      <tr><td class="num">G18</td><td><b>ფილმის კრედიტები არსად.</b> მუსიკა, VO, ფერი, ხმა</td><td><code>FilmFacet.Credits[]</code> — ლიცენზირებულ მუსიკაზე ატრიბუცია იურიდიულია, არა თავაზიანობა</td></tr>
     </tbody>
   </table></div>
 
@@ -1016,7 +1018,7 @@ classDiagram
   <div class="note">
     <span class="lb">საბოლოო ანგარიში</span>
     <p>
-      <b>16 ხარვეზი</b> სულ. ცხრილები <b>13 → 31</b>. აგრეგატები <b>10 → 16</b>.
+      <b>18 ხარვეზი</b> სულ. ცხრილები <b>13 → 31</b>. აგრეგატები <b>10 → 16</b>.
       ინვარიანტები <b>11 → 24</b>. ველები 13 კლასზე: <b>+47</b>, <b>−12</b> (TPH).
       ყოველი მათგანი დღეს ერთი მიგრაციაა, რომელიც ჯერ არ დაწერილა.
     </p>
