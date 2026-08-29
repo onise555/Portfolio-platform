@@ -1,0 +1,310 @@
+<title>What Folio Is</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Archivo:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --built:#2F6B4F;--built-bg:#E2EDE7;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --built:#7FB894;--built-bg:#1D2A22;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --built:#7FB894;--built-bg:#1D2A22;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.page{max-width:780px;margin:0 auto;padding:var(--s7) var(--s4) var(--s8)}
+
+.kick{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s4)}
+h1{font-size:clamp(2.6rem,7vw,4rem);line-height:1;letter-spacing:-.03em;font-weight:700;margin:0 0 var(--s4);max-inline-size:11ch;text-wrap:balance}
+.lede{font-size:1.28rem;line-height:1.5;color:var(--ink-2);max-inline-size:52ch;margin:0 0 var(--s5)}
+.lede b{color:var(--ink);font-weight:600}
+
+hr{border:none;border-top:1px solid var(--rule);margin:var(--s7) 0}
+
+h2{font-size:1.9rem;line-height:1.15;letter-spacing:-.02em;font-weight:700;margin:var(--s7) 0 var(--s4);text-wrap:balance;max-inline-size:20ch}
+h3{font-size:1.22rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s2);text-wrap:balance}
+h3 .n{font-family:var(--mono);font-size:.82rem;color:var(--accent);margin-right:10px;font-weight:500}
+p{margin:0 0 var(--s3);max-inline-size:60ch}
+p:last-child{margin-bottom:0}
+.q{font-size:1.05rem;color:var(--ink-2)}
+em{font-style:italic}
+b{font-weight:600}
+code{font-family:var(--mono);font-size:.83em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+
+.mech{border-left:2px solid var(--accent);padding:var(--s2) 0 var(--s2) var(--s4);margin:var(--s3) 0 0;max-inline-size:60ch}
+.mech .lb{font-family:var(--sans);font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:5px}
+.mech p{font-size:.95rem;color:var(--ink-2);margin:0}
+
+ul{margin:0 0 var(--s3);padding-left:1.1em;max-inline-size:60ch}
+li{margin-bottom:9px}
+li::marker{color:var(--accent)}
+li b{font-weight:600}
+
+.have{display:grid;gap:0;border-top:1px solid var(--rule);margin:var(--s5) 0}
+.row{display:grid;grid-template-columns:1fr auto;gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--rule-2);align-items:baseline}
+.row h4{font-family:var(--sans);font-size:.98rem;font-weight:600;margin:0 0 3px}
+.row p{font-size:.92rem;color:var(--muted);margin:0;max-inline-size:46ch}
+.tag{font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:2px;white-space:nowrap;border:1px solid var(--rule);color:var(--muted)}
+.tag.b{color:var(--built);border-color:var(--built);background:var(--built-bg)}
+.tag.p{color:var(--accent);border-color:var(--accent);background:var(--accent-wash)}
+
+.no{background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:var(--s5);margin:var(--s5) 0}
+.no h3{margin-top:0}
+.no ul{margin-bottom:0}
+
+.close{font-size:1.15rem;line-height:1.5;color:var(--ink-2);max-inline-size:54ch;border-top:1px solid var(--rule);padding-top:var(--s5);margin-top:var(--s7)}
+.close b{color:var(--ink)}
+footer{font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-top:var(--s6);max-inline-size:60ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="page">
+
+<p class="kick">Folio</p>
+<h1>What Folio Is</h1>
+<p class="lede">
+  პორტფოლიო ერთი ადამიანისთვის, რომელიც <b>backend-ს წერს, თამაშებს აშენებს
+  და ფილმებს ქმნის</b> — და რომელიც ამ სამს ერთ არგუმენტად კითხულობს,
+  სამ ცალკე საიტად კი არა.
+</p>
+
+<hr>
+
+<h2>რა ექნება</h2>
+
+<div class="have">
+
+  <div class="row">
+    <div>
+      <h4>ნამუშევრები facet-ებით</h4>
+      <p>ერთი თამაში = კოდი + გეიმფლეი + სქრინშოტები + სისტემები. ერთი ჩანაწერი, არა სამი.</p>
+    </div><span class="tag p">გეგმაში</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>Case study რვა ბლოკის ტიპით</h4>
+      <p>ტექსტი, მედია, კოდი, დიაგრამა, შედარება, გადაწყვეტილება, მეტრიკები, embed.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>სთორიბორდი მოწესრიგებული პანელებით</h4>
+      <p>Shot number, slugline, action, კამერა, ხანგრძლივობა — და ბმული საბოლოო კადრზე.</p>
+    </div><span class="tag p">გეგმაში</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>Audience lens</h4>
+      <p>Recruiter · Engineer · Client — ერთი კონტენტი, სამი წაკითხვა.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>თვითმართვადი დიზაინი</h4>
+      <p>პალიტრები, ტიპოგრაფია, სპეისინგი, მოძრაობა — მონაცემი, არა კოდი.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>რეგისტრაცია და ავთენტიფიკაცია</h4>
+      <p>PBKDF2, cookie <code>SameSite=Strict</code>, პაროლის აღდგენა. TOTP v1-ში.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>ვერსიები და აღდგენა</h4>
+      <p>Snapshot ყოველ გამოქვეყნებაზე, rollback, preview დაუსრულებელზე.</p>
+    </div><span class="tag p">გეგმაში</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>ShareLink ატრიბუციით</h4>
+      <p>მიზნობრივი ლინკი, lens-ით და focus-ით. ვინ გახსნა და როდის.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>CV სამ წაკითხვად</h4>
+      <p>Recruiter-ს 4 პროექტი, Engineer-ს ყველა და რეპოზიტორიები.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>ფიდბექი მოდერაციით</h4>
+      <p>რეცენზიები, კითხვები, პასუხები — Pending → Published მხოლოდ.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>SEO და მანქანური წაკითხვადობა</h4>
+      <p>schema.org, video sitemap, <code>llms.txt</code>, 301 გადამისამართებები.</p>
+    </div><span class="tag p">ნაწილობრივ</span>
+  </div>
+
+  <div class="row">
+    <div>
+      <h4>ძებნა</h4>
+      <p>SQL v1-ში, სემანტიკური მოგვიანებით — იმავე პორტის უკან.</p>
+    </div><span class="tag b">აშენებულია</span>
+  </div>
+
+</div>
+
+<hr>
+
+<h2>რით განსხვავდება</h2>
+
+<p class="q">
+  შვიდი რამ. თითოეული <em>მექანიზმია</em> და არა განზრახვა — ანუ სისტემა მას
+  აღასრულებს, მე კი არ უნდა მახსოვდეს.
+</p>
+
+<h3><span class="n">01</span> სამი დისციპლინა დაკავშირებულია, არა დახარისხებული</h3>
+<p>
+  მრავალდისციპლინური პორტფოლიოების უმეტესობა სამი ცალკე პორტფოლიოა ერთ საიტში.
+  აქ თამაშის შემდეგ ჩნდება backend პროექტი და ფილმი — <b>და თითოეულთან წერია, რატომ</b>.
+</p>
+<div class="mech">
+  <span class="lb">მექანიზმი</span>
+  <p>
+    დაკავშირებულის ალგორითმი <em>ჯილდოს აძლევს</em> სხვა დისციპლინას, არ სჯის.
+    და ინვარიანტი კრძალავს ხედს, სადაც მხოლოდ ერთი დისციპლინაა.
+  </p>
+</div>
+
+<h3><span class="n">02</span> ერთი უნარი, სამჯერ დამტკიცებული</h3>
+<p>
+  „პაიპლაინები" ერთ გვერდზე აჩვენებს CI/CD-ს backend-იდან, asset pipeline-ს Unity-დან
+  და script→still→clip→cut ჯაჭვს ფილმიდან. ეს აღარ არის სამი ჰობი.
+</p>
+<div class="mech">
+  <span class="lb">მექანიზმი</span>
+  <p><code>Thread</code> მოითხოვს მტკიცებულებას <b>ორი დისციპლინიდან მაინც</b>, თორემ ის უბრალოდ tag-ია.</p>
+</div>
+
+<h3><span class="n">03</span> სთორიბორდი სტრუქტურაა, არა გალერეა</h3>
+<p>
+  ერთი ველიდან — ბმული დაფის კადრიდან საბოლოო მასალაზე — ოთხი ხედი გამოდის:
+  <b>დაფა</b>, <b>დაფა vs საბოლოო</b>, <b>ანიმატიკი</b>, <b>ბეჭდვადი shot list</b>.
+</p>
+<p>
+  მეორე მათგანს — „ეს ვხედავდი, ეს გამოვიდა" — თითქმის არავინ აჩვენებს,
+  რადგან სტრუქტურირებულ მონაცემს მოითხოვს.
+</p>
+
+<h3><span class="n">04</span> AI-ს პროცესი მტკიცებულებაა</h3>
+<p>
+  რომელი მოდელი, რომელი prompt, რომელი seed, რამდენი იტერაცია — კადრ-კადრ.
+  ეს პასუხობს ერთადერთ კითხვას, რომელსაც AI ფილმში მნიშვნელობა აქვს:
+  <em>შემთხვევით გამოვიდა თუ იცოდი, რას აკეთებდი.</em>
+</p>
+<div class="mech">
+  <span class="lb">საზღვარი</span>
+  <p>ყოველ ნაბიჯს აქვს <code>IsPublic</code>. დამალული ჩანს როგორც „3 იტერაცია, prompt დამალული" — სიმართლე პროცესზე, საკუთრების დათმობის გარეშე.</p>
+</div>
+
+<h3><span class="n">05</span> საიტი საკუთარ ინჟინერიას ამტკიცებს</h3>
+<p>
+  <code>/architecture</code> აჩვენებს solution-ის დამოკიდებულების გრაფს,
+  <b>build-ზე Roslyn-ით გენერირებულს</b> — ანუ ვერასდროს მოძველდება — და
+  494 guardrail-ის ბოლო შედეგს.
+</p>
+<p>
+  ინჟინერი ხედავს არა იმას, რასაც <em>ამბობ</em> არქიტექტურაზე, არამედ
+  <b>რა მოწმდება ავტომატურად</b>.
+</p>
+
+<h3><span class="n">06</span> ხელმისაწვდომობა ტიპის ინვარიანტია</h3>
+<p>
+  სურათი alt text-ის გარეშე <b>ვერ იქმნება</b>. პალიტრა WCAG AA-ს ქვემოთ
+  <b>ვერ ინახება</b>. მოძრაობა reduced-motion fallback-ის გარეშე <b>უარყოფილია</b>.
+</p>
+<div class="mech">
+  <span class="lb">რატომ იშვიათია</span>
+  <p>ეს კონსტრუქტორის შემოწმებებია და არა lint-ის გაფრთხილებები. სისტემას <em>ფიზიკურად არ შეუძლია</em> მიუწვდომელი მდგომარეობის შენახვა.</p>
+</div>
+
+<h3><span class="n">07</span> პატიოსნება აღსრულებულია</h3>
+<p>
+  48-საათიანი jam ვერ გასაღდება „გამოშვებულ თამაშად" — სტატუსი სავალდებულოა
+  და <b>სიაშივე ჩანს</b>. გუნდურ ნამუშევარს როლი სჭირდება. უნარი ვერ იტყვის
+  „Advanced" მტკიცებულების გარეშე. პროცენტული ზოლები არ არსებობს.
+</p>
+<div class="mech">
+  <span class="lb">რატომ არის ეს უპირატესობა</span>
+  <p>პორტფოლიოების უმეტესობა შთამბეჭდავად გამოჩენისთვისაა ოპტიმიზებული. აქ <b>გადაჭარბება სტრუქტურულად შეუძლებელია</b> — და ეს გამოცდილი მკითხველისთვის მყისიერად ჩანს.</p>
+</div>
+
+<div class="no">
+  <h3>რას უარყოფს განზრახ</h3>
+  <ul>
+    <li><b>ერთნაირი ბარათების ბადეს</b> — გენერირებული პორტფოლიოს ყველაზე ძლიერი ნიშანი. სია ინდექსად იკითხება, ბადე — გალერეად</li>
+    <li><b>უნარების პროცენტულ ზოლებს</b> — 80% იგონებს სიზუსტეს, რომელიც არავის აქვს</li>
+    <li><b>Carousel-ს მთავარ გვერდზე</b> — კონტენტი, რომელიც თავს მალავს, არავინ კითხულობს</li>
+    <li><b>Breadcrumbs-ს</b> — სამი დონეა სულ</li>
+    <li><b>კუკის ბანერს</b> — დასათანხმებელი არაფერია: არც მესამე მხარის სკრიპტი, არც ანალიტიკის კუკი</li>
+    <li><b>მოძრაობას მოძრაობისთვის</b> — ოთხი გამოყენება, ყველა რაღაცას ხსნის. დანარჩენი უძრავია</li>
+  </ul>
+</div>
+
+<hr>
+
+<h2>სად არის ახლა</h2>
+
+<p>
+  ბექენდი <b>494 შემოწმებით</b> მწვანეა — 104 ენდპოინტი, 100 use case, ათი აგრეგატი.
+  ეს არის ის, რაც ზემოთ „აშენებულია"-დ არის ნიშნული.
+</p>
+<p>
+  დარჩენილი გეგმა <b>87 დავალებაა</b>, დამოკიდებულებების რიგით, თითოეული
+  შემოწმების პირობით. <b>27 დეფექტი</b> ჩაწერილია — მათ შორის ისეთი, რომელიც
+  დოკუმენტაცია მალავდა.
+</p>
+<p>
+  ფრონტენდი <b>ჯერ ერთ მარშრუტზეა</b>. ეს არის ნამდვილი ბლოკერი და გეგმა
+  ამას ღიად წერს, ვიდრე პროცენტში მალავს.
+</p>
+
+<p class="close">
+  ეს პორტფოლიო არ ცდილობს, უკეთესად გამოიყურებოდეს, ვიდრე არის.
+  ის ცდილობს, <b>იყოს შესამოწმებელი</b> — და სწორედ ეს არის განსხვავება,
+  რომელსაც გამოცდილი მკითხველი პირველ ოც წამში ამჩნევს.
+</p>
+
+<footer>
+  ტექნიკური დოკუმენტები: ARCHITECTURE (22 ფენა) · SCHEMA (6 დიაგრამა, 31 ცხრილი) ·
+  FIELD-REFERENCE (ყოველი ველი) · BUILD-PLAN (87 დავალება) ·
+  FRONTEND-DESIGN, INTERACTION, DESIGN-SYSTEM.
+</footer>
+
+</div>
