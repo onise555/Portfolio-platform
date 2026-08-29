@@ -1,7 +1,9 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 139 domain types, 43 enums, 104 endpoints,
-100 use cases, 494 checks green.
+Extracted from the source, not from memory. 107 domain types, 44 enums, 104 endpoints,
+100 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
+written by the runner rather than by a person.
 
 ## 1. Aggregates
 

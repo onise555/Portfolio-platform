@@ -1,7 +1,7 @@
-# Folio (v1.6)
+# Folio (v3.0.2)
 
 A composition-driven portfolio platform: **content is data, presentation is code**, and
-accessibility rules are **type invariants** rather than lint warnings. Eight projects,
+accessibility rules are **type invariants** rather than lint warnings. Nine projects,
 four layers, one dependency arrow.
 
 ```
@@ -17,7 +17,7 @@ the reverse can never happen.
 ```bash
 dotnet restore
 
-./run-tests.sh                # or: .\run-tests.ps1   — all three suites, in order
+./run-tests.sh                # or: .\run-tests.ps1   — all four suites, in order
 dotnet run --project src/Folio.Api
 ```
 
@@ -99,13 +99,17 @@ is one folder away from the code that broke it.
 `ApiResults` derives the status code from the error-code convention `module.reason`,
 so a new use case gets correct codes for free:
 
-| reason | status |
+| reason ends with | status |
 |---|---|
 | `not_found` | 404 |
 | `forbidden` | 403 |
 | `inactive` | 410 Gone |
-| `slug_taken`, `email_taken`, `already_published` | 409 |
+| `_taken`, `in_use`, or a named state conflict | 409 |
 | anything else (invariant violations) | 400 |
+
+Matched on the *end* of the reason. Whole-string matching left `work.block_not_found`
+answering 400 while this table promised 404 — and a table that is only sometimes true is
+worse than no table, because a client believes it.
 
 Every error response is a `ProblemDetails` carrying the raw `code`, so clients branch on
 a stable string instead of parsing prose.
@@ -124,7 +128,7 @@ deliberate choice, not a default:
 | **Optimistic concurrency on every aggregate** | A shadow `ConcurrencyStamp` is added centrally in `OnModelCreating`, so a new aggregate cannot be added without one. Two admin tabs now produce a conflict instead of silent data loss. |
 | **Conditional responses on public reads** | ETag from a hash of the payload plus `Cache-Control`. An unchanged portfolio answers 304 with an empty body — the cheapest response a browser or CDN understands. |
 | **Migrations, not `EnsureCreated`** | `EnsureCreated` cannot evolve a schema; the first change would take the data with it. See below. |
-| **Security headers and a body cap** | `nosniff`, `DENY`, restrictive referrer and permissions policies, 2 MB request limit. |
+| **Security headers and a body cap** | `nosniff`, `DENY`, restrictive referrer and permissions policies, 25 MB request limit (uploads share the pipeline). |
 
 ### SDK version
 
@@ -210,17 +214,22 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 
 ## Known gaps (deliberate, in build order)
 
-1. **No authentication yet.** Admin endpoints resolve the actor from claims; in
-   *Development only* an `X-Folio-Actor` header is accepted so the flow can be exercised.
-   ASP.NET Identity + passkeys land in stage 3, at which point the fallback disappears.
-2. **No migrations yet.** Development uses `EnsureCreated()`. EF migrations replace it
-   before the first deployment.
-3. **No outbox handlers yet.** The dispatcher runs, but nothing subscribes: email,
-   Telegram moderation, cache invalidation and sitemap pings are stage 3.
-4. **Share tokens are stored in plaintext.** They are 256-bit random bearer credentials,
-   so guessing is infeasible — but a database leak would be replayable. Stage 4 stores a
-   hash and shows the plaintext once, at creation.
-5. **No SSR front end yet.** The Angular app consumes these endpoints in stage 1's second half.
+1. **No migrations yet.** Development uses `EnsureCreated()`. EF migrations replace it
+   before the first deployment — and before the facet model lands, so the TPH discriminator
+   never reaches a schema. This is the one gap that blocks the others.
+2. **Share tokens are stored in plaintext.** They are 256-bit random bearer credentials,
+   so guessing is infeasible — but a database leak would be replayable. Storing a hash and
+   showing the plaintext once, at creation, is scheduled.
+3. **No notification handlers yet.** The dispatcher runs and handlers subscribe for slug
+   redirects and output-cache eviction. Email and Telegram are v2 — and the retry has no
+   backoff until then, so it tolerates roughly fifty seconds of a downstream being away.
+4. **No SSR front end yet.** The Angular app is at one route.
+
+Authentication has landed: cookie sessions over the `User` aggregate, PBKDF2-HMAC-SHA256, and
+every owner route now carries a framework authorization requirement rather than relying on each
+handler to remember one. The `X-Folio-Actor` development header still exists and should go: it
+produces no principal, which is why the guardrail suite could not use it once default-deny
+arrived.
 
 ---
 
@@ -291,3 +300,127 @@ cover" is an answer, not a crash. `Result`/`Result<T>` carries a machine-readabl
 travels from the domain through the handler to the HTTP layer unchanged, which is what makes
 the status-code table above a mapping rather than a pile of catch blocks. Exceptions remain
 for genuine faults (a corrupted JSON column, a lost connection).
+
+
+## ADR-9: playable builds and film are hosted elsewhere
+
+`MediaStorageOptions` caps an upload at 25 MB and `LocalMediaStorage` writes one file to
+local disk. A Unity WebGL build is 20–60 MB spread across several files that need correct
+MIME types and `Content-Encoding`, and a two-minute film at 1080p is roughly 130 MB.
+Neither fits, and neither should: self-hosting them means bandwidth, transcoding, HLS and a
+player — three solved problems and one that is not ours.
+
+Builds live on itch.io, reached through `GameFacet.PlayableUrl`; film lives on YouTube or
+Vimeo, reached through `FilmFacet.ExternalUrl`. What stays local is what genuinely needs our
+control: images, where alt text, focal point, variants and EXIF removal are invariants this
+system enforces. Short clips — a gameplay loop, a clip attached to a system note — stay
+local too, because at two to eight megabytes they need no player at all.
+
+## ADR-10: no soft delete
+
+`Archived` already covers "this is over but keep it", and `ContentSnapshot` covers "undo the
+last edit". What `DeletedAt` would add is a filter on every query, and a single forgotten
+`WHERE` resurfaces something the owner deleted — a failure that is silent, and worse than
+the one it prevents. Deletion of shared vocabulary is already refused while anything
+references it, with a count, which is where the real risk lived.
+
+## ADR-11: a custom domain is proxy configuration, not domain model
+
+The multi-tenant shape (`OwnerId` everywhere) stays because the field is already there and
+removing it costs more than keeping it. A per-portfolio hostname does not follow from it:
+routing a hostname is the reverse proxy's job, and putting it in the aggregate would mean
+the domain owning a deployment concern it cannot validate.
+
+## ADR-12: localisation is designed now and built in v2
+
+`LocalizedText` does not exist — earlier documentation claimed it did. Building it now would
+be premature, but leaving its shape undecided would not: retrofitting localisation is the
+classic expensive migration, because every text column becomes a decision taken under
+pressure later.
+
+The shape is decided here. A localised value is a small map from BCP-47 tag to string with a
+required default, persisted inside the same JSON column that already holds its owner, so
+adding a language is not a schema change. English is the default because the audience is
+international; Georgian is first-class rather than a translation layer, which is also why the
+typography splits by `unicode-range` rather than picking one family.
+
+## ADR-13: TOTP in v1, passkeys after
+
+Passkeys are the better credential and the specification asked for them first. Fido2.NET is
+an additional dependency on .NET 8, and the account it protects is a single owner account
+that already has PBKDF2-HMAC-SHA256 behind a `SameSite=Strict` cookie. TOTP closes most of
+the remaining gap with no new dependency, so it lands first and passkeys follow when the
+admin zone makes the enrolment flow worth building.
+
+## ADR-14: which document wins
+
+Fourteen documents describe this system, and when two disagree the reader has no way to
+tell which is right. That is not hypothetical: three of them named a different accent
+colour and a different display typeface, and one asserted a primitive that has never
+existed.
+
+Precedence, highest first:
+
+1. **The code.** It is what runs.
+2. **Generated documents** — the architecture graph, the error catalogue, the enum
+   inventory. They cannot drift because nobody writes them.
+3. **Authored documents.** They explain intent, and intent is exactly the thing code cannot
+   record. They are also the only kind that can be wrong.
+
+Ownership, so that two documents do not both describe one decision:
+
+| Subject | Owner |
+|---|---|
+| Layers, invariants, defects, delivery order | `docs/ARCHITECTURE.html` |
+| Tables, columns, relationships, indexes | `docs/SCHEMA.html` |
+| Every field and where it appears | `docs/FIELD-REFERENCE.html` |
+| What the portfolio offers, per route | `docs/INVENTORY.html` |
+| Build order and verification conditions | `docs/BUILD-PLAN.html` |
+| Design tokens, type, layout | `docs/DESIGN-SYSTEM.html` |
+| Backend decisions and their reasons | this file |
+
+A document that mentions something another document owns links to it rather than restating
+it. Restating is how the three accent colours happened.
+
+## ADR-15: the documentation is asserted, not maintained
+
+Counts in prose rot. `BACKEND-MAP` claimed 493 checks and 199 application checks; the real
+numbers were 494 and 200, and nobody noticed because nothing was watching. A guardrail now
+reads the numbers the documents state and compares them to the ones the system reports, so a
+stale figure fails a run rather than misleading a reader.
+
+This is the same argument as the rest of the suite: anything that has to be remembered will
+eventually be forgotten, and the cheapest place to catch that is a test.
+
+## ADR-16: one snapshot record per facet, not one flat record for all of them
+
+`BlockSnap` persists eight block types as a single record with 23 nullable parameters,
+discriminated by a `Type` string and mapped by a hand-written switch. It works, and at eight
+small types it is honest about what it is.
+
+Seven facets do not fit that shape. `GameFacet` alone carries fifteen fields, `FilmFacet`
+twelve, and `SequenceFacet` and `ProvenanceFacet` each carry a nested collection whose
+element has eleven of its own. Flattened, that is roughly forty-five nullable parameters on
+one record, and every `basis with { ... }` becomes a place to put a value in the wrong slot.
+
+So the discriminator stays and the payload moves:
+
+```csharp
+public sealed record FacetSnap(
+    string Type,
+    CodeFacetSnap? Code = null,
+    GameFacetSnap? Game = null,
+    FilmFacetSnap? Film = null,
+    SequenceFacetSnap? Sequence = null,
+    GalleryFacetSnap? Gallery = null,
+    DesignFacetSnap? Design = null,
+    ProvenanceFacetSnap? Provenance = null);
+```
+
+Seven nullable fields instead of forty-five, each facet's own record holding its own shape
+and its own nested collections. `WhenWritingNull` means only the populated branch is written,
+so the stored JSON reads as `{"type":"game","game":{ ... }}`. Adding an eighth facet is one
+record, one field and one switch arm.
+
+ADR-4 is unchanged by this: each `XFacetSnap` still maps back through the domain factory, so
+a row that violates an invariant still throws on load rather than entering the system quietly.
