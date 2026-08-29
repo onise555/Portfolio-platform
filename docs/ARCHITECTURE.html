@@ -2553,6 +2553,24 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><code>CLAUDE.md</code></td>
         <td><span class="chip ok">გასწორდა</span></td>
       </tr>
+      <tr>
+        <td class="num-col">15</td>
+        <td><code>MediaAsset</code>-ს <b>კადრირების წერტილი აკლია</b>. ერთი ყდა სამ თანაფარდობაში ჩნდება — რიგში, case study-ის თავში და <code>og:image</code>-ში 1200×630 — და ცენტრზე ავტომატური კადრირება პორტრეტს თავს აჭრის</td>
+        <td><code>MediaAsset.cs</code></td>
+        <td>2 ველი + მიგრაცია</td>
+      </tr>
+      <tr>
+        <td class="num-col">16</td>
+        <td><code>MediaAsset</code>-ს აკლია <code>DurationMs</code> (ვიდეოს <code>VideoObject</code> სჭირდება), <code>Placeholder</code> (blurhash — CLS) და <code>Bytes</code>/<code>ContentType</code></td>
+        <td><code>MediaAsset.cs</code></td>
+        <td>მედია-პაიპლაინთან ერთად</td>
+      </tr>
+      <tr>
+        <td class="num-col">17</td>
+        <td><b>ფილმის ვიდეო არ ეტევა.</b> 2:14 1080p ≈ 130 MB, ლიმიტი 20 MB. იგივე მიზეზი, რაც #12 — გამოსავალი <code>FilmFacet.ExternalUrl</code> (YouTube/Vimeo)</td>
+        <td><code>LocalMediaStorage</code></td>
+        <td>გადაწყვეტილება — იხ. §21</td>
+      </tr>
     </tbody>
   </table>
   </div>

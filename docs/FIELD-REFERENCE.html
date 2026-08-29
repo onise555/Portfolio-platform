@@ -130,10 +130,11 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
     <li><a href="#g"><span>G</span> Gallery · Design</a></li>
     <li><a href="#h"><span>H</span> Provenance</a></li>
     <li><a href="#i"><span>I</span> Thread</a></li>
-    <li><a href="#j"><span>J</span> კავშირები</a></li>
-    <li><a href="#k"><span>K</span> ხილვადობა</a></li>
-    <li><a href="#l"><span>L</span> ადმინი</a></li>
-    <li><a href="#m"><span>M</span> ვალიდაცია</a></li>
+    <li><a href="#j"><span>J</span> მედია</a></li>
+    <li><a href="#k"><span>K</span> კავშირები</a></li>
+    <li><a href="#l"><span>L</span> ხილვადობა</a></li>
+    <li><a href="#m"><span>M</span> ადმინი</a></li>
+    <li><a href="#n"><span>N</span> ვალიდაცია</a></li>
   </ol>
 </nav>
 
@@ -460,8 +461,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
 </section>
 
 <!-- J -->
-<section id="j">
-  <h2 class="h"><span class="n">J</span> კავშირები — რა რას ებმის</h2>
+<section id="k">
+  <h2 class="h"><span class="n">K</span> კავშირები — რა რას ებმის</h2>
 
   <p class="lede">
     ბაზაში FK მხოლოდ აგრეგატის შიგნითაა. ქვემოთ ლოგიკური კავშირები —
@@ -498,9 +499,120 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
   </div>
 </section>
 
+<!-- J -->
+<section id="j">
+  <h2 class="h"><span class="n">J</span> მედია</h2>
+
+  <p class="lede">
+    ყოველ პროექტს ყდა აქვს, ფილმს ვიდეო, თამაშს სქრინშოტები. ქვემოთ ის, რაც
+    <code>MediaAsset</code>-ს დღეს აქვს, რა აკლია, და <b>რა უნდა ჰოსტდებოდეს სად</b>.
+  </p>
+
+  <h3>MediaAsset — დღევანდელი მდგომარეობა</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th></tr></thead>
+    <tbody>
+      <tr><td><code>OwnerId</code></td><td><code>UserId</code></td><td><span class="t a">არის</span></td><td>ბიბლიოთეკის იზოლაცია — დრაფტების ყდები არ გაჟონავს</td></tr>
+      <tr><td><code>Kind</code></td><td><code>MediaKind</code></td><td><span class="t a">არის</span></td><td>Image · Video</td></tr>
+      <tr><td><code>StorageKey</code></td><td><code>string</code></td><td><span class="t a">არის</span></td><td>≤500, სერვერზე გენერირებული</td></tr>
+      <tr><td><code>AltText</code></td><td><code>string?</code></td><td><span class="t a">არის</span></td><td><b>სურათზე სავალდებულო</b>, ≤300 — <code>media.alt_required</code></td></tr>
+      <tr><td><code>Width</code> · <code>Height</code></td><td><code>int?</code></td><td><span class="t a">არის</span></td><td>ერთად ან არცერთი, &gt;0</td></tr>
+      <tr><td><code>FocalX</code> · <code>FocalY</code></td><td><code>decimal?</code></td><td><span class="t n">აკლია</span></td><td>0..1 — კადრირების წერტილი</td></tr>
+      <tr><td><code>DurationMs</code></td><td><code>int?</code></td><td><span class="t n">აკლია</span></td><td>ვიდეოზე სავალდებულო</td></tr>
+      <tr><td><code>Placeholder</code></td><td><code>string?</code></td><td><span class="t n">აკლია</span></td><td>blurhash ან LQIP — CLS = 0</td></tr>
+      <tr><td><code>Bytes</code> · <code>ContentType</code></td><td><code>long</code> · <code>string</code></td><td><span class="t n">აკლია</span></td><td>magic bytes-იდან, არა გაფართოებიდან</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">რატომ არის კადრირების წერტილი აუცილებელი და არა კომფორტი</span>
+    <p>
+      ერთი ყდა სამ სხვადასხვა თანაფარდობაში ჩნდება: ინდექს-რიგში, case study-ის
+      თავში და <code>og:image</code>-ში (1200×630). ცენტრზე ავტომატური კადრირება
+      პორტრეტს თავს აჭრის. <code>FocalX/Y</code> ორი ციფრია, რომელიც ამას აგვარებს
+      ერთხელ და სამივე ადგილისთვის.
+    </p>
+  </div>
+
+  <h3>რა ჰოსტდება სად</h3>
+
+  <p>
+    <code>MediaStorageOptions.MaxBytes</code> 20 MB-ია. ეს <b>საკმარისია სურათებისთვის
+    და საკმარისი არ არის სხვა ყველაფრისთვის</b> — და ეს არ არის ლიმიტის პრობლემა,
+    არამედ სწორი გადაწყვეტილება.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>სად</th><th>რატომ</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>ყდები, სქრინშოტები, დაფის პანელები, გალერეა</td>
+        <td><b>საკუთარი საცავი</b></td>
+        <td>1–4 MB თითო, ვარიანტებით (AVIF/WebP/JPEG × 4 სიგანე). სრული კონტროლი, EXIF მოცილებული</td>
+      </tr>
+      <tr>
+        <td><b>ფილმის ვიდეო</b></td>
+        <td><b>YouTube / Vimeo</b> → <code>FilmFacet.ExternalUrl</code></td>
+        <td>2:14 1080p ≈ <b>130 MB</b>. თვითჰოსტინგი ნიშნავს bandwidth-ს, transcode-ს, HLS-ს და პლეერს — სამივე ამოხსნილი პრობლემაა</td>
+      </tr>
+      <tr>
+        <td>მოკლე კლიპები (<code>SystemNote.Clip</code>, გეიმფლეი 10–20 წმ)</td>
+        <td>საკუთარი, MP4 ლუპად</td>
+        <td>2–8 MB. პლეერი არ სჭირდება, <code>&lt;video muted loop&gt;</code> საკმარისია</td>
+      </tr>
+      <tr>
+        <td><b>თამაშის build</b></td>
+        <td><b>itch.io</b> → <code>GameFacet.PlayableUrl</code></td>
+        <td>20–60 MB, რამდენიმე ფაილი, <code>.wasm</code> MIME და Brotli. itch ამას უფასოდ აგვარებს</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <p>
+    ანუ საკუთარ საცავში მხოლოდ ის რჩება, რაზეც <b>კონტროლი მართლა გჭირდება</b> —
+    სურათები, სადაც alt text, კადრირება, ვარიანტები და EXIF-ის მოცილება შენი
+    ინვარიანტებია. დანარჩენი გარეთაა, სადაც ის უკეთ არის ამოხსნილი.
+  </p>
+
+  <h3>რა მედია სჭირდება თითოეულ დისციპლინას</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th></th><th>სავალდებულო</th><th>ძლიერად რეკომენდებული</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>Fullstack</b></td>
+        <td>ყდა</td>
+        <td>არქიტექტურის დიაგრამა (<code>DiagramBlock</code>), UI-ის სქრინშოტი</td>
+      </tr>
+      <tr>
+        <td><b>თამაში</b></td>
+        <td>ყდა · <b>3–8 სქრინშოტი</b> (<code>GalleryFacet</code>)</td>
+        <td>გეიმფლეი 20–40 წმ · თითო სისტემაზე კლიპი · playable ბმული</td>
+      </tr>
+      <tr>
+        <td><b>ფილმი</b></td>
+        <td>ყდა · <b>პოსტერი</b> · ვიდეო ან <code>ExternalUrl</code></td>
+        <td>დაფის პანელები · <code>DeliveredShot</code> თითოზე · რეფერენსები provenance-ში</td>
+      </tr>
+      <tr>
+        <td><b>სთორიბორდი</b></td>
+        <td>ყდა · <b>≥3 პანელის სურათი</b>, თითოს alt text-ით</td>
+        <td>საბოლოო კადრები შედარებისთვის</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <p>
+    <b>ყდა ყოველთვის სავალდებულოა</b> გამოქვეყნებისას — <code>work.cover_required</code>.
+    ეს არის ერთადერთი მედია, რომლის გარეშეც ნამუშევარი ვერ გამოქვეყნდება,
+    რადგან ყდის გარეშე ინდექს-რიგი დანგრეულია.
+  </p>
+</section>
+
 <!-- K -->
-<section id="k">
-  <h2 class="h"><span class="n">K</span> ხილვადობა — რა როდის ჩანს</h2>
+<section id="l">
+  <h2 class="h"><span class="n">L</span> ხილვადობა — რა როდის ჩანს</h2>
 
   <div class="tw"><table>
     <thead><tr><th>ხედი</th><th>რა შედის</th><th>რა არასდროს</th></tr></thead>
@@ -556,8 +668,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
 </section>
 
 <!-- L -->
-<section id="l">
-  <h2 class="h"><span class="n">L</span> ადმინის რედაქტორები</h2>
+<section id="m">
+  <h2 class="h"><span class="n">M</span> ადმინის რედაქტორები</h2>
 
   <p class="lede">
     ყოველ facet-ს თავისი რედაქტორი სჭირდება. ერთი უნივერსალური ფორმა ვერ
@@ -594,8 +706,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
 </section>
 
 <!-- M -->
-<section id="m">
-  <h2 class="h"><span class="n">M</span> ვალიდაციის რეესტრი</h2>
+<section id="n">
+  <h2 class="h"><span class="n">N</span> ვალიდაციის რეესტრი</h2>
 
   <p class="lede">
     ყოველი წესი, სტაბილური კოდით. ეს არის სია, რომელსაც ტესტები ამოწმებენ
