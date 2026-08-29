@@ -394,18 +394,20 @@ footer {
     <li><a href="#s1"><span>01</span> დისციპლინების მოდელი</a></li>
     <li><a href="#s2"><span>02</span> გადაკვეთა</a></li>
     <li><a href="#s3"><span>03</span> დომენი</a></li>
-    <li><a href="#s4"><span>04</span> კონტენტის ციკლი</a></li>
-    <li><a href="#s5"><span>05</span> კომპოზიცია</a></li>
-    <li><a href="#s6"><span>06</span> Application</a></li>
-    <li><a href="#s7"><span>07</span> Infrastructure</a></li>
-    <li><a href="#s8"><span>08</span> API</a></li>
-    <li><a href="#s9"><span>09</span> Cross-cutting</a></li>
-    <li><a href="#s10"><span>10</span> გამორჩეული ფენა</a></li>
-    <li><a href="#s11"><span>11</span> ინტელექტი</a></li>
-    <li><a href="#s12"><span>12</span> ვერიფიკაცია</a></li>
-    <li><a href="#s13"><span>13</span> მიწოდება</a></li>
-    <li><a href="#s14"><span>14</span> გადაწყვეტილებები</a></li>
-    <li><a href="#s15"><span>15</span> გასასწორებელი</a></li>
+    <li><a href="#s4"><span>04</span> ბაზის სქემა</a></li>
+    <li><a href="#s5"><span>05</span> ჩატვირთვის გეგმა</a></li>
+    <li><a href="#s6"><span>06</span> კონტენტის ციკლი</a></li>
+    <li><a href="#s7"><span>07</span> კომპოზიცია</a></li>
+    <li><a href="#s8"><span>08</span> Application</a></li>
+    <li><a href="#s9"><span>09</span> Infrastructure</a></li>
+    <li><a href="#s10"><span>10</span> API</a></li>
+    <li><a href="#s11"><span>11</span> Cross-cutting</a></li>
+    <li><a href="#s12"><span>12</span> გამორჩეული ფენა</a></li>
+    <li><a href="#s13"><span>13</span> ინტელექტი</a></li>
+    <li><a href="#s14"><span>14</span> ვერიფიკაცია</a></li>
+    <li><a href="#s15"><span>15</span> მიწოდება</a></li>
+    <li><a href="#s16"><span>16</span> გადაწყვეტილებები</a></li>
+    <li><a href="#s17"><span>17</span> გასასწორებელი</a></li>
   </ol>
 </nav>
 
@@ -888,7 +890,450 @@ score = 5 * sharedThreads
 
 <!-- ============ 4 ============ -->
 <section id="s4">
-  <h2 class="head"><span class="num">04</span> კონტენტის ციკლი</h2>
+  <h2 class="head"><span class="num">04</span> ბაზის სქემა</h2>
+
+  <p class="lede">
+    არც სპეციფიკაციაში და არც ამ დოკუმენტის წინა რედაქციაში ბაზის სქემა არ ყოფილა.
+    ქვემოთ ის გამოყვანილია <b>EF-ის კონფიგურაციიდან</b>, არა წარმოსახვიდან — და შემდეგ
+    ნაჩვენებია, რა უნდა შეიცვალოს, სანამ პირველი მიგრაცია დაიწერება.
+  </p>
+
+  <h3>ცხრილების ინვენტარი</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ცხრილი</th><th>რას ინახავს</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td><code>Users</code></td><td>იდენტობა, როლი, credential-ები</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>Portfolios</code></td><td>slug, პროფილი, სექციები, CV მონაცემები — ყველა JSON-ად</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>WorkItems</code></td><td>TPH სამი ქვეტიპით, ბლოკები JSON-ად</td><td><span class="chip part">გადასაკეთებელი</span></td></tr>
+      <tr><td><code>Feedbacks</code></td><td>ფიდბექი, მოდერაცია, პასუხი</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td>token, lens, ვადა, მთვლელი</td><td><span class="chip part">+2 სვეტი</span></td></tr>
+      <tr><td><code>PresentationProfiles</code></td><td>პალიტრები, ტიპოგრაფია, მოძრაობა</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>MediaAssets</code></td><td>ფაილი, alt text, ზომები</td><td><span class="chip part">+ვარიანტები</span></td></tr>
+      <tr><td><code>Technologies</code> · <code>Tools</code> · <code>Tags</code></td><td>საერთო ლექსიკონი</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>SlugRedirects</code></td><td>301-ის ისტორია, ჯაჭვები ერთ ნახტომად</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>Outbox</code></td><td>ინტეგრაციული ივენთები, sequence-ით დალაგებული</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>AuditLog</code></td><td>ვინ, რა, როდის — მნიშვნელობების გარეშე</td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td><code>Disciplines</code></td><td>დისციპლინების ტაქსონომია</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>Threads</code> · <code>ThreadEvidence</code></td><td>გადამკვეთი არგუმენტი და მისი მტკიცებულება</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>ContentSnapshots</code></td><td>publish-ის ასლი, rollback-ისთვის</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>IdempotencyKeys</code></td><td>შენახული პასუხი გასაღების მიხედვით, 24 სთ</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>ProcessedMessages</code></td><td>inbox — ორჯერ მიწოდება ორ წერილს არ ნიშნავს</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>MediaVariants</code></td><td>AVIF/WebP/JPEG × 4 სიგანე, თითო asset-ზე</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><b>5 საპროექციო ცხრილი</b></td><td>ქვემოთ — ეს არის ყველაზე მნიშვნელოვანი დამატება</td><td><span class="chip gap">ახალი</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>კავშირები: ბაზაში უცხო გასაღები არ არსებობს</h3>
+
+  <p>
+    მთელ სქემაში <code>HasOne</code>, <code>WithMany</code> და <code>HasForeignKey</code>
+    <b>ნულჯერ</b> გვხვდება. ყოველი აგრეგატთაშორისი მითითება — <code>OwnerId</code>,
+    <code>PortfolioId</code>, <code>ThemeId</code>, <code>CoverImage</code> — უბრალო
+    <code>uniqueidentifier</code> სვეტია, ყოველგვარი შეზღუდვის გარეშე.
+  </p>
+
+  <p>
+    ეს <b>განზრახაა და სწორია</b>: აგრეგატები ერთმანეთს მხოლოდ id-ით იცნობენ, და FK
+    ბაზაში მათ ერთ ტრანზაქციულ საზღვრად აქცევდა. მაგრამ ფასი უნდა ვიცოდეთ:
+  </p>
+
+  <ul>
+    <li>ბაზას <b>რეფერენციული მთლიანობა არ აქვს</b> — ობიექტი შეიძლება დაობლდეს</li>
+    <li>წაშლის დაცვა მთლიანად <code>ReferenceGuard</code>-ზეა, ანუ აპლიკაციის კოდში</li>
+    <li>პირდაპირი SQL, მიგრაციის შეცდომა ან პარალელური წაშლა ამ დაცვას გვერდს უვლის</li>
+  </ul>
+
+  <blockquote>
+    <p>
+      <b>გადაწყვეტილება.</b> აგრეგატებს <em>შორის</em> FK არ ჩნდება — ეს ზღვარი რჩება.
+      მაგრამ ქვემოთ დამატებული საპროექციო ცხრილები <em>აგრეგატის შიგნითაა</em>:
+      ისინი პერსისტენციის დეტალია და არა დომენური კავშირი, ამიტომ იღებენ
+      <b>ნამდვილ FK-ს <code>ON DELETE CASCADE</code>-ით</b> მშობელ <code>WorkItems</code>-ზე.
+      ასე პროექცია ვერასდროს გადარჩება იმ ჩანაწერს, რომელსაც აღწერს.
+    </p>
+  </blockquote>
+
+  <h3>JSON-ის სტრატეგია და მისი ზღვარი</h3>
+
+  <p>
+    ყველაფერი ჩაშენებული — ბლოკები, სექციები, ტეგები, tech stack, გალერეა, უნარები,
+    პალიტრები — ინახება <b>ერთ <code>nvarchar</code> სვეტად</b> <code>HasConversion</code>-ით.
+    სპეციფიკაცია §1.3 ითხოვდა <code>OwnsMany(...).ToJson()</code>-ს; დაიწერა
+    ValueConverter. განსხვავება არსებითია:
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th></th><th><code>ToJson()</code> (სპეციფიკაცია)</th><th><code>HasConversion</code> (რეალობა)</th></tr></thead>
+    <tbody>
+      <tr><td>სვეტის ტიპი</td><td>JSON</td><td>ჩვეულებრივი ტექსტი</td></tr>
+      <tr><td>შიგნით ფილტრაცია</td><td>SQL Server-ზე შესაძლებელი</td><td><b>შეუძლებელი</b></td></tr>
+      <tr><td>ინდექსი შიგთავსზე</td><td>computed column-ით</td><td><b>შეუძლებელი</b></td></tr>
+      <tr><td>SQLite პარიტეტი</td><td>ნაწილობრივი</td><td>სრული</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    შედეგი უკვე ჩანს კოდში. <code>ReferenceGuard</code>, რომელიც ამოწმებს ტეგის წაშლა
+    დასაშვებია თუ არა, <b>მეხსიერებაში ტვირთავს ყველა work item-სა და ყველა პორტფოლიოს</b>
+    მთელი JSON-ით — და თვითონვე წერს, რომ გამოსავალი join ცხრილია:
+  </p>
+
+<pre><code><span class="c">// ReferenceGuard.cs — კოდის საკუთარი კომენტარი
+// "Counts references in memory rather than in SQL, because almost every reference
+//  lives inside a JSON column ... If this ever stops being true, the fix is a join
+//  table for the two many-to-many relationships, not a cleverer query."</span>
+
+<span class="k">var</span> work       = <span class="k">await</span> _db.WorkItems.AsNoTracking().ToListAsync(ct);   <span class="c">// ყველა</span>
+<span class="k">var</span> portfolios = <span class="k">await</span> _db.Portfolios.AsNoTracking().ToListAsync(ct);  <span class="c">// ყველა</span>
+</code></pre>
+
+  <div class="note">
+    <span class="label">რატომ ხდება ეს ახლა ბლოკერად</span>
+    <p>
+      დღეს ეს ატანადია — ათეული work item. მაგრამ §02-ის მექანიზმები
+      <b>SQL-ში ფილტრაციას მოითხოვენ</b>: <code>WorkFilter(HasAnyFacet, Disciplines, Tags)</code>,
+      <code>RelatedWorkQuery</code>-ის ქულა საერთო ტექნოლოგიებზე, „C# — Backend · Games"
+      უნარების ბლოკში. არცერთი ვერ გაეშვება გაუმჭვირვალე JSON-ზე. ანუ არჩევანი არ არის
+      „ოპტიმიზაცია მოგვიანებით" — გადაკვეთის ფენა ამის გარეშე <em>საერთოდ არ მუშაობს</em>.
+    </p>
+  </div>
+
+  <h3>საპროექციო ცხრილები — JSON რჩება წყაროდ, გვერდით დგება ინდექსი</h3>
+
+  <p>
+    სტანდარტული ნიმუში: <b>ჭეშმარიტების წყარო JSON-ია</b>, გვერდით კი თხელი,
+    ინდექსირებადი ასლი, რომელიც <b>იმავე ტრანზაქციაში</b> ახლდება.
+  </p>
+
+<pre><code>WorkItemFacets       (WorkItemId FK CASCADE, Kind      int)  PK(WorkItemId, Kind)
+WorkItemTags         (WorkItemId FK CASCADE, TagId     uuid) PK(WorkItemId, TagId)
+WorkItemTechnologies (WorkItemId FK CASCADE, TechId    uuid) PK(WorkItemId, TechId)
+WorkItemTools        (WorkItemId FK CASCADE, ToolId    uuid) PK(WorkItemId, ToolId)
+WorkItemDisciplines  (WorkItemId FK CASCADE, DisciplineId uuid) PK(WorkItemId, DisciplineId)
+
+<span class="c">// თითოეულს მეორე ინდექსი უკუმიმართულებით:
+//   IX_WorkItemTags_TagId (TagId, WorkItemId)  — "ვის აქვს ეს ტეგი"</span>
+</code></pre>
+
+  <p><b>სინქრონიზაციის წესი.</b> ერთი ადგილი, არა ას ერთი:</p>
+
+<pre><code><span class="c">// SaveChanges-ის დროს, WorkItem-ის ყოველ ჩაწერაზე: წაშალე და ჩასვი ხელახლა.
+// ნაკრებები პატარაა (ერთეულები), ამიტომ delta-ს გამოთვლა ზედმეტი სირთულეა.</span>
+<span class="k">public sealed class</span> WorkItemProjectionInterceptor : SaveChangesInterceptor
+{
+    <span class="c">// ყოველი შეცვლილი WorkItem-ისთვის:
+    //   DELETE FROM WorkItemTags WHERE WorkItemId = @id;  INSERT ...
+    // იმავე ტრანზაქციაში, ანუ პროექცია ვერასდროს დაშორდება JSON-ს.</span>
+}
+</code></pre>
+
+  <p>
+    <b>Guardrail:</b> ტესტი, რომელიც ყოველი work item-ისთვის ადარებს JSON-ს პროექციას.
+    თუ ისინი ერთმანეთს დაშორდა, suite წითლდება — და არა გვერდი, რომელიც ჩუმად ცარიელდება.
+  </p>
+
+  <h3><code>WorkItems</code> facet-ების შემდეგ</h3>
+
+<pre><code><span class="c">-- იშლება: დისკრიმინატორი და ქვეტიპების 12 სვეტი
+--   Kind, RepositoryUrl, LiveUrl, TechJson, Video, Duration, Role,
+--   MediaClient, ToolsJson, Discipline, DesignClient, GalleryJson, DesignToolsJson</span>
+
+WorkItems
+  Id                uuid          PK
+  PortfolioId       uuid          NOT NULL          <span class="c">-- FK არ არის (აგრეგატის ზღვარი)</span>
+  Title             nvarchar(120) NOT NULL
+  Summary           nvarchar(500) NOT NULL
+  Slug              nvarchar(80)  NOT NULL
+  CoverImage        uuid          NULL
+  State             int           NOT NULL
+  PublishedAt       datetimeoffset NULL
+  PeriodJson        nvarchar(200) NOT NULL
+  SeoJson           nvarchar(600) NOT NULL
+  CustomLayoutJson  nvarchar(max) NULL
+  BlocksJson        nvarchar(max) NOT NULL          <span class="c">-- 8 ბლოკის ტიპი</span>
+  TagsJson          nvarchar(max) NOT NULL
+  <span class="k">FacetsJson        nvarchar(max) NOT NULL          -- ახალი: 7 facet</span>
+  ConcurrencyStamp  uuid          NOT NULL
+
+  UNIQUE (PortfolioId, Slug)
+  INDEX  (PortfolioId, State, PublishedAt)          <span class="c">-- სიის ძირითადი გზა</span>
+  INDEX  (PortfolioId, State) INCLUDE (Title, Summary, Slug, CoverImage, PublishedAt)
+</code></pre>
+
+  <p>
+    <code>(PortfolioId, Kind)</code> ინდექსი იშლება დისკრიმინატორთან ერთად —
+    მის ადგილს <code>WorkItemFacets</code> იკავებს.
+  </p>
+
+  <h3>ახალი ცხრილები</h3>
+
+<pre><code>ContentSnapshots
+  Id           uuid PK
+  WorkItemId   uuid NULL          <span class="c">-- ერთი ან მეორე, არასდროს ორივე</span>
+  PortfolioId  uuid NULL
+  Revision     int  NOT NULL      <span class="c">-- 1-დან, ერთეულით</span>
+  Payload      nvarchar(max)      <span class="c">-- სრული JSON ასლი, შეკუმშული</span>
+  PayloadHash  char(64)           <span class="c">-- იდენტური publish მეორედ არ იწერება</span>
+  Label        nvarchar(80) NULL
+  AuthorId     uuid NOT NULL
+  CreatedAt    datetimeoffset NOT NULL
+  UNIQUE (WorkItemId, Revision)   UNIQUE (PortfolioId, Revision)
+  INDEX  (WorkItemId, CreatedAt DESC)
+  CHECK  ((WorkItemId IS NULL) &lt;&gt; (PortfolioId IS NULL))
+
+Threads                              ThreadEvidence
+  Id          uuid PK                  ThreadId     uuid FK CASCADE
+  PortfolioId uuid NOT NULL            WorkItemId   uuid NOT NULL
+  Title       nvarchar(80)             DisciplineId uuid NOT NULL
+  Claim       nvarchar(300)            Note         nvarchar(300)
+  Order       int                      AnchorBlockId uuid NULL
+  ConcurrencyStamp uuid                PK (ThreadId, WorkItemId)
+                                       INDEX (WorkItemId)
+
+IdempotencyKeys                      ProcessedMessages
+  Key        nvarchar(120) PK          MessageId   uuid
+  ActorId    uuid                      HandlerName nvarchar(200)
+  RequestHash char(64)                 ProcessedAt datetimeoffset
+  StatusCode int                       PK (MessageId, HandlerName)
+  Body       nvarchar(max)
+  CreatedAt  datetimeoffset
+  INDEX (CreatedAt)                 <span class="c">-- 24 სთ-ზე ძველის გასუფთავება</span>
+
+MediaVariants
+  MediaId uuid FK CASCADE, Format int, Width int, StorageKey nvarchar(500), Bytes int
+  PK (MediaId, Format, Width)
+</code></pre>
+
+  <h3>ინდექსების კატალოგი — თითოეული თავისი მოთხოვნით</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ინდექსი</th><th>რომელ მოთხოვნას ემსახურება</th></tr></thead>
+    <tbody>
+      <tr><td><code>Portfolios(Slug)</code> UNIQUE</td><td>საჯარო გვერდის ჩატვირთვა slug-ით</td></tr>
+      <tr><td><code>Portfolios(OwnerId)</code></td><td>ადმინის სია</td></tr>
+      <tr><td><code>WorkItems(PortfolioId, Slug)</code> UNIQUE</td><td>case study slug-ით + უნიკალურობის ინვარიანტი</td></tr>
+      <tr><td><code>WorkItems(PortfolioId, State, PublishedAt)</code></td><td>საჯარო სია, დალაგებული — ძირითადი გზა</td></tr>
+      <tr><td><code>WorkItemFacets(Kind, WorkItemId)</code></td><td>„მაჩვენე ის, რასაც <code>GameFacet</code> აქვს"</td></tr>
+      <tr><td><code>WorkItemTags(TagId, WorkItemId)</code></td><td>ტეგით ფილტრი + <code>ReferenceGuard</code> ერთი <code>COUNT</code>-ით</td></tr>
+      <tr><td><code>WorkItemTechnologies(TechId, WorkItemId)</code></td><td>დაკავშირებული სამუშაოს ქულა + უნარის მტკიცებულება</td></tr>
+      <tr><td><code>ShareLinks(Token)</code> UNIQUE</td><td><code>/s/{token}</code> — ერთი წაკითხვა</td></tr>
+      <tr><td><code>Feedbacks(PortfolioId, Status, SubmittedAt)</code></td><td>მოდერაციის რიგი და საჯარო რეცენზიები</td></tr>
+      <tr><td><code>SlugRedirects(Kind, Scope, OldSlug)</code> UNIQUE</td><td>301 ერთი წაკითხვით</td></tr>
+      <tr><td><code>Outbox(ProcessedAt, Sequence)</code></td><td>dispatcher-ის რიგი</td></tr>
+      <tr><td><code>Users(Email)</code> UNIQUE · <code>(PasswordResetDigest)</code></td><td>შესვლა და პაროლის აღდგენა</td></tr>
+      <tr><td><code>ContentSnapshots(WorkItemId, CreatedAt DESC)</code></td><td>ვერსიების სია rollback-ისთვის</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>კონკურენტულობა და პროვაიდერების პარიტეტი</h3>
+
+  <ul>
+    <li>
+      <b>Shadow stamp</b> ყოველ აგრეგატის ფესვზე, ცენტრალურად დამატებული
+      <code>OnModelCreating</code>-ში — ანუ ახალი აგრეგატი მის გარეშე ვერ შემოვა.
+      TPH-ის წაშლის შემდეგ ის კომენტარი, რომელიც ქვეტიპებზე გაორმაგებას ხსნიდა,
+      აღარ არის საჭირო. Stamp გამოდის <code>ETag</code>-ად და ბრუნდება
+      <code>If-Match</code>-ით (§10).
+    </li>
+    <li>
+      <b>SQLite ↔ SQL Server.</b> SQLite-ს თარიღის ტიპი არ აქვს, ამიტომ
+      <code>DateTimeOffset</code> ბინარულად ინახება მხოლოდ იქ. ეს ნიშნავს, რომ
+      <b>ორივე პროვაიდერზე ერთი და იგივე integration ტესტები უნდა გაირბინოს</b> —
+      დღეს მხოლოდ SQLite-ზე ირბენს, ანუ SQL Server-ის ქცევა გადაუმოწმებელია.
+      Testcontainers-ის ერთადერთი რეალური საჭიროება სწორედ ეს არის.
+    </li>
+    <li>
+      <code>nvarchar(max)</code> სვეტები SQL Server-ზე row-ის გარეთ ინახება — ანუ
+      <code>BlocksJson</code>-ის არჩევა ცალკე წაკითხვაა. ეს კიდევ ერთი მიზეზია,
+      რატომ არ უნდა მოხვდეს ის სიის მოთხოვნაში (§05).
+    </li>
+  </ul>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2 class="head"><span class="num">05</span> ჩატვირთვის გეგმა</h2>
+
+  <p class="lede">
+    „რა დროს რა იტვირთება" — მარშრუტ-მარშრუტ. ეს არის ის ცხრილი, რომელიც წლის შემდეგ
+    გიხსნის, რატომ გახდა გვერდი ნელი, სანამ პროფაილერს გახსნი.
+  </p>
+
+  <h3>ორი ფორმა, უკვე სწორად არჩეული</h3>
+
+  <p>
+    კოდი უკვე ყოფს წაკითხვებს და კომენტარშივე ხსნის რატომ:
+    <b>აგრეგატის წაკითხვა</b> სრულია და თვალყურდევნებული, რადგან ბრძანება მას შეცვლის;
+    <b>სიის წაკითხვა</b> მსუბუქი პროექციაა და უთვალყურო. ეს რჩება და ხდება წესი.
+  </p>
+
+<pre><code><span class="c">// უკვე არსებული, სწორი ნიმუში: პროექცია SQL-ში, ანუ BlocksJson
+// შედეგში საერთოდ არ ხვდება.</span>
+query.OrderByDescending(w =&gt; w.PublishedAt).Skip(...).Take(...)
+     .Select(w =&gt; <span class="k">new</span> { w.Id, w.Kind, w.Title, w.Summary, w.Slug,
+                        w.CoverImage, w.State, w.PublishedAt, w.Period })
+</code></pre>
+
+  <h3>მარშრუტების ჩატვირთვის რუკა</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>მარშრუტი</th><th>რა იტვირთება</th><th>მოთხოვნა</th><th>ქეში</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>GET /public/portfolios/{slug}</code><br>მთავარი</td>
+        <td>Portfolio (სრული, JSON სვეტებით) + Technology სახელები ერთი <code>IN</code>-ით</td>
+        <td class="num-col">2</td>
+        <td>ETag + output 10 წთ</td>
+      </tr>
+      <tr>
+        <td><code>GET .../work</code><br>სია</td>
+        <td>პროექცია სვეტებზე. <b>არასდროს</b> <code>BlocksJson</code>/<code>FacetsJson</code>. +<code>COUNT</code></td>
+        <td class="num-col">2</td>
+        <td>ETag</td>
+      </tr>
+      <tr>
+        <td><code>GET .../work/{slug}</code><br>case study</td>
+        <td>WorkItem სრულად — ბლოკები და facet-ები მასთან ერთად მოდის. მედია id-ებით.</td>
+        <td class="num-col">1</td>
+        <td>ETag + output</td>
+      </tr>
+      <tr>
+        <td>დაკავშირებული სამუშაო</td>
+        <td>ქულა <b>საპროექციო ცხრილებზე</b> — join, არა მეხსიერება</td>
+        <td class="num-col">1</td>
+        <td>case study-ს ქეშში</td>
+      </tr>
+      <tr>
+        <td><code>GET /method</code><br>Thread-ები</td>
+        <td>Threads + Evidence ერთი join-ით, + სათაურები პროექციიდან</td>
+        <td class="num-col">2</td>
+        <td>output 10 წთ</td>
+      </tr>
+      <tr>
+        <td><code>GET .../cv?lens=&amp;focus=</code></td>
+        <td>Portfolio + გამოქვეყნებულის პროექცია + tech სახელები</td>
+        <td class="num-col">3</td>
+        <td>output, vary lens+focus</td>
+      </tr>
+      <tr>
+        <td><code>GET /s/{token}</code></td>
+        <td>ShareLink token-ის unique ინდექსით, შემდეგ portfolio</td>
+        <td class="num-col">2</td>
+        <td>არა — მთვლელი იწერება</td>
+      </tr>
+      <tr>
+        <td><code>GET /search</code></td>
+        <td>LIKE title/summary-ზე, გვერდებით. სემანტიკური ძებნა იმავე პორტს ცვლის</td>
+        <td class="num-col">2</td>
+        <td>ETag</td>
+      </tr>
+      <tr>
+        <td>sitemap · llms.txt</td>
+        <td><span class="chip part">გასასწორებელი</span> დღეს <code>ListAll</code> სრულ ობიექტებს ტვირთავს</td>
+        <td class="num-col">1</td>
+        <td>output 10 წთ</td>
+      </tr>
+      <tr>
+        <td>ადმინის სია</td>
+        <td>იგივე პროექცია + დრაფტები</td>
+        <td class="num-col">2</td>
+        <td>არა</td>
+      </tr>
+      <tr>
+        <td>ნებისმიერი <code>POST</code>/<code>PUT</code></td>
+        <td>აგრეგატი სრულად, თვალყურდევნებული, + outbox იმავე ტრანზაქციაში</td>
+        <td class="num-col">1–2</td>
+        <td>evict by tag</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>N+1-ის რეესტრი</h3>
+
+  <p>ყოველი ადგილი, სადაც N+1 შეიძლება გაჩნდეს, და რა უშლის ხელს:</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>სად</th><th>რა უშლის ხელს</th></tr></thead>
+    <tbody>
+      <tr><td>უნარები → ტექნოლოგიის სახელები</td><td>ერთი <code>WHERE Id IN (...)</code>, ლექსიკონად პროექციაში გადაცემული <span class="chip ok">უკვე ასეა</span></td></tr>
+      <tr><td>სია → ყდის სურათები</td><td>id ბრუნდება, URL კლიენტის მხარეს იწყობა — მედიის წაკითხვა საერთოდ არ ხდება <span class="chip ok">უკვე ასეა</span></td></tr>
+      <tr><td>ტეგები სიაში</td><td>ერთი join საპროექციო ცხრილზე, არა თითო რიგზე <span class="chip gap">ახალი</span></td></tr>
+      <tr><td>Thread → მტკიცებულება</td><td>ერთი join, არა თითო thread-ზე <span class="chip gap">ახალი</span></td></tr>
+      <tr><td>დაკავშირებული სამუშაო</td><td>ერთი აგრეგირებული მოთხოვნა, არა კანდიდატზე ერთი <span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>ReferenceGuard</code></td><td>დღეს <b>ყველაფერს ტვირთავს</b>; ხდება ხუთი <code>COUNT</code> <span class="chip part">გასასწორებელი</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>სამი წესი, რომელიც ყველაფერს განსაზღვრავს</h3>
+
+  <ol class="list">
+    <li><b>სიის დასარენდერებლად აგრეგატი არასდროს იტვირთება.</b> სია პროექციაა სვეტებზე.
+      ერთი <code>ToListAsync()</code> ობიექტებზე და გვერდი მოკვდა.</li>
+    <li><b>მითითებული სახელები ერთი პარტიით იხსნება.</b> id ბრუნდება, სახელი ერთი
+      <code>IN</code>-ით მოაქვს, ან საერთოდ არ მოაქვს.</li>
+    <li><b>რაც ფილტრდება — სვეტია, არა JSON.</b> ეს არის §04-ის საპროექციო ცხრილების
+      მთელი მიზეზი. თუ ახალი ფილტრი JSON-ს სჭირდება, ჯერ პროექცია ემატება.</li>
+  </ol>
+
+  <h3>ბიუჯეტები</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>მარშრუტი</th><th>მოთხოვნა</th><th>p95 სერვერზე</th></tr></thead>
+    <tbody>
+      <tr><td>საჯარო მთავარი (ცივი)</td><td class="num-col">≤ 2</td><td class="num-col">120 ms</td></tr>
+      <tr><td>საჯარო მთავარი (ქეშიდან)</td><td class="num-col">0</td><td class="num-col">10 ms</td></tr>
+      <tr><td>Case study</td><td class="num-col">≤ 2</td><td class="num-col">150 ms</td></tr>
+      <tr><td>სია, 20 რიგი</td><td class="num-col">≤ 2</td><td class="num-col">80 ms</td></tr>
+      <tr><td>ძებნა</td><td class="num-col">≤ 2</td><td class="num-col">200 ms</td></tr>
+      <tr><td>ნებისმიერი ჩაწერა</td><td class="num-col">≤ 3</td><td class="num-col">250 ms</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ბიუჯეტი მხოლოდ მაშინაა ბიუჯეტი, როცა ის ტესტია. Guardrails-ს ემატება შემოწმება,
+    რომელიც <b>ითვლის რეალურად გაშვებულ SQL მოთხოვნებს</b> თითო მარშრუტზე
+    (<code>DbCommandInterceptor</code>-ით) და წითლდება ზღვრის გადაჭარბებაზე.
+    N+1 ასე ვერ შემოიპარება — ის აღარ იქნება პროფაილერით მოსაძებნი, არამედ
+    ჩავარდნილი ტესტი.
+  </p>
+
+  <h3>ქეშის ფენები და მათი გასუფთავება</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ფენა</th><th>რას ფარავს</th><th>რა ასუფთავებს</th></tr></thead>
+    <tbody>
+      <tr><td>ETag / 304</td><td>ყველა საჯარო წაკითხვა</td><td>payload-ის ჰეში — ავტომატური</td></tr>
+      <tr><td>Output cache, 10 წთ, tag-ით</td><td>SEO, CV, საჯარო გვერდები</td><td><code>WorkItemPublished</code>, <code>PortfolioPublished</code>, <code>PortfolioSlugChanged</code> <span class="chip ok">უკვე მუშაობს</span></td></tr>
+      <tr><td>Response compression</td><td>JSON და ტექსტი</td><td>—</td></tr>
+      <tr><td>CDN edge + purge by tag</td><td>საჯარო HTML</td><td>outbox handler <span class="chip gap">v2</span></td></tr>
+      <tr><td>HybridCache (L1+Redis)</td><td>—</td><td>ერთ ინსტანციაზე არ სჭირდება <span class="chip gap">v2</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ქეში დომენური ივენთით სუფთავდება და არა ტაიმერით — ეს უკვე ასეა და სწორია.
+    მთელი ქეში არასდროს იწმინდება.
+  </p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2 class="head"><span class="num">06</span> კონტენტის ციკლი</h2>
 
   <p class="lede">
     სპეციფიკაციამ ეს ორივე „კრიტიკულად" მონიშნა და ორივე გამოტოვდა.
@@ -958,9 +1403,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </ul>
 </section>
 
-<!-- ============ 5 ============ -->
-<section id="s5">
-  <h2 class="head"><span class="num">05</span> კომპოზიცია</h2>
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2 class="head"><span class="num">07</span> კომპოზიცია</h2>
 
   <p>
     სრულად აშენებულია და კარგად დაპროექტებული. <b>არაფერი ვცვლი.</b>
@@ -984,9 +1429,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 6 ============ -->
-<section id="s6">
-  <h2 class="head"><span class="num">06</span> Application</h2>
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2 class="head"><span class="num">08</span> Application</h2>
 
   <h3>CQRS — MediatR-ის გარეშე, უცვლელად</h3>
 
@@ -1036,9 +1481,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 7 ============ -->
-<section id="s7">
-  <h2 class="head"><span class="num">07</span> Infrastructure</h2>
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2 class="head"><span class="num">09</span> Infrastructure</h2>
 
   <h3>მიგრაციები — expand / contract</h3>
 
@@ -1055,13 +1500,18 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 
   <h3>Persistence</h3>
 
+  <p>
+    სრული სქემა, კავშირები, საპროექციო ცხრილები და ინდექსების კატალოგი — <b>§04</b>.
+    რომელი მარშრუტი რას ტვირთავს — <b>§05</b>. ქვემოთ მხოლოდ ის, რაც იმ ორს არ ეხება.
+  </p>
+
   <div class="tw">
   <table>
     <thead><tr><th>თემა</th><th>გადაწყვეტა</th></tr></thead>
     <tbody>
       <tr><td>Facet-ები</td><td><code>OwnsMany(...).ToJson()</code> — იგივე, რაც ბლოკებზე. ცალკე არასდროს იძებნება.</td></tr>
       <tr><td>Strongly typed ids</td><td>value converter ცენტრალურად, უცვლელი</td></tr>
-      <tr><td>კონკურენტულობა</td><td>shadow stamp ყოველ root-ზე — <b>და ახლა API-ზეც გამოტანილი</b> (იხ. §08)</td></tr>
+      <tr><td>კონკურენტულობა</td><td>shadow stamp ყოველ root-ზე — <b>და ახლა API-ზეც გამოტანილი</b> (იხ. §10)</td></tr>
       <tr><td>ინდექსები</td><td><code>Slug</code> unique · <code>(PortfolioId, State, PublishedAt)</code> · covering index list projection-ზე</td></tr>
       <tr><td>Query-ები</td><td><code>AsNoTracking()</code> ყველა read-ზე, <code>AsSplitQuery()</code> კოლექციებზე, compiled queries hot path-ზე</td></tr>
       <tr><td>პროვაიდერი</td><td>SQLite dev / SQL Server prod — ორივე უკვე მუშაობს. მიგრაციები ორივესთვის.</td></tr>
@@ -1100,9 +1550,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 8 ============ -->
-<section id="s8">
-  <h2 class="head"><span class="num">08</span> API</h2>
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2 class="head"><span class="num">10</span> API</h2>
 
   <h3>ვერსირება</h3>
 
@@ -1213,9 +1663,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </div>
 </section>
 
-<!-- ============ 9 ============ -->
-<section id="s9">
-  <h2 class="head"><span class="num">09</span> Cross-cutting</h2>
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2 class="head"><span class="num">11</span> Cross-cutting</h2>
 
   <h3>უსაფრთხოების რეესტრი</h3>
 
@@ -1258,13 +1708,13 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     <li>Background jobs persistent რიგში — outbox dispatcher უკვე ასეა, მედია-დამუშავება ასევე უნდა იყოს</li>
     <li><b>Backup + restore drill</b> — ყოველკვირეული აღდგენა ცარიელ ბაზაზე, CI-ში. სპეციფიკაცია
         სწორად ამბობდა: აღდგენა <em>ტესტირებული</em>, არა დაგეგმილი</li>
-    <li>Degradation მატრიცა (§9) რჩება — და §12-ის fault-injection ტესტები მას ამტკიცებს</li>
+    <li>Degradation მატრიცა (§9) რჩება — და §14-ის fault-injection ტესტები მას ამტკიცებს</li>
   </ul>
 </section>
 
-<!-- ============ 10 ============ -->
-<section id="s10">
-  <h2 class="head"><span class="num">10</span> გამორჩეული ფენა</h2>
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2 class="head"><span class="num">12</span> გამორჩეული ფენა</h2>
 
   <p class="lede">
     აქამდე ყველაფერი იყო „კარგად აშენებული ბექენდი". ეს თავი არის ის, რაც ამ პორტფოლიოს
@@ -1349,14 +1799,14 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 
   <p>
     რეკრუტერები AI აგენტებს იყენებენ კანდიდატების კვლევისას. ეს უკვე აშენებულია
-    და მუშაობს. დასამატებელია მხოლოდ schema.org JSON-LD (§13, ეტაპი 03) —
+    და მუშაობს. დასამატებელია მხოლოდ schema.org JSON-LD (§15, ეტაპი 03) —
     ორივე ერთსა და იმავე მიზანს ემსახურება.
   </p>
 </section>
 
-<!-- ============ 11 ============ -->
-<section id="s11">
-  <h2 class="head"><span class="num">11</span> ინტელექტი</h2>
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2 class="head"><span class="num">13</span> ინტელექტი</h2>
 
   <p class="lede">
     სპეციფიკაციის §3, §4, §16 — დოკუმენტის ~40% და კოდის 0%.
@@ -1400,9 +1850,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 12 ============ -->
-<section id="s12">
-  <h2 class="head"><span class="num">12</span> ვერიფიკაცია</h2>
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2 class="head"><span class="num">14</span> ვერიფიკაცია</h2>
 
   <h3>ჩარჩოს გასწორება</h3>
 
@@ -1452,9 +1902,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 13 ============ -->
-<section id="s13">
-  <h2 class="head"><span class="num">13</span> მიწოდება</h2>
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <h2 class="head"><span class="num">15</span> მიწოდება</h2>
 
   <p class="lede">
     ორიგინალი გეგმა ~14–16 კვირას ითვლიდა ერთი ადამიანისთვის. ეს არარეალური იყო.
@@ -1469,6 +1919,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <h4>მოდელი და საძირკველი</h4>
         <p>Facet-ები · <code>Discipline</code> ტაქსონომია · სექციის <code>Key</code> ·
            <code>Thread</code> + უნარების დისციპლინური ატრიბუცია · ტესტების xUnit-ზე გადატანა ·
+           <b>საპროექციო ცხრილები</b> (facet/tag/tech/tool/discipline) + სინქრონიზაციის interceptor ·
            პირველი EF მიგრაცია · default-deny ავტორიზაცია ·
            სტატუს-რუკის და forwarded headers გასწორება</p>
         <p class="cost">3–4 კვირა · ბლოკავს ყველაფერს · <b>უნდა იყოს პირველი</b></p>
@@ -1479,7 +1930,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
       <div class="tag">02</div>
       <div>
         <h4>კონტენტის ციკლი</h4>
-        <p><code>ContentSnapshot</code> + rollback · preview ლინკები · მედია-პაიპლაინი
+        <p><code>ReferenceGuard</code> COUNT-ებზე · sitemap-ის პროექციაზე გადაყვანა ·
+           მოთხოვნების მთვლელი guardrail · Testcontainers SQL Server-ზე ·
+           <code>ContentSnapshot</code> + rollback · preview ლინკები · მედია-პაიპლაინი
            (EXIF, ვარიანტები, blurhash) · Markdown sanitization · idempotency + <code>If-Match</code></p>
         <p class="cost">3–4 კვირა · აქედან რეალური კონტენტის შეყვანა უსაფრთხოა</p>
       </div>
@@ -1535,9 +1988,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 14 ============ -->
-<section id="s14">
-  <h2 class="head"><span class="num">14</span> გადაწყვეტილებები</h2>
+<!-- ============ 16 ============ -->
+<section id="s16">
+  <h2 class="head"><span class="num">16</span> გადაწყვეტილებები</h2>
 
   <p>
     ცხრა გადაწყვეტილება, რომელიც ორიგინალ სპეციფიკაციას ცვლის. თითოეული მიზეზით,
@@ -1598,9 +2051,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </div>
 </section>
 
-<!-- ============ 15 ============ -->
-<section id="s15">
-  <h2 class="head"><span class="num">15</span> გასასწორებელი</h2>
+<!-- ============ 17 ============ -->
+<section id="s17">
+  <h2 class="head"><span class="num">17</span> გასასწორებელი</h2>
 
   <p class="lede">
     კონკრეტული დეფექტები, რომლებიც კოდში ვიპოვე. თითოეული პატარაა და დამოუკიდებელი.
@@ -1651,6 +2104,24 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td>Health check liveness-ს DB-ზე აბამს</td>
         <td><code>Program.cs</code></td>
         <td>20 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">8</td>
+        <td><code>ReferenceGuard</code> ყოველ წაშლის შემოწმებაზე <b>ყველა</b> work item-სა და პორტფოლიოს ტვირთავს მეხსიერებაში</td>
+        <td><code>ReferenceGuard.cs</code></td>
+        <td>საპროექციო ცხრილების შემდეგ</td>
+      </tr>
+      <tr>
+        <td class="num-col">9</td>
+        <td><code>ListAll</code> გვერდების გარეშე სრულ ობიექტებს ტვირთავს — sitemap და cascade delete</td>
+        <td><code>WorkItemRepository.cs</code></td>
+        <td>1 სთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">10</td>
+        <td>integration ტესტები მხოლოდ SQLite-ზე ირბენს — SQL Server-ის ქცევა გადაუმოწმებელია</td>
+        <td><code>Folio.Infrastructure.Tests</code></td>
+        <td>0.5 დღე</td>
       </tr>
     </tbody>
   </table>
