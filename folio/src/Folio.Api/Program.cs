@@ -2,6 +2,8 @@ using System.Text.Json.Serialization;
 using Folio.Api.Caching;
 using Folio.Api.Common;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Folio.Application.Abstractions;
 using Folio.Api.Endpoints;
 using Folio.Api.Infrastructure;
@@ -52,7 +54,13 @@ var builder = WebApplication.CreateBuilder(args);
             options.Cookie.Name = "folio.auth";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            // Always in production. In Development the cookie must also survive http, or the
+            // only way to exercise an authenticated route locally is a header that bypasses
+            // authentication entirely — which is how the guardrail suite ended up testing a
+            // path production never takes.
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
             options.ExpireTimeSpan = TimeSpan.FromDays(7);
             options.SlidingExpiration = true;
 
@@ -118,8 +126,25 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedCacheEviction>();
 
+    // Tagged so liveness and readiness can be answered separately: a database outage means the
+    // instance is not ready to serve, not that the process is broken. Without the split an
+    // orchestrator restarts a healthy process because something behind it is down.
     builder.Services.AddHealthChecks()
-        .AddDbContextCheck<FolioDbContext>("database");
+        .AddDbContextCheck<FolioDbContext>("database", tags: new[] { "ready" });
+
+    // Behind a reverse proxy every request would otherwise carry the proxy's address, which
+    // silently turns the per-IP rate limits into one global bucket — five password attempts per
+    // five minutes for the whole internet rather than per caller. KnownProxies is configured
+    // rather than assumed: an empty list means the headers are ignored, which fails closed.
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Clear();
+        options.KnownNetworks.Clear();
+
+        foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+            if (System.Net.IPAddress.TryParse(proxy, out var address)) options.KnownProxies.Add(address);
+    });
 
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
@@ -144,6 +169,10 @@ var builder = WebApplication.CreateBuilder(args);
     var app = builder.Build();
 
     // ---- Pipeline -----------------------------------------------------------
+    // First, and it has to be: everything after this reads the client address or scheme, and
+    // reading them before the forwarded headers are applied reads the proxy instead of the caller.
+    app.UseForwardedHeaders();
+
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseFolioSecurityHeaders();
@@ -188,7 +217,16 @@ var builder = WebApplication.CreateBuilder(args);
         app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
     }
 
-    app.MapHealthChecks("/health");
+    // Liveness answers "is this process running" and must not depend on anything external —
+    // a database outage restarts nothing. Readiness answers "can it serve", and does.
+    app.MapHealthChecks("/healthz/live", new HealthCheckOptions { Predicate = _ => false })
+        .AllowAnonymous();
+
+    app.MapHealthChecks("/healthz/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") })
+        .AllowAnonymous();
+
+    // Kept so existing probes and the guardrail suite do not break; /healthz/ready is the one to use.
+    app.MapHealthChecks("/health").AllowAnonymous();
 
     app.MapUserEndpoints();
     app.MapPortfolioEndpoints();

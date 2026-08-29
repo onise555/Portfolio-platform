@@ -45,7 +45,7 @@ public static class MotionTests
         Check.Fails(
             MotionSpec.Create(MotionTrigger.OnLoad, new[] { MotionFixtures.Track(AnimatableProperty.Opacity) },
                 scroll: ScrollBinding.Create(0m, 1m, true, false, false).Value),
-            "motion.scroll_forbidden", "scroll binding on non-scroll trigger rejected");
+            "motion.scroll_unexpected", "scroll binding on non-scroll trigger rejected");
 
         Check.Fails(MotionSpec.Create(MotionTrigger.OnInView, new[] { MotionFixtures.Track(AnimatableProperty.TranslateY) }),
             "motion.fallback_required", "motion-heavy spec without fallback rejected");

@@ -107,7 +107,7 @@ public sealed class User : AggregateRoot<UserId>
         return Result.Ok();
     }
 
-    public void ClearPasswordReset()
+    private void ClearPasswordReset()
     {
         PasswordResetDigest = null;
         PasswordResetExpiresAt = null;

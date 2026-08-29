@@ -11,6 +11,9 @@ await using var app = new FolioAppFactory();
 
 EfModelRules.Run(app);
 ContainerRules.Run(app);
+AuthorizationRules.Run(app);
+AuthorizationRules.ErrorStatusMapping();
+await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
 
 return Check.Exit();

@@ -81,6 +81,7 @@ public static class AuthEndpoints
                 ICommandHandler<SetPasswordCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new SetPasswordCommand(actor, r.UserId ?? actor, r.NewPassword, r.CurrentPassword), ct)))
+            .RequireAuthorization()
             .WithName("SetPassword")
             .WithSummary("Changing your own password requires the current one; an owner can reset anyone's.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);

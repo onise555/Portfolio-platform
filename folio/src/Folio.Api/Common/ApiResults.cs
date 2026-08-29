@@ -38,17 +38,21 @@ public static class ApiResults
         "auth.required" => StatusCodes.Status401Unauthorized,
         "user.suspended" => StatusCodes.Status403Forbidden,
 
+        // Matched on the end of the reason rather than the whole of it, so a compound reason
+        // lands where its suffix says. `work.block_not_found` answered 400 while the convention
+        // promised 404; anything ending in a known suffix now keeps that promise.
         _ => Reason(code) switch
         {
-            "not_found" => StatusCodes.Status404NotFound,
-            "forbidden" => StatusCodes.Status403Forbidden,
-            "inactive" => StatusCodes.Status410Gone,
+            var r when r.EndsWith("not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
+            var r when r.EndsWith("forbidden", StringComparison.Ordinal) => StatusCodes.Status403Forbidden,
+            var r when r.EndsWith("inactive", StringComparison.Ordinal) => StatusCodes.Status410Gone,
 
             // State-transition conflicts: the request is well formed, the resource simply is
             // not in a state that allows it. 409 tells a client to re-read, not to re-edit.
-            "slug_taken" or "email_taken" or "name_taken"
-                or "already_published" or "not_published" or "not_pending"
-                or "not_active" or "not_suspended" or "revoked" or "in_use"
+            var r when r.EndsWith("_taken", StringComparison.Ordinal)
+                       || r.EndsWith("in_use", StringComparison.Ordinal)
+                       || r is "already_published" or "not_published" or "not_pending"
+                           or "not_active" or "not_suspended" or "revoked"
                 => StatusCodes.Status409Conflict,
 
             _ => StatusCodes.Status400BadRequest
