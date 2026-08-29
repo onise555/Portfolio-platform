@@ -44,7 +44,7 @@ public sealed record MotionSpec
                 "OnScrollProgress requires a scroll binding."));
 
         if (trigger is not (MotionTrigger.OnScrollProgress or MotionTrigger.OnScrollEnter) && scroll is not null)
-            return Result<MotionSpec>.Fail(new Error("motion.scroll_forbidden",
+            return Result<MotionSpec>.Fail(new Error("motion.scroll_unexpected",
                 "Scroll binding is only valid for scroll triggers."));
 
         var candidate = new MotionSpec(trigger, tracks.ToList(), stagger, scroll, reducedMotionFallback);

@@ -19,6 +19,7 @@ public static class UserEndpoints
             ApiResults.Created(
                 await h.Handle(new RegisterUserCommand(user.UserId, r.Email, r.DisplayName, r.Role, r.Password), ct),
                 id => $"/api/users/{id}"))
+            .AllowAnonymous()
             .WithName("RegisterUser")
             .WithSummary("Open only for the first account; owner-only afterwards.");
 

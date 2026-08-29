@@ -26,6 +26,14 @@ public static class OpenApiExtensions
             builder.WithMetadata(
                 Problem(StatusCodes.Status401Unauthorized),
                 Problem(StatusCodes.Status403Forbidden));
+
+            // Declaring 401/403 and enforcing them are the same statement, so they are made the
+            // same act: a group that documents the owner contract cannot then forget to require
+            // it. Guarded() remains the second layer — the framework answers "who are you", the
+            // domain answers "is this yours". An endpoint that genuinely accepts an anonymous
+            // caller opts out with AllowAnonymous, which is visible at the call site rather than
+            // implied by its absence.
+            builder.RequireAuthorization();
         }
 
         return builder;

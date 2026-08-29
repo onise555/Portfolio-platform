@@ -51,6 +51,7 @@ public static class AdminEndpoints
                 IQueryHandler<ListAuditQuery, Page<AuditEntryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListAuditQuery(actor, entityType, entityId, page, size), ct)))
             .WithTags("Admin")
+            .WithFolioProblems()
             .WithName("ListAudit")
             .WithSummary("Every create, update and delete, recorded automatically from the change tracker.");
 
@@ -63,6 +64,7 @@ public static class AdminEndpoints
                 IQueryHandler<ListOutboxQuery, Page<OutboxMessageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListOutboxQuery(actor, pendingOnly ?? true, page, size), ct)))
             .WithTags("Admin")
+            .WithFolioProblems()
             .WithName("ListOutbox")
             .WithSummary("What is queued, what failed and why — owner-only, because payloads carry tokens.");
 
