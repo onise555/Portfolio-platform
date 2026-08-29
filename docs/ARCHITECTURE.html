@@ -2234,6 +2234,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <p>Facet-ები · <code>Discipline</code> ტაქსონომია · სექციის <code>Key</code> ·
            <code>Thread</code> + უნარების დისციპლინური ატრიბუცია · ტესტების xUnit-ზე გადატანა ·
            <code>SystemNote</code> + <code>Panel.DeliveredShot</code> (სიღრმის მოდელი) ·
+           <code>Portfolio.SeoJson</code> · <code>Author.ConsentedAt</code> · <code>MediaAsset</code>-ის 6 ველი ·
            <b>საპროექციო ცხრილები</b> (facet/tag/tech/tool/discipline) + სინქრონიზაციის interceptor ·
            პირველი EF მიგრაცია · default-deny ავტორიზაცია ·
            სტატუს-რუკის და forwarded headers გასწორება</p>
@@ -2245,7 +2246,8 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
       <div class="tag">02</div>
       <div>
         <h4>კონტენტის ციკლი</h4>
-        <p><code>ReferenceGuard</code> COUNT-ებზე · sitemap-ის პროექციაზე გადაყვანა ·
+        <p><code>MediaCollections</code> (ბიბლიოთეკის ორგანიზაცია) · <code>SpecPresets</code> ·
+           snapshot თემებზეც · <code>ReferenceGuard</code> COUNT-ებზე · sitemap-ის პროექციაზე გადაყვანა ·
            მოთხოვნების მთვლელი guardrail · Testcontainers SQL Server-ზე ·
            <code>ContentSnapshot</code> + rollback · preview ლინკები · მედია-პაიპლაინი
            (EXIF, ვარიანტები, blurhash) · Markdown sanitization · idempotency + <code>If-Match</code></p>
@@ -2257,7 +2259,8 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
       <div class="tag">03</div>
       <div>
         <h4>საჯარო ზედაპირი</h4>
-        <p><b>სიღრმის პანელები</b>: <code>/board</code>, <code>/systems</code>, <code>/play</code> ·
+        <p><b>მართვის ფენა</b>: <code>Pages</code> (privacy, imprint) · <code>SiteSettings</code> ·
+           ხელით <code>Redirects</code> · <b>სიღრმის პანელები</b>: <code>/board</code>, <code>/systems</code>, <code>/play</code> ·
            <code>/method</code> (Thread-ები) · დაკავშირებული სამუშაო cross-bonus-ით ·
            <code>ShareLink.Focus</code> · schema.org JSON-LD · video sitemap · IndexNow ·
            <code>/architecture</code> ენდპოინტი +
@@ -2570,6 +2573,30 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><b>ფილმის ვიდეო არ ეტევა.</b> 2:14 1080p ≈ 130 MB, ლიმიტი 20 MB. იგივე მიზეზი, რაც #12 — გამოსავალი <code>FilmFacet.ExternalUrl</code> (YouTube/Vimeo)</td>
         <td><code>LocalMediaStorage</code></td>
         <td>გადაწყვეტილება — იხ. §21</td>
+      </tr>
+      <tr>
+        <td class="num-col">18</td>
+        <td><b><code>Portfolio</code>-ს SEO მეტამონაცემი არ აქვს.</b> <code>WorkItem</code>-ს <code>SeoJson</code> აქვს, პორტფოლიოს — ნული. მთავარი გვერდი საკუთარ meta title-სა და description-ს ვერ აკონტროლებს</td>
+        <td><code>Portfolio.cs</code></td>
+        <td>1 ველი + მიგრაცია</td>
+      </tr>
+      <tr>
+        <td class="num-col">19</td>
+        <td><b><code>Page</code> აგრეგატი არ არსებობს.</b> კონფიდენციალურობის პოლიტიკას ადგილი არ აქვს — სპეც. §7.4 კი GDPR-ს მოითხოვს</td>
+        <td>ახალი აგრეგატი</td>
+        <td>1 დღე</td>
+      </tr>
+      <tr>
+        <td class="num-col">20</td>
+        <td><b><code>Feedback.Author</code>-ს თანხმობა არ აქვს.</b> რეცენზიის სახელით გამოქვეყნება ჩაწერილი თანხმობის გარეშე</td>
+        <td><code>Author.cs</code></td>
+        <td>2 ველი</td>
+      </tr>
+      <tr>
+        <td class="num-col">21</td>
+        <td><b>მედიას ორგანიზაცია არ აქვს.</b> ერთი ინდექსი <code>(OwnerId,Kind)</code> — ასობით პანელი ბრტყელ სიაში</td>
+        <td><code>MediaAsset</code> + ახალი ცხრილი</td>
+        <td>0.5 დღე</td>
       </tr>
     </tbody>
   </table>
@@ -3197,6 +3224,12 @@ PresentationProfile → :root custom properties,
     ეს <b>გადაწყვეტილებაა და არა ინფრასტრუქტურის სამუშაო</b>, და ის ხურავს
     ბლოკერს დღეს. საკუთარი ჰოსტინგი (R2/S3 + CDN) რჩება ვარიანტად, თუ
     ოდესმე დამოუკიდებლობა გახდება საჭირო.
+  </p>
+
+  <p>
+    <b>მართვის ფენა</b> — <code>SiteSettings</code>, <code>Pages</code>, <code>Redirects</code>,
+    <code>SpecPresets</code>, <code>MediaCollections</code> — სრულად აღწერილია
+    <code>SCHEMA.html §10</code>-ში, თოთხმეტი ხარვეზის რეესტრთან ერთად.
   </p>
 
   <h3>რიგი, რომლითაც ეს ხვრელები უნდა შეივსოს</h3>
