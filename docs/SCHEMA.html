@@ -1,0 +1,633 @@
+<title>Folio Schema Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --new:#2F6B4F;--new-bg:#E2EDE7;
+  --keep:#4A5C6A;--keep-bg:#E7ECEF;
+  --gone:#8C2A17;--gone-bg:#F5E0DB;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);max-width:1280px;margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
+@media (min-width:1080px){.wrap{grid-template-columns:200px minmax(0,1fr);gap:var(--s7);align-items:start}}
+.mast{grid-column:1/-1;border-bottom:1px solid var(--rule);padding-bottom:var(--s5)}
+.eyebrow{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.2rem,5vw,3.1rem);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 var(--s3);max-inline-size:15ch;text-wrap:balance}
+.stand{font-size:1.15rem;color:var(--ink-2);max-inline-size:64ch;margin:0 0 var(--s4)}
+.counts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:13px;color:var(--muted)}
+.counts b{color:var(--accent);font-weight:500}
+nav{font-family:var(--sans);font-size:13px}
+@media (min-width:1080px){nav{position:sticky;top:var(--s4)}}
+nav h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--rule)}
+nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--ink-2);text-decoration:none;display:grid;grid-template-columns:1.6em 1fr;gap:var(--s2);padding:3px 0}
+nav a:hover,nav a:hover span{color:var(--accent)}
+nav a span{color:var(--muted);font-family:var(--mono)}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--s7)}
+section{scroll-margin-top:var(--s4)}
+h2.h{font-size:2rem;line-height:1.12;letter-spacing:-.015em;font-weight:700;margin:0 0 var(--s3);display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline;text-wrap:balance}
+h2.h .n{font-family:var(--mono);font-size:1.05rem;color:var(--accent);font-weight:500}
+h3{font-size:1.28rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s3);text-wrap:balance}
+h3:first-of-type{margin-top:var(--s5)}
+p{margin:0 0 var(--s3);max-inline-size:68ch}
+.lede{font-size:1.1rem;color:var(--ink-2);max-inline-size:64ch}
+ul{margin:0 0 var(--s3);padding-left:1.15em;max-inline-size:68ch}
+li{margin-bottom:6px}li::marker{color:var(--accent)}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;margin:0 0 var(--s4)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+th{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td code{font-size:.86em}
+td:first-child{white-space:nowrap}
+.t{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+.t.n{color:var(--new);background:var(--new-bg);border-color:var(--new)}
+.t.k{color:var(--keep);background:var(--keep-bg);border-color:var(--keep)}
+.t.g{color:var(--gone);background:var(--gone-bg);border-color:var(--gone)}
+.t.a{color:var(--accent);background:var(--accent-wash);border-color:var(--accent)}
+.dia{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s4);margin:0 0 var(--s4);overflow-x:auto}
+.dia pre.mermaid{margin:0;background:none;border:none;padding:0}
+.cap{font-family:var(--sans);font-size:12px;color:var(--muted);margin:0 0 var(--s4);max-inline-size:70ch}
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note .lb{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note p:last-child{margin-bottom:0}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:center;font-size:13.5px;color:var(--muted);margin-bottom:var(--s3)}
+footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="eyebrow">Folio · სქემის ატლასი</p>
+  <h1>Folio Schema Atlas</h1>
+  <p class="stand">
+    ყოველი ცხრილი, ყოველი სვეტი, ყოველი კავშირი და ყოველი enum —
+    ამოღებული კოდიდან, არა მეხსიერებიდან.
+  </p>
+  <div class="counts">
+    <span><b>151</b> ტიპი</span>
+    <span><b>559</b> წევრი</span>
+    <span><b>44</b> enum</span>
+    <span><b>200</b> enum-მნიშვნელობა</span>
+    <span><b>13</b> ცხრილი დღეს</span>
+    <span><b>+11</b> ახალი</span>
+  </div>
+</header>
+
+<nav aria-label="სარჩევი">
+  <h2>ატლასი</h2>
+  <ol>
+    <li><a href="#l"><span>1</span> ლეგენდა</a></li>
+    <li><a href="#d1"><span>2</span> ბირთვი</a></li>
+    <li><a href="#d2"><span>3</span> ლექსიკონი</a></li>
+    <li><a href="#d3"><span>4</span> ჩართულობა</a></li>
+    <li><a href="#d4"><span>5</span> სისტემა</a></li>
+    <li><a href="#tab"><span>6</span> სვეტები</a></li>
+    <li><a href="#json"><span>7</span> JSON რუკა</a></li>
+    <li><a href="#en"><span>8</span> Enum-ები</a></li>
+    <li><a href="#delta"><span>9</span> დელტა</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="l">
+  <h2 class="h"><span class="n">1</span> ლეგენდა</h2>
+
+  <div class="legend">
+    <span class="t a">არის</span> დღეს არსებობს
+    <span class="t n">ახალი</span> ეტაპი 01
+    <span class="t g">იშლება</span> facet-ებთან ერთად
+  </div>
+
+  <p>
+    დიაგრამებში ხაზის ტიპი მნიშვნელოვანია და შემთხვევითი არ არის:
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>ხაზი</th><th>რას ნიშნავს</th></tr></thead>
+    <tbody>
+      <tr><td><b>უწყვეტი</b> <code>||--o{</code></td><td><b>ნამდვილი FK</b> <code>ON DELETE CASCADE</code>-ით. მხოლოდ აგრეგატის შიგნით</td></tr>
+      <tr><td><b>წყვეტილი</b> <code>||..o{</code></td><td><b>ლოგიკური მითითება id-ით.</b> ბაზაში შეზღუდვა არ არსებობს — აგრეგატის ზღვარია, დაცული <code>ReferenceGuard</code>-ით</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ეს არის სქემის ერთადერთი ყველაზე მნიშვნელოვანი ფაქტი</span>
+    <p>
+      მთელ ბაზაში <b>აგრეგატებს შორის ვერცერთი უცხო გასაღები არ არსებობს</b>.
+      <code>PortfolioId</code>, <code>OwnerId</code>, <code>CoverImage</code> —
+      ყველა შიშველი <code>uniqueidentifier</code>-ია. ეს DDD-ის სწორი არჩევანია,
+      მაგრამ ნიშნავს, რომ <b>რეფერენციული მთლიანობა აპლიკაციის კოდშია და არა ბაზაში</b>.
+      ახალი საპროექციო ცხრილები კი <em>აგრეგატის შიგნით</em> არიან და ნამდვილ
+      FK-ს იღებენ.
+    </p>
+  </div>
+</section>
+
+<section id="d1">
+  <h2 class="h"><span class="n">2</span> ბირთვი — ნამუშევრები</h2>
+
+  <div class="dia"><pre class="mermaid">
+erDiagram
+    PORTFOLIOS ||..o{ WORKITEMS : "PortfolioId - no FK"
+    PORTFOLIOS ||..o| PRESENTATIONPROFILES : "ThemeId - no FK"
+    USERS ||..o{ PORTFOLIOS : "OwnerId - no FK"
+
+    WORKITEMS ||--o{ WORKITEMFACETS : "FK cascade"
+    WORKITEMS ||--o{ WORKITEMTAGS : "FK cascade"
+    WORKITEMS ||--o{ WORKITEMTECHNOLOGIES : "FK cascade"
+    WORKITEMS ||--o{ WORKITEMTOOLS : "FK cascade"
+    WORKITEMS ||--o{ WORKITEMDISCIPLINES : "FK cascade"
+
+    WORKITEMS ||..o{ CONTENTSNAPSHOTS : "WorkItemId"
+    PORTFOLIOS ||..o{ CONTENTSNAPSHOTS : "PortfolioId"
+
+    PORTFOLIOS ||..o{ THREADS : "PortfolioId - no FK"
+    THREADS ||--o{ THREADEVIDENCE : "FK cascade"
+    THREADEVIDENCE }o..|| WORKITEMS : "WorkItemId"
+
+    WORKITEMS {
+        uuid Id PK
+        uuid PortfolioId "no FK"
+        string Title "120"
+        string Summary "500"
+        string Slug "80, unique per portfolio"
+        uuid CoverImage "nullable"
+        int State "Draft Published Archived"
+        datetime PublishedAt "nullable"
+        json PeriodJson
+        json SeoJson
+        json CustomLayoutJson
+        json BlocksJson "8 block types"
+        json TagsJson
+        json FacetsJson "NEW - 7 facets"
+        uuid ConcurrencyStamp
+    }
+    WORKITEMFACETS {
+        uuid WorkItemId PK
+        int Kind PK "Code Game Film Sequence Gallery Design Provenance"
+    }
+    CONTENTSNAPSHOTS {
+        uuid Id PK
+        uuid WorkItemId "xor PortfolioId"
+        uuid PortfolioId
+        int Revision "unique per target"
+        text Payload "compressed"
+        char PayloadHash "sha256"
+        string Label "nullable"
+        uuid AuthorId
+        datetime CreatedAt
+    }
+    THREADS {
+        uuid Id PK
+        uuid PortfolioId
+        string Title "80"
+        string Claim "300"
+        int Order
+        uuid ConcurrencyStamp
+    }
+    THREADEVIDENCE {
+        uuid ThreadId PK
+        uuid WorkItemId PK
+        uuid DisciplineId
+        string Note "300"
+        uuid AnchorBlockId "nullable"
+    }
+  </pre></div>
+
+  <p class="cap">
+    <code>WorkItems</code>-ის TPH დისკრიმინატორი და ქვეტიპების 12 სვეტი იშლება;
+    მათ ადგილს <code>FacetsJson</code> და ხუთი საპროექციო ცხრილი იკავებს.
+    <code>ContentSnapshots</code>-ს აქვს <code>CHECK</code>: ან work item, ან portfolio, არასდროს ორივე.
+  </p>
+</section>
+
+<section id="d2">
+  <h2 class="h"><span class="n">3</span> ლექსიკონი და მედია</h2>
+
+  <div class="dia"><pre class="mermaid">
+erDiagram
+    TECHNOLOGIES ||..o{ WORKITEMTECHNOLOGIES : "projection"
+    TOOLS ||..o{ WORKITEMTOOLS : "projection"
+    TAGS ||..o{ WORKITEMTAGS : "projection"
+    DISCIPLINES ||..o{ WORKITEMDISCIPLINES : "projection"
+
+    MEDIAASSETS ||--o{ MEDIAVARIANTS : "FK cascade"
+    MEDIAASSETS ||..o{ WORKITEMS : "CoverImage - no FK"
+    USERS ||..o{ MEDIAASSETS : "OwnerId - no FK"
+
+    TECHNOLOGIES {
+        uuid Id PK
+        string Name "60, unique"
+        string Slug
+        int Category "8 values"
+    }
+    TOOLS {
+        uuid Id PK
+        string Name "60"
+        string Slug
+        int Category "6 values"
+    }
+    TAGS {
+        uuid Id PK
+        string Name "60"
+        string Slug
+    }
+    DISCIPLINES {
+        uuid Id PK
+        string Name "60 - NEW"
+        string Slug
+        int Order
+    }
+    MEDIAASSETS {
+        uuid Id PK
+        uuid OwnerId "no FK"
+        int Kind "Image Video"
+        string StorageKey "500"
+        string AltText "300, required on images"
+        int Width
+        int Height
+        decimal FocalX "NEW 0..1"
+        decimal FocalY "NEW 0..1"
+        int DurationMs "NEW - video"
+        string Placeholder "NEW - blurhash"
+        bigint Bytes "NEW"
+        string ContentType "NEW - from magic bytes"
+    }
+    MEDIAVARIANTS {
+        uuid MediaId PK
+        int Format PK "AVIF WebP JPEG"
+        int Width PK
+        string StorageKey
+        int Bytes
+    }
+  </pre></div>
+
+  <p class="cap">
+    ოთხივე ტაქსონომია ერთსა და იმავე ფორმას იზიარებს. <code>Disciplines</code>
+    ახალია და <code>DesignDiscipline</code> enum-ს ცვლის — დისციპლინა მონაცემი ხდება,
+    ანუ მეხუთე დამატება დეპლოის არ საჭიროებს.
+  </p>
+</section>
+
+<section id="d3">
+  <h2 class="h"><span class="n">4</span> ჩართულობა და იდენტობა</h2>
+
+  <div class="dia"><pre class="mermaid">
+erDiagram
+    PORTFOLIOS ||..o{ FEEDBACKS : "PortfolioId"
+    WORKITEMS ||..o{ FEEDBACKS : "TargetJson - WorkItem target"
+    PORTFOLIOS ||..o{ SHARELINKS : "PortfolioId"
+    SHARELINKS }o..o{ WORKITEMS : "HighlightedJson"
+    USERS ||..o{ SHARELINKS : "created by owner"
+
+    FEEDBACKS {
+        uuid Id PK
+        uuid PortfolioId "no FK"
+        json TargetJson "Portfolio or WorkItem"
+        json AuthorJson "name email consent"
+        string Body "2000"
+        int Rating "nullable 1-5"
+        int Kind "Testimonial Question PrivateNote"
+        int Source "Visitor Imported"
+        int Status "Pending Published Rejected"
+        string RejectionReason "2000"
+        json ReplyJson "owner reply"
+        datetime SubmittedAt
+        uuid ConcurrencyStamp
+    }
+    SHARELINKS {
+        uuid Id PK
+        uuid PortfolioId "no FK"
+        string Token "64, unique, 43 chars url-safe"
+        string Label "80"
+        string IntroMessage "500"
+        int Lens "None Recruiter Engineer Client"
+        uuid Focus "NEW - DisciplineId nullable"
+        bool IncludesDrafts "NEW - preview mode"
+        uuid ScopedTo "NEW - single WorkItem"
+        json HighlightedJson
+        datetime ExpiresAt
+        datetime RevokedAt "nullable"
+        int ViewCount
+        datetime LastOpenedAt
+        uuid ConcurrencyStamp
+    }
+    USERS {
+        uuid Id PK
+        string Email "254, unique"
+        string DisplayName "80"
+        int Role "Administrator Owner Viewer"
+        int Status "Active Suspended"
+        string PasswordHash "400"
+        string PasswordResetDigest "64, indexed"
+        datetime PasswordResetExpiresAt
+        string TotpSecret "NEW nullable"
+        int FailedAttempts "NEW"
+        datetime LockedUntil "NEW nullable"
+        uuid SecurityStamp "NEW - session revocation"
+        uuid ConcurrencyStamp
+    }
+  </pre></div>
+
+  <p class="cap">
+    <code>ShareLinks</code> სამ ახალ სვეტს იღებს და preview-ს ცალკე აგრეგატის
+    გარეშე ხსნის: <code>IncludesDrafts</code> + <code>ScopedTo</code> + ვადა
+    ზუსტად preview token-ია.
+  </p>
+</section>
+
+<section id="d4">
+  <h2 class="h"><span class="n">5</span> სისტემური ცხრილები</h2>
+
+  <div class="dia"><pre class="mermaid">
+erDiagram
+    OUTBOX ||..o{ PROCESSEDMESSAGES : "MessageId - inbox guard"
+    PRESENTATIONPROFILES ||..o{ PORTFOLIOS : "ThemeId"
+
+    OUTBOX {
+        bigint Sequence PK "monotonic - dispatch order"
+        uuid MessageId "unique - redelivery detection"
+        string Type "200"
+        text Payload
+        datetime OccurredAt "never an ordering key"
+        datetime ProcessedAt "nullable"
+        int Attempts
+        string LastError "1000"
+    }
+    PROCESSEDMESSAGES {
+        uuid MessageId PK "NEW"
+        string HandlerName PK
+        datetime ProcessedAt
+    }
+    AUDITLOG {
+        bigint Sequence PK
+        string Action "20"
+        string EntityType "100"
+        string EntityId "64"
+        string ChangedProperties "2000 - names only"
+        uuid ActorId
+        datetime OccurredAt
+    }
+    SLUGREDIRECTS {
+        bigint Sequence PK
+        string Kind "20 - portfolio or work"
+        string Scope "80"
+        string OldSlug "80"
+        string NewSlug "80"
+        datetime CreatedAt
+    }
+    IDEMPOTENCYKEYS {
+        string Key PK "120 - NEW"
+        uuid ActorId
+        char RequestHash "sha256"
+        int StatusCode
+        text Body
+        datetime CreatedAt "indexed - 24h sweep"
+    }
+    PRESENTATIONPROFILES {
+        uuid Id PK
+        uuid PortfolioId
+        string Name "60"
+        json LightJson "ThemePalette"
+        json DarkJson "nullable"
+        json HeadingJson
+        json BodyJson
+        json TypeScaleJson
+        json SpacingJson
+        json RadiusJson
+        json MotionJson
+        uuid ConcurrencyStamp
+    }
+  </pre></div>
+
+  <p class="cap">
+    <code>AuditLog</code> ჩაწერს <em>რომელი თვისებები</em> შეიცვალა და არა
+    მნიშვნელობებს — ეს განზრახაა და სწორია. <code>SlugRedirects</code>-ის
+    უნიკალური ინდექსი <code>(Kind, Scope, OldSlug)</code> ჯაჭვს ერთ ნახტომად კეცავს.
+  </p>
+</section>
+
+<section id="tab">
+  <h2 class="h"><span class="n">6</span> ცხრილების სრული სია</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ცხრილი</th><th>PK</th><th>ინდექსები</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td><code>Users</code></td><td>Id</td><td><code>Email</code> unique · <code>PasswordResetDigest</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>Portfolios</code></td><td>Id</td><td><code>Slug</code> unique · <code>OwnerId</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>WorkItems</code></td><td>Id</td><td><code>(PortfolioId,Slug)</code> unique · <code>(PortfolioId,State,PublishedAt)</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>Feedbacks</code></td><td>Id</td><td><code>(PortfolioId,Status,SubmittedAt)</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td>Id</td><td><code>Token</code> unique · <code>PortfolioId</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>PresentationProfiles</code></td><td>Id</td><td><code>PortfolioId</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>MediaAssets</code></td><td>Id</td><td><code>(OwnerId,Kind)</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>Technologies</code> · <code>Tools</code> · <code>Tags</code></td><td>Id</td><td><code>Name</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>SlugRedirects</code></td><td>Sequence</td><td><code>(Kind,Scope,OldSlug)</code> unique</td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>Outbox</code></td><td>Sequence</td><td><code>MessageId</code> unique · <code>(ProcessedAt,Sequence)</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>AuditLog</code></td><td>Sequence</td><td><code>(EntityType,EntityId)</code> · <code>ActorId</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>Disciplines</code></td><td>Id</td><td><code>Slug</code> unique</td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>Threads</code></td><td>Id</td><td><code>(PortfolioId,Order)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>ThreadEvidence</code></td><td>(ThreadId,WorkItemId)</td><td><code>WorkItemId</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>ContentSnapshots</code></td><td>Id</td><td><code>(WorkItemId,Revision)</code> unique · <code>(WorkItemId,CreatedAt)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>WorkItemFacets</code></td><td>(WorkItemId,Kind)</td><td><code>(Kind,WorkItemId)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>WorkItemTags</code></td><td>(WorkItemId,TagId)</td><td><code>(TagId,WorkItemId)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>WorkItemTechnologies</code></td><td>(WorkItemId,TechId)</td><td><code>(TechId,WorkItemId)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>WorkItemTools</code></td><td>(WorkItemId,ToolId)</td><td><code>(ToolId,WorkItemId)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>WorkItemDisciplines</code></td><td>(WorkItemId,DisciplineId)</td><td><code>(DisciplineId,WorkItemId)</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>MediaVariants</code></td><td>(MediaId,Format,Width)</td><td>—</td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>IdempotencyKeys</code></td><td>Key</td><td><code>CreatedAt</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>ProcessedMessages</code></td><td>(MessageId,Handler)</td><td>—</td><td><span class="t n">ახალი</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <p><b>13 ცხრილი დღეს · 11 ახალი · სულ 24.</b></p>
+</section>
+
+<section id="json">
+  <h2 class="h"><span class="n">7</span> JSON სვეტების რუკა</h2>
+
+  <p class="lede">
+    სად ცხოვრობს თითოეული ჩაშენებული ტიპი. ეს არის ის ნაწილი, რომელსაც
+    SQL ვერ ხედავს — და სწორედ ამიტომ არსებობს საპროექციო ცხრილები.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>სვეტი</th><th>ცხრილი</th><th>რას ინახავს</th></tr></thead>
+    <tbody>
+      <tr><td><code>BlocksJson</code></td><td>WorkItems</td><td>8 ბლოკი: RichText · Media · Code · Diagram · Comparison · Decision · Metrics · Embed — თითო <code>BlockStyle</code>-ით</td></tr>
+      <tr><td><code>FacetsJson</code> <span class="t n">ახალი</span></td><td>WorkItems</td><td>7 facet: Code · Game · Film · Sequence · Gallery · Design · Provenance</td></tr>
+      <tr><td><code>TagsJson</code></td><td>WorkItems</td><td><code>TagId[]</code> — დუბლირდება <code>WorkItemTags</code>-ში ფილტრისთვის</td></tr>
+      <tr><td><code>PeriodJson</code></td><td>WorkItems</td><td><code>DateRange</code></td></tr>
+      <tr><td><code>SeoJson</code></td><td>WorkItems</td><td><code>SeoMetadata</code> — MetaTitle, MetaDescription</td></tr>
+      <tr><td><code>CustomLayoutJson</code></td><td>WorkItems</td><td><code>LayoutSpec</code> — პრიმიტივი + Grid/Carousel/Scene3D/Sticky + Responsive[]</td></tr>
+      <tr><td><code>ProfileJson</code></td><td>Portfolios</td><td><code>Profile</code> — 8 ველი</td></tr>
+      <tr><td><code>ContactJson</code></td><td>Portfolios</td><td><code>ContactInfo</code> + <code>SocialLink[]</code></td></tr>
+      <tr><td><code>SectionsJson</code></td><td>Portfolios</td><td><code>PortfolioSection[]</code> — Kind, Order, Filter, Layout, Motion, Style</td></tr>
+      <tr><td><code>ShowcaseJson</code></td><td>Portfolios</td><td><code>WorkItemId[]</code>, ≤4</td></tr>
+      <tr><td><code>SkillsJson</code></td><td>Portfolios</td><td><code>SkillEmphasis[]</code> ≤15</td></tr>
+      <tr><td><code>ExperienceJson</code> · <code>EducationJson</code></td><td>Portfolios</td><td>≤20 თითო</td></tr>
+      <tr><td><code>CertificatesJson</code></td><td>Portfolios</td><td>≤30</td></tr>
+      <tr><td><code>LanguagesJson</code></td><td>Portfolios</td><td>≤10</td></tr>
+      <tr><td><code>FeedbackPolicyJson</code></td><td>Portfolios</td><td>4 ლოგიკური დროშა</td></tr>
+      <tr><td><code>AuthorJson</code> · <code>TargetJson</code> · <code>ReplyJson</code></td><td>Feedbacks</td><td>ავტორი, სამიზნე, პასუხი</td></tr>
+      <tr><td><code>HighlightedJson</code></td><td>ShareLinks</td><td><code>WorkItemId[]</code></td></tr>
+      <tr><td><code>LightJson</code> · <code>DarkJson</code></td><td>PresentationProfiles</td><td><code>ThemePalette</code> — 6 ფერი, WCAG AA აღსრულებული</td></tr>
+      <tr><td><code>MotionJson</code></td><td>PresentationProfiles</td><td><code>MotionTokens</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ტექნიკური დეტალი, რომელსაც შედეგი აქვს</span>
+    <p>
+      ეს სვეტები <code>HasConversion</code>-ით იწერება — ანუ <b>ჩვეულებრივი ტექსტია
+      და არა JSON ტიპი</b>. შიგნით ფილტრი, ინდექსი და <code>COUNT</code> შეუძლებელია.
+      სპეციფიკაცია <code>OwnsMany(...).ToJson()</code>-ს ითხოვდა; განსხვავება
+      სწორედ ის არის, რის გამოც <code>ReferenceGuard</code> ყველაფერს მეხსიერებაში ტვირთავს.
+    </p>
+  </div>
+</section>
+
+<section id="en">
+  <h2 class="h"><span class="n">8</span> Enum-ების კატალოგი</h2>
+
+  <p class="lede">
+    44 enum, 200 მნიშვნელობა — ამოღებული პირდაპირ წყაროდან.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Enum</th><th>არე</th><th>მნიშვნელობები</th></tr></thead>
+    <tbody>
+      <tr><td><code>Alignment</code></td><td>Composition</td><td>Start · Center · End</td></tr>
+      <tr><td><code>AnimatableProperty</code></td><td>Composition</td><td>Opacity · TranslateX · TranslateY · TranslateZ · RotateX · RotateY · RotateZ · Scale · SkewX · SkewY · Blur · Brightness · Saturate · ClipPath · Perspective · LetterSpacing · PathOffset</td></tr>
+      <tr><td><code>AudienceLens</code></td><td>Sharing</td><td>None · Recruiter · Engineer · Client</td></tr>
+      <tr><td><code>AvailabilityStatus</code></td><td>Portfolios</td><td>OpenToWork · OpenToFreelance · OpenToBoth · Unavailable</td></tr>
+      <tr><td><code>BlockVariant</code></td><td>Composition</td><td>Default · Wide · Inset · SplitLeft · SplitRight</td></tr>
+      <tr><td><code>Breakpoint</code></td><td>Composition</td><td>Sm · Md · Lg · Xl</td></tr>
+      <tr><td><code>CardShell</code></td><td>Composition</td><td>Flat · Elevated · Outlined · Glass · Bare</td></tr>
+      <tr><td><code>CardSlot</code></td><td>Composition</td><td>Media · Title · Summary · Tags · Meta · Actions</td></tr>
+      <tr><td><code>CarouselAxis</code></td><td>Composition</td><td>Horizontal · Vertical</td></tr>
+      <tr><td><code>ColorRole</code></td><td>Composition</td><td>Background · Surface · Text · MutedText · Accent · Border</td></tr>
+      <tr><td><code>ComparisonMode</code></td><td>Work</td><td>Slider · SideBySide · Toggle</td></tr>
+      <tr><td><code>DesignDiscipline</code></td><td>Work</td><td>Graphic · UiUx · Motion · ThreeD</td></tr>
+      <tr><td><code>EasingKind</code></td><td>Composition</td><td>Linear · Standard · Emphasized · Custom · Spring</td></tr>
+      <tr><td><code>EmbedProvider</code></td><td>Work</td><td>YouTube · Vimeo · CodePen · Figma · Other</td></tr>
+      <tr><td><code>Emphasis</code></td><td>Composition</td><td>Normal · Muted · Strong</td></tr>
+      <tr><td><code>EmploymentType</code></td><td>Portfolios</td><td>FullTime · PartTime · Freelance · Contract · Internship · SelfEmployed</td></tr>
+      <tr><td><code>FeedbackKind</code></td><td>Feedbacks</td><td>Testimonial · Question · PrivateNote</td></tr>
+      <tr><td><code>FeedbackSource</code></td><td>Feedbacks</td><td>Visitor · Imported</td></tr>
+      <tr><td><code>FontFallback</code></td><td>Presentation</td><td>Sans · Serif · Mono · Display</td></tr>
+      <tr><td><code>LanguageProficiency</code></td><td>Portfolios</td><td>Basic · Conversational · Professional · Fluent · Native</td></tr>
+      <tr><td><code>LayoutPrimitive</code></td><td>Composition</td><td>Stack · Grid · Masonry · Split · Carousel · Scene3D · Marquee · Orbit · Sticky</td></tr>
+      <tr><td><code>MediaFit</code></td><td>Composition</td><td>Cover · Contain · Fill</td></tr>
+      <tr><td><code>MediaKind</code></td><td>Media</td><td>Image · Video</td></tr>
+      <tr><td><code>MediaLayout</code></td><td>Work</td><td>Inline · Wide · FullBleed</td></tr>
+      <tr><td><code>ModerationStatus</code></td><td>Feedbacks</td><td>Pending · Published · Rejected</td></tr>
+      <tr><td><code>MotionIntensity</code></td><td>Presentation</td><td>Minimal · Standard · Expressive</td></tr>
+      <tr><td><code>MotionTrigger</code></td><td>Composition</td><td>OnLoad · OnScrollEnter · OnScrollProgress · OnHover · OnPress · OnInView · Continuous</td></tr>
+      <tr><td><code>ProductionRole</code></td><td>Work</td><td>Director · Storyboard · Editor · FullProduction</td></tr>
+      <tr><td><code>PublicationState</code></td><td>Work</td><td>Draft · Published · Archived</td></tr>
+      <tr><td><code>SectionKind</code></td><td>Portfolios</td><td>About · Skills · Work · Experience · Education · Testimonials · Contact</td></tr>
+      <tr><td><code>SemanticTag</code></td><td>Composition</td><td>Div · Section · Article · Aside · Figure · Header · Footer · Nav</td></tr>
+      <tr><td><code>SkillLevel</code></td><td>Portfolios</td><td>Learning · Familiar · Proficient · Advanced · Expert</td></tr>
+      <tr><td><code>SkillTier</code></td><td>Portfolios</td><td>Primary · Secondary</td></tr>
+      <tr><td><code>SnapAlign</code></td><td>Composition</td><td>Start · Center</td></tr>
+      <tr><td><code>SocialKind</code></td><td>Portfolios</td><td>GitHub · LinkedIn · Upwork · Behance · YouTube · Telegram · X · Website · Other</td></tr>
+      <tr><td><code>StaggerFrom</code></td><td>Composition</td><td>First · Last · Center · Edges</td></tr>
+      <tr><td><code>StaggerOrder</code></td><td>Composition</td><td>Sequential · Random</td></tr>
+      <tr><td><code>TargetKind</code></td><td>Feedbacks</td><td>Portfolio · WorkItem</td></tr>
+      <tr><td><code>TechCategory</code></td><td>Taxonomy</td><td>Language · Framework · Database · Cloud · DevOps · Testing · Ai · Other</td></tr>
+      <tr><td><code>ToolCategory</code></td><td>Taxonomy</td><td>AiVideo · AiImage · VideoEditing · Design · Audio · Other</td></tr>
+      <tr><td><code>UserRole</code></td><td>Users</td><td>Administrator · Owner · Collaborator</td></tr>
+      <tr><td><code>UserStatus</code></td><td>Users</td><td>Active · Suspended</td></tr>
+      <tr><td><code>WorkKind</code></td><td>Work</td><td>Software · Media · Design</td></tr>
+      <tr><td><code>WorkKindFilter</code></td><td>Work</td><td>All · Software · Media · Design</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რა იცვლება enum-ებში</h3>
+
+  <div class="tw"><table>
+    <thead><tr><th>Enum</th><th>ცვლილება</th></tr></thead>
+    <tbody>
+      <tr><td><code>WorkKind</code> · <code>WorkKindFilter</code></td><td><span class="t g">იშლება</span> — TPH-ის დისკრიმინატორი, facet-ები ცვლის</td></tr>
+      <tr><td><code>DesignDiscipline</code></td><td><span class="t g">იშლება</span> — <code>Disciplines</code> ცხრილი ცვლის</td></tr>
+      <tr><td><code>SectionKind</code></td><td><span class="t n">+2</span> — <code>Languages</code>, <code>Certificates</code> (დეფექტი 11)</td></tr>
+      <tr><td><code>ProductionRole</code></td><td><span class="t n">4 → 7</span> — +Writer, Sound, Vfx</td></tr>
+      <tr><td><code>FacetKind</code></td><td><span class="t n">ახალი</span> — 7 მნიშვნელობა</td></tr>
+      <tr><td><code>Platform</code> · <code>InputMethod</code> · <code>ReleaseStatus</code> · <code>Storefront</code></td><td><span class="t n">ახალი</span> — GameFacet-ისთვის</td></tr>
+      <tr><td><code>FilmFormat</code> · <code>Transition</code> · <code>StepKind</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>MediaVariantFormat</code></td><td><span class="t n">ახალი</span> — AVIF, WebP, JPEG</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="delta">
+  <h2 class="h"><span class="n">9</span> დელტა — რა იცვლება სულ</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ფენა</th><th>დღეს</th><th>ეტაპ 01-ის შემდეგ</th></tr></thead>
+    <tbody>
+      <tr><td>დომენის ტიპები</td><td>151</td><td>≈ 175</td></tr>
+      <tr><td>Enum-ები</td><td>44</td><td>≈ 52 (−3, +11)</td></tr>
+      <tr><td>ცხრილები</td><td>13</td><td>24</td></tr>
+      <tr><td>ნამდვილი FK</td><td><b>0</b></td><td>7 (მხოლოდ საპროექციო და owned)</td></tr>
+      <tr><td>აგრეგატები</td><td>10</td><td>13 (+Discipline, Thread, ContentSnapshot)</td></tr>
+      <tr><td>ინვარიანტები</td><td>11</td><td>21</td></tr>
+      <tr><td>WorkItem-ის ქვეტიპები</td><td>3 (TPH)</td><td><b>0</b> — facet-ები</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ერთადერთი შეუქცევადი ნაბიჯი</span>
+    <p>
+      ამ ცხრილის ყოველი სტრიქონი დღეს იაფია, რადგან <b>მიგრაცია არ არსებობს
+      და ბაზაში მონაცემი არ წევს</b>. პირველი მიგრაციისა და პირველი რეალური
+      case study-ის შემდეგ TPH-იდან facet-ებზე გადასვლა მონაცემთა მიგრაციად
+      იქცევა. ეს არის ერთადერთი მიზეზი, რის გამოც ეტაპი 01 პირველია.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  ინვენტარი ამოღებულია <code>folio-v3.0.2/src/Folio.Domain</code>-იდან ფრჩხილებით
+  დათვლილი პარსერით: 151 ტიპი, 559 წევრი, 44 enum, 200 მნიშვნელობა.
+  ცხრილები და ინდექსები — EF-ის კონფიგურაციებიდან.
+  თანმხლები დოკუმენტები: <code>ARCHITECTURE.html</code> · <code>FIELD-REFERENCE.html</code>.
+</footer>
+
+</div>
