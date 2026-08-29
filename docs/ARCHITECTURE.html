@@ -2617,6 +2617,18 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><code>MediaAsset.cs</code></td>
         <td>1 ველი + unique ინდექსი</td>
       </tr>
+      <tr>
+        <td class="num-col">25</td>
+        <td><b><code>folio/README.md</code> ექვს ადგილას მოძველებულია:</b> „Eight projects" (ცხრაა) · „all three suites" (ოთხია) · „2 MB request limit" (<code>Program.cs</code> 25 MB-ს აყენებს) · „No authentication yet" (cookie auth აშენებულია) · v1.6 (v3.0.2-ია) · 493 (494-ია)</td>
+        <td><code>folio/README.md</code></td>
+        <td>20 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">26</td>
+        <td><b>დიზაინის სისტემის სამი ურთიერთსაწინააღმდეგო წყარო.</b> CLAUDE.md: ink <code>#111014</code>, accent <code>#A03A20</code> · DESIGN-SYSTEM.md: ink <code>#09090B</code>, accent <code>#B4381F</code>, Playfair Display · <code>typography.css</code> (კოდი): Instrument Serif + Public Sans. სამივე „ჭეშმარიტების წყაროა"</td>
+        <td>სამივე დოკუმენტი</td>
+        <td>გადაწყვეტილება, მერე 30 წთ</td>
+      </tr>
     </tbody>
   </table>
   </div>
@@ -3197,8 +3209,8 @@ PresentationProfile → :root custom properties,
     <tbody>
       <tr>
         <td><b>ფრონტენდის არქიტექტურა</b></td>
-        <td>მარშრუტების ცხრილი · კომპონენტების საზღვრები · <code>Remote&lt;T&gt;</code> · SSR/hydration · დიზაინ-ბიბლიოთეკის ინვენტარი · <b>კომპოზიციის renderer</b> (როგორ ხდება <code>LayoutSpec</code>/<code>MotionSpec</code>/<code>StyleSpec</code> კომპონენტად) · ფორმები · შეცდომის UI · a11y · რესპონსივი</td>
-        <td><b>ნამდვილი ბლოკერი.</b> ბექენდი მოცულობის 92%-ზეა, ფრონტენდი — ერთ მარშრუტზე. §19-ის ტრასირების ვერცერთი ნაბიჯი დღეს არ ჩანს</td>
+        <td><b>შესწორება:</b> გეგმა <em>არსებობს</em> და ~35 KB-ია — <code>docs/FRONTEND-DESIGN.md</code> (საქაღალდეების სტრუქტურა, ბადე, breakpoint-ები, wireframe-ები ყოველ გვერდზე, რვავე ბლოკის ტრეატმენტი, მოძრაობა, dark mode, ეტაპები B–G) · <code>FRONTEND-INTERACTION.md</code> (ხუთი მდგომარეობა ელემენტზე, ოთხი გვერდზე, ნავიგაცია, View Transitions, ფორმები) · <code>DESIGN-SYSTEM.md</code> (ტიპოგრაფიული სკალა, ფერი, კომპონენტების ინვენტარი მდგომარეობებით, ბიუჯეტები) · <code>FRONTEND-GUARDRAILS.md</code> (ოთხფენიანი შემოწმება, <code>check:contract</code>). აკლია მხოლოდ <b>კომპოზიციის renderer</b> — როგორ ხდება <code>LayoutSpec</code>/<code>MotionSpec</code>/<code>StyleSpec</code> Angular-ის კომპონენტად</td>
+        <td><b>ბლოკერი კოდია, არა გეგმა.</b> ეს ოთხი დოკუმენტი v0.5-ის bundle-ში იყო, რომელიც არასდროს გამოყენებულა — ამიტომ ვერც მე ვნახე პირველად და ვერც repo-მ</td>
       </tr>
       <tr>
         <td><b>ადმინის ზონა</b></td>
