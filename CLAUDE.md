@@ -74,7 +74,13 @@ The frontend surfaces these, it never duplicates the check.
 
 ## Design decisions already made
 
-- Serif display and body (Source Serif 4), sans for UI, JetBrains Mono for technical.
+- Two families per role, split by `unicode-range`, because a display face with real
+  character almost never covers Georgian and a face that covers Georgian is almost always
+  neutral. The browser picks per glyph, so an English headline and a Georgian one sit on
+  the same line at the same size. Display: Instrument Serif + Noto Serif Georgian.
+  Text: Public Sans + Noto Sans Georgian. Technical: JetBrains Mono.
+  See `folio-app/src/styles/typography.css` — earlier revisions of this file said
+  "Source Serif 4", which was never what the code used.
 - Hairline borders `#DFDCD6`, canvas `#FAF9F7`, ink `#111014`, one accent `#A03A20`.
   Dark mode lifts the accent to `#E2714F` to keep AA.
 - Reading column 62ch. Spacing on an 8px rhythm, nothing between steps.
