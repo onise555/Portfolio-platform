@@ -34,5 +34,19 @@ public sealed class SqliteHarness : IDisposable
         return new FolioDbContext(options);
     }
 
+    /// <summary>
+    /// One value straight out of SQLite, bypassing EF entirely.
+    ///
+    /// <para>An assertion about the shape of a stored payload has to read the stored bytes.
+    /// Going back through the model would re-run the same converter that wrote them, so the
+    /// test would agree with itself no matter what shape had actually been written.</para>
+    /// </summary>
+    public async Task<string?> ScalarAsync(string sql)
+    {
+        await using var command = _connection.CreateCommand();
+        command.CommandText = sql;
+        return await command.ExecuteScalarAsync() as string;
+    }
+
     public void Dispose() => _connection.Dispose();
 }

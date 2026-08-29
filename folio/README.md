@@ -419,8 +419,10 @@ public sealed record FacetSnap(
 
 Seven nullable fields instead of forty-five, each facet's own record holding its own shape
 and its own nested collections. `WhenWritingNull` means only the populated branch is written,
-so the stored JSON reads as `{"type":"game","game":{ ... }}`. Adding an eighth facet is one
-record, one field and one switch arm.
+so a stored row reads as `{"Type":"game","Game":{ ... }}` — `JsonStore` sets no naming policy,
+so the property names are the C# ones. Omission reaches inside the branch too: a game with no
+genre stores no `Genre` key at all. Adding an eighth facet is one record, one field and one
+switch arm.
 
 ADR-4 is unchanged by this: each `XFacetSnap` still maps back through the domain factory, so
 a row that violates an invariant still throws on load rather than entering the system quietly.

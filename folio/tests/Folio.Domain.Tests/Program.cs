@@ -11,6 +11,7 @@ StyleTests.Run();
 ThemeTests.Run();
 WorkItemTests.Run();
 BlockTests.Run();
+FacetTests.Run();
 PortfolioTests.Run();
 SectionCompositionTests.Run();
 AboutTests.Run();

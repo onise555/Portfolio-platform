@@ -1,5 +1,6 @@
 using Folio.Domain.Common;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -36,12 +37,18 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
             .HasColumnName("BlocksJson")
             .HasConversion(Persist.Blocks, Persist.ListComparer<ContentBlock>());
 
+        b.Property<List<WorkFacet>>("_facets")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("FacetsJson")
+            .HasConversion(Persist.Facets, Persist.ListComparer<WorkFacet>());
+
         b.Property<List<TagId>>("_tags")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasColumnName("TagsJson")
             .HasConversion(Persist.Tags, Persist.ListComparer<TagId>());
 
         b.Ignore(x => x.Blocks);
+        b.Ignore(x => x.Facets);
         b.Ignore(x => x.Tags);
         b.Ignore(x => x.DomainEvents);
     }
