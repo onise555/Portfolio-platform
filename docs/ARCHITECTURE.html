@@ -2695,6 +2695,12 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><code>Json/ContentSnapshots.cs</code>-ის ნიმუში</td>
         <td>გადაწყვეტილება P1-მდე</td>
       </tr>
+      <tr>
+        <td class="num-col">38</td>
+        <td><b>TPH-ის მოხსნას დოკუმენტირებული მიგრაციის გზა არ აქვს.</b> ექვსი ენდპოინტი, ექვსი request record, ორი query-ის ხელმოწერა და ორი DTO მასზე დგას — და ვერცერთი დოკუმენტი არ ამბობს, რა ჩაანაცვლებს. ეს S1-ის ყველაზე დიდი ცვლილების <em>ერთადერთი</em> დაუწერელი ნაწილია</td>
+        <td>API · Requests · Contracts</td>
+        <td>ცხრილი ქვემოთ</td>
+      </tr>
     </tbody>
   </table>
   </div>
@@ -3296,6 +3302,54 @@ PresentationProfile → :root custom properties,
     </tbody>
   </table>
   </div>
+
+  <h3>TPH → facet: ჩანაცვლების რუკა</h3>
+
+  <p>
+    ეს ცხრილი აკლდა. მის გარეშე S1 არსებულ ფიჩერს ჩუმად წაშლიდა.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>დღეს</th><th>ჩანაცვლება</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>POST /work/software</code><br><code>POST /work/media</code><br><code>POST /work/design</code></td>
+        <td><code>POST /portfolios/{id}/work</code> — <b>ერთი</b>. სათაური, შეჯამება, slug, პერიოდი, დისციპლინები, არჩევითი საწყისი facet-ები. „kind" აღარ არსებობს</td>
+      </tr>
+      <tr>
+        <td><code>PUT /work/{id}/software</code><br><code>PUT /work/{id}/media</code><br><code>PUT /work/{id}/design</code></td>
+        <td><code>PUT /work/{id}/facets</code> (სრული ჩანაცვლება) · <code>PUT /work/{id}/facets/{kind}</code> (ერთი) · <code>DELETE /work/{id}/facets/{kind}</code> — ბლოკების ნიმუშით</td>
+      </tr>
+      <tr>
+        <td>6 request record:<br><code>CreateSoftwareProjectRequest</code> და დანარჩენი 5</td>
+        <td><code>CreateWorkItemRequest</code> + facet-ის request-ები — ფორმა დეფექტი 37-ის გადაწყვეტილებაზეა დამოკიდებული</td>
+      </tr>
+      <tr>
+        <td><code>?filter=Software|Media|Design|All</code><br>ორ სიის ენდპოინტზე</td>
+        <td><code>?facet=Game&amp;discipline=games&amp;tag=x</code> — <b>საჯარო URL-ის მტვრევადი ცვლილება.</b> გარე მომხმარებელი არ არსებობს (README ADR), ამიტომ სუფთა მოტეხვა სწორია — მაგრამ <em>გადაწყვეტილება უნდა ჩაიწეროს</em></td>
+      </tr>
+      <tr>
+        <td><code>WorkItemDto</code>-ს kind-სპეციფიკური nullable ველები: <code>RepositoryUrl</code>, <code>VideoId</code>, <code>Discipline</code>, <code>GalleryIds</code>…</td>
+        <td><code>facets[]</code> მასივი</td>
+      </tr>
+      <tr>
+        <td><code>WorkItemSummaryDto.Kind</code></td>
+        <td><code>disciplines[]</code> + <code>facetKinds[]</code></td>
+      </tr>
+      <tr>
+        <td><code>SectionDto.Filter</code> (string)</td>
+        <td><code>WorkFilter</code> ობიექტი (§01)</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ჯამში: <b>6 ენდპოინტი → 4</b>, 6 request record → 2 ოჯახი, ორი query-ის ხელმოწერა
+    და სამი DTO იცვლება. არცერთი მათგანი დაკარგული ფიჩერი არ არის —
+    <b>მაგრამ ეს მხოლოდ ახლა არის ჩაწერილი.</b>
+  </p>
 
   <h3>ბლოკერი, რომელიც ამ საზღვრიდან გამომდინარეობს</h3>
 
