@@ -393,21 +393,22 @@ footer {
     <li><a href="#s0"><span>00</span> საწყისი წერტილი</a></li>
     <li><a href="#s1"><span>01</span> დისციპლინების მოდელი</a></li>
     <li><a href="#s2"><span>02</span> გადაკვეთა</a></li>
-    <li><a href="#s3"><span>03</span> დომენი</a></li>
-    <li><a href="#s4"><span>04</span> ბაზის სქემა</a></li>
-    <li><a href="#s5"><span>05</span> ჩატვირთვის გეგმა</a></li>
-    <li><a href="#s6"><span>06</span> კონტენტის ციკლი</a></li>
-    <li><a href="#s7"><span>07</span> კომპოზიცია</a></li>
-    <li><a href="#s8"><span>08</span> Application</a></li>
-    <li><a href="#s9"><span>09</span> Infrastructure</a></li>
-    <li><a href="#s10"><span>10</span> API</a></li>
-    <li><a href="#s11"><span>11</span> Cross-cutting</a></li>
-    <li><a href="#s12"><span>12</span> გამორჩეული ფენა</a></li>
-    <li><a href="#s13"><span>13</span> ინტელექტი</a></li>
-    <li><a href="#s14"><span>14</span> ვერიფიკაცია</a></li>
-    <li><a href="#s15"><span>15</span> მიწოდება</a></li>
-    <li><a href="#s16"><span>16</span> გადაწყვეტილებები</a></li>
-    <li><a href="#s17"><span>17</span> გასასწორებელი</a></li>
+    <li><a href="#s3"><span>03</span> სიღრმე</a></li>
+    <li><a href="#s4"><span>04</span> დომენი</a></li>
+    <li><a href="#s5"><span>05</span> ბაზის სქემა</a></li>
+    <li><a href="#s6"><span>06</span> ჩატვირთვის გეგმა</a></li>
+    <li><a href="#s7"><span>07</span> კონტენტის ციკლი</a></li>
+    <li><a href="#s8"><span>08</span> კომპოზიცია</a></li>
+    <li><a href="#s9"><span>09</span> Application</a></li>
+    <li><a href="#s10"><span>10</span> Infrastructure</a></li>
+    <li><a href="#s11"><span>11</span> API</a></li>
+    <li><a href="#s12"><span>12</span> Cross-cutting</a></li>
+    <li><a href="#s13"><span>13</span> გამორჩეული ფენა</a></li>
+    <li><a href="#s14"><span>14</span> ინტელექტი</a></li>
+    <li><a href="#s15"><span>15</span> ვერიფიკაცია</a></li>
+    <li><a href="#s16"><span>16</span> მიწოდება</a></li>
+    <li><a href="#s17"><span>17</span> გადაწყვეტილებები</a></li>
+    <li><a href="#s18"><span>18</span> გასასწორებელი</a></li>
   </ol>
 </nav>
 
@@ -825,7 +826,247 @@ score = 5 * sharedThreads
 
 <!-- ============ 3 ============ -->
 <section id="s3">
-  <h2 class="head"><span class="num">03</span> დომენი</h2>
+  <h2 class="head"><span class="num">03</span> სიღრმე</h2>
+
+  <p class="lede">
+    §01 ჰყოფს, §02 აკავშირებს. ეს თავი <b>აღრმავებს</b> — რადგან პორტფოლიო, რომელიც
+    სამივე ნამუშევარს ერთი შაბლონით აჩვენებს, ინფორმაციული საიტია.
+    პროფესიონალური ის არის, რომელიც თითოეულ ხელობას <b>იმ ხელობის ენაზე</b> კითხულობს.
+  </p>
+
+  <h3>სამი მკითხველი, სამი მტკიცებულება</h3>
+
+  <p>
+    ეს არ არის სტილის საკითხი. ფილმის რეჟისორი, გეიმ დეველოპერი და backend-ინჟინერი
+    სამ სხვადასხვა რამეს ეძებენ და <b>სხვადასხვა რიგით</b> — და თითოეული მათგანი მყისიერად
+    ცნობს, როცა პორტფოლიო მის ხელობას არ ესმის.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>#</th><th>ფილმი / ვიდეო</th><th>თამაში</th><th>Fullstack</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num-col">1</td>
+        <td>ნამუშევარი, დაკვრადი — კაუჭი პირველ 5 წამში</td>
+        <td><b>ახლავე ვითამაშო</b> — ბრაუზერში, ინსტალაციის გარეშე</td>
+        <td>მუშა სისტემა, ცოცხალი</td>
+      </tr>
+      <tr>
+        <td class="num-col">2</td>
+        <td><b>სთორიბორდი</b> — რას ვხედავდი გადაღებამდე</td>
+        <td>შენ რა გააკეთე vs გუნდი</td>
+        <td>არქიტექტურა — და მისი მტკიცებულება</td>
+      </tr>
+      <tr>
+        <td class="num-col">3</td>
+        <td><b>დაფა vs საბოლოო</b> — კადრი გადარჩა თუ არა</td>
+        <td>გეიმფლეი, არა თრეილერი</td>
+        <td>გადაწყვეტილებები ფასით</td>
+      </tr>
+      <tr>
+        <td class="num-col">4</td>
+        <td>პაიპლაინი — მოდელი, prompt, იტერაციები</td>
+        <td>ძრავა, ვერსია, პლატფორმა</td>
+        <td>ტესტები და guardrail-ები</td>
+      </tr>
+      <tr>
+        <td class="num-col">5</td>
+        <td>როლი — რეჟისორი / მონტაჟი / სრული</td>
+        <td><b>მასშტაბის პატიოსნება</b> — jam / პროტოტიპი / გამოშვებული</td>
+        <td>კოდი</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ორი პუნქტი განსაკუთრებით მკაცრია. <b>თამაში, რომელიც ვერ ითამაშება, ძალიან ჩამოფასდება</b> —
+    სქრინშოტი feel-ს მალავს და გეიმ დეველოპერმა ეს იცის. და <b>მასშტაბის დამალვა</b>:
+    48-საათიანი jam „თამაშად" გასაღებული სანდოობას მყისიერად კარგავს, ხოლო ღიად
+    დაწერილი „Ludum Dare, 48 საათი, სოლო" იმავე ნამუშევარს <em>აძლიერებს</em>.
+  </p>
+
+  <h3>ერთი გარსი, facet-ის პანელები</h3>
+
+  <p>
+    აქ არის პასუხი „მე ერთი ვარ"-ზე, კოდის დონეზე. სამი სიღრმე <b>არ ნიშნავს სამ პროდუქტს</b>.
+    case study-ს აქვს ერთი გარსი — სათაური, ბლოკები, SEO, კომპოზიცია — და მასზე ეკიდება
+    პანელები, რომლებსაც <b>facet-ების არსებობა ირჩევს</b>.
+  </p>
+
+<pre><code>/work/{slug}            გარსი + პანელები facet-ის მიხედვით
+   ├─ SequenceFacet  →  „დაფა" პანელი        →  /work/{slug}/board
+   ├─ GameFacet      →  „სისტემები" პანელი   →  /work/{slug}/systems
+   │                    „ითამაშე" პანელი     →  /work/{slug}/play
+   ├─ CodeFacet      →  „გადაწყვეტილებები"   →  არსებული DecisionBlock
+   └─ ProvenanceFacet→  „როგორ გაკეთდა"
+
+<span class="c">// სიღრმე დანამატია, არა გამრავლება: გარსი ერთხელ იწერება,
+// ყოველი ხელობა მხოლოდ თავის პანელს ამატებს.</span>
+</code></pre>
+
+  <h3>ფილმის სიღრმე — დაფა როგორც სტრუქტურა</h3>
+
+  <p>
+    <code>SequenceFacet</code> იღებს ერთ დამატებით ველს, და სწორედ ის ველი აქცევს
+    სთორიბორდს გალერეიდან პროფესიულ მტკიცებულებად:
+  </p>
+
+<pre><code><span class="k">public sealed record</span> Panel(
+    <span class="k">int</span> Order, MediaId Image, <span class="k">string</span> ShotNumber,
+    <span class="k">string</span>? Slugline, <span class="k">string</span>? Action, <span class="k">string</span>? Dialogue,
+    <span class="k">string</span>? CameraNote, <span class="k">int</span>? DurationMs, Transition? Out,
+    <span class="k">MediaId? DeliveredShot</span>);   <span class="c">// ← დაფის კადრი → საბოლოო მასალა</span>
+</code></pre>
+
+  <p>ერთი ველიდან ოთხი რამ გამოდის უფასოდ:</p>
+
+  <ul>
+    <li><b>დაფა</b> — პანელები ბადეზე, shot number-ებით და ხანგრძლივობით</li>
+    <li><b>დაფა vs საბოლოო</b> — გვერდიგვერდ. „ეს ვხედავდი, ეს გამოვიდა."
+      <em>ეს არის ის, რასაც თითქმის არავინ აჩვენებს</em>, რადგან სტრუქტურირებულ მონაცემს მოითხოვს</li>
+    <li><b>ანიმატიკი</b> — პანელები თავისი <code>DurationMs</code>-ით, თანმიმდევრობით</li>
+    <li><b>Shot list</b> — ბეჭდვადი PDF: shot, slugline, action, ხანგრძლივობა</li>
+  </ul>
+
+  <p>
+    <code>ProvenanceFacet</code> (§13) ამას ავსებს: რომელი მოდელი, რომელი prompt,
+    რამდენი იტერაცია დასჭირდა კონკრეტულ კადრს. ერთად ისინი პასუხობენ კითხვას
+    „ეს შემთხვევით გამოვიდა თუ იცოდი რას აკეთებდი" — რაც AI ფილმში
+    <b>ერთადერთი კითხვაა, რომელსაც მნიშვნელობა აქვს</b>.
+  </p>
+
+  <h3>თამაშის სიღრმე — სისტემები</h3>
+
+  <p>
+    <code>GameFacet</code> იღებს სისტემების სიას. „თამაში გავაკეთე" არაფერს ამბობს;
+    „ეს არის ability system, ეს save format, ეს ინსტრუმენტი, რომელიც ავიშენე" —
+    ეს ინჟინრული საკითხავია.
+  </p>
+
+<pre><code><span class="k">public sealed record</span> SystemNote(
+    <span class="k">int</span> Order, <span class="k">string</span> Name,
+    <span class="k">string</span> Problem,        <span class="c">// რა პრობლემა იდგა</span>
+    <span class="k">string</span> Approach,       <span class="c">// როგორ გადაწყდა და რა დაჯდა</span>
+    <span class="k">string</span>? Language, <span class="k">string</span>? Source, MediaId? Clip);
+</code></pre>
+
+  <div class="note">
+    <span class="label">აქ არის ხიდი სამ დისციპლინას შორის</span>
+    <p>
+      <code>SystemNote</code>-ს გეიმ დეველოპერი კითხულობს როგორც <em>გეიმფლეი სისტემას</em>,
+      backend-რეკრუტერი კი როგორც <em>სისტემურ დიზაინს</em>. ერთი და იგივე ტექსტი,
+      ორი მკითხველი, ორივესთვის რელევანტური. ეს არის §02-ის „Thread"-ის ყველაზე
+      კონკრეტული გამოვლინება — და ის უფასოდ გამოდის, თუ სისტემები სტრუქტურაა და არა აბზაცი.
+    </p>
+  </div>
+
+  <h3>Fullstack-ის სიღრმე — უკვე თითქმის გაქვს</h3>
+
+  <p>
+    აქ ახალი ტიპი <b>არ სჭირდება</b>. <code>DecisionBlock</code> (სათაური, კონტექსტი,
+    არჩევანი, ფასი) რვა ბლოკის ტიპს შორის უკვე არსებობს და ზუსტად ამისთვისაა.
+    დაემატება მხოლოდ ორი კავშირი:
+  </p>
+
+  <ul>
+    <li><code>/architecture</code> — Roslyn-ით გენერირებული გრაფი <b>და guardrail-ების შედეგები</b>:
+      494 შემოწმება, ბოლო გაშვება. ინჟინერი ხედავს არა მხოლოდ რას ამბობ, არამედ რა მოწმდება</li>
+    <li>case study-დან პირდაპირი ბმული იმ ADR-ზე, რომელმაც ის გადაწყვეტილება მიიღო</li>
+  </ul>
+
+  <h3>ინვარიანტები, რომლებიც თხელ სიღრმეს კრძალავს</h3>
+
+  <p>
+    პანელი, რომელსაც შიგთავსი არ აქვს, უარესია ვიდრე პანელის არარსებობა —
+    ის ჰპირდება სიღრმეს და ცარიელს აჩვენებს. ამიტომ დომენი უარს ამბობს:
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>წესი</th><th>კოდი</th></tr></thead>
+    <tbody>
+      <tr><td><code>SequenceFacet</code> მოითხოვს ≥ 3 პანელს</td><td><code>facet.sequence_too_thin</code></td></tr>
+      <tr><td>პანელის <code>Order</code> კონტიგუალურია, <code>ShotNumber</code> უნიკალური</td><td><code>facet.panel_order</code></td></tr>
+      <tr><td><code>GameFacet</code> <code>Released</code>-ით მოითხოვს <code>PlayableUrl</code>-ს ან <code>Stores</code>-ს</td><td><code>facet.game_unreachable</code></td></tr>
+      <tr><td><code>GameFacet</code> მოითხოვს <code>MyRole</code>-ს, თუ <code>TeamSize &gt; 1</code></td><td><code>facet.role_required</code></td></tr>
+      <tr><td>publish მოითხოვს ≥ 1 facet-ს</td><td><code>work.facet_required</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>შესვლა ხელობით — რა როგორ იტვირთება</h3>
+
+  <p>
+    ვინც ფილმისთვის მოვიდა, ფილმის ენაზე უნდა დაეშვას. ეს <code>ShareLink.Focus</code>-ითა
+    და სექციის ფილტრით კეთდება (§02) — მაგრამ სიღრმის პანელებს <b>საკუთარი ჩატვირთვის
+    წესი</b> სჭირდებათ:
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>მოთხოვნა</th><th>რას აბრუნებს</th><th>რატომ ცალკე</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>GET .../work/{slug}</code></td>
+        <td>item + ბლოკები + facet-ების <b>შეჯამება</b> (პანელების რაოდენობა, სისტემების სახელები)</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td><code>GET .../work/{slug}/panels</code></td>
+        <td>დაფის პანელები, გვერდებით 24-ად</td>
+        <td>60-პანელიანი დაფა მეტადატითა და მინიატურებით <b>ორმაგად გაზრდიდა</b> ყოველ ფილმის case study-ს — იმ ხედისთვის, რომელსაც მკითხველთა უმრავლესობა არ ხსნის</td>
+      </tr>
+      <tr>
+        <td><code>GET .../work/{slug}/systems</code></td>
+        <td>სისტემების სრული ტექსტი</td>
+        <td>იგივე მიზეზი; შეჯამება უკვე გარსშია</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    <b>წესი:</b> case study დაფას არასდროს ატარებს. გარსი ატარებს იმდენს, რომ პანელი
+    <em>დაპირდეს</em> („40 კადრი") და არა იმდენს, რომ აჩვენოს.
+    სურათებს სჭირდება ორი ვარიანტი — მინიატურა ბადისთვის, სრული დეტალისთვის
+    (<code>MediaVariants</code>, §05).
+  </p>
+
+  <h3>„მე ერთი ვარ" — გულწრფელი პასუხი</h3>
+
+  <p>
+    არქიტექტურა სამ სიღრმეს ატარებს დანამატად და არა გამრავლებად, ანუ <b>კოდი არ არის
+    ბოშნეკი</b>. ბოშნეკი კონტენტია.
+  </p>
+
+  <p>
+    40-პანელიანი დაფა, სადაც ყოველ კადრს აქვს ნომერი, slugline, action, ხანგრძლივობა
+    და ბმული საბოლოო მასალაზე — ეს დაახლოებით <b>ერთი სამუშაო კვირაა</b> თითო ნამუშევარზე,
+    <em>მას შემდეგ</em>, რაც ფილმი უკვე გაკეთებულია. სამი სისტემის კარგად აღწერა —
+    ნახევარი კვირა.
+  </p>
+
+  <blockquote>
+    <p>
+      ამიტომ: <b>სამი დროშა, თითო დისციპლინიდან, სრული სიღრმით</b> — და არა ოცდაათი
+      თხელი ჩანაწერი. სამი ნამუშევარი, რომელიც ბოლომდე ხსნის თავს, უფრო მეტს ამტკიცებს,
+      ვიდრე სრული კატალოგი, რომელიც არცერთს არ ხსნის. და მხოლოდ ეს ვერსიაა
+      ერთი ადამიანისთვის რეალურად შესასრულებელი.
+    </p>
+  </blockquote>
+
+  <p>
+    დანარჩენი ნამუშევრები რჩება სიაში — სათაური, შეჯამება, ყდა, facet-ის ნიშნები.
+    სიღრმის პანელების გარეშე ისინი <em>არ ტყუიან</em>, უბრალოდ არ ღრმავდებიან.
+    ინვარიანტები ზემოთ სწორედ ამას იცავენ: თხელი პანელი ვერ გამოქვეყნდება.
+  </p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2 class="head"><span class="num">04</span> დომენი</h2>
 
   <h3>აგრეგატები — სამიზნე მდგომარეობა</h3>
 
@@ -888,9 +1129,9 @@ score = 5 * sharedThreads
   </p>
 </section>
 
-<!-- ============ 4 ============ -->
-<section id="s4">
-  <h2 class="head"><span class="num">04</span> ბაზის სქემა</h2>
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2 class="head"><span class="num">05</span> ბაზის სქემა</h2>
 
   <p class="lede">
     არც სპეციფიკაციაში და არც ამ დოკუმენტის წინა რედაქციაში ბაზის სქემა არ ყოფილა.
@@ -1140,7 +1381,7 @@ MediaVariants
       <code>OnModelCreating</code>-ში — ანუ ახალი აგრეგატი მის გარეშე ვერ შემოვა.
       TPH-ის წაშლის შემდეგ ის კომენტარი, რომელიც ქვეტიპებზე გაორმაგებას ხსნიდა,
       აღარ არის საჭირო. Stamp გამოდის <code>ETag</code>-ად და ბრუნდება
-      <code>If-Match</code>-ით (§10).
+      <code>If-Match</code>-ით (§11).
     </li>
     <li>
       <b>SQLite ↔ SQL Server.</b> SQLite-ს თარიღის ტიპი არ აქვს, ამიტომ
@@ -1152,14 +1393,14 @@ MediaVariants
     <li>
       <code>nvarchar(max)</code> სვეტები SQL Server-ზე row-ის გარეთ ინახება — ანუ
       <code>BlocksJson</code>-ის არჩევა ცალკე წაკითხვაა. ეს კიდევ ერთი მიზეზია,
-      რატომ არ უნდა მოხვდეს ის სიის მოთხოვნაში (§05).
+      რატომ არ უნდა მოხვდეს ის სიის მოთხოვნაში (§06).
     </li>
   </ul>
 </section>
 
-<!-- ============ 5 ============ -->
-<section id="s5">
-  <h2 class="head"><span class="num">05</span> ჩატვირთვის გეგმა</h2>
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2 class="head"><span class="num">06</span> ჩატვირთვის გეგმა</h2>
 
   <p class="lede">
     „რა დროს რა იტვირთება" — მარშრუტ-მარშრუტ. ეს არის ის ცხრილი, რომელიც წლის შემდეგ
@@ -1282,7 +1523,7 @@ query.OrderByDescending(w =&gt; w.PublishedAt).Skip(...).Take(...)
       ერთი <code>ToListAsync()</code> ობიექტებზე და გვერდი მოკვდა.</li>
     <li><b>მითითებული სახელები ერთი პარტიით იხსნება.</b> id ბრუნდება, სახელი ერთი
       <code>IN</code>-ით მოაქვს, ან საერთოდ არ მოაქვს.</li>
-    <li><b>რაც ფილტრდება — სვეტია, არა JSON.</b> ეს არის §04-ის საპროექციო ცხრილების
+    <li><b>რაც ფილტრდება — სვეტია, არა JSON.</b> ეს არის §05-ის საპროექციო ცხრილების
       მთელი მიზეზი. თუ ახალი ფილტრი JSON-ს სჭირდება, ჯერ პროექცია ემატება.</li>
   </ol>
 
@@ -1331,9 +1572,9 @@ query.OrderByDescending(w =&gt; w.PublishedAt).Skip(...).Take(...)
   </p>
 </section>
 
-<!-- ============ 6 ============ -->
-<section id="s6">
-  <h2 class="head"><span class="num">06</span> კონტენტის ციკლი</h2>
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2 class="head"><span class="num">07</span> კონტენტის ციკლი</h2>
 
   <p class="lede">
     სპეციფიკაციამ ეს ორივე „კრიტიკულად" მონიშნა და ორივე გამოტოვდა.
@@ -1403,9 +1644,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </ul>
 </section>
 
-<!-- ============ 7 ============ -->
-<section id="s7">
-  <h2 class="head"><span class="num">07</span> კომპოზიცია</h2>
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2 class="head"><span class="num">08</span> კომპოზიცია</h2>
 
   <p>
     სრულად აშენებულია და კარგად დაპროექტებული. <b>არაფერი ვცვლი.</b>
@@ -1429,9 +1670,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 8 ============ -->
-<section id="s8">
-  <h2 class="head"><span class="num">08</span> Application</h2>
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2 class="head"><span class="num">09</span> Application</h2>
 
   <h3>CQRS — MediatR-ის გარეშე, უცვლელად</h3>
 
@@ -1481,9 +1722,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 9 ============ -->
-<section id="s9">
-  <h2 class="head"><span class="num">09</span> Infrastructure</h2>
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2 class="head"><span class="num">10</span> Infrastructure</h2>
 
   <h3>მიგრაციები — expand / contract</h3>
 
@@ -1501,8 +1742,8 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   <h3>Persistence</h3>
 
   <p>
-    სრული სქემა, კავშირები, საპროექციო ცხრილები და ინდექსების კატალოგი — <b>§04</b>.
-    რომელი მარშრუტი რას ტვირთავს — <b>§05</b>. ქვემოთ მხოლოდ ის, რაც იმ ორს არ ეხება.
+    სრული სქემა, კავშირები, საპროექციო ცხრილები და ინდექსების კატალოგი — <b>§05</b>.
+    რომელი მარშრუტი რას ტვირთავს — <b>§06</b>. ქვემოთ მხოლოდ ის, რაც იმ ორს არ ეხება.
   </p>
 
   <div class="tw">
@@ -1511,7 +1752,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     <tbody>
       <tr><td>Facet-ები</td><td><code>OwnsMany(...).ToJson()</code> — იგივე, რაც ბლოკებზე. ცალკე არასდროს იძებნება.</td></tr>
       <tr><td>Strongly typed ids</td><td>value converter ცენტრალურად, უცვლელი</td></tr>
-      <tr><td>კონკურენტულობა</td><td>shadow stamp ყოველ root-ზე — <b>და ახლა API-ზეც გამოტანილი</b> (იხ. §10)</td></tr>
+      <tr><td>კონკურენტულობა</td><td>shadow stamp ყოველ root-ზე — <b>და ახლა API-ზეც გამოტანილი</b> (იხ. §11)</td></tr>
       <tr><td>ინდექსები</td><td><code>Slug</code> unique · <code>(PortfolioId, State, PublishedAt)</code> · covering index list projection-ზე</td></tr>
       <tr><td>Query-ები</td><td><code>AsNoTracking()</code> ყველა read-ზე, <code>AsSplitQuery()</code> კოლექციებზე, compiled queries hot path-ზე</td></tr>
       <tr><td>პროვაიდერი</td><td>SQLite dev / SQL Server prod — ორივე უკვე მუშაობს. მიგრაციები ორივესთვის.</td></tr>
@@ -1550,9 +1791,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 10 ============ -->
-<section id="s10">
-  <h2 class="head"><span class="num">10</span> API</h2>
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2 class="head"><span class="num">11</span> API</h2>
 
   <h3>ვერსირება</h3>
 
@@ -1663,9 +1904,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </div>
 </section>
 
-<!-- ============ 11 ============ -->
-<section id="s11">
-  <h2 class="head"><span class="num">11</span> Cross-cutting</h2>
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2 class="head"><span class="num">12</span> Cross-cutting</h2>
 
   <h3>უსაფრთხოების რეესტრი</h3>
 
@@ -1708,13 +1949,13 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     <li>Background jobs persistent რიგში — outbox dispatcher უკვე ასეა, მედია-დამუშავება ასევე უნდა იყოს</li>
     <li><b>Backup + restore drill</b> — ყოველკვირეული აღდგენა ცარიელ ბაზაზე, CI-ში. სპეციფიკაცია
         სწორად ამბობდა: აღდგენა <em>ტესტირებული</em>, არა დაგეგმილი</li>
-    <li>Degradation მატრიცა (§9) რჩება — და §14-ის fault-injection ტესტები მას ამტკიცებს</li>
+    <li>Degradation მატრიცა (§9) რჩება — და §15-ის fault-injection ტესტები მას ამტკიცებს</li>
   </ul>
 </section>
 
-<!-- ============ 12 ============ -->
-<section id="s12">
-  <h2 class="head"><span class="num">12</span> გამორჩეული ფენა</h2>
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2 class="head"><span class="num">13</span> გამორჩეული ფენა</h2>
 
   <p class="lede">
     აქამდე ყველაფერი იყო „კარგად აშენებული ბექენდი". ეს თავი არის ის, რაც ამ პორტფოლიოს
@@ -1799,14 +2040,14 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 
   <p>
     რეკრუტერები AI აგენტებს იყენებენ კანდიდატების კვლევისას. ეს უკვე აშენებულია
-    და მუშაობს. დასამატებელია მხოლოდ schema.org JSON-LD (§15, ეტაპი 03) —
+    და მუშაობს. დასამატებელია მხოლოდ schema.org JSON-LD (§16, ეტაპი 03) —
     ორივე ერთსა და იმავე მიზანს ემსახურება.
   </p>
 </section>
 
-<!-- ============ 13 ============ -->
-<section id="s13">
-  <h2 class="head"><span class="num">13</span> ინტელექტი</h2>
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2 class="head"><span class="num">14</span> ინტელექტი</h2>
 
   <p class="lede">
     სპეციფიკაციის §3, §4, §16 — დოკუმენტის ~40% და კოდის 0%.
@@ -1850,9 +2091,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 14 ============ -->
-<section id="s14">
-  <h2 class="head"><span class="num">14</span> ვერიფიკაცია</h2>
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <h2 class="head"><span class="num">15</span> ვერიფიკაცია</h2>
 
   <h3>ჩარჩოს გასწორება</h3>
 
@@ -1902,9 +2143,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 15 ============ -->
-<section id="s15">
-  <h2 class="head"><span class="num">15</span> მიწოდება</h2>
+<!-- ============ 16 ============ -->
+<section id="s16">
+  <h2 class="head"><span class="num">16</span> მიწოდება</h2>
 
   <p class="lede">
     ორიგინალი გეგმა ~14–16 კვირას ითვლიდა ერთი ადამიანისთვის. ეს არარეალური იყო.
@@ -1919,6 +2160,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <h4>მოდელი და საძირკველი</h4>
         <p>Facet-ები · <code>Discipline</code> ტაქსონომია · სექციის <code>Key</code> ·
            <code>Thread</code> + უნარების დისციპლინური ატრიბუცია · ტესტების xUnit-ზე გადატანა ·
+           <code>SystemNote</code> + <code>Panel.DeliveredShot</code> (სიღრმის მოდელი) ·
            <b>საპროექციო ცხრილები</b> (facet/tag/tech/tool/discipline) + სინქრონიზაციის interceptor ·
            პირველი EF მიგრაცია · default-deny ავტორიზაცია ·
            სტატუს-რუკის და forwarded headers გასწორება</p>
@@ -1942,7 +2184,8 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
       <div class="tag">03</div>
       <div>
         <h4>საჯარო ზედაპირი</h4>
-        <p><code>/method</code> (Thread-ები) · დაკავშირებული სამუშაო cross-bonus-ით ·
+        <p><b>სიღრმის პანელები</b>: <code>/board</code>, <code>/systems</code>, <code>/play</code> ·
+           <code>/method</code> (Thread-ები) · დაკავშირებული სამუშაო cross-bonus-ით ·
            <code>ShareLink.Focus</code> · schema.org JSON-LD · video sitemap · IndexNow ·
            <code>/architecture</code> ენდპოინტი +
            guardrail შედეგები · შეცდომების კატალოგი · API ვერსირება · HSTS + Server-Timing</p>
@@ -1988,9 +2231,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </p>
 </section>
 
-<!-- ============ 16 ============ -->
-<section id="s16">
-  <h2 class="head"><span class="num">16</span> გადაწყვეტილებები</h2>
+<!-- ============ 17 ============ -->
+<section id="s17">
+  <h2 class="head"><span class="num">17</span> გადაწყვეტილებები</h2>
 
   <p>
     ცხრა გადაწყვეტილება, რომელიც ორიგინალ სპეციფიკაციას ცვლის. თითოეული მიზეზით,
@@ -2051,9 +2294,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </div>
 </section>
 
-<!-- ============ 17 ============ -->
-<section id="s17">
-  <h2 class="head"><span class="num">17</span> გასასწორებელი</h2>
+<!-- ============ 18 ============ -->
+<section id="s18">
+  <h2 class="head"><span class="num">18</span> გასასწორებელი</h2>
 
   <p class="lede">
     კონკრეტული დეფექტები, რომლებიც კოდში ვიპოვე. თითოეული პატარაა და დამოუკიდებელი.
