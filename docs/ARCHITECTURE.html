@@ -410,6 +410,7 @@ footer {
     <li><a href="#s17"><span>17</span> გადაწყვეტილებები</a></li>
     <li><a href="#s18"><span>18</span> გასასწორებელი</a></li>
     <li><a href="#s19"><span>19</span> სცენარი</a></li>
+    <li><a href="#s20"><span>20</span> ალგორითმი</a></li>
   </ol>
 </nav>
 
@@ -1474,6 +1475,9 @@ MediaVariants
     „რა დროს რა იტვირთება" — მარშრუტ-მარშრუტ. ეს არის ის ცხრილი, რომელიც წლის შემდეგ
     გიხსნის, რატომ გახდა გვერდი ნელი, სანამ პროფაილერს გახსნი.
   </p>
+
+  <p>ეს თავი წაკითხვაზეა. ჩაწერის გზა, <code>SaveChanges</code>-ის რიგი და
+  თანმიმდევრულობის საზღვარი — <b>§20</b>.</p>
 
   <h3>ორი ფორმა, უკვე სწორად არჩეული</h3>
 
@@ -2741,6 +2745,260 @@ GET /api/v1/public/portfolios/{slug}/work     <span class="c">// 1 + COUNT, პ�
     ვერტიკალური ჭრილი და არა სიგანე: ერთი თამაში, რომელიც ამ ტრასირებას
     T1-იდან T9-მდე ბოლომდე გაატარებს.
   </p>
+</section>
+
+<!-- ============ 20 ============ -->
+<section id="s20">
+  <h2 class="head"><span class="num">20</span> ალგორითმი</h2>
+
+  <p class="lede">
+    §06 აღწერს წაკითხვას, §19 — ერთ ვიზიტს. ეს თავი აღწერს <b>მექანიკას</b>:
+    ზუსტი თანმიმდევრობა, რომელშიც ბრძანება გადის სისტემაში, რა ხდება ერთ
+    ტრანზაქციაში და რა მის შემდეგ, და სად შეიძლება სისტემა იყოს დროებით
+    არათანმიმდევრული. <b>შეცდომების უმეტესობა სწორედ ამ რიგში ცხოვრობს.</b>
+  </p>
+
+  <h3>1 · ჩაწერის გზა — ბრძანება ბოლომდე</h3>
+
+<pre><code>POST /api/v1/portfolios/{id}/work/{workId}/publish
+
+ 1  Kestrel → rate limiter → cookie auth → RequireAuthorization
+       <span class="c">401/403 აქ ხდება და არასდროს უფრო ღრმად</span>
+ 2  Idempotency behaviour
+       გასაღები უკვე ნანახია? → შენახული პასუხი ბრუნდება, ჯაჭვი ჩერდება
+ 3  Binding + ფორმის ვალიდაცია
+       <span class="c">დომენის წესები აქ არ მეორდება — მხოლოდ ფორმა</span>
+ 4  Handler: repository.GetById → აგრეგატი, თვალყურდევნებული
+ 5  Authorization behaviour: portfolio.OwnerId == actor
+       <span class="c">→ portfolio.forbidden → 403</span>
+ 6  If-Match vs concurrency stamp
+       <span class="c">არ არის → 428 · არ ემთხვევა → 412</span>
+ 7  დომენი: item.Publish(clock)
+       ყდა? ბლოკი? facet? → Result.Fail სტაბილური კოდით → 400/409
+       State = Published · PublishedAt = now
+       Raise(WorkItemPublished)
+ 8  UnitOfWork.SaveChanges          <span class="k">← აქედან ერთი ტრანზაქციაა</span>
+ 9  204 + ახალი ETag</code></pre>
+
+  <p>
+    ყურადღება: <b>დომენი მდგომარეობას ცვლის მეხსიერებაში, არა ბაზაში.</b>
+    ნაბიჯი 7 არაფერს წერს. მთელი ჩაწერა ნაბიჯ 8-შია, და სწორედ ამიტომ
+    შეიძლება იქ ყველაფერი ატომურად მოხდეს.
+  </p>
+
+  <h3>2 · <code>SaveChanges</code>-ის შიგნით — რიგი, რომელსაც მნიშვნელობა აქვს</h3>
+
+<pre><code>SavingChangesAsync:
+
+  a  ChangeTracker-ის ჩანაწერები <span class="k">სიაში გადაიწერება</span>
+        <span class="c">← ლოკებით სიარული აკრძალულია: ქვემოთ ვამატებთ ერთეულებს</span>
+
+  b  ConcurrencyStampInterceptor
+        ახალი Guid ყოველ შეცვლილ/დამატებულ ფესვზე
+
+  c  AuditInterceptor
+        entity, actor, action, შეცვლილი თვისებების <b>სახელები</b>
+        <span class="c">— არასდროს მნიშვნელობები</span>
+
+  d  ProjectionInterceptor            <span class="c">(ახალი, §05)</span>
+        ყოველ შეცვლილ WorkItem-ზე:
+          DELETE junction რიგები → INSERT ხელახლა JSON-იდან
+        <span class="c">← უსაფრთხოა მხოლოდ (a)-ს გამო</span>
+
+  e  OutboxWriter
+        ყველა თვალყურდევნებული აგრეგატიდან DomainEvents → Outbox რიგები
+        <span class="c">იმავე ტრანზაქციაში, ამიტომ ივენთი ვერ დაიკარგება</span>
+
+  ─── SQL, ერთი ტრანზაქცია ───
+        concurrency token არ ემთხვევა → DbUpdateConcurrencyException → 409/412
+
+SavedChangesAsync:
+
+  f  ClearDomainEvents()
+        <span class="k">← მხოლოდ წარმატებაზე.</span> ადრე გასუფთავება ნიშნავს,
+        რომ retry-ზე ივენთები დაიკარგება</code></pre>
+
+  <div class="note">
+    <span class="label">სამი ხაფანგი, რომელიც ამ რიგიდან გამომდინარეობს</span>
+    <p>
+      <b>1.</b> <code>ChangeTracker</code>-ზე სიარული მისივე მუტაციის დროს —
+      პროექცია ერთეულებს <em>ამატებს</em>, ანუ ჯერ სნეპშოტი, მერე ცვლილება.<br>
+      <b>2.</b> <code>ClearDomainEvents</code> commit-ამდე — rollback-ზე ივენთი
+      ქრება და outbox ცარიელი რჩება.<br>
+      <b>3.</b> პროექციის გამოთვლა ძველ მდგომარეობაზე — უნდა გაეშვას
+      <em>დომენური მეთოდის შემდეგ</em> და <em>SQL-მდე</em>, თორემ junction
+      ცხრილი JSON-ს დაშორდება.
+    </p>
+  </div>
+
+  <h3>3 · თანმიმდევრულობის საზღვარი</h3>
+
+  <p>
+    ეს არის ის ცხრილი, რომელსაც სენიორი პირველად ითხოვს:
+    <b>რა არის გარანტირებული და რა — დროთა განმავლობაში.</b>
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ძლიერად თანმიმდევრული — ერთი ტრანზაქცია</th><th>საბოლოოდ — dispatcher-ის შემდეგ</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>
+          აგრეგატის მდგომარეობა ·
+          საპროექციო ცხრილები ·
+          outbox რიგები ·
+          audit ჩანაწერი ·
+          concurrency stamp
+        </td>
+        <td>
+          ქეშის გასუფთავება ·
+          <code>ContentSnapshot</code> ·
+          შეტყობინებები ·
+          sitemap ·
+          IndexNow ·
+          ძებნის ინდექსი
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    <b>დაკვირვებადი ფანჯარა.</b> გამოქვეყნებიდან dispatcher-ის გაშვებამდე
+    ერთეული უკვე მისაწვდომია პირდაპირი URL-ით, მაგრამ სია შეიძლება ჯერ კიდევ
+    ქეშიდან მოდიოდეს. ეს <b>წამების საკითხია და მისაღებია</b> — მაგრამ ღიად
+    უნდა ეწეროს, თორემ „გამოვაქვეყნე და არ ჩანს" ბაგად ჩაითვლება.
+  </p>
+
+  <p>
+    ყოველი outbox handler <b>იდემპოტენტურია</b> და დაცულია
+    <code>ProcessedMessages(MessageId, HandlerName)</code>-ით: ორჯერ მიწოდება
+    ორ snapshot-ს ან ორ წერილს არ ნიშნავს.
+  </p>
+
+  <h3>4 · გამოქვეყნების ალგორითმი</h3>
+
+<pre><code>WorkItemPublished  →  outbox  →  dispatcher (sequence-ის რიგით)
+
+  SnapshotHandler
+     hash(payload) == ბოლო revision-ის hash?  → გამოტოვება
+     else → revision N+1 ჩაიწერება
+     <span class="c">იდენტური publish მეორე ასლს არ ქმნის</span>
+
+  CacheEvictionHandler
+     evict by tag: public-content
+     <span class="c">მთელი ქეში არასდროს იწმინდება</span>
+
+  SitemapHandler        → regen
+  IndexNowHandler       → ping            <span class="chip gap">v2</span>
+  SearchIndexHandler    → embedding rebuild  <span class="chip gap">v3</span>
+
+<span class="c">// ჩავარდნა: Attempts++, ექსპონენციალური დაყოვნება,
+// ლიმიტზე — parking + LastError. რიგი არ იბლოკება.</span></code></pre>
+
+  <h3>5 · შერჩევის ალგორითმი — რას ხედავს კონკრეტული ადამიანი</h3>
+
+<pre><code>render(portfolio, lens, focus):
+
+  sections := portfolio.Sections
+      .where(IsVisible)
+      .where(s =&gt; s.Lens is null || s.Lens == lens)     <span class="c">// lens სექციას მალავს</span>
+      .orderBy(Order)
+
+  foreach work section:
+      pool   := published items matching section.Filter  <span class="c">// SQL, საპროექციო ცხრილებზე</span>
+      score  := base(recency, isShowcased)
+              + focusWeight(item, focus)
+      picked := top N by score
+
+      <span class="k">if</span> focus != null
+         <span class="k">and</span> picked.All(discipline == focus)
+         <span class="k">and</span> exists published item with another discipline:
+             <span class="k">swap</span> ყველაზე დაბალქულიანი focus-ერთეული
+                  ↔ ყველაზე მაღალქულიანი სხვა დისციპლინიდან
+             <span class="c">// view.single_discipline — §02.5b</span>
+
+  showcase := portfolio.Showcase
+      <span class="c">// უკვე გარანტირებულია ≥2 დისციპლინა, დომენის ინვარიანტით</span></code></pre>
+
+  <p>და დაკავშირებული სამუშაოს ქულა, შებრუნებული მსგავსებით:</p>
+
+<pre><code>related(source, limit = 2):
+  score = 5·საერთო Thread + 3·საერთო ტექნოლოგია + 1·საერთო tag
+        + 4  <span class="k">თუ</span> discipline != source.discipline
+        - 2·იმავე დისციპლინიდან უკვე არჩეული
+  constraint: ≥1 სხვა დისციპლინიდან, თუ ასეთი არსებობს</code></pre>
+
+  <h3>6 · კომპოზიციის რენდერი — მონაცემი ხდება გვერდი</h3>
+
+  <p>
+    აქ არის „renderer და არა template" პრაქტიკაში. სამი spec სამ სხვადასხვა
+    ბრაუზერულ მექანიზმზე გადადის:
+  </p>
+
+<pre><code>LayoutSpec.Primitive  →  კონტეინერის CSS
+    Stack   →  flex column, gap: var(--folio-space-N)
+    Grid    →  grid-template-columns: repeat(Columns, 1fr) | auto-fit
+    Split   →  grid, ორი სვეტი
+    Sticky  →  position: sticky; top: TopOffsetPx
+    Responsive[] → იგივე ტოკენები, container query-ებში, Breakpoint-ზე
+
+StyleSpec  →  inline custom properties ელემენტზე
+    FontStep 5      →  font-size: var(--folio-step-5)
+    TextRole Accent →  color: var(--folio-accent)
+    <span class="k">არასდროს ლიტერალი</span> — სწორედ ეს ხდის თემას გაშვების მონაცემად
+
+MotionSpec →  Web Animations API
+    Tracks           →  keyframes[] + duration + delay
+    Easing           →  cubic-bezier, ან spring გადათვლილი keyframe-ებად
+    OnScrollEnter    →  IntersectionObserver
+    OnScrollProgress →  ScrollTimeline (fallback: rAF + getBoundingClientRect)
+    prefers-reduced-motion: reduce
+                     →  <span class="k">ReducedMotionFallback ითამაშება</span>
+                        და არა "ანიმაცია გამორთულია"
+
+CardSpec   →  Slots[] რიგი + Shell კლასი
+PresentationProfile → :root custom properties,
+    <span class="k">SSR-ის head-ში ინლაინდება</span> — თორემ პირველი დახატვა გადაბრუნდება</code></pre>
+
+  <p>
+    ეს არის მიზეზი, რის გამოც Tailwind აქ არ ჯდება: თემა <em>გაშვების დროს</em>
+    იცვლება და დომენით ვალიდირდება, utility კლასები კი build-ზე კომპილირდება.
+  </p>
+
+  <h3>7 · ჩავარდნის რეჟიმები</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>რა ჩავარდება</th><th>რა ხდება</th></tr></thead>
+    <tbody>
+      <tr><td>ბაზა</td><td>503 + <code>Retry-After</code>; <code>/healthz/ready</code> წითლდება, <code>/healthz/live</code> — არა, ანუ პროცესი არ გადაიტვირთება</td></tr>
+      <tr><td>Outbox dispatcher</td><td>ჩაწერები გრძელდება. ქეში ძველი რჩება, snapshot გვიანდება. <b>მონაცემი არ იკარგება</b> — რიგი პერსისტენტულია</td></tr>
+      <tr><td>ერთი handler</td><td><code>Attempts++</code>, დაყოვნება, ლიმიტზე parking. დანარჩენი handler-ები გრძელდება</td></tr>
+      <tr><td>მედია-საცავი</td><td>ატვირთვა უარყოფილია მკაფიო კოდით; არსებული სურათები იმუშავებს</td></tr>
+      <tr><td>concurrency შეჯახება</td><td>412 <code>If-Match</code>-ით — მეორე ტაბი ვერ გადააწერს პირველს</td></tr>
+      <tr><td>SSR ვერ წვდება API-ს</td><td><code>Remote&lt;T&gt;</code>-ის error მდგომარეობა — <b>და არა სამუდამო „Loading…"</b></td></tr>
+      <tr><td>AI ფენა <span class="chip gap">v3</span></td><td>ჩატი → FAQ ძებნა; მოდერაცია → <code>Pending</code>. არასდროს 500</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>რას ნიშნავს ეს ტესტებისთვის</h3>
+
+  <p>
+    ამ თავის ყოველი მტკიცება <b>შესამოწმებელია</b>, და სწორედ ესაა მისი მიზანი:
+  </p>
+
+  <ul>
+    <li>ნაბიჯების რიგი 1–9 — HTTP კონტრაქტის ტესტი თითო შეცდომის კოდზე</li>
+    <li><code>SaveChanges</code>-ის რიგი — integration ტესტი, რომელიც ამოწმებს, რომ
+      პროექცია, outbox და audit <b>ერთად</b> იწერება ან <b>ერთადვე</b> ბრუნდება</li>
+    <li>თანმიმდევრულობის ფანჯარა — ტესტი, რომელიც dispatcher-ს აჩერებს და ამტკიცებს,
+      რომ ერთეული პირდაპირი URL-ით მისაწვდომია, სია კი ჯერ ძველია</li>
+    <li>იდემპოტენტურობა — იმავე ივენთის ორჯერ მიწოდება, ერთი snapshot</li>
+    <li>შერჩევა — ტესტი, რომ <code>focus</code>-ით ხედში სხვა დისციპლინა ვერასდროს იქნება ნული</li>
+    <li>ჩავარდნის რეჟიმები — fault injection, Testcontainers-ით (§15)</li>
+  </ul>
 </section>
 
 </main>
