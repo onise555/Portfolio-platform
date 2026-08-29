@@ -82,14 +82,14 @@ footer{border-top:1px solid var(--rule);margin-top:var(--s7);padding-top:var(--s
 <p class="eyebrow">Folio · საბოლოო სამუშაო გეგმა</p>
 <h1>Folio Build Plan</h1>
 <p class="stand">
-  81 ატომური დავალება, დამოკიდებულებების რიგით. თითოეულს აქვს
+  87 ატომური დავალება, დამოკიდებულებების რიგით. თითოეულს აქვს
   <b>შემოწმების პირობა</b> — რომ „დასრულებული" აზრს ინარჩუნებდეს.
   მონიშვნა ბრაუზერში ინახება.
 </p>
 
 <div class="bar"><div class="barin">
   <div class="prog"><i id="pi"></i></div>
-  <span class="pct" id="pt">0 / 81</span>
+  <span class="pct" id="pt">0 / 87</span>
   <button class="btn" id="fAll" aria-pressed="true">ყველა</button>
   <button class="btn" id="fLeft" aria-pressed="false">დარჩენილი</button>
   <button class="btn" id="reset">გასუფთავება</button>
@@ -132,7 +132,7 @@ footer{border-top:1px solid var(--rule);margin-top:var(--s7);padding-top:var(--s
 <p class="sdesc">გვერდები, პარამეტრები, SEO და სიღრმის მარშრუტები.</p>
 <div id="s5"></div>
 
-<h2><span class="k">S6</span> <span>გამაგრება</span> <span class="c">12</span></h2>
+<h2><span class="k">S6</span> <span>გამაგრება</span> <span class="c">18</span></h2>
 <p class="sdesc">v1 აქ სრულდება. პარალელურად მიდის S5-თან.</p>
 <div id="s6"></div>
 
@@ -241,7 +241,13 @@ const T = {
   ["H9","Stryker პირველი გაშვება","H1-ის შემდეგ შესაძლებელი ხდება.","","mutation score ჩაწერილია"],
   ["H10","Backup + restore drill","აღდგენა ტესტირებული, არა დაგეგმილი.","","CI-ში ყოველკვირეული"],
   ["H11","Vulnerability scan CI-ში","dotnet list package --vulnerable.","","build ტყდება"],
-  ["H12","დოკუმენტაციის ტესტი","BACKEND-MAP-ის რიცხვები რეალობას ემთხვევა.","","ტესტი"]
+  ["H12","დოკუმენტაციის ტესტი","BACKEND-MAP-ის რიცხვები რეალობას ემთხვევა.","","ტესტი"],
+  ["H13","ShareLink-ის token ჰეშირებული","ღიად ინახება; ბაზის გაჟონვა გამეორებადია. Plaintext ერთხელ ჩანს შექმნისას.","დეფექტი 27","ტესტი: ბაზაში hash-ია"],
+  ["H14","analyze.ps1 CI-ში","არსებობს და არასდროს გაშვებულა CI-დან.","","წესების მიხედვით დაჯგუფებული სია"],
+  ["H15","dotnet format --verify-no-changes","build gate სტილის დრეიფზე.","","CI ტყდება"],
+  ["H16","სამი დამატებითი ანალიზატორი","SonarAnalyzer · Meziantou · Roslynator — README-ს რეკომენდაცია.","","Directory.Packages.props"],
+  ["H17","დოკუმენტების უპირატესობის წესი","კოდი > გენერირებული > დაწერილი. რომელი დოკუმენტი რას ფლობს.","დეფექტი 26","OWNERSHIP.md"],
+  ["H18","კომპოზიციის renderer-ის დიზაინი","ერთადერთი ნამდვილი ხარვეზი ფრონტენდის გეგმაში: LayoutSpec/MotionSpec/StyleSpec → Angular კომპონენტი.","","დაპროექტებულია"]
  ]
 };
 
