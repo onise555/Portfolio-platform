@@ -2689,6 +2689,12 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td>Composition</td>
         <td>1 სთ</td>
       </tr>
+      <tr>
+        <td class="num-col">37</td>
+        <td><b>ბლოკების persistence-ის ნიმუში facet-ებზე არ იზრდება.</b> <code>BlockSnap</code> ერთი ბრტყელი record-ია <b>23 nullable პარამეტრით</b> 8 ტიპისთვის, <code>Type</code> დისკრიმინატორითა და ხელით switch-ით (პოლიმორფული JSON აქ საერთოდ არ გამოიყენება — ADR-4). 7 facet იმავე ფორმით ≈ <b>45 პარამეტრი</b>, პლუს ჩადგმული <code>Panel</code> (11 ველი) და <code>GenerationStep</code> (11). თითო facet-ზე ცალკე snapshot record + თხელი გარსი გადაწყვეტს — <b>ეს P1-ის პირველივე დღეს დგება</b></td>
+        <td><code>Json/ContentSnapshots.cs</code>-ის ნიმუში</td>
+        <td>გადაწყვეტილება P1-მდე</td>
+      </tr>
     </tbody>
   </table>
   </div>
