@@ -2635,6 +2635,42 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><code>ShareToken.cs</code> · <code>ShareLinkConfiguration</code></td>
         <td>2 სთ</td>
       </tr>
+      <tr>
+        <td class="num-col">28</td>
+        <td><b>Outbox-ის retry-ს backoff არ აქვს.</b> <code>MaxAttempts=5</code>, <code>PollInterval=10წმ</code>, ცდა მომდევნო poll-ზევე — ანუ სისტემა უძლებს დაახლოებით <b>50 წამს</b> გარე სერვისის მიუწვდომლობას, მერე შეტყობინება სამუდამოდ იპარკება. v2-ის Telegram-სა და ელფოსტაზე ორწუთიანი შეფერხება შეტყობინებას სამუდამოდ კარგავს</td>
+        <td><code>OutboxDispatcher</code> + <code>NextAttemptAt</code></td>
+        <td>3 სთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">29</td>
+        <td><b>დაპარკებული შეტყობინება არასდროს განგაშდება.</b> ის სამუდამოდ რჩება <code>pendingOnly</code>-ის სიაში, ანუ ფილტრი სიგნალს კარგავს — მუდმივად ჩავარდნილი და ახალი ერთნაირად გამოიყურება</td>
+        <td><code>OutboxReader</code> + მეტრიკა</td>
+        <td>1 სთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">30</td>
+        <td><code>ClearDomainEvents()</code> <b>commit-ამდე</b> გამოიძახება. დღეს უსაფრთხოა, რადგან დამატებული <code>OutboxMessage</code>-ები change tracker-ში რჩება — მაგრამ ეს სისწორეა შემთხვევით და არა დიზაინით. <code>SavedChangesAsync</code>-ში გადატანა მას ცხადს ხდის</td>
+        <td><code>OutboxSaveChangesInterceptor</code></td>
+        <td>20 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">31</td>
+        <td><code>DateTimeOffset.UtcNow</code> პირდაპირ ორ ადგილას — audit interceptor და dispatcher — მაშინ როცა მთელი კოდი <code>IDateTimeProvider</code>-ს იყენებს. ტესტში დროის გაყინვა შეუძლებელია</td>
+        <td>audit · dispatcher</td>
+        <td>20 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">32</td>
+        <td>Dispatcher-ს <b>კონკურენტულობის დაცვა არ აქვს.</b> ერთი ინსტანციაა, მაგრამ v2-ის რეალური გარე ეფექტებით ორმაგი მიწოდება ორ წერილს ნიშნავს</td>
+        <td><code>OutboxDispatcher</code></td>
+        <td>v2-თან ერთად</td>
+      </tr>
+      <tr>
+        <td class="num-col">33</td>
+        <td><code>X-Folio-Actor</code> dev-header ისევ არსებობს, თუმცა README ამბობდა, რომ ის ავთენტიფიკაციის დამატებისთანავე გაქრებოდა — და ავთენტიფიკაცია დამატებულია</td>
+        <td><code>HttpContextCurrentUser</code></td>
+        <td>10 წთ</td>
+      </tr>
     </tbody>
   </table>
   </div>
