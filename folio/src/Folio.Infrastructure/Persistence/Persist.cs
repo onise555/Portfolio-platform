@@ -1,0 +1,181 @@
+using Folio.Domain.Common;
+using Folio.Domain.Composition;
+using Folio.Domain.Feedbacks;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Presentation;
+using Folio.Domain.Sharing;
+using Folio.Domain.Work;
+using Folio.Infrastructure.Persistence.Json;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Folio.Infrastructure.Persistence;
+
+public static class Persist
+{
+    public static readonly ValueConverter<Domain.Users.PasswordHash?, string?> PasswordHash =
+        new ValueConverter<Domain.Users.PasswordHash?, string?>(
+            v => v == null ? null : v.Value,
+            v => v == null ? null : Domain.Users.PasswordHash.FromHashed(v).Value);
+
+    public static readonly ValueConverter<Slug, string> Slug =
+        new ValueConverter<Slug, string>(v => v.Value, v => Domain.Common.Slug.Create(v).Value);
+
+    public static readonly ValueConverter<EmailAddress, string> Email =
+        new ValueConverter<EmailAddress, string>(v => v.Value, v => EmailAddress.Create(v).Value);
+
+    public static readonly ValueConverter<ShareToken, string> Token =
+        new ValueConverter<ShareToken, string>(v => v.Value, v => ShareToken.FromExisting(v).Value);
+
+    public static readonly ValueConverter<Rating, int> Rating =
+        new ValueConverter<Rating, int>(v => v.Value, v => Domain.Feedbacks.Rating.Create(v).Value);
+
+    public static readonly ValueConverter<FeedbackBody, string> Body =
+        new ValueConverter<FeedbackBody, string>(v => v.Value, v => FeedbackBody.Create(v).Value);
+
+    public static readonly ValueConverter<Profile, string> Profile =
+        new ValueConverter<Profile, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<ProfileSnap>(v)));
+
+    public static readonly ValueConverter<ContactInfo, string> Contact =
+        new ValueConverter<ContactInfo, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<ContactSnap>(v)));
+
+    public static readonly ValueConverter<FeedbackPolicy, string> Policy =
+        new ValueConverter<FeedbackPolicy, string>(
+            v => JsonStore.Write(v),
+            v => JsonStore.Read<FeedbackPolicy>(v));
+
+    public static readonly ValueConverter<Author, string> Author =
+        new ValueConverter<Author, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<AuthorSnap>(v)));
+
+    public static readonly ValueConverter<FeedbackTarget, string> Target =
+        new ValueConverter<FeedbackTarget, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<TargetSnap>(v)));
+
+    public static readonly ValueConverter<OwnerReply?, string?> Reply =
+        new ValueConverter<OwnerReply?, string?>(
+            v => v == null ? null : JsonStore.Write(v),
+            v => v == null ? null : JsonStore.Read<OwnerReply>(v));
+
+    public static readonly ValueConverter<SeoMetadata, string> Seo =
+        new ValueConverter<SeoMetadata, string>(
+            v => JsonStore.Write(ContentMap.From(v)),
+            v => ContentMap.To(JsonStore.Read<SeoSnap>(v)));
+
+    public static readonly ValueConverter<DateRange, string> Period =
+        new ValueConverter<DateRange, string>(
+            v => JsonStore.Write(ContentMap.From(v)),
+            v => ContentMap.To(JsonStore.Read<DateRangeSnap>(v)));
+
+    public static readonly ValueConverter<LayoutSpec?, string?> Layout =
+        new ValueConverter<LayoutSpec?, string?>(
+            v => v == null ? null : JsonStore.Write(CompositionMap.From(v)),
+            v => v == null ? null : CompositionMap.To(JsonStore.Read<LayoutSnap>(v)));
+
+    public static readonly ValueConverter<List<ContentBlock>, string> Blocks =
+        new ValueConverter<List<ContentBlock>, string>(
+            v => JsonStore.Write(v.Select(b => ContentMap.From(b)).ToList()),
+            v => JsonStore.Read<List<BlockSnap>>(v).Select(b => ContentMap.To(b)).ToList());
+
+    public static readonly ValueConverter<List<TagId>, string> Tags =
+        new ValueConverter<List<TagId>, string>(
+            v => JsonStore.Write(v.Select(t => t.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new TagId(g)).ToList());
+
+    public static readonly ValueConverter<List<TechnologyId>, string> TechIds =
+        new ValueConverter<List<TechnologyId>, string>(
+            v => JsonStore.Write(v.Select(t => t.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new TechnologyId(g)).ToList());
+
+    public static readonly ValueConverter<List<ToolId>, string> ToolIds =
+        new ValueConverter<List<ToolId>, string>(
+            v => JsonStore.Write(v.Select(t => t.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new ToolId(g)).ToList());
+
+    public static readonly ValueConverter<List<MediaId>, string> MediaIds =
+        new ValueConverter<List<MediaId>, string>(
+            v => JsonStore.Write(v.Select(t => t.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new MediaId(g)).ToList());
+
+    public static readonly ValueConverter<List<WorkItemId>, string> WorkIds =
+        new ValueConverter<List<WorkItemId>, string>(
+            v => JsonStore.Write(v.Select(t => t.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new WorkItemId(g)).ToList());
+
+    public static readonly ValueConverter<List<PortfolioSection>, string> Sections =
+        new ValueConverter<List<PortfolioSection>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<SectionSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<ExperienceEntry>, string> Experience =
+        new ValueConverter<List<ExperienceEntry>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<ExperienceSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<EducationEntry>, string> Education =
+        new ValueConverter<List<EducationEntry>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<EducationSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<CertificateEntry>, string> Certificates =
+        new ValueConverter<List<CertificateEntry>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<CertificateSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<LanguageSkill>, string> Languages =
+        new ValueConverter<List<LanguageSkill>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<LanguageSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<SkillEmphasis>, string> Skills =
+        new ValueConverter<List<SkillEmphasis>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<SkillSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<ThemePalette, string> Palette =
+        new ValueConverter<ThemePalette, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<PaletteSnap>(v)));
+
+    public static readonly ValueConverter<ThemePalette?, string?> PaletteOptional =
+        new ValueConverter<ThemePalette?, string?>(
+            v => v == null ? null : JsonStore.Write(PortfolioMap.From(v)),
+            v => v == null ? null : PortfolioMap.To(JsonStore.Read<PaletteSnap>(v)));
+
+    public static readonly ValueConverter<FontFamily, string> Font =
+        new ValueConverter<FontFamily, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<FontSnap>(v)));
+
+    public static readonly ValueConverter<TypeScale, string> TypeScaleConv =
+        new ValueConverter<TypeScale, string>(
+            v => JsonStore.Write(v.SizesPx),
+            v => TypeScale.Create(JsonStore.Read<List<int>>(v)).Value);
+
+    public static readonly ValueConverter<SpacingScale, string> SpacingConv =
+        new ValueConverter<SpacingScale, string>(
+            v => JsonStore.Write(v.StepsPx),
+            v => SpacingScale.Create(JsonStore.Read<List<int>>(v)).Value);
+
+    public static readonly ValueConverter<RadiusScale, string> RadiusConv =
+        new ValueConverter<RadiusScale, string>(
+            v => JsonStore.Write(v.StepsPx),
+            v => RadiusScale.Create(JsonStore.Read<List<int>>(v)).Value);
+
+    public static readonly ValueConverter<MotionTokens, string> Motion =
+        new ValueConverter<MotionTokens, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<MotionTokensSnap>(v)));
+
+    public static ValueComparer<List<T>> ListComparer<T>() =>
+        new ValueComparer<List<T>>(
+            (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+            v => v.Count,
+            v => v.ToList());
+}

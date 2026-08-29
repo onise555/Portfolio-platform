@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+
+    <!-- The compiler ships with hundreds of correctness rules that are off by default.
+         Turning them on costs nothing and finds what no hand-written scanner can. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <ReportAnalyzer>false</ReportAnalyzer>
+
+    <!-- CI builds with -warnaserror so a compiler warning still fails the build. Analyzer
+         findings stay warnings on purpose: they are a backlog to work through, not a wall
+         that stops the day they are switched on. -->
+    <WarningsNotAsErrors>CA1002;CA1031;CA1062;CA1303;CA1848;CA2007;CA1515;IDE0058;IDE0290</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,49 @@
+using Folio.Domain.Feedbacks;
+using Folio.Domain.Media;
+using Folio.Domain.Presentation;
+using Folio.Domain.Sharing;
+using Folio.Domain.Taxonomy;
+using Folio.Domain.Users;
+
+namespace Folio.Application.Contracts;
+
+public static class EngagementProjection
+{
+    public static FeedbackPublicDto ToPublic(Feedback f) =>
+        new(f.Id.Value, f.Kind.ToString(), f.Author.DisplayName, f.Author.Context,
+            f.Rating?.Value, f.Body.Value, f.SubmittedAt, f.Target.WorkItemId?.Value,
+            f.Reply is null ? null : new OwnerReplyDto(f.Reply.Text, f.Reply.At));
+
+    public static FeedbackAdminDto ToAdmin(Feedback f) =>
+        new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason);
+
+    public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
+        new(l.Id.Value, l.Label, l.Token.Value, l.Lens.ToString(), l.IntroMessage,
+            l.Highlighted.Select(h => h.Value).ToList(), l.CreatedAt, l.ExpiresAt,
+            l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive);
+
+    public static MediaAssetDto ToDto(MediaAsset m) =>
+        new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height);
+
+    public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString());
+
+    public static ToolDto ToDto(Tool t) => new(t.Id.Value, t.Name, t.Category.ToString());
+
+    public static UserDto ToDto(User u) =>
+        new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),
+            u.RegisteredAt, u.SuspensionReason);
+
+    private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    public static PaletteDto ToDto(ThemePalette p) =>
+        new(Hex(p.Background), Hex(p.Surface), Hex(p.Text), Hex(p.MutedText), Hex(p.Accent), Hex(p.Border));
+
+    public static ThemeDto ToDto(PresentationProfile t) =>
+        new(t.Id.Value, t.PortfolioId.Value, t.Name,
+            ToDto(t.Light), t.Dark is null ? null : ToDto(t.Dark),
+            new FontDto(t.Heading.Name, t.Heading.Fallback.ToString()),
+            new FontDto(t.Body.Name, t.Body.Fallback.ToString()),
+            t.TypeScale.SizesPx, t.Spacing.StepsPx, t.Radius.StepsPx,
+            new MotionTokensDto(t.Motion.Small.Milliseconds, t.Motion.Medium.Milliseconds,
+                t.Motion.Large.Milliseconds, t.Motion.Easing.Kind.ToString(), t.Motion.Intensity.ToString()));
+}

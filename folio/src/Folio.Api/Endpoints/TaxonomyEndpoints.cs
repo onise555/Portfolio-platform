@@ -1,0 +1,75 @@
+using Folio.Api.Common;
+using Folio.Api.Requests;
+using Folio.Application.Abstractions;
+using Folio.Application.Contracts;
+using Folio.Application.Taxonomy;
+
+namespace Folio.Api.Endpoints;
+
+public static class TaxonomyEndpoints
+{
+    public static IEndpointRouteBuilder MapTaxonomyEndpoints(this IEndpointRouteBuilder app)
+    {
+        var tech = app.MapGroup("/api/technologies").WithTags("Taxonomy").WithFolioProblems();
+
+        tech.MapGet("/", (IQueryHandler<ListTechnologiesQuery, IReadOnlyList<TechnologyDto>> h,
+                CancellationToken ct) => h.Ask(new ListTechnologiesQuery(), ct))
+            .WithName("ListTechnologies")
+            .WithSummary("Public: the skills section resolves ids to names through this list.");
+
+        tech.MapGet("/{technologyId:guid}", (Guid technologyId,
+                IQueryHandler<GetTechnologyQuery, TechnologyDto> h, CancellationToken ct) =>
+                h.Ask(new GetTechnologyQuery(technologyId), ct))
+            .WithName("GetTechnology");
+
+        tech.MapPost("/", async (TaxonomyRequest r, ICurrentUser user,
+            ICommandHandler<CreateTechnologyCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Created(await h.Handle(new CreateTechnologyCommand(actor, r.Name, r.Category), ct),
+                id => $"/api/technologies/{id}");
+        }).WithName("CreateTechnology");
+
+        tech.MapPut("/{technologyId:guid}", (Guid technologyId, TaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<UpdateTechnologyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Category), ct)))
+            .WithName("UpdateTechnology")
+            .WithSummary("Renaming here fixes the name everywhere it is referenced.");
+
+        tech.MapDelete("/{technologyId:guid}", (Guid technologyId, ICurrentUser user,
+                ICommandHandler<DeleteTechnologyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteTechnologyCommand(actor, technologyId), ct)))
+            .WithName("DeleteTechnology");
+
+        var tools = app.MapGroup("/api/tools").WithTags("Taxonomy").WithFolioProblems();
+
+        tools.MapGet("/", (IQueryHandler<ListToolsQuery, IReadOnlyList<ToolDto>> h, CancellationToken ct) =>
+                h.Ask(new ListToolsQuery(), ct))
+            .WithName("ListTools");
+
+        tools.MapGet("/{toolId:guid}", (Guid toolId,
+                IQueryHandler<GetToolQuery, ToolDto> h, CancellationToken ct) =>
+                h.Ask(new GetToolQuery(toolId), ct))
+            .WithName("GetTool");
+
+        tools.MapPost("/", async (TaxonomyRequest r, ICurrentUser user,
+            ICommandHandler<CreateToolCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Created(await h.Handle(new CreateToolCommand(actor, r.Name, r.Category), ct),
+                id => $"/api/tools/{id}");
+        }).WithName("CreateTool");
+
+        tools.MapPut("/{toolId:guid}", (Guid toolId, TaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<UpdateToolCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Category), ct)))
+            .WithName("UpdateTool");
+
+        tools.MapDelete("/{toolId:guid}", (Guid toolId, ICurrentUser user,
+                ICommandHandler<DeleteToolCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteToolCommand(actor, toolId), ct)))
+            .WithName("DeleteTool");
+
+        return app;
+    }
+}

@@ -1,0 +1,32 @@
+# ხაზების დაბოლოებები ნორმალიზდება repo-ში LF-ად, სამუშაო ხეში პლატფორმისებურად.
+# ამის გარეშე ყოველი commit Windows-ზე მთელ ფაილს "შეცვლილად" აჩვენებს.
+* text=auto eol=lf
+
+# Windows-ის ინსტრუმენტები CRLF-ს მოითხოვენ
+*.ps1        text eol=crlf
+*.cmd        text eol=crlf
+*.bat        text eol=crlf
+*.sln        text eol=crlf
+
+# Unix-ის სკრიპტები ყოველთვის LF
+*.sh         text eol=lf
+
+# ბინარული — git არასდროს შეეხოს
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.gif        binary
+*.webp       binary
+*.avif       binary
+*.ico        binary
+*.woff       binary
+*.woff2      binary
+*.ttf        binary
+*.otf        binary
+*.mp4        binary
+*.webm       binary
+*.pdf        binary
+*.db         binary
+
+# ავტომატურად გენერირებული — diff-ში ჩაკეცილი
+package-lock.json  linguist-generated=true -diff

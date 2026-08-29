@@ -1,0 +1,195 @@
+using Folio.Application.Contracts;
+using Folio.Application.Cv;
+using Folio.Application.Portfolios;
+using Folio.Application.Presentation;
+using Folio.Application.Search;
+using Folio.Application.Seo;
+using Folio.Application.Work;
+using Folio.TestKit;
+
+namespace Folio.Application.Tests;
+
+/// <summary>Themes, composition, and everything a visitor or an agent reads.</summary>
+public static class PresentationUseCaseTests
+{
+    private static ThemePayload Payload(string text = "#1A1A1A") => new(
+        new PaletteDto("#FFFFFF", "#FFFFFF", text, "#949494", "#949494", "#E2E2E2"),
+        null,
+        new FontDto("Space Grotesk", "Sans"),
+        new FontDto("Inter", "Sans"),
+        new[] { 13, 16, 20, 25, 31, 39 },
+        new[] { 4, 8, 16, 24, 40, 64 },
+        new[] { 0, 6, 12, 24 },
+        new MotionTokensDto(150, 300, 500, "Standard", "Standard"));
+
+    public static async Task Run(TestWorld w, Guid owner, Guid portfolioId, Guid workItemId)
+    {
+        Check.Section("Themes");
+
+        var create = new CreateThemeHandler(w.Portfolios, w.Themes, w.Uow);
+        Check.Fails(await create.Handle(new CreateThemeCommand(Guid.NewGuid(), portfolioId, "Noir", Payload()), default),
+            "portfolio.forbidden", "a stranger cannot add a theme");
+
+        // #AAAAAA on white is 2.32:1 — the palette is rejected before it can ship.
+        Check.Fails(await create.Handle(
+                new CreateThemeCommand(owner, portfolioId, "Faint", Payload("#AAAAAA")), default),
+            "palette.text_contrast", "a low-contrast palette is refused at the API boundary");
+
+        var theme = await create.Handle(new CreateThemeCommand(owner, portfolioId, "Noir", Payload()), default);
+        Check.Ok(theme, "theme created");
+
+        var fetched = await new GetThemeHandler(w.Themes).Handle(new GetThemeQuery(theme.Value), default);
+        Check.True(fetched.Value.TypeScale.Count == 6 && fetched.Value.Motion.MediumMs == 300,
+            "theme tokens round-trip");
+
+        var themes = await new ListThemesHandler(w.Portfolios, w.Themes)
+            .Handle(new ListThemesQuery(owner, portfolioId), default);
+        Check.True(themes.Value.Count == 1, "themes are listed per portfolio");
+
+        var update = new UpdateThemeHandler(w.Portfolios, w.Themes, w.Uow, w.Clock);
+        Check.Ok(await update.Handle(new UpdateThemeCommand(owner, theme.Value, "Noir v2", Payload()), default),
+            "theme updated");
+
+        var setTheme = new SetPortfolioThemeHandler(w.Portfolios, w.Themes, w.Uow, w.Clock);
+        Check.Ok(await setTheme.Handle(new SetPortfolioThemeCommand(owner, portfolioId, theme.Value), default),
+            "theme attached to the portfolio");
+        Check.Fails(await setTheme.Handle(new SetPortfolioThemeCommand(owner, portfolioId, Guid.NewGuid()), default),
+            "theme.not_found", "attaching a missing theme rejected");
+
+        var delete = new DeleteThemeHandler(w.Portfolios, w.Themes, w.Uow, w.Clock);
+        Check.Ok(await delete.Handle(new DeleteThemeCommand(owner, theme.Value), default), "theme deleted");
+        var portfolio = await w.Portfolios.GetBySlug("onise-dev", default);
+        Check.True(portfolio is not null && portfolio.ThemeId is null,
+            "deleting the active theme detaches it instead of leaving a dangling reference");
+
+        Check.Section("Composition");
+
+        var sections = new ReplacePortfolioSectionsHandler(w.Portfolios, w.Uow);
+
+        var hover = new MotionSpecDto("OnHover",
+            new[] { new MotionTrackDto("Opacity", new[] { new KeyframeDto(0m, 0m), new KeyframeDto(1m, 1m) }, 240) });
+        Check.Fails(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
+        {
+            new SectionDto("Work", 0, true, null, "All", Motion: hover)
+        }), default), "portfolio.section_motion", "hover motion on a section rejected through the API");
+
+        var heavy = new MotionSpecDto("OnInView",
+            new[] { new MotionTrackDto("TranslateY", new[] { new KeyframeDto(0m, 20m), new KeyframeDto(1m, 0m) }, 320) });
+        Check.Fails(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
+        {
+            new SectionDto("Work", 0, true, null, "All", Motion: heavy)
+        }), default), "motion.fallback_required",
+            "motion-heavy composition is refused unless it declares a reduced-motion fallback");
+
+        var safe = new MotionSpecDto("OnInView",
+            new[] { new MotionTrackDto("Opacity", new[] { new KeyframeDto(0m, 0m), new KeyframeDto(1m, 1m) }, 240) });
+        var accessible = heavy with { ReducedMotionFallback = safe };
+
+        Check.Ok(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
+        {
+            new SectionDto("Work", 0, true, "Selected Work", "Software",
+                Layout: new LayoutSpecDto("Grid", Grid: new GridSpecDto(3, 24)),
+                Motion: accessible,
+                Style: new StyleSpecDto("Article", FontStep: 2, BackgroundRole: "Surface",
+                    PaddingStep: 4, MaxWidthPx: 720)),
+            new SectionDto("About", 1, true, null, "All")
+        }), default), "a fully composed section is accepted");
+
+        var admin = await new GetPortfolioByIdHandler(w.Portfolios, w.Technologies)
+            .Handle(new GetPortfolioByIdQuery(owner, portfolioId), default);
+        var work = admin.Value.Content.Sections.First(s => s.Kind == "Work");
+        Check.True(work.Layout!.Grid!.Columns == 3 && work.Motion!.Trigger == "OnInView"
+                   && work.Style!.Tag == "Article",
+            "the editor can load back exactly what it saved");
+
+        // Reordering with a minimal payload must not discard the design.
+        Check.Ok(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
+        {
+            new SectionDto("About", 0, true, null, "All"),
+            new SectionDto("Work", 1, true, "Selected Work", "Software")
+        }), default), "sections reordered with a bare payload");
+
+        admin = await new GetPortfolioByIdHandler(w.Portfolios, w.Technologies)
+            .Handle(new GetPortfolioByIdQuery(owner, portfolioId), default);
+        work = admin.Value.Content.Sections.First(s => s.Kind == "Work");
+        Check.True(work.Order == 1 && work.Layout?.Grid?.Columns == 3,
+            "a reorder preserves composition it did not mention");
+
+        Check.Section("Work composition");
+
+        var append = new AppendWorkItemBlockHandler(w.Work, w.Portfolios, w.Uow);
+        var count = await append.Handle(new AppendWorkItemBlockCommand(owner, workItemId,
+            new BlockDto("richText", Markdown: "## Outcome\nShipped to 19 devices.")), default);
+        Check.Ok(count, "block appended without resending the document");
+        Check.True(count.Value == 3, "append returns the new block count");
+
+        var detail = await new GetWorkItemByIdHandler(w.Work, w.Portfolios)
+            .Handle(new GetWorkItemByIdQuery(owner, workItemId), default);
+        Check.True(detail.Value.Blocks.Count == 3, "the item now holds three blocks");
+
+        var item = await w.Work.GetById(new Folio.Domain.Common.WorkItemId(workItemId), default);
+        var middle = item!.Blocks[1].Id.Value;
+
+        var remove = new RemoveWorkItemBlockHandler(w.Work, w.Portfolios, w.Uow);
+        Check.Fails(await remove.Handle(new RemoveWorkItemBlockCommand(owner, workItemId, Guid.NewGuid()), default),
+            "work.block_not_found", "removing a block that is not there is refused");
+
+        var left = await remove.Handle(new RemoveWorkItemBlockCommand(owner, workItemId, middle), default);
+        Check.Ok(left, "one block removed without resending the document");
+        Check.True(left.Value == 2, "and the count comes back");
+
+        var after = await w.Work.GetById(new Folio.Domain.Common.WorkItemId(workItemId), default);
+        Check.True(after!.Blocks.Select(b => b.Order).SequenceEqual(new[] { 0, 1 }),
+            "the remaining blocks are renumbered contiguously");
+        Check.True(after.Blocks[1] is Folio.Domain.Work.RichTextBlock,
+            "and each keeps its concrete type through the renumbering");
+
+        var layout = new SetWorkItemLayoutHandler(w.Work, w.Portfolios, w.Uow);
+        Check.Fails(await layout.Handle(new SetWorkItemLayoutCommand(owner, workItemId,
+                new LayoutSpecDto("Grid")), default),
+            "layout.spec_missing", "a grid without a grid spec is rejected");
+        Check.Ok(await layout.Handle(new SetWorkItemLayoutCommand(owner, workItemId,
+                new LayoutSpecDto("Stack")), default), "custom layout set");
+        Check.Ok(await layout.Handle(new SetWorkItemLayoutCommand(owner, workItemId, null), default),
+            "null clears the override");
+
+        Check.Section("CV, SEO and search");
+
+        var cv = new GetCvHandler(w.Portfolios, w.Work, w.Technologies);
+        Check.Fails(await cv.Handle(new GetCvQuery("onise-dev", "Astronaut"), default),
+            "cv.lens", "unknown lens rejected");
+
+        var recruiter = await cv.Handle(new GetCvQuery("onise-dev", "Recruiter"), default);
+        Check.Ok(recruiter, "recruiter CV produced");
+        Check.True(recruiter.Value.Projects.All(p => p.Link is null),
+            "the recruiter lens omits repository links");
+
+        var engineer = await cv.Handle(new GetCvQuery("onise-dev", "Engineer"), default);
+        Check.True(engineer.Value.Projects.Any(p => p.Link is not null),
+            "the engineer lens keeps repository links");
+        Check.True(engineer.Value.Skills.Count >= recruiter.Value.Skills.Count,
+            "the recruiter lens shows primary skills only");
+
+        var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work)
+            .Handle(new GetSiteMapQuery("onise-dev"), default);
+        Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/p/onise-dev",
+            "sitemap lists the portfolio and its published work");
+        Check.Fails(await new GetSiteMapHandler(w.Portfolios, w.Work)
+                .Handle(new GetSiteMapQuery("does-not-exist"), default),
+            "portfolio.not_found", "sitemap for an unknown portfolio answers not_found");
+
+        var llms = await new GetLlmsTxtHandler(w.Portfolios, w.Work, w.Technologies)
+            .Handle(new GetLlmsTxtQuery("onise-dev"), default);
+        Check.True(llms.Value.Content.Contains("# Onise") && llms.Value.Content.Contains("## Work"),
+            "llms.txt carries identity and work sections for an agent to quote");
+
+        w.Search.Hits.Add(new SearchHitDto("Software", Guid.NewGuid(), "Subtitle Translator",
+            "Chrome MV3 extension.", "/p/onise-dev/subtitle-translator"));
+
+        var search = new SearchPortfolioHandler(w.Portfolios, w.Search);
+        Check.Fails(await search.Handle(new SearchPortfolioQuery("onise-dev", "a", null, null), default),
+            "search.term_too_short", "a one-character search is refused rather than scanning everything");
+        var hits = await search.Handle(new SearchPortfolioQuery("onise-dev", "subtitle", null, null), default);
+        Check.True(hits.Value.TotalCount == 1, "search finds the published work item");
+    }
+}

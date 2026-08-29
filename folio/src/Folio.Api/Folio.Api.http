@@ -1,0 +1,163 @@
+@host = https://localhost:7133
+
+### 0. Is it alive?
+GET {{host}}/health
+
+### 1. Bootstrap the owner. No header — this works only while no account exists.
+###    Copy the returned guid into @actor below.
+POST {{host}}/api/users
+Content-Type: application/json
+
+{ "email": "onise@example.com", "displayName": "Onise", "role": "Owner" }
+
+@actor = 00000000-0000-0000-0000-000000000000
+
+### 2. Registration is now closed: this must answer 401 auth.required.
+POST {{host}}/api/users
+Content-Type: application/json
+
+{ "email": "intruder@example.com", "displayName": "Intruder", "role": "Owner" }
+
+### 3. Create the portfolio. Copy the returned guid into @portfolio below.
+POST {{host}}/api/portfolios
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "slug": "onise", "fullName": "Onise", "headline": "Fullstack .NET / Angular Developer", "email": "onise@example.com" }
+
+@portfolio = 00000000-0000-0000-0000-000000000000
+
+### 4. A draft is invisible to visitors — expect 404.
+GET {{host}}/api/public/portfolios/onise
+
+### 5. Publish it.
+POST {{host}}/api/portfolios/{{portfolio}}/publish
+X-Folio-Actor: {{actor}}
+
+### 6. Now it is public.
+GET {{host}}/api/public/portfolios/onise
+
+### 7. Fill in the about-me sections.
+PUT {{host}}/api/portfolios/{{portfolio}}/experience
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{
+  "entries": [
+    {
+      "role": "Freelance Fullstack Developer",
+      "company": "Upwork",
+      "start": "2025-01-01",
+      "type": "Freelance",
+      "summary": "Delivery for international clients.",
+      "highlights": [ "Chrome extension with 392 tests", "Cloudflare Worker backend" ]
+    }
+  ]
+}
+
+### 8. Languages.
+PUT {{host}}/api/portfolios/{{portfolio}}/languages
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "entries": [ { "name": "Georgian", "proficiency": "Native" }, { "name": "English", "proficiency": "Professional" } ] }
+
+### 9. Create a technology first — skills reference it by id.
+POST {{host}}/api/technologies
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "name": "C#", "category": "Language" }
+
+@technology = 00000000-0000-0000-0000-000000000000
+
+### 10. Skills: emphasis and level, never a percentage.
+PUT {{host}}/api/portfolios/{{portfolio}}/skills
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "entries": [ { "technologyId": "{{technology}}", "tier": "Primary", "level": "Advanced", "note": "3 projects" } ] }
+
+### 11. Add a project. Copy the returned guid into @work below.
+POST {{host}}/api/portfolios/{{portfolio}}/work/software
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{
+  "title": "Subtitle Translator",
+  "summary": "Chrome MV3 extension translating subtitles into Georgian in real time.",
+  "slug": "subtitle-translator",
+  "start": "2025-04-01",
+  "repositoryUrl": "https://github.com/onise/subtitle-translator"
+}
+
+@work = 00000000-0000-0000-0000-000000000000
+
+### 12. Register a cover image. An image without alt text is rejected on purpose.
+POST {{host}}/api/media
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "kind": "Image", "storageKey": "covers/subtitle.png", "altText": "Subtitle Translator cover", "width": 1200, "height": 630 }
+
+@cover = 00000000-0000-0000-0000-000000000000
+
+### 13. Content blocks — order comes from array position.
+PUT {{host}}/api/work/{{work}}/blocks
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{
+  "blocks": [
+    { "type": "richText", "markdown": "## Problem\nGeorgian subtitles are rare." },
+    { "type": "metrics", "metrics": [ { "label": "Tests", "value": "392" } ] },
+    { "type": "decision", "title": "Why D1", "context": "Needed shared translation memory", "choice": "Cloudflare D1", "tradeoff": "Vendor lock-in" }
+  ]
+}
+
+### 14. Publishing without a cover fails on purpose: 400 work.cover_required.
+POST {{host}}/api/work/{{work}}/publish
+X-Folio-Actor: {{actor}}
+
+### 15. Set the cover, then publish for real.
+PUT {{host}}/api/work/{{work}}/cover
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "mediaId": "{{cover}}" }
+
+### 16.
+POST {{host}}/api/work/{{work}}/publish
+X-Folio-Actor: {{actor}}
+
+### 17. The visitor's view.
+GET {{host}}/api/public/portfolios/onise/work
+
+### 18. Leave feedback as a visitor (no header).
+POST {{host}}/api/public/portfolios/{{portfolio}}/feedback
+Content-Type: application/json
+
+{ "kind": "Testimonial", "authorName": "Chris", "rating": 5, "body": "Fast, reliable delivery across every episode." }
+
+### 19. The moderation queue.
+GET {{host}}/api/portfolios/{{portfolio}}/feedback?status=Pending
+X-Folio-Actor: {{actor}}
+
+### 20. A targeted link for one vacancy.
+POST {{host}}/api/portfolios/{{portfolio}}/share-links
+Content-Type: application/json
+X-Folio-Actor: {{actor}}
+
+{ "label": "TBC Bank - Backend role", "expiresAt": "2026-12-31T00:00:00Z", "highlightedWorkItems": [ "{{work}}" ], "introMessage": "These match your posting.", "lens": "Recruiter" }
+
+### 21. What an agent reads.
+GET {{host}}/api/public/portfolios/onise/llms.txt
+
+### 22. The CV, three ways.
+GET {{host}}/api/public/portfolios/onise/cv?lens=Recruiter
+
+### 23.
+GET {{host}}/api/public/portfolios/onise/cv?lens=Engineer
+
+### 24. Search.
+GET {{host}}/api/public/portfolios/onise/search?q=subtitle

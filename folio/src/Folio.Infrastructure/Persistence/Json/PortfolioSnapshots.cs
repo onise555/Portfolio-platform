@@ -1,0 +1,118 @@
+using Folio.Domain.Common;
+using Folio.Domain.Feedbacks;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Presentation;
+
+namespace Folio.Infrastructure.Persistence.Json;
+
+public sealed record ProfileSnap(string FullName, string? Headline, string? Bio, Guid? Avatar,
+    string? Location, AvailabilityStatus Availability, string? AvailabilityNote);
+public sealed record SocialSnap(SocialKind Kind, string Label, string Url);
+public sealed record ContactSnap(string Email, string? Phone, string? BookingUrl, IReadOnlyList<SocialSnap> Links);
+public sealed record SectionSnap(SectionKind Kind, int Order, bool IsVisible, string? CustomTitle,
+    Domain.Work.WorkKindFilter Filter, LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style);
+public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap Period, string? Summary,
+    EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl);
+public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description);
+public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl, Guid? Image);
+public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
+public sealed record SkillSnap(Guid Technology, SkillTier Tier, string? Note, SkillLevel? Level);
+public sealed record AuthorSnap(string DisplayName, string? Email, Guid? UserId, string? Context);
+public sealed record TargetSnap(TargetKind Kind, Guid? WorkItemId);
+public sealed record PaletteSnap(string Background, string Surface, string Text, string MutedText, string Accent, string Border);
+public sealed record FontSnap(string Name, FontFallback Fallback);
+public sealed record MotionTokensSnap(int SmallMs, int MediumMs, int LargeMs, EasingSnap Easing, MotionIntensity Intensity);
+
+public static class PortfolioMap
+{
+    public static ProfileSnap From(Profile p) =>
+        new(p.FullName, p.Headline, p.Bio, p.Avatar?.Value, p.Location, p.Availability, p.AvailabilityNote);
+
+    public static Profile To(ProfileSnap s) =>
+        Profile.Create(s.FullName, s.Headline, s.Bio,
+            s.Avatar is null ? null : new MediaId(s.Avatar.Value),
+            s.Location, s.Availability, s.AvailabilityNote).Value;
+
+    public static ContactSnap From(ContactInfo c) =>
+        new(c.Email.Value, c.Phone?.Value, c.BookingUrl?.Value,
+            c.Links.Select(l => new SocialSnap(l.Kind, l.Label, l.Url.Value)).ToList());
+
+    public static ContactInfo To(ContactSnap s) =>
+        ContactInfo.Create(
+            EmailAddress.Create(s.Email).Value,
+            s.Links.Select(l => SocialLink.Create(l.Kind, WebUrl.Create(l.Url).Value, l.Label).Value).ToList(),
+            s.Phone is null ? null : PhoneNumber.Create(s.Phone).Value,
+            s.BookingUrl is null ? null : WebUrl.Create(s.BookingUrl).Value).Value;
+
+    public static SectionSnap From(PortfolioSection s) =>
+        new(s.Kind, s.Order, s.IsVisible, s.CustomTitle, s.Filter,
+            CompositionMap.From(s.Layout), CompositionMap.From(s.Motion), CompositionMap.From(s.Style));
+
+    public static PortfolioSection To(SectionSnap s) =>
+        new(s.Kind, s.Order, s.IsVisible, s.CustomTitle, s.Filter,
+            CompositionMap.To(s.Layout), CompositionMap.To(s.Motion), CompositionMap.To(s.Style));
+
+    public static ExperienceSnap From(ExperienceEntry e) =>
+        new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value);
+
+    public static ExperienceEntry To(ExperienceSnap s) =>
+        ExperienceEntry.Create(s.Role, s.Company, ContentMap.To(s.Period), s.Summary, s.Type, s.Highlights,
+            s.CompanyUrl is null ? null : WebUrl.Create(s.CompanyUrl).Value).Value;
+
+    public static EducationSnap From(EducationEntry e) =>
+        new(e.Institution, e.Program, ContentMap.From(e.Period), e.Description);
+
+    public static EducationEntry To(EducationSnap s) =>
+        EducationEntry.Create(s.Institution, s.Program, ContentMap.To(s.Period), s.Description).Value;
+
+    public static CertificateSnap From(CertificateEntry c) =>
+        new(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value);
+
+    public static CertificateEntry To(CertificateSnap s) =>
+        CertificateEntry.Create(s.Title, s.Issuer, s.IssuedOn,
+            s.CredentialUrl is null ? null : WebUrl.Create(s.CredentialUrl).Value,
+            s.Image is null ? null : new MediaId(s.Image.Value)).Value;
+
+    public static LanguageSnap From(LanguageSkill l) => new(l.Name, l.Proficiency);
+    public static LanguageSkill To(LanguageSnap s) => LanguageSkill.Create(s.Name, s.Proficiency).Value;
+
+    public static SkillSnap From(SkillEmphasis s) => new(s.Technology.Value, s.Tier, s.Note, s.Level);
+    public static SkillEmphasis To(SkillSnap s) =>
+        SkillEmphasis.Create(new TechnologyId(s.Technology), s.Tier, s.Note, s.Level).Value;
+
+    public static AuthorSnap From(Author a) => new(a.DisplayName, a.Email?.Value, a.UserId?.Value, a.Context);
+    public static Author To(AuthorSnap s) =>
+        Author.Create(s.DisplayName,
+            s.Email is null ? null : EmailAddress.Create(s.Email).Value,
+            s.UserId is null ? null : new UserId(s.UserId.Value),
+            s.Context).Value;
+
+    public static TargetSnap From(FeedbackTarget t) => new(t.Kind, t.WorkItemId?.Value);
+    public static FeedbackTarget To(TargetSnap s) =>
+        s.Kind == TargetKind.WorkItem
+            ? FeedbackTarget.ForWorkItem(new WorkItemId(s.WorkItemId!.Value))
+            : FeedbackTarget.ForPortfolio();
+
+    private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    public static PaletteSnap From(ThemePalette p) =>
+        new(Hex(p.Background), Hex(p.Surface), Hex(p.Text), Hex(p.MutedText), Hex(p.Accent), Hex(p.Border));
+
+    public static ThemePalette To(PaletteSnap s) =>
+        ThemePalette.Create(
+            Color.FromHex(s.Background).Value, Color.FromHex(s.Surface).Value, Color.FromHex(s.Text).Value,
+            Color.FromHex(s.MutedText).Value, Color.FromHex(s.Accent).Value, Color.FromHex(s.Border).Value).Value;
+
+    public static FontSnap From(FontFamily f) => new(f.Name, f.Fallback);
+    public static FontFamily To(FontSnap s) => FontFamily.Create(s.Name, s.Fallback).Value;
+
+    public static MotionTokensSnap From(MotionTokens m) =>
+        new(m.Small.Milliseconds, m.Medium.Milliseconds, m.Large.Milliseconds, CompositionMap.From(m.Easing), m.Intensity);
+
+    public static MotionTokens To(MotionTokensSnap s) =>
+        MotionTokens.Create(
+            Domain.Composition.Duration.Create(s.SmallMs).Value,
+            Domain.Composition.Duration.Create(s.MediumMs).Value,
+            Domain.Composition.Duration.Create(s.LargeMs).Value,
+            CompositionMap.To(s.Easing), s.Intensity).Value;
+}

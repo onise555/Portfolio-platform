@@ -1,0 +1,87 @@
+using Folio.Api.Common;
+using Folio.Api.Infrastructure;
+using Folio.Api.Requests;
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Application.Feedbacks;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace Folio.Api.Endpoints;
+
+public static class FeedbackEndpoints
+{
+    public static IEndpointRouteBuilder MapFeedbackEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/public/portfolios/{portfolioId:guid}/feedback", async (
+                Guid portfolioId, SubmitFeedbackRequest r,
+                ICommandHandler<SubmitFeedbackCommand, Guid> h, CancellationToken ct) =>
+            ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
+                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body), ct),
+                id => $"/api/feedback/{id}"))
+            .WithTags("Feedback (public)")
+            .WithName("SubmitFeedback")
+            .WithSummary("The portfolio's FeedbackPolicy decides whether it lands pending or published.")
+            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
+
+        app.MapGet("/api/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
+                int? page, int? size, HttpContext http,
+                IQueryHandler<ListPublishedFeedbackQuery, Page<FeedbackPublicDto>> h,
+                CancellationToken ct) =>
+            CachedResults.Public(http,
+                await h.Handle(new ListPublishedFeedbackQuery(portfolioSlug, page, size), ct), 30))
+            .WithTags("Feedback (public)")
+            .WithName("ListPublishedFeedback")
+            .WithSummary("Published testimonials only; author emails are never projected.");
+
+        var group = app.MapGroup("/api/portfolios/{portfolioId:guid}/feedback").WithTags("Feedback").WithFolioProblems();
+
+        group.MapGet("/", (Guid portfolioId, string? status, int? page, int? size, ICurrentUser user,
+                IQueryHandler<ListFeedbackQuery, Page<FeedbackAdminDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListFeedbackQuery(actor, portfolioId, status, page, size), ct)))
+            .WithName("ListFeedback")
+            .WithSummary("status=Pending is the moderation queue.");
+
+        group.MapPost("/import", async (Guid portfolioId, ImportTestimonialRequest r, ICurrentUser user,
+            ICommandHandler<ImportTestimonialCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            var result = await h.Handle(new ImportTestimonialCommand(actor, portfolioId, r.WorkItemId,
+                r.AuthorName, r.AuthorContext, r.Rating, r.Body, r.OriginalDate), ct);
+            return ApiResults.Created(result, id => $"/api/feedback/{id}");
+        })
+            .WithName("ImportTestimonial")
+            .WithSummary("For testimonials collected elsewhere (Upwork, email): published, flagged Imported.");
+
+        var single = app.MapGroup("/api/feedback/{feedbackId:guid}").WithTags("Feedback").WithFolioProblems();
+
+        single.MapGet("/", (Guid feedbackId, ICurrentUser user,
+                IQueryHandler<GetFeedbackQuery, FeedbackAdminDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetFeedbackQuery(actor, feedbackId), ct)))
+            .WithName("GetFeedback");
+
+        single.MapPost("/withdraw", (Guid feedbackId, WithdrawFeedbackRequest r, ICurrentUser user,
+                ICommandHandler<WithdrawFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new WithdrawFeedbackCommand(actor, feedbackId, r.Reason), ct)))
+            .WithName("WithdrawFeedback")
+            .WithSummary("Takes a published testimonial off the site while keeping the record and the reason.");
+
+        single.MapPost("/moderate", (Guid feedbackId, ModerateFeedbackRequest r, ICurrentUser user,
+                ICommandHandler<ModerateFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ModerateFeedbackCommand(actor, feedbackId, r.Approve, r.RejectionReason), ct)))
+            .WithName("ModerateFeedback");
+
+        single.MapPost("/reply", (Guid feedbackId, ReplyRequest r, ICurrentUser user,
+                ICommandHandler<ReplyToFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReplyToFeedbackCommand(actor, feedbackId, r.Text), ct)))
+            .WithName("ReplyToFeedback");
+
+        single.MapDelete("/", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<DeleteFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteFeedbackCommand(actor, feedbackId), ct)))
+            .WithName("DeleteFeedback");
+
+        return app;
+    }
+}

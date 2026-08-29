@@ -1,0 +1,73 @@
+using Folio.Api;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Hosting;
+
+namespace Folio.Guardrails;
+
+/// <summary>
+/// Boots the real API in-memory: the real composition root, the real EF model, the real
+/// endpoint table. Every startup failure this project has hit — an unmapped id, a duplicate
+/// TPH property, a missing registration — surfaces here on the first line of the run rather
+/// than in production.
+/// </summary>
+public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
+{
+    private readonly string _database = $"Data Source=folio-guardrails-{Guid.NewGuid():N}.db";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        // WebApplicationFactory guesses the content root as <solution>/<assembly name>, which is
+        // wrong for any repository that keeps projects under src/. Resolving it explicitly is
+        // both correct and immune to how the tests happen to be launched.
+        builder.UseContentRoot(ApiContentRoot());
+
+        // Development, because the actor header stands in for authentication until stage 3.
+        builder.UseEnvironment(Environments.Development);
+        builder.UseSetting("ConnectionStrings:Folio", _database);
+        builder.UseSetting("Database:Provider", "Sqlite");
+
+        // The dispatcher would race the assertions; the outbox itself is covered elsewhere.
+        builder.UseSetting("Outbox:Enabled", "false");
+
+        // Quiet, and no log files left behind by a test run.
+        builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
+        builder.UseSetting("Serilog:WriteTo:1:Name", "Console");
+    }
+
+    private static string ApiContentRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !directory.EnumerateFiles("Folio.sln").Any())
+            directory = directory.Parent;
+
+        if (directory is null)
+            throw new InvalidOperationException(
+                $"Could not locate Folio.sln above '{AppContext.BaseDirectory}'. " +
+                "The guardrails suite resolves the API content root relative to the solution.");
+
+        var api = Path.Combine(directory.FullName, "src", "Folio.Api");
+
+        if (!Directory.Exists(api))
+            throw new InvalidOperationException($"Expected the API project at '{api}'.");
+
+        return api;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        if (!disposing) return;
+
+        var file = _database.Replace("Data Source=", string.Empty);
+        var path = Path.Combine(ApiContentRoot(), file);
+
+        foreach (var candidate in new[] { file, path })
+        {
+            try { if (File.Exists(candidate)) File.Delete(candidate); }
+            catch { /* a locked temp file is not worth failing a green run over */ }
+        }
+    }
+}

@@ -1,0 +1,54 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,csproj,props,http}]
+indent_size = 2
+
+[*.cs]
+# Style the codebase already follows — written down so a reviewer sees intent, not accident.
+csharp_style_namespace_declarations = file_scoped:error
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_prefer_braces = when_multiline:suggestion
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# Correctness rules promoted to build errors: each one has already bitten this project once.
+dotnet_diagnostic.CS8618.severity = warning   # non-nullable field left uninitialised
+dotnet_diagnostic.CS8602.severity = warning   # dereference of a possibly-null reference
+dotnet_diagnostic.CA2007.severity = none      # ConfigureAwait is noise in ASP.NET Core
+dotnet_diagnostic.IDE0005.severity = warning  # unused using directive
+
+dotnet_naming_rule.private_fields_underscore.severity = suggestion
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_prefix
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_prefix.required_prefix = _
+dotnet_naming_style.underscore_prefix.capitalization = camel_case
+
+# ---- analyzer severities, chosen rather than inherited -----------------------
+# Promoted: each of these has already produced a real defect in this project.
+dotnet_diagnostic.CA1063.severity = warning   # Dispose implemented incorrectly
+dotnet_diagnostic.CA2016.severity = warning   # CancellationToken not forwarded
+dotnet_diagnostic.CA1849.severity = warning   # sync call inside an async method
+dotnet_diagnostic.CA2201.severity = warning   # throwing a reserved exception type
+dotnet_diagnostic.CA1051.severity = warning   # public mutable field
+
+# Silenced with a reason, not out of fatigue.
+dotnet_diagnostic.CA1716.severity = none      # 'Error' is a VB keyword; this domain is C#-only
+dotnet_diagnostic.CA1000.severity = none      # Result<T>.Ok / .Fail are the point of the type
+dotnet_diagnostic.CA1725.severity = none      # 'b' reads better than 'builder' in EF configs
+dotnet_diagnostic.CA2007.severity = none      # ConfigureAwait is noise in ASP.NET Core
+dotnet_diagnostic.CA1062.severity = none      # nullable reference types already cover this
+dotnet_diagnostic.CA1848.severity = none      # LoggerMessage source-gen is overkill at this volume
+dotnet_diagnostic.CA1515.severity = none      # public types are the point of a library
+dotnet_diagnostic.IDE0058.severity = none     # discarding a fluent builder result is idiomatic

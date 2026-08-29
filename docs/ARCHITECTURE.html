@@ -1,0 +1,1687 @@
+<title>Folio Backend Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+:root {
+  --canvas:      #FAF9F7;
+  --surface:     #FFFFFF;
+  --surface-alt: #F2F0EC;
+  --ink:         #111014;
+  --ink-soft:    #3A3841;
+  --muted:       #6B6873;
+  --rule:        #DFDCD6;
+  --rule-soft:   #EAE7E1;
+  --accent:      #A03A20;
+  --accent-soft: #F0E2DD;
+
+  --ok:      #3B6B4E;
+  --ok-bg:   #E3EDE6;
+  --part:    #8A6414;
+  --part-bg: #F4EBD8;
+  --gap:     #8C2A17;
+  --gap-bg:  #F5E0DB;
+
+  --step--1: 0.8125rem;
+  --step-0:  1.0rem;
+  --step-1:  1.1875rem;
+  --step-2:  1.4375rem;
+  --step-3:  1.8125rem;
+  --step-4:  2.375rem;
+  --step-5:  3.125rem;
+
+  --s1: 4px;  --s2: 8px;  --s3: 16px; --s4: 24px;
+  --s5: 32px; --s6: 48px; --s7: 72px; --s8: 104px;
+
+  --serif: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
+  --sans:  "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:  "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas:      #121115;
+    --surface:     #1A181E;
+    --surface-alt: #201E26;
+    --ink:         #F2EFEA;
+    --ink-soft:    #D3CFC8;
+    --muted:       #9A96A1;
+    --rule:        #33303A;
+    --rule-soft:   #26242C;
+    --accent:      #E2714F;
+    --accent-soft: #38241D;
+
+    --ok:      #7FB894;
+    --ok-bg:   #1D2A22;
+    --part:    #D6AC5A;
+    --part-bg: #2C2418;
+    --gap:     #E08A72;
+    --gap-bg:  #33201B;
+  }
+}
+
+:root[data-theme="dark"] {
+  --canvas:      #121115;
+  --surface:     #1A181E;
+  --surface-alt: #201E26;
+  --ink:         #F2EFEA;
+  --ink-soft:    #D3CFC8;
+  --muted:       #9A96A1;
+  --rule:        #33303A;
+  --rule-soft:   #26242C;
+  --accent:      #E2714F;
+  --accent-soft: #38241D;
+
+  --ok:      #7FB894;
+  --ok-bg:   #1D2A22;
+  --part:    #D6AC5A;
+  --part-bg: #2C2418;
+  --gap:     #E08A72;
+  --gap-bg:  #33201B;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: var(--step-0);
+  line-height: 1.6;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--s6) var(--s4) var(--s8);
+}
+
+@media (min-width: 1000px) {
+  .wrap { grid-template-columns: 224px minmax(0, 1fr); gap: var(--s7); align-items: start; }
+}
+
+/* ---- masthead ---- */
+
+.masthead { grid-column: 1 / -1; border-bottom: 1px solid var(--rule); padding-bottom: var(--s5); }
+
+.eyebrow {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 var(--s3);
+}
+
+h1 {
+  font-size: var(--step-5);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--s3);
+  text-wrap: balance;
+  max-inline-size: 18ch;
+}
+
+.standfirst {
+  font-size: var(--step-1);
+  color: var(--ink-soft);
+  max-inline-size: 62ch;
+  margin: 0 0 var(--s5);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.meta b { color: var(--ink-soft); font-weight: 500; }
+
+/* ---- toc ---- */
+
+.toc { font-family: var(--sans); font-size: var(--step--1); }
+@media (min-width: 1000px) { .toc { position: sticky; top: var(--s4); } }
+
+.toc h2 {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 0 0 var(--s3);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--rule);
+}
+.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.toc a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  display: grid;
+  grid-template-columns: 2.1em 1fr;
+  gap: var(--s2);
+  padding: 3px 0;
+  border-radius: 3px;
+}
+.toc a:hover { color: var(--accent); }
+.toc a span { color: var(--muted); font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.toc a:hover span { color: var(--accent); }
+
+/* ---- body ---- */
+
+main { min-width: 0; display: flex; flex-direction: column; gap: var(--s7); }
+
+section { scroll-margin-top: var(--s4); }
+
+h2.head {
+  font-size: var(--step-4);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  margin: 0 0 var(--s3);
+  text-wrap: balance;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s3);
+  align-items: baseline;
+}
+h2.head .num {
+  font-family: var(--mono);
+  font-size: var(--step-1);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+h3 {
+  font-size: var(--step-2);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: var(--s6) 0 var(--s3);
+  text-wrap: balance;
+}
+
+h4 {
+  font-family: var(--sans);
+  font-size: var(--step-0);
+  font-weight: 600;
+  margin: var(--s5) 0 var(--s2);
+}
+
+p { margin: 0 0 var(--s3); max-inline-size: 66ch; }
+main > section > p:last-child { margin-bottom: 0; }
+
+.lede { font-size: var(--step-1); color: var(--ink-soft); max-inline-size: 62ch; }
+
+ul, ol.list { margin: 0 0 var(--s3); padding-left: 1.15em; max-inline-size: 66ch; }
+li { margin-bottom: var(--s2); }
+li::marker { color: var(--accent); }
+
+a { color: var(--accent); text-underline-offset: 2px; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--surface-alt);
+  border: 1px solid var(--rule-soft);
+  border-radius: 3px;
+  padding: 0.1em 0.34em;
+}
+
+pre {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  line-height: 1.55;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+  padding: var(--s4);
+  overflow-x: auto;
+  margin: 0 0 var(--s4);
+}
+pre code { background: none; border: none; padding: 0; font-size: inherit; }
+pre .c { color: var(--muted); }
+pre .k { color: var(--accent); }
+
+blockquote {
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 3px 3px 0;
+  max-inline-size: 68ch;
+}
+blockquote p:last-child { margin-bottom: 0; }
+
+/* ---- tables ---- */
+
+.tw { overflow-x: auto; margin: 0 0 var(--s4); border: 1px solid var(--rule); border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: var(--step--1); }
+th, td { text-align: left; padding: 10px var(--s3); border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+th {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: var(--step--1);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: none; }
+td code { font-size: 0.85em; white-space: nowrap; }
+.num-col { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---- chips ---- */
+
+.chip {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 2px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.chip.ok   { color: var(--ok);   background: var(--ok-bg);   border-color: var(--ok); }
+.chip.part { color: var(--part); background: var(--part-bg); border-color: var(--part); }
+.chip.gap  { color: var(--gap);  background: var(--gap-bg);  border-color: var(--gap); }
+.chip.new  { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+
+/* ---- callout ---- */
+
+.note {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: var(--s4);
+  background: var(--surface);
+  margin: 0 0 var(--s4);
+}
+.note .label {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: block;
+  margin-bottom: var(--s2);
+}
+.note p:last-child { margin-bottom: 0; }
+
+/* ---- phase cards ---- */
+
+.phases { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s4); }
+.phase {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.phase .tag {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--accent);
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+}
+.phase h4 { margin: 0 0 var(--s2); }
+.phase p { margin: 0 0 var(--s2); font-size: var(--step--1); color: var(--ink-soft); }
+.phase p:last-child { margin: 0; }
+.phase .cost { font-family: var(--mono); font-size: var(--step--1); color: var(--muted); }
+
+.v1 { border-left: 3px solid var(--accent); }
+
+/* ---- footer ---- */
+
+footer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s4);
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  color: var(--muted);
+  max-inline-size: 66ch;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+
+<div class="wrap">
+
+<header class="masthead">
+  <p class="eyebrow">Folio · Backend · სამიზნე არქიტექტურა</p>
+  <h1>Folio Backend Architecture</h1>
+  <p class="standfirst">
+    სრული ბექენდის პროექტი ერთი ადამიანისთვის, რომელიც ერთდროულად წერს backend-ს,
+    აშენებს თამაშებს და ქმნის AI ფილმებს. აღწერს იმას, რაც უნდა არსებობდეს — არა იმას, რაც არსებობს.
+  </p>
+  <div class="meta">
+    <span><b>ბაზისი:</b> folio-v3.0.2</span>
+    <span><b>სპეციფიკაცია:</b> portfolio-platform-spec.md</span>
+    <span><b>სტეკი:</b> .NET 8 · EF Core 8 · Minimal API</span>
+    <span><b>თარიღი:</b> 2026-08-29</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="სარჩევი">
+  <h2>ფენები</h2>
+  <ol>
+    <li><a href="#s0"><span>00</span> საწყისი წერტილი</a></li>
+    <li><a href="#s1"><span>01</span> დისციპლინების მოდელი</a></li>
+    <li><a href="#s2"><span>02</span> გადაკვეთა</a></li>
+    <li><a href="#s3"><span>03</span> დომენი</a></li>
+    <li><a href="#s4"><span>04</span> კონტენტის ციკლი</a></li>
+    <li><a href="#s5"><span>05</span> კომპოზიცია</a></li>
+    <li><a href="#s6"><span>06</span> Application</a></li>
+    <li><a href="#s7"><span>07</span> Infrastructure</a></li>
+    <li><a href="#s8"><span>08</span> API</a></li>
+    <li><a href="#s9"><span>09</span> Cross-cutting</a></li>
+    <li><a href="#s10"><span>10</span> გამორჩეული ფენა</a></li>
+    <li><a href="#s11"><span>11</span> ინტელექტი</a></li>
+    <li><a href="#s12"><span>12</span> ვერიფიკაცია</a></li>
+    <li><a href="#s13"><span>13</span> მიწოდება</a></li>
+    <li><a href="#s14"><span>14</span> გადაწყვეტილებები</a></li>
+    <li><a href="#s15"><span>15</span> გასასწორებელი</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- ============ 0 ============ -->
+<section id="s0">
+  <h2 class="head"><span class="num">00</span> საწყისი წერტილი</h2>
+
+  <p class="lede">
+    ბექენდი გადასაკეთებელი არ არის. საძირკველი მაღალი ხარისხისაა — სუფთა დამოკიდებულების მიმართულება,
+    ინვარიანტები დომენში, outbox სწორი რიგითობით, პორტები შემდგომი ჩანაცვლებისთვის.
+    გასაკეთებელია სამი რამ: <b>ერთი მოდელის შეცვლა სანამ ბაზა ცარიელია</b>,
+    <b>დაწყებული ფენების დასრულება</b> და <b>გამოტოვებული ფენების აშენება</b>.
+  </p>
+
+  <h3>სამი პრინციპი, გადასინჯული</h3>
+
+  <p>
+    ორიგინალის სამი პრინციპი ძალაში რჩება. მესამეს ვამატებ, რადგან სწორედ მისმა არარსებობამ
+    გამოიწვია ის, რომ კომპოზიციის ძრავა სრულად აშენდა, ხოლო ორი „კრიტიკული" პუნქტი გამოტოვდა.
+  </p>
+
+  <ol class="list">
+    <li><b>კონტენტი = მონაცემი, პრეზენტაცია = კოდი.</b> უცვლელი — მაგრამ ახლა
+      <em>„რა სახის სამუშაოა ეს"</em> ასევე მონაცემია, არა კლასის იერარქია.</li>
+    <li><b>Degradation, არა failure.</b> უცვლელი.</li>
+    <li><b>ყოველ ფენას მომხმარებელი უნდა ჰყავდეს, სანამ შემდეგი აშენდება.</b> ახალი.
+      ცხრა layout პრიმიტივი, რომელსაც ერთი renderer არ ჰყავს, არ არის დასრულებული სამუშაო —
+      ეს გადაუმოწმებელი ვარაუდია.</li>
+  </ol>
+
+  <h3>v1-ის ხაზი — ის, რაც ორიგინალ გეგმას აკლდა</h3>
+
+  <p>
+    სპეციფიკაცია არსად არ ამბობდა, რა არის საკმარისი გამოსაქვეყნებლად. ამიტომ ყველაფერი
+    სავალდებულოდ იკითხებოდა. აი ხაზი:
+  </p>
+
+  <div class="note">
+    <span class="label">v1 = პორტფოლიო, რომელიც იკითხება და საკუთარ ინჟინერიას ამტკიცებს</span>
+    <p>
+      დისციპლინების facet-მოდელი · კონტენტის სრული ციკლი (draft → preview → publish → snapshot → rollback) ·
+      კომპოზიცია · მედია-პაიპლაინი · სრული SEO · გამაგრებული ავთენტიფიკაცია · ფიდბექი ·
+      ShareLink + lens · <code>/architecture</code> · დაკვირვებადობის ბაზისი · მიგრაციები + backup drill ·
+      გასწორებული ტესტ-ჩარჩო.
+    </p>
+    <p>
+      <b>v1-ში არ შედის:</b> AI აგენტი, ვიზიტორების ინტელექტი, Telegram, ელფოსტის ინფრასტრუქტურა,
+      ასისტენტი. არცერთი მათგანი არ არის საჭირო იმისთვის, რომ რეკრუტერმა შენი სამუშაო წაიკითხოს.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2 class="head"><span class="num">01</span> დისციპლინების მოდელი</h2>
+
+  <p class="lede">
+    ეს არის ცენტრალური ცვლილება და ერთადერთი, რომელსაც ვადა აქვს:
+    <b>პირველ EF მიგრაციამდე უნდა მოხდეს.</b>
+  </p>
+
+  <h3>რატომ ვშლი TPH იერარქიას</h3>
+
+  <p>
+    ამჟამინდელი მოდელი — <code>WorkKind { Software, Media, Design }</code> და სამი subclass —
+    ვერ ატარებს იმას, რასაც შენ აკეთებ:
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>შენი სამუშაო</th><th>სად ჯდება ახლა</th><th>რა იკარგება</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Backend / fullstack</td>
+        <td><code>SoftwareProject</code></td>
+        <td>ჯდება. ერთადერთი, რომელიც ჯდება.</td>
+      </tr>
+      <tr>
+        <td>Unity თამაში</td>
+        <td><code>SoftwareProject</code></td>
+        <td>playable build, პლატფორმები, ძრავა, ჟანრი, store გვერდები, gameplay ვიდეო, სქრინშოტები, გუნდი, რელიზის სტატუსი</td>
+      </tr>
+      <tr>
+        <td>AI ფილმი</td>
+        <td><code>MediaProduction</code></td>
+        <td>ჯდება — მაგრამ <code>Video</code> სავალდებულოა, ანუ დაუსრულებელი ნამუშევარი ვერ შეიქმნება</td>
+      </tr>
+      <tr>
+        <td>სთორიბორდი</td>
+        <td>არსად</td>
+        <td><code>DesignDiscipline</code>-ს <code>Storyboard</code> არ აქვს; <code>Gallery</code> დაულაგებელი ტომარაა — shot number, slugline, კამერა, დიალოგი, ხანგრძლივობა ვერსად ჩაიწერება</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    უფრო ღრმა პრობლემა: არქიტექტურა საკუთარ თავს ეწინააღმდეგება.
+    <code>ContentBlock</code> — რვა ტიპი, JSON, ახლის დამატება იაფი.
+    <code>WorkItem</code> — სამი ტიპი, TPH, ახლის დამატება ძვირი.
+    მოქნილი გახდა პრეზენტაცია; გაიყინა ის, რაც რეალურად უნდა იზრდებოდეს.
+  </p>
+
+  <h3>Facet-ები</h3>
+
+  <p>
+    <code>WorkItem</code> ხდება ერთი, არა-აბსტრაქტული ტიპი. დისციპლინა ხდება ტაქსონომიის მითითება.
+    ტიპ-სპეციფიკური ველები ხდება <b>facet-ები</b> — ზუსტად ისე, როგორც ბლოკები:
+    JSON-ად შენახული, დომენით ვალიდირებული, დისკრიმინატორით რუკირებული.
+  </p>
+
+<pre><code><span class="c">// ერთი item ატარებს რამდენ facet-საც სჭირდება.
+// თამაში = Game + Film (თრეილერი) + Gallery (სქრინშოტები) + Code.</span>
+<span class="k">public abstract record</span> WorkFacet
+{
+    <span class="k">public abstract</span> FacetKind Kind { <span class="k">get</span>; }
+}
+
+<span class="k">public enum</span> FacetKind { Code, Game, Film, Sequence, Gallery, Design, Provenance }
+
+<span class="k">public sealed record</span> CodeFacet(
+    IReadOnlyList&lt;TechnologyId&gt; TechStack,
+    WebUrl? Repository, WebUrl? Live, RepoStats? Stats) : WorkFacet;
+
+<span class="k">public sealed record</span> GameFacet(
+    <span class="k">string</span> Engine, <span class="k">string</span>? EngineVersion,
+    IReadOnlyList&lt;Platform&gt; Platforms, <span class="k">string</span>? Genre,
+    WebUrl? PlayableUrl, IReadOnlyList&lt;StorePage&gt; Stores,
+    <span class="k">int</span>? TeamSize, <span class="k">string</span>? MyRole,
+    ReleaseStatus Status) : WorkFacet;
+
+<span class="k">public sealed record</span> FilmFacet(
+    MediaId? Video, TimeSpan? Duration, ProductionRole Role,
+    IReadOnlyList&lt;ToolId&gt; Tools, MediaId? Poster) : WorkFacet;
+
+<span class="c">// სთორიბორდი: მოწესრიგებული თანმიმდევრობა, არა სურათების ტომარა.</span>
+<span class="k">public sealed record</span> SequenceFacet(IReadOnlyList&lt;Panel&gt; Panels) : WorkFacet;
+
+<span class="k">public sealed record</span> Panel(
+    <span class="k">int</span> Order, MediaId Image, <span class="k">string</span> ShotNumber,
+    <span class="k">string</span>? Slugline, <span class="k">string</span>? Action, <span class="k">string</span>? Dialogue,
+    <span class="k">string</span>? CameraNote, <span class="k">int</span>? DurationMs, Transition? Out);
+
+<span class="k">public sealed record</span> GalleryFacet(IReadOnlyList&lt;MediaId&gt; Ordered) : WorkFacet;
+
+<span class="k">public sealed record</span> DesignFacet(
+    DisciplineId Discipline, ClientRef? Client, IReadOnlyList&lt;ToolId&gt; Tools) : WorkFacet;
+</code></pre>
+
+  <h3>ინვარიანტები facet-ებზე</h3>
+
+  <ul>
+    <li>ერთი <code>FacetKind</code> ერთხელ — ორი <code>GameFacet</code> უაზროა</li>
+    <li><code>SequenceFacet</code>: <code>Panel.Order</code> კონტიგუალურია ნულიდან, <code>ShotNumber</code> უნიკალურია</li>
+    <li><code>GameFacet</code>: თუ <code>Status = Released</code>, საჭიროა მინიმუმ ერთი <code>StorePage</code> ან <code>PlayableUrl</code></li>
+    <li><code>FilmFacet</code>: <code>Video</code> ნებადართულია <code>null</code> — დაუსრულებელი ნამუშევარიც ჩანაწერია</li>
+    <li>გამოქვეყნებას სჭირდება მინიმუმ ერთი facet — უსახო item არ ქვეყნდება</li>
+  </ul>
+
+  <h3>დისციპლინა ხდება ტაქსონომია</h3>
+
+  <p>
+    <code>DesignDiscipline</code> enum იშლება. მის ადგილს იკავებს <code>Discipline</code> აგრეგატი —
+    იგივე ფორმა, რაც <code>Technology</code>/<code>Tool</code>/<code>Tag</code>-ს აქვს:
+    სახელი, slug, კატეგორია, admin-only ჩაწერა. „Storyboard", „Concept Art", „Shader Work"
+    ემატება მონაცემად, არა დეპლოით.
+  </p>
+
+  <h3>სექციები: kind + key</h3>
+
+  <p>
+    ამჟამად <code>Portfolio.ReplaceSections</code> კრძალავს ერთი და იმავე <code>SectionKind</code>-ის
+    გამეორებას. ეს ბლოკავს ზუსტად იმას, რაც გინდა — <b>ვერ გექნება სამი Work სექცია</b>
+    („Engineering", „Games", „Film") მთავარ გვერდზე.
+  </p>
+
+<pre><code><span class="c">// იდენტობა ხდება (Kind, Key), არა მხოლოდ Kind.
+// Filter გადადის facet-ზე: „მაჩვენე ის, რასაც GameFacet აქვს".</span>
+<span class="k">public sealed record</span> PortfolioSection(
+    SectionKind Kind,
+    SectionKey Key,              <span class="c">// slug, უნიკალური პორტფოლიოში</span>
+    <span class="k">int</span> Order, <span class="k">bool</span> IsVisible, <span class="k">string</span>? CustomTitle,
+    WorkFilter Filter,           <span class="c">// facet-ები + დისციპლინები + tag-ები</span>
+    LayoutSpec? Layout, MotionSpec? Motion, StyleSpec? Style);
+
+<span class="k">public sealed record</span> WorkFilter(
+    IReadOnlyList&lt;FacetKind&gt; HasAnyFacet,
+    IReadOnlyList&lt;DisciplineId&gt; Disciplines,
+    IReadOnlyList&lt;TagId&gt; Tags);
+</code></pre>
+
+  <div class="note">
+    <span class="label">რატომ ახლა და არა მოგვიანებით</span>
+    <p>
+      EF მიგრაცია არ არსებობს და ბაზაში მონაცემი არ წევს. დღეს ეს ცვლილება არის
+      რამდენიმე ფაილის გადაწერა და დაახლოებით 30 ტესტის კორექტირება. პირველი მიგრაციისა და
+      პირველი რეალური case study-ის შემდეგ იგივე ცვლილება ხდება მონაცემთა მიგრაცია
+      TPH დისკრიმინატორიდან JSON სვეტში — და §15 subtype-ებს „უცვლელად" აცხადებს,
+      ანუ კამათიც კი აღარ იქნება.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2 class="head"><span class="num">02</span> გადაკვეთა</h2>
+
+  <p class="lede">
+    §01 <b>ჰყოფს</b> სამუშაოს. ეს თავი მას ისევ <b>აკავშირებს</b> — რადგან სამი სუფთად
+    გაყოფილი სექცია სამი სილოა, და რეკრუტერი, რომელიც C#-ისთვის მოვიდა,
+    Engineering-ს წაიკითხავს და წავა.
+  </p>
+
+  <div class="note">
+    <span class="label">არგუმენტი, რომელსაც არქიტექტურა ატარებს</span>
+    <p>
+      ბექენდელი, რომელიც Unity-ს აგზავნის და ფილმებს რეჟისორობს, არ არის
+      „ბექენდელი ჰობით". <b>კომბინაცია თვითონ არის ღირებულება</b> — და ეს ნიშნავს,
+      რომ სხვა ორი დისციპლინა არ არის „დაკავშირებული კონტენტი" გვერდის ბოლოს.
+      ისინი იმავე არგუმენტის მტკიცებულებაა. ბექენდი ამას მონაცემად უნდა ინახავდეს,
+      არა ტექსტად „about" გვერდზე.
+    </p>
+  </div>
+
+  <h3>1 · <code>Thread</code> — არგუმენტი, რომელიც სამ დისციპლინაში მტკიცდება</h3>
+
+  <p>
+    ტექნოლოგია სუსტი კავშირია: C# აკავშირებს API-სა და Unity-ს, მაგრამ არაფერს ამბობს
+    ფილმზე. ძლიერი კავშირი <em>უნარია</em> — და ის ჯერჯერობით არსად არ ინახება.
+  </p>
+
+<pre><code><span class="c">// დასახელებული throughline მტკიცებულებით თითოეული დისციპლინიდან.
+// მაგალითები: „პაიპლაინები", „სისტემური აზროვნება",
+// „შეზღუდვით მართული დიზაინი", „ინსტრუმენტებს საკუთარი თავისთვის ვაშენებ".</span>
+<span class="k">public sealed class</span> Thread : AggregateRoot&lt;ThreadId&gt;
+{
+    <span class="k">public</span> PortfolioId PortfolioId { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public string</span> Title { <span class="k">get</span>; <span class="k">private set</span>; }   <span class="c">// „პაიპლაინები"</span>
+    <span class="k">public string</span> Claim { <span class="k">get</span>; <span class="k">private set</span>; }   <span class="c">// ერთი წინადადება</span>
+    <span class="k">public int</span> Order { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public</span> IReadOnlyList&lt;ThreadEvidence&gt; Evidence =&gt; _evidence;
+}
+
+<span class="k">public sealed record</span> ThreadEvidence(
+    WorkItemId Work, DisciplineId Discipline,
+    <span class="k">string</span> Note, BlockId? Anchor);   <span class="c">// Anchor = ზუსტი ბლოკი case study-ში</span>
+</code></pre>
+
+  <p>
+    <b>ინვარიანტი:</b> <code>Thread</code> მოითხოვს მტკიცებულებას <b>მინიმუმ ორი დისციპლინიდან</b>.
+    ერთი დისციპლინა throughline არ არის — ის უბრალოდ tag-ია. კოდი:
+    <code>thread.single_discipline</code>.
+  </p>
+
+  <p>
+    რას იძლევა კონკრეტულად: „პაიპლაინები" ერთ გვერდზე აჩვენებს CI/CD-ს backend-იდან,
+    asset pipeline-ს Unity-დან და script→still→clip→cut ჯაჭვს ფილმიდან. ეს აღარ არის
+    სამი ჰობი. ეს ერთი უნარია, სამჯერ დამტკიცებული.
+  </p>
+
+  <h3>2 · უნარები დისციპლინის ატრიბუციით</h3>
+
+  <p>
+    რეკრუტერი ჯერ უნარებს კითხულობს, არა case study-ებს. დღეს <code>SkillEmphasis</code>
+    ატარებს მხოლოდ <code>TechnologyId</code>-ს — ანუ „C#" ერთხელ ჩანს და ბექენდად იკითხება,
+    მიუხედავად იმისა, რომ Unity-შიც იგივე ენაა.
+  </p>
+
+<pre><code><span class="k">public sealed record</span> SkillEmphasis(
+    TechnologyId Technology, SkillTier Tier, SkillLevel? Level, <span class="k">string</span>? Note,
+    IReadOnlyList&lt;DisciplineId&gt; Disciplines,    <span class="c">// სად არის დამტკიცებული</span>
+    IReadOnlyList&lt;WorkItemId&gt; Evidence);        <span class="c">// მტკიცებულება, არა განცხადება</span>
+</code></pre>
+
+  <p>
+    ეკრანზე: <b>C# — Backend · Games</b>, ორი დასაჭერი მტკიცებულებით.
+    ერთი სტრიქონი, რომელიც ორ დისციპლინას ხსნის, სანამ ვინმე სქროლავს.
+  </p>
+
+  <p>
+    <b>ინვარიანტი:</b> <code>Advanced</code> ან <code>Expert</code> მოითხოვს მინიმუმ ერთ
+    მტკიცებულებას. დაუმტკიცებელი ექსპერტობა არ ინახება — იგივე სულისკვეთება, რაც
+    „publish მოითხოვს cover-ს". კოდი: <code>skill.evidence_required</code>.
+  </p>
+
+  <h3>3 · დაკავშირებული სამუშაო — შებრუნებული მსგავსება</h3>
+
+  <p>
+    ჩვეულებრივი „related content" ალგორითმი <em>მსგავსს</em> პოულობს — ანუ ბექენდის
+    case study-ის ბოლოს კიდევ სამ ბექენდის პროექტს დადებდა. ზუსტად პირიქით გვჭირდება.
+  </p>
+
+<pre><code><span class="c">// მთავარი შებრუნება: სხვა დისციპლინა ჯილდოვდება, არ ისჯება.</span>
+score = 5 * sharedThreads
+      + 3 * sharedTechnologies
+      + 1 * sharedTags
+      + (item.Discipline != source.Discipline ? <span class="k">4</span> : <span class="k">0</span>)
+      - 2 * alreadyPickedFromSameDiscipline;   <span class="c">// კლებადი უკუგება</span>
+
+<span class="c">// შეზღუდვა, არა რეკომენდაცია: თუ სხვა დისციპლინაში
+// გამოქვეყნებული სამუშაო არსებობს, შედეგში მინიმუმ ერთი მათგანია.</span>
+</code></pre>
+
+  <p>
+    ბექენდის case study-ის ბოლოს ჩნდება ორი რამ: ერთი Unity პროექტი, რომელიც იმავე
+    „პაიპლაინების" thread-ს ეკუთვნის, და ერთი ფილმი. არა ბადე ყველაფრისა — ორი,
+    ახსნილი იმით, <em>რატომ</em> არიან აქ.
+  </p>
+
+  <h3>4 · Showcase ვერ იქნება ერთდისციპლინიანი</h3>
+
+  <p>
+    <code>Showcase</code>-ის ლიმიტი ოთხზე რჩება. ემატება მეორე წესი, რომელიც
+    სილოს <em>სტრუქტურულად</em> კრძალავს:
+  </p>
+
+  <blockquote>
+    <p>
+      თუ პორტფოლიოს ერთზე მეტ დისციპლინაში აქვს გამოქვეყნებული სამუშაო,
+      showcase უნდა ფარავდეს მინიმუმ ორს. კოდი:
+      <code>portfolio.showcase_single_discipline</code>.
+    </p>
+  </blockquote>
+
+  <p>
+    ეს პატარა წესია და ყველაზე დიდი ეფექტი აქვს: მთავარი გვერდი ვერასდროს გახდება
+    მხოლოდ ბექენდის გვერდი, არც შემთხვევით და არც სიზარმაცით.
+  </p>
+
+  <h3>5 · Focus — CV, რომელიც წონას ცვლის და არა შიგთავსს</h3>
+
+  <p>
+    როცა C#-ის ვაკანსიაზე აგზავნი ლინკს, გინდა რომ ბექენდი წინ იყოს —
+    მაგრამ თამაში და ფილმი <b>არ გაქრეს</b>.
+  </p>
+
+<pre><code><span class="k">public sealed class</span> ShareLink : AggregateRoot&lt;ShareLinkId&gt;
+{
+    <span class="c">// ...არსებული: Token, Lens, ExpiresAt, Highlighted[], ViewCount...</span>
+    <span class="k">public</span> DisciplineId? Focus { <span class="k">get</span>; <span class="k">private set</span>; }
+}
+
+<span class="c">// GET /api/v1/public/portfolios/{slug}/cv?lens=Recruiter&amp;focus=backend
+//
+// focus ცვლის რიგსა და აქცენტს, არა წევრობას:
+//   1. focus დისციპლინის სამუშაო — სრული სიღრმით
+//   2. thread-ები, რომლებიც focus-ს სხვა დისციპლინებს აკავშირებს
+//   3. თითო წარმომადგენელი დანარჩენი დისციპლინიდან, focus-ისთვის ჩარჩოში ჩასმული
+//
+// „ფილტრი" აქ არასწორი სიტყვაა — გაფილტრული CV ზუსტად იმ არგუმენტს კლავს,
+// რომლის გამოც ეს პორტფოლიო არსებობს.</span>
+</code></pre>
+
+  <h3>6 · სად ჩნდება — ზედაპირების რუკა</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ზედაპირი</th><th>რა აკავშირებს</th><th>მექანიზმი</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>მთავარი — „რჩეული"</td>
+        <td>შერეული დისციპლინები, კურირებული რიგით</td>
+        <td>Showcase + ორდისციპლინიანი ინვარიანტი</td>
+      </tr>
+      <tr>
+        <td>მთავარი — სამი ღრმა სექცია</td>
+        <td>დისციპლინის მიხედვით დათვალიერება</td>
+        <td><code>WorkFilter</code> + სექციის <code>Key</code></td>
+      </tr>
+      <tr>
+        <td>Case study-ის ბოლო</td>
+        <td>2 ერთეული, სულ მცირე 1 სხვა დისციპლინიდან</td>
+        <td><code>RelatedWorkQuery</code> cross-bonus-ით</td>
+      </tr>
+      <tr>
+        <td>უნარების ბლოკი</td>
+        <td>„C# — Backend · Games" მტკიცებულებით</td>
+        <td><code>SkillEmphasis.Disciplines</code></td>
+      </tr>
+      <tr>
+        <td><code>/method</code></td>
+        <td>დასახელებული არგუმენტები, სამი დისციპლინის მტკიცებულებით</td>
+        <td><code>Thread</code></td>
+      </tr>
+      <tr>
+        <td>CV / ShareLink</td>
+        <td>წონა focus-ზე, დანარჩენი შენარჩუნებული</td>
+        <td><code>ShareLink.Focus</code></td>
+      </tr>
+      <tr>
+        <td>ძებნა</td>
+        <td>„C#" აბრუნებს API-საც და Unity პროექტსაც</td>
+        <td><code>ISearchIndex</code> + facet-ების დაფარვა</td>
+      </tr>
+      <tr>
+        <td>Audience lens</td>
+        <td>Engineer lens <em>თამაშზეც</em> არქიტექტურას აჩვენებს</td>
+        <td>lens ცვლის აქცენტს, არა ხილვადობას</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>რას ნიშნავს ეს ვადებში</h3>
+
+  <p>
+    <code>Thread</code> და <code>SkillEmphasis</code>-ის გაფართოება მოდელის ცვლილებაა —
+    ანუ <b>იმავე ეტაპზე მიდის, რაზეც facet-ები</b>, პირველ მიგრაციამდე.
+    <code>RelatedWorkQuery</code>, <code>Focus</code> და <code>/method</code>
+    ამის შემდეგ მოდის და დამოუკიდებელია.
+  </p>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2 class="head"><span class="num">03</span> დომენი</h2>
+
+  <h3>აგრეგატები — სამიზნე მდგომარეობა</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>აგრეგატი</th><th>პასუხისმგებლობა</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td><code>Portfolio</code></td><td>slug, პროფილი, კონტაქტი, სექციები, showcase, CV მონაცემები</td><td><span class="chip ok">არსებობს</span></td></tr>
+      <tr><td><code>WorkItem</code></td><td>ერთი ტიპი + facet-ები + ბლოკები + SEO + layout</td><td><span class="chip part">გადასაკეთებელი</span></td></tr>
+      <tr><td><code>MediaAsset</code></td><td>ფაილი, ვარიანტები, alt text, ზომები, blurhash</td><td><span class="chip part">გასაფართოებელი</span></td></tr>
+      <tr><td><code>PresentationProfile</code></td><td>პალიტრები, ტიპოგრაფია, სკალები, მოძრაობა</td><td><span class="chip ok">არსებობს</span></td></tr>
+      <tr><td><code>Feedback</code></td><td>ვიზიტორის ფიდბექი, მოდერაცია, პასუხი</td><td><span class="chip ok">არსებობს</span></td></tr>
+      <tr><td><code>ShareLink</code></td><td>მიზნობრივი ლინკი, lens, ატრიბუცია, <b>draft-წვდომა</b></td><td><span class="chip part">გასაფართოებელი</span></td></tr>
+      <tr><td><code>ContentSnapshot</code></td><td>გამოქვეყნებული მდგომარეობის ასლი + rollback</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>Discipline</code></td><td>დისციპლინების ტაქსონომია</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>Thread</code></td><td>დისციპლინების გადამკვეთი არგუმენტი + მტკიცებულება</td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td><code>Technology</code> · <code>Tool</code> · <code>Tag</code></td><td>საერთო ლექსიკონი</td><td><span class="chip ok">არსებობს</span></td></tr>
+      <tr><td><code>User</code></td><td>იდენტობა, როლი, სტატუსი, credential-ები</td><td><span class="chip part">გასამაგრებელი</span></td></tr>
+      <tr><td><code>Conversation</code></td><td>AI სესია + ტრანსკრიპტი</td><td><span class="chip gap">v3</span></td></tr>
+      <tr><td><code>VisitSession</code></td><td>აგრეგირებული ვიზიტი, engagement</td><td><span class="chip gap">v2</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>ინვარიანტების რეესტრი</h3>
+
+  <p>
+    ყოველი ინვარიანტი დომენშია, ერთხელ, და აქვს სტაბილური კოდი. API არასდროს იმეორებს შემოწმებას —
+    მხოლოდ თარგმნის შედეგს.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ინვარიანტი</th><th>კოდი</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td>სურათი alt text-ის გარეშე არ იქმნება</td><td><code>media.alt_required</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>პალიტრა WCAG AA-ს ქვემოთ არ ინახება</td><td><code>palette.*_contrast</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>motion-heavy spec reduced-motion fallback-ის გარეშე</td><td><code>motion.fallback_required</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>publish მოითხოვს cover-ს და ≥1 ბლოკს</td><td><code>work.cover_required</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>ბლოკების Order კონტიგუალურია</td><td><code>work.blocks_invalid</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>showcase ≤ 4, დუბლიკატის გარეშე</td><td><code>portfolio.showcase_limit</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>ფიდბექი Pending → Published მხოლოდ</td><td><code>feedback.not_pending</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>reset token SHA-256, ერთჯერადი, 1 საათი</td><td><code>auth.token_invalid</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>საერთო მონაცემი არ იშლება სანამ მითითებულია</td><td><code>*.in_use</code></td><td><span class="chip ok">არის</span></td></tr>
+      <tr><td>facet-ის Kind ერთხელ; panel Order კონტიგუალური</td><td><code>work.facet_*</code></td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td>publish მოითხოვს ≥1 facet-ს</td><td><code>work.facet_required</code></td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td>snapshot იწერება ყოველ publish-ზე</td><td><code>snapshot.write_failed</code></td><td><span class="chip gap">ახალი</span></td></tr>
+      <tr><td>rollback მხოლოდ იმავე item-ის snapshot-ზე</td><td><code>snapshot.mismatch</code></td><td><span class="chip gap">ახალი</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>დომენური vs ინტეგრაციული ივენთები</h3>
+
+  <p>
+    ამჟამად ერთი ცნებაა. საჭიროა ორი: <b>დომენური ივენთი</b> აგრეგატშია და
+    იმავე ტრანზაქციაში მუშავდება; <b>ინტეგრაციული ივენთი</b> outbox-ში იწერება და
+    გარეთ მიდის. განსხვავება მნიშვნელოვანი ხდება, როცა Telegram და ელფოსტა დაემატება —
+    შიდა ქეშის გასუფთავებას retry არ სჭირდება, წერილს კი სჭირდება.
+  </p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2 class="head"><span class="num">04</span> კონტენტის ციკლი</h2>
+
+  <p class="lede">
+    სპეციფიკაციამ ეს ორივე „კრიტიკულად" მონიშნა და ორივე გამოტოვდა.
+    ეს არის v1-ის ყველაზე მნიშვნელოვანი დანაკლისი: <b>დღეს გამოქვეყნებულ case study-ზე
+    ცუდი რედაქტირება აღუდგენელია.</b>
+  </p>
+
+  <h3>მდგომარეობათა მანქანა</h3>
+
+<pre><code>Draft ──publish──&gt; Published ──unpublish──&gt; Draft
+  │                    │
+  │                    ├──archive──&gt; Archived ──restore──&gt; Draft
+  │                    │
+  │                    └──ყოველ publish-ზე: ContentSnapshot იწერება
+  │
+  └──preview grant──&gt; ხილვადი /preview/{token}-ით, არა საჯაროდ
+
+Published ──rollback(snapshotId)──&gt; Published (აღდგენილი შიგთავსით)
+                                     + ახალი snapshot „rollback to N"
+</code></pre>
+
+  <h3>ContentSnapshot</h3>
+
+<pre><code><span class="k">public sealed class</span> ContentSnapshot : AggregateRoot&lt;SnapshotId&gt;
+{
+    <span class="k">public</span> WorkItemId? WorkItem { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public</span> PortfolioId? Portfolio { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public int</span> Revision { <span class="k">get</span>; <span class="k">private set</span>; }      <span class="c">// 1-დან, ერთეულით</span>
+    <span class="k">public string</span> Payload { <span class="k">get</span>; <span class="k">private set</span>; }     <span class="c">// სრული JSON ასლი</span>
+    <span class="k">public string</span> PayloadHash { <span class="k">get</span>; <span class="k">private set</span>; } <span class="c">// იდენტური publish არ იწერება</span>
+    <span class="k">public</span> UserId Author { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public string</span>? Label { <span class="k">get</span>; <span class="k">private set</span>; }
+    <span class="k">public</span> DateTimeOffset CreatedAt { <span class="k">get</span>; <span class="k">private set</span>; }
+}
+</code></pre>
+
+  <p>
+    იწერება outbox handler-ით <code>WorkItemPublished</code>-სა და <code>PortfolioPublished</code>-ზე —
+    ორივე ივენთი <b>უკვე ისვრება</b>. ეს ნიშნავს, რომ ეს არის ერთი handler და ერთი ცხრილი,
+    და არა ახალი ქვესისტემა.
+  </p>
+
+  <p>
+    <b>რეტენცია:</b> ბოლო 20 revision + ყოველი label-იანი სამუდამოდ. Payload შეკუმშული.
+    ერთი case study ≈ 40 KB — 20 revision ≈ 800 KB. ეს არაფერია.
+  </p>
+
+  <h3>Preview — ShareLink-ის გაფართოებით</h3>
+
+  <p>
+    ცალკე <code>PreviewToken</code> აგრეგატი არ არის საჭირო. <code>ShareLink</code> უკვე
+    ატარებს token-ს, lens-ს, ვადას და ნახვების მთვლელს. საჭიროა ორი ველი:
+  </p>
+
+<pre><code><span class="k">public sealed class</span> ShareLink : AggregateRoot&lt;ShareLinkId&gt;
+{
+    <span class="c">// ...არსებული...</span>
+    <span class="k">public bool</span> IncludesDrafts { <span class="k">get</span>; <span class="k">private set</span>; }   <span class="c">// preview რეჟიმი</span>
+    <span class="k">public</span> WorkItemId? ScopedTo { <span class="k">get</span>; <span class="k">private set</span>; }    <span class="c">// ერთ item-ზე შეზღუდვა</span>
+}
+</code></pre>
+
+  <ul>
+    <li>preview ლინკი ყოველთვის ვადიანია — <code>IncludesDrafts</code> უვადო ლინკზე უარყოფილია</li>
+    <li><code>noindex</code> + <code>robots</code> disallow <code>/preview/**</code>-ზე</li>
+    <li>გახსნა ჩაიწერება audit log-ში — ვინ ნახა დაუსრულებელი ნამუშევარი და როდის</li>
+  </ul>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2 class="head"><span class="num">05</span> კომპოზიცია</h2>
+
+  <p>
+    სრულად აშენებულია და კარგად დაპროექტებული. <b>არაფერი ვცვლი.</b>
+    ერთი შენიშვნით: ცხრა layout პრიმიტივიდან ფრონტენდი დღეს ნულს არენდერებს.
+  </p>
+
+  <p>
+    v1-ისთვის საკმარისია ოთხი — <code>Stack</code>, <code>Grid</code>, <code>Split</code>,
+    <code>Sticky</code>. დანარჩენი ხუთი (<code>Masonry</code>, <code>Carousel</code>,
+    <code>Scene3D</code>, <code>Marquee</code>, <code>Orbit</code>) რჩება დომენში —
+    კოდი დაწერილია და ტესტირებულია — მაგრამ renderer მხოლოდ მაშინ იწერება, როცა
+    კონკრეტული სექცია მოითხოვს. ეს არის პრინციპი 3 პრაქტიკაში.
+  </p>
+
+  <p>
+    <code>CardSpec.Slots</code> ხდება facet-ის მრიცხველი: ბარათი იწყობა იმ facet-ებისგან,
+    რომლებიც item-ს აქვს. თამაშის ბარათი აჩვენებს პლატფორმებსა და რელიზის სტატუსს;
+    სთორიბორდის ბარათი — პანელების რაოდენობასა და პირველ კადრს. ერთი კომპონენტი,
+    სამი პრეზენტაცია — და ეს არის CLAUDE.md-ის მოთხოვნის უკეთესი შესრულება, ვიდრე
+    სამი ცალკე ბარათი.
+  </p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2 class="head"><span class="num">06</span> Application</h2>
+
+  <h3>CQRS — MediatR-ის გარეშე, უცვლელად</h3>
+
+  <p>
+    ხელით აწყობილი dispatcher სწორი გადაწყვეტილება იყო: reflection არ არის, pipeline
+    გამჭვირვალეა, და guardrail ამოწმებს რომ ყოველი use case ენდპოინტიდან დისპატჩირდება —
+    რასაც MediatR ვერ მოგცემდა. რჩება.
+  </p>
+
+  <h3>Pipeline behaviors — რაც აკლია</h3>
+
+  <p>
+    დღეს handler-ი თავად აკეთებს ავტორიზაციას, ვალიდაციას და ლოგირებას. ეს იმეორება
+    100-ჯერ და ერთი დავიწყება ხვრელია. საჭიროა დეკორატორების ჯაჭვი:
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>#</th><th>Behavior</th><th>რას აკეთებს</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td class="num-col">1</td><td><code>Logging</code></td><td>use case, actor, ხანგრძლივობა, შედეგის კოდი</td><td><span class="chip part">ნაწილობრივ</span></td></tr>
+      <tr><td class="num-col">2</td><td><code>Validation</code></td><td>ფორმის ვალიდაცია — <b>დომენის ინვარიანტების დუბლირების გარეშე</b></td><td><span class="chip gap">აკლია</span></td></tr>
+      <tr><td class="num-col">3</td><td><code>Authorization</code></td><td>actor ფლობს რესურსს — ერთ ადგილას, არა 100-ში</td><td><span class="chip part">handler-ებში</span></td></tr>
+      <tr><td class="num-col">4</td><td><code>Idempotency</code></td><td><code>Idempotency-Key</code> → შენახული პასუხის დაბრუნება</td><td><span class="chip gap">აკლია</span></td></tr>
+      <tr><td class="num-col">5</td><td><code>Transaction</code></td><td>ერთი ტრანზაქცია command-ზე; outbox იმავეში</td><td><span class="chip part">ნაწილობრივ</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>პორტები</h3>
+
+  <p>
+    Application იცნობს მხოლოდ ინტერფეისებს. ეს უკვე კარგადაა გაკეთებული
+    (<code>ISearchIndex</code>-ის კომენტარი პირდაპირ ხსნის, რომ სემანტიკური ძებნა
+    ჩაანაცვლებს use case-ის შეხების გარეშე). სამიზნე სია:
+  </p>
+
+  <p>
+    <code>IClock</code> · <code>ICurrentUser</code> · <code>ISearchIndex</code> ·
+    <code>IMediaStorage</code> · <code>ISlugRedirectStore</code> · <code>IOutbox</code> ·
+    <code>ISnapshotStore</code> <span class="chip gap">ახალი</span> ·
+    <code>IIdempotencyStore</code> <span class="chip gap">ახალი</span> ·
+    <code>INotifier</code> <span class="chip gap">v2</span> ·
+    <code>IEmailSender</code> <span class="chip gap">v2</span> ·
+    <code>IAiService</code> <span class="chip gap">v3</span> ·
+    <code>IEmbeddingIndex</code> <span class="chip gap">v3</span>
+  </p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2 class="head"><span class="num">07</span> Infrastructure</h2>
+
+  <h3>მიგრაციები — expand / contract</h3>
+
+  <p>
+    <code>EnsureCreated</code> იშლება. პირველი მიგრაცია იწერება <b>facet-ების შემდეგ</b>,
+    რომ TPH დისკრიმინატორი არასდროს მოხვდეს სქემაში.
+  </p>
+
+  <ul>
+    <li>ყოველი სქემის ცვლილება ორნაბიჯიანია: ჯერ დამატება (expand), დეპლოი, მერე მოცილება (contract)</li>
+    <li>მიგრაცია ცალკე ნაბიჯია — არა startup-ზე, რომ ორი ინსტანცია ერთდროულად არ სცადოს</li>
+    <li>ყოველი მიგრაცია იღებს rollback სკრიპტს <em>და</em> ტესტს, რომელიც მას ცარიელ ბაზაზე უშვებს</li>
+  </ul>
+
+  <h3>Persistence</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>თემა</th><th>გადაწყვეტა</th></tr></thead>
+    <tbody>
+      <tr><td>Facet-ები</td><td><code>OwnsMany(...).ToJson()</code> — იგივე, რაც ბლოკებზე. ცალკე არასდროს იძებნება.</td></tr>
+      <tr><td>Strongly typed ids</td><td>value converter ცენტრალურად, უცვლელი</td></tr>
+      <tr><td>კონკურენტულობა</td><td>shadow stamp ყოველ root-ზე — <b>და ახლა API-ზეც გამოტანილი</b> (იხ. §08)</td></tr>
+      <tr><td>ინდექსები</td><td><code>Slug</code> unique · <code>(PortfolioId, State, PublishedAt)</code> · covering index list projection-ზე</td></tr>
+      <tr><td>Query-ები</td><td><code>AsNoTracking()</code> ყველა read-ზე, <code>AsSplitQuery()</code> კოლექციებზე, compiled queries hot path-ზე</td></tr>
+      <tr><td>პროვაიდერი</td><td>SQLite dev / SQL Server prod — ორივე უკვე მუშაობს. მიგრაციები ორივესთვის.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Outbox → Inbox</h3>
+
+  <p>
+    Outbox სწორადაა აწყობილი — მონოტონური <code>Sequence</code> ordering-ისთვის,
+    <code>MessageId</code> redelivery-ის ამოსაცნობად, <code>Attempts</code> + parking.
+    აკლია მხოლოდ მომხმარებლის მხარე: <code>ProcessedMessage(MessageId, HandlerName)</code>
+    ცხრილი, რომ ორჯერ მიწოდებამ ორი წერილი არ გააგზავნოს.
+  </p>
+
+  <h3>მედია-პაიპლაინი</h3>
+
+  <p>ამჟამად: magic bytes ვალიდაცია + სერვერზე გენერირებული სახელი. საჭიროა:</p>
+
+  <ul>
+    <li><b>EXIF-ის მოცილება ხელახალი დაკოდირებით</b> — ტელეფონის ფოტო GPS-ს ატარებს</li>
+    <li>ვარიანტები: AVIF + WebP + JPEG fallback, 4 სიგანე, ყველა publish-ზე</li>
+    <li><code>Blurhash</code> ან LQIP პლეისჰოლდერი — CLS = 0 ჩატვირთვისას</li>
+    <li>ვიდეო: poster კადრი + ხანგრძლივობის ამოღება; HLS transcode გადადებული v2-ზე</li>
+    <li>სერვირება ცალკე origin-იდან, <code>Content-Disposition: attachment</code> არა-სურათებზე</li>
+  </ul>
+
+  <h3>Read models</h3>
+
+  <p>
+    დღეს პროექციები მოთხოვნის დროს გამოითვლება. საჯარო მთავარი გვერდი ორ პარალელურ
+    წაკითხვას აკეთებს — ეს ჯერჯერობით საკმარისია. როცა შიგთავსი გაიზრდება,
+    <code>PortfolioView</code> დენორმალიზებული ცხრილი აეწყობა publish-ზე, იმავე outbox handler-ით,
+    რომელიც ქეშს ასუფთავებს. <b>ჯერ არ ვაშენებ</b> — მაგრამ სვეტი ამისთვის დარეზერვებულია.
+  </p>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2 class="head"><span class="num">08</span> API</h2>
+
+  <h3>ვერსირება</h3>
+
+  <p>
+    104 ენდპოინტი დღეს ვერსიის გარეშეა. <code>/api/v1/**</code> ახლა ღირს ერთ sed-ს;
+    პირველი გარე მომხმარებლის შემდეგ — breaking change. საჯარო წაკითხვები
+    (<code>/api/v1/public/**</code>) ცალკე ჯგუფია, რომელსაც უფრო მკაცრი თავსებადობის
+    გარანტია აქვს, ვიდრე admin ზონას.
+  </p>
+
+  <h3>ავტორიზაცია — default-deny</h3>
+
+  <div class="note">
+    <span class="label">გასწორება</span>
+    <p>
+      <code>RequireAuthorization()</code> კოდში <b>0-ჯერ</b> გვხვდება. დაცვა მთლიანად
+      ხელით დაწერილ <code>user.Guarded(...)</code>-ზეა — ანუ ენდპოინტი, რომელსაც ის დაავიწყდა,
+      საჯაროა. guardrails მხოლოდ სამ ენდპოინტს ამოწმებს.
+    </p>
+  </div>
+
+<pre><code><span class="c">// owner ჯგუფები default-deny. Guarded რჩება მეორე ფენად —
+// ავთენტიფიკაცია ჩარჩოს, მფლობელობა დომენს.</span>
+<span class="k">var</span> group = app.MapGroup(<span class="k">"/api/v1/portfolios"</span>)
+    .RequireAuthorization()
+    .WithFolioProblems();
+</code></pre>
+
+  <p>და guardrail, რომელიც ყოველ არა-საჯარო მარშრუტს ამოწმებს, არა სამს:</p>
+
+<pre><code><span class="k">foreach</span> (<span class="k">var</span> route <span class="k">in</span> AllRoutes().Where(r =&gt; !r.StartsWith(<span class="k">"/api/v1/public"</span>)))
+    Check.True(await Anonymous(route) <span class="k">is</span> 401 <span class="k">or</span> 405,
+        $<span class="k">"{route} refuses anonymous callers"</span>);
+</code></pre>
+
+  <h4>Credential-ები</h4>
+  <ul>
+    <li>TOTP მეორე ფაქტორად <span class="chip gap">v1</span> — passkeys v2-ზე გადადის, რადგან .NET 8-ზე Fido2.NET დამატებითი დამოკიდებულებაა</li>
+    <li>ანგარიშის დაბლოკვა 10 წარუმატებელი ცდის შემდეგ, ექსპონენციალური დაყოვნებით</li>
+    <li>სესიის გაუქმება პაროლის ცვლილებაზე — stamp cookie-ში</li>
+  </ul>
+
+  <h3>შეცდომები</h3>
+
+  <p>
+    ProblemDetails სტაბილური <code>code</code>-ით უკვე კარგადაა. ორი გასწორება:
+  </p>
+
+  <p><b>1. სტატუსის რუკის fall-through.</b> <code>Reason()</code> პირველი წერტილის შემდეგ
+  ყველაფერს იღებს და <em>ზუსტ</em> დამთხვევას ეძებს:</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>კოდი</th><th>ახლა</th><th>უნდა</th></tr></thead>
+    <tbody>
+      <tr><td><code>work.block_not_found</code></td><td>400</td><td>404</td></tr>
+      <tr><td><code>motion.scroll_forbidden</code></td><td>400</td><td>403</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+<pre><code><span class="c">// EndsWith ტოლობის ნაცვლად — და ნებისმიერი მომავალი შედგენილი reason მუშაობს</span>
+<span class="k">private static int</span> StatusFor(<span class="k">string</span> code) =&gt; Reason(code) <span class="k">switch</span>
+{
+    <span class="k">var</span> r <span class="k">when</span> r.EndsWith(<span class="k">"not_found"</span>) =&gt; 404,
+    <span class="k">var</span> r <span class="k">when</span> r.EndsWith(<span class="k">"forbidden"</span>)  =&gt; 403,
+    <span class="c">// ...</span>
+};
+</code></pre>
+
+  <p><b>2. შეცდომების კატალოგი როგორც ენდპოინტი.</b> <code>GET /api/v1/errors</code> აბრუნებს
+  ყველა კოდს, სტატუსსა და მნიშვნელობას. ფრონტენდი კოდზე იტოტება — ესე იგი კოდები
+  კონტრაქტია და კონტრაქტი გამოქვეყნებული უნდა იყოს. ტესტი ამოწმებს, რომ კატალოგი
+  სრულია: ყოველი <code>new Error("...")</code> კოდი კატალოგშია.</p>
+
+  <h3>იდემპოტენტურობა და კონკურენტულობა</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>მექანიზმი</th><th>წესი</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>Idempotency-Key</code></td>
+        <td>სავალდებულო ყოველ <code>POST</code>-ზე, რომელიც ქმნის. იმავე გასაღებით მეორე მოთხოვნა აბრუნებს პირველის პასუხს, არ ასრულებს ხელახლა. რეტენცია 24 სთ.</td>
+      </tr>
+      <tr>
+        <td><code>ETag</code> / <code>If-Match</code></td>
+        <td>shadow concurrency stamp გამოდის <code>ETag</code>-ად owner წაკითხვებზე. <code>PUT</code>/<code>DELETE</code> მოითხოვს <code>If-Match</code>-ს: აკლია → <b>428</b>, არ ემთხვევა → <b>412</b>. ეს კლავს „ორი ტაბი, ერთი გადაწერა" შეცდომას.</td>
+      </tr>
+      <tr>
+        <td>Cursor paging</td>
+        <td>საჯარო სიები გადადის <code>?after=&lt;opaque&gt;&amp;limit=</code>-ზე. offset paging მოძრავ სიაზე ელემენტებს ორჯერ აჩვენებს ან ტოვებს.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Rate limiting — გასწორება</h3>
+
+  <div class="note">
+    <span class="label">გასწორება</span>
+    <p>
+      პარტიცია <code>RemoteIpAddress</code>-ზეა, <code>UseForwardedHeaders</code> კი არსად.
+      README ამბობს, რომ პროდაქშენში reverse proxy-ს უკან იდგება — ანუ ყველა მოთხოვნა
+      პროქსის ერთ IP-ს გაიზიარებს და „5 ცდა 5 წუთში" პაროლზე <b>გლობალური</b> ხდება
+      per-client-ის ნაცვლად. ერთი middleware, <code>KnownProxies</code>-ის ცხადი სიით.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2 class="head"><span class="num">09</span> Cross-cutting</h2>
+
+  <h3>უსაფრთხოების რეესტრი</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>პუნქტი</th><th>სტატუსი</th><th>შენიშვნა</th></tr></thead>
+    <tbody>
+      <tr><td>CSP (split Swagger-ისთვის)</td><td><span class="chip ok">არის</span></td><td>nonce v2-ზე, როცა ფრონტენდი SSR-ს გამოიყენებს</td></tr>
+      <tr><td>nosniff · DENY · Referrer-Policy · Permissions-Policy</td><td><span class="chip ok">არის</span></td><td></td></tr>
+      <tr><td><code>Strict-Transport-Security</code></td><td><span class="chip gap">აკლია</span></td><td>ერთი ხაზი, დეპლოის ეტაპთან ერთად</td></tr>
+      <tr><td><code>COOP</code> / <code>CORP</code></td><td><span class="chip gap">აკლია</span></td><td>სპეციფიკაცია §7.1 ითხოვდა</td></tr>
+      <tr><td><b>Markdown sanitization</b></td><td><span class="chip gap">აკლია</span></td><td>§7.3: „სავალდებულოა... XSS-ის მთავარი ვექტორი". <code>RichTextBlock</code> Markdown-ს ინახავს, არსად არ იწმინდება</td></tr>
+      <tr><td>EXIF-ის მოცილება</td><td><span class="chip gap">აკლია</span></td><td>ხელახალი დაკოდირება ატვირთვისას</td></tr>
+      <tr><td>magic bytes ვალიდაცია</td><td><span class="chip ok">არის</span></td><td>PNG, JPEG, GIF, WebP, MP4</td></tr>
+      <tr><td>ანგარიშის დაბლოკვა</td><td><span class="chip gap">აკლია</span></td><td></td></tr>
+      <tr><td>TOTP</td><td><span class="chip gap">აკლია</span></td><td>სპეციფიკაცია passkeys-ს ითხოვდა; პაროლი მარტო დაქვეითებაა</td></tr>
+      <tr><td>Audit log</td><td><span class="chip ok">არის</span></td><td>ჩაწერს რა შეიცვალა, არა მნიშვნელობებს — სწორია</td></tr>
+      <tr><td>GDPR export / delete</td><td><span class="chip gap">აკლია</span></td><td>ფიდბექის ავტორისთვის</td></tr>
+      <tr><td>Turnstile / honeypot</td><td><span class="chip gap">v2</span></td><td>rate limit ჯერჯერობით ფარავს</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>დაკვირვებადობა</h3>
+
+  <ul>
+    <li><b>OpenTelemetry</b> — traces + metrics, OTLP exporter. Serilog რჩება ლოგებზე, correlation id ორივეში</li>
+    <li><code>Server-Timing</code> header — §8 ითხოვდა; ამის გარეშე „ნელია" გამოცნობით ისწავლება</li>
+    <li>Health checks გაიყოს: <code>/healthz/live</code> (პროცესი ცოცხალია) და
+        <code>/healthz/ready</code> (DB + storage). დღეს ერთია და liveness-ს DB-ზე აბამს —
+        ეს orchestrator-ს პროცესის გადატვირთვას აიძულებს მაშინ, როცა ბაზაა დაცემული</li>
+    <li>ოთხი მეტრიკა, რომელიც რეალურად წაიკითხება: publish-ის ხანგრძლივობა, outbox-ის ჩამორჩენა,
+        4xx/5xx კოდის მიხედვით, ქეშის hit ratio</li>
+  </ul>
+
+  <h3>საიმედოობა</h3>
+
+  <ul>
+    <li><b>Polly</b> ყოველ გარე გამოძახებაზე: retry + jitter, circuit breaker, timeout</li>
+    <li>Background jobs persistent რიგში — outbox dispatcher უკვე ასეა, მედია-დამუშავება ასევე უნდა იყოს</li>
+    <li><b>Backup + restore drill</b> — ყოველკვირეული აღდგენა ცარიელ ბაზაზე, CI-ში. სპეციფიკაცია
+        სწორად ამბობდა: აღდგენა <em>ტესტირებული</em>, არა დაგეგმილი</li>
+    <li>Degradation მატრიცა (§9) რჩება — და §12-ის fault-injection ტესტები მას ამტკიცებს</li>
+  </ul>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2 class="head"><span class="num">10</span> გამორჩეული ფენა</h2>
+
+  <p class="lede">
+    აქამდე ყველაფერი იყო „კარგად აშენებული ბექენდი". ეს თავი არის ის, რაც ამ პორტფოლიოს
+    სხვისგან განასხვავებს — და სამივე იდეა შენი რეალური სამუშაოდან გამომდინარეობს, არა ტრენდიდან.
+  </p>
+
+  <h3>1 · <code>/architecture</code> — პორტფოლიო, რომელიც საკუთარ თავს ამტკიცებს</h3>
+
+  <p>
+    build-ის დროს Roslyn-ით იკითხება solution-ის დამოკიდებულების გრაფი და იწერება JSON არტეფაქტად,
+    რომელსაც API ასერვირებს. კოდიდან გენერირებული, ანუ ვერასდროს მოძველდება.
+  </p>
+
+  <p>
+    გაფართოება, რომელიც სპეციფიკაციაში არ იყო: <b>იმავე ენდპოინტზე გამოდის guardrail-ების შედეგები</b> —
+    494 შემოწმება, ოთხი suite, ბოლო გაშვების დრო. ინჟინერი, რომელიც შენს პორტფოლიოს კითხულობს,
+    ხედავს არა მხოლოდ <em>რას</em> ამბობ არქიტექტურაზე, არამედ <em>რა მოწმდება ავტომატურად</em>.
+    ეს არის განსხვავება პრეტენზიასა და მტკიცებულებას შორის.
+  </p>
+
+  <h3>2 · <code>ProvenanceFacet</code> — AI ფილმის პროცესი როგორც მონაცემი</h3>
+
+  <p>
+    ეს არის ყველაზე გამორჩეული იდეა მთელ დოკუმენტში. AI ვიდეოს ყველა აჩვენებს;
+    <b>თითქმის არავინ აჩვენებს როგორ</b>. შენი პაიპლაინი — სცენარი → რეფერენსი → სთილი →
+    კლიპი → აწყობა — თვითონ არის ის ინჟინერია, რომელიც უნდა დაინახონ.
+  </p>
+
+<pre><code><span class="k">public sealed record</span> ProvenanceFacet(IReadOnlyList&lt;GenerationStep&gt; Steps) : WorkFacet;
+
+<span class="k">public sealed record</span> GenerationStep(
+    <span class="k">int</span> Order, StepKind Kind,
+    <span class="k">string</span> Model, <span class="k">string</span>? ModelVersion,
+    <span class="k">string</span>? Prompt, <span class="k">string</span>? NegativePrompt, <span class="k">long</span>? Seed,
+    IReadOnlyList&lt;MediaId&gt; References,
+    MediaId? Output, <span class="k">int</span>? Iterations, <span class="k">string</span>? Notes);
+
+<span class="k">public enum</span> StepKind { Script, Reference, Still, Clip, Upscale, Grade, Sound, Cut }
+</code></pre>
+
+  <p>
+    რას იძლევა: case study, სადაც კადრზე დაჭერით ჩანს რომელი მოდელი, რომელი prompt,
+    რომელი seed და რამდენი იტერაცია დასჭირდა. რეპროდუცირებადი. <code>DecisionBlock</code>
+    უკვე არსებობს — ეს მას რეალურ მონაცემს აძლევს.
+  </p>
+
+  <p>
+    <b>საზღვარი:</b> prompt-ები შეიძლება მგრძნობიარე იყოს. <code>GenerationStep</code>-ს
+    აქვს <code>IsPublic</code> დროშა; დამალული ნაბიჯი ჩანს როგორც „3 იტერაცია, დამალული".
+    გამჭვირვალობა არჩევითია, არა იძულებითი.
+  </p>
+
+  <h3>3 · სთორიბორდი, რომელიც სამ ფორმატში გამოდის</h3>
+
+  <p>
+    როცა <code>SequenceFacet</code> სტრუქტურირებული მონაცემია და არა სურათების ტომარა,
+    ერთი და იგივე წყაროდან სამი რამ გამოდის უფასოდ:
+  </p>
+
+  <ul>
+    <li><b>დაფა</b> — პანელები ბადეზე, shot number-ებით</li>
+    <li><b>ანიმატიკი</b> — პანელები თავისი <code>DurationMs</code>-ით, თანმიმდევრობით</li>
+    <li><b>PDF / shot list</b> — ბეჭდვადი, სვეტებით: shot, slugline, action, ხანგრძლივობა</li>
+  </ul>
+
+  <p>
+    ეს აღარ არის პორტფოლიოს გვერდი. ეს არის <em>ინსტრუმენტი</em>, რომელიც შენ თვითონ
+    გამოგადგება — და სწორედ ეს ჩანს განაცხადში.
+  </p>
+
+  <h3>4 · Audience lens — უკვე დაგეგმილი, ღირს შენარჩუნება</h3>
+
+  <p>
+    Recruiter / Engineer / Client. ბექენდი უკვე აბრუნებს CV-ს სამ lens-ში და
+    ShareLink ატარებს ნაგულისხმევს. facet-ებთან ერთად ეს ძლიერდება: Engineer lens
+    აჩვენებს <code>CodeFacet</code>-სა და <code>ProvenanceFacet</code>-ს;
+    Client lens — <code>GalleryFacet</code>-სა და <code>FilmFacet</code>-ს.
+    ერთი კონტენტი, სამი წაკითხვა, ერთი canonical URL.
+  </p>
+
+  <h3>5 · <code>llms.txt</code> — უკვე არსებობს</h3>
+
+  <p>
+    რეკრუტერები AI აგენტებს იყენებენ კანდიდატების კვლევისას. ეს უკვე აშენებულია
+    და მუშაობს. დასამატებელია მხოლოდ schema.org JSON-LD (§13, ეტაპი 03) —
+    ორივე ერთსა და იმავე მიზანს ემსახურება.
+  </p>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2 class="head"><span class="num">11</span> ინტელექტი</h2>
+
+  <p class="lede">
+    სპეციფიკაციის §3, §4, §16 — დოკუმენტის ~40% და კოდის 0%.
+    ვინარჩუნებ, მაგრამ v3-ში და შემცირებული ფორმით.
+  </p>
+
+  <div class="note">
+    <span class="label">გულწრფელი შეფასება</span>
+    <p>
+      აუდიტორია რეკრუტერებია. რეკრუტერი პორტფოლიოზე 2–4 წუთს ატარებს.
+      ის ვერასდროს გადააჭარბებს engagement-ის ზღვარს და ვერასდროს ისაუბრებს
+      აგენტთან იმდენ ხანს, რომ RAG grounding-ს მნიშვნელობა ჰქონდეს.
+      AI ფენა აშენდეს იმიტომ, რომ <em>საინტერესოა ასაშენებლად</em> — ეს ლეგიტიმური
+      მიზეზია, მაგრამ სხვა მიზეზია, ვიდრე „მომხმარებელს სჭირდება".
+    </p>
+  </div>
+
+  <h3>რაც ღირს</h3>
+
+  <ul>
+    <li><b>სემანტიკური ძებნა</b> — <code>ISearchIndex</code> პორტი უკვე არსებობს.
+        ~300–500 chunk, in-memory cosine, embedding-ები publish-ზე გადაითვლება.
+        ვექტორული ბაზა არ სჭირდება. ეს რეალურად აუმჯობესებს პროდუქტს.</li>
+    <li><b>Alt-text გენერაცია</b> — a11y ინვარიანტი ითხოვს alt text-ს ყოველ სურათზე.
+        ავტომატური მონახაზი, შენ არედაქტირებ. პირდაპირ ამცირებს ხახუნს.</li>
+    <li><b>CV/PDF იმპორტი</b> — ერთჯერადი, მაგრამ საწყისი კონტენტის შეყვანას აჩქარებს.</li>
+  </ul>
+
+  <h3>რაც გადადის</h3>
+
+  <p>
+    ვიზიტორის ჩატი grounding-ით, ტრანსკრიპტებით და tool calling-ით ·
+    <code>Conversation</code> აგრეგატი · engagement scoring · ცოცხალი SSE დაშბორდი ·
+    admin copilot · ანომალიების დეტექცია.
+  </p>
+
+  <p>
+    თუ AI ჩატი მაინც აშენდება, <b>ერთი წესი კრიტიკულია</b> და სპეციფიკაციაში სწორად წერია:
+    LLM გვთავაზობს, აგრეგატი წყვეტს. ყოველი tool call გადის იმავე handler-ში, რომელშიც API —
+    ანუ <code>portfolio.forbidden</code> მოდელს კოდით აჩერებს, არა prompt-ით.
+  </p>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2 class="head"><span class="num">12</span> ვერიფიკაცია</h2>
+
+  <h3>ჩარჩოს გასწორება</h3>
+
+  <div class="note">
+    <span class="label">გასწორება</span>
+    <p>
+      <code>dotnet test</code> <b>ნულ ტესტს უშვებს და 0-ს აბრუნებს.</b> ოთხივე suite
+      <code>OutputType=Exe</code> console აპლიკაციაა, VSTest adapter-ის გარეშე.
+      ეს false green-ია, რომელსაც ნებისმიერი CI და ახალი კონტრიბუტორი დაუჯერებს.
+      გვერდითი შედეგი: <code>dotnet stryker</code> ვერ გაეშვება — და BACKEND-MAP
+      თვითონვე წერს, რომ „Stryker is the honest measure" და არასდროს გაშვებულა.
+    </p>
+  </div>
+
+  <p>
+    <b>494 შემოწმების შიგთავსი შესანიშნავია და მთლიანად რჩება.</b> იცვლება მხოლოდ გარსი:
+    ყოველი <code>Check.Section</code> ხდება xUnit-ის <code>[Fact]</code> ან
+    <code>[Theory]</code>, <code>Check.True</code> ხდება assert. ერთი დღის მექანიკური
+    სამუშაო, რომელიც აბრუნებს: პატიოსან <code>dotnet test</code>-ს, ტესტების ფილტრაციას,
+    პარალელურ გაშვებას, TRX/JUnit რეპორტს CI-სთვის და mutation testing-ს.
+  </p>
+
+  <h3>პირამიდა — სამიზნე</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>დონე</th><th>ინსტრუმენტი</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td>დომენის ინვარიანტები</td><td>xUnit</td><td><span class="chip ok">163 შემოწმება</span></td></tr>
+      <tr><td>Application handler-ები</td><td>xUnit + fakes</td><td><span class="chip ok">200 შემოწმება</span></td></tr>
+      <tr><td>არქიტექტურა</td><td>guardrails</td><td><span class="chip ok">დაფარულია</span></td></tr>
+      <tr><td>Integration (SQLite + SQL Server)</td><td>Testcontainers</td><td><span class="chip part">SQLite მხოლოდ</span></td></tr>
+      <tr><td>ცოცხალი HTTP კონტრაქტი</td><td><code>WebApplicationFactory</code></td><td><span class="chip ok">82 შემოწმება</span></td></tr>
+      <tr><td>OpenAPI snapshot</td><td>Verify</td><td><span class="chip gap">აკლია</span></td></tr>
+      <tr><td>Fault injection (degradation)</td><td>Testcontainers</td><td><span class="chip gap">აკლია</span></td></tr>
+      <tr><td>Mutation testing</td><td>Stryker.NET</td><td><span class="chip gap">დაბლოკილია ჩარჩოთი</span></td></tr>
+      <tr><td>მოწყვლადობები</td><td><code>list package --vulnerable</code></td><td><span class="chip gap">აკლია CI-ში</span></td></tr>
+      <tr><td>Load smoke</td><td>k6</td><td><span class="chip gap">v2</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    <b>შენიშვნა SPEC-AUDIT-ზე:</b> ის წერს „493 checks against a specified pyramid of roughly 200" —
+    თითქოს გეგმას გადააჭარბა. მაგრამ §13 <em>ცხრა დონეს</em> ითხოვდა და აშენდა <em>ოთხი</em>.
+    მეტი მტკიცება ნაკლებ დონეზე არ არის გადაჭარბება — ეს სხვა ფორმაა.
+  </p>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2 class="head"><span class="num">13</span> მიწოდება</h2>
+
+  <p class="lede">
+    ორიგინალი გეგმა ~14–16 კვირას ითვლიდა ერთი ადამიანისთვის. ეს არარეალური იყო.
+    ქვემოთ დიაპაზონებია, დაშვებით: <b>ერთი ადამიანი, კვირაში ~20 საათი</b>.
+    ეტაპები 1–4 არის v1.
+  </p>
+
+  <div class="phases">
+    <div class="phase v1">
+      <div class="tag">01</div>
+      <div>
+        <h4>მოდელი და საძირკველი</h4>
+        <p>Facet-ები · <code>Discipline</code> ტაქსონომია · სექციის <code>Key</code> ·
+           <code>Thread</code> + უნარების დისციპლინური ატრიბუცია · ტესტების xUnit-ზე გადატანა ·
+           პირველი EF მიგრაცია · default-deny ავტორიზაცია ·
+           სტატუს-რუკის და forwarded headers გასწორება</p>
+        <p class="cost">3–4 კვირა · ბლოკავს ყველაფერს · <b>უნდა იყოს პირველი</b></p>
+      </div>
+    </div>
+
+    <div class="phase v1">
+      <div class="tag">02</div>
+      <div>
+        <h4>კონტენტის ციკლი</h4>
+        <p><code>ContentSnapshot</code> + rollback · preview ლინკები · მედია-პაიპლაინი
+           (EXIF, ვარიანტები, blurhash) · Markdown sanitization · idempotency + <code>If-Match</code></p>
+        <p class="cost">3–4 კვირა · აქედან რეალური კონტენტის შეყვანა უსაფრთხოა</p>
+      </div>
+    </div>
+
+    <div class="phase v1">
+      <div class="tag">03</div>
+      <div>
+        <h4>საჯარო ზედაპირი</h4>
+        <p><code>/method</code> (Thread-ები) · დაკავშირებული სამუშაო cross-bonus-ით ·
+           <code>ShareLink.Focus</code> · schema.org JSON-LD · video sitemap · IndexNow ·
+           <code>/architecture</code> ენდპოინტი +
+           guardrail შედეგები · შეცდომების კატალოგი · API ვერსირება · HSTS + Server-Timing</p>
+        <p class="cost">2–3 კვირა · აქ ხდება პორტფოლიო მოძიებადი</p>
+      </div>
+    </div>
+
+    <div class="phase v1">
+      <div class="tag">04</div>
+      <div>
+        <h4>გამაგრება</h4>
+        <p>TOTP + lockout · OpenTelemetry · Polly · health checks გაყოფა · backup/restore drill ·
+           fault injection ტესტები · Stryker პირველი გაშვება · vulnerability scan CI-ში</p>
+        <p class="cost">2–3 კვირა · <b>v1 სრულდება</b></p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="tag">05</div>
+      <div>
+        <h4>კავშირი გარესამყაროსთან</h4>
+        <p>Telegram შეტყობინებები · ელფოსტის ინფრასტრუქტურა (SPF/DKIM/DMARC, bounce) ·
+           ვიზიტორების აგრეგირებული ინტელექტი · Turnstile</p>
+        <p class="cost">3–4 კვირა · v2</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="tag">06</div>
+      <div>
+        <h4>ინტელექტი</h4>
+        <p>Embedding კორპუსი + სემანტიკური ძებნა · alt-text გენერაცია · CV იმპორტი ·
+           <em>შემდეგ</em> ჩატი და <code>Conversation</code></p>
+        <p class="cost">4–6 კვირა · v3</p>
+      </div>
+    </div>
+  </div>
+
+  <p>
+    <b>v1 ჯამში: 10–14 კვირა</b> ამ ტემპით. ეს არის მთელი ბექენდი იმ დონეზე, რომ
+    შენი სამუშაო შეიძლება შევიდეს, გამოქვეყნდეს, აღდგეს და მოიძებნოს —
+    AI ფენის, ანალიტიკისა და შეტყობინებების გარეშე, რომლებიც არცერთ ამ ამოცანას არ ემსახურება.
+  </p>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2 class="head"><span class="num">14</span> გადაწყვეტილებები</h2>
+
+  <p>
+    ცხრა გადაწყვეტილება, რომელიც ორიგინალ სპეციფიკაციას ცვლის. თითოეული მიზეზით,
+    რომ ერთი წლის შემდეგ კამათი აღარ დაიწყოს.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>#</th><th>გადაწყვეტილება</th><th>რატომ</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num-col">1</td>
+        <td>WorkItem TPH იშლება; facet-ები მას ცვლის</td>
+        <td>ოთხი დისციპლინა და მზარდი. TPH ყოველ ახალზე ითხოვს subclass + discriminator + DTO + 2 use case + endpoint-ებს. Facet ითხოვს ერთ record-ს.</td>
+      </tr>
+      <tr>
+        <td class="num-col">2</td>
+        <td>Multi-tenant რჩება, მაგრამ როგორც <code>OwnerId</code>, არა როგორც დოგმა</td>
+        <td>ველი უკვე ყველგანაა და მისი მოცილება ძვირია. მაგრამ §15-ის „უცვლელი" სტატუსი მოიხსნება — ეს ტექნიკური ვალია, არა პრინციპი.</td>
+      </tr>
+      <tr>
+        <td class="num-col">3</td>
+        <td>MediatR არ ბრუნდება</td>
+        <td>ხელით dispatcher-ს აქვს ის, რაც MediatR-ს არ შეუძლია: guardrail, რომელიც ამტკიცებს რომ ყოველი use case დისპატჩირებულია.</td>
+      </tr>
+      <tr>
+        <td class="num-col">4</td>
+        <td>ტესტები xUnit-ის ქვეშ, შიგთავსი უცვლელი</td>
+        <td><code>dotnet test</code> უნდა ამბობდეს სიმართლეს. Stryker სხვაგვარად ვერ გაეშვება.</td>
+      </tr>
+      <tr>
+        <td class="num-col">5</td>
+        <td>Preview = ShareLink ორი ველით, არა ახალი აგრეგატი</td>
+        <td>Token, ვადა, lens, მთვლელი — ყველაფერი უკვე იქაა. ახალი აგრეგატი დუბლიკატი იქნებოდა.</td>
+      </tr>
+      <tr>
+        <td class="num-col">6</td>
+        <td>Snapshot-ები კონტენტამდე</td>
+        <td>რეალური case study-ების წერა undo-ს გარეშე არასწორი რიგია. Outbox ივენთები უკვე ისვრება.</td>
+      </tr>
+      <tr>
+        <td class="num-col">7</td>
+        <td>Passkeys გადადის v2-ზე; TOTP შედის v1-ში</td>
+        <td>პაროლი მარტო სპეციფიკაციასთან შედარებით დაქვეითებაა. TOTP ხურავს უფსკრულის უმეტესობას დამატებითი დამოკიდებულების გარეშე.</td>
+      </tr>
+      <tr>
+        <td class="num-col">8</td>
+        <td>AI ფენა → v3; სემანტიკური ძებნა → v3-ის დასაწყისი</td>
+        <td>აუდიტორია იმდენ ხანს არ რჩება, რომ ჩატმა იმუშაოს. ძებნა კი ყველას ეხმარება.</td>
+      </tr>
+      <tr>
+        <td class="num-col">9</td>
+        <td>Redis, HybridCache, OpenTelemetry-ის სრული ფენა → v2</td>
+        <td>ერთი ინსტანცია. Output cache + ETag საკმარისია. OTel-ის ბაზისი v1-შია, სრული trace-ბი მოგვიანებით.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <h2 class="head"><span class="num">15</span> გასასწორებელი</h2>
+
+  <p class="lede">
+    კონკრეტული დეფექტები, რომლებიც კოდში ვიპოვე. თითოეული პატარაა და დამოუკიდებელი.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>#</th><th>რა</th><th>სად</th><th>ღირებულება</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num-col">1</td>
+        <td><code>RequireAuthorization()</code> 0-ჯერ — ავტორიზაცია default-allow-ია</td>
+        <td>ყველა owner <code>MapGroup</code></td>
+        <td>15 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">2</td>
+        <td>სტატუს-რუკის fall-through: <code>work.block_not_found</code> → 400 და არა 404</td>
+        <td><code>ApiResults.StatusFor</code></td>
+        <td>5 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">3</td>
+        <td><code>UseForwardedHeaders</code> აკლია — rate limit პროქსის უკან გლობალური ხდება</td>
+        <td><code>Program.cs</code></td>
+        <td>10 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">4</td>
+        <td><code>dotnet test</code> ნულ ტესტს უშვებს და წარმატებას აბრუნებს</td>
+        <td>ოთხივე test <code>.csproj</code></td>
+        <td>1 დღე</td>
+      </tr>
+      <tr>
+        <td class="num-col">5</td>
+        <td>Markdown sanitization არ არსებობს</td>
+        <td><code>RichTextBlock</code> გზა</td>
+        <td>2 სთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">6</td>
+        <td>EF <code>Migrations</code> საქაღალდე არ არსებობს; <code>EnsureCreated</code> fallback</td>
+        <td><code>Folio.Infrastructure</code></td>
+        <td>facet-ების შემდეგ</td>
+      </tr>
+      <tr>
+        <td class="num-col">7</td>
+        <td>Health check liveness-ს DB-ზე აბამს</td>
+        <td><code>Program.cs</code></td>
+        <td>20 წთ</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>დოკუმენტაციის გასწორება</h3>
+
+  <p>
+    <code>CLAUDE.md</code> და <code>BACKEND-MAP.md</code> ორივე წერს, რომ
+    <code>LocalizedText</code> primitive <b>არსებობს</b>. კოდში ის საერთოდ არ არის —
+    <code>grep</code> მთელ <code>src/</code>-ზე ნულს აბრუნებს. ასევე:
+    <code>Conversation</code> აგრეგატი (სპეციფიკაციის §1.1) არ არსებობს,
+    schema.org JSON-LD არ არსებობს მიუხედავად იმისა, რომ SPEC-AUDIT §10-ს
+    გადამოწმებულად მონიშნავს, და ტესტების ჯამი 494-ია და არა 493.
+  </p>
+
+  <p>
+    „~92% complete" შეიცვალოს თავების ცხრილით. რიცხვები ზუსტია — მაგრამ პროცენტი
+    მხოლოდ აშენებულ ნაწილს ზომავს და დუმს იმაზე, რომ სპეციფიკაციის ექვს მთელ თავს
+    ნულოვანი კოდი აქვს. რეალური დაფარვა ~45–55%-ია.
+  </p>
+</section>
+
+</main>
+
+<footer>
+  <p>
+    დოკუმენტი აღწერს სამიზნე მდგომარეობას. ყოველი „არსებობს" ნიშანი გადამოწმებულია
+    <code>folio-v3.0.2</code>-ის კოდზე, არა დოკუმენტაციაზე. ტესტების რიცხვები
+    მიღებულია ოთხივე suite-ის ცალკე გაშვებით: 163 + 200 + 49 + 82 = 494, ჩავარდნის გარეშე.
+  </p>
+</footer>
+
+</div>

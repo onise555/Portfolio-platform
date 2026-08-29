@@ -1,0 +1,34 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
+
+namespace Folio.Application.Portfolios;
+
+public sealed record ReplacePortfolioCertificatesCommand(
+    Guid ActorId, Guid PortfolioId, IReadOnlyList<CertificateDto> Entries) : ICommand<bool>;
+
+public sealed class ReplacePortfolioCertificatesHandler : PortfolioCommandHandler<ReplacePortfolioCertificatesCommand>
+{
+    public ReplacePortfolioCertificatesHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(portfolios, uow) { }
+
+    protected override Guid ActorOf(ReplacePortfolioCertificatesCommand c) => c.ActorId;
+    protected override Guid PortfolioOf(ReplacePortfolioCertificatesCommand c) => c.PortfolioId;
+
+    protected override Result Apply(Portfolio portfolio, ReplacePortfolioCertificatesCommand c)
+    {
+        var entries = Mapping.All(c.Entries, dto =>
+        {
+            var url = Mapping.Optional(dto.CredentialUrl, WebUrl.Create);
+            if (url.IsFailure) return Result<CertificateEntry>.Fail(url.Error);
+
+            return CertificateEntry.Create(dto.Title, dto.Issuer, dto.IssuedOn, url.Value,
+                dto.ImageId is null ? null : new MediaId(dto.ImageId.Value));
+        });
+        if (entries.IsFailure) return entries;
+
+        return portfolio.ReplaceCertificates(entries.Value);
+    }
+}

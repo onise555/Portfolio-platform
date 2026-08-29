@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      # Warnings are the early form of the bugs this project has already hit twice.
+      - name: Build
+        run: dotnet build --no-restore --configuration Release -warnaserror
+
+      - name: Domain invariants
+        run: dotnet run --no-build --configuration Release --project tests/Folio.Domain.Tests
+
+      - name: Application use cases
+        run: dotnet run --no-build --configuration Release --project tests/Folio.Application.Tests
+
+      - name: Persistence round-trips
+        run: dotnet run --no-build --configuration Release --project tests/Folio.Infrastructure.Tests
+
+      - name: System guardrails (architecture, EF model, container, live HTTP)
+        run: dotnet run --no-build --configuration Release --project tests/Folio.Guardrails.Tests

@@ -1,0 +1,226 @@
+using Folio.Domain.Common;
+using Folio.Domain.Composition;
+using Folio.Domain.Feedbacks;
+using Folio.Domain.Work;
+
+namespace Folio.Domain.Portfolios;
+
+public sealed class Portfolio : AggregateRoot<PortfolioId>
+{
+#pragma warning disable CS8618 // EF Core materialization
+    private Portfolio() { }
+#pragma warning restore CS8618
+
+    public const int MaxShowcaseItems = 4;
+
+    private readonly List<PortfolioSection> _sections = new();
+    private readonly List<WorkItemId> _showcase = new();
+    private readonly List<ExperienceEntry> _experience = new();
+    private readonly List<EducationEntry> _education = new();
+    private readonly List<CertificateEntry> _certificates = new();
+    private readonly List<LanguageSkill> _languages = new();
+    private readonly List<SkillEmphasis> _skills = new();
+
+    private Portfolio(PortfolioId id, UserId ownerId, Slug slug, Profile profile, ContactInfo contact) : base(id)
+    {
+        OwnerId = ownerId;
+        Slug = slug;
+        Profile = profile;
+        Contact = contact;
+        State = PublicationState.Draft;
+        FeedbackPolicy = FeedbackPolicy.Default;
+    }
+
+    public UserId OwnerId { get; private set; }
+    public Slug Slug { get; private set; }
+    public Profile Profile { get; private set; }
+    public ContactInfo Contact { get; private set; }
+    public PublicationState State { get; private set; }
+    public DateTimeOffset? PublishedAt { get; private set; }
+    public FeedbackPolicy FeedbackPolicy { get; private set; }
+    public PresentationProfileId? ThemeId { get; private set; }
+
+    public IReadOnlyList<PortfolioSection> Sections => _sections;
+    public IReadOnlyList<WorkItemId> Showcase => _showcase;
+    public IReadOnlyList<ExperienceEntry> Experience => _experience;
+    public IReadOnlyList<EducationEntry> Education => _education;
+    public IReadOnlyList<CertificateEntry> Certificates => _certificates;
+    public IReadOnlyList<LanguageSkill> Languages => _languages;
+    public IReadOnlyList<SkillEmphasis> Skills => _skills;
+
+    public static Result<Portfolio> Create(UserId ownerId, Slug slug, Profile profile, ContactInfo contact)
+    {
+        var portfolio = new Portfolio(PortfolioId.New(), ownerId, slug, profile, contact);
+        portfolio._sections.AddRange(DefaultSections());
+        return Result<Portfolio>.Ok(portfolio);
+    }
+
+    private static IEnumerable<PortfolioSection> DefaultSections() => new[]
+    {
+        new PortfolioSection(SectionKind.Work, 0, true, null, WorkKindFilter.All),
+        new PortfolioSection(SectionKind.About, 1, true, null, WorkKindFilter.All),
+        new PortfolioSection(SectionKind.Skills, 2, true, null, WorkKindFilter.All),
+        new PortfolioSection(SectionKind.Testimonials, 3, true, null, WorkKindFilter.All),
+        new PortfolioSection(SectionKind.Contact, 4, true, null, WorkKindFilter.All)
+    };
+
+    public Result UpdateProfile(Profile profile)
+    {
+        Profile = profile;
+        return Result.Ok();
+    }
+
+    public Result UpdateContact(ContactInfo contact)
+    {
+        Contact = contact;
+        return Result.Ok();
+    }
+
+    public Result UpdateFeedbackPolicy(FeedbackPolicy policy)
+    {
+        FeedbackPolicy = policy;
+        return Result.Ok();
+    }
+
+    public Result SetTheme(PresentationProfileId? themeId, IDateTimeProvider clock)
+    {
+        ThemeId = themeId;
+        Raise(new PortfolioThemeChanged(Id, themeId, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    public Result ReplaceSections(IReadOnlyList<PortfolioSection> sections)
+    {
+        if (sections.Count == 0)
+            return Result.Fail(new Error("portfolio.sections_invalid", "At least one section is required."));
+
+        if (sections.Select(s => s.Kind).Distinct().Count() != sections.Count)
+            return Result.Fail(new Error("portfolio.sections_invalid", "Each section kind may appear only once."));
+
+        var orders = sections.Select(s => s.Order).OrderBy(o => o).ToList();
+        for (var i = 0; i < orders.Count; i++)
+        {
+            if (orders[i] != i)
+                return Result.Fail(new Error("portfolio.sections_invalid",
+                    "Section orders must be contiguous starting at 0."));
+        }
+
+        foreach (var section in sections)
+        {
+            if (section.Motion is not null &&
+                section.Motion.Trigger is MotionTrigger.OnHover or MotionTrigger.OnPress)
+                return Result.Fail(new Error("portfolio.section_motion",
+                    "Section motion cannot use hover/press triggers."));
+        }
+
+        var ordered = sections.OrderBy(s => s.Order).ToList();
+        _sections.Clear();
+        _sections.AddRange(ordered);
+        return Result.Ok();
+    }
+
+    public Result SetShowcase(IReadOnlyList<WorkItemId> workItemIds)
+    {
+        if (workItemIds.Count > MaxShowcaseItems)
+            return Result.Fail(new Error("portfolio.showcase_limit",
+                $"Showcase can hold at most {MaxShowcaseItems} items."));
+        if (workItemIds.Distinct().Count() != workItemIds.Count)
+            return Result.Fail(new Error("portfolio.showcase_duplicate", "Showcase items must be unique."));
+
+        var copy = workItemIds.ToList();
+        _showcase.Clear();
+        _showcase.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries)
+    {
+        if (entries.Count > 20)
+            return Result.Fail(new Error("portfolio.experience_limit", "At most 20 experience entries."));
+        var copy = entries.ToList();
+        _experience.Clear();
+        _experience.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result ReplaceEducation(IReadOnlyList<EducationEntry> entries)
+    {
+        if (entries.Count > 20)
+            return Result.Fail(new Error("portfolio.education_limit", "At most 20 education entries."));
+        var copy = entries.ToList();
+        _education.Clear();
+        _education.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result ReplaceCertificates(IReadOnlyList<CertificateEntry> entries)
+    {
+        if (entries.Count > 30)
+            return Result.Fail(new Error("portfolio.certificates_limit", "At most 30 certificates."));
+        var copy = entries.ToList();
+        _certificates.Clear();
+        _certificates.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result ReplaceLanguages(IReadOnlyList<LanguageSkill> entries)
+    {
+        if (entries.Count > 10)
+            return Result.Fail(new Error("portfolio.languages_limit", "At most 10 languages."));
+        if (entries.Select(l => l.Name.ToLowerInvariant()).Distinct().Count() != entries.Count)
+            return Result.Fail(new Error("portfolio.languages_duplicate", "Languages must be unique."));
+        var copy = entries.ToList();
+        _languages.Clear();
+        _languages.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result ReplaceSkillEmphases(IReadOnlyList<SkillEmphasis> entries)
+    {
+        if (entries.Count > 15)
+            return Result.Fail(new Error("portfolio.skills_limit", "At most 15 curated skills."));
+        if (entries.Select(s => s.Technology).Distinct().Count() != entries.Count)
+            return Result.Fail(new Error("portfolio.skills_duplicate", "Each technology may be emphasized once."));
+        var copy = entries.ToList();
+        _skills.Clear();
+        _skills.AddRange(copy);
+        return Result.Ok();
+    }
+
+    public Result Publish(IDateTimeProvider clock)
+    {
+        if (State == PublicationState.Published)
+            return Result.Fail(new Error("portfolio.already_published", "Portfolio is already published."));
+        if (!Profile.IsComplete)
+            return Result.Fail(new Error("portfolio.profile_incomplete",
+                "Profile needs a headline before publishing."));
+        if (!_sections.Any(s => s.IsVisible))
+            return Result.Fail(new Error("portfolio.no_visible_sections",
+                "At least one visible section is required."));
+
+        State = PublicationState.Published;
+        PublishedAt = clock.UtcNow;
+        Raise(new PortfolioPublished(Id, Slug.Value, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    public Result Unpublish()
+    {
+        if (State != PublicationState.Published)
+            return Result.Fail(new Error("portfolio.not_published", "Only a published portfolio can be unpublished."));
+
+        State = PublicationState.Draft;
+        PublishedAt = null;
+        return Result.Ok();
+    }
+
+    public Result ChangeSlug(Slug newSlug, IDateTimeProvider clock)
+    {
+        if (newSlug.Value == Slug.Value) return Result.Ok();
+        var old = Slug;
+        Slug = newSlug;
+        if (State == PublicationState.Published)
+            Raise(new PortfolioSlugChanged(Id, old.Value, newSlug.Value, clock.UtcNow));
+        return Result.Ok();
+    }
+}

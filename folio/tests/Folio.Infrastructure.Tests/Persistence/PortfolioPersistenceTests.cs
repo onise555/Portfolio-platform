@@ -1,0 +1,98 @@
+using Folio.Domain.Common;
+using Folio.Domain.Composition;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Work;
+using Folio.TestKit;
+using Folio.TestKit.Fixtures;
+using Microsoft.EntityFrameworkCore;
+
+namespace Folio.Infrastructure.Tests;
+
+public static class PortfolioPersistenceTests
+{
+    public static async Task<PortfolioId> Run(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Portfolio round-trip");
+
+        PortfolioId portfolioId;
+
+        await using (var db = harness.NewContext())
+        {
+            var profile = Profile.Create("Onise", "Fullstack .NET / Angular Developer",
+                bio: "I build things end to end.", location: "Tbilisi, Georgia",
+                availability: AvailabilityStatus.OpenToBoth, availabilityNote: "Open to offers").Value;
+
+            var contact = ContactInfo.Create(
+                EmailAddress.Create("onise@example.com").Value,
+                new[]
+                {
+                    SocialLink.Create(SocialKind.GitHub, WebUrl.Create("https://github.com/onise").Value).Value,
+                    SocialLink.Create(SocialKind.Upwork, WebUrl.Create("https://upwork.com/onise").Value).Value
+                },
+                PhoneNumber.Create("+995555123456").Value,
+                WebUrl.Create("https://cal.com/onise").Value).Value;
+
+            var portfolio = Portfolio.Create(UserId.New(), Slug.Create("onise").Value, profile, contact).Value;
+
+            var styledSection = new PortfolioSection(SectionKind.Work, 0, true, "Selected Work",
+                WorkKindFilter.Software,
+                Layout: LayoutSpec.Create(LayoutPrimitive.Grid, grid: GridSpec.Create(3, 24).Value).Value,
+                Motion: MotionFixtures.SafeFade(),
+                Style: StyleSpec.Create(SemanticTag.Article, fontStep: 2,
+                    backgroundRole: ColorRole.Surface, paddingStep: 4, maxWidthPx: 720).Value);
+
+            portfolio.ReplaceSections(new[]
+            {
+                styledSection,
+                new PortfolioSection(SectionKind.About, 1, true, null, WorkKindFilter.All)
+            });
+
+            portfolio.ReplaceExperience(new[]
+            {
+                ExperienceEntry.Create("Freelance Fullstack Developer", "Upwork",
+                    DateRange.Create(new DateOnly(2025, 1, 1), null).Value,
+                    type: EmploymentType.Freelance,
+                    highlights: new[] { "Chrome extension with 392 tests", "Cloudflare Worker backend" }).Value
+            });
+            portfolio.ReplaceLanguages(new[]
+            {
+                LanguageSkill.Create("Georgian", LanguageProficiency.Native).Value,
+                LanguageSkill.Create("English", LanguageProficiency.Professional).Value
+            });
+            portfolio.ReplaceSkillEmphases(new[]
+            {
+                SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced).Value
+            });
+            portfolio.Publish(clock);
+
+            db.Portfolios.Add(portfolio);
+            await db.SaveChangesAsync();
+            portfolioId = portfolio.Id;
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var loaded = await db.Portfolios.FirstAsync(p => p.Id == portfolioId);
+
+            Check.True(loaded.Profile.FullName == "Onise" && loaded.Profile.Location == "Tbilisi, Georgia",
+                "profile survived the JSON round-trip");
+            Check.True(loaded.Profile.Availability == AvailabilityStatus.OpenToBoth,
+                "availability enum stored as string and restored");
+            Check.True(loaded.Contact.Links.Count == 2 && loaded.Contact.Phone!.Value == "+995555123456",
+                "contact links and phone restored");
+            Check.True(loaded.Sections.Count == 2, "sections restored");
+
+            var work = loaded.Sections.First(s => s.Kind == SectionKind.Work);
+            Check.True(work.Layout!.Grid!.Columns == 3, "section LayoutSpec restored");
+            Check.True(work.Motion!.Trigger == MotionTrigger.OnInView, "section MotionSpec restored");
+            Check.True(work.Style!.Tag == SemanticTag.Article && work.Style.MaxWidthPx == 720,
+                "section StyleSpec restored");
+            Check.True(loaded.Experience[0].Highlights.Count == 2, "experience highlights restored");
+            Check.True(loaded.Languages.Count == 2 && loaded.Skills[0].Level == SkillLevel.Advanced,
+                "languages and skill level restored");
+            Check.True(loaded.State == PublicationState.Published, "publication state restored");
+        }
+
+        return portfolioId;
+    }
+}

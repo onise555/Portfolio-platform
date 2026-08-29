@@ -1,0 +1,17 @@
+{
+  "/api": {
+    "target": "https://localhost:7133",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/media": {
+    "target": "https://localhost:7133",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/s": {
+    "target": "https://localhost:7133",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

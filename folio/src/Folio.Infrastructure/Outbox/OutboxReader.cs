@@ -1,0 +1,33 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Folio.Infrastructure.Outbox;
+
+public sealed class OutboxReader : IOutboxReader
+{
+    private readonly FolioDbContext _db;
+
+    public OutboxReader(FolioDbContext db) => _db = db;
+
+    public async Task<Page<OutboxMessageDto>> List(bool pendingOnly, PageRequest page, CancellationToken ct)
+    {
+        var query = _db.Outbox.AsNoTracking().AsQueryable();
+        if (pendingOnly) query = query.Where(m => m.ProcessedAt == null);
+
+        var total = await query.CountAsync(ct);
+        if (total == 0) return Page<OutboxMessageDto>.Empty(page);
+
+        var rows = await query
+            .OrderByDescending(m => m.Sequence)
+            .Skip(page.Skip)
+            .Take(page.Size)
+            .Select(m => new OutboxMessageDto(m.Sequence, m.MessageId, m.Type, m.Payload,
+                m.OccurredAt, m.ProcessedAt, m.Attempts, m.LastError))
+            .ToListAsync(ct);
+
+        return new Page<OutboxMessageDto>(rows, total, page.Number, page.Size);
+    }
+}

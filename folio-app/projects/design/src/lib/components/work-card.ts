@@ -1,0 +1,96 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { DatePipe } from '@angular/common';
+
+/**
+ * One piece of work, as a card.
+ *
+ * Deliberately ignorant of the API: it takes the handful of things a card shows and nothing
+ * else. That is what lets the admin preview render the identical component the visitor sees —
+ * if this knew about PublicPortfolio, the preview would need its own copy, and within a month
+ * the two would disagree.
+ */
+@Component({
+  selector: 'folio-work-card',
+  imports: [DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <article class="card" [class.card--lead]="lead()">
+      <a class="card__link" [attr.href]="href()">
+        @if (coverUrl(); as cover) {
+          <div class="card__cover">
+            <img [src]="cover" [alt]="coverAlt()" loading="lazy" decoding="async" />
+          </div>
+        }
+
+        <div class="card__body">
+          <p class="card__meta">
+            <span class="card__kind">{{ kind() }}</span>
+            @if (publishedAt(); as when) {
+              <time [attr.datetime]="when">{{ when | date: 'yyyy' }}</time>
+            }
+          </p>
+
+          <h3 class="card__title">{{ title() }}</h3>
+          <p class="card__summary">{{ summary() }}</p>
+        </div>
+      </a>
+    </article>
+  `,
+  styles: `
+    .card {
+      --cover-ratio: 3 / 2;
+      border-block-start: 1px solid var(--folio-border);
+      padding-block-start: var(--folio-space-3);
+    }
+
+    /* The lead card is wider and taller. The asymmetry is the point: a grid where every cell
+       is identical is the single strongest tell of a generated portfolio. */
+    .card--lead { --cover-ratio: 16 / 10; grid-column: span 2; }
+    .card--lead .card__title { font-size: var(--folio-step-3); }
+
+    .card__link { display: block; text-decoration: none; }
+
+    .card__cover {
+      aspect-ratio: var(--cover-ratio);
+      overflow: hidden;
+      background: var(--folio-surface);
+      border-radius: var(--folio-radius-2);
+      margin-block-end: var(--folio-space-3);
+    }
+
+    .card__cover img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      transition: scale var(--folio-duration-large) var(--folio-ease);
+    }
+
+    .card__link:hover .card__cover img { scale: 1.03; }
+
+    .card__meta {
+      display: flex;
+      gap: var(--folio-space-2);
+      font-size: var(--folio-step--1);
+      color: var(--folio-text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin: 0 0 var(--folio-space-2);
+    }
+
+    .card__kind { color: var(--folio-accent); }
+    .card__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-2); }
+    .card__summary { color: var(--folio-text-muted); margin: 0; }
+  `
+})
+export class WorkCard {
+  readonly title = input.required<string>();
+  readonly summary = input.required<string>();
+  readonly kind = input.required<string>();
+  readonly href = input.required<string>();
+  readonly coverUrl = input<string | null>(null);
+  readonly coverAlt = input<string>('');
+  readonly publishedAt = input<string | null>(null);
+
+  /** The first card in a list gets more room. Decided by the list, not here. */
+  readonly lead = input(false);
+}

@@ -1,0 +1,65 @@
+/*
+ * Every token is a CSS custom property, and that is precisely why Tailwind is not here.
+ *
+ * A theme in Folio is *data*: a PresentationProfile row holding palettes, scales and motion
+ * tokens, edited at runtime and refused by the domain unless it clears WCAG AA. Utility classes
+ * are compiled at build time and cannot follow that. Custom properties can — the theme endpoint
+ * returns values, ThemeApplier writes them here, and the whole site re-themes with no rebuild,
+ * including the admin preview, which renders the very same components.
+ *
+ * What follows is the built-in default, used until a portfolio selects a theme.
+ */
+
+:root {
+  /* ---- colour: one accent; everything else earns its place --------------- */
+  --folio-bg: #FBFAF8;
+  --folio-surface: #FFFFFF;
+  --folio-text: #16150F;
+  --folio-text-muted: #5C594E;
+  --folio-accent: #A6402A;      /* burnt sienna, 6.2:1 on the background */
+  --folio-border: #E4E0D6;
+
+  /* ---- type: a perfect fourth, so headings and body are related ---------- */
+  --folio-step--1: clamp(0.83rem, 0.80rem + 0.15vw, 0.89rem);
+  --folio-step-0:  clamp(1.00rem, 0.96rem + 0.22vw, 1.13rem);
+  --folio-step-1:  clamp(1.33rem, 1.25rem + 0.40vw, 1.50rem);
+  --folio-step-2:  clamp(1.78rem, 1.62rem + 0.75vw, 2.00rem);
+  --folio-step-3:  clamp(2.37rem, 2.10rem + 1.30vw, 2.66rem);
+  --folio-step-4:  clamp(3.16rem, 2.70rem + 2.20vw, 3.55rem);
+  --folio-step-5:  clamp(4.21rem, 3.50rem + 3.60vw, 4.73rem);
+
+  /* ---- spacing: the same scale, so no number is arbitrary ---------------- */
+  --folio-space-1: 0.25rem;
+  --folio-space-2: 0.5rem;
+  --folio-space-3: 1rem;
+  --folio-space-4: 1.5rem;
+  --folio-space-5: 2.5rem;
+  --folio-space-6: 4rem;
+  --folio-space-7: 6.5rem;
+
+  --folio-radius-0: 0;
+  --folio-radius-1: 2px;
+  --folio-radius-2: 6px;
+
+  /* ---- motion: mirrors MotionTokens in the domain ------------------------ */
+  --folio-duration-small: 150ms;
+  --folio-duration-medium: 300ms;
+  --folio-duration-large: 500ms;
+  --folio-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- measure: prose stops where reading gets hard ---------------------- */
+  --folio-measure: 68ch;
+  --folio-page: 1240px;
+}
+
+/*
+ * Reduced motion is not a nicety here. The domain refuses to store a motion-heavy spec without
+ * a safe fallback; honouring the preference in CSS is the other half of that same promise.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --folio-duration-small: 1ms;
+    --folio-duration-medium: 1ms;
+    --folio-duration-large: 1ms;
+  }
+}

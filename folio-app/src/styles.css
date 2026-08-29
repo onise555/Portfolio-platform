@@ -1,0 +1,15 @@
+/*
+ * Document-level styles. Tokens live here rather than in the design library on purpose:
+ * `:root` custom properties are a property of the document, and the library *consumes* them.
+ * Putting them in the library would invert that and make every consumer import a stylesheet
+ * just to render a card.
+ */
+
+@import "./styles/tokens.css";
+@import "./styles/typography.css";
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  img, svg, video { display: block; max-inline-size: 100%; }
+  button { font: inherit; }
+}

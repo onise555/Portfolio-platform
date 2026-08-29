@@ -1,0 +1,40 @@
+using Folio.Application.Abstractions;
+
+namespace Folio.Api.Endpoints;
+
+public static class MediaFileEndpoints
+{
+    /// <summary>
+    /// Serves stored bytes. Deliberately an endpoint rather than static files: the storage key is
+    /// resolved through the port, so moving to object storage later changes one class and no URL.
+    /// </summary>
+    public static IEndpointRouteBuilder MapMediaFiles(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/media/{**storageKey}", async (
+            string storageKey, IMediaStorage storage, HttpContext http, CancellationToken ct) =>
+        {
+            var content = await storage.Open(storageKey, ct);
+            if (content is null) return Results.NotFound();
+
+            // Uploaded files are immutable — the key changes when the bytes do.
+            http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+
+            var contentType = Path.GetExtension(storageKey).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".mp4" => "video/mp4",
+                _ => "application/octet-stream"
+            };
+
+            return Results.Stream(content, contentType, enableRangeProcessing: true);
+        })
+            .WithTags("Media")
+            .WithName("GetMediaFile")
+            .ExcludeFromDescription();
+
+        return app;
+    }
+}

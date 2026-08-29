@@ -1,0 +1,154 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Domain.Common;
+using Folio.Domain.Sharing;
+
+namespace Folio.Application.Sharing;
+
+public sealed record CreateShareLinkCommand(
+    Guid ActorId, Guid PortfolioId, string Label, DateTimeOffset ExpiresAt,
+    IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens)
+    : ICommand<ShareLinkCreatedDto>;
+
+public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto>
+{
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IShareLinkRepository _links;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public CreateShareLinkHandler(
+        IPortfolioRepository portfolios, IShareLinkRepository links, IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _portfolios = portfolios;
+        _links = links;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<ShareLinkCreatedDto>> Handle(CreateShareLinkCommand c, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
+        if (portfolio.IsFailure) return Result<ShareLinkCreatedDto>.Fail(portfolio.Error);
+
+        var lens = Mapping.ToEnum<AudienceLens>(c.Lens, "sharelink.lens");
+        if (lens.IsFailure) return Result<ShareLinkCreatedDto>.Fail(lens.Error);
+
+        var link = ShareLink.Create(portfolio.Value.Id, c.Label, c.ExpiresAt, _clock,
+            c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value);
+        if (link.IsFailure) return Result<ShareLinkCreatedDto>.Fail(link.Error);
+
+        _links.Add(link.Value);
+        await _uow.SaveChangesAsync(ct);
+
+        return Result<ShareLinkCreatedDto>.Ok(new ShareLinkCreatedDto(
+            link.Value.Id.Value, link.Value.Token.Value, $"/s/{link.Value.Token.Value}"));
+    }
+}
+
+public sealed record OpenShareLinkCommand(string Token) : ICommand<ShareLinkOpenedDto>;
+
+public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand, ShareLinkOpenedDto>
+{
+    private readonly IShareLinkRepository _links;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public OpenShareLinkHandler(
+        IShareLinkRepository links, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _links = links;
+        _portfolios = portfolios;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<ShareLinkOpenedDto>> Handle(OpenShareLinkCommand c, CancellationToken ct)
+    {
+        var link = await _links.GetByToken(c.Token, ct);
+        if (link is null) return Result<ShareLinkOpenedDto>.Fail(ApplicationErrors.ShareLinkNotFound);
+
+        var viewed = link.RecordView(_clock);
+        if (viewed.IsFailure) return Result<ShareLinkOpenedDto>.Fail(viewed.Error);
+
+        var portfolio = await _portfolios.GetById(link.PortfolioId, ct);
+        if (portfolio is null) return Result<ShareLinkOpenedDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<ShareLinkOpenedDto>.Ok(new ShareLinkOpenedDto(
+            portfolio.Slug.Value, link.Lens.ToString(), link.IntroMessage,
+            link.Highlighted.Select(h => h.Value).ToList(), link.ViewCount));
+    }
+}
+
+public sealed record RevokeShareLinkCommand(Guid ActorId, Guid ShareLinkId) : ICommand<bool>;
+
+public sealed record DeleteShareLinkCommand(Guid ActorId, Guid ShareLinkId) : ICommand<bool>;
+
+public abstract class ShareLinkCommandHandler<TCommand> : ICommandHandler<TCommand, bool>
+    where TCommand : ICommand<bool>
+{
+    protected readonly IShareLinkRepository Links;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    protected ShareLinkCommandHandler(
+        IShareLinkRepository links, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        Links = links;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    protected abstract Guid ActorOf(TCommand command);
+    protected abstract Guid LinkOf(TCommand command);
+    protected abstract Result Apply(ShareLink link, TCommand command);
+
+    public async Task<Result<bool>> Handle(TCommand command, CancellationToken ct)
+    {
+        var link = await Links.GetById(new ShareLinkId(LinkOf(command)), ct);
+        if (link is null) return Result<bool>.Fail(ApplicationErrors.ShareLinkNotFound);
+
+        var portfolio = await _portfolios.GetById(link.PortfolioId, ct);
+        if (portfolio is null) return Result<bool>.Fail(ApplicationErrors.PortfolioNotFound);
+        if (portfolio.OwnerId.Value != ActorOf(command))
+            return Result<bool>.Fail(ApplicationErrors.PortfolioForbidden);
+
+        var applied = Apply(link, command);
+        if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>Revoking keeps the row: the view history stays, the link stops working.</summary>
+public sealed class RevokeShareLinkHandler : ShareLinkCommandHandler<RevokeShareLinkCommand>
+{
+    private readonly IDateTimeProvider _clock;
+
+    public RevokeShareLinkHandler(
+        IShareLinkRepository links, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(links, portfolios, uow) => _clock = clock;
+
+    protected override Guid ActorOf(RevokeShareLinkCommand c) => c.ActorId;
+    protected override Guid LinkOf(RevokeShareLinkCommand c) => c.ShareLinkId;
+    protected override Result Apply(ShareLink link, RevokeShareLinkCommand c) => link.Revoke(_clock);
+}
+
+public sealed class DeleteShareLinkHandler : ShareLinkCommandHandler<DeleteShareLinkCommand>
+{
+    public DeleteShareLinkHandler(IShareLinkRepository links, IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(links, portfolios, uow) { }
+
+    protected override Guid ActorOf(DeleteShareLinkCommand c) => c.ActorId;
+    protected override Guid LinkOf(DeleteShareLinkCommand c) => c.ShareLinkId;
+
+    protected override Result Apply(ShareLink link, DeleteShareLinkCommand c)
+    {
+        Links.Remove(link);
+        return Result.Ok();
+    }
+}

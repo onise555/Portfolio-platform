@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Folio.Application.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Folio.Application\Folio.Application.csproj" />
+    <ProjectReference Include="..\Folio.TestKit\Folio.TestKit.csproj" />
+  </ItemGroup>
+</Project>

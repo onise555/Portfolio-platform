@@ -1,0 +1,68 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Work;
+
+namespace Folio.Application.Portfolios;
+
+public sealed record ReplacePortfolioSectionsCommand(
+    Guid ActorId, Guid PortfolioId, IReadOnlyList<SectionDto> Sections) : ICommand<bool>;
+
+public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<ReplacePortfolioSectionsCommand>
+{
+    public ReplacePortfolioSectionsHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(portfolios, uow) { }
+
+    protected override Guid ActorOf(ReplacePortfolioSectionsCommand c) => c.ActorId;
+    protected override Guid PortfolioOf(ReplacePortfolioSectionsCommand c) => c.PortfolioId;
+
+    protected override Result Apply(Portfolio portfolio, ReplacePortfolioSectionsCommand c)
+    {
+        // Composition supplied in the payload wins; anything omitted is carried over per section
+        // kind, so a reorder that only meant to change order never wipes the design.
+        var existing = portfolio.Sections.ToDictionary(s => s.Kind);
+
+        var sections = Mapping.All(c.Sections, dto =>
+        {
+            var kind = Mapping.ToEnum<SectionKind>(dto.Kind, "section.kind");
+            if (kind.IsFailure) return Result<PortfolioSection>.Fail(kind.Error);
+
+            var filter = Mapping.ToEnum<WorkKindFilter>(dto.Filter, "section.filter");
+            if (filter.IsFailure) return Result<PortfolioSection>.Fail(filter.Error);
+
+            existing.TryGetValue(kind.Value, out var previous);
+
+            var layout = previous?.Layout;
+            if (dto.Layout is not null)
+            {
+                var mapped = CompositionMapper.ToDomain(dto.Layout);
+                if (mapped.IsFailure) return Result<PortfolioSection>.Fail(mapped.Error);
+                layout = mapped.Value;
+            }
+
+            var motion = previous?.Motion;
+            if (dto.Motion is not null)
+            {
+                var mapped = CompositionMapper.ToDomain(dto.Motion);
+                if (mapped.IsFailure) return Result<PortfolioSection>.Fail(mapped.Error);
+                motion = mapped.Value;
+            }
+
+            var style = previous?.Style;
+            if (dto.Style is not null)
+            {
+                var mapped = CompositionMapper.ToDomain(dto.Style);
+                if (mapped.IsFailure) return Result<PortfolioSection>.Fail(mapped.Error);
+                style = mapped.Value;
+            }
+
+            return Result<PortfolioSection>.Ok(new PortfolioSection(
+                kind.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value, layout, motion, style));
+        });
+        if (sections.IsFailure) return sections;
+
+        return portfolio.ReplaceSections(sections.Value);
+    }
+}

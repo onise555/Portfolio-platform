@@ -1,0 +1,22 @@
+using Folio.Domain.Users;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Folio.Infrastructure.Persistence.Configurations;
+
+public sealed class UserConfiguration : IEntityTypeConfiguration<User>
+{
+    public void Configure(EntityTypeBuilder<User> b)
+    {
+        b.ToTable("Users");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Email).HasConversion(Persist.Email).HasMaxLength(254);
+        b.HasIndex(x => x.Email).IsUnique();
+        b.Property(x => x.DisplayName).HasMaxLength(80);
+        b.Property(x => x.PasswordHash).HasConversion(Persist.PasswordHash).HasMaxLength(400);
+        b.Property(x => x.PasswordResetDigest).HasMaxLength(64);
+        b.HasIndex(x => x.PasswordResetDigest);
+        b.Ignore(x => x.CanSignIn);
+        b.Ignore(x => x.DomainEvents);
+    }
+}

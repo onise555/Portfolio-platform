@@ -1,0 +1,85 @@
+using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
+using Folio.TestKit;
+
+namespace Folio.Domain.Tests;
+
+public static class AboutTests
+{
+    public static void Run()
+    {
+        Check.Section("About me / profile & contact");
+
+        Check.Ok(PhoneNumber.Create("+995 555 12-34-56"), "phone with spaces/dashes normalizes");
+        Check.Fails(PhoneNumber.Create("12ab34"), "phone.invalid", "alphanumeric phone rejected");
+
+        Check.Fails(Profile.Create("Onise", location: new string('x', 81)),
+            "profile.location", "over-long location rejected");
+        var profile = Profile.Create("Onise", "Fullstack .NET / Angular Developer",
+            location: "Tbilisi, Georgia",
+            availability: AvailabilityStatus.OpenToBoth, availabilityNote: "Open to full-time and freelance").Value;
+        Check.True(profile.Availability == AvailabilityStatus.OpenToBoth, "availability stored");
+
+        var gh = SocialLink.Create(SocialKind.GitHub, WebUrl.Create("https://github.com/onise").Value).Value;
+        Check.True(gh.Label == "GitHub", "social label defaults from kind");
+
+        Check.Section("About me / entries");
+
+        Check.Fails(CertificateEntry.Create("  ", "IT Academy Step", new DateOnly(2025, 1, 15)),
+            "certificate.fields", "blank certificate title rejected");
+        var cert = CertificateEntry.Create("Fullstack Development", "IT Academy Step Georgia",
+            new DateOnly(2025, 1, 15)).Value;
+
+        Check.Fails(LanguageSkill.Create(" ", LanguageProficiency.Native), "language.name", "blank language rejected");
+        var ka = LanguageSkill.Create("Georgian", LanguageProficiency.Native).Value;
+        var kaDup = LanguageSkill.Create("georgian", LanguageProficiency.Basic).Value;
+        var en = LanguageSkill.Create("English", LanguageProficiency.Professional).Value;
+
+        var portfolio = Portfolio.Create(
+            UserId.New(), Slug.Create("onise-about").Value, profile,
+            ContactInfo.Create(EmailAddress.Create("onise@example.com").Value,
+                new[] { gh },
+                PhoneNumber.Create("+995555123456").Value,
+                WebUrl.Create("https://cal.com/onise").Value).Value).Value;
+
+        Check.Fails(portfolio.ReplaceLanguages(new[] { ka, kaDup }),
+            "portfolio.languages_duplicate", "case-insensitive duplicate language rejected");
+        Check.Ok(portfolio.ReplaceLanguages(new[] { ka, en }), "languages replaced");
+        Check.Ok(portfolio.ReplaceCertificates(new[] { cert }), "certificates replaced");
+
+        var tech = TechnologyId.New();
+        var sixteen = Enumerable.Range(0, 16)
+            .Select(_ => SkillEmphasis.Create(TechnologyId.New(), SkillTier.Secondary).Value)
+            .ToList();
+        Check.Fails(portfolio.ReplaceSkillEmphases(sixteen), "portfolio.skills_limit", "16 curated skills rejected");
+        Check.Fails(portfolio.ReplaceSkillEmphases(new[]
+            {
+                SkillEmphasis.Create(tech, SkillTier.Primary).Value,
+                SkillEmphasis.Create(tech, SkillTier.Secondary).Value
+            }),
+            "portfolio.skills_duplicate", "duplicate technology emphasis rejected");
+        Check.Ok(portfolio.ReplaceSkillEmphases(new[]
+            {
+                SkillEmphasis.Create(tech, SkillTier.Primary, "3 projects incl. this site", SkillLevel.Advanced).Value,
+                SkillEmphasis.Create(TechnologyId.New(), SkillTier.Secondary).Value
+            }), "curated skills replaced");
+
+        var period = DateRange.Create(new DateOnly(2025, 1, 1), null).Value;
+        var nine = Enumerable.Range(0, 9).Select(i => $"Point {i}").ToList();
+        Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period, highlights: nine),
+            "experience.highlights", "9 highlights rejected");
+        Check.Fails(ExperienceEntry.Create(" ", "Upwork", period), "experience.fields", "blank role rejected");
+
+        var exp = ExperienceEntry.Create("Freelance Fullstack Developer", "Upwork", period,
+            type: EmploymentType.Freelance,
+            highlights: new[] { "Delivered Chrome extension with 392 tests", "Built Cloudflare Worker backend" }).Value;
+        Check.True(exp.Type == EmploymentType.Freelance, "experience with type and highlights accepted");
+
+        var eduPeriod = DateRange.Create(new DateOnly(2024, 1, 1), new DateOnly(2025, 1, 1)).Value;
+        var edu = EducationEntry.Create("IT Academy Step Georgia", "Fullstack Development", eduPeriod).Value;
+
+        Check.Ok(portfolio.ReplaceExperience(new[] { exp }), "experience replaced");
+        Check.Ok(portfolio.ReplaceEducation(new[] { edu }), "education replaced");
+        Check.True(portfolio.Experience.Count == 1 && portfolio.Education.Count == 1, "entries stored");
+    }
+}

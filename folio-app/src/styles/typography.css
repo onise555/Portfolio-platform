@@ -1,0 +1,82 @@
+/*
+ * Latin and Georgian are served by different families, matched with unicode-range.
+ *
+ * A display face with real character almost never covers Georgian, and a face that covers
+ * Georgian is almost always neutral. Splitting by range keeps both: the browser chooses per
+ * glyph, so an English headline renders in Instrument Serif and a Georgian one in Noto Serif
+ * Georgian — same size, same line, no fallback box.
+ *
+ * `local()` first means a font already installed is used without a download.
+ */
+
+@font-face {
+  font-family: "Folio Display";
+  src: local("Instrument Serif"), url("/fonts/instrument-serif.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Folio Display";
+  src: local("Noto Serif Georgian"), url("/fonts/noto-serif-georgian.woff2") format("woff2");
+  unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Folio Text";
+  src: local("Public Sans"), url("/fonts/public-sans.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Folio Text";
+  src: local("Noto Sans Georgian"), url("/fonts/noto-sans-georgian.woff2") format("woff2");
+  unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
+  font-display: swap;
+}
+
+:root {
+  --folio-font-display: "Folio Display", Georgia, serif;
+  --folio-font-text: "Folio Text", system-ui, sans-serif;
+  --folio-font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--folio-bg);
+    color: var(--folio-text);
+    font-family: var(--folio-font-text);
+    font-size: var(--folio-step-0);
+    /* Georgian needs more leading than Latin at the same size. */
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 { font-family: var(--folio-font-display); font-weight: 400; line-height: 1.05;
+    letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
+
+  h1 { font-size: var(--folio-step-5); }
+  h2 { font-size: var(--folio-step-3); }
+  h3 { font-size: var(--folio-step-2); }
+
+  p { text-wrap: pretty; max-width: var(--folio-measure); }
+
+  a {
+    color: inherit;
+    text-decoration-color: color-mix(in oklab, var(--folio-accent) 45%, transparent);
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color var(--folio-duration-small) var(--folio-ease);
+  }
+
+  a:hover { text-decoration-color: var(--folio-accent); }
+
+  /* Focus is never removed, only made to match the design. */
+  :focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px;
+    border-radius: var(--folio-radius-1); }
+}

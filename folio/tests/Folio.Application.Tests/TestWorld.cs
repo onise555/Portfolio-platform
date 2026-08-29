@@ -1,0 +1,25 @@
+using Folio.TestKit;
+
+namespace Folio.Application.Tests;
+
+/// <summary>All in-memory ports plus a fixed clock, shared by the use-case suites.</summary>
+public sealed class TestWorld
+{
+    public FixedClock Clock { get; } = new();
+    public FakeUnitOfWork Uow { get; } = new();
+    public FakeUserRepository Users { get; } = new();
+    public FakePortfolioRepository Portfolios { get; } = new();
+    public FakeWorkItemRepository Work { get; } = new();
+    public FakeFeedbackRepository Feedback { get; } = new();
+    public FakeShareLinkRepository Links { get; } = new();
+    public FakePresentationProfileRepository Themes { get; } = new();
+    public FakeMediaAssetRepository Media { get; } = new();
+    public FakeTechnologyRepository Technologies { get; } = new();
+    public FakeToolRepository Tools { get; } = new();
+    public FakeTagRepository Tags { get; } = new();
+    public FakeSearchIndex Search { get; } = new();
+    public FakePasswordHasher Hasher { get; } = new();
+    public FakeMediaStorage Storage { get; } = new();
+    public FakeReferenceGuard Guard { get; } = new();
+    public FakeSlugRedirectStore Redirects { get; } = new();
+}
