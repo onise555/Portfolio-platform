@@ -17,8 +17,12 @@ Permissions-Policy, X-Frame-Options.
 **§3.4 — the assistant's security model.** Tools run through the same handlers as the API, so
 `portfolio.forbidden` stops the model in code rather than in a prompt.
 
-**§10, §12, §13** — SEO surface, ADRs, and a test suite that exceeds what was asked: 493 checks
-against a specified pyramid of roughly 200.
+**§10, §12** — SEO surface and ADRs.
+
+**§13 — partially.** 494 checks against a specified pyramid of roughly 200, but the pyramid asked
+for **nine levels and four were built**. More assertions at fewer levels is a different shape, not
+an excess. Missing: OpenAPI contract snapshots, E2E, visual, performance budgets, vulnerability
+scanning.
 
 ---
 
@@ -64,6 +68,31 @@ Localization (27 fields, lands with the admin zone) · EXIF stripping · Telegra
 account lockout · antiforgery token · load testing · mutation testing.
 
 ---
+
+## What this audit missed
+
+Re-checked against the source on 2026-08-29. The first pass verified what was claimed present
+rather than searching for what was silently absent, so these went unrecorded:
+
+| Item | Spec | Reality |
+|---|---|---|
+| `Conversation` aggregate | §1.1 names it as one of eight | Does not exist. `grep` over `src/` returns nothing |
+| `LocalizedText` | §19 | Does not exist, though CLAUDE.md and BACKEND-MAP both said it did |
+| schema.org / JSON-LD | §10.2 | Does not exist. This audit marked §10 verified |
+| Markdown sanitization | §7.3, marked **mandatory** — "the main XSS vector" | Does not exist. `RichTextBlock` stores Markdown that nothing sanitises |
+| Passkeys, TOTP | §7.2 wanted passkeys primary, TOTP fallback, password last | Password only. A weaker posture than specified, never recorded as a decision |
+| `COOP` / `CORP` headers | §7.1 | Missing. This audit counted "five of six" headers; it is five of eight |
+
+Two more corrections of fact:
+
+- The suite total is **494**, not 493 — the Application suite holds 200 checks, not 199.
+- Analyzer warnings are **not** zero. A clean build emits 66, of which 24 are in `src/`.
+  The zero figure came from an incremental build that skipped up-to-date projects.
+
+The lesson is the one this file was written to apply, turned on itself: an audit that checks
+the claims finds fewer problems than an audit that checks the code. The next pass should start
+from the specification's own table of contents and ask of each chapter "what file proves this",
+rather than starting from what the summary says was done.
 
 ## What this changes in the plan
 
