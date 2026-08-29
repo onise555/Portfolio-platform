@@ -1,0 +1,512 @@
+<title>Folio First Screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Archivo:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7; --surface:#FFFFFF; --sunken:#F2F0EC;
+  --ink:#111014; --ink-2:#3A3841; --muted:#6B6873;
+  --hairline:#DFDCD6; --hairline-2:#EAE7E1;
+  --accent:#A03A20; --accent-wash:#F3E5E0;
+  --note:#4A5C6A; --note-wash:#E7ECEF; --note-line:#C3CFD6;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px; --s2:8px; --s3:16px; --s4:24px; --s5:32px; --s6:48px; --s7:72px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --canvas:#121115; --surface:#1A181E; --sunken:#201E26;
+    --ink:#F2EFEA; --ink-2:#D3CFC8; --muted:#9A96A1;
+    --hairline:#33303A; --hairline-2:#26242C;
+    --accent:#E2714F; --accent-wash:#36241E;
+    --note:#9FB4C2; --note-wash:#1D242A; --note-line:#33414A;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#121115; --surface:#1A181E; --sunken:#201E26;
+  --ink:#F2EFEA; --ink-2:#D3CFC8; --muted:#9A96A1;
+  --hairline:#33303A; --hairline-2:#26242C;
+  --accent:#E2714F; --accent-wash:#36241E;
+  --note:#9FB4C2; --note-wash:#1D242A; --note-line:#33414A;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);line-height:1.6;-webkit-font-smoothing:antialiased}
+.page{max-width:1080px;margin:0 auto;padding:var(--s6) var(--s4) var(--s7)}
+
+.kicker{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.05;letter-spacing:-.02em;margin:0 0 var(--s3);max-inline-size:16ch;text-wrap:balance}
+.sub{font-size:1.125rem;color:var(--ink-2);max-inline-size:62ch;margin:0 0 var(--s5)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:var(--s1);border-bottom:1px solid var(--hairline);margin-bottom:var(--s5);padding-bottom:var(--s3)}
+.tab{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;background:transparent;color:var(--muted);border:1px solid var(--hairline);border-radius:3px;cursor:pointer;min-height:40px}
+.tab[aria-selected="true"]{color:var(--canvas);background:var(--ink);border-color:var(--ink)}
+.tab:hover:not([aria-selected="true"]){color:var(--accent);border-color:var(--accent)}
+
+.panel[hidden]{display:none}
+
+.route{font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--sunken);border:1px solid var(--hairline);border-radius:3px;padding:8px 12px;margin-bottom:var(--s4);overflow-x:auto;white-space:nowrap}
+.route b{color:var(--accent);font-weight:500}
+
+.arrive{border-left:2px solid var(--note-line);background:var(--note-wash);padding:var(--s3) var(--s4);margin-bottom:var(--s5);border-radius:0 3px 3px 0}
+.arrive .lbl{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--note);display:block;margin-bottom:6px}
+.arrive p{margin:0;font-size:.95rem;color:var(--ink-2);max-inline-size:70ch}
+
+/* ---- the rendered screen ---- */
+.screen{border:1px solid var(--hairline);border-radius:4px;background:var(--surface);overflow:hidden;margin-bottom:var(--s5)}
+.chrome{display:flex;align-items:center;gap:var(--s2);padding:10px 14px;border-bottom:1px solid var(--hairline-2);background:var(--sunken)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hairline);flex:none}
+.chrome span{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:var(--s2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view{padding:var(--s6) var(--s5)}
+
+.eyebrow{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+.name{font-size:clamp(1.75rem,4.5vw,2.6rem);line-height:1.06;letter-spacing:-.02em;margin:0 0 var(--s3);max-inline-size:14ch}
+.head-line{font-size:1.0625rem;color:var(--ink-2);margin:0 0 var(--s4);max-inline-size:46ch}
+
+.lens{display:flex;gap:var(--s1);flex-wrap:wrap;margin-bottom:var(--s6)}
+.lens i{font-style:normal;font-family:var(--sans);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:6px 11px;color:var(--muted);border:1px solid var(--hairline);border-radius:3px}
+.lens i.on{color:var(--canvas);background:var(--ink);border-color:var(--ink)}
+
+.sec-h{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--hairline)}
+
+/* index rows, not a card grid */
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:1fr auto;gap:var(--s3);padding:var(--s4) 0;border-bottom:1px solid var(--hairline-2);align-items:start}
+.row:last-child{border-bottom:none}
+.rows:hover .row{opacity:.44;transition:opacity .18s ease}
+.rows:hover .row:hover{opacity:1}
+.r-t{font-size:1.25rem;font-weight:600;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em;position:relative;display:inline-block}
+.r-t::after{content:"";position:absolute;left:0;bottom:-2px;width:100%;height:1px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
+.row:hover .r-t::after{transform:scaleX(1)}
+.r-s{margin:0 0 10px;color:var(--ink-2);font-size:.95rem;max-inline-size:56ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.m{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--hairline);border-radius:2px;padding:2px 7px}
+.m.hot{color:var(--accent);border-color:var(--accent);background:var(--accent-wash)}
+.when{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
+
+.forced{margin-top:var(--s4);padding:10px 14px;border:1px dashed var(--note-line);border-radius:3px;background:var(--note-wash)}
+.forced code{font-family:var(--mono);font-size:11px;color:var(--note)}
+.forced span{font-family:var(--sans);font-size:12px;color:var(--note);display:block;margin-bottom:2px;font-weight:600}
+
+/* ---- annotations ---- */
+h3{font-size:1.25rem;font-weight:600;letter-spacing:-.01em;margin:0 0 var(--s3)}
+.tw{overflow-x:auto;border:1px solid var(--hairline);border-radius:3px;margin-bottom:var(--s5)}
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--hairline-2);vertical-align:top}
+th{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--hairline);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td code{font-family:var(--mono);font-size:.8rem;background:var(--sunken);border:1px solid var(--hairline-2);border-radius:2px;padding:1px 5px;white-space:nowrap}
+
+.warn{border:1px solid var(--hairline);border-left:2px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface)}
+.warn .lbl{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.warn p{margin:0;max-inline-size:68ch;color:var(--ink-2)}
+
+.map{border:1px solid var(--hairline);border-radius:4px;overflow:hidden;margin-bottom:var(--s5)}
+.band{display:grid;grid-template-columns:120px 1fr auto;gap:var(--s3);padding:var(--s4);border-bottom:1px solid var(--hairline-2);align-items:start}
+.band:last-child{border-bottom:none}
+.band:nth-child(odd){background:var(--surface)}
+.band .k{font-family:var(--mono);font-size:11px;color:var(--accent);padding-top:3px}
+.band h4{font-family:var(--sans);font-size:.95rem;font-weight:600;margin:0 0 4px}
+.band p{margin:0;font-size:.875rem;color:var(--ink-2);max-inline-size:62ch}
+.band .cap{font-family:var(--mono);font-size:11px;color:var(--muted);display:block;margin-top:5px}
+.pill{font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:2px;white-space:nowrap;border:1px solid}
+.pill.c{color:var(--note);background:var(--note-wash);border-color:var(--note-line)}
+.pill.v{color:var(--accent);background:var(--accent-wash);border-color:var(--accent)}
+.legend{display:flex;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s3);font-size:.875rem;color:var(--muted);align-items:center}
+footer{border-top:1px solid var(--hairline);margin-top:var(--s7);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="page">
+
+<p class="kicker">Folio · სამი დაშვება</p>
+<h1>Folio First Screens</h1>
+<p class="sub">
+  ერთი და იგივე პორტფოლიო, სამი მკითხველისთვის. ქვემოთ ზუსტად ის, რასაც თითოეული
+  ხედავს პირველ ეკრანზე — და რა ამოძრავებს ყოველ ელემენტს.
+</p>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true"  aria-controls="p-film" id="t-film">ვიდეო / ფილმი</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="p-game" id="t-game">თამაშები</button>
+  <button class="tab" role="tab" aria-selected="false" aria-controls="p-code" id="t-code">Fullstack</button>
+</div>
+
+<!-- ============ FILM ============ -->
+<section class="panel" id="p-film" role="tabpanel" aria-labelledby="t-film">
+
+  <div class="arrive">
+    <span class="lbl">როგორ მოხვდა აქ</span>
+    <p>
+      ეძებს AI ვიდეო-პროდაქშენს. Google-ის ან AI აგენტის შედეგში პორტფოლიო ჩნდება
+      <code>VideoObject</code> structured data-თი და ცალკე video sitemap-ით;
+      აგენტი კითხულობს <code>llms.txt</code>-ს. დაშვება — <code>focus=film</code>,
+      lens ჯერ არჩეული არ არის.
+    </p>
+  </div>
+
+  <div class="route"><b>GET</b> /p/onise?focus=film &nbsp;·&nbsp; lens=None &nbsp;·&nbsp; 4 SQL &nbsp;·&nbsp; ETag + output cache</div>
+
+  <div class="screen">
+    <div class="chrome"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>onise.dev/p/onise?focus=film</span></div>
+    <div class="view">
+      <p class="eyebrow">ხელმისაწვდომია ფრილანსისთვის</p>
+      <h2 class="name">Onise Tsotsonava</h2>
+      <p class="head-line">ვქმნი მოკლემეტრაჟიან ფილმებს AI პაიპლაინით — სცენარიდან ჭრამდე, სთორიბორდის ჩათვლით.</p>
+      <div class="lens"><i class="on">Recruiter</i><i>Engineer</i><i>Client</i></div>
+
+      <p class="sec-h">რჩეული</p>
+      <div class="rows">
+        <div class="row">
+          <div>
+            <p class="r-t">The Cartographer</p>
+            <p class="r-s">მოკლემეტრაჟიანი. სთორიბორდიდან საბოლოო ჭრამდე, ორივე გვერდიგვერდ.</p>
+            <div class="meta">
+              <span class="m hot">2:14</span><span class="m">რეჟისორი</span>
+              <span class="m hot">40 კადრი დაფაზე</span><span class="m">Runway · ComfyUI</span>
+            </div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">Tbilisi Drift</p>
+            <p class="r-s">რეკლამის სპოტი. ერთი ლოკაცია, ცხრა კადრი, ორი დღე.</p>
+            <div class="meta"><span class="m">0:38</span><span class="m">სრული პროდაქშენი</span><span class="m">14 კადრი</span></div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">Subtitle Translator</p>
+            <p class="r-s">სუბტიტრების პაიპლაინი — იგივე დეტერმინიზმი, რაც ფილმის აწყობაში.</p>
+            <div class="meta"><span class="m">.NET 8</span><span class="m">ინსტრუმენტი</span><span class="m">ღია კოდი</span></div>
+          </div>
+          <span class="when">2025</span>
+        </div>
+      </div>
+
+      <div class="forced">
+        <span>view.single_discipline</span>
+        <code>მესამე რიგი backend-ია და არა ფილმი — ინვარიანტმა შეცვალა.</code>
+      </div>
+    </div>
+  </div>
+
+  <h3>რა ამოძრავებს თითოეულს</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ეკრანზე</th><th>წყარო</th></tr></thead>
+    <tbody>
+      <tr><td>2:14 · რეჟისორი</td><td><code>FilmFacet.Duration</code>, <code>.Role</code></td></tr>
+      <tr><td>40 კადრი დაფაზე</td><td><code>SequenceFacet</code>-ის შეჯამება — <b>პანელები არ იტვირთება</b></td></tr>
+      <tr><td>Runway · ComfyUI</td><td><code>ProvenanceFacet.Steps[].Model</code></td></tr>
+      <tr><td>რიგი ფილმებით იწყება</td><td><code>focus=film</code> — წონა, არა ფილტრი</td></tr>
+      <tr><td>მესამე რიგი backend-ია</td><td><code>view.single_discipline</code></td></tr>
+      <tr><td>ინდექს-რიგები, არა ბადე</td><td>CLAUDE.md — ბადე გენერირებული პორტფოლიოს ნიშანია</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რას აჭერს შემდეგ</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ქმედება</th><th>რას ხედავს</th></tr></thead>
+    <tbody>
+      <tr><td>The Cartographer</td><td>case study + პანელები: <b>დაფა</b> · დაფა vs საბოლოო · როგორ გაკეთდა · გალერეა</td></tr>
+      <tr><td><code>/board</code></td><td>40 პანელი, ცალკე მოთხოვნით, 24-ად. shot number, slugline, ხანგრძლივობა</td></tr>
+      <tr><td>დაფა vs საბოლოო</td><td><code>Panel.DeliveredShot</code> — „ეს ვხედავდი, ეს გამოვიდა"</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ GAMES ============ -->
+<section class="panel" id="p-game" role="tabpanel" aria-labelledby="t-game" hidden>
+
+  <div class="arrive">
+    <span class="lbl">როგორ მოხვდა აქ</span>
+    <p>
+      Unity-ს გეიმფლეი პროგრამისტის ვაკანსია. მისამართი პირდაპირ შენგან მოვიდა —
+      <code>ShareLink</code>, <code>Focus=games</code>, <code>Lens=Engineer</code>,
+      ვადა 30 დღე. ლინკი <code>noindex</code>-ია და ხსნის მთვლელს ზრდის.
+    </p>
+  </div>
+
+  <div class="route"><b>GET</b> /s/{token} → 2 SQL + 1 ჩაწერა &nbsp;·&nbsp; შემდეგ /p/onise?focus=games&amp;lens=Engineer</div>
+
+  <div class="screen">
+    <div class="chrome"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>onise.dev/s/k7Fq…</span></div>
+    <div class="view">
+      <p class="eyebrow">Studio X — Unity Gameplay Programmer</p>
+      <h2 class="name">Onise Tsotsonava</h2>
+      <p class="head-line">ქვემოთ Unity-ს ნამუშევარია, სისტემების აღწერით. ითამაშება ბრაუზერში.</p>
+      <div class="lens"><i>Recruiter</i><i class="on">Engineer</i><i>Client</i></div>
+
+      <p class="sec-h">რჩეული</p>
+      <div class="rows">
+        <div class="row">
+          <div>
+            <p class="r-t">Advanture</p>
+            <p class="r-s">სოლო პროექტი. ability system, save/load, რედაქტორის ინსტრუმენტები.</p>
+            <div class="meta">
+              <span class="m hot">ითამაშე</span><span class="m">Unity 6 · URP</span>
+              <span class="m">WebGL · PC</span><span class="m hot">4 სისტემა</span><span class="m">სოლო</span>
+            </div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">Folio</p>
+            <p class="r-s">პორტფოლიოს პლატფორმა. სწორედ ეს საიტი — არქიტექტურა ღიად.</p>
+            <div class="meta"><span class="m">.NET 8 · Angular 20</span><span class="m hot">494 შემოწმება</span><span class="m">/architecture</span></div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">The Cartographer</p>
+            <p class="r-s">მოკლემეტრაჟიანი — დეტერმინისტული პაიპლაინი კადრის წარმომავლობით.</p>
+            <div class="meta"><span class="m">2:14</span><span class="m">პაიპლაინი</span></div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+      </div>
+
+      <div class="forced">
+        <span>Thread · „პაიპლაინები"</span>
+        <code>მესამე რიგი ფილმია, მაგრამ ინჟინრული ჩარჩოთი — არა შოურილი.</code>
+      </div>
+    </div>
+  </div>
+
+  <h3>რა ამოძრავებს თითოეულს</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ეკრანზე</th><th>წყარო</th></tr></thead>
+    <tbody>
+      <tr><td>„Studio X — Unity…"</td><td><code>ShareLink.Label</code> + <code>IntroMessage</code></td></tr>
+      <tr><td><b>ითამაშე</b></td><td><code>GameFacet.PlayableUrl</code> — <code>facet.game_unreachable</code>-მა უზრუნველყო რომ ცარიელი არაა</td></tr>
+      <tr><td>Unity 6 · URP · WebGL · PC</td><td><code>GameFacet.Engine</code>, <code>.Platforms</code></td></tr>
+      <tr><td>4 სისტემა</td><td><code>GameFacet.Systems.Count</code> — ტექსტი ცალკე მოთხოვნით</td></tr>
+      <tr><td>სოლო</td><td><code>TeamSize</code> — მასშტაბის პატიოსნება</td></tr>
+      <tr><td>Engineer lens აქტიური</td><td><code>ShareLink.Lens</code> — რეპო-ბმულები ჩანს</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რას აჭერს შემდეგ</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ქმედება</th><th>რას ხედავს</th></tr></thead>
+    <tbody>
+      <tr><td><code>/play</code></td><td>WebGL ჩაშენებული. <b>ყველაზე ძლიერი სიგნალი</b> — ითამაშა და დარწმუნდა</td></tr>
+      <tr><td><code>/systems</code></td><td>4 <code>SystemNote</code>: რა პრობლემა იდგა, როგორ გადაწყდა, რა დაჯდა</td></tr>
+      <tr><td><code>/architecture</code></td><td>Roslyn-ის გრაფი + 494 guardrail. აქ ეშვება fullstack-ის მტკიცებულება</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ FULLSTACK ============ -->
+<section class="panel" id="p-code" role="tabpanel" aria-labelledby="t-code" hidden>
+
+  <div class="arrive">
+    <span class="lbl">როგორ მოხვდა აქ</span>
+    <p>
+      Backend-ის ვაკანსია. მოვიდა GitHub-იდან ან LinkedIn-იდან, ან HR-მა გაუგზავნა.
+      <code>focus=fullstack</code>. თუ ეს HR-ია, lens რჩება <code>Recruiter</code>-ზე
+      და CV-ს ხსნის; თუ დაქირავების მენეჯერია — <code>Engineer</code>.
+    </p>
+  </div>
+
+  <div class="route"><b>GET</b> /p/onise?focus=fullstack&amp;lens=Engineer &nbsp;·&nbsp; 4 SQL &nbsp;·&nbsp; მეორე ვიზიტზე ≈ 0</div>
+
+  <div class="screen">
+    <div class="chrome"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>onise.dev/p/onise?focus=fullstack</span></div>
+    <div class="view">
+      <p class="eyebrow">ღიაა სამუშაოსთვის</p>
+      <h2 class="name">Onise Tsotsonava</h2>
+      <p class="head-line">Backend-ინჟინერი. ASP.NET Core, DDD, და სისტემები, რომლებიც საკუთარ სისწორეს ამტკიცებენ.</p>
+      <div class="lens"><i>Recruiter</i><i class="on">Engineer</i><i>Client</i></div>
+
+      <p class="sec-h">რჩეული</p>
+      <div class="rows">
+        <div class="row">
+          <div>
+            <p class="r-t">Folio</p>
+            <p class="r-s">მრავალ-მოიჯარე პორტფოლიოს პლატფორმა. ცხრა პროექტი, ათი აგრეგატი, 104 ენდპოინტი.</p>
+            <div class="meta">
+              <span class="m hot">494 შემოწმება</span><span class="m">.NET 8 · EF Core</span>
+              <span class="m hot">/architecture</span><span class="m">12 ADR</span>
+            </div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">Advanture</p>
+            <p class="r-s">Unity — ability system და save format. სისტემური დიზაინი, სხვა ძრავაზე.</p>
+            <div class="meta"><span class="m">C# · Unity 6</span><span class="m hot">4 სისტემა</span><span class="m">ითამაშე</span></div>
+          </div>
+          <span class="when">2026</span>
+        </div>
+        <div class="row">
+          <div>
+            <p class="r-t">Subtitle Translator</p>
+            <p class="r-s">სუბტიტრების პაიპლაინი — რიგი, retry, იდემპოტენტურობა.</p>
+            <div class="meta"><span class="m">.NET 8</span><span class="m">პაიპლაინი</span><span class="m">ღია კოდი</span></div>
+          </div>
+          <span class="when">2025</span>
+        </div>
+      </div>
+
+      <div class="forced">
+        <span>C# — Backend · Games</span>
+        <code>უნარების ბლოკში ერთი სტრიქონი ორ დისციპლინას ხსნის, სქროლამდე.</code>
+      </div>
+    </div>
+  </div>
+
+  <h3>რა ამოძრავებს თითოეულს</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ეკრანზე</th><th>წყარო</th></tr></thead>
+    <tbody>
+      <tr><td>494 შემოწმება</td><td>guardrail-ების ბოლო გაშვება, <code>/architecture</code>-იდან</td></tr>
+      <tr><td>12 ADR</td><td><code>DecisionBlock</code> — უკვე რვა ბლოკის ტიპს შორისაა</td></tr>
+      <tr><td>თამაში მეორე რიგში</td><td><code>Thread</code> „სისტემური აზროვნება" · cross-discipline ბონუსი</td></tr>
+      <tr><td>„სისტემური დიზაინი, სხვა ძრავაზე"</td><td><code>SystemNote</code> — <b>ჩარჩო, არა სქრინშოტი</b></td></tr>
+      <tr><td>C# — Backend · Games</td><td><code>SkillEmphasis.Disciplines</code> + <code>Evidence</code></td></tr>
+      <tr><td>რას <em>არ</em> ხედავს</td><td>შოურილს, „AI Filmmaker" ბეიჯს პირველ ეკრანზე</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რას აჭერს შემდეგ</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ქმედება</th><th>რას ხედავს</th></tr></thead>
+    <tbody>
+      <tr><td><code>/architecture</code></td><td>დამოკიდებულების გრაფი Roslyn-იდან + guardrail-ების შედეგი. <b>მისთვის ყველაზე ძლიერი</b></td></tr>
+      <tr><td>Folio case study</td><td><code>DecisionBlock</code>-ები: კონტექსტი, არჩევანი, ფასი</td></tr>
+      <tr><td><code>/method</code></td><td>Thread „პაიპლაინები" — CI/CD, asset pipeline, ფილმის პაიპლაინი</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<h3 style="margin-top:var(--s7)">სრული გვერდი — რაც პირველ ეკრანს ქვემოთაა</h3>
+
+<p style="max-inline-size:66ch;color:var(--ink-2)">
+  ზემოთ მხოლოდ ჰერო და „რჩეული" ჩანს. სრული გვერდი შვიდი სექციისგან შედგება
+  (<code>SectionKind</code>), პლუს მონაცემი, რომელიც ყოველთვის იქაა.
+  ქვემოთ თითოეული — და ის, რაც <b>არასდროს იცვლება</b> lens-ისა და focus-ისგან დამოუკიდებლად.
+</p>
+
+<div class="legend">
+  <span class="pill c">უცვლელი</span> ფაქტები — ყოველთვის ერთი და იგივე
+  <span class="pill v">იცვლება</span> სიღრმე ან რიგი, არასდროს არსებობა
+</div>
+
+<div class="map">
+  <div class="band"><span class="k">hero</span>
+    <div><h4>პროფილი</h4><p>სახელი, ავატარი, ლოკაცია, ხელმისაწვდომობა და მისი შენიშვნა, headline.</p>
+    <span class="cap">Profile · AvailabilityStatus: OpenToWork · OpenToFreelance · OpenToBoth · Unavailable</span></div>
+    <span class="pill c">უცვლელი</span></div>
+
+  <div class="band"><span class="k">About</span>
+    <div><h4>ვინ ხარ</h4><p>ბიოგრაფია. lens ცვლის სიგრძეს და აქცენტს, არა ფაქტებს.</p>
+    <span class="cap">Profile.Bio</span></div>
+    <span class="pill v">იცვლება</span></div>
+
+  <div class="band"><span class="k">Skills</span>
+    <div><h4>უნარები</h4><p>Recruiter მხოლოდ <code>Primary</code>-ს ხედავს, Engineer — ყველას.
+    ყოველ უნარს ემატება დისციპლინები და მტკიცებულება: <b>C# — Backend · Games</b>.</p>
+    <span class="cap">SkillEmphasis ≤ 15 · Tier: Primary/Secondary · Level: Learning → Expert</span></div>
+    <span class="pill v">იცვლება</span></div>
+
+  <div class="band"><span class="k">Work</span>
+    <div><h4>ნამუშევრები</h4><p>ზემოთ ნაჩვენები. focus ალაგებს, <code>view.single_discipline</code> იცავს გადაკვეთას.
+    <b>ყოველი გამოქვეყნებული ერთეული ყოველთვის მისაწვდომია თავისი URL-ით</b>, რიგისგან დამოუკიდებლად.</p>
+    <span class="cap">WorkItem + facet-ები</span></div>
+    <span class="pill v">იცვლება</span></div>
+
+  <div class="band"><span class="k">Experience</span>
+    <div><h4>გამოცდილება</h4><p>როლი, კომპანია, პერიოდი, ტიპი, შეჯამება, მთავარი პუნქტები, კომპანიის ბმული.
+    Recruiter-ს 3 პუნქტი ეჩვენება, Engineer-ს — ყველა. <b>ჩანაწერები იგივეა.</b></p>
+    <span class="cap">ExperienceEntry ≤ 20 · EmploymentType: FullTime … SelfEmployed</span></div>
+    <span class="pill v">იცვლება</span></div>
+
+  <div class="band"><span class="k">Education</span>
+    <div><h4>განათლება</h4><p>დაწესებულება, პროგრამა, პერიოდი, აღწერა.</p>
+    <span class="cap">EducationEntry ≤ 20</span></div>
+    <span class="pill c">უცვლელი</span></div>
+
+  <div class="band"><span class="k">—</span>
+    <div><h4>ენები</h4><p>სახელი და დონე. სამივე მკითხველისთვის ერთი და იგივე.</p>
+    <span class="cap">LanguageSkill ≤ 10 · Basic · Conversational · Professional · Fluent · Native</span></div>
+    <span class="pill c">უცვლელი</span></div>
+
+  <div class="band"><span class="k">—</span>
+    <div><h4>სერტიფიკატები</h4><p>სათაური, გამცემი, თარიღი, დამადასტურებელი ბმული, სურათი.</p>
+    <span class="cap">CertificateEntry ≤ 30</span></div>
+    <span class="pill c">უცვლელი</span></div>
+
+  <div class="band"><span class="k">Testimonials</span>
+    <div><h4>რეცენზიები</h4><p>მხოლოდ <code>Published</code> სტატუსის ფიდბექი, გვერდებით.
+    ცალკე იტვირთება, ამიტომ გვერდზე დაბლა ზის.</p>
+    <span class="cap">Feedback · Pending → Published მხოლოდ</span></div>
+    <span class="pill c">უცვლელი</span></div>
+
+  <div class="band"><span class="k">Contact</span>
+    <div><h4>კონტაქტი</h4><p>ელფოსტა, ტელეფონი, დაჯავშნის ბმული, სოციალური ბმულები.
+    ელფოსტა ფუტერში display ზომით — ნავიგაციაში არაა.</p>
+    <span class="cap">ContactInfo · SocialKind: GitHub · LinkedIn · Upwork · Behance · YouTube · Telegram · X · Website</span></div>
+    <span class="pill c">უცვლელი</span></div>
+</div>
+
+<div class="warn" style="border-left-color:var(--note-line);margin-bottom:var(--s5)">
+  <span class="lbl" style="color:var(--note)">ხარვეზი, რომელიც ამის შემოწმებისას გამოჩნდა</span>
+  <p>
+    <code>SectionKind</code> შვიდ მნიშვნელობას ითვლის — About, Skills, Work, Experience,
+    Education, Testimonials, Contact. <b>ენებსა და სერტიფიკატებს სექცია არ აქვთ.</b>
+    ისინი <code>Portfolio</code>-ს ეკუთვნის და CV-ში გამოდის, მაგრამ საჯარო გვერდზე
+    განსათავსებელი ადგილი მოდელში არ არსებობს — ანუ დღეს ან About-ში უნდა ჩაიტიოს
+    ხელით, ან საერთოდ არ გამოჩნდეს. ორი enum-ის მნიშვნელობა აკლია.
+  </p>
+</div>
+
+<div class="warn">
+  <span class="lbl">ერთი გაფრთხილება</span>
+  <p>
+    სამივე ეკრანი ერთსა და იმავე მონაცემზე დგას — იცვლება მხოლოდ რიგი, აქცენტი და
+    facet-ის ნიშნები. მაგრამ ეს <b>ავტომატურად არ მუშაობს</b>: თუ ფილმისა და თამაშის
+    ჩანაწერებს <code>SystemNote</code> და <code>Thread</code> არ აქვთ, backend-ის
+    მკითხველი ვერაფერს დაინახავს გარდა ლამაზი სურათებისა — და „გაფანტული გენერალისტის"
+    დასკვნა სწორი იქნება. ჩარჩო კონტენტია, არა კოდი.
+  </p>
+</div>
+
+<footer>
+  ეკრანები აწყობილია CLAUDE.md-ის დიზაინ-სისტემით: Source Serif 4, JetBrains Mono,
+  canvas #FAF9F7, ink #111014, accent #A03A20 (მუქზე #E2714F), ინდექს-რიგები ბადის ნაცვლად,
+  hover-ზე ხაზი მარცხნიდან მარჯვნივ და დანარჩენების 44%-მდე ჩაქრობა.
+  სრული ტექნიკური გეგმა — <code>docs/ARCHITECTURE.html</code>.
+</footer>
+
+</div>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  function show(id) {
+    tabs.forEach(function (t) {
+      var on = t.id === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () { show(t.id); });
+    t.addEventListener('keydown', function (e) {
+      var i = tabs.indexOf(t), n = null;
+      if (e.key === 'ArrowRight') n = tabs[(i + 1) % tabs.length];
+      if (e.key === 'ArrowLeft')  n = tabs[(i - 1 + tabs.length) % tabs.length];
+      if (n) { e.preventDefault(); n.focus(); show(n.id); }
+    });
+  });
+})();
+</script>
