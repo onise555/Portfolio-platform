@@ -409,6 +409,7 @@ footer {
     <li><a href="#s16"><span>16</span> მიწოდება</a></li>
     <li><a href="#s17"><span>17</span> გადაწყვეტილებები</a></li>
     <li><a href="#s18"><span>18</span> გასასწორებელი</a></li>
+    <li><a href="#s19"><span>19</span> სცენარი</a></li>
   </ol>
 </nav>
 
@@ -2385,6 +2386,293 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     „~92% complete" შეიცვალოს თავების ცხრილით. რიცხვები ზუსტია — მაგრამ პროცენტი
     მხოლოდ აშენებულ ნაწილს ზომავს და დუმს იმაზე, რომ სპეციფიკაციის ექვს მთელ თავს
     ნულოვანი კოდი აქვს. რეალური დაფარვა ~45–55%-ია.
+  </p>
+</section>
+
+<!-- ============ 19 ============ -->
+<section id="s19">
+  <h2 class="head"><span class="num">19</span> სცენარი</h2>
+
+  <p class="lede">
+    ერთი ვიზიტი, ბოლომდე გატარებული: Unity-ს გეიმფლეი პროგრამისტის ვაკანსია.
+    ყოველი ნაბიჯი ასახელებს რომელი ენდპოინტი, რამდენი SQL მოთხოვნა, რომელი ინვარიანტი
+    და რა ხდება, თუ ეს ნაწილი არ არსებობს. <b>თუ ტრასირება ბოლომდე არ გადის — გეგმაში ხვრელია.</b>
+  </p>
+
+  <div class="note">
+    <span class="label">ორი მკითხველი, არა ერთი</span>
+    <p>
+      HR ამოწმებს შესაბამისობას: ხელმისაწვდომობა, ლოკაცია, სტეკი, ენები, კონტაქტი —
+      ორ წუთში. დაქირავების მენეჯერი (თვითონ გეიმ დეველოპერი) აფასებს ხელობას —
+      ოც წუთში, თუ პირველი ოცი წამი დაარწმუნებს. <b>ერთი ლინკი, ორი გზა</b>,
+      და სისტემას ორივე უნდა ესმოდეს.
+    </p>
+  </div>
+
+  <h3>T0 · ლინკი, სანამ ვინმე შემოვა</h3>
+
+<pre><code>POST /api/v1/sharelinks
+  Label       "Studio X — Unity Gameplay Programmer"
+  Lens        Engineer          <span class="c">// ან Recruiter, თუ HR-ს უგზავნი</span>
+  Focus       games             <span class="c">// ახალი (§02)</span>
+  Highlighted [flagship-game-id]
+  ExpiresAt   +30 დღე
+  IntroMessage "გამარჯობა — ქვემოთ Unity-ს ნამუშევარია, სისტემების აღწერით."</code></pre>
+
+  <ul>
+    <li>Token: 43 სიმბოლო, url-safe, კრიპტოგრაფიულად შემთხვევითი (≥128 bit)</li>
+    <li>ინვარიანტი: წარსული ვადით ლინკი არ იქმნება — <code>sharelink.expired</code></li>
+    <li>ინახება <code>ShareLinks</code>-ში, <code>Token</code>-ზე unique ინდექსით</li>
+  </ul>
+
+  <h3>T1 · <code>GET /s/{token}</code></h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ნაბიჯი</th><th>დეტალი</th></tr></thead>
+    <tbody>
+      <tr><td>Header</td><td><code>X-Robots-Tag: noindex, nofollow</code> — მიზნობრივი ლინკი ატრიბუციას ატარებს, არა საჯარო კონტენტს <span class="chip ok">უკვე მუშაობს</span></td></tr>
+      <tr><td>წაკითხვა 1</td><td><code>ShareLinks</code> token-ის unique ინდექსით</td></tr>
+      <tr><td>დომენი</td><td><code>RecordView</code> — გაუქმებული ან ვადაგასული → <b>410</b> <code>sharelink.inactive</code></td></tr>
+      <tr><td>წაკითხვა 2</td><td><code>Portfolios</code> id-ით</td></tr>
+      <tr><td>ჩაწერა</td><td><code>ViewCount++</code>, <code>LastOpenedAt</code> → ამიტომ ეს მარშრუტი <b>არ ქეშირდება</b></td></tr>
+      <tr><td>ივენთი</td><td><code>ShareLinkOpened</code> → outbox, იმავე ტრანზაქციაში</td></tr>
+      <tr><td>პასუხი</td><td><code>{ slug, lens, introMessage, highlighted[], viewCount }</code> — <b>რედირექტი არ ხდება</b>, კლიენტი თავად ნავიგირებს</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p><b>2 წაკითხვა + 1 ჩაწერა.</b></p>
+
+  <h3>T2 · დაშვება — SSR</h3>
+
+  <p>
+    Angular რენდერს სერვერზე აკეთებს, API-სთან <code>http://127.0.0.1</code>-ით
+    (README ხსნის რატომ: Node <code>localhost</code>-ს <code>::1</code>-ად წყვეტს და
+    dev სერტიფიკატს არ ენდობა). თემის ტოკენები <b>სერვერზე ინლაინდება</b> —
+    სხვაგვარად პირველი დახატვა გადაბრუნდება.
+  </p>
+
+<pre><code>GET /api/v1/public/portfolios/{slug}          <span class="c">// 1 + tech სახელები batch-ით</span>
+GET /api/v1/public/portfolios/{slug}/work     <span class="c">// 1 + COUNT, პროექცია სვეტებზე</span>
+      ?focus=games&amp;lens=Engineer
+
+<span class="c">// BlocksJson და FacetsJson სიაში არასდროს ხვდება (§06)</span></code></pre>
+
+  <p><b>4 მოთხოვნა ცივზე · 0 ქეშიდან</b> (ETag → 304, output cache 10 წთ).</p>
+
+  <h3>T3 · პირველი ეკრანი</h3>
+
+  <ul>
+    <li><code>IntroMessage</code> ზემოთ — მან იცის, რომ ეს ლინკი მისთვისაა</li>
+    <li><code>Highlighted</code> თამაში პირველი, <code>Focus=games</code>-ის წონით</li>
+    <li>
+      <b>Showcase-ის ინვარიანტი ირთვება</b> (§02): რადგან ერთზე მეტ დისციპლინაში
+      გაქვს გამოქვეყნებული სამუშაო, showcase <b>ვალდებულია</b> ორი მაინც დაფაროს.
+      ანუ გვერდი ვერასდროს გამოვა „მხოლოდ თამაშები" — ფილმიც ჩანს, backend-იც.
+    </li>
+    <li>
+      ბარათი facet-ებიდან იწყობა: <code>Unity 6</code> · <code>WebGL, PC</code> ·
+      <code>ითამაშე</code> · <code>4 სისტემა</code> · <code>სოლო</code>.
+      გეიმ დეველოპერი ხედავს <b>თამაშს</b>, არა „Software"-ს.
+    </li>
+  </ul>
+
+  <h3>T4 · HR-ის გზა</h3>
+
+<pre><code>GET /api/v1/public/portfolios/{slug}/cv?lens=Recruiter&amp;focus=games</code></pre>
+
+  <p>Recruiter lens უკვე აშენებულია და ზუსტად ამას აკეთებს:</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>რას იღებს</th><th>წყარო</th></tr></thead>
+    <tbody>
+      <tr><td>4 პროექტი, games-ის წონით — <b>და არა მხოლოდ თამაშები</b></td><td><code>focus</code> ალაგებს, არ ფილტრავს <span class="chip gap">ახალი</span></td></tr>
+      <tr><td>მხოლოდ <code>Primary</code> უნარები</td><td><span class="chip ok">უკვე მუშაობს</span></td></tr>
+      <tr><td>თითო გამოცდილებაზე 3 მთავარი პუნქტი</td><td><span class="chip ok">უკვე მუშაობს</span></td></tr>
+      <tr><td>ხელმისაწვდომობა, ლოკაცია, ენები, კონტაქტი</td><td><code>Profile</code> + <code>ContactInfo</code> <span class="chip ok">უკვე მუშაობს</span></td></tr>
+      <tr><td>„C# — Backend · Games" მტკიცებულებით</td><td><code>SkillEmphasis.Disciplines</code> <span class="chip gap">ახალი</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ბოლო რიგი ყველაზე მნიშვნელოვანია HR-ისთვის: ის C#-ს ეძებს სიაში და ხედავს,
+    რომ ის <b>ორ კონტექსტშია დამტკიცებული</b> — სანამ ერთ პროექტსაც გახსნიდა.
+  </p>
+
+  <h3>T5 · მენეჯერი ხსნის თამაშს</h3>
+
+<pre><code>GET /api/v1/public/portfolios/{slug}/work/{workSlug}      <span class="c">// 1 მოთხოვნა</span>
+
+<span class="c">// ბლოკები item-თან ერთად მოდის — waterfall არ არსებობს.
+// facet-ები შეჯამებით: "40 კადრი", "4 სისტემა" — არა შიგთავსით.</span></code></pre>
+
+  <p>პანელები ჩნდება იმის მიხედვით, რა facet-ები აქვს:</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>პანელი</th><th>facet</th><th>რას ამტკიცებს</th></tr></thead>
+    <tbody>
+      <tr><td><b>ითამაშე</b></td><td><code>GameFacet.PlayableUrl</code></td><td>ყველაზე ძლიერი სიგნალი</td></tr>
+      <tr><td><b>სისტემები</b></td><td><code>GameFacet.Systems</code></td><td>ინჟინრული სიღრმე</td></tr>
+      <tr><td>გალერეა</td><td><code>GalleryFacet</code></td><td>ვიზუალი</td></tr>
+      <tr><td>გეიმფლეი</td><td><code>FilmFacet</code></td><td>feel, დაუმონტაჟებელი</td></tr>
+      <tr><td>კოდი</td><td><code>CodeFacet</code></td><td>რეპოზიტორია, stack</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>T6 · „ითამაშე"</h3>
+
+  <p>
+    WebGL build ჩაშენებული, ან itch.io. <b>ინვარიანტმა ეს უკვე უზრუნველყო</b>:
+    <code>Released</code> სტატუსის თამაში <code>PlayableUrl</code>-ის ან
+    <code>Stores</code>-ის გარეშე <b>ვერ გამოქვეყნდებოდა</b> —
+    <code>facet.game_unreachable</code>. ანუ ეს პანელი ვერასდროს იქნება ცარიელი დაპირება.
+  </p>
+
+  <h3>T7 · „სისტემები"</h3>
+
+<pre><code>GET /api/v1/public/portfolios/{slug}/work/{workSlug}/systems   <span class="c">// ცალკე, 1 მოთხოვნა</span></code></pre>
+
+  <p>
+    ცალკე იმიტომ, რომ სისტემების სრული ტექსტი case study-ს ტვირთს გაზრდიდა იმ ხედისთვის,
+    რომელსაც ყველა არ ხსნის (§06). ყოველი <code>SystemNote</code>: სახელი, <b>რა პრობლემა
+    იდგა</b>, <b>როგორ გადაწყდა და რა დაჯდა</b>, სურვილისამებრ კოდი და კლიპი.
+  </p>
+
+  <p>
+    სწორედ აქ ხდება გადაკვეთა: იმავე ტექსტს გეიმ დეველოპერი კითხულობს როგორც
+    გეიმფლეი სისტემას, backend-ის მიმართულებით კი ის სისტემური დიზაინია.
+  </p>
+
+  <h3>T8 · დაკავშირებული სამუშაო</h3>
+
+  <p>
+    case study-ის ბოლოს ორი ერთეული, <b>ერთი აგრეგირებული მოთხოვნით</b>
+    საპროექციო ცხრილებზე (§05) — არა მეხსიერებაში:
+  </p>
+
+<pre><code>score = 5·საერთო Thread + 3·საერთო ტექნოლოგია + 1·საერთო tag
+      + 4  <span class="k">თუ დისციპლინა განსხვავდება</span>          <span class="c">// შებრუნება</span>
+      - 2·იმავე დისციპლინიდან უკვე არჩეული
+
+<span class="c">// შეზღუდვა: მინიმუმ ერთი სხვა დისციპლინიდან, თუ ასეთი არსებობს.</span></code></pre>
+
+  <p>
+    ანუ Unity-ს თამაშის შემდეგ ჩნდება <b>backend პროექტი</b> („პაიპლაინები" thread-ით)
+    და <b>ფილმი</b> — და თითოეულთან წერია <em>რატომ</em> არის აქ. კაცი, რომელიც
+    გეიმფლეი პროგრამისტს ეძებდა, ახლა ხედავს, რომ სისტემებიც შეგიძლია და ვიზუალის
+    რეჟისურაც — რაც ინჟინერში იშვიათია.
+  </p>
+
+  <h3>T9 · <code>/architecture</code></h3>
+
+  <p>
+    Roslyn-ით build-ზე გენერირებული დამოკიდებულების გრაფი, <b>პლუს guardrail-ების შედეგები</b>:
+    494 შემოწმება, ოთხი suite, ბოლო გაშვება. DB მოთხოვნა <b>ნული</b> — ეს build არტეფაქტია.
+  </p>
+
+  <p>
+    აქ ეშვება fullstack-ის მტკიცებულება გეიმ დეველოპერის მაგიდაზე: ის ხედავს არა იმას,
+    რას <em>ამბობ</em> არქიტექტურაზე, არამედ <b>რა მოწმდება ავტომატურად</b>.
+  </p>
+
+  <h3>T10 · <code>/method</code></h3>
+
+  <p>
+    Thread „პაიპლაინები" ერთ გვერდზე: CI/CD backend-იდან, asset pipeline Unity-დან,
+    script→still→clip→cut ფილმიდან. <b>ინვარიანტი მოითხოვს ორ დისციპლინას მაინც</b>,
+    თორემ ეს throughline არ არის. 2 მოთხოვნა.
+  </p>
+
+  <h3>T11 · რას იგებ შენ</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>რა</th><th>საიდან</th><th>როდის</th></tr></thead>
+    <tbody>
+      <tr><td>ვის გაუგზავნე, ვინ გახსნა, რამდენჯერ</td><td><code>ShareLink.ViewCount</code>, <code>LastOpenedAt</code></td><td><span class="chip ok">v1</span></td></tr>
+      <tr><td>რომელი პროექტები ნახა, რამდენ ხანს</td><td>ვიზიტორების აგრეგატები</td><td><span class="chip gap">v2</span></td></tr>
+      <tr><td>Telegram შეტყობინება გახსნაზე</td><td><code>ShareLinkOpened</code> → outbox → <code>INotifier</code></td><td><span class="chip gap">v2</span></td></tr>
+      <tr><td>ადმინის ჟურნალი</td><td><code>AuditLog</code></td><td><span class="chip ok">v1</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>T12 · რაც <em>არ</em> მოხდა</h3>
+
+  <ul>
+    <li>კუკის ბანერი არ გამოჩნდა — <b>დასათანხმებელი არაფერია</b></li>
+    <li>fingerprint, session recording, cross-site tracking — არცერთი</li>
+    <li>IP არ ინახება; ქვეყანა header-იდან, აგრეგირებულად</li>
+    <li><code>/s/{token}</code> ინდექსში არ მოხვდა — <code>noindex, nofollow</code></li>
+    <li>ვიზიტორის დეანონიმიზაცია არ მომხდარა — ატრიბუცია მხოლოდ იქ, სადაც ლეგიტიმურია: შენ იცი, ვის გაუგზავნე</li>
+  </ul>
+
+  <h3>მთელი ვიზიტის ბიუჯეტი</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ნაბიჯი</th><th>SQL</th><th>ქეში</th></tr></thead>
+    <tbody>
+      <tr><td>T1 ლინკის გახსნა</td><td class="num-col">2 + 1w</td><td>არა — მთვლელი იწერება</td></tr>
+      <tr><td>T2 დაშვება</td><td class="num-col">4</td><td>ETag + output</td></tr>
+      <tr><td>T4 CV</td><td class="num-col">3</td><td>output, vary lens+focus</td></tr>
+      <tr><td>T5 case study + related</td><td class="num-col">2</td><td>ETag + output</td></tr>
+      <tr><td>T7 სისტემები</td><td class="num-col">1</td><td>ETag</td></tr>
+      <tr><td>T9 architecture</td><td class="num-col">0</td><td>build artefact</td></tr>
+      <tr><td>T10 method</td><td class="num-col">2</td><td>output</td></tr>
+      <tr><td><b>სულ, ცივზე</b></td><td class="num-col"><b>14 + 1w</b></td><td>მეორე ვიზიტორზე ≈ 3</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ეს რიცხვი <b>ტესტია და არა იმედი</b>: <code>DbCommandInterceptor</code> ითვლის
+    რეალურად გაშვებულ მოთხოვნებს თითო მარშრუტზე და guardrail წითლდება ზღვარზე (§06).
+  </p>
+
+  <h3>რა ტყდება, თუ რომელიმე ნაწილს გამოვტოვებთ</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>თუ არ გვექნება</th><th>ამ ვიზიტში მოხდება</th></tr></thead>
+    <tbody>
+      <tr><td>Facet-ები</td><td>თამაში „Software" ბარათად ჩანს. მენეჯერი ვებ-პროექტს კითხულობს და მიდის.</td></tr>
+      <tr><td>საპროექციო ცხრილები</td><td>T8 <b>საერთოდ ვერ გაეშვება</b> — JSON-ში ფილტრი შეუძლებელია. სილო რჩება.</td></tr>
+      <tr><td>Showcase-ის ინვარიანტი</td><td>მთავარი გვერდი შეიძლება მხოლოდ ერთდისციპლინიანი გამოვიდეს. გადაკვეთა შემთხვევითობაზეა.</td></tr>
+      <tr><td><code>facet.game_unreachable</code></td><td>„ითამაშე" ცარიელი დაპირებაა. ეს უარესია, ვიდრე პანელის არარსებობა.</td></tr>
+      <tr><td>Skills ატრიბუცია</td><td>HR ხედავს „C#"-ს და ბექენდად კითხულობს. Unity უხილავი რჩება სკრინინგზე.</td></tr>
+      <tr><td><code>Focus</code></td><td>ან სრული კატალოგი ერთი რიგით, ან გაფილტრული CV — რომელიც სწორედ იმ არგუმენტს კლავს, რომლის გამოც ეს პორტფოლიო არსებობს.</td></tr>
+      <tr><td>Snapshot-ები</td><td>არა ამ ვიზიტში — <b>შემდეგში</b>. ცუდი რედაქტირება გამოქვეყნებულ case study-ზე აღუდგენელია.</td></tr>
+      <tr><td>Preview token-ები</td><td>დაუსრულებელ ნამუშევარს ვერავის აჩვენებ. მხოლოდ გამოქვეყნებული არსებობს.</td></tr>
+      <tr><td><code>Remote&lt;T&gt;</code></td><td>API ჩავარდნაზე გვერდი სამუდამოდ „Loading…"-ს აჩვენებს. <b>ეს დღეს ასეა.</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>რა მუშაობს დღეს ამ ტრასირებიდან</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ფენა</th><th>მდგომარეობა</th></tr></thead>
+    <tbody>
+      <tr><td>ბექენდი T1, T2, T4 (lens-ის გარეშე focus), T5</td><td><span class="chip ok">ენდპოინტები არსებობს</span></td></tr>
+      <tr><td>T3 facet ბარათები · T6 · T7 · T8 · T10</td><td><span class="chip gap">მოდელი ჯერ არ არსებობს</span></td></tr>
+      <tr><td>T9 <code>/architecture</code></td><td><span class="chip gap">დაგეგმილი</span></td></tr>
+      <tr><td>ფრონტენდი — ყველა ნაბიჯი</td><td><span class="chip gap">ერთი მარშრუტი, „Loading…"</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>
+    ანუ ბექენდი ამ ვიზიტის დაახლოებით ნახევარს უკვე ემსახურება. აკლია facet-ების მოდელი,
+    საპროექციო ცხრილები — და მთელი ფრონტენდი. სწორედ ამიტომ არის ეტაპი 01
+    ვერტიკალური ჭრილი და არა სიგანე: ერთი თამაში, რომელიც ამ ტრასირებას
+    T1-იდან T9-მდე ბოლომდე გაატარებს.
   </p>
 </section>
 
