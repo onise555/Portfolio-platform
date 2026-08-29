@@ -2301,6 +2301,96 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     შენი სამუშაო შეიძლება შევიდეს, გამოქვეყნდეს, აღდგეს და მოიძებნოს —
     AI ფენის, ანალიტიკისა და შეტყობინებების გარეშე, რომლებიც არცერთ ამ ამოცანას არ ემსახურება.
   </p>
+
+  <h3>სპეციფიკაციის 24 თავი — სად ლაგდება თითოეული</h3>
+
+  <p>
+    ეს ცხრილი არსებობს ერთი მიზნით: <b>რომ ვერაფერი გაქრეს ჩუმად</b>.
+    ორიგინალი სპეციფიკაციის ყოველ თავს აქვს მისამართი — v1, v2, v3, ან
+    ცხადი რეკომენდაცია, რომ არ აშენდეს.
+  </p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>თავი</th><th>სად</th><th>შენიშვნა</th></tr></thead>
+    <tbody>
+      <tr><td>§0 სამი პრინციპი</td><td><span class="chip ok">v1</span></td><td>რჩება, +1 დამატებული (§00)</td></tr>
+      <tr><td>§1 დომენის მოდელი</td><td><span class="chip ok">v1</span></td><td>გადაწყობილი: facet-ები TPH-ის ნაცვლად. <code>Conversation</code> → v3</td></tr>
+      <tr><td>§2 Composition engine</td><td><span class="chip ok">აშენებულია</span></td><td>100%. renderer-ები ეტაპობრივად</td></tr>
+      <tr><td>§3 AI ფენა</td><td><span class="chip part">v3</span></td><td>შემცირებული: ძებნა და alt-text კი, ჩატი — მოგვიანებით</td></tr>
+      <tr><td>§4 ვიზიტორების ინტელექტი</td><td><span class="chip part">v2</span></td><td>აგრეგატები კი; engagement-ის ზღვარი და ცოცხალი დაშბორდი — ეჭვქვეშ</td></tr>
+      <tr><td>§5 შეტყობინებები</td><td><span class="chip part">v2</span></td><td>outbox უკვე დგას, აკლია არხები</td></tr>
+      <tr><td>§6 ქეში, 5 ფენა</td><td><span class="chip part">v1: 2 · v2: 1</span></td><td>Redis <b>არ აშენდეს</b> — ერთი ინსტანციაა</td></tr>
+      <tr><td>§7 უსაფრთხოება</td><td><span class="chip ok">v1</span></td><td>passkeys → v2, TOTP → v1</td></tr>
+      <tr><td>§8 წარმადობა</td><td><span class="chip ok">v1</span></td><td>ბიუჯეტები ტესტად (§06)</td></tr>
+      <tr><td>§9 საიმედოობა</td><td><span class="chip ok">v1</span></td><td>Polly, OTel, health, backup drill</td></tr>
+      <tr><td>§10 SEO</td><td><span class="chip ok">v1</span></td><td>სრულად, JSON-LD-ისა და video sitemap-ის ჩათვლით</td></tr>
+      <tr><td>§11 ადმინი</td><td><span class="chip ok">v1 კრიტიკული</span></td><td>preview + versions v1-ში; Monaco, Cmd+K, drag&amp;drop → v2</td></tr>
+      <tr><td>§12 ინოვაციური</td><td><span class="chip ok">v1</span></td><td><code>/architecture</code>, provenance, ინტერაქტიული case study. Interview prep → v3</td></tr>
+      <tr><td>§13 ტესტების პირამიდა</td><td><span class="chip ok">v1: 7/9</span></td><td>k6 და visual → v2</td></tr>
+      <tr><td>§14 აწყობის რიგი</td><td><span class="chip new">შეცვლილი</span></td><td>ჩანაცვლდა ამ თავით</td></tr>
+      <tr><td>§15 უცვლელი საზღვრები</td><td><span class="chip part">7-დან 2 გადაისინჯა</span></td><td>TPH მოიხსნა · multi-tenant დოგმიდან ტექნიკურ ვალად (§17)</td></tr>
+      <tr><td>§16 ასისტენტი</td><td><span class="chip part">v3</span></td><td>admin copilot — მხოლოდ v2-ის ანალიტიკის შემდეგ</td></tr>
+      <tr><td>§17 Audience lens</td><td><span class="chip ok">v1</span></td><td>+ <code>Focus</code> და <code>view.single_discipline</code> (§02)</td></tr>
+      <tr><td>§18 ძებნა + Cmd+K</td><td><span class="chip ok">v1 SQL</span></td><td>სემანტიკური → v3, პორტი უკვე დგას</td></tr>
+      <tr><td>§19 i18n</td><td><span class="chip gap">v2</span></td><td>ჯერ არ დაწყებულა — <code>LocalizedText</code> არ არსებობს</td></tr>
+      <tr><td>§20 ელფოსტის ინფრა</td><td><span class="chip part">v2</span></td><td><code>send_cv</code>-ის წინაპირობა</td></tr>
+      <tr><td>§21 QA გაღრმავება</td><td><span class="chip ok">v1</span></td><td>fault injection + Stryker v1-ში; k6 → v2</td></tr>
+      <tr><td>§22 llms.txt</td><td><span class="chip ok">აშენებულია</span></td><td>+ JSON-LD v1-ში</td></tr>
+      <tr><td>§23 დახვეწის მდგომარეობები</td><td><span class="chip ok">v1</span></td><td>ცარიელი მდგომარეობები, სკელეტონები, print, focus-ring</td></tr>
+      <tr><td>§24 საბოლოო რიგი</td><td><span class="chip new">შეცვლილი</span></td><td>ჩანაცვლდა ამ თავით</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>სამი, რომელსაც არ ვაშენებდი</h3>
+
+  <ol class="list">
+    <li>
+      <b>Redis / HybridCache.</b> ერთი ინსტანცია. output cache + ETag საკმარისია.
+      ეს იქნებოდა ინფრასტრუქტურა პრობლემის გარეშე.
+    </li>
+    <li>
+      <b>ვიზიტორის ჩატი grounding-ით.</b> რეკრუტერი 2–4 წუთს ატარებს — RAG-ს
+      მნიშვნელობა რომ ჰქონდეს, უფრო დიდხანს უნდა ესაუბროს. იმავე embedding
+      კორპუსიდან <em>ძებნა</em> და <em>alt-text</em> კი ღირს: ისინი ყველას ეხმარება.
+    </li>
+    <li>
+      <b>Engagement-ის ზღვარი და ცოცხალი SSE დაშბორდი.</b> ზღვარი პრაქტიკულად
+      ვერასდროს გადაილახება იმ ვიზიტის ხანგრძლივობაზე, რომელსაც სამიზნე
+      აუდიტორია ავლენს. აგრეგირებული სტატისტიკა კი ღირს.
+    </li>
+  </ol>
+
+  <h3>ჯამური ვადა და ერთი სტრატეგიული შენიშვნა</h3>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>ეტაპი</th><th>ვადა</th><th>რას იძლევა</th></tr></thead>
+    <tbody>
+      <tr><td><b>v1</b></td><td class="num-col">10–14 კვ.</td><td>მუშა, მოძიებადი, აღდგენადი პორტფოლიო სამი დისციპლინით</td></tr>
+      <tr><td>v2</td><td class="num-col">3–4 კვ.</td><td>Telegram, ელფოსტა, აგრეგირებული ანალიტიკა, i18n</td></tr>
+      <tr><td>v3</td><td class="num-col">4–6 კვ.</td><td>სემანტიკური ძებნა, alt-text, CV იმპორტი, შემდეგ ჩატი</td></tr>
+      <tr><td><b>სულ</b></td><td class="num-col"><b>17–24 კვ.</b></td><td>≈ 4–6 თვე, კვირაში 20 საათზე</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <blockquote>
+    <p>
+      <b>და აქ არის მთავარი.</b> v2-სა და v3-ზე გადაწყვეტილება <em>ახლა არ მიიღება</em>.
+      ის მიიღება v1-ის გაშვების შემდეგ — რადგან v1 გაძლევს ერთადერთ რამეს, რასაც
+      ეს კითხვა შეუძლია უპასუხოს: <b>ნამდვილ ვიზიტორებს</b>. AI აგენტის აშენება
+      მანამ, სანამ ვინმე შემოვა, წარმოსახული მომხმარებლისთვის შენებაა —
+      და სწორედ ეს იყო ორიგინალი გეგმის მთავარი ცდომილება.
+    </p>
+    <p>
+      „დახვეწილი ბექენდი" არ მოდის მეტი აშენებით. ის მოდის რეალობასთან შეხებიდან:
+      §18-ის დეფექტების სია, Stryker-ის პირველი გაშვება, fault injection და
+      ბიუჯეტების ტესტები — ეს ყველაფერი v1-ის ეტაპ 04-შია, და ისინი
+      <em>დახვეწიან</em> იმას, რაც უკვე მუშაობს.
+    </p>
+  </blockquote>
 </section>
 
 <!-- ============ 17 ============ -->
