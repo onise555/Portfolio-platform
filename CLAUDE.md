@@ -21,7 +21,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Application**: 100 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
 - **Api**: 104 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
-- **Verification**: 494 checks across four suites (163 + 200 + 49 + 82), all passing. Guardrails
+- **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   **`dotnet test` runs none of them** and still exits 0 — the suites are console executables with
   no test adapter. The real runner is `run-tests.ps1` / `run-tests.sh`.

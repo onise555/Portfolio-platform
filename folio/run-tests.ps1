@@ -1,4 +1,13 @@
-# Runs every test suite in dependency order and stops at the first failing layer.
+# Runs every test suite in dependency order, stops at the first failing layer, and then
+# writes docs/VERIFICATION.md from what actually ran.
+#
+# The totals used to live in prose, where they rotted: BACKEND-MAP claimed 493 checks for
+# months while the real number was 494, and nobody noticed, because nobody recounts a number
+# they did not have to. Per ADR-14 a generated document outranks an authored one, so the
+# runner states the counts and the authored documents link to them.
+#
+# ASCII only, deliberately: Windows PowerShell 5.1 reads an unsigned .ps1 as ANSI, so a
+# single em-dash in a comment is enough to break the parser three lines later.
 $ErrorActionPreference = "Stop"
 $suites = @(
     "tests/Folio.Domain.Tests",
@@ -6,11 +15,46 @@ $suites = @(
     "tests/Folio.Infrastructure.Tests",
     "tests/Folio.Guardrails.Tests"
 )
+
+$results = @()
 foreach ($suite in $suites) {
-    dotnet run --project $suite
+    # Tee-Object passes the stream through, so the run stays visible while it is captured.
+    dotnet run --project $suite | Tee-Object -Variable output | Out-Host
+
     if ($LASTEXITCODE -ne 0) {
         Write-Host "`n$suite FAILED" -ForegroundColor Red
         exit $LASTEXITCODE
     }
+
+    $line = $output | Select-String -Pattern '(\d+) passed, (\d+) failed' | Select-Object -Last 1
+    if ($null -eq $line) {
+        Write-Host "`n$suite passed but printed no count line" -ForegroundColor Red
+        exit 1
+    }
+
+    $results += [pscustomobject]@{
+        Suite  = Split-Path $suite -Leaf
+        Passed = [int]$line.Matches[0].Groups[1].Value
+    }
 }
-Write-Host "`nAll suites passed." -ForegroundColor Green
+
+$total = ($results | Measure-Object -Property Passed -Sum).Sum
+
+$lines = New-Object System.Collections.Generic.List[string]
+$lines.Add("# Verification")
+$lines.Add("")
+$lines.Add("Written by the test runner on a green run. Do not edit by hand: the next run overwrites it,")
+$lines.Add("which is the point. A number nobody types is a number that cannot drift.")
+$lines.Add("")
+$lines.Add("| Suite | Checks |")
+$lines.Add("|---|---|")
+foreach ($r in $results) { $lines.Add("| ``$($r.Suite)`` | $($r.Passed) |") }
+$lines.Add("| **Total** | **$total** |")
+
+$docs = Join-Path (Split-Path $PSScriptRoot -Parent) "docs\VERIFICATION.md"
+
+# WriteAllLines, not Set-Content -Encoding utf8: the latter emits a BOM on 5.1, and nothing
+# else under docs/ has one.
+[System.IO.File]::WriteAllLines($docs, $lines)
+
+Write-Host "`nAll suites passed. $total checks; wrote docs/VERIFICATION.md" -ForegroundColor Green

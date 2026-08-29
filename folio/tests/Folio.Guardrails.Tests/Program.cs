@@ -13,6 +13,7 @@ EfModelRules.Run(app);
 ContainerRules.Run(app);
 AuthorizationRules.Run(app);
 AuthorizationRules.ErrorStatusMapping();
+DocumentationRules.Run(app);
 await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
 
