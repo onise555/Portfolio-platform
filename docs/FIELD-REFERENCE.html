@@ -1,0 +1,651 @@
+<title>Folio Field Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7; --surface:#FFFFFF; --sunken:#F2F0EC;
+  --ink:#111014; --ink-2:#3A3841; --muted:#6B6873;
+  --rule:#DFDCD6; --rule-2:#EAE7E1;
+  --accent:#A03A20; --accent-wash:#F3E5E0;
+  --req:#8C2A17; --req-bg:#F5E0DB;
+  --opt:#4A5C6A; --opt-bg:#E7ECEF;
+  --new:#2F6B4F; --new-bg:#E2EDE7;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115; --surface:#1A181E; --sunken:#201E26;
+  --ink:#F2EFEA; --ink-2:#D3CFC8; --muted:#9A96A1;
+  --rule:#33303A; --rule-2:#26242C;
+  --accent:#E2714F; --accent-wash:#38241D;
+  --req:#E08A72; --req-bg:#33201B;
+  --opt:#9FB4C2; --opt-bg:#1D242A;
+  --new:#7FB894; --new-bg:#1D2A22;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115; --surface:#1A181E; --sunken:#201E26;
+  --ink:#F2EFEA; --ink-2:#D3CFC8; --muted:#9A96A1;
+  --rule:#33303A; --rule-2:#26242C;
+  --accent:#E2714F; --accent-wash:#38241D;
+  --req:#E08A72; --req-bg:#33201B;
+  --opt:#9FB4C2; --opt-bg:#1D242A;
+  --new:#7FB894; --new-bg:#1D2A22;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);max-width:1240px;margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
+@media (min-width:1060px){.wrap{grid-template-columns:210px minmax(0,1fr);gap:var(--s7);align-items:start}}
+
+.mast{grid-column:1/-1;border-bottom:1px solid var(--rule);padding-bottom:var(--s5)}
+.eyebrow{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.2rem,5vw,3.1rem);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 var(--s3);max-inline-size:16ch;text-wrap:balance}
+.stand{font-size:1.15rem;color:var(--ink-2);max-inline-size:64ch;margin:0 0 var(--s4)}
+.meta{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink-2);font-weight:500}
+
+nav{font-family:var(--sans);font-size:13px}
+@media (min-width:1060px){nav{position:sticky;top:var(--s4)}}
+nav h2{font-family:var(--sans);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--rule)}
+nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--ink-2);text-decoration:none;display:grid;grid-template-columns:1.8em 1fr;gap:var(--s2);padding:3px 0;border-radius:3px}
+nav a:hover{color:var(--accent)}
+nav a span{color:var(--muted);font-family:var(--mono);font-variant-numeric:tabular-nums}
+nav a:hover span{color:var(--accent)}
+
+main{min-width:0;display:flex;flex-direction:column;gap:var(--s7)}
+section{scroll-margin-top:var(--s4)}
+h2.h{font-size:2rem;line-height:1.12;letter-spacing:-.015em;font-weight:700;margin:0 0 var(--s3);display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline;text-wrap:balance}
+h2.h .n{font-family:var(--mono);font-size:1.05rem;color:var(--accent);font-weight:500}
+h3{font-size:1.3rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s3);text-wrap:balance}
+h3:first-of-type{margin-top:var(--s5)}
+h4{font-family:var(--sans);font-size:1rem;font-weight:600;margin:var(--s5) 0 var(--s2)}
+p{margin:0 0 var(--s3);max-inline-size:68ch}
+.lede{font-size:1.1rem;color:var(--ink-2);max-inline-size:64ch}
+ul,ol.l{margin:0 0 var(--s3);padding-left:1.15em;max-inline-size:68ch}
+li{margin-bottom:6px}
+li::marker{color:var(--accent)}
+a{color:var(--accent);text-underline-offset:2px}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+pre{font-family:var(--mono);font-size:13px;line-height:1.55;background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:3px;padding:var(--s4);overflow-x:auto;margin:0 0 var(--s4)}
+pre code{background:none;border:none;padding:0;font-size:inherit}
+pre .c{color:var(--muted)}
+pre .k{color:var(--accent)}
+
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;margin:0 0 var(--s4)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+th{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--rule);white-space:nowrap;position:sticky;top:0}
+tbody tr:last-child td{border-bottom:none}
+td code{font-size:.86em;white-space:nowrap}
+td:first-child{white-space:nowrap}
+
+.t{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+.t.r{color:var(--req);background:var(--req-bg);border-color:var(--req)}
+.t.o{color:var(--opt);background:var(--opt-bg);border-color:var(--opt)}
+.t.n{color:var(--new);background:var(--new-bg);border-color:var(--new)}
+.t.a{color:var(--accent);background:var(--accent-wash);border-color:var(--accent)}
+
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note .lb{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note p:last-child{margin-bottom:0}
+
+.legend{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:center;font-size:13.5px;color:var(--muted);margin-bottom:var(--s3)}
+
+footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="eyebrow">Folio · ველების ცნობარი</p>
+  <h1>Folio Field Reference</h1>
+  <p class="stand">
+    ყოველი ველი, ტიპი, შეზღუდვა, ვინ არედაქტირებს და <b>სად ჩანს</b>.
+    ეს დოკუმენტი არსებობს იმისთვის, რომ სამი დისციპლინა სამ ცალკე
+    ლოგიკად არ დაიშალოს.
+  </p>
+  <div class="meta">
+    <span><b>თანმხლები:</b> ARCHITECTURE.html</span>
+    <span><b>ბაზისი:</b> folio-v3.0.2</span>
+    <span><b>თარიღი:</b> 2026-08-29</span>
+  </div>
+</header>
+
+<nav aria-label="სარჩევი">
+  <h2>განყოფილებები</h2>
+  <ol>
+    <li><a href="#a"><span>A</span> როგორ იკითხება</a></li>
+    <li><a href="#b"><span>B</span> WorkItem</a></li>
+    <li><a href="#c"><span>C</span> Code</a></li>
+    <li><a href="#d"><span>D</span> Game</a></li>
+    <li><a href="#e"><span>E</span> Film</a></li>
+    <li><a href="#f"><span>F</span> Sequence</a></li>
+    <li><a href="#g"><span>G</span> Gallery · Design</a></li>
+    <li><a href="#h"><span>H</span> Provenance</a></li>
+    <li><a href="#i"><span>I</span> Thread</a></li>
+    <li><a href="#j"><span>J</span> კავშირები</a></li>
+    <li><a href="#k"><span>K</span> ხილვადობა</a></li>
+    <li><a href="#l"><span>L</span> ადმინი</a></li>
+    <li><a href="#m"><span>M</span> ვალიდაცია</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- A -->
+<section id="a">
+  <h2 class="h"><span class="n">A</span> როგორ იკითხება</h2>
+
+  <div class="legend">
+    <span class="t r">სავალდებულო</span> დომენი უარს ამბობს მის გარეშე
+    <span class="t o">არჩევითი</span> <code>null</code> დასაშვებია
+    <span class="t n">ახალი</span> დღეს არ არსებობს
+  </div>
+
+  <p>
+    სვეტი <b>„სად ჩანს"</b> ყველაზე მნიშვნელოვანია: ის კრძალავს ველს,
+    რომელსაც არსად არ აქვს სახლი. თუ ველი არსად არ ჩანს და ვერცერთ
+    ინვარიანტს არ ემსახურება, ის არ არსებობს.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>აღნიშვნა</th><th>სად</th></tr></thead>
+    <tbody>
+      <tr><td><b>სია</b></td><td>ინდექს-რიგი მთავარზე და <code>/work</code>-ზე</td></tr>
+      <tr><td><b>თავი</b></td><td>case study-ის ზედა ნაწილი</td></tr>
+      <tr><td><b>პანელი</b></td><td>სიღრმის ხედი — <code>/board</code>, <code>/systems</code>, <code>/play</code></td></tr>
+      <tr><td><b>CV</b></td><td>CV-ს ექსპორტში</td></tr>
+      <tr><td><b>SEO</b></td><td>schema.org / sitemap / <code>llms.txt</code></td></tr>
+      <tr><td><b>ძებნა</b></td><td>ინდექსირდება</td></tr>
+      <tr><td>—</td><td>მხოლოდ ადმინში ან ინვარიანტისთვის</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- B -->
+<section id="b">
+  <h2 class="h"><span class="n">B</span> WorkItem — საერთო გარსი</h2>
+
+  <p class="lede">
+    სამივე დისციპლინა ერთსა და იმავე გარსს იზიარებს. განსხვავება facet-ებშია.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Id</code></td><td><code>WorkItemId</code></td><td><span class="t r">სავ.</span></td><td>Guid</td><td>—</td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code>PortfolioId</code></td><td><span class="t r">სავ.</span></td><td>FK არ არის (აგრეგატის ზღვარი)</td><td>—</td></tr>
+      <tr><td><code>Title</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>1–120</td><td>სია · თავი · CV · SEO · ძებნა</td></tr>
+      <tr><td><code>Summary</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>1–500</td><td>სია · თავი · CV · SEO · ძებნა</td></tr>
+      <tr><td><code>Slug</code></td><td><code>Slug</code></td><td><span class="t r">სავ.</span></td><td>≤80, უნიკ. პორტფოლიოში</td><td>URL · SEO</td></tr>
+      <tr><td><code>CoverImage</code></td><td><code>MediaId?</code></td><td><span class="t o">არჩ.</span></td><td>publish-ზე სავალდებულო</td><td>სია · თავი · SEO (og:image)</td></tr>
+      <tr><td><code>Period</code></td><td><code>DateRange</code></td><td><span class="t r">სავ.</span></td><td>End ≥ Start; End null = მიმდინარე</td><td>სია · თავი · CV</td></tr>
+      <tr><td><code>State</code></td><td><code>PublicationState</code></td><td><span class="t r">სავ.</span></td><td>Draft · Published · Archived</td><td>—</td></tr>
+      <tr><td><code>PublishedAt</code></td><td><code>DateTimeOffset?</code></td><td><span class="t o">არჩ.</span></td><td>publish-ზე ისმება</td><td>SEO (sitemap lastmod)</td></tr>
+      <tr><td><code>Seo</code></td><td><code>SeoMetadata</code></td><td><span class="t o">არჩ.</span></td><td>MetaTitle ≤70, MetaDescription ≤160</td><td>SEO</td></tr>
+      <tr><td><code>CustomLayout</code></td><td><code>LayoutSpec?</code></td><td><span class="t o">არჩ.</span></td><td>—</td><td>თავი (რენდერი)</td></tr>
+      <tr><td><code>Blocks</code></td><td><code>ContentBlock[]</code></td><td><span class="t r">სავ.</span></td><td>Order კონტიგუალური; publish-ზე ≥1</td><td>თავი · ძებნა</td></tr>
+      <tr><td><code>Tags</code></td><td><code>TagId[]</code></td><td><span class="t o">არჩ.</span></td><td>უნიკალური</td><td>სია · დაკავშირებული</td></tr>
+      <tr><td><code>Facets</code></td><td><code>WorkFacet[]</code></td><td><span class="t n">ახალი</span></td><td>თითო Kind ერთხელ; publish-ზე ≥1</td><td>ყველგან</td></tr>
+      <tr><td><code>Disciplines</code></td><td><code>DisciplineId[]</code></td><td><span class="t n">ახალი</span></td><td>≥1; საპროექციო ცხრილში</td><td>სია · ფილტრი · CV</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">რატომ არის Disciplines ცალკე, თუ facet-ები არსებობს</span>
+    <p>
+      facet ამბობს <em>რა ტიპის შიგთავსი აქვს</em> (კოდი, თამაში, თანმიმდევრობა).
+      დისციპლინა ამბობს <em>რომელ საქმეს ეკუთვნის</em>. თამაშს აქვს
+      <code>CodeFacet</code>, მაგრამ ის fullstack-ის ნამუშევარი არ არის.
+      ორის აღრევა სწორედ ის შეცდომაა, რომელიც სიაში ბექენდის პროექტებში
+      თამაშებს გამოაჩენდა.
+    </p>
+  </div>
+</section>
+
+<!-- C -->
+<section id="c">
+  <h2 class="h"><span class="n">C</span> CodeFacet — fullstack</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>TechStack</code></td><td><code>TechnologyId[]</code></td><td><span class="t r">სავ.</span></td><td>≥1, უნიკ., ≤20</td><td>სია · თავი · CV · ძებნა</td></tr>
+      <tr><td><code>Repository</code></td><td><code>WebUrl?</code></td><td><span class="t o">არჩ.</span></td><td>https</td><td>თავი (Engineer lens) · CV (Engineer)</td></tr>
+      <tr><td><code>Live</code></td><td><code>WebUrl?</code></td><td><span class="t o">არჩ.</span></td><td>https</td><td>სია · თავი</td></tr>
+      <tr><td><code>Package</code></td><td><code>WebUrl?</code></td><td><span class="t n">ახალი</span></td><td>NuGet / npm</td><td>თავი (Engineer)</td></tr>
+      <tr><td><code>MyRole</code></td><td><code>string?</code></td><td><span class="t n">ახალი</span></td><td>≤120; სავალდ. თუ <code>TeamSize &gt; 1</code></td><td>თავი · CV</td></tr>
+      <tr><td><code>TeamSize</code></td><td><code>int?</code></td><td><span class="t n">ახალი</span></td><td>1–500</td><td>თავი</td></tr>
+      <tr><td><code>Stats</code></td><td><code>RepoStats?</code></td><td><span class="t n">ახალი</span></td><td>ქვემოთ</td><td>თავი (Engineer)</td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public sealed record</span> RepoStats(
+    <span class="k">int</span> Stars, <span class="k">int</span> Forks,
+    <span class="k">string</span>? PrimaryLanguage,
+    DateOnly? LastCommit,
+    <span class="k">int</span>? TestCount, <span class="k">int</span>? GuardrailCount);   <span class="c">// ხელით შეყვანილი ან CI-დან</span></code></pre>
+
+  <p>
+    <b>რაც განზრახ არ არის:</b> კოდის ხაზების რაოდენობა, commit-ების რიცხვი,
+    „წლების გამოცდილება" ტექნოლოგიაზე. სამივე ამაო მეტრიკაა და ინჟინერი
+    მათ სისუსტედ კითხულობს. <code>TestCount</code>/<code>GuardrailCount</code>
+    კი განსხვავებულია — ის <em>დამოწმებადია</em> <code>/architecture</code>-ით.
+  </p>
+</section>
+
+<!-- D -->
+<section id="d">
+  <h2 class="h"><span class="n">D</span> GameFacet — თამაშები</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Engine</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>≤40 — Unity · Godot · Unreal · საკუთარი</td><td>სია · თავი · CV</td></tr>
+      <tr><td><code>EngineVersion</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤20 — „6000.0 LTS"</td><td>სია · თავი</td></tr>
+      <tr><td><code>RenderPipeline</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>URP · HDRP · Built-in</td><td>თავი</td></tr>
+      <tr><td><code>Platforms</code></td><td><code>Platform[]</code></td><td><span class="t r">სავ.</span></td><td>≥1, უნიკ.</td><td>სია · თავი · SEO</td></tr>
+      <tr><td><code>Inputs</code></td><td><code>InputMethod[]</code></td><td><span class="t o">არჩ.</span></td><td>Keyboard · Gamepad · Touch</td><td>თავი · <code>/play</code></td></tr>
+      <tr><td><code>Genre</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤40</td><td>სია · თავი</td></tr>
+      <tr><td><code>Status</code></td><td><code>ReleaseStatus</code></td><td><span class="t r">სავ.</span></td><td>ქვემოთ</td><td><b>სია</b> · თავი</td></tr>
+      <tr><td><code>PlayableUrl</code></td><td><code>WebUrl?</code></td><td><span class="t o">არჩ.</span></td><td>სავალდ. თუ <code>Released</code></td><td><b>სია</b> · <code>/play</code></td></tr>
+      <tr><td><code>Stores</code></td><td><code>StorePage[]</code></td><td><span class="t o">არჩ.</span></td><td>თითო მაღაზია ერთხელ</td><td>თავი</td></tr>
+      <tr><td><code>TeamSize</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>1–500</td><td>სია („სოლო")</td></tr>
+      <tr><td><code>MyRole</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤120; <b>სავალდ. თუ <code>TeamSize &gt; 1</code></b></td><td>სია · თავი · CV</td></tr>
+      <tr><td><code>JamName</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤80; სავალდ. თუ <code>GameJam</code></td><td>თავი</td></tr>
+      <tr><td><code>JamPlacement</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>„12 / 480"</td><td>თავი</td></tr>
+      <tr><td><code>BuildSizeMb</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>1–4000</td><td><code>/play</code> — ჩამოტვირთვამდე</td></tr>
+      <tr><td><code>Playtime</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>„~20 წთ"</td><td>სია · <code>/play</code></td></tr>
+      <tr><td><code>Systems</code></td><td><code>SystemNote[]</code></td><td><span class="t o">არჩ.</span></td><td>≤12, Order კონტიგუალური</td><td>რაოდენობა სიაში · ტექსტი <code>/systems</code></td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public enum</span> Platform      { Windows, MacOS, Linux, Web, Android, iOS, Switch, PlayStation, Xbox }
+<span class="k">public enum</span> InputMethod   { KeyboardMouse, Gamepad, Touch, Motion }
+<span class="k">public enum</span> ReleaseStatus { Prototype, GameJam, Demo, EarlyAccess, Released, Cancelled }
+<span class="k">public enum</span> Storefront    { Itch, Steam, GooglePlay, AppStore, GameJolt, Epic, Other }
+
+<span class="k">public sealed record</span> StorePage(Storefront Store, WebUrl Url);
+
+<span class="k">public sealed record</span> SystemNote(
+    <span class="k">int</span> Order,
+    <span class="k">string</span> Name,        <span class="c">// ≤80  — "Ability system"</span>
+    <span class="k">string</span> Problem,     <span class="c">// ≤600 — რა იდგა</span>
+    <span class="k">string</span> Approach,    <span class="c">// ≤1200 — როგორ და რა დაჯდა</span>
+    <span class="k">string</span>? Language, <span class="k">string</span>? Snippet, WebUrl? Source, MediaId? Clip);</code></pre>
+
+  <div class="note">
+    <span class="lb">მასშტაბის პატიოსნება არის ინვარიანტი, არა თავაზიანობა</span>
+    <p>
+      <code>Status</code> სავალდებულოა და <b>სიაში ჩანს</b>. jam-ის ნამუშევარი
+      „თამაშად" ვერ გასაღდება — <code>GameJam</code> სტატუსი <code>JamName</code>-ს
+      ითხოვს. ეს არ ასუსტებს ჩანაწერს: ღიად დაწერილი „Ludum Dare 55, 48 საათი,
+      სოლო" იმავე ნამუშევარს <em>აძლიერებს</em>, დამალული კი სანდოობას კლავს.
+    </p>
+  </div>
+</section>
+
+<!-- E -->
+<section id="e">
+  <h2 class="h"><span class="n">E</span> FilmFacet — ვიდეო</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Video</code></td><td><code>MediaId?</code></td><td><span class="t o">არჩ.</span></td><td><b>null დასაშვებია</b> — დაუსრულებელი ნამუშევარი</td><td>თავი</td></tr>
+      <tr><td><code>Poster</code></td><td><code>MediaId?</code></td><td><span class="t o">არჩ.</span></td><td>—</td><td>სია · SEO (VideoObject)</td></tr>
+      <tr><td><code>Duration</code></td><td><code>TimeSpan?</code></td><td><span class="t o">არჩ.</span></td><td>&gt;0; სავალდ. თუ <code>Video</code></td><td><b>სია</b> · SEO</td></tr>
+      <tr><td><code>Format</code></td><td><code>FilmFormat</code></td><td><span class="t n">ახალი</span></td><td>ქვემოთ</td><td>სია · თავი</td></tr>
+      <tr><td><code>Role</code></td><td><code>ProductionRole</code></td><td><span class="t r">სავ.</span></td><td>ქვემოთ</td><td><b>სია</b> · თავი · CV</td></tr>
+      <tr><td><code>Client</code></td><td><code>ClientRef?</code></td><td><span class="t o">არჩ.</span></td><td>≤120</td><td>თავი · CV (Client lens)</td></tr>
+      <tr><td><code>Tools</code></td><td><code>ToolId[]</code></td><td><span class="t o">არჩ.</span></td><td>უნიკ., ≤20</td><td>სია · თავი</td></tr>
+      <tr><td><code>Aspect</code></td><td><code>AspectRatio</code></td><td><span class="t o">არჩ.</span></td><td>16:9 · 2.39:1 · 9:16 · 1:1</td><td>რენდერი</td></tr>
+      <tr><td><code>SpokenLanguage</code></td><td><code>string?</code></td><td><span class="t n">ახალი</span></td><td>BCP-47</td><td>SEO</td></tr>
+      <tr><td><code>Subtitles</code></td><td><code>string[]</code></td><td><span class="t n">ახალი</span></td><td>BCP-47, ≤6</td><td>თავი · SEO</td></tr>
+      <tr><td><code>ExternalUrl</code></td><td><code>WebUrl?</code></td><td><span class="t n">ახალი</span></td><td>YouTube / Vimeo, თუ თვითონ არ ჰოსტდება</td><td>თავი</td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public enum</span> FilmFormat     { ShortFilm, Ad, MusicVideo, Documentary, Trailer, Explainer, Titles }
+<span class="k">public enum</span> ProductionRole { Director, Writer, Storyboard, Editor, Sound, Vfx, FullProduction }</code></pre>
+
+  <p>
+    <code>ProductionRole</code> ოთხიდან შვიდამდე იზრდება. მიზეზი პრაქტიკულია:
+    როცა ერთ ნამუშევარში სცენარიც დაწერე, დაფაც დახატე და მონტაჟიც გააკეთე,
+    <code>FullProduction</code> ამას ჩრდილავს — ხოლო ცალკე როლები აჩვენებს,
+    სად არის შენი ძალა.
+  </p>
+</section>
+
+<!-- F -->
+<section id="f">
+  <h2 class="h"><span class="n">F</span> SequenceFacet — სთორიბორდი</h2>
+
+  <p class="lede">
+    ეს არის facet, რომელიც გალერეიდან პროფესიულ მტკიცებულებად გადადის.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Panels</code></td><td><code>Panel[]</code></td><td><span class="t r">სავ.</span></td><td><b>≥3</b>, ≤200, Order კონტიგუალური</td><td>რაოდენობა სიაში · <code>/board</code></td></tr>
+      <tr><td><code>Aspect</code></td><td><code>AspectRatio</code></td><td><span class="t r">სავ.</span></td><td>ყველა პანელს ერთი</td><td><code>/board</code></td></tr>
+      <tr><td><code>FrameRate</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>12–60 — ანიმატიკისთვის</td><td>—</td></tr>
+      <tr><td><code>BoardNote</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤600</td><td><code>/board</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>Panel</h4>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Order</code></td><td><code>int</code></td><td><span class="t r">სავ.</span></td><td>0-დან, კონტიგუალური</td><td>—</td></tr>
+      <tr><td><code>Image</code></td><td><code>MediaId</code></td><td><span class="t r">სავ.</span></td><td>alt text სავალდებულო</td><td><code>/board</code></td></tr>
+      <tr><td><code>ShotNumber</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>≤12, უნიკ. — „12A"</td><td><code>/board</code> · PDF</td></tr>
+      <tr><td><code>Slugline</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤120 — „INT. სახელოსნო — ღამე"</td><td><code>/board</code> · PDF</td></tr>
+      <tr><td><code>Action</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤400</td><td><code>/board</code> · PDF</td></tr>
+      <tr><td><code>Dialogue</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤400</td><td><code>/board</code> · PDF</td></tr>
+      <tr><td><code>CameraNote</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤120 — „slow push in"</td><td><code>/board</code> · PDF</td></tr>
+      <tr><td><code>LensMm</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>8–300</td><td><code>/board</code></td></tr>
+      <tr><td><code>DurationMs</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>100–60000</td><td><code>/board</code> · ანიმატიკი · PDF</td></tr>
+      <tr><td><code>Out</code></td><td><code>Transition?</code></td><td><span class="t o">არჩ.</span></td><td>ქვემოთ</td><td><code>/board</code> · ანიმატიკი</td></tr>
+      <tr><td><code>DeliveredShot</code></td><td><code>MediaId?</code></td><td><span class="t n">ახალი</span></td><td>—</td><td><b>დაფა vs საბოლოო</b></td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public enum</span> Transition { Cut, Dissolve, FadeIn, FadeOut, Wipe, MatchCut, SmashCut }</code></pre>
+
+  <p>
+    ერთი <code>DeliveredShot</code> ველიდან ოთხი ხედი გამოდის:
+    <b>დაფა</b> · <b>დაფა vs საბოლოო</b> · <b>ანიმატიკი</b> (<code>DurationMs</code> + <code>Out</code>) ·
+    <b>ბეჭდვადი shot list</b>. ერთი მონაცემი, ოთხი გამოსავალი — ეს არის
+    სტრუქტურის ღირებულება გალერეასთან შედარებით.
+  </p>
+</section>
+
+<!-- G -->
+<section id="g">
+  <h2 class="h"><span class="n">G</span> Gallery · Design</h2>
+
+  <h4>GalleryFacet</h4>
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Items</code></td><td><code>GalleryItem[]</code></td><td><span class="t r">სავ.</span></td><td>≥1, ≤60, Order კონტიგუალური</td><td>თავი · გალერეის პანელი</td></tr>
+      <tr><td><code>Layout</code></td><td><code>LayoutPrimitive</code></td><td><span class="t o">არჩ.</span></td><td>Grid · Masonry · Carousel</td><td>რენდერი</td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public sealed record</span> GalleryItem(<span class="k">int</span> Order, MediaId Media, <span class="k">string</span>? Caption);
+    <span class="c">// Caption ≤ 200. alt text სურათზეა და სავალდებულოა — ეს მისი დუბლიკატი არაა.</span></code></pre>
+
+  <h4>DesignFacet</h4>
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Discipline</code></td><td><code>DisciplineId</code></td><td><span class="t r">სავ.</span></td><td>ტაქსონომიიდან, არა enum</td><td>სია · თავი</td></tr>
+      <tr><td><code>Client</code></td><td><code>ClientRef?</code></td><td><span class="t o">არჩ.</span></td><td>≤120</td><td>თავი · CV (Client)</td></tr>
+      <tr><td><code>Tools</code></td><td><code>ToolId[]</code></td><td><span class="t o">არჩ.</span></td><td>უნიკ., ≤20</td><td>თავი</td></tr>
+      <tr><td><code>Deliverables</code></td><td><code>string[]</code></td><td><span class="t n">ახალი</span></td><td>≤10, თითო ≤60</td><td>თავი</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- H -->
+<section id="h">
+  <h2 class="h"><span class="n">H</span> ProvenanceFacet — როგორ გაკეთდა</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Steps</code></td><td><code>GenerationStep[]</code></td><td><span class="t r">სავ.</span></td><td>≥1, ≤80, Order კონტიგუალური</td><td>„როგორ გაკეთდა" პანელი</td></tr>
+      <tr><td><code>Summary</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤400</td><td>თავი</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>GenerationStep</h4>
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Order</code> · <code>Kind</code></td><td><code>int</code> · <code>StepKind</code></td><td><span class="t r">სავ.</span></td><td>Script · Reference · Still · Clip · Upscale · Grade · Sound · Cut</td><td>პანელი</td></tr>
+      <tr><td><code>Model</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>≤80</td><td>სია (მოკლედ) · პანელი</td></tr>
+      <tr><td><code>ModelVersion</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤40</td><td>პანელი</td></tr>
+      <tr><td><code>Prompt</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤4000</td><td>პანელი, თუ <code>IsPublic</code></td></tr>
+      <tr><td><code>NegativePrompt</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤1000</td><td>პანელი, თუ <code>IsPublic</code></td></tr>
+      <tr><td><code>Seed</code></td><td><code>long?</code></td><td><span class="t o">არჩ.</span></td><td>—</td><td>პანელი, თუ <code>IsPublic</code></td></tr>
+      <tr><td><code>References</code></td><td><code>MediaId[]</code></td><td><span class="t o">არჩ.</span></td><td>≤10</td><td>პანელი</td></tr>
+      <tr><td><code>Output</code></td><td><code>MediaId?</code></td><td><span class="t o">არჩ.</span></td><td>—</td><td>პანელი</td></tr>
+      <tr><td><code>Iterations</code></td><td><code>int?</code></td><td><span class="t o">არჩ.</span></td><td>1–999</td><td>პანელი — დამალულზეც ჩანს</td></tr>
+      <tr><td><code>IsPublic</code></td><td><code>bool</code></td><td><span class="t r">სავ.</span></td><td>ნაგულისხმევი <code>true</code></td><td>—</td></tr>
+      <tr><td><code>Notes</code></td><td><code>string?</code></td><td><span class="t o">არჩ.</span></td><td>≤600</td><td>პანელი</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">გამჭვირვალობა არჩევითია, არა იძულებითი</span>
+    <p>
+      <code>IsPublic = false</code> ნაბიჯს მალავს, მაგრამ <code>Iterations</code>
+      მაინც ჩანს: „3 იტერაცია, prompt დამალული". ასე შენარჩუნებულია სიმართლე
+      პროცესზე, საკუთრების დათმობის გარეშე.
+    </p>
+  </div>
+</section>
+
+<!-- I -->
+<section id="i">
+  <h2 class="h"><span class="n">I</span> Thread — გადაკვეთა</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ველი</th><th>ტიპი</th><th></th><th>შეზღუდვა</th><th>სად ჩანს</th></tr></thead>
+    <tbody>
+      <tr><td><code>Title</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>≤80 — „პაიპლაინები"</td><td><code>/method</code> · თავი</td></tr>
+      <tr><td><code>Claim</code></td><td><code>string</code></td><td><span class="t r">სავ.</span></td><td>≤300, ერთი წინადადება</td><td><code>/method</code></td></tr>
+      <tr><td><code>Order</code></td><td><code>int</code></td><td><span class="t r">სავ.</span></td><td>კონტიგუალური</td><td>—</td></tr>
+      <tr><td><code>Evidence</code></td><td><code>ThreadEvidence[]</code></td><td><span class="t r">სავ.</span></td><td><b>≥2 განსხვ. დისციპლინიდან</b>, ≤12</td><td><code>/method</code> · დაკავშირებული</td></tr>
+    </tbody>
+  </table></div>
+
+<pre><code><span class="k">public sealed record</span> ThreadEvidence(
+    WorkItemId Work, DisciplineId Discipline,
+    <span class="k">string</span> Note,          <span class="c">// ≤300 — რას ამტკიცებს ეს ნამუშევარი აქ</span>
+    BlockId? Anchor);      <span class="c">// ზუსტი ბლოკი case study-ში</span></code></pre>
+</section>
+
+<!-- J -->
+<section id="j">
+  <h2 class="h"><span class="n">J</span> კავშირები — რა რას ებმის</h2>
+
+  <p class="lede">
+    ბაზაში FK მხოლოდ აგრეგატის შიგნითაა. ქვემოთ ლოგიკური კავშირები —
+    და ის, თუ რა შეიცვლება, როცა მითითებული ერთეული იშლება.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>საიდან</th><th>რას</th><th>კარდინალობა</th><th>წაშლისას</th></tr></thead>
+    <tbody>
+      <tr><td><code>Portfolio</code></td><td><code>User</code> (OwnerId)</td><td>N→1</td><td>დაცული — მფლობელი ვერ იშლება</td></tr>
+      <tr><td><code>Portfolio</code></td><td><code>PresentationProfile</code></td><td>N→0..1</td><td>თემა ნულდება, პორტფოლიო რჩება</td></tr>
+      <tr><td><code>WorkItem</code></td><td><code>Portfolio</code></td><td>N→1</td><td>კასკადი — ნამუშევრებიც იშლება</td></tr>
+      <tr><td><code>WorkItem</code></td><td><code>MediaAsset</code> (ყდა)</td><td>N→0..1</td><td><b>409</b> <code>media.in_use</code></td></tr>
+      <tr><td><code>WorkItem</code></td><td><code>Tag</code> · <code>Technology</code> · <code>Tool</code></td><td>N→M</td><td><b>409</b> <code>*.in_use</code> რაოდენობით</td></tr>
+      <tr><td><code>WorkItem</code></td><td><code>Discipline</code></td><td>N→M</td><td><b>409</b> <code>discipline.in_use</code></td></tr>
+      <tr><td><code>Panel</code></td><td><code>MediaAsset</code> ×2</td><td>N→1 + N→0..1</td><td><b>409</b> — დაფაც და საბოლოოც ითვლება</td></tr>
+      <tr><td><code>GenerationStep</code></td><td><code>MediaAsset</code></td><td>N→M</td><td><b>409</b></td></tr>
+      <tr><td><code>ThreadEvidence</code></td><td><code>WorkItem</code></td><td>N→1</td><td>მტკიცებულება ცვივა; thread თუ &lt;2 დისციპლინა დარჩა — <b>409</b></td></tr>
+      <tr><td><code>Feedback</code></td><td><code>Portfolio</code> ან <code>WorkItem</code></td><td>N→1</td><td>კასკადი</td></tr>
+      <tr><td><code>ShareLink</code></td><td><code>WorkItem[]</code> (Highlighted)</td><td>N→M</td><td>id ცვივა, ლინკი რჩება</td></tr>
+      <tr><td><code>ContentSnapshot</code></td><td><code>WorkItem</code> ან <code>Portfolio</code></td><td>N→1</td><td>კასკადი</td></tr>
+      <tr><td><code>SkillEmphasis</code></td><td><code>Technology</code> + <code>WorkItem[]</code></td><td>N→1, N→M</td><td><b>409</b> ტექნოლოგიაზე; მტკიცებულება ცვივა</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ერთი წესი, რომელიც ყველაფერს ხსნის</span>
+    <p>
+      <b>საერთო ლექსიკონი არასდროს იშლება ჩუმად.</b> ტექნოლოგია, ინსტრუმენტი,
+      ტეგი, დისციპლინა და მედია — ყველა <code>409</code>-ს აბრუნებს რაოდენობით,
+      თუ რაიმე მათზე მიუთითებს. სწორედ ამიტომ სჭირდება საპროექციო ცხრილები:
+      ამ დათვლას ერთ <code>COUNT</code>-ად აქცევს.
+    </p>
+  </div>
+</section>
+
+<!-- K -->
+<section id="k">
+  <h2 class="h"><span class="n">K</span> ხილვადობა — რა როდის ჩანს</h2>
+
+  <div class="tw"><table>
+    <thead><tr><th>ხედი</th><th>რა შედის</th><th>რა არასდროს</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>ინდექს-რიგი</b></td>
+        <td>სათაური · შეჯამება · ყდა · პერიოდი · <b>facet-ის ნიშნები</b> (Status, Engine, Duration, Role, პანელების და სისტემების რაოდენობა)</td>
+        <td>ბლოკები · facet-ების შიგთავსი · პანელები · სისტემების ტექსტი</td>
+      </tr>
+      <tr>
+        <td><b>case study</b></td>
+        <td>ყველა ბლოკი · facet-ების <b>შეჯამება</b> · SEO · layout</td>
+        <td>პანელების სია · სისტემების ტექსტი · provenance-ის ნაბიჯები</td>
+      </tr>
+      <tr>
+        <td><b><code>/board</code></b></td>
+        <td>პანელები 24-ად, მეტადატით და მინიატურით</td>
+        <td>სხვა facet-ები</td>
+      </tr>
+      <tr>
+        <td><b><code>/systems</code></b></td>
+        <td><code>SystemNote</code>-ების სრული ტექსტი</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td><b><code>/play</code></b></td>
+        <td><code>PlayableUrl</code> · პლატფორმები · შეყვანა · build-ის ზომა · სათამაშო დრო</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td><b>CV</b></td>
+        <td>სათაური · შეჯამება · TechStack · <code>MyRole</code> · Role · პერიოდი. Recruiter: 4 პროექტი</td>
+        <td>ბლოკები · პანელები · provenance · Repository (Recruiter/Client lens-ზე)</td>
+      </tr>
+      <tr>
+        <td><b>SEO / schema.org</b></td>
+        <td><code>SoftwareSourceCode</code> · <code>VideoObject</code> (poster, duration, uploadDate) · <code>CreativeWork</code></td>
+        <td>დრაფტები · preview · <code>/s/</code> ლინკები</td>
+      </tr>
+      <tr>
+        <td><b>ძებნის ინდექსი</b></td>
+        <td>სათაური · შეჯამება · RichText ბლოკები · TechStack-ის სახელები · <code>SystemNote.Name</code></td>
+        <td>prompt-ები · დამალული ნაბიჯები · ადმინის ველები</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <p>
+    <b>წესი:</b> სია ატარებს <em>ნიშნებს</em>, case study ატარებს <em>შეჯამებას</em>,
+    პანელი ატარებს <em>შიგთავსს</em>. ეს არის §06-ის ჩატვირთვის გეგმის
+    პირდაპირი გაგრძელება ველების დონეზე.
+  </p>
+</section>
+
+<!-- L -->
+<section id="l">
+  <h2 class="h"><span class="n">L</span> ადმინის რედაქტორები</h2>
+
+  <p class="lede">
+    ყოველ facet-ს თავისი რედაქტორი სჭირდება. ერთი უნივერსალური ფორმა ვერ
+    დაფარავს 40-პანელიან დაფასა და ერთ <code>PlayableUrl</code>-ს ერთდროულად.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>რედაქტორი</th><th>რა უნდა შეეძლოს</th><th>პრიორ.</th></tr></thead>
+    <tbody>
+      <tr><td><b>ძირითადი</b></td><td>სათაური, შეჯამება, slug (ავტო + ხელით), პერიოდი, ყდა, ტეგები, დისციპლინები, SEO</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>ბლოკები</b></td><td>რვა ტიპი, გადათრევით რიგი, ვარიანტი, live preview</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>Code</b></td><td>tech picker, სამი URL, როლი და გუნდი, stats ხელით</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>Game</b></td><td>ძრავა/ვერსია, პლატფორმების checkbox, სტატუსი (jam-ის ველები პირობით), მაღაზიები, <b>სისტემების რედაქტორი</b></td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>Film</b></td><td>ვიდეო/პოსტერის ატვირთვა, ხანგრძლივობის ავტო-ამოღება, როლი, ფორმატი, ინსტრუმენტები, სუბტიტრები</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>Sequence</b></td><td><b>ყველაზე რთული:</b> ბადე გადათრევით, მასობრივი ატვირთვა, ავტო-ნუმერაცია, თითო პანელზე ინსპექტორი, საბოლოო კადრის მიბმა, ანიმატიკის გადახედვა</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>Provenance</b></td><td>ნაბიჯების სია, prompt-ის ველები, <code>IsPublic</code> გადამრთველი, რეფერენსების მიბმა</td><td><span class="t a">v2</span></td></tr>
+      <tr><td><b>Thread</b></td><td>სათაური, claim, მტკიცებულების ამრჩევი <b>დისციპლინის მრიცხველით</b></td><td><span class="t a">v2</span></td></tr>
+      <tr><td><b>კომპოზიცია</b></td><td>Monaco + JSON Schema + live preview (სპეც. §2.5)</td><td><span class="t a">v2</span></td></tr>
+      <tr><td><b>მედია</b></td><td>ატვირთვა, <b>alt text სავალდებულოდ</b>, ვარიანტები, გამოყენების მრიცხველი</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>ფიდბექი</b></td><td>inbox, დამტკიცება/უარყოფა/პასუხი</td><td><span class="t a">v1</span></td></tr>
+      <tr><td><b>ვერსიები</b></td><td>revision-ების სია, diff, rollback</td><td><span class="t a">v1</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ერთი წესი ადმინისთვის</span>
+    <p>
+      რედაქტორი <b>არასდროს იმეორებს დომენის წესს</b>. ის აჩვენებს სერვერის
+      დაბრუნებულ სტაბილურ კოდს გასაგებ ტექსტად. „ეს თამაში Released-ია, მაგრამ
+      არც playable ბმული აქვს და არც მაღაზია" — ეს <code>facet.game_unreachable</code>-ის
+      თარგმანია და არა კლიენტის მხარეს დაწერილი ვალიდაცია.
+    </p>
+  </div>
+</section>
+
+<!-- M -->
+<section id="m">
+  <h2 class="h"><span class="n">M</span> ვალიდაციის რეესტრი</h2>
+
+  <p class="lede">
+    ყოველი წესი, სტაბილური კოდით. ეს არის სია, რომელსაც ტესტები ამოწმებენ
+    და რომელსაც ადმინი თარგმნის.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>წესი</th><th>კოდი</th><th>სტატუსი</th></tr></thead>
+    <tbody>
+      <tr><td>ერთი <code>FacetKind</code> item-ზე ერთხელ</td><td><code>work.facet_duplicate</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>publish მოითხოვს ≥1 facet-ს</td><td><code>work.facet_required</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>publish მოითხოვს ყდას და ≥1 ბლოკს</td><td><code>work.cover_required</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>item-ს ≥1 დისციპლინა</td><td><code>work.discipline_required</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>ბლოკების Order კონტიგუალური</td><td><code>work.blocks_invalid</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>slug უნიკალური პორტფოლიოში</td><td><code>work.slug_taken</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td><code>SequenceFacet</code> ≥3 პანელი</td><td><code>facet.sequence_too_thin</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>პანელის Order კონტიგუალური, ShotNumber უნიკ.</td><td><code>facet.panel_order</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>Released</code> თამაშს playable ან store</td><td><code>facet.game_unreachable</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>GameJam</code> სტატუსს <code>JamName</code></td><td><code>facet.jam_unnamed</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>გუნდურ ნამუშევარს <code>MyRole</code></td><td><code>facet.role_required</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td><code>Video</code>-ს თან <code>Duration</code></td><td><code>facet.duration_required</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>Thread ≥2 დისციპლინა</td><td><code>thread.single_discipline</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>Advanced/Expert უნარს მტკიცებულება</td><td><code>skill.evidence_required</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>showcase ≥2 დისციპლინა (თუ არსებობს)</td><td><code>portfolio.showcase_single_discipline</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>ხედში focus-ის გარდა ≥1 დისციპლინა</td><td><code>view.single_discipline</code></td><td><span class="t n">ახალი</span></td></tr>
+      <tr><td>სურათი alt text-ის გარეშე</td><td><code>media.alt_required</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>პალიტრა WCAG AA-ს ქვემოთ</td><td><code>palette.*_contrast</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>motion-heavy fallback-ის გარეშე</td><td><code>motion.fallback_required</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>საერთო მონაცემი გამოყენებისას</td><td><code>*.in_use</code></td><td><span class="t a">არის</span></td></tr>
+      <tr><td>snapshot მხოლოდ იმავე item-ზე</td><td><code>snapshot.mismatch</code></td><td><span class="t n">ახალი</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>რას აკეთებს ეს დოკუმენტი</h3>
+
+  <p>
+    სამი დისციპლინა სამ ცალკე ლოგიკად რომ არ დაიშალოს, საჭიროა სამი რამ:
+    <b>ერთი გარსი</b> (§B), <b>ტიპ-სპეციფიკური facet-ები ცხადი საზღვრებით</b> (§C–H),
+    და <b>ერთი ხილვადობის წესი</b> (§K). აჯაბსანდალი მაშინ ჩნდება, როცა
+    ველი ორ ადგილას ცხოვრობს ან არსად არ ჩანს — და სწორედ ეს ორი
+    შემთხვევა აქ არის აკრძალული.
+  </p>
+</section>
+
+</main>
+
+<footer>
+  ველები, რომლებიც <span class="t a">არის</span>-ით არის ნიშნული, გადამოწმებულია
+  <code>folio-v3.0.2</code>-ის კოდზე. <span class="t n">ახალი</span> ჯერ არ არსებობს და
+  ეტაპ 01-ში შედის. სრული არქიტექტურა — <code>docs/ARCHITECTURE.html</code>.
+</footer>
+
+</div>
