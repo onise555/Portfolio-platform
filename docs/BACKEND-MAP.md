@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
 Extracted from the source, not from memory. 139 domain types, 43 enums, 104 endpoints,
-100 use cases, 493 checks green.
+100 use cases, 494 checks green.
 
 ## 1. Aggregates
 
@@ -201,12 +201,18 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Suite | Checks | What it proves |
 |---|---|---|
 | Domain | 163 | Invariants, state machines, value objects |
-| Application | 199 | Use cases, authorisation, projections |
+| Application | 200 | Use cases, authorisation, projections |
 | Infrastructure | 49 | Round trips, TPH, outbox, concurrency, slug history |
 | Guardrails | 82 | Dependency direction, aggregate shape, EF model, DI container, live HTTP |
 
-Plus Roslyn analyzers at Recommended, zero warnings, severities chosen in `.editorconfig`
-with the reason for each silence recorded.
+Run them with `run-tests.ps1` or `run-tests.sh`. **`dotnet test` reports success while running
+zero tests** — the four suites are `OutputType=Exe` console applications with no VSTest adapter,
+so `dotnet test` finds no test projects. The same choice blocks `dotnet stryker`.
+
+Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`. A clean build
+emits 66 warnings — 24 in `src/` (mostly CA1305, missing `IFormatProvider`) and 42 in the test
+projects. An incremental build reports fewer because up-to-date projects are skipped; this file
+previously claimed zero on that basis.
 
 ## 10. What is not built
 
@@ -217,7 +223,7 @@ with the reason for each silence recorded.
 | Preview tokens for drafts | Spec marked this critical. Draft state exists, the route does not |
 | HSTS, Server-Timing | Two headers, ten minutes |
 | EXIF stripping | A phone photo carries GPS |
-| Localization | LocalizedText primitive exists, 27 fields not migrated |
+| Localization | Not started. `LocalizedText` does not exist — earlier revisions of this file said it did |
 | Email, Telegram | Declined and deferred |
 | Visitor analytics, assistant | Deliberate: both need a frontend to exist at all |
 | Redis, OpenTelemetry | Only matter beyond one instance |

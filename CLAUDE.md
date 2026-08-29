@@ -12,8 +12,8 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 | Path | What |
 |---|---|
-| `folio/` | ASP.NET Core 8 backend, nine projects, ~92% complete |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR, at v0.5 |
+| `folio/` | ASP.NET Core 8 backend, nine projects. ~92% of the content backend, roughly half of the specification — chapters 3, 4, 5, 16, 20 and 21 have no code. Target design in `docs/ARCHITECTURE.html` |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Stage 1 — the design library exports two symbols and only the home route exists. The `folio-app-v0.5` patch bundle is not applied |
 
 ## Backend, already built
 
@@ -21,8 +21,11 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Application**: 100 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
 - **Api**: 104 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
-- **Verification**: 493 checks across four suites. Guardrails assert dependency direction,
-  EF model shape, DI resolution and live HTTP reachability. Zero analyzer warnings.
+- **Verification**: 494 checks across four suites (163 + 200 + 49 + 82), all passing. Guardrails
+  assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
+  **`dotnet test` runs none of them** and still exits 0 — the suites are console executables with
+  no test adapter. The real runner is `run-tests.ps1` / `run-tests.sh`.
+  A clean build emits 66 analyzer warnings: 24 in `src/`, 42 in the test projects.
 
 Full inventory in `BACKEND-MAP.md`.
 
@@ -98,8 +101,8 @@ No exclamation marks. Errors name the cause and the remedy in one sentence.
    unpublished case study cannot be shown to anyone.
 4. `Strict-Transport-Security` and `Server-Timing` headers. Ten minutes, with the deploy stage.
 5. EXIF stripping on upload. A phone photo carries GPS.
-6. Localization: `LocalizedText` exists, 27 fields across 15 types not migrated. Lands with the
-   admin zone because public DTOs do not change shape.
+6. Localization: not started. `LocalizedText` **does not exist** — this file previously claimed it
+   did. Lands with the admin zone because public DTOs do not change shape.
 
 ## Next work on the frontend
 
