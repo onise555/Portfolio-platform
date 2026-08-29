@@ -1,0 +1,310 @@
+<title>Folio Build Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --ok:#2F6B4F;--ok-bg:#E2EDE7;
+  --crit:#8C2A17;--crit-bg:#F5E0DB;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --ok:#7FB894;--ok-bg:#1D2A22;
+  --crit:#E08A72;--crit-bg:#33201B;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --ok:#7FB894;--ok-bg:#1D2A22;
+  --crit:#E08A72;--crit-bg:#33201B;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);line-height:1.6;-webkit-font-smoothing:antialiased}
+.page{max-width:960px;margin:0 auto;padding:var(--s6) var(--s4) var(--s7)}
+.eyebrow{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.1rem,5vw,3rem);line-height:1.05;letter-spacing:-.02em;margin:0 0 var(--s3);max-inline-size:14ch;text-wrap:balance}
+.stand{font-size:1.1rem;color:var(--ink-2);max-inline-size:64ch;margin:0 0 var(--s5)}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--canvas);border-bottom:1px solid var(--rule);padding:var(--s3) 0;margin-bottom:var(--s5)}
+.barin{display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap}
+.prog{flex:1;min-width:180px;height:6px;background:var(--sunken);border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s ease}
+.pct{font-family:var(--mono);font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:7px 12px;background:transparent;color:var(--muted);border:1px solid var(--rule);border-radius:3px;cursor:pointer;min-height:36px}
+.btn:hover{color:var(--accent);border-color:var(--accent)}
+.btn[aria-pressed="true"]{color:var(--canvas);background:var(--ink);border-color:var(--ink)}
+
+h2{font-size:1.6rem;font-weight:700;letter-spacing:-.015em;margin:var(--s7) 0 var(--s2);display:grid;grid-template-columns:auto 1fr auto;gap:var(--s3);align-items:baseline}
+h2 .k{font-family:var(--mono);font-size:1rem;color:var(--accent)}
+h2 .c{font-family:var(--mono);font-size:.8rem;color:var(--muted);font-weight:400}
+.sdesc{color:var(--ink-2);margin:0 0 var(--s4);max-inline-size:66ch}
+
+.task{display:grid;grid-template-columns:auto 1fr;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--rule-2);align-items:start}
+.task:last-child{border-bottom:none}
+.task input{width:18px;height:18px;margin-top:5px;accent-color:var(--accent);cursor:pointer;flex:none}
+.task.done .body{opacity:.45}
+.task.done .tt{text-decoration:line-through}
+.id{font-family:var(--mono);font-size:11px;color:var(--accent);margin-right:var(--s2)}
+.tt{font-weight:600;font-size:1.02rem}
+.det{margin:4px 0 0;font-size:.92rem;color:var(--ink-2);max-inline-size:64ch}
+.mt{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.mt span{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--rule);border-radius:2px;padding:2px 6px}
+.mt .v{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
+.mt .x{color:var(--crit);border-color:var(--crit);background:var(--crit-bg)}
+.mt .f{color:var(--accent);border-color:var(--accent);background:var(--accent-wash)}
+
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note .lb{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note p{margin:0 0 var(--s2);max-inline-size:66ch}
+.note p:last-child{margin-bottom:0}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+footer{border-top:1px solid var(--rule);margin-top:var(--s7);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:68ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="page">
+
+<p class="eyebrow">Folio · საბოლოო სამუშაო გეგმა</p>
+<h1>Folio Build Plan</h1>
+<p class="stand">
+  81 ატომური დავალება, დამოკიდებულებების რიგით. თითოეულს აქვს
+  <b>შემოწმების პირობა</b> — რომ „დასრულებული" აზრს ინარჩუნებდეს.
+  მონიშვნა ბრაუზერში ინახება.
+</p>
+
+<div class="bar"><div class="barin">
+  <div class="prog"><i id="pi"></i></div>
+  <span class="pct" id="pt">0 / 81</span>
+  <button class="btn" id="fAll" aria-pressed="true">ყველა</button>
+  <button class="btn" id="fLeft" aria-pressed="false">დარჩენილი</button>
+  <button class="btn" id="reset">გასუფთავება</button>
+</div></div>
+
+<div class="note">
+  <span class="lb">კრიტიკული გზა</span>
+  <p>
+    <b>S1 → P7 (პირველი მიგრაცია) ყველაფერს ბლოკავს.</b> სანამ ის დაიწერება,
+    მოდელის ყოველი ცვლილება უფასოა; მის შემდეგ თითოეული მონაცემთა მიგრაციაა.
+    ამიტომ S1-ის 22 დავალება <em>სრულად</em> უნდა დასრულდეს, სანამ P7-ს შეეხები.
+  </p>
+  <p>
+    დანარჩენი ეტაპები თანმიმდევრულია, მაგრამ S5 და S6 ერთმანეთისგან
+    დამოუკიდებელია და პარალელურად მიდის.
+  </p>
+</div>
+
+<h2><span class="k">S0</span> <span>გადაწყვეტილებები</span> <span class="c">6</span></h2>
+<p class="sdesc">ჩაიკეტოს კოდამდე. თითოეული აფასებს არჩევანს, რომელიც მოგვიანებით ძვირი გახდება.</p>
+<div id="s0"></div>
+
+<h2><span class="k">S1</span> <span>მოდელი</span> <span class="c">22</span></h2>
+<p class="sdesc">ყველაფერი, რაც პირველ მიგრაციამდე უნდა არსებობდეს. ეს ეტაპი განუყოფელია.</p>
+<div id="s1"></div>
+
+<h2><span class="k">S2</span> <span>პერსისტენცია</span> <span class="c">10</span></h2>
+<p class="sdesc">EF-ის კონფიგურაცია, საპროექციო ცხრილები და პირველი მიგრაცია.</p>
+<div id="s2"></div>
+
+<h2><span class="k">S3</span> <span>Application და API</span> <span class="c">13</span></h2>
+<p class="sdesc">Use case-ები, behaviors და API-ის გამაგრება.</p>
+<div id="s3"></div>
+
+<h2><span class="k">S4</span> <span>ციკლი და მედია</span> <span class="c">8</span></h2>
+<p class="sdesc">Snapshot, preview, მედია-პაიპლაინი. აქედან რეალური კონტენტის შეყვანა უსაფრთხოა.</p>
+<div id="s4"></div>
+
+<h2><span class="k">S5</span> <span>საჯარო ზედაპირი</span> <span class="c">10</span></h2>
+<p class="sdesc">გვერდები, პარამეტრები, SEO და სიღრმის მარშრუტები.</p>
+<div id="s5"></div>
+
+<h2><span class="k">S6</span> <span>გამაგრება</span> <span class="c">12</span></h2>
+<p class="sdesc">v1 აქ სრულდება. პარალელურად მიდის S5-თან.</p>
+<div id="s6"></div>
+
+<footer>
+  თანმხლები დოკუმენტები: <code>ARCHITECTURE.html</code> (22 ფენა, 24 დეფექტი) ·
+  <code>SCHEMA.html</code> (6 დიაგრამა, 31 ცხრილი) ·
+  <code>FIELD-REFERENCE.html</code> (ყოველი ველი) ·
+  <code>FIRST-SCREENS.html</code> (რას ხედავს ვიზიტორი).
+  პროგრესი ინახება მხოლოდ ამ ბრაუზერში.
+</footer>
+
+</div>
+
+<script>
+const T = {
+ s0:[
+  ["D1","Build-ების ჰოსტინგი: itch.io","WebGL 20–60 MB, .wasm MIME და Brotli — itch უფასოდ აგვარებს. GameFacet.PlayableUrl უკვე მოდელავს.","დეფექტი 12","გადაწყვეტილება ჩაწერილია ADR-ად"],
+  ["D2","ვიდეოს ჰოსტინგი: YouTube / Vimeo","2:14 1080p ≈ 130 MB. FilmFacet.ExternalUrl.","დეფექტი 17","ADR"],
+  ["D3","Soft delete არ კეთდება","Archived + snapshot ფარავს; DeletedAt ყოველ query-ს ფილტრს ამატებს.","","ADR"],
+  ["D4","საკუთარი დომენი — proxy-ის საქმეა","დომენურ მოდელში არ შემოდის.","","ADR"],
+  ["D5","LocalizedText-ის ფორმა ახლა გადაწყდეს","აშენდეს v2-ში. რეტროფიტი ძვირია.","","ფორმა დოკუმენტირებულია"],
+  ["D6","Passkeys → v2, TOTP → v1","Fido2.NET დამატებითი დამოკიდებულებაა .NET 8-ზე.","","ADR"]
+ ],
+ s1:[
+  ["M1","WorkFacet ბაზა + FacetKind","abstract record + 7 მნიშვნელობის enum.","","კომპილირდება"],
+  ["M2","შვიდი facet record","Code · Game · Film · Sequence · Gallery · Design · Provenance.","FIELD-REF §C–H","ყოველ ველს ტესტი"],
+  ["M3","ჩაშენებული record-ები","SystemNote · Panel · GenerationStep · GalleryItem · StorePage · Credit.","","ტესტი"],
+  ["M4","რვა ახალი enum","Platform · InputMethod · ReleaseStatus · Storefront · FilmFormat · Transition · StepKind · MediaVariantFormat.","","ტესტი"],
+  ["M5","ProductionRole 4 → 7","+Writer · Sound · Vfx.","","ტესტი"],
+  ["M6","TPH ქვეტიპების წაშლა","SoftwareProject · MediaProduction · DesignWork.","−12 სვეტი","ბილდი მწვანე"],
+  ["M7","WorkItem: Facets · Disciplines · ScheduledPublishAt","","","ტესტი"],
+  ["M8","Discipline აგრეგატი","DesignDiscipline enum-ს ცვლის.","","ტესტი"],
+  ["M9","Thread + ThreadEvidence","ინვარიანტი: ≥2 დისციპლინა.","","ინვარიანტის ტესტი"],
+  ["M10","ContentSnapshot აგრეგატი","CHECK: work item XOR portfolio.","დეფექტი 2","ტესტი"],
+  ["M11","Portfolio.Seo","მთავარ გვერდს meta არ აქვს.","დეფექტი 18","ტესტი"],
+  ["M12","SectionKind +2 · Section.Key · WorkFilter","Languages · Certificates; სამი Work სექცია შესაძლებელი ხდება.","დეფექტი 11","ინვარიანტის ტესტი"],
+  ["M13","SkillEmphasis: Disciplines + Evidence","Advanced/Expert მოითხოვს მტკიცებულებას.","","ინვარიანტის ტესტი"],
+  ["M14","Feedback: ConsentedAt · ConsentText · PublishedAt · ModeratedBy/At","","დეფექტი 20","ტესტი"],
+  ["M15","ShareLink: Focus · IncludesDrafts · ScopedTo · CreatedBy · PrivateNote","preview ცალკე აგრეგატის გარეშე.","დეფექტი 3","ტესტი"],
+  ["M16","MediaAsset: 10 ველი","Title · FocalX/Y · DurationMs · Placeholder · Bytes · ContentType · License · Attribution · OriginalFileName · Checksum.","დეფექტები 15·16·21·24","ტესტი"],
+  ["M17","Technology · Tool: Slug · WebsiteUrl · Icon","URL-ით ფილტრი ამის გარეშე შეუძლებელია.","დეფექტი 23","ტესტი"],
+  ["M18","User: TotpSecret · FailedAttempts · LockedUntil · SecurityStamp · TimeZone · Locale · Avatar","","","ტესტი"],
+  ["M19","Award / Recognition","Jam-ის ადგილი, ფესტივალის შერჩევა, hackathon — არსად არ ინახება. WorkItem-ზე owned კოლექცია.","ახალი ხარვეზი","ტესტი"],
+  ["M20","FilmFacet.Credits","მუსიკა, VO, ფერი, ხმა — ლიცენზირებულ მასალაზე იურიდიულია.","ახალი ხარვეზი","ტესტი"],
+  ["M21","CreatedAt / UpdatedAt ცენტრალურად","Shadow property-ები OnModelCreating-ში, concurrency stamp-ის მსგავსად.","დეფექტი 22","guardrail: ყოველ ფესვს აქვს"],
+  ["M22","ათი ახალი ინვარიანტი","facet_duplicate · facet_required · sequence_too_thin · panel_order · game_unreachable · jam_unnamed · role_required · duration_required · thread.single_discipline · skill.evidence_required.","FIELD-REF §N","თითოზე ტესტი"]
+ ],
+ s2:[
+  ["P1","Facet-ების JSON კონვერტორი + mapper","BlockMapper-ის ნიმუშით.","","round-trip ტესტი"],
+  ["P2","ხუთი საპროექციო ცხრილი","Facets · Tags · Technologies · Tools · Disciplines, FK cascade-ით.","SCHEMA §2","კონფიგურაციის ტესტი"],
+  ["P3","ProjectionInterceptor","SavingChanges-ში: სნეპშოტი → delete → insert.","ALGO §20.2","პროექცია = JSON guardrail"],
+  ["P4","Timestamp interceptor","CreatedAt/UpdatedAt ავტომატურად.","","ტესტი"],
+  ["P5","ახალი ცხრილების კონფიგურაცია","Disciplines · Threads · ThreadEvidence · ContentSnapshots · MediaVariants · IdempotencyKeys · ProcessedMessages.","","EF model guardrail"],
+  ["P6","TPH დისკრიმინატორის მოხსნა","","","EF model guardrail"],
+  ["P7","პირველი EF მიგრაცია","EnsureCreated იშლება. ორივე პროვაიდერზე.","დეფექტი 6 · ბლოკერი","ცარიელ ბაზაზე ეშვება"],
+  ["P8","მიგრაციის rollback ტესტი","ყოველ მიგრაციას rollback სკრიპტი და ტესტი.","","CI-ში"],
+  ["P9","ReferenceGuard → COUNT","მეხსიერებაში ჩატვირთვა იშლება.","დეფექტი 8","query-count ტესტი"],
+  ["P10","Testcontainers SQL Server","დღეს მხოლოდ SQLite ირბენს.","დეფექტი 10","ორივე პროვაიდერზე მწვანე"]
+ ],
+ s3:[
+  ["A1","Facet-ების use case-ები","Set/Replace თითო facet-ზე + ვალიდაცია.","","handler-ის ტესტი"],
+  ["A2","Thread-ის use case-ები","CRUD + მტკიცებულების მიბმა.","","ტესტი"],
+  ["A3","Snapshot + rollback use case-ები","","","ტესტი"],
+  ["A4","RelatedWorkQuery","cross-discipline ბონუსი, საპროექციო ცხრილებზე.","CROSS §02.3","ტესტი: ≥1 სხვა დისციპლინა"],
+  ["A5","CV-ში focus","წონა, არა ფილტრი.","","ტესტი: სხვა დისციპლინა რჩება"],
+  ["A6","Pipeline behaviors","Logging · Validation · Authorization · Idempotency · Transaction.","ARCH §09","თითოზე ტესტი"],
+  ["A7","RequireAuthorization + guardrail","დღეს 0-ჯერ გვხვდება.","დეფექტი 1","guardrail: ყოველი არა-საჯარო → 401"],
+  ["A8","StatusFor → EndsWith","work.block_not_found ახლა 400-ია.","დეფექტი 2","ორივე კოდზე ტესტი"],
+  ["A9","GET /api/v1/errors","შეცდომების კატალოგი.","","ტესტი: ყოველი კოდი კატალოგშია"],
+  ["A10","API ვერსირება /v1","","","მარშრუტების ტესტი"],
+  ["A11","ETag + If-Match","428 აკლია · 412 არ ემთხვევა.","","ტესტი"],
+  ["A12","Cursor paging","საჯარო სიებზე.","","ტესტი"],
+  ["A13","UseForwardedHeaders","rate limit პროქსის უკან გლობალურია.","დეფექტი 3","ტესტი"]
+ ],
+ s4:[
+  ["L1","Snapshot outbox handler","hash-ით დუბლიკატი არ იწერება.","","იდემპოტენტურობის ტესტი"],
+  ["L2","Preview ShareLink-ით","noindex + audit.","","ტესტი: დრაფტი მხოლოდ token-ით"],
+  ["L3","დაგეგმილი გამოქვეყნება","ScheduledPublishAt + handler.","","ტესტი"],
+  ["L4","მედია-პაიპლაინი","EXIF მოცილება, ვარიანტები, blurhash, checksum, magic bytes.","დეფექტები 16·24","ტესტი: EXIF ქრება"],
+  ["L5","MediaCollections","ბიბლიოთეკის ორგანიზაცია.","დეფექტი 21","ტესტი"],
+  ["L6","Markdown sanitization","XSS-ის მთავარი ვექტორი, სპეც. §7.3.","დეფექტი 5","ტესტი: script ქრება"],
+  ["L7","SpecPresets","სპეც. ორჯერ ითხოვდა.","","ტესტი"],
+  ["L8","Snapshot თემებზეც","ცუდი პალიტრა მთელ საიტს ცვლის.","","ტესტი"]
+ ],
+ s5:[
+  ["U1","Pages აგრეგატი","privacy · imprint · uses · now.","დეფექტი 19","ტესტი"],
+  ["U2","SiteSettings","საიტის სახელი, favicon, OG, robots.","","ტესტი"],
+  ["U3","ხელით Redirects","ძველი საიტის URL-ები.","","ტესტი"],
+  ["U4","schema.org JSON-LD","Person · SoftwareSourceCode · VideoObject · CreativeWork.","","ვალიდატორის ტესტი"],
+  ["U5","Video sitemap","AI-პროდაქშენის ყველაზე დიდი ერთჯერადი მოგება.","","XML ვალიდურია"],
+  ["U6","IndexNow ping","publish-ზე.","","ტესტი"],
+  ["U7","/architecture ენდპოინტი","Roslyn გრაფი + guardrail-ების შედეგები.","","ტესტი"],
+  ["U8","სიღრმის მარშრუტები","/panels (24-ად) · /systems · /play.","DEPTH §03","ტესტი: case study დაფას არ ატარებს"],
+  ["U9","/method","Thread-ები.","","ტესტი"],
+  ["U10","მონაცემთა ექსპორტი","GDPR პორტაბელობა.","","ტესტი"]
+ ],
+ s6:[
+  ["H1","ტესტები xUnit-ზე","dotnet test დღეს ნულს უშვებს და 0-ს აბრუნებს.","დეფექტი 4","494 ტესტი dotnet test-ით"],
+  ["H2","TOTP + ანგარიშის დაბლოკვა","","","ტესტი"],
+  ["H3","OpenTelemetry","traces + metrics, OTLP.","","ტესტი"],
+  ["H4","Polly","retry + jitter, circuit breaker, timeout.","","fault ტესტი"],
+  ["H5","Health checks გაყოფა","live vs ready — დღეს liveness DB-ზეა.","დეფექტი 7","ტესტი"],
+  ["H6","HSTS + Server-Timing","","","header ტესტი"],
+  ["H7","Query-count guardrail","DbCommandInterceptor, მარშრუტზე ბიუჯეტი.","LOAD §06","ბიუჯეტი წითლდება"],
+  ["H8","Fault injection","Testcontainers აჩერებს DB-ს.","","degradation მტკიცდება"],
+  ["H9","Stryker პირველი გაშვება","H1-ის შემდეგ შესაძლებელი ხდება.","","mutation score ჩაწერილია"],
+  ["H10","Backup + restore drill","აღდგენა ტესტირებული, არა დაგეგმილი.","","CI-ში ყოველკვირეული"],
+  ["H11","Vulnerability scan CI-ში","dotnet list package --vulnerable.","","build ტყდება"],
+  ["H12","დოკუმენტაციის ტესტი","BACKEND-MAP-ის რიცხვები რეალობას ემთხვევა.","","ტესტი"]
+ ]
+};
+
+const KEY = "folio-build-v1";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { done = {}; }
+
+let total = 0;
+for (const s in T) {
+  const host = document.getElementById(s);
+  T[s].forEach(function (t) {
+    total++;
+    const id = t[0], title = t[1], det = t[2], ref = t[3], ver = t[4];
+    const d = document.createElement("div");
+    d.className = "task" + (done[id] ? " done" : "");
+    d.dataset.id = id;
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = !!done[id];
+    cb.setAttribute("aria-label", id + " " + title);
+    cb.addEventListener("change", function () {
+      done[id] = cb.checked;
+      if (!cb.checked) delete done[id];
+      d.classList.toggle("done", cb.checked);
+      try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {}
+      paint();
+    });
+    const body = document.createElement("div");
+    body.className = "body";
+    let html = '<span class="id">' + id + '</span><span class="tt">' + title + "</span>";
+    if (det) html += '<p class="det">' + det + "</p>";
+    html += '<div class="mt">';
+    if (ref) html += '<span class="' + (ref.indexOf("დეფექტი") === 0 || ref.indexOf("ახალი") === 0 ? "x" : "f") + '">' + ref + "</span>";
+    if (ver) html += '<span class="v">✓ ' + ver + "</span>";
+    html += "</div>";
+    body.innerHTML = html;
+    d.appendChild(cb); d.appendChild(body);
+    host.appendChild(d);
+  });
+}
+
+function paint() {
+  const n = Object.keys(done).filter(function (k) { return done[k]; }).length;
+  document.getElementById("pi").style.width = (n / total * 100) + "%";
+  document.getElementById("pt").textContent = n + " / " + total;
+}
+paint();
+
+const fAll = document.getElementById("fAll"), fLeft = document.getElementById("fLeft");
+function filter(left) {
+  fAll.setAttribute("aria-pressed", String(!left));
+  fLeft.setAttribute("aria-pressed", String(left));
+  document.querySelectorAll(".task").forEach(function (t) {
+    t.style.display = left && t.classList.contains("done") ? "none" : "";
+  });
+}
+fAll.addEventListener("click", function () { filter(false); });
+fLeft.addEventListener("click", function () { filter(true); });
+document.getElementById("reset").addEventListener("click", function () {
+  done = {};
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  document.querySelectorAll(".task").forEach(function (t) {
+    t.classList.remove("done"); t.querySelector("input").checked = false; t.style.display = "";
+  });
+  filter(false); paint();
+});
+</script>
