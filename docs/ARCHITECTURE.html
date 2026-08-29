@@ -2541,6 +2541,18 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
         <td><code>LocalMediaStorage</code></td>
         <td>გადაწყვეტილება, არა კოდი — იხ. §21</td>
       </tr>
+      <tr>
+        <td class="num-col">13</td>
+        <td><b>შრიფტის ფაილები არ არსებობს.</b> <code>typography.css</code> <code>/fonts/*.woff2</code>-ს ითხოვს, <code>public/fonts/</code> კი არ არის და <code>fonts.ps1</code> patch bundle-ში დარჩა. მუშაობს მხოლოდ <code>local()</code> — ანუ ვიზიტორთა უმეტესობა Georgia-სა და system-ui-ს ხედავს</td>
+        <td><code>folio-app/public/fonts</code></td>
+        <td>30 წთ</td>
+      </tr>
+      <tr>
+        <td class="num-col">14</td>
+        <td>CLAUDE.md ტიპოგრაფიაზე ცდებოდა — „Source Serif 4" ეწერა, კოდში კი Instrument Serif + Noto Serif Georgian, unicode-range-ით გაყოფილი. ორენოვანი გადაწყვეტა, ანუ პროექტის ყველაზე საინტერესო ტიპოგრაფიული არჩევანი, საერთოდ არ იყო ჩაწერილი</td>
+        <td><code>CLAUDE.md</code></td>
+        <td><span class="chip ok">გასწორდა</span></td>
+      </tr>
     </tbody>
   </table>
   </div>
