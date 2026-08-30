@@ -117,6 +117,27 @@ public static class ProjectionTests
                 "a reference that did not change keeps its row");
         }
 
+        // An edit that touches nothing projected must still leave the projections alone. This is
+        // the case that caught a real bug: the disciplines were held in the domain but never
+        // mapped to a column, so a reloaded item came back with none, and the next save of an
+        // unrelated field would have quietly deleted every discipline row it had.
+        await using (var db = harness.NewContext())
+        {
+            var item = await db.WorkItems.FirstAsync(w => w.Id == id);
+            item.UpdateBasics("Ability Forge II", "Same work, better title.");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            Check.True(await db.Set<WorkItemDisciplineRow>().CountAsync(r => r.WorkItemId == id) == 1,
+                "editing a title does not drop the disciplines");
+            Check.True(await db.Set<WorkItemFacetRow>().CountAsync(r => r.WorkItemId == id) == 2,
+                "editing a title does not drop the facets");
+            Check.True(await db.Set<WorkItemTagRow>().CountAsync(r => r.WorkItemId == id) == 1,
+                "editing a title does not drop the tags");
+        }
+
         await using (var db = harness.NewContext())
         {
             var item = await db.WorkItems.FirstAsync(w => w.Id == id);

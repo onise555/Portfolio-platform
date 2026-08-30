@@ -42,6 +42,11 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
             .HasColumnName("FacetsJson")
             .HasConversion(Persist.Facets, Persist.ListComparer<WorkFacet>());
 
+        b.Property<List<DisciplineId>>("_disciplines")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("DisciplinesJson")
+            .HasConversion(Persist.Disciplines, Persist.ListComparer<DisciplineId>());
+
         b.Property<List<TagId>>("_tags")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasColumnName("TagsJson")
@@ -49,6 +54,7 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
 
         b.Ignore(x => x.Blocks);
         b.Ignore(x => x.Facets);
+        b.Ignore(x => x.Disciplines);
         b.Ignore(x => x.Tags);
         b.Ignore(x => x.DomainEvents);
     }

@@ -89,6 +89,11 @@ public static class Persist
             v => JsonStore.Write(v.Select(f => FacetMap.From(f)).ToList()),
             v => JsonStore.Read<List<FacetSnap>>(v).Select(f => FacetMap.To(f)).ToList());
 
+    public static readonly ValueConverter<List<DisciplineId>, string> Disciplines =
+        new ValueConverter<List<DisciplineId>, string>(
+            v => JsonStore.Write(v.Select(d => d.Value).ToList()),
+            v => JsonStore.Read<List<Guid>>(v).Select(g => new DisciplineId(g)).ToList());
+
     public static readonly ValueConverter<List<TagId>, string> Tags =
         new ValueConverter<List<TagId>, string>(
             v => JsonStore.Write(v.Select(t => t.Value).ToList()),

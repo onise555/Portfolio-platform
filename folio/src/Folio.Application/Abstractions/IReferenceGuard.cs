@@ -18,5 +18,6 @@ public enum ReferencedResource
     Media,
     Technology,
     Tool,
+    Discipline,
     Tag
 }
