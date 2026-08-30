@@ -16,6 +16,7 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
     private readonly List<ContentBlock> _blocks = new();
     private readonly List<TagId> _tags = new();
     private readonly List<WorkFacet> _facets = new();
+    private readonly List<DisciplineId> _disciplines = new();
 
     protected WorkItem(
         WorkItemId id, PortfolioId portfolioId, WorkKind kind,
@@ -46,6 +47,31 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
     public IReadOnlyList<TagId> Tags => _tags;
     public IReadOnlyList<WorkFacet> Facets => _facets;
+
+    /// <summary>
+    /// The fields of practice this work is filed under.
+    ///
+    /// <para>Deliberately not derived from the facets. A game carries a code facet and is still
+    /// games work, not fullstack work; a facet says what kind of content an item has, while a
+    /// discipline says whose work it is. Conflating the two is what would surface Unity projects
+    /// in a backend listing, which is the one thing a portfolio serving three practices cannot
+    /// afford to get wrong.</para>
+    /// </summary>
+    public IReadOnlyList<DisciplineId> Disciplines => _disciplines;
+
+    public Result ReplaceDisciplines(IReadOnlyList<DisciplineId> disciplines)
+    {
+        if (disciplines.Count == 0)
+            return Result.Fail(new Error("work.disciplines_required",
+                "Work has to be filed under at least one discipline."));
+        if (disciplines.Distinct().Count() != disciplines.Count)
+            return Result.Fail(new Error("work.disciplines_duplicate", "Disciplines must be unique."));
+
+        var copy = disciplines.ToList();
+        _disciplines.Clear();
+        _disciplines.AddRange(copy);
+        return Result.Ok();
+    }
 
     /// <summary>
     /// The facet of a given kind, or null. Typed so a caller reads
