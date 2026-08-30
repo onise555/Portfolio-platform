@@ -261,6 +261,65 @@ public static class CatalogUseCaseTests
 
         Check.Section("Media upload");
 
+        Check.Section("Disciplines");
+
+        var createDiscipline = new CreateDisciplineHandler(w.Disciplines, w.Users, w.Uow);
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(Guid.NewGuid(), "Storyboard", "storyboard", 0), default),
+            "user.forbidden", "a stranger cannot add to the shared vocabulary");
+
+        var storyboard = await createDiscipline.Handle(
+            new CreateDisciplineCommand(owner, "Storyboard", "storyboard", 0), default);
+        Check.Ok(storyboard, "discipline created");
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Storyboard", "storyboarding", 1), default),
+            "taxonomy.name_taken", "a duplicate name is refused");
+
+        // The slug is what a filter and a URL address, so two disciplines sharing one would make
+        // a route ambiguous. Refused by name and by slug independently.
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Story Boarding", "storyboard", 1), default),
+            "taxonomy.slug_taken", "a duplicate slug is refused even under a different name");
+
+        // Slug normalises rather than rejects, here as everywhere: "Concept Art" becomes
+        // "concept-art" instead of failing. What it refuses is input with nothing left after
+        // normalisation, which is the case a caller cannot recover from by guessing.
+        var normalised = await createDiscipline.Handle(
+            new CreateDisciplineCommand(owner, "Concept Art", "Concept Art", 5), default);
+        Check.Ok(normalised, "a slug with spaces and capitals is normalised, not refused");
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Bad", "!!", 0), default),
+            "slug.too_short", "a slug with nothing left after normalisation is refused");
+
+        var updateDiscipline = new UpdateDisciplineHandler(w.Disciplines, w.Users, w.Uow);
+        Check.Ok(await updateDiscipline.Handle(
+                new UpdateDisciplineCommand(owner, storyboard.Value, "Storyboarding", "storyboard", 2), default),
+            "renaming without changing the slug does not collide with itself");
+        Check.Fails(await updateDiscipline.Handle(
+                new UpdateDisciplineCommand(owner, Guid.NewGuid(), "X", "x", 0), default),
+            "discipline.not_found", "updating a discipline that is not there is refused");
+
+        var listDisciplines = new ListDisciplinesHandler(w.Disciplines);
+        await createDiscipline.Handle(new CreateDisciplineCommand(owner, "Shader Work", "shader-work", 1), default);
+        var ordered = await listDisciplines.Handle(new ListDisciplinesQuery(), default);
+        Check.True(
+            ordered.Value.Select(d => d.Name).SequenceEqual(new[] { "Shader Work", "Storyboarding", "Concept Art" }),
+            $"the list follows the taxonomy's own order, not insertion order "
+            + $"(got {string.Join(", ", ordered.Value.Select(d => $"{d.Name}:{d.Order}"))})");
+
+        var deleteDiscipline = new DeleteDisciplineHandler(w.Disciplines, w.Users, w.Guard, w.Uow);
+        w.Guard.Usages[(ReferencedResource.Discipline, storyboard.Value)] = 3;
+        Check.Fails(await deleteDiscipline.Handle(
+                new DeleteDisciplineCommand(owner, storyboard.Value), default),
+            "discipline.in_use", "a discipline still named by work, a facet or a section is not deletable");
+
+        w.Guard.Usages.Remove((ReferencedResource.Discipline, storyboard.Value));
+        Check.Ok(await deleteDiscipline.Handle(new DeleteDisciplineCommand(owner, storyboard.Value), default),
+            "an unreferenced discipline is deletable");
+
         var upload = new UploadMediaAssetHandler(w.Storage, w.Media, w.Users, w.Uow);
         using var empty = new MemoryStream();
         Check.Fails(await upload.Handle(new UploadMediaAssetCommand(owner, empty, "empty.png", "Alt"), default),

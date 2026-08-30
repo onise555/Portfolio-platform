@@ -41,6 +41,41 @@ public static class TaxonomyEndpoints
             user.Guarded(actor => h.SendNoContent(new DeleteTechnologyCommand(actor, technologyId), ct)))
             .WithName("DeleteTechnology");
 
+        var disciplines = app.MapGroup("/api/disciplines").WithTags("Taxonomy").WithFolioProblems();
+
+        disciplines.MapGet("/", (IQueryHandler<ListDisciplinesQuery, IReadOnlyList<DisciplineDto>> h,
+                CancellationToken ct) => h.Ask(new ListDisciplinesQuery(), ct))
+            .WithName("ListDisciplines")
+            .WithSummary("Public: the work filters and the section editor read the vocabulary from here.");
+
+        disciplines.MapGet("/{disciplineId:guid}", (Guid disciplineId,
+                IQueryHandler<GetDisciplineQuery, DisciplineDto> h, CancellationToken ct) =>
+                h.Ask(new GetDisciplineQuery(disciplineId), ct))
+            .WithName("GetDiscipline");
+
+        disciplines.MapPost("/", async (DisciplineRequest r, ICurrentUser user,
+            ICommandHandler<CreateDisciplineCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Created(
+                await h.Handle(new CreateDisciplineCommand(actor, r.Name, r.Slug, r.Order), ct),
+                id => $"/api/disciplines/{id}");
+        })
+            .WithName("CreateDiscipline")
+            .WithSummary("A fifth field of practice is a row here, not a deploy.");
+
+        disciplines.MapPut("/{disciplineId:guid}", (Guid disciplineId, DisciplineRequest r, ICurrentUser user,
+                ICommandHandler<UpdateDisciplineCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new UpdateDisciplineCommand(actor, disciplineId, r.Name, r.Slug, r.Order), ct)))
+            .WithName("UpdateDiscipline");
+
+        disciplines.MapDelete("/{disciplineId:guid}", (Guid disciplineId, ICurrentUser user,
+                ICommandHandler<DeleteDisciplineCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteDisciplineCommand(actor, disciplineId), ct)))
+            .WithName("DeleteDiscipline")
+            .WithSummary("Refused with a count while any work, facet or section still names it.");
+
         var tools = app.MapGroup("/api/tools").WithTags("Taxonomy").WithFolioProblems();
 
         tools.MapGet("/", (IQueryHandler<ListToolsQuery, IReadOnlyList<ToolDto>> h, CancellationToken ct) =>

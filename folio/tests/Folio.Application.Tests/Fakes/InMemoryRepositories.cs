@@ -220,6 +220,29 @@ public sealed class FakeMediaAssetRepository : IMediaAssetRepository
     public void Remove(MediaAsset asset) => Items.Remove(asset.Id);
 }
 
+public sealed class FakeDisciplineRepository : IDisciplineRepository
+{
+    public readonly Dictionary<DisciplineId, Discipline> Items = new();
+
+    public Task<Discipline?> GetById(DisciplineId id, CancellationToken ct) =>
+        Task.FromResult<Discipline?>(Items.TryGetValue(id, out var d) ? d : null);
+
+    public Task<IReadOnlyList<Discipline>> GetByIds(IReadOnlyList<DisciplineId> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Discipline>>(ids.Where(Items.ContainsKey).Select(id => Items[id]).ToList());
+
+    public Task<IReadOnlyList<Discipline>> List(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Discipline>>(Items.Values.ToList());
+
+    public Task<bool> NameExists(string name, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(d => d.Name == name));
+
+    public Task<bool> SlugExists(string slug, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(d => d.Slug.Value == slug));
+
+    public void Add(Discipline discipline) => Items[discipline.Id] = discipline;
+    public void Remove(Discipline discipline) => Items.Remove(discipline.Id);
+}
+
 public sealed class FakeTechnologyRepository : ITechnologyRepository
 {
     public readonly Dictionary<TechnologyId, Technology> Items = new();

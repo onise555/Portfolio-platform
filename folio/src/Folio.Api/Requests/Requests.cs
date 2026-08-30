@@ -70,6 +70,8 @@ public sealed record CreateMediaRequest(string Kind, string StorageKey, string? 
 public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? Height);
 
 // Taxonomy
+public sealed record DisciplineRequest(string Name, string Slug, int Order);
+
 public sealed record TaxonomyRequest(string Name, string Category);
 public sealed record TagRequest(string Name, string? Slug);
 
