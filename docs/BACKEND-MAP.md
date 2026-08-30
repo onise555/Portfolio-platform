@@ -1,6 +1,6 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 113 domain types, 49 enums, 104 endpoints,
+Extracted from the source, not from memory. 123 domain types, 52 enums, 104 endpoints,
 100 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
@@ -178,7 +178,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 - **EF Core 8**, TPH for WorkItem, JSON snapshots for embedded collections.
 - **Ten strongly typed ids**, each with a value converter registered centrally.
-- **Shadow concurrency stamp** on all ten aggregate roots, never on a TPH derived type.
+- **Shadow concurrency stamp** on all eleven aggregate roots, never on a TPH derived type.
 - **Outbox** with two real consumers: slug change writes a redirect row (chains collapse to
   one hop), publish evicts the output cache by tag.
 - **Audit interceptor** records entity, actor and the names of changed properties, never values.

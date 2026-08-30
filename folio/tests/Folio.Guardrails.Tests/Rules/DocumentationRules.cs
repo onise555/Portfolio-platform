@@ -80,11 +80,13 @@ public static class DocumentationRules
         Compare(map, @"(\d+)\s+enums", enums, "enums", "BACKEND-MAP");
         Compare(map, @"(\d+)\s+domain types", domainTypes, "domain types", "BACKEND-MAP");
         Compare(claude, @"(\d+)\s+Minimal API endpoints", routes, "endpoints", "CLAUDE.md");
+        Compare(claude, @"(\d+)\s+types", domainTypes, "domain types", "CLAUDE.md");
+        Compare(claude, @"(\d+)\s+enums", enums, "enums", "CLAUDE.md");
         Compare(claude, @"(\d+)\s+use cases", useCases, "use cases", "CLAUDE.md");
 
         // Written as a word in the documents, and about to become sixteen, so the count is
         // reported rather than matched — parsing English is not what this rule is for.
-        Check.True(aggregates == 10, $"the domain reports {aggregates} aggregate roots (documents say ten)");
+        Check.True(aggregates == 11, $"the domain reports {aggregates} aggregate roots (documents say eleven)");
 
         // Suite totals belong to the runner, which recomputes them, and not to prose, which
         // does not. Asserting their absence is what keeps ADR-14's "link, do not restate"

@@ -42,6 +42,12 @@ public readonly record struct TechnologyId(Guid Value)
     public override string ToString() => Value.ToString("N");
 }
 
+public readonly record struct DisciplineId(Guid Value)
+{
+    public static DisciplineId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
 public readonly record struct ToolId(Guid Value)
 {
     public static ToolId New() => new(Guid.NewGuid());
