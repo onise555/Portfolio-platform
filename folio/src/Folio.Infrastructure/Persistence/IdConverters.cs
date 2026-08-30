@@ -40,6 +40,11 @@ public sealed class PresentationProfileIdConverter : ValueConverter<Presentation
     public PresentationProfileIdConverter() : base(v => v.Value, v => new PresentationProfileId(v)) { }
 }
 
+public sealed class DisciplineIdConverter : ValueConverter<DisciplineId, Guid>
+{
+    public DisciplineIdConverter() : base(v => v.Value, v => new DisciplineId(v)) { }
+}
+
 public sealed class TechnologyIdConverter : ValueConverter<TechnologyId, Guid>
 {
     public TechnologyIdConverter() : base(v => v.Value, v => new TechnologyId(v)) { }

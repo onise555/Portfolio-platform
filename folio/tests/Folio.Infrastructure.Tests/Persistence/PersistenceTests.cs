@@ -10,6 +10,7 @@ public static class PersistenceTests
         using var harness = new SqliteHarness();
         var clock = new FixedClock();
 
+        FacetRoundTripTests.Run();
         await SchemaTests.Run(harness);
 
         var portfolioId = await PortfolioPersistenceTests.Run(harness, clock);

@@ -27,6 +27,7 @@ public sealed class FolioDbContext : DbContext
     public DbSet<PresentationProfile> PresentationProfiles => Set<PresentationProfile>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<Technology> Technologies => Set<Technology>();
+    public DbSet<Discipline> Disciplines => Set<Discipline>();
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
@@ -42,6 +43,7 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<ShareLinkId>().HaveConversion<ShareLinkIdConverter>();
         configurationBuilder.Properties<UserId>().HaveConversion<UserIdConverter>();
         configurationBuilder.Properties<PresentationProfileId>().HaveConversion<PresentationProfileIdConverter>();
+        configurationBuilder.Properties<DisciplineId>().HaveConversion<DisciplineIdConverter>();
         configurationBuilder.Properties<TechnologyId>().HaveConversion<TechnologyIdConverter>();
         configurationBuilder.Properties<ToolId>().HaveConversion<ToolIdConverter>();
         configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();

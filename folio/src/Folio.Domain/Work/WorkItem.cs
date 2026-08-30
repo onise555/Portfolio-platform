@@ -1,5 +1,6 @@
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
+using Folio.Domain.Work.Facets;
 
 namespace Folio.Domain.Work;
 
@@ -14,6 +15,7 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
 
     private readonly List<ContentBlock> _blocks = new();
     private readonly List<TagId> _tags = new();
+    private readonly List<WorkFacet> _facets = new();
 
     protected WorkItem(
         WorkItemId id, PortfolioId portfolioId, WorkKind kind,
@@ -43,6 +45,63 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
 
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
     public IReadOnlyList<TagId> Tags => _tags;
+    public IReadOnlyList<WorkFacet> Facets => _facets;
+
+    /// <summary>
+    /// The facet of a given kind, or null. Typed so a caller reads
+    /// <c>item.Facet&lt;GameFacet&gt;()</c> rather than casting the result of a search.
+    ///
+    /// <para>First, not Single: uniqueness is enforced on <see cref="FacetKind"/>, and the type
+    /// parameter is allowed to be <see cref="WorkFacet"/> itself, which every facet matches.</para>
+    /// </summary>
+    public TFacet? Facet<TFacet>() where TFacet : WorkFacet =>
+        _facets.OfType<TFacet>().FirstOrDefault();
+
+    public bool Has(FacetKind kind) => _facets.Any(f => f.Kind == kind);
+
+    public Result AddFacet(WorkFacet facet)
+    {
+        if (Has(facet.Kind))
+            return Result.Fail(new Error("work.facet_duplicate",
+                $"This item already has a {facet.Kind} facet."));
+
+        _facets.Add(facet);
+        return Result.Ok();
+    }
+
+    public Result RemoveFacet(FacetKind kind)
+    {
+        var existing = _facets.FirstOrDefault(f => f.Kind == kind);
+        if (existing is null)
+            return Result.Fail(new Error("work.facet_not_found",
+                $"This item has no {kind} facet."));
+
+        _facets.Remove(existing);
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Replaces one facet in place, or adds it if absent. The editing surface updates a whole
+    /// facet at a time, and remove-then-add would leave the item briefly without one.
+    /// </summary>
+    public Result SetFacet(WorkFacet facet)
+    {
+        _facets.RemoveAll(f => f.Kind == facet.Kind);
+        _facets.Add(facet);
+        return Result.Ok();
+    }
+
+    public Result ReplaceFacets(IReadOnlyList<WorkFacet> facets)
+    {
+        if (facets.Select(f => f.Kind).Distinct().Count() != facets.Count)
+            return Result.Fail(new Error("work.facet_duplicate",
+                "An item may carry at most one facet of each kind."));
+
+        var copy = facets.ToList();
+        _facets.Clear();
+        _facets.AddRange(copy);
+        return Result.Ok();
+    }
 
     protected static Result ValidateBasics(string title, string summary)
     {

@@ -5,6 +5,7 @@ using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence.Json;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -82,6 +83,11 @@ public static class Persist
         new ValueConverter<List<ContentBlock>, string>(
             v => JsonStore.Write(v.Select(b => ContentMap.From(b)).ToList()),
             v => JsonStore.Read<List<BlockSnap>>(v).Select(b => ContentMap.To(b)).ToList());
+
+    public static readonly ValueConverter<List<WorkFacet>, string> Facets =
+        new ValueConverter<List<WorkFacet>, string>(
+            v => JsonStore.Write(v.Select(f => FacetMap.From(f)).ToList()),
+            v => JsonStore.Read<List<FacetSnap>>(v).Select(f => FacetMap.To(f)).ToList());
 
     public static readonly ValueConverter<List<TagId>, string> Tags =
         new ValueConverter<List<TagId>, string>(
