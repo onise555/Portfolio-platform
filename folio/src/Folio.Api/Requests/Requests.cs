@@ -35,22 +35,14 @@ public sealed record FeedbackPolicyRequest(
 public sealed record SetThemeRequest(Guid? ThemeId);
 
 // Work items
-public sealed record CreateSoftwareProjectRequest(
-    string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
-    string? RepositoryUrl, string? LiveUrl, IReadOnlyList<Guid>? TechnologyIds);
-public sealed record CreateMediaProductionRequest(
-    string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
-    Guid VideoId, int DurationSeconds, string Role, string? Client, IReadOnlyList<Guid>? ToolIds);
-public sealed record CreateDesignWorkRequest(
-    string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
-    string Discipline, IReadOnlyList<Guid>? GalleryIds, string? Client, IReadOnlyList<Guid>? ToolIds);
 public sealed record UpdateWorkBasicsRequest(string Title, string Summary, DateOnly Start, DateOnly? End);
-public sealed record UpdateSoftwareRequest(string? RepositoryUrl, string? LiveUrl, IReadOnlyList<Guid>? TechnologyIds);
-public sealed record UpdateMediaRequest(
-    Guid VideoId, int DurationSeconds, string Role, string? Client, IReadOnlyList<Guid>? ToolIds);
-public sealed record UpdateDesignRequest(
-    string Discipline, IReadOnlyList<Guid>? GalleryIds, string? Client, IReadOnlyList<Guid>? ToolIds);
 public sealed record SeoRequest(string? MetaTitle, string? MetaDescription);
+public sealed record CreateWorkItemRequest(
+    string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
+    IReadOnlyList<Guid>? DisciplineIds);
+
+public sealed record SetDisciplinesRequest(IReadOnlyList<Guid>? DisciplineIds);
+
 public sealed record SetCoverRequest(Guid MediaId);
 public sealed record ReplaceBlocksRequest(IReadOnlyList<BlockDto> Blocks);
 public sealed record TagsRequest(IReadOnlyList<Guid> TagIds);

@@ -5,150 +5,86 @@ using Folio.Domain.Work;
 
 namespace Folio.Application.Work;
 
-public sealed record CreateSoftwareProjectCommand(
-    Guid ActorId, Guid PortfolioId, string Title, string Summary, string Slug,
-    DateOnly Start, DateOnly? End, string? RepositoryUrl, string? LiveUrl,
-    IReadOnlyList<Guid> TechnologyIds) : ICommand<Guid>;
-
-public sealed record CreateMediaProductionCommand(
-    Guid ActorId, Guid PortfolioId, string Title, string Summary, string Slug,
-    DateOnly Start, DateOnly? End, Guid VideoId, int DurationSeconds, string Role,
-    string? Client, IReadOnlyList<Guid> ToolIds) : ICommand<Guid>;
-
-public sealed record CreateDesignWorkCommand(
-    Guid ActorId, Guid PortfolioId, string Title, string Summary, string Slug,
-    DateOnly Start, DateOnly? End, string Discipline, IReadOnlyList<Guid> GalleryIds,
-    string? Client, IReadOnlyList<Guid> ToolIds) : ICommand<Guid>;
-
 /// <summary>
-/// Creation shares one pipeline across the three work kinds: validate the slug is free in
-/// this portfolio, build the period, then delegate to the kind-specific factory.
+/// Creating work is one command now, where it used to be three.
+///
+/// <para>The old shape had a create command per kind and a generic base class to share the slug
+/// and period handling between them - a fair amount of machinery whose only job was to reach a
+/// different factory at the end. With one concrete <see cref="WorkItem"/> there is one factory,
+/// and what used to be the kind is now facets, added afterwards by their own command.</para>
+///
+/// <para>Disciplines are supplied here rather than later because an item has to be filed to be
+/// listed at all, and something created without a home tends to stay without one.</para>
 /// </summary>
-public abstract class CreateWorkItemHandler<TCommand> : ICommandHandler<TCommand, Guid>
-    where TCommand : ICommand<Guid>
+public sealed record CreateWorkItemCommand(
+    Guid ActorId, Guid PortfolioId, string Title, string Summary, string Slug,
+    DateOnly Start, DateOnly? End, IReadOnlyList<Guid> DisciplineIds) : ICommand<Guid>;
+
+public sealed class CreateWorkItemHandler : ICommandHandler<CreateWorkItemCommand, Guid>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly IUnitOfWork _uow;
 
-    protected CreateWorkItemHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow)
+    public CreateWorkItemHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow)
     {
         _portfolios = portfolios;
         _work = work;
         _uow = uow;
     }
 
-    protected abstract Guid ActorOf(TCommand command);
-    protected abstract Guid PortfolioOf(TCommand command);
-    protected abstract string SlugOf(TCommand command);
-    protected abstract DateOnly StartOf(TCommand command);
-    protected abstract DateOnly? EndOf(TCommand command);
-    protected abstract Result<WorkItem> Build(PortfolioId portfolioId, Slug slug, DateRange period, TCommand command);
-
-    public async Task<Result<Guid>> Handle(TCommand command, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(CreateWorkItemCommand command, CancellationToken ct)
     {
-        var portfolio = await PortfolioAccess.ForOwner(_portfolios, PortfolioOf(command), ActorOf(command), ct);
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, command.PortfolioId, command.ActorId, ct);
         if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
 
-        var slug = Slug.Create(SlugOf(command));
+        var slug = Slug.Create(command.Slug);
         if (slug.IsFailure) return Result<Guid>.Fail(slug.Error);
 
         if (await _work.SlugExists(portfolio.Value.Id, slug.Value.Value, ct))
             return Result<Guid>.Fail(ApplicationErrors.WorkSlugTaken);
 
-        var period = DateRange.Create(StartOf(command), EndOf(command));
+        var period = DateRange.Create(command.Start, command.End);
         if (period.IsFailure) return Result<Guid>.Fail(period.Error);
 
-        var built = Build(portfolio.Value.Id, slug.Value, period.Value, command);
-        if (built.IsFailure) return Result<Guid>.Fail(built.Error);
+        var created = WorkItem.Create(
+            portfolio.Value.Id, command.Title, command.Summary, slug.Value, period.Value,
+            command.DisciplineIds.Select(id => new DisciplineId(id)).ToList());
+        if (created.IsFailure) return Result<Guid>.Fail(created.Error);
 
-        _work.Add(built.Value);
+        _work.Add(created.Value);
         await _uow.SaveChangesAsync(ct);
-        return Result<Guid>.Ok(built.Value.Id.Value);
+        return Result<Guid>.Ok(created.Value.Id.Value);
     }
 }
 
-public sealed class CreateSoftwareProjectHandler : CreateWorkItemHandler<CreateSoftwareProjectCommand>
+public sealed record SetWorkItemDisciplinesCommand(
+    Guid ActorId, Guid WorkItemId, IReadOnlyList<Guid> DisciplineIds) : ICommand<bool>;
+
+public sealed class SetWorkItemDisciplinesHandler : ICommandHandler<SetWorkItemDisciplinesCommand, bool>
 {
-    public CreateSoftwareProjectHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow)
-        : base(portfolios, work, uow) { }
+    private readonly IWorkItemRepository _work;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
 
-    protected override Guid ActorOf(CreateSoftwareProjectCommand c) => c.ActorId;
-    protected override Guid PortfolioOf(CreateSoftwareProjectCommand c) => c.PortfolioId;
-    protected override string SlugOf(CreateSoftwareProjectCommand c) => c.Slug;
-    protected override DateOnly StartOf(CreateSoftwareProjectCommand c) => c.Start;
-    protected override DateOnly? EndOf(CreateSoftwareProjectCommand c) => c.End;
-
-    protected override Result<WorkItem> Build(
-        PortfolioId portfolioId, Slug slug, DateRange period, CreateSoftwareProjectCommand c)
+    public SetWorkItemDisciplinesHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
     {
-        var repo = Mapping.Optional(c.RepositoryUrl, WebUrl.Create);
-        if (repo.IsFailure) return Result<WorkItem>.Fail(repo.Error);
-
-        var live = Mapping.Optional(c.LiveUrl, WebUrl.Create);
-        if (live.IsFailure) return Result<WorkItem>.Fail(live.Error);
-
-        var created = SoftwareProject.Create(portfolioId, c.Title, c.Summary, slug, period,
-            c.TechnologyIds.Select(id => new TechnologyId(id)).ToList(), repo.Value, live.Value);
-
-        return created.IsFailure
-            ? Result<WorkItem>.Fail(created.Error)
-            : Result<WorkItem>.Ok(created.Value);
+        _work = work;
+        _portfolios = portfolios;
+        _uow = uow;
     }
-}
 
-public sealed class CreateMediaProductionHandler : CreateWorkItemHandler<CreateMediaProductionCommand>
-{
-    public CreateMediaProductionHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow)
-        : base(portfolios, work, uow) { }
-
-    protected override Guid ActorOf(CreateMediaProductionCommand c) => c.ActorId;
-    protected override Guid PortfolioOf(CreateMediaProductionCommand c) => c.PortfolioId;
-    protected override string SlugOf(CreateMediaProductionCommand c) => c.Slug;
-    protected override DateOnly StartOf(CreateMediaProductionCommand c) => c.Start;
-    protected override DateOnly? EndOf(CreateMediaProductionCommand c) => c.End;
-
-    protected override Result<WorkItem> Build(
-        PortfolioId portfolioId, Slug slug, DateRange period, CreateMediaProductionCommand c)
+    public async Task<Result<bool>> Handle(SetWorkItemDisciplinesCommand c, CancellationToken ct)
     {
-        var role = Mapping.ToEnum<ProductionRole>(c.Role, "work.role");
-        if (role.IsFailure) return Result<WorkItem>.Fail(role.Error);
+        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
-        var created = MediaProduction.Create(portfolioId, c.Title, c.Summary, slug, period,
-            new MediaId(c.VideoId), TimeSpan.FromSeconds(c.DurationSeconds), role.Value,
-            c.ToolIds.Select(id => new ToolId(id)).ToList(),
-            string.IsNullOrWhiteSpace(c.Client) ? null : new ClientRef(c.Client.Trim()));
+        var filed = loaded.Value.ReplaceDisciplines(
+            c.DisciplineIds.Select(id => new DisciplineId(id)).ToList());
+        if (filed.IsFailure) return Result<bool>.Fail(filed.Error);
 
-        return created.IsFailure
-            ? Result<WorkItem>.Fail(created.Error)
-            : Result<WorkItem>.Ok(created.Value);
-    }
-}
-
-public sealed class CreateDesignWorkHandler : CreateWorkItemHandler<CreateDesignWorkCommand>
-{
-    public CreateDesignWorkHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow)
-        : base(portfolios, work, uow) { }
-
-    protected override Guid ActorOf(CreateDesignWorkCommand c) => c.ActorId;
-    protected override Guid PortfolioOf(CreateDesignWorkCommand c) => c.PortfolioId;
-    protected override string SlugOf(CreateDesignWorkCommand c) => c.Slug;
-    protected override DateOnly StartOf(CreateDesignWorkCommand c) => c.Start;
-    protected override DateOnly? EndOf(CreateDesignWorkCommand c) => c.End;
-
-    protected override Result<WorkItem> Build(
-        PortfolioId portfolioId, Slug slug, DateRange period, CreateDesignWorkCommand c)
-    {
-        var discipline = Mapping.ToEnum<DesignDiscipline>(c.Discipline, "work.discipline");
-        if (discipline.IsFailure) return Result<WorkItem>.Fail(discipline.Error);
-
-        var created = DesignWork.Create(portfolioId, c.Title, c.Summary, slug, period, discipline.Value,
-            c.GalleryIds.Select(id => new MediaId(id)).ToList(),
-            c.ToolIds.Select(id => new ToolId(id)).ToList(),
-            string.IsNullOrWhiteSpace(c.Client) ? null : new ClientRef(c.Client.Trim()));
-
-        return created.IsFailure
-            ? Result<WorkItem>.Fail(created.Error)
-            : Result<WorkItem>.Ok(created.Value);
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
     }
 }

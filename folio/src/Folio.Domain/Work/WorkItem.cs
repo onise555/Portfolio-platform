@@ -4,10 +4,20 @@ using Folio.Domain.Work.Facets;
 
 namespace Folio.Domain.Work;
 
-public abstract class WorkItem : AggregateRoot<WorkItemId>
+/// <summary>
+/// One piece of work.
+///
+/// <para>Concrete and sealed, where it used to be an abstract base over SoftwareProject,
+/// MediaProduction and DesignWork. That hierarchy asked which single thing a piece of work was,
+/// and answered wrongly for most of this portfolio: a Unity project is source code and a playable
+/// build, an AI short film is a film, a shot sequence and a record of how it was made. What an
+/// item contains is now carried by its facets, and whose work it is by its disciplines - two
+/// questions the old <c>Kind</c> column answered as one.</para>
+/// </summary>
+public sealed class WorkItem : AggregateRoot<WorkItemId>
 {
 #pragma warning disable CS8618 // EF Core materialization
-    protected WorkItem() { }
+    private WorkItem() { }
 #pragma warning restore CS8618
 
     public const int MaxTitleLength = 120;
@@ -16,13 +26,13 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
     private readonly List<ContentBlock> _blocks = new();
     private readonly List<TagId> _tags = new();
     private readonly List<WorkFacet> _facets = new();
+    private readonly List<DisciplineId> _disciplines = new();
 
-    protected WorkItem(
-        WorkItemId id, PortfolioId portfolioId, WorkKind kind,
+    private WorkItem(
+        WorkItemId id, PortfolioId portfolioId,
         string title, string summary, Slug slug, DateRange period) : base(id)
     {
         PortfolioId = portfolioId;
-        Kind = kind;
         Title = title;
         Summary = summary;
         Slug = slug;
@@ -32,7 +42,6 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
     }
 
     public PortfolioId PortfolioId { get; private set; }
-    public WorkKind Kind { get; private set; }
     public string Title { get; private set; }
     public string Summary { get; private set; }
     public Slug Slug { get; private set; }
@@ -46,6 +55,31 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
     public IReadOnlyList<TagId> Tags => _tags;
     public IReadOnlyList<WorkFacet> Facets => _facets;
+
+    /// <summary>
+    /// The fields of practice this work is filed under.
+    ///
+    /// <para>Deliberately not derived from the facets. A game carries a code facet and is still
+    /// games work, not fullstack work; a facet says what kind of content an item has, while a
+    /// discipline says whose work it is. Conflating the two is what would surface Unity projects
+    /// in a backend listing, which is the one thing a portfolio serving three practices cannot
+    /// afford to get wrong.</para>
+    /// </summary>
+    public IReadOnlyList<DisciplineId> Disciplines => _disciplines;
+
+    public Result ReplaceDisciplines(IReadOnlyList<DisciplineId> disciplines)
+    {
+        if (disciplines.Count == 0)
+            return Result.Fail(new Error("work.disciplines_required",
+                "Work has to be filed under at least one discipline."));
+        if (disciplines.Distinct().Count() != disciplines.Count)
+            return Result.Fail(new Error("work.disciplines_duplicate", "Disciplines must be unique."));
+
+        var copy = disciplines.ToList();
+        _disciplines.Clear();
+        _disciplines.AddRange(copy);
+        return Result.Ok();
+    }
 
     /// <summary>
     /// The facet of a given kind, or null. Typed so a caller reads
@@ -103,7 +137,27 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
         return Result.Ok();
     }
 
-    protected static Result ValidateBasics(string title, string summary)
+    /// <summary>
+    /// Creates a work item with nothing on it but its identity, its period and the disciplines it
+    /// is filed under. Facets, blocks, tags and a cover are added afterwards, because an item is
+    /// written before it is finished and the alternative is a factory with forty parameters.
+    /// </summary>
+    public static Result<WorkItem> Create(
+        PortfolioId portfolioId, string title, string summary, Slug slug, DateRange period,
+        IReadOnlyList<DisciplineId> disciplines)
+    {
+        var basics = ValidateBasics(title, summary);
+        if (basics.IsFailure) return Result<WorkItem>.Fail(basics.Error);
+
+        var item = new WorkItem(WorkItemId.New(), portfolioId, title.Trim(), summary.Trim(), slug, period);
+
+        var filed = item.ReplaceDisciplines(disciplines);
+        if (filed.IsFailure) return Result<WorkItem>.Fail(filed.Error);
+
+        return Result<WorkItem>.Ok(item);
+    }
+
+    private static Result ValidateBasics(string title, string summary)
     {
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > MaxTitleLength)
             return Result.Fail(new Error("work.title", $"Title is required (max {MaxTitleLength} chars)."));
@@ -209,6 +263,13 @@ public abstract class WorkItem : AggregateRoot<WorkItemId>
             return Result.Fail(new Error("work.cover_required", "A cover image is required to publish."));
         if (_blocks.Count == 0)
             return Result.Fail(new Error("work.blocks_required", "At least one content block is required to publish."));
+
+        // Under the old hierarchy every item was a software project or a production or a design,
+        // so it always carried something discipline-specific. A facetless item carries nothing:
+        // no repository, no build, no board, nothing a visitor filtering by discipline could be
+        // shown. It is a blog post in the work list.
+        if (_facets.Count == 0)
+            return Result.Fail(new Error("work.facet_required", "At least one facet is required to publish."));
 
         State = PublicationState.Published;
         PublishedAt = clock.UtcNow;

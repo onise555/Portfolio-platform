@@ -13,11 +13,14 @@ public static class WorkEndpoints
     {
         var pub = app.MapGroup("/api/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false);
 
-        pub.MapGet("/", async (string portfolioSlug, string? filter, int? page, int? size, HttpContext http,
+        pub.MapGet("/", async (string portfolioSlug, string? facets, string? disciplines, string? tags,
+                int? page, int? size, HttpContext http,
                 IQueryHandler<ListPublishedWorkQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
             CachedResults.Public(http,
-                await h.Handle(new ListPublishedWorkQuery(portfolioSlug, filter ?? "All", page, size), ct)))
-            .WithName("ListPublishedWork");
+                await h.Handle(
+                    new ListPublishedWorkQuery(portfolioSlug, facets, disciplines, tags, page, size), ct)))
+            .WithName("ListPublishedWork")
+            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
         pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, HttpContext http,
                 IQueryHandler<GetPublishedWorkItemQuery, WorkItemDto> h, CancellationToken ct) =>
@@ -26,40 +29,24 @@ public static class WorkEndpoints
 
         var scoped = app.MapGroup("/api/portfolios/{portfolioId:guid}/work").WithTags("Work").WithFolioProblems();
 
-        scoped.MapGet("/", (Guid portfolioId, string? filter, int? page, int? size, ICurrentUser user,
+        scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
+                int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListWorkItemsQuery(actor, portfolioId, filter ?? "All", page, size), ct)))
-            .WithName("ListWorkItems");
+            user.Guarded(actor => h.Ask(
+                new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size), ct)))
+            .WithName("ListWorkItems")
+            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
-        scoped.MapPost("/software", async (Guid portfolioId, CreateSoftwareProjectRequest r, ICurrentUser user,
-            ICommandHandler<CreateSoftwareProjectCommand, Guid> h, CancellationToken ct) =>
+        scoped.MapPost("/", async (Guid portfolioId, CreateWorkItemRequest r, ICurrentUser user,
+            ICommandHandler<CreateWorkItemCommand, Guid> h, CancellationToken ct) =>
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
-            var result = await h.Handle(new CreateSoftwareProjectCommand(actor, portfolioId, r.Title, r.Summary,
-                r.Slug, r.Start, r.End, r.RepositoryUrl, r.LiveUrl,
-                r.TechnologyIds ?? Array.Empty<Guid>()), ct);
+            var result = await h.Handle(new CreateWorkItemCommand(actor, portfolioId, r.Title, r.Summary,
+                r.Slug, r.Start, r.End, r.DisciplineIds ?? Array.Empty<Guid>()), ct);
             return ApiResults.Created(result, id => $"/api/work/{id}");
-        }).WithName("CreateSoftwareProject");
-
-        scoped.MapPost("/media", async (Guid portfolioId, CreateMediaProductionRequest r, ICurrentUser user,
-            ICommandHandler<CreateMediaProductionCommand, Guid> h, CancellationToken ct) =>
-        {
-            if (!user.TryActor(out var actor, out var deny)) return deny!;
-            var result = await h.Handle(new CreateMediaProductionCommand(actor, portfolioId, r.Title, r.Summary,
-                r.Slug, r.Start, r.End, r.VideoId, r.DurationSeconds, r.Role, r.Client,
-                r.ToolIds ?? Array.Empty<Guid>()), ct);
-            return ApiResults.Created(result, id => $"/api/work/{id}");
-        }).WithName("CreateMediaProduction");
-
-        scoped.MapPost("/design", async (Guid portfolioId, CreateDesignWorkRequest r, ICurrentUser user,
-            ICommandHandler<CreateDesignWorkCommand, Guid> h, CancellationToken ct) =>
-        {
-            if (!user.TryActor(out var actor, out var deny)) return deny!;
-            var result = await h.Handle(new CreateDesignWorkCommand(actor, portfolioId, r.Title, r.Summary,
-                r.Slug, r.Start, r.End, r.Discipline, r.GalleryIds ?? Array.Empty<Guid>(), r.Client,
-                r.ToolIds ?? Array.Empty<Guid>()), ct);
-            return ApiResults.Created(result, id => $"/api/work/{id}");
-        }).WithName("CreateDesignWork");
+        })
+            .WithName("CreateWorkItem")
+            .WithSummary("Creates the item; facets are attached afterwards, one call each.");
 
         var item = app.MapGroup("/api/work/{workItemId:guid}").WithTags("Work").WithFolioProblems();
 
@@ -117,20 +104,24 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(new ReplaceWorkItemTagsCommand(actor, workItemId, r.TagIds), ct)))
             .WithName("ReplaceWorkItemTags");
 
-        item.MapPut("/software", (Guid workItemId, UpdateSoftwareRequest r, ICurrentUser user,
-                ICommandHandler<UpdateSoftwareProjectCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateSoftwareProjectCommand(actor, workItemId, r.RepositoryUrl, r.LiveUrl, r.TechnologyIds ?? Array.Empty<Guid>()), ct)))
-            .WithName("UpdateSoftwareProject");
+        // One route for every facet, because the facet names itself. Three kind-shaped routes
+        // would have become seven, and an eighth facet an eighth route.
+        item.MapPut("/facets", (Guid workItemId, FacetDto r, ICurrentUser user,
+                ICommandHandler<SetWorkItemFacetCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetWorkItemFacetCommand(actor, workItemId, r), ct)))
+            .WithName("SetWorkItemFacet")
+            .WithSummary("Adds or replaces one facet; the payload names which.");
 
-        item.MapPut("/media", (Guid workItemId, UpdateMediaRequest r, ICurrentUser user,
-                ICommandHandler<UpdateMediaProductionCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateMediaProductionCommand(actor, workItemId, r.VideoId, r.DurationSeconds, r.Role, r.Client, r.ToolIds ?? Array.Empty<Guid>()), ct)))
-            .WithName("UpdateMediaProduction");
+        item.MapDelete("/facets/{kind}", (Guid workItemId, string kind, ICurrentUser user,
+                ICommandHandler<RemoveWorkItemFacetCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemoveWorkItemFacetCommand(actor, workItemId, kind), ct)))
+            .WithName("RemoveWorkItemFacet");
 
-        item.MapPut("/design", (Guid workItemId, UpdateDesignRequest r, ICurrentUser user,
-                ICommandHandler<UpdateDesignWorkCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateDesignWorkCommand(actor, workItemId, r.Discipline, r.GalleryIds ?? Array.Empty<Guid>(), r.Client, r.ToolIds ?? Array.Empty<Guid>()), ct)))
-            .WithName("UpdateDesignWork");
+        item.MapPut("/disciplines", (Guid workItemId, SetDisciplinesRequest r, ICurrentUser user,
+                ICommandHandler<SetWorkItemDisciplinesCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetWorkItemDisciplinesCommand(actor, workItemId, r.DisciplineIds ?? Array.Empty<Guid>()), ct)))
+            .WithName("SetWorkItemDisciplines");
 
         item.MapPost("/publish", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<PublishWorkItemCommand, bool> h, CancellationToken ct) =>

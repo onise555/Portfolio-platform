@@ -10,19 +10,18 @@ public static class WorkItemPersistenceTests
 {
     public static async Task<WorkItemId> Run(SqliteHarness harness, FixedClock clock, PortfolioId portfolioId)
     {
-        Check.Section("Work item TPH + blocks");
+        Check.Section("Work item, blocks and facets");
 
         WorkItemId projectId;
         var coverId = MediaId.New();
 
         await using (var db = harness.NewContext())
         {
-            var project = SoftwareProject.Create(portfolioId, "Subtitle Translator",
+            var project = WorkItem.Create(portfolioId, "Subtitle Translator",
                 "Chrome MV3 extension with a shared translation memory.",
                 Slug.Create("subtitle-translator").Value,
                 DateRange.Create(new DateOnly(2025, 4, 1), null).Value,
-                new[] { TechnologyId.New(), TechnologyId.New() },
-                WebUrl.Create("https://github.com/onise/subtitle-translator").Value).Value;
+                new[] { DisciplineId.New() }).Value;
 
             project.SetCover(coverId);
             project.ReplaceBlocks(new ContentBlock[]
@@ -60,11 +59,16 @@ public static class WorkItemPersistenceTests
 
             project.Publish(clock);
 
-            var media = MediaProduction.Create(portfolioId, "CEO Ep4", "Vertical AI drama episode.",
+            // The same work the deleted MediaProduction subtype used to carry, now a film facet
+            // on an ordinary item - which is the whole migration in four lines.
+            var media = WorkItem.Create(portfolioId, "CEO Ep4", "Vertical AI drama episode.",
                 Slug.Create("ceo-ep4").Value,
                 DateRange.Create(new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 1)).Value,
-                MediaId.New(), TimeSpan.FromMinutes(3), ProductionRole.FullProduction,
-                client: new ClientRef("Chris Berkenkamp")).Value;
+                new[] { DisciplineId.New() }).Value;
+
+            media.SetFacet(FilmFacet.Create(FilmFormat.ShortFilm, ProductionRole.FullProduction,
+                video: MediaId.New(), duration: TimeSpan.FromMinutes(3),
+                client: new ClientRef("Chris Berkenkamp")).Value);
 
             db.WorkItems.Add(project);
             db.WorkItems.Add(media);
@@ -75,11 +79,11 @@ public static class WorkItemPersistenceTests
         await using (var db = harness.NewContext())
         {
             var loaded = await db.WorkItems.FirstAsync(w => w.Id == projectId);
-            Check.True(loaded is SoftwareProject, "TPH resolved the concrete type");
 
-            var project = (SoftwareProject)loaded;
-            Check.True(project.TechStack.Count == 2, "tech stack restored");
-            Check.True(project.RepositoryUrl!.Value.EndsWith("subtitle-translator"), "repository url restored");
+            var project = loaded;
+            Check.True(project.Facet<CodeFacet>()!.TechStack.Count == 1, "tech stack restored");
+            Check.True(project.Facet<CodeFacet>()!.Repository!.Value.EndsWith("subtitle-translator"),
+                "repository url restored");
             Check.True(project.Blocks.Count == 4, "all four blocks restored");
             Check.True(project.Blocks[0] is RichTextBlock && project.Blocks[3] is DecisionBlock,
                 "block types preserved in order");
@@ -119,9 +123,10 @@ public static class WorkItemPersistenceTests
             Check.True(!json.Contains("\"Genre\""),
                 "an unset field inside a branch is omitted rather than stored as null");
 
-            var media = await db.WorkItems.OfType<MediaProduction>().FirstAsync();
-            Check.True(media.Client!.Name == "Chris Berkenkamp" && media.Duration == TimeSpan.FromMinutes(3),
-                "media production fields restored");
+            var episode = await db.WorkItems.FirstAsync(w => w.Slug == Slug.Create("ceo-ep4").Value);
+            var film = episode.Facet<FilmFacet>()!;
+            Check.True(film.Client!.Name == "Chris Berkenkamp" && film.Duration == TimeSpan.FromMinutes(3),
+                "film facet fields restored");
 
             var published = await db.WorkItems
                 .Where(w => w.PortfolioId == portfolioId && w.State == PublicationState.Published)

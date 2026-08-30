@@ -40,13 +40,19 @@ public static class PortfolioTests
         Check.Ok(portfolio.Publish(clock), "publish succeeds when complete");
         Check.True(portfolio.DomainEvents.Any(e => e is PortfolioPublished), "publish raised PortfolioPublished");
 
-        var dup = portfolio.Sections.Select(s => s with { Kind = SectionKind.About }).ToList();
-        Check.Fails(portfolio.ReplaceSections(dup), "portfolio.sections_invalid", "duplicate section kinds rejected");
+        // Identity is the key now, not the kind: three Work sections are the point, two sections
+        // answering to the same key are the mistake.
+        var sameKind = portfolio.Sections.Select((s, i) =>
+            s with { Kind = SectionKind.Work, Key = Slug.Create($"work-{i}").Value }).ToList();
+        Check.Ok(portfolio.ReplaceSections(sameKind), "several sections may share one kind");
+
+        var dup = portfolio.Sections.Select(s => s with { Key = Slug.Create("about").Value }).ToList();
+        Check.Fails(portfolio.ReplaceSections(dup), "portfolio.sections_invalid", "duplicate section keys rejected");
 
         var gap = new List<PortfolioSection>
         {
-            new(SectionKind.Work, 0, true, null, WorkKindFilter.All),
-            new(SectionKind.Contact, 2, true, null, WorkKindFilter.All)
+            new(SectionKind.Work, Slug.Create("work").Value, 0, true, null, WorkFilter.All),
+            new(SectionKind.Contact, Slug.Create("contact").Value, 2, true, null, WorkFilter.All)
         };
         Check.Fails(portfolio.ReplaceSections(gap), "portfolio.sections_invalid", "gapped section orders rejected");
 

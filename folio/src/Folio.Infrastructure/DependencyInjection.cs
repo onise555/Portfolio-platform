@@ -7,6 +7,7 @@ using Folio.Infrastructure.Search;
 using Folio.Infrastructure.Security;
 using Folio.Infrastructure.Seo;
 using Folio.Infrastructure.Persistence;
+using Folio.Infrastructure.Persistence.Projections;
 using Folio.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<OutboxSaveChangesInterceptor>();
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddSingleton<ConcurrencyStampInterceptor>();
+        services.AddSingleton<ProjectionSyncInterceptor>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         services.AddDbContext<FolioDbContext>((sp, options) =>
@@ -31,6 +33,7 @@ public static class DependencyInjection
             options.AddInterceptors(
                 sp.GetRequiredService<ConcurrencyStampInterceptor>(),
                 sp.GetRequiredService<OutboxSaveChangesInterceptor>(),
+                sp.GetRequiredService<ProjectionSyncInterceptor>(),
                 sp.GetRequiredService<AuditSaveChangesInterceptor>());
             configureDb(options);
         });

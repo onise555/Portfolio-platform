@@ -2,6 +2,7 @@ using Folio.Domain.Common;
 using Folio.Domain.Composition;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 using Folio.TestKit.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -34,8 +35,9 @@ public static class PortfolioPersistenceTests
 
             var portfolio = Portfolio.Create(UserId.New(), Slug.Create("onise").Value, profile, contact).Value;
 
-            var styledSection = new PortfolioSection(SectionKind.Work, 0, true, "Selected Work",
-                WorkKindFilter.Software,
+            var styledSection = new PortfolioSection(SectionKind.Work,
+                Slug.Create("engineering").Value, 0, true, "Selected Work",
+                WorkFilter.Create(new[] { FacetKind.Code }).Value,
                 Layout: LayoutSpec.Create(LayoutPrimitive.Grid, grid: GridSpec.Create(3, 24).Value).Value,
                 Motion: MotionFixtures.SafeFade(),
                 Style: StyleSpec.Create(SemanticTag.Article, fontStep: 2,
@@ -44,7 +46,7 @@ public static class PortfolioPersistenceTests
             portfolio.ReplaceSections(new[]
             {
                 styledSection,
-                new PortfolioSection(SectionKind.About, 1, true, null, WorkKindFilter.All)
+                new PortfolioSection(SectionKind.About, Slug.Create("about").Value, 1, true, null, WorkFilter.All)
             });
 
             portfolio.ReplaceExperience(new[]

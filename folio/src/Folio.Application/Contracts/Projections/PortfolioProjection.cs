@@ -15,7 +15,8 @@ public static class PortfolioProjection
                 p.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList()),
             p.Sections
                 .Select(s => new SectionDto(
-                    s.Kind.ToString(), s.Order, s.IsVisible, s.CustomTitle, s.Filter.ToString(),
+                    s.Kind.ToString(), s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,
+                    WorkFilterMapper.FromDomain(s.Filter),
                     CompositionMapper.FromDomain(s.Layout),
                     CompositionMapper.FromDomain(s.Motion),
                     CompositionMapper.FromDomain(s.Style)))
