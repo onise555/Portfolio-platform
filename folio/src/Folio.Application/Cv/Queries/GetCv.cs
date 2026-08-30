@@ -4,6 +4,7 @@ using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Cv;
 
@@ -43,11 +44,13 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
 
+        // A client cares what it looked like; an engineer cares how it was built. The test is
+        // now "does this carry code" rather than "is this a software project", which is the same
+        // question asked of an item that can also be a game or a film.
         var ordered = lens.Value switch
         {
-            // A client cares what it looked like; an engineer cares how it was built.
-            CvLens.Client => items.OrderBy(w => w.Kind == WorkKind.Software ? 1 : 0).ToList(),
-            _ => items.OrderBy(w => w.Kind == WorkKind.Software ? 0 : 1).ToList()
+            CvLens.Client => items.OrderBy(w => w.Has(FacetKind.Code) ? 1 : 0).ToList(),
+            _ => items.OrderBy(w => w.Has(FacetKind.Code) ? 0 : 1).ToList()
         };
 
         var take = lens.Value == CvLens.Recruiter ? 4 : ordered.Count;
@@ -55,9 +58,9 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         var projects = ordered.Take(take).Select(w => new CvProjectDto(
             w.Title,
             w.Summary,
-            lens.Value == CvLens.Engineer && w is SoftwareProject s ? s.RepositoryUrl?.Value : null,
-            w is SoftwareProject sp
-                ? sp.TechStack.Select(t => names.TryGetValue(t.Value, out var n) ? n : t.ToString()).ToList()
+            lens.Value == CvLens.Engineer ? w.Facet<CodeFacet>()?.Repository?.Value : null,
+            w.Facet<CodeFacet>() is { } code
+                ? code.TechStack.Select(t => names.TryGetValue(t.Value, out var n) ? n : t.ToString()).ToList()
                 : Array.Empty<string>(),
             Period(w.Period))).ToList();
 

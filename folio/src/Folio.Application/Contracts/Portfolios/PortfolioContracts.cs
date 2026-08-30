@@ -12,8 +12,22 @@ public sealed record ContactDto(string Email, string? Phone, string? BookingUrl,
 /// section already had — so reordering sections in a simple UI never silently discards design
 /// work done in the composition editor.
 /// </summary>
+/// <summary>
+/// A filter over three dimensions. Terms within one are alternatives; the dimensions narrow each
+/// other. Everything omitted means "do not narrow on this", so an empty filter is everything.
+/// </summary>
+public sealed record WorkFilterDto(
+    IReadOnlyList<string>? Facets = null,
+    IReadOnlyList<Guid>? DisciplineIds = null,
+    IReadOnlyList<Guid>? TagIds = null);
+
+/// <summary>
+/// <c>Key</c> is what allows three Work sections on one page - Engineering, Games, Film - each
+/// with its own filter and title. Kind alone allowed exactly one of each, which is the shape a
+/// single-discipline portfolio has.
+/// </summary>
 public sealed record SectionDto(
-    string Kind, int Order, bool IsVisible, string? Title, string Filter,
+    string Kind, string Key, int Order, bool IsVisible, string? Title, WorkFilterDto? Filter = null,
     LayoutSpecDto? Layout = null, MotionSpecDto? Motion = null, StyleSpecDto? Style = null);
 
 public sealed record SkillDto(Guid TechnologyId, string? TechnologyName, string Tier, string? Level, string? Note);

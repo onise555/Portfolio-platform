@@ -2,24 +2,32 @@ namespace Folio.Application.Contracts;
 
 public sealed record SeoDto(string? MetaTitle, string? MetaDescription);
 
+/// <summary>
+/// A card in a list. <c>Kind</c> became <c>Facets</c> and <c>Disciplines</c>: a card now says what
+/// the work contains and whose work it is, which is two answers where there used to be one.
+/// </summary>
 public sealed record WorkItemSummaryDto(
-    Guid Id, string Kind, string Title, string Summary, string Slug,
+    Guid Id, IReadOnlyList<string> Facets, IReadOnlyList<Guid> DisciplineIds,
+    string Title, string Summary, string Slug,
     Guid? CoverImageId, string State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End);
 
+/// <summary>
+/// One work item in full.
+///
+/// <para>The twelve trailing fields this record used to carry - repository, live url, video,
+/// duration, role, discipline, gallery, client, tools - were three kinds' worth of shape flattened
+/// into one DTO, where at most one group was ever populated and a reader had to know the Kind to
+/// tell which. They are one list of facets now, each carrying its own shape, and the reader is
+/// told which by the facet's own type.</para>
+/// </summary>
 public sealed record WorkItemDto(
-    Guid Id, Guid PortfolioId, string Kind, string Title, string Summary, string Slug,
+    Guid Id, Guid PortfolioId, string Title, string Summary, string Slug,
     Guid? CoverImageId, string State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End,
     SeoDto Seo,
     LayoutSpecDto? CustomLayout,
     IReadOnlyList<BlockDto> Blocks,
     IReadOnlyList<Guid> TagIds,
-    // Software
-    string? RepositoryUrl = null, string? LiveUrl = null, IReadOnlyList<Guid>? TechnologyIds = null,
-    // Media
-    Guid? VideoId = null, string? Duration = null, string? Role = null,
-    // Design
-    string? Discipline = null, IReadOnlyList<Guid>? GalleryIds = null,
-    // Shared by media and design
-    string? Client = null, IReadOnlyList<Guid>? ToolIds = null);
+    IReadOnlyList<Guid> DisciplineIds,
+    IReadOnlyList<FacetDto> Facets);

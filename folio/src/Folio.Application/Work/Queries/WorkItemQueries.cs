@@ -55,7 +55,9 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
     }
 }
 
-public sealed record ListWorkItemsQuery(Guid ActorId, Guid PortfolioId, string Filter, int? Page, int? Size)
+public sealed record ListWorkItemsQuery(
+    Guid ActorId, Guid PortfolioId, string? Facets, string? DisciplineIds, string? TagIds,
+    int? Page, int? Size)
     : IQuery<Page<WorkItemSummaryDto>>;
 
 public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>>
@@ -74,7 +76,7 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
         if (portfolio.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(portfolio.Error);
 
-        var filter = Mapping.ToEnum<WorkKindFilter>(q.Filter, "work.filter");
+        var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
         if (filter.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(filter.Error);
 
         var page = await _work.ListByPortfolio(
@@ -84,7 +86,8 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
     }
 }
 
-public sealed record ListPublishedWorkQuery(string PortfolioSlug, string Filter, int? Page, int? Size)
+public sealed record ListPublishedWorkQuery(
+    string PortfolioSlug, string? Facets, string? DisciplineIds, string? TagIds, int? Page, int? Size)
     : IQuery<Page<WorkItemSummaryDto>>;
 
 public sealed class ListPublishedWorkHandler : IQueryHandler<ListPublishedWorkQuery, Page<WorkItemSummaryDto>>
@@ -104,7 +107,7 @@ public sealed class ListPublishedWorkHandler : IQueryHandler<ListPublishedWorkQu
         if (portfolio is null || portfolio.State != PublicationState.Published)
             return Result<Page<WorkItemSummaryDto>>.Fail(ApplicationErrors.PortfolioNotFound);
 
-        var filter = Mapping.ToEnum<WorkKindFilter>(q.Filter, "work.filter");
+        var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
         if (filter.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(filter.Error);
 
         var page = await _work.ListByPortfolio(

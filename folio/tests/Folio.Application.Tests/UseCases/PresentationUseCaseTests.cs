@@ -70,14 +70,14 @@ public static class PresentationUseCaseTests
             new[] { new MotionTrackDto("Opacity", new[] { new KeyframeDto(0m, 0m), new KeyframeDto(1m, 1m) }, 240) });
         Check.Fails(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
         {
-            new SectionDto("Work", 0, true, null, "All", Motion: hover)
+            new SectionDto("Work", "work", 0, true, null, null, Motion: hover)
         }), default), "portfolio.section_motion", "hover motion on a section rejected through the API");
 
         var heavy = new MotionSpecDto("OnInView",
             new[] { new MotionTrackDto("TranslateY", new[] { new KeyframeDto(0m, 20m), new KeyframeDto(1m, 0m) }, 320) });
         Check.Fails(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
         {
-            new SectionDto("Work", 0, true, null, "All", Motion: heavy)
+            new SectionDto("Work", "work", 0, true, null, null, Motion: heavy)
         }), default), "motion.fallback_required",
             "motion-heavy composition is refused unless it declares a reduced-motion fallback");
 
@@ -87,12 +87,13 @@ public static class PresentationUseCaseTests
 
         Check.Ok(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
         {
-            new SectionDto("Work", 0, true, "Selected Work", "Software",
+            new SectionDto("Work", "engineering", 0, true, "Selected Work",
+                new WorkFilterDto(new[] { "Code" }),
                 Layout: new LayoutSpecDto("Grid", Grid: new GridSpecDto(3, 24)),
                 Motion: accessible,
                 Style: new StyleSpecDto("Article", FontStep: 2, BackgroundRole: "Surface",
                     PaddingStep: 4, MaxWidthPx: 720)),
-            new SectionDto("About", 1, true, null, "All")
+            new SectionDto("About", "about", 1, true, null)
         }), default), "a fully composed section is accepted");
 
         var admin = await new GetPortfolioByIdHandler(w.Portfolios, w.Technologies)
@@ -105,8 +106,9 @@ public static class PresentationUseCaseTests
         // Reordering with a minimal payload must not discard the design.
         Check.Ok(await sections.Handle(new ReplacePortfolioSectionsCommand(owner, portfolioId, new[]
         {
-            new SectionDto("About", 0, true, null, "All"),
-            new SectionDto("Work", 1, true, "Selected Work", "Software")
+            new SectionDto("About", "about", 0, true, null),
+            new SectionDto("Work", "engineering", 1, true, "Selected Work",
+                new WorkFilterDto(new[] { "Code" }))
         }), default), "sections reordered with a bare payload");
 
         admin = await new GetPortfolioByIdHandler(w.Portfolios, w.Technologies)

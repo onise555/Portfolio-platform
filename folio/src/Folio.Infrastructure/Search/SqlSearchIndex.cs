@@ -46,11 +46,14 @@ public sealed class SqlSearchIndex : ISearchIndex
             .ThenByDescending(w => w.PublishedAt)
             .Skip(page.Skip)
             .Take(page.Size)
-            .Select(w => new { w.Id, w.Title, w.Summary, w.Slug, w.Kind })
+            .Select(w => new { w.Id, w.Title, w.Summary, w.Slug })
             .ToListAsync(ct);
 
         var hits = rows
-            .Select(r => new SearchHitDto(r.Kind.ToString(), r.Id.Value, r.Title,
+            // One kind, because there is one entity here now. It stays on the contract because
+            // search will grow to cover portfolios and pages, and a result that cannot say what
+            // it is cannot be rendered with the right icon.
+            .Select(r => new SearchHitDto("work", r.Id.Value, r.Title,
                 Snippet(r.Summary), $"/p/{slug}/{r.Slug.Value}"))
             .ToList();
 

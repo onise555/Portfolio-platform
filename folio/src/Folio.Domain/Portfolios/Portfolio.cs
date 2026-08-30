@@ -57,11 +57,11 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
 
     private static IEnumerable<PortfolioSection> DefaultSections() => new[]
     {
-        new PortfolioSection(SectionKind.Work, 0, true, null, WorkKindFilter.All),
-        new PortfolioSection(SectionKind.About, 1, true, null, WorkKindFilter.All),
-        new PortfolioSection(SectionKind.Skills, 2, true, null, WorkKindFilter.All),
-        new PortfolioSection(SectionKind.Testimonials, 3, true, null, WorkKindFilter.All),
-        new PortfolioSection(SectionKind.Contact, 4, true, null, WorkKindFilter.All)
+        new PortfolioSection(SectionKind.Work, Slug.Create("work").Value, 0, true, null, WorkFilter.All),
+        new PortfolioSection(SectionKind.About, Slug.Create("about").Value, 1, true, null, WorkFilter.All),
+        new PortfolioSection(SectionKind.Skills, Slug.Create("skills").Value, 2, true, null, WorkFilter.All),
+        new PortfolioSection(SectionKind.Testimonials, Slug.Create("testimonials").Value, 3, true, null, WorkFilter.All),
+        new PortfolioSection(SectionKind.Contact, Slug.Create("contact").Value, 4, true, null, WorkFilter.All)
     };
 
     public Result UpdateProfile(Profile profile)
@@ -94,8 +94,10 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         if (sections.Count == 0)
             return Result.Fail(new Error("portfolio.sections_invalid", "At least one section is required."));
 
-        if (sections.Select(s => s.Kind).Distinct().Count() != sections.Count)
-            return Result.Fail(new Error("portfolio.sections_invalid", "Each section kind may appear only once."));
+        // Keyed, not kinded. Three Work sections - Engineering, Games, Film - are the point of
+        // this portfolio; what must not repeat is the key that addresses one of them.
+        if (sections.Select(s => s.Key.Value).Distinct().Count() != sections.Count)
+            return Result.Fail(new Error("portfolio.sections_invalid", "Each section key may appear only once."));
 
         var orders = sections.Select(s => s.Order).OrderBy(o => o).ToList();
         for (var i = 0; i < orders.Count; i++)

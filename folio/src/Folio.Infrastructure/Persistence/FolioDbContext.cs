@@ -66,9 +66,9 @@ public sealed class FolioDbContext : DbContext
         // Every aggregate root gets a concurrency token, added centrally so a new aggregate
         // cannot be introduced without one.
         //
-        // Only the root of an inheritance hierarchy is stamped: in TPH the derived types share
-        // one table, so declaring the property on SoftwareProject as well as WorkItem would be
-        // the same column twice and EF refuses to build the model at all.
+        // The base-type guard survives the removal of the work item hierarchy: no aggregate has
+        // derived types today, but the rule that only a root is stamped is what keeps a future
+        // one from declaring the same column twice, which EF refuses to build a model for.
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
         {
             if (entity.BaseType is not null) continue;

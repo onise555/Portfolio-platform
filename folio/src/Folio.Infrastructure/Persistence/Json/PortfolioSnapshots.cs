@@ -9,8 +9,15 @@ public sealed record ProfileSnap(string FullName, string? Headline, string? Bio,
     string? Location, AvailabilityStatus Availability, string? AvailabilityNote);
 public sealed record SocialSnap(SocialKind Kind, string Label, string Url);
 public sealed record ContactSnap(string Email, string? Phone, string? BookingUrl, IReadOnlyList<SocialSnap> Links);
-public sealed record SectionSnap(SectionKind Kind, int Order, bool IsVisible, string? CustomTitle,
-    Domain.Work.WorkKindFilter Filter, LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style);
+/// <summary>A stored filter: three lists of terms, each narrowing the others.</summary>
+public sealed record WorkFilterSnap(
+    IReadOnlyList<Domain.Work.Facets.FacetKind> Facets,
+    IReadOnlyList<Guid> Disciplines,
+    IReadOnlyList<Guid> Tags);
+
+public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool IsVisible,
+    string? CustomTitle, WorkFilterSnap Filter,
+    LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style);
 public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap Period, string? Summary,
     EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl);
 public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description);
@@ -45,11 +52,19 @@ public static class PortfolioMap
             s.BookingUrl is null ? null : WebUrl.Create(s.BookingUrl).Value).Value;
 
     public static SectionSnap From(PortfolioSection s) =>
-        new(s.Kind, s.Order, s.IsVisible, s.CustomTitle, s.Filter,
+        new(s.Kind, s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,
+            new WorkFilterSnap(
+                s.Filter.Facets.ToList(),
+                s.Filter.Disciplines.Select(d => d.Value).ToList(),
+                s.Filter.Tags.Select(t => t.Value).ToList()),
             CompositionMap.From(s.Layout), CompositionMap.From(s.Motion), CompositionMap.From(s.Style));
 
     public static PortfolioSection To(SectionSnap s) =>
-        new(s.Kind, s.Order, s.IsVisible, s.CustomTitle, s.Filter,
+        new(s.Kind, Domain.Common.Slug.Create(s.Key).Value, s.Order, s.IsVisible, s.CustomTitle,
+            Domain.Work.WorkFilter.Create(
+                s.Filter.Facets,
+                s.Filter.Disciplines.Select(d => new Domain.Common.DisciplineId(d)).ToList(),
+                s.Filter.Tags.Select(t => new Domain.Common.TagId(t)).ToList()).Value,
             CompositionMap.To(s.Layout), CompositionMap.To(s.Motion), CompositionMap.To(s.Style));
 
     public static ExperienceSnap From(ExperienceEntry e) =>

@@ -12,44 +12,71 @@ public static class WorkUseCaseTests
     {
         Check.Section("Work items");
 
-        var software = new CreateSoftwareProjectHandler(w.Portfolios, w.Work, w.Uow);
-        var cmd = new CreateSoftwareProjectCommand(owner, portfolioId, "Subtitle Translator",
+        var engineering = Guid.NewGuid();
+        var film = Guid.NewGuid();
+        var graphics = Guid.NewGuid();
+
+        var create = new CreateWorkItemHandler(w.Portfolios, w.Work, w.Uow);
+        var cmd = new CreateWorkItemCommand(owner, portfolioId, "Subtitle Translator",
             "Chrome MV3 extension with a shared translation memory.", "subtitle-translator",
-            new DateOnly(2025, 4, 1), null, "https://github.com/onise/subtitle-translator", null,
-            Array.Empty<Guid>());
-        var project = await software.Handle(cmd, default);
-        Check.Ok(project, "software project created");
-        Check.Fails(await software.Handle(cmd, default), "work.slug_taken", "duplicate slug rejected");
+            new DateOnly(2025, 4, 1), null, new[] { engineering });
+        var project = await create.Handle(cmd, default);
+        Check.Ok(project, "work item created");
+        Check.Fails(await create.Handle(cmd, default), "work.slug_taken", "duplicate slug rejected");
 
-        var media = new CreateMediaProductionHandler(w.Portfolios, w.Work, w.Uow);
-        var episode = await media.Handle(new CreateMediaProductionCommand(owner, portfolioId, "CEO Ep4",
-            "Vertical AI drama episode.", "ceo-ep4", new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 1),
-            Guid.NewGuid(), 180, "FullProduction", "Chris Berkenkamp", Array.Empty<Guid>()), default);
-        Check.Ok(episode, "media production created");
-        Check.Fails(await media.Handle(new CreateMediaProductionCommand(owner, portfolioId, "Bad", "Bad.",
-            "bad-duration", new DateOnly(2026, 3, 1), null, Guid.NewGuid(), 0, "FullProduction", null,
-            Array.Empty<Guid>()), default), "work.duration", "zero duration rejected");
+        Check.Fails(await create.Handle(new CreateWorkItemCommand(owner, portfolioId, "Homeless",
+                "Filed nowhere.", "homeless", new DateOnly(2026, 1, 1), null, Array.Empty<Guid>()), default),
+            "work.disciplines_required", "work filed under no discipline rejected");
 
-        var design = new CreateDesignWorkHandler(w.Portfolios, w.Work, w.Uow);
-        var art = await design.Handle(new CreateDesignWorkCommand(owner, portfolioId, "CEO key art",
-            "Poster set.", "ceo-key-art", new DateOnly(2026, 2, 1), null, "Graphic",
-            Array.Empty<Guid>(), "Chris Berkenkamp", Array.Empty<Guid>()), default);
-        Check.Ok(art, "design work created");
+        var episode = await create.Handle(new CreateWorkItemCommand(owner, portfolioId, "CEO Ep4",
+            "Vertical AI drama episode.", "ceo-ep4",
+            new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 1), new[] { film }), default);
+        Check.Ok(episode, "a second item created");
+
+        var art = await create.Handle(new CreateWorkItemCommand(owner, portfolioId, "CEO key art",
+            "Poster set.", "ceo-key-art", new DateOnly(2026, 2, 1), null, new[] { graphics }), default);
+        Check.Ok(art, "a third item created");
 
         Check.Section("Work editing");
+
+        var setFacet = new SetWorkItemFacetHandler(w.Work, w.Portfolios, w.Uow);
 
         var basics = new UpdateWorkItemBasicsHandler(w.Work, w.Portfolios, w.Uow);
         Check.Ok(await basics.Handle(new UpdateWorkItemBasicsCommand(owner, project.Value,
             "Subtitle Translator", "Real-time Georgian subtitles in the browser.",
             new DateOnly(2025, 4, 1), null), default), "basics updated");
 
-        var kindUpdate = new UpdateMediaProductionHandler(w.Work, w.Portfolios, w.Uow);
-        Check.Fails(await kindUpdate.Handle(new UpdateMediaProductionCommand(owner, project.Value,
-                Guid.NewGuid(), 120, "Editor", null, Array.Empty<Guid>()), default),
-            "work.wrong_kind", "media update refused on a software project");
-        Check.Ok(await kindUpdate.Handle(new UpdateMediaProductionCommand(owner, episode.Value,
-                Guid.NewGuid(), 240, "Director", "Chris Berkenkamp", Array.Empty<Guid>()), default),
-            "media production updated");
+        // work.wrong_kind is gone with the hierarchy: there is no wrong kind to be, so a film
+        // facet lands on any item. What used to be checked in the handler is checked by the
+        // facet's own factory, which is where the rule always belonged.
+        Check.Fails(await setFacet.Handle(new SetWorkItemFacetCommand(owner, episode.Value,
+                new FacetDto("film", Film: new FilmFacetDto("ShortFilm", "Director",
+                    VideoId: Guid.NewGuid(), DurationSeconds: 0))), default),
+            "facet.duration", "zero-duration film refused by the facet, not by the handler");
+
+        Check.Ok(await setFacet.Handle(new SetWorkItemFacetCommand(owner, episode.Value,
+                new FacetDto("film", Film: new FilmFacetDto("ShortFilm", "Director",
+                    VideoId: Guid.NewGuid(), DurationSeconds: 240, Client: "Chris Berkenkamp"))), default),
+            "film facet set");
+
+        Check.Ok(await setFacet.Handle(new SetWorkItemFacetCommand(owner, episode.Value,
+                new FacetDto("film", Film: new FilmFacetDto("ShortFilm", "Editor",
+                    VideoId: Guid.NewGuid(), DurationSeconds: 300))), default),
+            "setting a facet twice replaces it rather than colliding");
+
+        Check.Fails(await setFacet.Handle(new SetWorkItemFacetCommand(owner, project.Value,
+                new FacetDto("hologram")), default),
+            "facet.unknown_type", "unknown facet type rejected");
+
+        Check.Ok(await setFacet.Handle(new SetWorkItemFacetCommand(owner, art.Value,
+                new FacetDto("design", Design: new DesignFacetDto(graphics))), default),
+            "design facet set");
+
+        var removeFacet = new RemoveWorkItemFacetHandler(w.Work, w.Portfolios, w.Uow);
+        Check.Fails(await removeFacet.Handle(new RemoveWorkItemFacetCommand(owner, project.Value, "Game"), default),
+            "work.facet_not_found", "removing a facet the item does not have rejected");
+        Check.Ok(await removeFacet.Handle(new RemoveWorkItemFacetCommand(owner, art.Value, "Design"), default),
+            "design facet removed");
 
         var blocks = new ReplaceWorkItemBlocksHandler(w.Work, w.Portfolios, w.Uow);
         Check.Fails(await blocks.Handle(new ReplaceWorkItemBlocksCommand(owner, project.Value,
@@ -66,25 +93,61 @@ public static class WorkUseCaseTests
             "work.cover_required", "domain invariant surfaces through the handler");
         var cover = new SetWorkItemCoverHandler(w.Work, w.Portfolios, w.Uow);
         await cover.Handle(new SetWorkItemCoverCommand(owner, project.Value, Guid.NewGuid()), default);
+
+        // The invariant that arrived with facets, reached through the handler like the others.
+        Check.Fails(await publish.Handle(new PublishWorkItemCommand(owner, project.Value), default),
+            "work.facet_required", "publishing an item with no facet refused");
+
+        Check.Ok(await setFacet.Handle(new SetWorkItemFacetCommand(owner, project.Value,
+                new FacetDto("code", Code: new CodeFacetDto(
+                    new[] { Guid.NewGuid() },
+                    RepositoryUrl: "https://github.com/onise/subtitle-translator"))), default),
+            "code facet set");
+
         Check.Ok(await publish.Handle(new PublishWorkItemCommand(owner, project.Value), default),
             "work item published");
 
         Check.Section("Work queries");
 
         var listAll = new ListWorkItemsHandler(w.Portfolios, w.Work);
-        var all = await listAll.Handle(new ListWorkItemsQuery(owner, portfolioId, "All", null, null), default);
+        var all = await listAll.Handle(
+            new ListWorkItemsQuery(owner, portfolioId, null, null, null, null, null), default);
         Check.True(all.Value.TotalCount == 3 && all.Value.Items.Count == 3, "owner sees drafts and published alike");
-        var onlySoftware = await listAll.Handle(new ListWorkItemsQuery(owner, portfolioId, "Software", null, null), default);
-        Check.True(onlySoftware.Value.TotalCount == 1, "kind filter applied");
+
+        var byFacet = await listAll.Handle(
+            new ListWorkItemsQuery(owner, portfolioId, "film", null, null, null, null), default);
+        Check.True(byFacet.Value.TotalCount == 1, "facet filter applied");
+
+        var byDiscipline = await listAll.Handle(
+            new ListWorkItemsQuery(owner, portfolioId, null, film.ToString(), null, null, null), default);
+        Check.True(byDiscipline.Value.TotalCount == 1, "discipline filter applied");
+
+        // Dimensions narrow each other: the film item is filed under film, not under engineering.
+        var narrowed = await listAll.Handle(
+            new ListWorkItemsQuery(owner, portfolioId, "film", engineering.ToString(), null, null, null), default);
+        Check.True(narrowed.Value.TotalCount == 0, "facet and discipline narrow each other rather than widen");
+
+        Check.Fails(await listAll.Handle(
+                new ListWorkItemsQuery(owner, portfolioId, "hologram", null, null, null, null), default),
+            "filter.facet", "an unknown facet in a filter is rejected rather than ignored");
 
         var listPublic = new ListPublishedWorkHandler(w.Portfolios, w.Work);
-        var published = await listPublic.Handle(new ListPublishedWorkQuery("onise-dev", "All", null, null), default);
+        var published = await listPublic.Handle(
+            new ListPublishedWorkQuery("onise-dev", null, null, null, null, null), default);
         Check.True(published.Value.TotalCount == 1, "visitors see published work only");
 
         var detail = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
         var dto = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
-        Check.True(dto.Value.Kind == "Media" && dto.Value.Client == "Chris Berkenkamp",
-            "the projection carries kind-specific fields");
+        var filmDto = dto.Value.Facets.Single(f => f.Type == "film").Film!;
+        Check.True(filmDto.DurationSeconds == 300 && filmDto.Role == "Editor",
+            "the projection carries the facet's own shape, not a flattened union of every kind");
+
+        // Set replaces the whole facet rather than merging into it. The second call omitted the
+        // client, so the client is gone - which is what an editor sending a complete form means,
+        // and the opposite of what a merge would do with a field the user cleared.
+        Check.True(filmDto.Client is null,
+            "setting a facet replaces it wholesale: a field left out is a field removed");
+        Check.True(dto.Value.DisciplineIds.Single() == film, "the projection carries the disciplines");
 
         Check.Section("Showcase, sharing, feedback, deletion");
 

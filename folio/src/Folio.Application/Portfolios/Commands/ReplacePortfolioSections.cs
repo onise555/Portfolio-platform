@@ -22,17 +22,22 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
     {
         // Composition supplied in the payload wins; anything omitted is carried over per section
         // kind, so a reorder that only meant to change order never wipes the design.
-        var existing = portfolio.Sections.ToDictionary(s => s.Kind);
+        var existing = portfolio.Sections.ToDictionary(s => s.Key.Value, StringComparer.Ordinal);
 
         var sections = Mapping.All(c.Sections, dto =>
         {
             var kind = Mapping.ToEnum<SectionKind>(dto.Kind, "section.kind");
             if (kind.IsFailure) return Result<PortfolioSection>.Fail(kind.Error);
 
-            var filter = Mapping.ToEnum<WorkKindFilter>(dto.Filter, "section.filter");
+            var key = Slug.Create(dto.Key);
+            if (key.IsFailure) return Result<PortfolioSection>.Fail(key.Error);
+
+            var filter = WorkFilterMapper.ToDomain(dto.Filter);
             if (filter.IsFailure) return Result<PortfolioSection>.Fail(filter.Error);
 
-            existing.TryGetValue(kind.Value, out var previous);
+            // Carried over by key, not by kind: with three Work sections, kind no longer
+            // identifies which one's design is being preserved.
+            existing.TryGetValue(key.Value.Value, out var previous);
 
             var layout = previous?.Layout;
             if (dto.Layout is not null)
@@ -59,7 +64,8 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
             }
 
             return Result<PortfolioSection>.Ok(new PortfolioSection(
-                kind.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value, layout, motion, style));
+                kind.Value, key.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value,
+                layout, motion, style));
         });
         if (sections.IsFailure) return sections;
 

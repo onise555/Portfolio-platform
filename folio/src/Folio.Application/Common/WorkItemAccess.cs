@@ -19,17 +19,4 @@ public static class WorkItemAccess
 
         return Result<WorkItem>.Ok(item);
     }
-
-    public static async Task<Result<T>> ForOwner<T>(
-        IWorkItemRepository work, IPortfolioRepository portfolios,
-        Guid workItemId, Guid actorId, CancellationToken ct) where T : WorkItem
-    {
-        var item = await ForOwner(work, portfolios, workItemId, actorId, ct);
-        if (item.IsFailure) return Result<T>.Fail(item.Error);
-
-        return item.Value is T typed
-            ? Result<T>.Ok(typed)
-            : Result<T>.Fail(new Error("work.wrong_kind",
-                $"This work item is not a {typeof(T).Name}."));
-    }
 }

@@ -1,6 +1,7 @@
 using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Abstractions;
 
@@ -17,7 +18,7 @@ public interface IWorkItemRepository
     Task<bool> SlugExists(PortfolioId portfolioId, string slug, CancellationToken ct);
 
     Task<Page<WorkItemListRow>> ListByPortfolio(
-        PortfolioId portfolioId, WorkKindFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct);
+        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct);
 
     /// <summary>Unpaged, for cascade deletes and sitemap generation only.</summary>
     Task<IReadOnlyList<WorkItem>> ListAll(PortfolioId portfolioId, bool publishedOnly, CancellationToken ct);
@@ -26,8 +27,15 @@ public interface IWorkItemRepository
     void Remove(WorkItem item);
 }
 
-/// <summary>A row of a work list: everything a card needs, nothing it does not.</summary>
+/// <summary>
+/// A row of a work list: everything a card needs, nothing it does not.
+///
+/// <para><c>Kind</c> became <c>Facets</c> and <c>Disciplines</c>, because a card now says what an
+/// item contains and whose work it is rather than which of three boxes it fell into. Both come
+/// from the projection tables, so the list still costs one query and never touches the JSON.</para>
+/// </summary>
 public sealed record WorkItemListRow(
-    Guid Id, WorkKind Kind, string Title, string Summary, string Slug,
+    Guid Id, IReadOnlyList<FacetKind> Facets, IReadOnlyList<Guid> Disciplines,
+    string Title, string Summary, string Slug,
     Guid? CoverImageId, PublicationState State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End);

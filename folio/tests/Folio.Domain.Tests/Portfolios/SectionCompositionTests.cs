@@ -1,6 +1,8 @@
+using Folio.Domain.Common;
 using Folio.Domain.Composition;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 using Folio.TestKit.Fixtures;
 
@@ -15,7 +17,7 @@ public static class SectionCompositionTests
         var clock = new FixedClock();
         var portfolio = PortfolioTests.BuildDraft("onise-sections");
 
-        var hoverSection = new PortfolioSection(SectionKind.Work, 0, true, null, WorkKindFilter.All,
+        var hoverSection = new PortfolioSection(SectionKind.Work, Slug.Create("work").Value, 0, true, null, WorkFilter.All,
             Motion: MotionFixtures.Hover());
         Check.Fails(portfolio.ReplaceSections(new[] { hoverSection }),
             "portfolio.section_motion", "hover-triggered section motion rejected");
@@ -23,7 +25,8 @@ public static class SectionCompositionTests
         var articleStyle = StyleSpec.Create(SemanticTag.Article, fontStep: 2,
             backgroundRole: ColorRole.Surface, paddingStep: 4, maxWidthPx: 720).Value;
 
-        var styled = new PortfolioSection(SectionKind.Work, 0, true, "Selected Work", WorkKindFilter.Software,
+        var styled = new PortfolioSection(SectionKind.Work, Slug.Create("engineering").Value, 0, true, "Selected Work",
+            WorkFilter.Create(new[] { FacetKind.Code }).Value,
             Layout: LayoutSpec.Create(LayoutPrimitive.Stack).Value,
             Motion: MotionFixtures.SafeFade(),
             Style: articleStyle);

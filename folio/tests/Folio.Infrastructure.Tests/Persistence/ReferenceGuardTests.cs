@@ -10,7 +10,7 @@ using Folio.TestKit;
 namespace Folio.Infrastructure.Tests;
 
 /// <summary>
-/// Each of the twenty-six reference sites is counted, and counted once.
+/// Each of the twenty-one reference sites is counted, and counted once.
 ///
 /// <para>The guardrail suite proves the guard has declared every site the domain can hold. It
 /// cannot prove the counting works: a site can be declared and then counted under the wrong
@@ -44,17 +44,12 @@ public static class ReferenceGuardTests
         var stepOutput = MediaId.New();
         var avatar = MediaId.New();
         var certificate = MediaId.New();
-        var productionVideo = MediaId.New();
-        var designGallery = MediaId.New();
 
         var codeTech = TechnologyId.New();
         var skillTech = TechnologyId.New();
-        var projectTech = TechnologyId.New();
 
         var filmTool = ToolId.New();
         var designTool = ToolId.New();
-        var productionTool = ToolId.New();
-        var designWorkTool = ToolId.New();
 
         var tag = TagId.New();
         var itemDiscipline = DisciplineId.New();
@@ -63,9 +58,7 @@ public static class ReferenceGuardTests
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
                 galleryImage, panelImage, deliveredShot, stepReference, stepOutput,
-                avatar, certificate, productionVideo, designGallery,
-                codeTech, skillTech, projectTech,
-                filmTool, designTool, productionTool, designWorkTool,
+                avatar, certificate, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline));
 
         await using var db = harness.NewContext();
@@ -86,24 +79,19 @@ public static class ReferenceGuardTests
             ("GenerationStep.References", stepReference),
             ("GenerationStep.Output", stepOutput),
             ("Profile.Avatar", avatar),
-            ("CertificateEntry.Image", certificate),
-            ("MediaProduction.Video", productionVideo),
-            ("DesignWork.Gallery", designGallery)
+            ("CertificateEntry.Image", certificate)
         }.Select(x => (x.Item1, x.Item2.Value)).ToList());
 
         await Counts(guard, ReferencedResource.Technology, new (string, Guid)[]
         {
             ("CodeFacet.TechStack", codeTech.Value),
-            ("SkillEmphasis.Technology", skillTech.Value),
-            ("SoftwareProject.TechStack", projectTech.Value)
+            ("SkillEmphasis.Technology", skillTech.Value)
         });
 
         await Counts(guard, ReferencedResource.Tool, new (string, Guid)[]
         {
             ("FilmFacet.Tools", filmTool.Value),
-            ("DesignFacet.Tools", designTool.Value),
-            ("MediaProduction.Tools", productionTool.Value),
-            ("DesignWork.Tools", designWorkTool.Value)
+            ("DesignFacet.Tools", designTool.Value)
         });
 
         await Counts(guard, ReferencedResource.Tag, new (string, Guid)[]
@@ -144,9 +132,9 @@ public static class ReferenceGuardTests
         MediaId Cover, MediaId InMediaBlock, MediaId Before, MediaId After,
         MediaId FilmVideo, MediaId FilmPoster, MediaId SystemClip, MediaId GalleryImage,
         MediaId PanelImage, MediaId DeliveredShot, MediaId StepReference, MediaId StepOutput,
-        MediaId Avatar, MediaId Certificate, MediaId ProductionVideo, MediaId DesignGallery,
-        TechnologyId CodeTech, TechnologyId SkillTech, TechnologyId ProjectTech,
-        ToolId FilmTool, ToolId DesignTool, ToolId ProductionTool, ToolId DesignWorkTool,
+        MediaId Avatar, MediaId Certificate,
+        TechnologyId CodeTech, TechnologyId SkillTech,
+        ToolId FilmTool, ToolId DesignTool,
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
@@ -169,14 +157,13 @@ public static class ReferenceGuardTests
         var period = DateRange.Create(new DateOnly(2026, 1, 1), null).Value;
         var aspect = AspectRatio.Create(16, 9).Value;
 
-        var project = SoftwareProject.Create(portfolio.Id, "Reference Carrier",
+        var project = WorkItem.Create(portfolio.Id, "Reference Carrier",
             "Holds one reference of every kind the domain allows.",
             Slug.Create("reference-carrier").Value, period,
-            new[] { id.ProjectTech }).Value;
+            new[] { id.ItemDiscipline }).Value;
 
         project.SetCover(id.Cover);
         project.ReplaceTags(new[] { id.Tag });
-        project.ReplaceDisciplines(new[] { id.ItemDiscipline });
         project.ReplaceBlocks(new ContentBlock[]
         {
             MediaBlock.Create(0, id.InMediaBlock, MediaLayout.FullBleed).Value,
@@ -215,22 +202,8 @@ public static class ReferenceGuardTests
             }).Value
         });
 
-        var production = MediaProduction.Create(portfolio.Id, "Reference Production",
-            "A production carrying a video and a tool.",
-            Slug.Create("reference-production").Value, period,
-            id.ProductionVideo, TimeSpan.FromMinutes(2), ProductionRole.Director,
-            new[] { id.ProductionTool }).Value;
-
-        var design = DesignWork.Create(portfolio.Id, "Reference Design",
-            "Design work carrying a gallery image and a tool.",
-            Slug.Create("reference-design").Value, period,
-            DesignDiscipline.Graphic,
-            new[] { id.DesignGallery }, new[] { id.DesignWorkTool }).Value;
-
         db.Portfolios.Add(portfolio);
         db.WorkItems.Add(project);
-        db.WorkItems.Add(production);
-        db.WorkItems.Add(design);
         await db.SaveChangesAsync();
 
         return portfolio.Id;

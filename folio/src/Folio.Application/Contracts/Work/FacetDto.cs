@@ -1,0 +1,84 @@
+namespace Folio.Application.Contracts;
+
+/// <summary>
+/// The wire shape of a facet: a discriminator and one nested payload, the same argument as
+/// ADR-16 makes for storage. <see cref="BlockDto"/> is flat because eight small block types share
+/// a handful of fields; seven facets share almost nothing and carry about a hundred fields
+/// between them, so flattening would give one record where every field is optional and no caller
+/// could tell which combination is valid.
+///
+/// <para>Independent of the storage snapshots on purpose. They happen to look alike today, and
+/// the moment either the API or the database wants to change without the other, that is the point
+/// of the duplication rather than a reason to remove it.</para>
+/// </summary>
+public sealed record FacetDto(
+    string Type,
+    CodeFacetDto? Code = null,
+    GameFacetDto? Game = null,
+    FilmFacetDto? Film = null,
+    SequenceFacetDto? Sequence = null,
+    GalleryFacetDto? Gallery = null,
+    DesignFacetDto? Design = null,
+    ProvenanceFacetDto? Provenance = null);
+
+public sealed record RepoStatsDto(
+    int Stars, int Forks, string? PrimaryLanguage,
+    DateOnly? LastCommit, int? TestCount, int? GuardrailCount);
+
+public sealed record CodeFacetDto(
+    IReadOnlyList<Guid> TechnologyIds,
+    string? RepositoryUrl = null, string? LiveUrl = null, string? PackageUrl = null,
+    string? MyRole = null, int? TeamSize = null, RepoStatsDto? Stats = null);
+
+public sealed record StorePageDto(string Store, string Url);
+
+public sealed record SystemNoteDto(
+    int Order, string Name, string Problem, string Approach,
+    string? Language = null, string? Snippet = null, string? SourceUrl = null, Guid? ClipId = null);
+
+public sealed record GameFacetDto(
+    string Engine, IReadOnlyList<string> Platforms, string Status,
+    string? EngineVersion = null, string? RenderPipeline = null,
+    IReadOnlyList<string>? Inputs = null, string? Genre = null,
+    string? PlayableUrl = null, IReadOnlyList<StorePageDto>? Stores = null,
+    int? TeamSize = null, string? MyRole = null,
+    string? JamName = null, string? JamPlacement = null,
+    int? BuildSizeMb = null, string? Playtime = null,
+    IReadOnlyList<SystemNoteDto>? Systems = null);
+
+public sealed record AspectDto(int Width, int Height);
+
+public sealed record FilmFacetDto(
+    string Format, string Role,
+    Guid? VideoId = null, Guid? PosterId = null, int? DurationSeconds = null,
+    string? Client = null, IReadOnlyList<Guid>? ToolIds = null, AspectDto? Aspect = null,
+    string? SpokenLanguage = null, IReadOnlyList<string>? Subtitles = null,
+    string? ExternalUrl = null);
+
+public sealed record PanelDto(
+    int Order, Guid ImageId, string ShotNumber,
+    string? Slugline = null, string? Action = null, string? Dialogue = null,
+    string? CameraNote = null, int? LensMm = null, int? DurationMs = null,
+    string? Out = null, Guid? DeliveredShotId = null);
+
+public sealed record SequenceFacetDto(
+    IReadOnlyList<PanelDto> Panels, AspectDto Aspect,
+    int? FrameRate = null, string? BoardNote = null);
+
+public sealed record GalleryItemDto(int Order, Guid MediaId, string? Caption = null);
+
+public sealed record GalleryFacetDto(
+    IReadOnlyList<GalleryItemDto> Items, string? Layout = null);
+
+public sealed record DesignFacetDto(
+    Guid DisciplineId, string? Client = null,
+    IReadOnlyList<Guid>? ToolIds = null, IReadOnlyList<string>? Deliverables = null);
+
+public sealed record GenerationStepDto(
+    int Order, string Kind, string Model,
+    string? ModelVersion = null, string? Prompt = null, string? NegativePrompt = null,
+    long? Seed = null, IReadOnlyList<Guid>? ReferenceIds = null, Guid? OutputId = null,
+    int? Iterations = null, bool IsPublic = true, string? Notes = null);
+
+public sealed record ProvenanceFacetDto(
+    IReadOnlyList<GenerationStepDto> Steps, string? Summary = null);

@@ -32,10 +32,11 @@ public static class ProjectionTests
 
         await using (var db = harness.NewContext())
         {
-            var item = SoftwareProject.Create(portfolioId, "Ability Forge",
+            var item = WorkItem.Create(portfolioId, "Ability Forge",
                 "A twin-stick prototype with a shared ability registry.",
                 Slug.Create("ability-forge").Value,
-                DateRange.Create(new DateOnly(2026, 1, 1), null).Value).Value;
+                DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
+                new[] { game, engineering }).Value;
 
             item.ReplaceFacets(new WorkFacet[]
             {
@@ -44,7 +45,6 @@ public static class ProjectionTests
                 FilmFacet.Create(FilmFormat.Trailer, ProductionRole.Editor,
                     tools: new[] { tool }).Value
             });
-            item.ReplaceDisciplines(new[] { game, engineering });
             item.ReplaceTags(new[] { tag });
 
             db.WorkItems.Add(item);

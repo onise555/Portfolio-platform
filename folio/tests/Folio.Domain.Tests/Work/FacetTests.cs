@@ -215,9 +215,10 @@ public static class FacetTests
             "replacing with one facet of each kind accepted");
     }
 
-    private static SoftwareProject NewItem() =>
-        SoftwareProject.Create(
+    private static WorkItem NewItem() =>
+        WorkItem.Create(
             PortfolioId.New(), "Subtitle translator", "A Chrome extension.",
             Slug.Create("subtitle-translator").Value,
-            DateRange.Create(new DateOnly(2025, 4, 1), null).Value).Value;
+            DateRange.Create(new DateOnly(2025, 4, 1), null).Value,
+            new[] { DisciplineId.New() }).Value;
 }

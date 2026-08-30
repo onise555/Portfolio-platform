@@ -19,7 +19,7 @@ namespace Folio.Infrastructure.Persistence;
 ///
 /// <para><see cref="CoveredSites"/> lists every place a reference can live, written down so a test
 /// can compare it against what the domain actually contains. Facets took this from three sites to
-/// twenty-six, and the failure when one is missed is silent: the delete succeeds, the 409 never
+/// twenty-three, and the failure when one is missed is silent: the delete succeeds, the 409 never
 /// fires, and a panel renders a blank frame months later, far from the cause. That list is the
 /// only reason it cannot happen quietly.</para>
 /// </summary>
@@ -47,26 +47,23 @@ public sealed class ReferenceGuard : IReferenceGuard
         "GenerationStep.Output",
         "Profile.Avatar",
         "CertificateEntry.Image",
-        "MediaProduction.Video",
-        "DesignWork.Gallery",
 
         // Technology
         "CodeFacet.TechStack",
         "SkillEmphasis.Technology",
-        "SoftwareProject.TechStack",
 
         // Tool
         "FilmFacet.Tools",
         "DesignFacet.Tools",
-        "MediaProduction.Tools",
-        "DesignWork.Tools",
 
         // Tag
         "WorkItem.Tags",
+        "WorkFilter.Tags",
 
         // Discipline
         "WorkItem.Disciplines",
-        "DesignFacet.Discipline"
+        "DesignFacet.Discipline",
+        "WorkFilter.Disciplines"
     };
 
     private readonly FolioDbContext _db;
@@ -83,8 +80,8 @@ public sealed class ReferenceGuard : IReferenceGuard
             ReferencedResource.Media => CountMedia(work, portfolios, new MediaId(id)),
             ReferencedResource.Technology => CountTechnology(work, portfolios, new TechnologyId(id)),
             ReferencedResource.Tool => CountTool(work, new ToolId(id)),
-            ReferencedResource.Discipline => CountDiscipline(work, new DisciplineId(id)),
-            ReferencedResource.Tag => work.Count(w => w.Tags.Contains(new TagId(id))),
+            ReferencedResource.Discipline => CountDiscipline(work, portfolios, new DisciplineId(id)),
+            ReferencedResource.Tag => CountTag(work, portfolios, new TagId(id)),
             _ => 0
         };
     }
@@ -107,10 +104,6 @@ public sealed class ReferenceGuard : IReferenceGuard
 
         count += portfolios.Count(p => p.Profile.Avatar == id);
         count += portfolios.Sum(p => p.Certificates.Count(c => c.Image == id));
-
-        // The TPH subtypes, until they are removed.
-        count += work.OfType<MediaProduction>().Count(m => m.Video == id);
-        count += work.OfType<DesignWork>().Count(d => d.Gallery.Contains(id));
 
         return count;
     }
@@ -149,16 +142,25 @@ public sealed class ReferenceGuard : IReferenceGuard
     private static int CountTechnology(
         IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, TechnologyId id) =>
         work.Count(w => w.Facet<CodeFacet>()?.TechStack.Contains(id) == true)
-        + portfolios.Sum(p => p.Skills.Count(s => s.Technology == id))
-        + work.OfType<SoftwareProject>().Count(s => s.TechStack.Contains(id));
+        + portfolios.Sum(p => p.Skills.Count(s => s.Technology == id));
 
     private static int CountTool(IReadOnlyList<WorkItem> work, ToolId id) =>
         work.Count(w => w.Facet<FilmFacet>()?.Tools.Contains(id) == true)
-        + work.Count(w => w.Facet<DesignFacet>()?.Tools.Contains(id) == true)
-        + work.OfType<MediaProduction>().Count(m => m.Tools.Contains(id))
-        + work.OfType<DesignWork>().Count(d => d.Tools.Contains(id));
+        + work.Count(w => w.Facet<DesignFacet>()?.Tools.Contains(id) == true);
 
-    private static int CountDiscipline(IReadOnlyList<WorkItem> work, DisciplineId id) =>
+    private static int CountTag(
+        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, TagId id) =>
+        work.Count(w => w.Tags.Contains(id))
+        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Tags.Contains(id)));
+
+    /// <summary>
+    /// A section's filter counts as a reference, and it is the one this guard nearly missed. A
+    /// section that filters on a deleted discipline does not error: it renders empty, on the
+    /// front page, for as long as nobody notices. That is worse than a broken link.
+    /// </summary>
+    private static int CountDiscipline(
+        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, DisciplineId id) =>
         work.Count(w => w.Disciplines.Contains(id))
-        + work.Count(w => w.Facet<DesignFacet>()?.Discipline == id);
+        + work.Count(w => w.Facet<DesignFacet>()?.Discipline == id)
+        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Disciplines.Contains(id)));
 }

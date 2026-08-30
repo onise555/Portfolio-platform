@@ -10,6 +10,7 @@ using Folio.Domain.Sharing;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Tests;
 
@@ -86,14 +87,18 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
         Task.FromResult(Items.Values.Any(w => w.PortfolioId == portfolioId && w.Slug.Value == slug));
 
     public Task<Page<WorkItemListRow>> ListByPortfolio(
-        PortfolioId portfolioId, WorkKindFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct)
     {
         var all = Filtered(portfolioId, filter, publishedOnly).ToList();
         var rows = all
             .OrderByDescending(w => w.PublishedAt)
             .Skip(page.Skip)
             .Take(page.Size)
-            .Select(w => new WorkItemListRow(w.Id.Value, w.Kind, w.Title, w.Summary, w.Slug.Value,
+            .Select(w => new WorkItemListRow(
+                w.Id.Value,
+                w.Facets.Select(f => f.Kind).ToList(),
+                w.Disciplines.Select(d => d.Value).ToList(),
+                w.Title, w.Summary, w.Slug.Value,
                 w.CoverImage?.Value, w.State, w.PublishedAt, w.Period.Start, w.Period.End))
             .ToList();
 
@@ -103,18 +108,17 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
     public Task<IReadOnlyList<WorkItem>> ListAll(
         PortfolioId portfolioId, bool publishedOnly, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<WorkItem>>(
-            Filtered(portfolioId, WorkKindFilter.All, publishedOnly).ToList());
+            Filtered(portfolioId, WorkFilter.All, publishedOnly).ToList());
 
-    private IEnumerable<WorkItem> Filtered(PortfolioId portfolioId, WorkKindFilter filter, bool publishedOnly) =>
+    /// <summary>
+    /// Filtering goes through <see cref="WorkFilter.Matches"/>, the same method the domain
+    /// states the semantics in. The real repository answers it in SQL through the projection
+    /// tables; a fake that reimplemented the rules by hand could drift from both.
+    /// </summary>
+    private IEnumerable<WorkItem> Filtered(PortfolioId portfolioId, WorkFilter filter, bool publishedOnly) =>
         Items.Values.Where(w => w.PortfolioId == portfolioId
             && (!publishedOnly || w.State == PublicationState.Published)
-            && filter switch
-            {
-                WorkKindFilter.Software => w.Kind == WorkKind.Software,
-                WorkKindFilter.Media => w.Kind == WorkKind.Media,
-                WorkKindFilter.Design => w.Kind == WorkKind.Design,
-                _ => true
-            });
+            && filter.Matches(w));
 
     public void Add(WorkItem item) => Items[item.Id] = item;
     public void Remove(WorkItem item) => Items.Remove(item.Id);
