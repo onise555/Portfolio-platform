@@ -4,9 +4,10 @@
 # The documentation rules in particular only bite when they execute, and the whole point of them
 # is to catch a stale figure at the moment it goes stale rather than months later.
 #
-# `dotnet test` is deliberately not used. The suites are console executables with no test adapter,
-# so `dotnet test` finds nothing and exits 0 - a green tick over an empty run, which is worse than
-# no CI at all. The runner scripts are the real entry point.
+# Both entry points run. `dotnet test` used to find nothing and exit 0 - a green tick over an
+# empty run - and now goes through an adapter that executes the same four suites the runner does.
+# Running both is not redundant: it is what proves they cannot drift apart, and the runner is
+# still what writes docs/VERIFICATION.md.
 
 name: verify
 
@@ -37,7 +38,11 @@ jobs:
         # run is red for reasons unrelated to the change being pushed.
         run: dotnet build --no-restore --configuration Release
 
-      - name: Run every suite
+      - name: Run every suite through dotnet test
+        working-directory: folio
+        run: dotnet test --no-build --configuration Release --nologo
+
+      - name: Run every suite through the runner
         working-directory: folio
         run: bash run-tests.sh
 

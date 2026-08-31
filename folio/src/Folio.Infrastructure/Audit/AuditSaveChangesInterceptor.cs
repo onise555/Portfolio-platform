@@ -8,8 +8,19 @@ namespace Folio.Infrastructure.Audit;
 public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
     private readonly ICurrentUser _currentUser;
+    private readonly IDateTimeProvider _clock;
 
-    public AuditSaveChangesInterceptor(ICurrentUser currentUser) => _currentUser = currentUser;
+    /// <summary>
+    /// The clock is injected like everywhere else. Reading DateTimeOffset.UtcNow directly made
+    /// this one of two places the whole codebase could not move time in - so an audit entry could
+    /// not be written at a controlled instant, and a test that needed one had to accept whatever
+    /// the machine said.
+    /// </summary>
+    public AuditSaveChangesInterceptor(ICurrentUser currentUser, IDateTimeProvider clock)
+    {
+        _currentUser = currentUser;
+        _clock = clock;
+    }
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData, InterceptionResult<int> result)
@@ -42,7 +53,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 ChangedProperties = e.State == EntityState.Modified
                     ? string.Join(", ", e.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name))
                     : null,
-                At = DateTimeOffset.UtcNow
+                At = _clock.UtcNow
             })
             .ToList();
 

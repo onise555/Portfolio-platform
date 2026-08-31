@@ -3,6 +3,12 @@
     <RootNamespace>Folio.Infrastructure</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!--
+      The outbox dispatcher's batch is internal, not private, so its retry backoff and its
+      parking can be tested by running the real method rather than a copy of its rules. A test
+      that reimplemented the delay would agree with itself and with nothing else.
+    -->
+    <InternalsVisibleTo Include="Folio.Infrastructure.Tests" />
     <ProjectReference Include="..\Folio.Domain\Folio.Domain.csproj" />
     <ProjectReference Include="..\Folio.Application\Folio.Application.csproj" />
   </ItemGroup>

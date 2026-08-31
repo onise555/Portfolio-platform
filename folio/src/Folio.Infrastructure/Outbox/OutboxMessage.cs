@@ -29,5 +29,21 @@ public sealed class OutboxMessage
 
     public string? LastError { get; set; }
 
-    public bool IsPending => ProcessedAt is null;
+    /// <summary>
+    /// The earliest this may be tried again. Null means now. Set on failure so a retry waits
+    /// rather than firing on the next poll, which is what turned five attempts into fifty
+    /// seconds of tolerance for a downstream that was merely restarting.
+    /// </summary>
+    public DateTimeOffset? NextAttemptAt { get; set; }
+
+    /// <summary>
+    /// When the message gave up. A parked row is not pending and not processed - it is the one
+    /// state that needs a person, and without a field for it a parked row simply vanished from
+    /// the pending filter and was never seen again.
+    /// </summary>
+    public DateTimeOffset? ParkedAt { get; set; }
+
+    public bool IsPending => ProcessedAt is null && ParkedAt is null;
+
+    public bool IsParked => ParkedAt is not null;
 }

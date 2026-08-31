@@ -23,8 +23,8 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Api**: 125 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
-  **`dotnet test` runs none of them** and still exits 0 — the suites are console executables with
-  no test adapter. The real runner is `run-tests.ps1` / `run-tests.sh`.
+  `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own
+  process; `run-tests.ps1` / `run-tests.sh` is what writes `docs/VERIFICATION.md`.
   A clean build emits 66 analyzer warnings: 24 in `src/`, 42 in the test projects.
 
 Full inventory in `BACKEND-MAP.md`.
