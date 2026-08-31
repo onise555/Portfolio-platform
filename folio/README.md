@@ -217,9 +217,10 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 1. **No CI beyond a laptop.** `.github/workflows/verify.yml` now runs the four suites on push
    and fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a
    real runner. Until it does, "green" means green on one machine.
-2. **Content snapshots have no API yet.** The aggregate and its table exist; nothing writes
-   one. The design is an outbox handler on `WorkItemPublished` and `PortfolioPublished` - both
-   events already fire - so it is one handler and a retention policy, not a subsystem.
+2. **Portfolio revisions are not written.** Work items are snapshotted on publish and can be
+   restored; portfolios are not. The aggregate supports both, and `PortfolioPublished` already
+   fires - what is missing is the equivalent of `WorkItemContent`, which is harder because a
+   portfolio's design lives partly outside the content a rollback should touch.
 3. **No notification handlers yet.** The dispatcher runs and handlers subscribe for slug
    redirects and output-cache eviction. Email and Telegram are v2 — and the retry has no
    backoff until then, so it tolerates roughly fifty seconds of a downstream being away.

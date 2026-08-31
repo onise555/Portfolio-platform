@@ -44,6 +44,20 @@ public static class MediaEndpoints
                 new UpdateMediaAssetCommand(actor, mediaId, r.AltText, r.Width, r.Height), ct)))
             .WithName("UpdateMediaAsset");
 
+        group.MapPut("/{mediaId:guid}/framing", (Guid mediaId, MediaFramingRequest r, ICurrentUser user,
+                ICommandHandler<SetMediaFramingCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetMediaFramingCommand(actor, mediaId, r.FocalX, r.FocalY, r.Placeholder), ct)))
+            .WithName("SetMediaFraming")
+            .WithSummary("Editorial: where the subject is, so three aspect ratios keep it.");
+
+        group.MapPut("/{mediaId:guid}/rendition", (Guid mediaId, MediaRenditionRequest r, ICurrentUser user,
+                ICommandHandler<SetMediaRenditionCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetMediaRenditionCommand(actor, mediaId, r.Bytes, r.ContentType, r.DurationMs, r.Variants), ct)))
+            .WithName("SetMediaRendition")
+            .WithSummary("Machine-produced: what the uploader measured and the resizer emitted.");
+
         group.MapPost("/upload", async (IFormFile file, [FromForm] string? altText, ICurrentUser user,
             ICommandHandler<UploadMediaAssetCommand, MediaAssetDto> h, CancellationToken ct) =>
         {

@@ -10,6 +10,18 @@ public sealed record ModerateFeedbackCommand(
 
 public sealed record ReplyToFeedbackCommand(Guid ActorId, Guid FeedbackId, string Text) : ICommand<bool>;
 
+/// <summary>
+/// Consent arriving after the fact. Most testimonials consent on the form, but the ordinary human
+/// route is a reply to an email a week later, and without somewhere to record that the owner is
+/// left holding a testimonial they may publish and cannot.
+///
+/// <para>The owner records it because the owner is who receives the reply. That is not the owner
+/// consenting on the author's behalf: the domain refuses a second recording, so the date cannot
+/// be moved once it is set, and what is stored is when the yes arrived rather than when it
+/// became convenient.</para>
+/// </summary>
+public sealed record RecordFeedbackConsentCommand(Guid ActorId, Guid FeedbackId) : ICommand<bool>;
+
 public sealed record DeleteFeedbackCommand(Guid ActorId, Guid FeedbackId) : ICommand<bool>;
 
 /// <summary>Load feedback, verify the acting user owns its portfolio, then act.</summary>
@@ -48,6 +60,21 @@ public abstract class FeedbackCommandHandler<TCommand> : ICommandHandler<TComman
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
     }
+}
+
+public sealed class RecordFeedbackConsentHandler : FeedbackCommandHandler<RecordFeedbackConsentCommand>
+{
+    private readonly IDateTimeProvider _clock;
+
+    public RecordFeedbackConsentHandler(
+        IFeedbackRepository feedback, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(feedback, portfolios, uow) => _clock = clock;
+
+    protected override Guid ActorOf(RecordFeedbackConsentCommand c) => c.ActorId;
+    protected override Guid FeedbackOf(RecordFeedbackConsentCommand c) => c.FeedbackId;
+
+    protected override Result Apply(Feedback feedback, RecordFeedbackConsentCommand c) =>
+        feedback.RecordConsent(_clock);
 }
 
 public sealed class ModerateFeedbackHandler : FeedbackCommandHandler<ModerateFeedbackCommand>

@@ -72,6 +72,12 @@ public static class FeedbackEndpoints
             user.Guarded(actor => h.SendNoContent(new ModerateFeedbackCommand(actor, feedbackId, r.Approve, r.RejectionReason), ct)))
             .WithName("ModerateFeedback");
 
+        single.MapPost("/consent", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<RecordFeedbackConsentCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RecordFeedbackConsentCommand(actor, feedbackId), ct)))
+            .WithName("RecordFeedbackConsent")
+            .WithSummary("For consent that arrived by reply. Recorded once; the date cannot be moved.");
+
         single.MapPost("/reply", (Guid feedbackId, ReplyRequest r, ICurrentUser user,
                 ICommandHandler<ReplyToFeedbackCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplyToFeedbackCommand(actor, feedbackId, r.Text), ct)))

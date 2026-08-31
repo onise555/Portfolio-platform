@@ -184,8 +184,19 @@ public static class EngagementUseCaseTests
             "portfolio.forbidden", "a stranger cannot delete the portfolio");
         Check.Ok(await deletePortfolio.Handle(new DeletePortfolioCommand(owner, portfolioId), default),
             "owner deleted the portfolio");
-        Check.True(w.Work.Items.Count == 0 && w.Feedback.Items.Count == 0
-                   && w.Links.Items.Count == 0 && w.Themes.Items.Count == 0,
-            "deletion cascaded to work items, feedback, share links and themes");
+        // Scoped to the deleted portfolio, not counted globally. A global zero was only ever
+        // true because one portfolio existed, and it would have called a cascade that reached
+        // into someone else's data a success - which is the one failure worth catching here.
+        var pid = new Folio.Domain.Common.PortfolioId(portfolioId);
+
+        Check.True(w.Work.Items.Values.All(x => x.PortfolioId != pid)
+                   && w.Feedback.Items.Values.All(x => x.PortfolioId != pid)
+                   && w.Links.Items.Values.All(x => x.PortfolioId != pid),
+            "deletion cascaded to this portfolio's work items, feedback and share links");
+
+        Check.True(w.Portfolios.Items.Count > 0
+                   && w.Feedback.Items.Values.Any(x => x.PortfolioId != pid),
+            "and stopped there: another portfolio's feedback is untouched");
+    
     }
 }

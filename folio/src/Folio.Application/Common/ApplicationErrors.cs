@@ -14,6 +14,7 @@ public static class ApplicationErrors
     public static readonly Error TechnologyNotFound = new("technology.not_found", "Technology not found.");
     public static readonly Error DisciplineNotFound = new("discipline.not_found", "Discipline not found.");
     public static readonly Error ThreadNotFound = new("thread.not_found", "Thread not found.");
+    public static readonly Error SnapshotNotFound = new("snapshot.not_found", "Snapshot not found.");
     public static readonly Error TaxonomySlugTaken = new("taxonomy.slug_taken", "That slug is already used.");
     public static readonly Error ToolNotFound = new("tool.not_found", "Tool not found.");
     public static readonly Error TagNotFound = new("tag.not_found", "Tag not found.");

@@ -9,6 +9,7 @@ using Folio.Api.Endpoints;
 using Folio.Api.Infrastructure;
 using Folio.Application;
 using Folio.Infrastructure;
+using Folio.Infrastructure.Content;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -122,6 +123,7 @@ var builder = WebApplication.CreateBuilder(args);
             .SetVaryByQuery("lens")
             .Tag(PublishedContentCacheEviction.PublicContentTag)));
 
+    builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedCacheEviction>();
@@ -236,6 +238,7 @@ var builder = WebApplication.CreateBuilder(args);
     app.MapMediaEndpoints();
     app.MapTaxonomyEndpoints();
     app.MapThreadEndpoints();
+    app.MapContentSnapshotEndpoints();
     app.MapThemeEndpoints();
     app.MapTagEndpoints();
     app.MapSeoEndpoints();

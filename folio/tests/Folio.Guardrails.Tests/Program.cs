@@ -15,6 +15,7 @@ AuthorizationRules.Run(app);
 AuthorizationRules.ErrorStatusMapping();
 DocumentationRules.Run(app);
 ReferenceRules.Run();
+ReachabilityRules.Run();
 await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
 

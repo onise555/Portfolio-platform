@@ -49,6 +49,8 @@ public static class DependencyInjection
         services.AddScoped<ITechnologyRepository, TechnologyRepository>();
         services.AddScoped<IDisciplineRepository, DisciplineRepository>();
         services.AddScoped<IThreadRepository, ThreadRepository>();
+        services.AddScoped<IContentSnapshotRepository, ContentSnapshotRepository>();
+        services.AddScoped<IWorkItemContentRestorer, Content.WorkItemContentRestorer>();
         services.AddScoped<IToolRepository, ToolRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();

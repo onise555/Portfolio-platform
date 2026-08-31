@@ -27,7 +27,11 @@ public sealed class ReplacePortfolioSkillsHandler : PortfolioCommandHandler<Repl
             var level = Mapping.ToOptionalEnum<SkillLevel>(dto.Level, "skill.level");
             if (level.IsFailure) return Result<SkillEmphasis>.Fail(level.Error);
 
-            return SkillEmphasis.Create(new TechnologyId(dto.TechnologyId), tier.Value, dto.Note, level.Value);
+            // The attribution travels on the same DTO as the skill, so a client that sets it
+            // writes it: a field that could only be read would be one nobody could ever fill in.
+            return SkillEmphasis.Create(new TechnologyId(dto.TechnologyId), tier.Value, dto.Note, level.Value,
+                (dto.DisciplineIds ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(),
+                (dto.Evidence ?? Array.Empty<Guid>()).Select(e => new WorkItemId(e)).ToList());
         });
         if (entries.IsFailure) return entries;
 

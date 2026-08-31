@@ -30,7 +30,16 @@ public sealed record SectionDto(
     string Kind, string Key, int Order, bool IsVisible, string? Title, WorkFilterDto? Filter = null,
     LayoutSpecDto? Layout = null, MotionSpecDto? Motion = null, StyleSpecDto? Style = null);
 
-public sealed record SkillDto(Guid TechnologyId, string? TechnologyName, string Tier, string? Level, string? Note);
+/// <summary>
+/// A skill, and the practices it was proved in. Without the attribution "C#" appears once and
+/// reads as backend, though the same language runs the Unity game - which is how a reader files
+/// a whole portfolio under whichever discipline they happened to see first.
+/// </summary>
+public sealed record SkillDto(
+    Guid TechnologyId, string? TechnologyName, string Tier, string? Level, string? Note,
+    IReadOnlyList<Guid>? DisciplineIds = null, IReadOnlyList<Guid>? Evidence = null);
+
+public sealed record AwardDto(string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url);
 
 public sealed record LanguageDto(string Name, string Proficiency);
 
@@ -54,8 +63,10 @@ public sealed record PortfolioPublicDto(
     IReadOnlyList<SkillDto> Skills,
     IReadOnlyList<LanguageDto> Languages,
     IReadOnlyList<CertificateDto> Certificates,
+    IReadOnlyList<AwardDto> Awards,
     IReadOnlyList<ExperienceDto> Experience,
-    IReadOnlyList<EducationDto> Education);
+    IReadOnlyList<EducationDto> Education,
+    SeoDto Seo);
 
 /// <summary>The owner's view: adds state, ownership and the feedback policy.</summary>
 public sealed record PortfolioAdminDto(

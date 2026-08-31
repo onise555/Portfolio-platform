@@ -26,11 +26,16 @@ public static class PortfolioProjection
                 .Select(s => new SkillDto(
                     s.Technology.Value,
                     technologyNames is not null && technologyNames.TryGetValue(s.Technology.Value, out var name) ? name : null,
-                    s.Tier.ToString(), s.Level?.ToString(), s.Note))
+                    s.Tier.ToString(), s.Level?.ToString(), s.Note,
+                    s.Disciplines.Select(d => d.Value).ToList(),
+                    s.Evidence.Select(e => e.Value).ToList()))
                 .ToList(),
             p.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
             p.Certificates
                 .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
+                .ToList(),
+            p.Awards
+                .Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value))
                 .ToList(),
             p.Experience
                 .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
@@ -38,7 +43,8 @@ public static class PortfolioProjection
                 .ToList(),
             p.Education
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
-                .ToList());
+                .ToList(),
+            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription));
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,

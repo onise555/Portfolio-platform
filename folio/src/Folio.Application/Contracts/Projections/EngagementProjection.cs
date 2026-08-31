@@ -20,10 +20,14 @@ public static class EngagementProjection
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,
             l.Highlighted.Select(h => h.Value).ToList(), l.CreatedAt, l.ExpiresAt,
-            l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive);
+            l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive,
+            l.IncludesDrafts, l.ScopedTo?.Value);
 
     public static MediaAssetDto ToDto(MediaAsset m) =>
-        new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height);
+        new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height,
+            m.FocalX, m.FocalY, m.DurationMs, m.Placeholder, m.Bytes, m.ContentType,
+            m.Variants.Select(v => new MediaVariantDto(
+                v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList());
 
     public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString());
 

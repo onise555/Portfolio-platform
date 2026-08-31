@@ -76,6 +76,18 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record LabelRequest(string? Label);
+
+public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription);
+
+public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.AwardDto>? Awards);
+
+public sealed record MediaFramingRequest(decimal? FocalX, decimal? FocalY, string? Placeholder);
+
+public sealed record MediaRenditionRequest(
+    long? Bytes, string? ContentType, int? DurationMs,
+    IReadOnlyList<Folio.Application.Contracts.MediaVariantDto>? Variants);
+
 public sealed record ThreadRequest(
     string Title, string Claim, int Order,
     IReadOnlyList<Folio.Application.Contracts.ThreadEvidenceDto>? Evidence);

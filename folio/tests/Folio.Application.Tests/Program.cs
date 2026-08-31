@@ -13,6 +13,7 @@ await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 
 // Runs last: it ends by deleting the portfolio and asserting the cascade.
+await ReachabilityUseCaseTests.Run(world, owner);
 await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
 
 return Check.Exit();
