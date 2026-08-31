@@ -5,6 +5,12 @@ namespace Folio.Domain.Taxonomy;
 /// <summary>
 /// A topical label ("performance", "chrome-extension"). Shared reference data like
 /// Technology: work items store ids, so renaming a tag fixes it everywhere at once.
+///
+/// <para><see cref="Slug"/> is what a filter link is built from. An id in a URL is unreadable
+/// and unstable to share, while /work?tag=performance is one a person can type from memory and
+/// a search engine can index, and it is what lets the public API ask for a tag by name instead
+/// of by guid. It falls back to the name when none is given, so the label a person writes and
+/// the URL it produces stay the same thing unless someone parts them deliberately.</para>
 /// </summary>
 public sealed class Tag : AggregateRoot<TagId>
 {

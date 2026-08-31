@@ -19,19 +19,19 @@ public static class CatalogUseCaseTests
 
         // Shared vocabulary: one instance, one list, and only an administrator may edit it.
         Check.Fails(await createTech.Handle(
-                new CreateTechnologyCommand(Guid.NewGuid(), "Rust", "Language"), default),
+                new CreateTechnologyCommand(Guid.NewGuid(), "Rust", "rust", "Language"), default),
             "user.forbidden", "a stranger cannot add to the shared taxonomy");
-        var angular = await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "Framework"), default);
+        var angular = await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "angular", "Framework"), default);
         Check.Ok(angular, "technology created");
-        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "Framework"), default),
+        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "angular", "Framework"), default),
             "taxonomy.name_taken", "duplicate technology name rejected");
-        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Rust", "Sorcery"), default),
+        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Rust", "rust", "Sorcery"), default),
             "taxonomy.category", "unknown category rejected");
 
         var updateTech = new UpdateTechnologyHandler(w.Technologies, w.Users, w.Uow);
-        Check.Ok(await updateTech.Handle(new UpdateTechnologyCommand(owner, angular.Value, "Angular 19", "Framework"), default),
+        Check.Ok(await updateTech.Handle(new UpdateTechnologyCommand(owner, angular.Value, "Angular 19", "angular-19", "Framework"), default),
             "technology renamed");
-        Check.Fails(await updateTech.Handle(new UpdateTechnologyCommand(owner, Guid.NewGuid(), "X", "Framework"), default),
+        Check.Fails(await updateTech.Handle(new UpdateTechnologyCommand(owner, Guid.NewGuid(), "X", "x-framework", "Framework"), default),
             "technology.not_found", "renaming a missing technology rejected");
 
         var listTech = new ListTechnologiesHandler(w.Technologies);
@@ -39,10 +39,10 @@ public static class CatalogUseCaseTests
         Check.True(techs.Value.Any(t => t.Name == "Angular 19"), "the rename is visible to every reader at once");
 
         var createTool = new CreateToolHandler(w.Tools, w.Users, w.Uow);
-        var kling = await createTool.Handle(new CreateToolCommand(owner, "Kling AI", "AiVideo"), default);
+        var kling = await createTool.Handle(new CreateToolCommand(owner, "Kling AI", "kling-ai", "AiVideo"), default);
         Check.Ok(kling, "tool created");
         Check.Ok(await new UpdateToolHandler(w.Tools, w.Users, w.Uow)
-            .Handle(new UpdateToolCommand(owner, kling.Value, "Kling AI 2", "AiVideo"), default), "tool renamed");
+            .Handle(new UpdateToolCommand(owner, kling.Value, "Kling AI 2", "kling-ai-2", "AiVideo"), default), "tool renamed");
 
         var createTag = new CreateTagHandler(w.Tags, w.Users, w.Uow);
         var tag = await createTag.Handle(new CreateTagCommand(owner, "Performance", null), default);
@@ -101,7 +101,7 @@ public static class CatalogUseCaseTests
         Check.Fails(await update.Handle(new UpdateMediaAssetCommand(owner, cover.Value, "Cover", 800, null), default),
             "media.dimensions", "one-sided dimensions rejected");
 
-        await createMedia.Handle(new CreateMediaAssetCommand(owner, "Video", "reels/ep4.mp4", null, null, null), default);
+        await createMedia.Handle(new CreateMediaAssetCommand(owner, "Video", "reels/ep4.mp4", null, null, null, DurationMs: 240_000), default);
         var list = new ListMediaAssetsHandler(w.Media, w.Users);
         var images = await list.Handle(new ListMediaAssetsQuery(owner, "Image", null, null), default);
         Check.True(images.Value.TotalCount == 1, "kind filter applied to the media library");

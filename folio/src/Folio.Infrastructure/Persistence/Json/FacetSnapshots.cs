@@ -52,6 +52,14 @@ public sealed record GameFacetSnap(
     int? TeamSize, string? MyRole, string? JamName, string? JamPlacement,
     int? BuildSizeMb, string? Playtime, IReadOnlyList<SystemNoteSnap> Systems);
 
+/// <summary>
+/// A rendered variant of an image. Stored rather than derived because the sizes that exist are a
+/// fact about the disk, not a rule: a variant the pipeline never produced must not be offered in a
+/// srcset, and only the row can say which ones it produced.
+/// </summary>
+public sealed record MediaVariantSnap(
+    Folio.Domain.Media.MediaVariantFormat Format, int Width, string StorageKey, long Bytes);
+
 /// <summary>An aspect ratio is two integers, and stores as two integers.</summary>
 public sealed record AspectSnap(int Width, int Height);
 

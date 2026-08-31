@@ -23,7 +23,39 @@ public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap P
 public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description);
 public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl, Guid? Image);
 public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
-public sealed record SkillSnap(Guid Technology, SkillTier Tier, string? Note, SkillLevel? Level);
+public sealed record ThreadEvidenceSnap(Guid Work, Guid Discipline, string Note, Guid? Anchor);
+
+/// <summary>
+/// Kept as methods rather than inline in the converter: a value converter's body is an expression
+/// tree, which admits neither null propagation nor pattern matching, and discovering that inside
+/// a lambda is a worse place to learn it than here.
+/// </summary>
+public static class ThreadMap
+{
+    public static List<ThreadEvidenceSnap> From(List<Domain.Threads.ThreadEvidence> evidence) =>
+        evidence
+            .Select(e => new ThreadEvidenceSnap(
+                e.Work.Value, e.Discipline.Value, e.Note,
+                e.Anchor.HasValue ? e.Anchor.Value.Value : null))
+            .ToList();
+
+    public static List<Domain.Threads.ThreadEvidence> To(List<ThreadEvidenceSnap> snaps) =>
+        snaps
+            .Select(e => Domain.Threads.ThreadEvidence.Create(
+                new WorkItemId(e.Work), new DisciplineId(e.Discipline), e.Note,
+                e.Anchor.HasValue ? new BlockId(e.Anchor.Value) : null).Value)
+            .ToList();
+}
+
+public sealed record AwardSnap(string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url);
+
+/// <summary>
+/// Disciplines and evidence default to empty rather than being required, so a row written before
+/// they existed still reads: an unattributed skill is the old behaviour, not a corrupt one.
+/// </summary>
+public sealed record SkillSnap(
+    Guid Technology, SkillTier Tier, string? Note, SkillLevel? Level,
+    IReadOnlyList<Guid>? Disciplines = null, IReadOnlyList<Guid>? Evidence = null);
 public sealed record AuthorSnap(string DisplayName, string? Email, Guid? UserId, string? Context);
 public sealed record TargetSnap(TargetKind Kind, Guid? WorkItemId);
 public sealed record PaletteSnap(string Background, string Surface, string Text, string MutedText, string Accent, string Border);
@@ -91,9 +123,21 @@ public static class PortfolioMap
     public static LanguageSnap From(LanguageSkill l) => new(l.Name, l.Proficiency);
     public static LanguageSkill To(LanguageSnap s) => LanguageSkill.Create(s.Name, s.Proficiency).Value;
 
-    public static SkillSnap From(SkillEmphasis s) => new(s.Technology.Value, s.Tier, s.Note, s.Level);
+    public static AwardSnap From(AwardEntry a) =>
+        new(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value);
+
+    public static AwardEntry To(AwardSnap s) =>
+        AwardEntry.Create(s.Title, s.Issuer, s.ReceivedOn, s.Note,
+            s.Url is null ? null : WebUrl.Create(s.Url).Value).Value;
+
+    public static SkillSnap From(SkillEmphasis s) =>
+        new(s.Technology.Value, s.Tier, s.Note, s.Level,
+            s.Disciplines.Select(d => d.Value).ToList(),
+            s.Evidence.Select(e => e.Value).ToList());
     public static SkillEmphasis To(SkillSnap s) =>
-        SkillEmphasis.Create(new TechnologyId(s.Technology), s.Tier, s.Note, s.Level).Value;
+        SkillEmphasis.Create(new TechnologyId(s.Technology), s.Tier, s.Note, s.Level,
+            (s.Disciplines ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(),
+            (s.Evidence ?? Array.Empty<Guid>()).Select(e => new WorkItemId(e)).ToList()).Value;
 
     public static AuthorSnap From(Author a) => new(a.DisplayName, a.Email?.Value, a.UserId?.Value, a.Context);
     public static Author To(AuthorSnap s) =>

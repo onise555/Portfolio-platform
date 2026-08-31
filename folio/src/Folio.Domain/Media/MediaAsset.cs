@@ -8,8 +8,16 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     private MediaAsset() { }
 #pragma warning restore CS8618
 
+    public const int MaxPlaceholder = 200;
+    public const int MaxContentType = 100;
+    public const int MaxVariants = 24;
+
+    private readonly List<MediaVariant> _variants = new();
+
     private MediaAsset(
-        MediaId id, UserId ownerId, MediaKind kind, string storageKey, string? altText, int? width, int? height)
+        MediaId id, UserId ownerId, MediaKind kind, string storageKey, string? altText,
+        int? width, int? height, decimal? focalX, decimal? focalY, int? durationMs,
+        string? placeholder, long? bytes, string? contentType, IReadOnlyList<MediaVariant> variants)
         : base(id)
     {
         OwnerId = ownerId;
@@ -18,6 +26,13 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         AltText = altText;
         Width = width;
         Height = height;
+        FocalX = focalX;
+        FocalY = focalY;
+        DurationMs = durationMs;
+        Placeholder = placeholder;
+        Bytes = bytes;
+        ContentType = contentType;
+        _variants.AddRange(variants);
     }
 
     /// <summary>
@@ -32,9 +47,79 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     public int? Width { get; private set; }
     public int? Height { get; private set; }
 
+    /// <summary>
+    /// Where the subject actually sits, as a fraction of the width and of the height, so that
+    /// anything cropping this image knows what it may not cut.
+    ///
+    /// <para>One cover is rendered in three shapes: a short wide strip in an index row, a tall
+    /// banner at the head of a case study, and an og:image at exactly 1200x630. Automatic centre
+    /// cropping serves the first well and mutilates the others, and on a portrait it takes the
+    /// head off. Nothing downstream can repair that, because by then the pixels are gone. Two
+    /// numbers stored once fix all three at the same time, which is why this is a field on the
+    /// asset rather than a per-surface styling decision argued about at each call site.</para>
+    ///
+    /// <para>Both axes or neither. Half a focal point cannot be cropped to, and storing one axis
+    /// alone would leave a renderer reading the missing one as centre, which is the silent wrong
+    /// crop this field exists to prevent.</para>
+    /// </summary>
+    public decimal? FocalX { get; private set; }
+
+    /// <inheritdoc cref="FocalX"/>
+    public decimal? FocalY { get; private set; }
+
+    /// <summary>
+    /// How long a video runs, in milliseconds, and required for video.
+    ///
+    /// <para>Every surface that lists a clip wants to print its length before a single frame is
+    /// fetched, and a list showing a duration for some clips and a blank for others reads as
+    /// broken rather than as incomplete. Demanding it at creation puts the cost on the one
+    /// upload that knows the answer instead of on every page that asks.</para>
+    /// </summary>
+    public int? DurationMs { get; private set; }
+
+    /// <summary>
+    /// A blurhash or LQIP string: the few dozen characters that let a page paint the image's own
+    /// colours in its own box while the real file is still in flight. Without one the layout
+    /// holds an empty rectangle, which is the blank flash that makes a gallery feel broken on a
+    /// slow connection. Capped short because it ships inside the HTML of every listing that
+    /// mentions the asset, and anything longer is a thumbnail smuggled in as a string.
+    /// </summary>
+    public string? Placeholder { get; private set; }
+
+    /// <summary>
+    /// Size of the original file. Kept so a library view can say what an asset costs before it
+    /// is chosen as a cover, which is a judgement nobody can make from a thumbnail.
+    /// </summary>
+    public long? Bytes { get; private set; }
+
+    /// <summary>
+    /// The media type this file is served as, for example <c>image/avif</c>.
+    ///
+    /// <para>It comes from the file's magic bytes, never from the extension: an extension is a
+    /// claim made by whoever uploaded the file, and a mislabelled one either refuses to render or
+    /// gets served as something the browser is willing to execute. Sniffing those bytes is the
+    /// uploader's job and not this type's, so what is validated here is only the shape of the
+    /// answer, a length and a slash, rather than membership of a list of known types.</para>
+    /// </summary>
+    public string? ContentType { get; private set; }
+
+    /// <summary>
+    /// The pre-rendered encodings this asset can be served as.
+    ///
+    /// <para>Format and width together must be unique, because that pair is exactly what a
+    /// srcset candidate is selected on. Two rows claiming the same pair mean one of them points
+    /// at a stale file and the renderer has no way to tell which, so the page would serve the
+    /// wrong bytes at full confidence. The cap exists because the whole set is written into the
+    /// markup of every page that shows the image.</para>
+    /// </summary>
+    public IReadOnlyList<MediaVariant> Variants => _variants;
+
     public static Result<MediaAsset> Create(
         UserId ownerId, MediaKind kind, string storageKey,
-        string? altText = null, int? width = null, int? height = null)
+        string? altText = null, int? width = null, int? height = null,
+        decimal? focalX = null, decimal? focalY = null, int? durationMs = null,
+        string? placeholder = null, long? bytes = null, string? contentType = null,
+        IReadOnlyList<MediaVariant>? variants = null)
     {
         if (string.IsNullOrWhiteSpace(storageKey) || storageKey.Trim().Length > 500)
             return Result<MediaAsset>.Fail(new Error("media.storage_key", "Storage key is required (max 500 chars)."));
@@ -52,8 +137,26 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
             return Result<MediaAsset>.Fail(new Error("media.dimensions",
                 "Width and height must be provided together and be positive."));
 
+        var focal = ValidateFocalPoint(focalX, focalY);
+        if (focal.IsFailure) return Result<MediaAsset>.Fail(focal.Error);
+
+        var duration = ValidateDuration(kind, durationMs);
+        if (duration.IsFailure) return Result<MediaAsset>.Fail(duration.Error);
+
+        var lqip = ValidatePlaceholder(placeholder);
+        if (lqip.IsFailure) return Result<MediaAsset>.Fail(lqip.Error);
+
+        var transfer = ValidateTransferDetails(bytes, contentType);
+        if (transfer.IsFailure) return Result<MediaAsset>.Fail(transfer.Error);
+
+        var encodings = variants ?? Array.Empty<MediaVariant>();
+        var variantCheck = ValidateVariants(encodings);
+        if (variantCheck.IsFailure) return Result<MediaAsset>.Fail(variantCheck.Error);
+
         return Result<MediaAsset>.Ok(new MediaAsset(
-            MediaId.New(), ownerId, kind, storageKey.Trim(), altText?.Trim(), width, height));
+            MediaId.New(), ownerId, kind, storageKey.Trim(), altText?.Trim(), width, height,
+            focalX, focalY, durationMs, Clean(placeholder), bytes, Clean(contentType),
+            encodings.ToList()));
     }
 
     public Result UpdateDimensions(int? width, int? height)
@@ -78,4 +181,130 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         AltText = altText?.Trim();
         return Result.Ok();
     }
+
+    /// <summary>
+    /// Moves the focal point, or clears it by passing null for both axes. Clearing is a real
+    /// choice: an asset with no subject worth protecting is better off saying so than carrying a
+    /// point somebody guessed.
+    /// </summary>
+    public Result SetFocalPoint(decimal? x, decimal? y)
+    {
+        var check = ValidateFocalPoint(x, y);
+        if (check.IsFailure) return check;
+
+        FocalX = x;
+        FocalY = y;
+        return Result.Ok();
+    }
+
+    public Result SetPlaceholder(string? placeholder)
+    {
+        var check = ValidatePlaceholder(placeholder);
+        if (check.IsFailure) return check;
+
+        Placeholder = Clean(placeholder);
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Sets the two facts that describe the bytes on the wire. They travel together because they
+    /// are learned together, when the upload is read: knowing the size of a file whose type is
+    /// unrecorded describes nothing anyone can act on.
+    /// </summary>
+    public Result SetTransferDetails(long? bytes, string? contentType)
+    {
+        var check = ValidateTransferDetails(bytes, contentType);
+        if (check.IsFailure) return check;
+
+        Bytes = bytes;
+        ContentType = Clean(contentType);
+        return Result.Ok();
+    }
+
+    public Result SetDuration(int? durationMs)
+    {
+        var check = ValidateDuration(Kind, durationMs);
+        if (check.IsFailure) return check;
+
+        DurationMs = durationMs;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Swaps the whole set at once, because that is how a re-encode arrives: the pipeline runs
+    /// again and produces a new complete ladder. Adding one variant at a time would leave the
+    /// asset briefly advertising a mixture of two runs, which is a srcset pointing at files that
+    /// were never rendered from the same source.
+    /// </summary>
+    public Result ReplaceVariants(IReadOnlyList<MediaVariant> variants)
+    {
+        var check = ValidateVariants(variants);
+        if (check.IsFailure) return check;
+
+        var copy = variants.ToList();
+        _variants.Clear();
+        _variants.AddRange(copy);
+        return Result.Ok();
+    }
+
+    private static Result ValidateFocalPoint(decimal? x, decimal? y)
+    {
+        if (x.HasValue != y.HasValue
+            || (x is { } fx && fx is < 0m or > 1m)
+            || (y is { } fy && fy is < 0m or > 1m))
+            return Result.Fail(new Error("media.focal",
+                "A focal point needs both axes, each between 0 and 1."));
+
+        return Result.Ok();
+    }
+
+    private static Result ValidateDuration(MediaKind kind, int? durationMs)
+    {
+        if (durationMs is { } ms && ms <= 0)
+            return Result.Fail(new Error("media.duration",
+                "Duration must be greater than zero milliseconds."));
+
+        if (kind == MediaKind.Video && durationMs is null)
+            return Result.Fail(new Error("media.duration_required",
+                "A video has to know how long it runs."));
+
+        return Result.Ok();
+    }
+
+    private static Result ValidatePlaceholder(string? placeholder)
+    {
+        if (placeholder is not null && placeholder.Trim().Length > MaxPlaceholder)
+            return Result.Fail(new Error("media.placeholder",
+                $"Placeholder is at most {MaxPlaceholder} chars."));
+
+        return Result.Ok();
+    }
+
+    private static Result ValidateTransferDetails(long? bytes, string? contentType)
+    {
+        if (bytes is { } size && size <= 0)
+            return Result.Fail(new Error("media.bytes", "Byte size must be greater than zero."));
+
+        var type = Clean(contentType);
+        if (type is not null && (type.Length > MaxContentType || !type.Contains('/')))
+            return Result.Fail(new Error("media.content_type",
+                $"Content type must read as type/subtype (max {MaxContentType} chars)."));
+
+        return Result.Ok();
+    }
+
+    private static Result ValidateVariants(IReadOnlyList<MediaVariant> variants)
+    {
+        if (variants.Count > MaxVariants)
+            return Result.Fail(new Error("media.variants", $"At most {MaxVariants} variants."));
+
+        if (variants.Select(v => (v.Format, v.Width)).Distinct().Count() != variants.Count)
+            return Result.Fail(new Error("media.variant_duplicate",
+                "Each format and width pair may appear once."));
+
+        return Result.Ok();
+    }
+
+    private static string? Clean(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

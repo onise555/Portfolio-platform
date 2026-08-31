@@ -1,0 +1,62 @@
+# The four suites, on every push and every pull request.
+#
+# They already run on a laptop and that is the problem: a guardrail nobody runs is a comment.
+# The documentation rules in particular only bite when they execute, and the whole point of them
+# is to catch a stale figure at the moment it goes stale rather than months later.
+#
+# `dotnet test` is deliberately not used. The suites are console executables with no test adapter,
+# so `dotnet test` finds nothing and exits 0 - a green tick over an empty run, which is worse than
+# no CI at all. The runner scripts are the real entry point.
+
+name: verify
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  suites:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        working-directory: folio
+        run: dotnet restore
+
+      - name: Build
+        working-directory: folio
+        # Warnings are not errors here. The repository carries about seventy analyser suggestions
+        # that predate this pipeline, and failing the build on them would mean the first honest
+        # run is red for reasons unrelated to the change being pushed.
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Run every suite
+        working-directory: folio
+        run: bash run-tests.sh
+
+      # The runner writes docs/VERIFICATION.md from the run that just happened. If that file
+      # differs from the one in the commit, the committed counts are stale - which is exactly the
+      # drift ADR-15 exists to catch, now caught before it is merged rather than after.
+      - name: Verification document matches the run
+        run: |
+          if ! git diff --exit-code -- docs/VERIFICATION.md; then
+            echo ""
+            echo "docs/VERIFICATION.md does not match this run."
+            echo "Run folio/run-tests.sh locally and commit the result."
+            exit 1
+          fi
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification
+          path: docs/VERIFICATION.md
+          if-no-files-found: warn

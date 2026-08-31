@@ -6,7 +6,9 @@ using Folio.Domain.Media;
 namespace Folio.Application.Media;
 
 public sealed record CreateMediaAssetCommand(
-    Guid ActorId, string Kind, string StorageKey, string? AltText, int? Width, int? Height) : ICommand<Guid>;
+    Guid ActorId, string Kind, string StorageKey, string? AltText, int? Width, int? Height,
+    int? DurationMs = null, decimal? FocalX = null, decimal? FocalY = null,
+    string? Placeholder = null, long? Bytes = null, string? ContentType = null) : ICommand<Guid>;
 
 public sealed class CreateMediaAssetHandler : ICommandHandler<CreateMediaAssetCommand, Guid>
 {
@@ -29,7 +31,8 @@ public sealed class CreateMediaAssetHandler : ICommandHandler<CreateMediaAssetCo
         var kind = Mapping.ToEnum<MediaKind>(c.Kind, "media.kind");
         if (kind.IsFailure) return Result<Guid>.Fail(kind.Error);
 
-        var asset = MediaAsset.Create(actor.Value.Id, kind.Value, c.StorageKey, c.AltText, c.Width, c.Height);
+        var asset = MediaAsset.Create(actor.Value.Id, kind.Value, c.StorageKey, c.AltText, c.Width, c.Height,
+            c.FocalX, c.FocalY, c.DurationMs, c.Placeholder, c.Bytes, c.ContentType);
         if (asset.IsFailure) return Result<Guid>.Fail(asset.Error);
 
         _media.Add(asset.Value);

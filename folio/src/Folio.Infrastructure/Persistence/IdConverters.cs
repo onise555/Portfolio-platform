@@ -40,6 +40,21 @@ public sealed class PresentationProfileIdConverter : ValueConverter<Presentation
     public PresentationProfileIdConverter() : base(v => v.Value, v => new PresentationProfileId(v)) { }
 }
 
+public sealed class ThreadIdConverter : ValueConverter<ThreadId, Guid>
+{
+    public ThreadIdConverter() : base(v => v.Value, v => new ThreadId(v)) { }
+}
+
+public sealed class SnapshotIdConverter : ValueConverter<SnapshotId, Guid>
+{
+    public SnapshotIdConverter() : base(v => v.Value, v => new SnapshotId(v)) { }
+}
+
+public sealed class BlockIdConverter : ValueConverter<BlockId, Guid>
+{
+    public BlockIdConverter() : base(v => v.Value, v => new BlockId(v)) { }
+}
+
 public sealed class DisciplineIdConverter : ValueConverter<DisciplineId, Guid>
 {
     public DisciplineIdConverter() : base(v => v.Value, v => new DisciplineId(v)) { }

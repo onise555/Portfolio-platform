@@ -26,13 +26,13 @@ public static class TaxonomyEndpoints
             ICommandHandler<CreateTechnologyCommand, Guid> h, CancellationToken ct) =>
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
-            return ApiResults.Created(await h.Handle(new CreateTechnologyCommand(actor, r.Name, r.Category), ct),
+            return ApiResults.Created(await h.Handle(new CreateTechnologyCommand(actor, r.Name, r.Slug, r.Category), ct),
                 id => $"/api/technologies/{id}");
         }).WithName("CreateTechnology");
 
         tech.MapPut("/{technologyId:guid}", (Guid technologyId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateTechnologyCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Slug, r.Category), ct)))
             .WithName("UpdateTechnology")
             .WithSummary("Renaming here fixes the name everywhere it is referenced.");
 
@@ -91,13 +91,13 @@ public static class TaxonomyEndpoints
             ICommandHandler<CreateToolCommand, Guid> h, CancellationToken ct) =>
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
-            return ApiResults.Created(await h.Handle(new CreateToolCommand(actor, r.Name, r.Category), ct),
+            return ApiResults.Created(await h.Handle(new CreateToolCommand(actor, r.Name, r.Slug, r.Category), ct),
                 id => $"/api/tools/{id}");
         }).WithName("CreateTool");
 
         tools.MapPut("/{toolId:guid}", (Guid toolId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateToolCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Slug, r.Category), ct)))
             .WithName("UpdateTool");
 
         tools.MapDelete("/{toolId:guid}", (Guid toolId, ICurrentUser user,

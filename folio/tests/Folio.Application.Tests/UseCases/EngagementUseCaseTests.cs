@@ -37,14 +37,29 @@ public static class EngagementUseCaseTests
                 "Chris", "chris@example.com", null, 5, "Unknown kind of feedback."), default),
             "feedback.kind", "unknown feedback kind rejected");
 
+        // A testimonial published without consent would put someone's name on a page they never
+        // agreed to appear on, so consent travels with the submission - it is the author's to give
+        // on the form, not the owner's to assume at approval.
+        var withoutConsent = await submit.Handle(new SubmitFeedbackCommand(portfolioId, projectId, "Testimonial",
+            "Nino", "nino@example.com", "Client", 5,
+            "Delivered on time, every time."), default);
+        Check.Ok(withoutConsent, "a testimonial can be submitted without consenting to publication");
+
         var pending = await submit.Handle(new SubmitFeedbackCommand(portfolioId, projectId, "Testimonial",
             "Chris", "chris@example.com", "Client — CEO series", 5,
-            "Fast, reliable delivery across every episode."), default);
+            "Fast, reliable delivery across every episode.", ConsentsToPublication: true), default);
         Check.Ok(pending, "valid feedback accepted");
+
+        var gate = new ModerateFeedbackHandler(w.Feedback, w.Portfolios, w.Uow, w.Clock);
+        Check.Fails(await gate.Handle(
+                new ModerateFeedbackCommand(owner, withoutConsent.Value, Approve: true, null), default),
+            "feedback.consent_required",
+            "a testimonial whose author never consented cannot be published, however the owner feels");
 
         var list = new ListFeedbackHandler(w.Feedback, w.Portfolios);
         var queue = await list.Handle(new ListFeedbackQuery(owner, portfolioId, "Pending", null, null), default);
-        Check.True(queue.Value.TotalCount == 1, "the moderation queue shows exactly the pending item");
+        Check.True(queue.Value.TotalCount == 2,
+            "the moderation queue shows both pending items, consented or not");
         Check.Fails(await list.Handle(new ListFeedbackQuery(Guid.NewGuid(), portfolioId, null, null, null), default),
             "portfolio.forbidden", "a stranger cannot read the moderation queue");
 

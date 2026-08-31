@@ -19,7 +19,7 @@ namespace Folio.Infrastructure.Persistence;
 ///
 /// <para><see cref="CoveredSites"/> lists every place a reference can live, written down so a test
 /// can compare it against what the domain actually contains. Facets took this from three sites to
-/// twenty-three, and the failure when one is missed is silent: the delete succeeds, the 409 never
+/// twenty-five, and the failure when one is missed is silent: the delete succeeds, the 409 never
 /// fires, and a panel renders a blank frame months later, far from the cause. That list is the
 /// only reason it cannot happen quietly.</para>
 /// </summary>
@@ -63,7 +63,9 @@ public sealed class ReferenceGuard : IReferenceGuard
         // Discipline
         "WorkItem.Disciplines",
         "DesignFacet.Discipline",
-        "WorkFilter.Disciplines"
+        "WorkFilter.Disciplines",
+        "SkillEmphasis.Disciplines",
+        "ThreadEvidence.Discipline"
     };
 
     private readonly FolioDbContext _db;
@@ -75,12 +77,19 @@ public sealed class ReferenceGuard : IReferenceGuard
         var work = await _db.WorkItems.AsNoTracking().ToListAsync(ct);
         var portfolios = await _db.Portfolios.AsNoTracking().ToListAsync(ct);
 
+        // Threads are read for the discipline count alone. A thread that lost a discipline can
+        // fall below the two it needs to be a throughline at all, which is why deleting one is
+        // refused rather than left to repair itself.
+        var threads = resource == ReferencedResource.Discipline
+            ? await _db.Threads.AsNoTracking().ToListAsync(ct)
+            : new List<Domain.Threads.Thread>();
+
         return resource switch
         {
             ReferencedResource.Media => CountMedia(work, portfolios, new MediaId(id)),
             ReferencedResource.Technology => CountTechnology(work, portfolios, new TechnologyId(id)),
             ReferencedResource.Tool => CountTool(work, new ToolId(id)),
-            ReferencedResource.Discipline => CountDiscipline(work, portfolios, new DisciplineId(id)),
+            ReferencedResource.Discipline => CountDiscipline(work, portfolios, threads, new DisciplineId(id)),
             ReferencedResource.Tag => CountTag(work, portfolios, new TagId(id)),
             _ => 0
         };
@@ -159,8 +168,11 @@ public sealed class ReferenceGuard : IReferenceGuard
     /// front page, for as long as nobody notices. That is worse than a broken link.
     /// </summary>
     private static int CountDiscipline(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, DisciplineId id) =>
+        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios,
+        IReadOnlyList<Domain.Threads.Thread> threads, DisciplineId id) =>
         work.Count(w => w.Disciplines.Contains(id))
         + work.Count(w => w.Facet<DesignFacet>()?.Discipline == id)
-        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Disciplines.Contains(id)));
+        + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Disciplines.Contains(id)))
+        + portfolios.Sum(p => p.Skills.Count(s => s.Disciplines.Contains(id)))
+        + threads.Sum(t => t.Evidence.Count(e => e.Discipline == id));
 }

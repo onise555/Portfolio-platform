@@ -31,7 +31,8 @@ public static class MediaEndpoints
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(
-                new CreateMediaAssetCommand(actor, r.Kind, r.StorageKey, r.AltText, r.Width, r.Height), ct);
+                new CreateMediaAssetCommand(actor, r.Kind, r.StorageKey, r.AltText, r.Width, r.Height,
+                r.DurationMs, r.FocalX, r.FocalY, r.Placeholder, r.Bytes, r.ContentType), ct);
             return ApiResults.Created(result, id => $"/api/media/{id}");
         })
             .WithName("CreateMediaAsset")

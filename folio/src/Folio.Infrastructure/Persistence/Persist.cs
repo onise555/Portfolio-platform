@@ -4,6 +4,7 @@ using Folio.Domain.Feedbacks;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
+using Folio.Domain.Media;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence.Json;
@@ -94,6 +95,12 @@ public static class Persist
             v => JsonStore.Write(v.Select(d => d.Value).ToList()),
             v => JsonStore.Read<List<Guid>>(v).Select(g => new DisciplineId(g)).ToList());
 
+    public static readonly ValueConverter<List<MediaVariant>, string> MediaVariants =
+        new ValueConverter<List<MediaVariant>, string>(
+            v => JsonStore.Write(v.Select(x => new MediaVariantSnap(x.Format, x.Width, x.StorageKey, x.Bytes)).ToList()),
+            v => JsonStore.Read<List<MediaVariantSnap>>(v)
+                .Select(x => MediaVariant.Create(x.Format, x.Width, x.StorageKey, x.Bytes).Value).ToList());
+
     public static readonly ValueConverter<List<TagId>, string> Tags =
         new ValueConverter<List<TagId>, string>(
             v => JsonStore.Write(v.Select(t => t.Value).ToList()),
@@ -133,6 +140,16 @@ public static class Persist
         new ValueConverter<List<EducationEntry>, string>(
             v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
             v => JsonStore.Read<List<EducationSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
+    public static readonly ValueConverter<List<Domain.Threads.ThreadEvidence>, string> ThreadEvidence =
+        new ValueConverter<List<Domain.Threads.ThreadEvidence>, string>(
+            v => JsonStore.Write(ThreadMap.From(v)),
+            v => ThreadMap.To(JsonStore.Read<List<ThreadEvidenceSnap>>(v)));
+
+    public static readonly ValueConverter<List<AwardEntry>, string> Awards =
+        new ValueConverter<List<AwardEntry>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<AwardSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
 
     public static readonly ValueConverter<List<CertificateEntry>, string> Certificates =
         new ValueConverter<List<CertificateEntry>, string>(

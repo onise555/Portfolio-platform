@@ -52,7 +52,8 @@ public sealed record SetLayoutRequest(LayoutSpecDto? Layout);
 // Feedback
 public sealed record SubmitFeedbackRequest(
     Guid? WorkItemId, string Kind, string? AuthorName, string? AuthorEmail,
-    string? AuthorContext, int? Rating, string Body);
+    string? AuthorContext, int? Rating, string Body,
+    bool ConsentsToPublication = false);
 public sealed record ImportTestimonialRequest(
     Guid? WorkItemId, string? AuthorName, string? AuthorContext, int? Rating,
     string Body, DateTimeOffset? OriginalDate);
@@ -66,13 +67,16 @@ public sealed record CreateShareLinkRequest(
     string? IntroMessage, string Lens = "None");
 
 // Media
-public sealed record CreateMediaRequest(string Kind, string StorageKey, string? AltText, int? Width, int? Height);
+public sealed record CreateMediaRequest(
+    string Kind, string StorageKey, string? AltText, int? Width, int? Height,
+    int? DurationMs = null, decimal? FocalX = null, decimal? FocalY = null,
+    string? Placeholder = null, long? Bytes = null, string? ContentType = null);
 public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? Height);
 
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
-public sealed record TaxonomyRequest(string Name, string Category);
+public sealed record TaxonomyRequest(string Name, string Slug, string Category);
 public sealed record TagRequest(string Name, string? Slug);
 
 // Themes
