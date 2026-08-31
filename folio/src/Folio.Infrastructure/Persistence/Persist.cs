@@ -27,7 +27,7 @@ public static class Persist
         new ValueConverter<EmailAddress, string>(v => v.Value, v => EmailAddress.Create(v).Value);
 
     public static readonly ValueConverter<ShareToken, string> Token =
-        new ValueConverter<ShareToken, string>(v => v.Value, v => ShareToken.FromExisting(v).Value);
+        new ValueConverter<ShareToken, string>(v => v.Hash, v => ShareToken.FromStoredHash(v).Value);
 
     public static readonly ValueConverter<Rating, int> Rating =
         new ValueConverter<Rating, int>(v => v.Value, v => Domain.Feedbacks.Rating.Create(v).Value);

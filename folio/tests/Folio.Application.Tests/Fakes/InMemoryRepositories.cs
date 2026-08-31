@@ -173,8 +173,16 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
     public Task<ShareLink?> GetById(ShareLinkId id, CancellationToken ct) =>
         Task.FromResult<ShareLink?>(Items.TryGetValue(id, out var l) ? l : null);
 
-    public Task<ShareLink?> GetByToken(string token, CancellationToken ct) =>
-        Task.FromResult<ShareLink?>(Items.Values.FirstOrDefault(l => l.Token.Value == token));
+    /// <summary>
+    /// Hashes what it was given and compares hashes, exactly as the real repository does. A fake
+    /// that compared plaintext would keep passing after the production lookup stopped working.
+    /// </summary>
+    public Task<ShareLink?> GetByToken(string token, CancellationToken ct)
+    {
+        var parsed = ShareToken.FromPlaintext(token);
+        if (parsed.IsFailure) return Task.FromResult<ShareLink?>(null);
+        return Task.FromResult(Items.Values.FirstOrDefault(l => l.Token == parsed.Value));
+    }
 
     public Task<IReadOnlyList<ShareLink>> ListByPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ShareLink>>(

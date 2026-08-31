@@ -11,7 +11,8 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
     {
         b.ToTable("ShareLinks");
         b.HasKey(x => x.Id);
-        b.Property(x => x.Token).HasConversion(Persist.Token).HasMaxLength(64);
+        // Fixed length and unique: it holds a SHA-256 hex digest and every open is a lookup on it.
+        b.Property(x => x.Token).HasConversion(Persist.Token).HasMaxLength(ShareToken.HashLength);
         b.HasIndex(x => x.Token).IsUnique();
         b.HasIndex(x => x.PortfolioId);
         b.Property(x => x.Label).HasMaxLength(80);

@@ -31,7 +31,7 @@ public static class EngagementPersistenceTests
 
             var link = ShareLink.Create(portfolioId, "TBC Bank — Backend role",
                 clock.UtcNow.AddDays(7), clock, new[] { projectId },
-                "These projects match your vacancy.", AudienceLens.Recruiter).Value;
+                "These projects match your vacancy.", AudienceLens.Recruiter).Value.Link;
             link.RecordView(clock);
             db.ShareLinks.Add(link);
 
@@ -72,7 +72,7 @@ public static class EngagementPersistenceTests
                 "feedback target restored");
 
             var link = await db.ShareLinks.FirstAsync();
-            Check.True(link.Token.Value.Length >= 40 && link.Lens == AudienceLens.Recruiter,
+            Check.True(link.Token.Hash.Length >= 40 && link.Lens == AudienceLens.Recruiter,
                 "share token and lens restored");
             Check.True(link.Highlighted.Count == 1 && link.ViewCount == 1, "highlighted items and views restored");
 

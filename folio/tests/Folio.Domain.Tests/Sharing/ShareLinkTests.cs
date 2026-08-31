@@ -14,12 +14,22 @@ public static class ShareLinkTests
         var pid = PortfolioId.New();
         var inWeek = clock.UtcNow.AddDays(7);
 
-        var t1 = ShareToken.Generate();
-        var t2 = ShareToken.Generate();
-        Check.True(t1.Value.Length >= 40, $"token has >= 40 chars (got {t1.Value.Length})");
-        Check.True(t1.Value != t2.Value, "two generated tokens differ");
-        Check.True(!t1.Value.Contains('+') && !t1.Value.Contains('/') && !t1.Value.Contains('='),
+        var (stored1, plain1) = ShareToken.Generate();
+        var (stored2, plain2) = ShareToken.Generate();
+        Check.True(plain1.Length >= 40, $"token has >= 40 chars (got {plain1.Length})");
+        Check.True(plain1 != plain2, "two generated tokens differ");
+        Check.True(!plain1.Contains('+') && !plain1.Contains('/') && !plain1.Contains('='),
             "token is url-safe");
+
+        // The stored half is a hash of the plaintext and nothing else. Two links minted a
+        // microsecond apart must not collide, and neither hash may be the token it came from.
+        Check.True(stored1.Hash.Length == ShareToken.HashLength, "the stored form is a fixed-length digest");
+        Check.True(stored1.Hash != plain1, "the stored form is not the token");
+        Check.True(stored1.Hash != stored2.Hash, "two tokens hash to two values");
+        Check.True(ShareToken.FromPlaintext(plain1).Value.Hash == stored1.Hash,
+            "hashing the same token again reaches the same stored value");
+        Check.Fails(ShareToken.FromStoredHash(plain1), "sharelink.token_hash",
+            "a plaintext token is refused where a stored hash is expected");
 
         Check.Fails(ShareLink.Create(pid, " ", inWeek, clock), "sharelink.label", "blank label rejected");
         Check.Fails(ShareLink.Create(pid, "TBC", clock.UtcNow.AddMinutes(-1), clock),
@@ -30,7 +40,7 @@ public static class ShareLinkTests
             "sharelink.highlight_limit", "11 highlighted items rejected");
 
         var link = ShareLink.Create(pid, "TBC Bank — Backend role", inWeek, clock,
-            introMessage: "Hi! These three projects match your vacancy.", lens: AudienceLens.Recruiter).Value;
+            introMessage: "Hi! These three projects match your vacancy.", lens: AudienceLens.Recruiter).Value.Link;
 
         Check.Ok(link.RecordView(clock), "active link records a view");
         Check.True(link.ViewCount == 1, "view count incremented");
@@ -39,7 +49,7 @@ public static class ShareLinkTests
         clock.Advance(TimeSpan.FromDays(8));
         Check.Fails(link.RecordView(clock), "sharelink.inactive", "expired link rejects views");
 
-        var link2 = ShareLink.Create(pid, "Backup", clock.UtcNow.AddDays(3), clock).Value;
+        var link2 = ShareLink.Create(pid, "Backup", clock.UtcNow.AddDays(3), clock).Value.Link;
         Check.Ok(link2.Revoke(clock), "link revoked");
         Check.Fails(link2.RecordView(clock), "sharelink.inactive", "revoked link rejects views");
     }

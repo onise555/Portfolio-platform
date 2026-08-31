@@ -66,32 +66,37 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
     public IReadOnlyList<WorkItemId> Highlighted => _highlighted;
 
-    public static Result<ShareLink> Create(
+    public static Result<IssuedShareLink> Create(
         PortfolioId portfolioId, string label, DateTimeOffset expiresAt, IDateTimeProvider clock,
         IReadOnlyList<WorkItemId>? highlighted = null, string? introMessage = null,
         AudienceLens lens = AudienceLens.None, bool includesDrafts = false,
         WorkItemId? scopedTo = null)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Trim().Length > 80)
-            return Result<ShareLink>.Fail(new Error("sharelink.label", "Label is required (max 80 chars)."));
+            return Result<IssuedShareLink>.Fail(new Error("sharelink.label", "Label is required (max 80 chars)."));
         if (expiresAt <= clock.UtcNow)
-            return Result<ShareLink>.Fail(new Error("sharelink.expiry", "Expiry must be in the future."));
+            return Result<IssuedShareLink>.Fail(new Error("sharelink.expiry", "Expiry must be in the future."));
         if (introMessage is { Length: > 500 })
-            return Result<ShareLink>.Fail(new Error("sharelink.intro_long", "Intro message exceeds 500 characters."));
+            return Result<IssuedShareLink>.Fail(new Error("sharelink.intro_long", "Intro message exceeds 500 characters."));
 
         var items = highlighted ?? Array.Empty<WorkItemId>();
         if (items.Count > MaxHighlighted)
-            return Result<ShareLink>.Fail(new Error("sharelink.highlight_limit",
+            return Result<IssuedShareLink>.Fail(new Error("sharelink.highlight_limit",
                 $"At most {MaxHighlighted} items can be highlighted."));
         if (items.Distinct().Count() != items.Count)
-            return Result<ShareLink>.Fail(new Error("sharelink.highlight_duplicate",
+            return Result<IssuedShareLink>.Fail(new Error("sharelink.highlight_duplicate",
                 "Highlighted items must be unique."));
 
-        var link = new ShareLink(ShareLinkId.New(), portfolioId, ShareToken.Generate(),
+        var (stored, plaintext) = ShareToken.Generate();
+
+        var link = new ShareLink(ShareLinkId.New(), portfolioId, stored,
             label.Trim(), expiresAt, introMessage?.Trim(), lens, includesDrafts, scopedTo,
             clock.UtcNow);
         link._highlighted.AddRange(items);
-        return Result<ShareLink>.Ok(link);
+
+        // The plaintext travels back with the link because this is the only moment it exists.
+        // Returning the aggregate alone would leave the caller holding a link nobody can open.
+        return Result<IssuedShareLink>.Ok(new IssuedShareLink(link, plaintext));
     }
 
     /// <summary>
@@ -158,3 +163,12 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         return Result.Ok();
     }
 }
+
+/// <summary>
+/// A newly issued link and the one and only sight of its token.
+///
+/// <para>A pair rather than a property on the aggregate: a token that lived on the object would
+/// be loaded on every read and would end up in a log, a projection or a debugger window. The
+/// plaintext exists on the way out of <see cref="ShareLink.Create"/> and nowhere else.</para>
+/// </summary>
+public sealed record IssuedShareLink(ShareLink Link, string Plaintext);

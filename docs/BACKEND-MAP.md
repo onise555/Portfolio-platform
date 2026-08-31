@@ -1,6 +1,6 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 128 domain types, 50 enums, 107 endpoints,
+Extracted from the source, not from memory. 129 domain types, 50 enums, 107 endpoints,
 103 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.

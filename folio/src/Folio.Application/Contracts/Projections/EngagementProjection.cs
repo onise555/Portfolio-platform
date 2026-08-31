@@ -18,7 +18,7 @@ public static class EngagementProjection
         new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
-        new(l.Id.Value, l.Label, l.Token.Value, l.Lens.ToString(), l.IntroMessage,
+        new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,
             l.Highlighted.Select(h => h.Value).ToList(), l.CreatedAt, l.ExpiresAt,
             l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive);
 

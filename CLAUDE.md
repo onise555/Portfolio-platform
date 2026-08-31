@@ -17,7 +17,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 128 types, 50 enums. Thirteen aggregates, strongly typed ids, invariants in constructors.
+- **Domain**: 129 types, 50 enums. Thirteen aggregates, strongly typed ids, invariants in constructors.
 - **Application**: 103 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
 - **Api**: 107 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.

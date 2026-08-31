@@ -84,12 +84,25 @@ public static class FieldAdditionTests
         var expires = clock.UtcNow.AddDays(7);
         var item = WorkItemId.New();
 
-        var plain = ShareLink.Create(portfolioId, "For a recruiter", expires, clock).Value;
+        var plain = ShareLink.Create(portfolioId, "For a recruiter", expires, clock).Value.Link;
         Check.True(!plain.IncludesDrafts && plain.ScopedTo is null,
             "a link reaches published work in the whole portfolio unless told otherwise");
 
-        var preview = ShareLink.Create(portfolioId, "Early look", expires, clock,
+        var issued = ShareLink.Create(portfolioId, "Early look", expires, clock,
             includesDrafts: true, scopedTo: item).Value;
+        var preview = issued.Link;
+
+        // The token is returned once, in plaintext, and is not on the aggregate at all: what the
+        // row keeps is a hash, so a database leak cannot be replayed against a link.
+        Check.True(issued.Plaintext.Length >= ShareToken.MinPlaintextLength,
+            "creating a link hands back a usable token");
+        Check.True(preview.Token.Hash.Length == ShareToken.HashLength
+                   && preview.Token.Hash != issued.Plaintext,
+            "what the link stores is a hash, not the token it handed out");
+        Check.True(ShareToken.FromPlaintext(issued.Plaintext).Value.Hash == preview.Token.Hash,
+            "presenting the token again hashes to the stored value, which is how a link is found");
+        Check.Fails(ShareToken.FromPlaintext("short"), "sharelink.token",
+            "something too short to be one of ours is refused before it reaches the database");
         Check.True(preview.IncludesDrafts && preview.ScopedTo == item,
             "a link can be scoped to one item and can include unfinished work");
 

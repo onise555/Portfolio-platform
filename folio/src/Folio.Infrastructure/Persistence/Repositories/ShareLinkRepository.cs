@@ -20,7 +20,9 @@ public sealed class ShareLinkRepository : IShareLinkRepository
 
     public Task<ShareLink?> GetByToken(string token, CancellationToken ct)
     {
-        var parsed = ShareToken.FromExisting(token);
+        // Hash what was presented and compare hashes in SQL. The stored value cannot be turned
+        // back into a token, so this is the only way a link is ever found - which is the point.
+        var parsed = ShareToken.FromPlaintext(token);
         if (parsed.IsFailure) return Task.FromResult<ShareLink?>(null);
         return _db.ShareLinks.FirstOrDefaultAsync(l => l.Token == parsed.Value, ct);
     }

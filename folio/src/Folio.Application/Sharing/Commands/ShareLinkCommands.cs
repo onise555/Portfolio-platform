@@ -39,11 +39,11 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value);
         if (link.IsFailure) return Result<ShareLinkCreatedDto>.Fail(link.Error);
 
-        _links.Add(link.Value);
+        _links.Add(link.Value.Link);
         await _uow.SaveChangesAsync(ct);
 
         return Result<ShareLinkCreatedDto>.Ok(new ShareLinkCreatedDto(
-            link.Value.Id.Value, link.Value.Token.Value, $"/s/{link.Value.Token.Value}"));
+            link.Value.Link.Id.Value, link.Value.Plaintext, $"/s/{link.Value.Plaintext}"));
     }
 }
 

@@ -2,6 +2,10 @@ using Folio.Infrastructure.Persistence;
 using Folio.TestKit;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Internal;
 
 namespace Folio.Infrastructure.Tests;
 
@@ -39,13 +43,28 @@ public static class MigrationTests
         Check.True(applied.Count == declared.Count,
             $"every declared migration applies to an empty database ({applied.Count}/{declared.Count})");
 
-        // The check that catches the real failure: a property added to the model and never
-        // migrated. EF answers this by diffing the model against the last migration's snapshot.
-        var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
-        Check.True(pending.Count == 0,
-            pending.Count == 0
+        // The check that catches the real failure: a property or an index added to the model and
+        // never migrated.
+        //
+        // GetPendingMigrations does NOT answer this - it lists migrations not yet applied, which
+        // after MigrateAsync is always none. It was used here first and reported agreement while
+        // a unique index existed in the model and in no migration. What actually answers it is
+        // the differ the tooling itself uses: the current model against the last snapshot.
+        var differ = db.GetService<IMigrationsModelDiffer>();
+        var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot;
+        var processor = db.GetService<IModelRuntimeInitializer>();
+
+        var last = snapshot is null
+            ? null
+            : processor.Initialize(((IMutableModel)snapshot.Model).FinalizeModel(), designTime: true);
+
+        var drift = differ.GetDifferences(last?.GetRelationalModel(), db.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+
+        Check.True(drift.Count == 0,
+            drift.Count == 0
                 ? "the model and the migrations agree"
-                : $"the model has drifted from the migrations - pending: {string.Join(", ", pending)}");
+                : $"the model has drifted from the migrations by {drift.Count} operation(s) - "
+                  + "run 'dotnet ef migrations add' before deploying");
 
         // The tables the newest work depends on. Named explicitly rather than counted, because a
         // count passes for the wrong reason as soon as anything else is added.

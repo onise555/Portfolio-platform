@@ -217,9 +217,9 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 1. **No CI beyond a laptop.** `.github/workflows/verify.yml` now runs the four suites on push
    and fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a
    real runner. Until it does, "green" means green on one machine.
-2. **Share tokens are stored in plaintext.** They are 256-bit random bearer credentials,
-   so guessing is infeasible — but a database leak would be replayable. Storing a hash and
-   showing the plaintext once, at creation, is scheduled.
+2. **Threads and content snapshots have no API yet.** Both exist in the domain and in the
+   schema; neither has a command, a query or a route, so the throughline page they were built
+   for cannot be filled in through the API.
 3. **No notification handlers yet.** The dispatcher runs and handlers subscribe for slug
    redirects and output-cache eviction. Email and Telegram are v2 — and the retry has no
    backoff until then, so it tolerates roughly fifty seconds of a downstream being away.
