@@ -9,15 +9,29 @@ remembered.
 
 ## 1. The one thing that blocks everything
 
-**There are no EF migrations.** The schema is built by `EnsureCreated()`, which can create a
-database and cannot evolve one. `Program.cs` is already honest about this: outside Development it
-refuses to start against an existing database rather than pretending it can update it.
+**Migrations exist as of this document's second revision** - `InitialSchema`, twenty-one tables,
+generated against SQLite through the design-time factory that was already in the repository.
 
-That is the correct behaviour and it is also a hard stop. The first deploy cannot happen until
-migrations exist, because the second deploy would have no way to add a column.
+What matters more is where they are *not* applied. The whole database bootstrap in `Program.cs`
+sits inside `if (app.Environment.IsDevelopment())`, so outside Development the application creates
+nothing, migrates nothing, and starts happily against a database that may not exist - failing on
+the first query rather than at startup.
 
-This is the first task, before hosting is chosen, because the migration baseline depends on the
-provider and the provider is a decision made here.
+That is the right posture and it is easy to misread as an omission. Applying migrations from
+application start means every instance races to apply them, a failed migration takes the process
+down in a restart loop, and a rollback has no seam to roll back to. **Migrating is a deploy step,
+not a startup side effect:**
+
+```bash
+dotnet ef database update --project src/Folio.Infrastructure
+```
+
+run once, against the target database, before the new image starts serving. `FOLIO_PROVIDER` and
+`FOLIO_CONNECTION` are what the design-time factory reads.
+
+The corollary is a startup that cannot tell a missing schema from a healthy one. `/healthz/ready`
+answers that - it touches the database - which is why the deploy order below waits on it before
+sending traffic.
 
 ## 2. Shape
 
@@ -99,11 +113,11 @@ hiccuped, which turns a brief outage into a crash loop.
 
 ## 7. Order of the first deploy
 
-1. Add EF migrations and delete the `EnsureCreated` path outside Development.
-2. Choose the host. Everything above is host-agnostic; this is the one decision the repository
+1. Choose the host. Everything above is host-agnostic; this is the one decision the repository
    cannot make for itself.
-3. Provision two volumes: database and media.
-4. Set the five configuration keys above.
+2. Provision two volumes: database and media.
+3. Set the five configuration keys above.
+4. Apply migrations against the target database, as its own step.
 5. Deploy behind the proxy with TLS, and put the proxy's address in `KnownProxies`.
 6. Create the first account. `POST /api/users` is deliberately anonymous and closes itself after
    the first account exists.
@@ -132,8 +146,7 @@ schema the deploy changed.
 
 ## 10. What is still missing before this is a deployment rather than a plan
 
-- **Migrations.** Section 1.
-- **A host.** Section 7, step 2.
+- **A host.** Section 7, step 1. This is now the only thing genuinely in the way.
 - **Share tokens are stored in plaintext.** 256-bit random bearer credentials, so guessing is
   infeasible, but a database leak would be replayable. Storing a hash and showing the plaintext
   once, at creation, is the fix.

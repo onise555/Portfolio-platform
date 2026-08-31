@@ -214,9 +214,9 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 
 ## Known gaps (deliberate, in build order)
 
-1. **No migrations yet.** Development uses `EnsureCreated()`. EF migrations replace it
-   before the first deployment — and before the facet model lands, so the TPH discriminator
-   never reaches a schema. This is the one gap that blocks the others.
+1. **No CI beyond a laptop.** `.github/workflows/verify.yml` now runs the four suites on push
+   and fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a
+   real runner. Until it does, "green" means green on one machine.
 2. **Share tokens are stored in plaintext.** They are 256-bit random bearer credentials,
    so guessing is infeasible — but a database leak would be replayable. Storing a hash and
    showing the plaintext once, at creation, is scheduled.
