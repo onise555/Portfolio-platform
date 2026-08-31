@@ -7,7 +7,8 @@ namespace Folio.Application.Feedbacks;
 
 public sealed record SubmitFeedbackCommand(
     Guid PortfolioId, Guid? WorkItemId, string Kind, string? AuthorName, string? AuthorEmail,
-    string? AuthorContext, int? Rating, string Body) : ICommand<Guid>;
+    string? AuthorContext, int? Rating, string Body,
+    bool ConsentsToPublication = false) : ICommand<Guid>;
 
 /// <summary>Public. The portfolio's own policy decides whether it lands pending or published.</summary>
 public sealed class SubmitFeedbackHandler : ICommandHandler<SubmitFeedbackCommand, Guid>
@@ -36,7 +37,7 @@ public sealed class SubmitFeedbackHandler : ICommandHandler<SubmitFeedbackComman
 
         var input = built.Value;
         var feedback = Feedback.Submit(portfolio.Id, portfolio.FeedbackPolicy, input.Target, input.Kind,
-            input.Author, input.Rating, input.Body, _clock);
+            input.Author, input.Rating, input.Body, _clock, c.ConsentsToPublication);
         if (feedback.IsFailure) return Result<Guid>.Fail(feedback.Error);
 
         _feedback.Add(feedback.Value);

@@ -23,7 +23,8 @@ public static class EngagementPersistenceTests
                 FeedbackTarget.ForWorkItem(projectId), FeedbackKind.Testimonial,
                 Author.Create("Chris", EmailAddress.Create("chris@example.com").Value, null, "Client").Value,
                 Rating.Create(5).Value,
-                FeedbackBody.Create("Fast, reliable delivery across episodes.").Value, clock).Value;
+                FeedbackBody.Create("Fast, reliable delivery across episodes.").Value, clock,
+                consentsToPublication: true).Value;
             feedback.Approve(clock);
             feedback.ReplyTo("Thank you, Chris!", clock);
             db.Feedbacks.Add(feedback);
@@ -61,6 +62,8 @@ public static class EngagementPersistenceTests
         await using (var db = harness.NewContext())
         {
             var feedback = await db.Feedbacks.FirstAsync();
+            Check.True(feedback.ConsentedAt is not null,
+                "the moment the author consented survives a round trip");
             Check.True(feedback.Status == ModerationStatus.Published && feedback.Reply!.Text == "Thank you, Chris!",
                 "feedback status and owner reply restored");
             Check.True(feedback.Author.Email!.Value == "chris@example.com" && feedback.Rating!.Value.Value == 5,

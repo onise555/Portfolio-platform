@@ -3,14 +3,37 @@ using Folio.Domain.Taxonomy;
 
 namespace Folio.Domain.Portfolios;
 
+/// <summary>
+/// One technology the owner puts forward on purpose, with the disciplines it was practised in and
+/// the work that proves it.
+///
+/// <para>A technology named once is filed under whatever the reader already believes the portfolio
+/// is. "C#" appears a single time and reads as backend, even though the same language runs the
+/// Unity game, so <see cref="Disciplines"/> states where a skill was actually used instead of
+/// leaving it to be inferred. Naming them is what stops a recruiter filing the whole portfolio
+/// under one of them.</para>
+///
+/// <para><see cref="Evidence"/> is the other half of that argument. A tier and a level are
+/// self-assessment; work that used the technology is not. Both lists stay optional, because a
+/// skill worth listing is not always a skill with a shippable artefact behind it, and both are
+/// capped at five: a skill claimed across six disciplines is a skill claimed everywhere, which
+/// tells a reader nothing.</para>
+/// </summary>
 public sealed record SkillEmphasis
 {
-    private SkillEmphasis(TechnologyId technology, SkillTier tier, string? note, SkillLevel? level)
+    public const int MaxDisciplines = 5;
+    public const int MaxEvidence = 5;
+
+    private SkillEmphasis(
+        TechnologyId technology, SkillTier tier, string? note, SkillLevel? level,
+        IReadOnlyList<DisciplineId> disciplines, IReadOnlyList<WorkItemId> evidence)
     {
         Technology = technology;
         Tier = tier;
         Note = note;
         Level = level;
+        Disciplines = disciplines;
+        Evidence = evidence;
     }
 
     public TechnologyId Technology { get; }
@@ -18,10 +41,42 @@ public sealed record SkillEmphasis
     public string? Note { get; }
     public SkillLevel? Level { get; }
 
-    public static Result<SkillEmphasis> Create(TechnologyId technology, SkillTier tier, string? note = null, SkillLevel? level = null)
+    /// <summary>
+    /// The fields of practice this skill was proved in. Empty means unattributed, not universal.
+    /// </summary>
+    public IReadOnlyList<DisciplineId> Disciplines { get; }
+
+    /// <summary>
+    /// Work items that used this technology. This is the part a reader can check.
+    /// </summary>
+    public IReadOnlyList<WorkItemId> Evidence { get; }
+
+    public static Result<SkillEmphasis> Create(
+        TechnologyId technology, SkillTier tier, string? note = null, SkillLevel? level = null,
+        IReadOnlyList<DisciplineId>? disciplines = null, IReadOnlyList<WorkItemId>? evidence = null)
     {
         if (note is { Length: > 200 })
             return Result<SkillEmphasis>.Fail(new Error("skill.note_long", "Skill note exceeds 200 characters."));
-        return Result<SkillEmphasis>.Ok(new SkillEmphasis(technology, tier, note?.Trim(), level));
+
+        var fields = disciplines ?? Array.Empty<DisciplineId>();
+        if (fields.Count > MaxDisciplines)
+            return Result<SkillEmphasis>.Fail(new Error("skill.disciplines_limit",
+                $"A skill can be attributed to at most {MaxDisciplines} disciplines."));
+        if (fields.Distinct().Count() != fields.Count)
+            return Result<SkillEmphasis>.Fail(new Error("skill.disciplines_duplicate",
+                "Disciplines must be unique."));
+
+        // Repeating one work item does not make a skill twice as proved, it only makes the
+        // evidence list longer, so the same item counts once or not at all.
+        var proof = evidence ?? Array.Empty<WorkItemId>();
+        if (proof.Count > MaxEvidence)
+            return Result<SkillEmphasis>.Fail(new Error("skill.evidence_limit",
+                $"A skill can cite at most {MaxEvidence} pieces of evidence."));
+        if (proof.Distinct().Count() != proof.Count)
+            return Result<SkillEmphasis>.Fail(new Error("skill.evidence_duplicate",
+                "Evidence items must be unique."));
+
+        return Result<SkillEmphasis>.Ok(new SkillEmphasis(
+            technology, tier, note?.Trim(), level, fields.ToList(), proof.ToList()));
     }
 }

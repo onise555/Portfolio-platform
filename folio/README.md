@@ -128,7 +128,7 @@ deliberate choice, not a default:
 | **Optimistic concurrency on every aggregate** | A shadow `ConcurrencyStamp` is added centrally in `OnModelCreating`, so a new aggregate cannot be added without one. Two admin tabs now produce a conflict instead of silent data loss. |
 | **Conditional responses on public reads** | ETag from a hash of the payload plus `Cache-Control`. An unchanged portfolio answers 304 with an empty body — the cheapest response a browser or CDN understands. |
 | **Migrations, not `EnsureCreated`** | `EnsureCreated` cannot evolve a schema; the first change would take the data with it. See below. |
-| **Security headers and a body cap** | `nosniff`, `DENY`, restrictive referrer and permissions policies, 25 MB request limit (uploads share the pipeline). |
+| **Security headers and a body cap** | `nosniff`, `DENY`, restrictive referrer and permissions policies, 25 MB Kestrel body limit. The media cap is separate and lower at 20 MB: the transport refuses what it will not carry, the domain refuses what it will not store, and a 22 MB file failing at the second is the layering working rather than a bug. |
 
 ### SDK version
 
@@ -304,7 +304,7 @@ for genuine faults (a corrupted JSON column, a lost connection).
 
 ## ADR-9: playable builds and film are hosted elsewhere
 
-`MediaStorageOptions` caps an upload at 25 MB and `LocalMediaStorage` writes one file to
+`MediaStorageOptions` caps an upload at 20 MB and `LocalMediaStorage` writes one file to
 local disk. A Unity WebGL build is 20–60 MB spread across several files that need correct
 MIME types and `Content-Encoding`, and a two-minute film at 1080p is roughly 130 MB.
 Neither fits, and neither should: self-hosting them means bandwidth, transcoding, HLS and a

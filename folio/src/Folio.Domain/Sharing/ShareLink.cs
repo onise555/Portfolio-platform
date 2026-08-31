@@ -15,7 +15,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
     private ShareLink(
         ShareLinkId id, PortfolioId portfolioId, ShareToken token, string label,
-        DateTimeOffset expiresAt, string? introMessage, AudienceLens lens, DateTimeOffset createdAt) : base(id)
+        DateTimeOffset expiresAt, string? introMessage, AudienceLens lens, bool includesDrafts,
+        WorkItemId? scopedTo, DateTimeOffset createdAt) : base(id)
     {
         PortfolioId = portfolioId;
         Token = token;
@@ -23,6 +24,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         ExpiresAt = expiresAt;
         IntroMessage = introMessage;
         Lens = lens;
+        IncludesDrafts = includesDrafts;
+        ScopedTo = scopedTo;
         CreatedAt = createdAt;
     }
 
@@ -37,12 +40,37 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     public int ViewCount { get; private set; }
     public DateTimeOffset? LastViewedAt { get; private set; }
 
+    /// <summary>
+    /// Whether this link can see unpublished work.
+    ///
+    /// <para>This is how a piece that is not finished gets shown to one named person: a client who
+    /// needs to see the current cut, a studio asking what is on the bench right now. Everyone else
+    /// still sees only what has been published.</para>
+    ///
+    /// <para>Fixed at creation, like <see cref="ScopedTo"/>, and never changed by
+    /// <see cref="Update"/>. Widening what a link already sent can see is not an edit to that
+    /// link, it is a new link: the recipient agreed to nothing, and the owner would be handing
+    /// out access to drafts through a URL they no longer remember sending.</para>
+    /// </summary>
+    public bool IncludesDrafts { get; private set; }
+
+    /// <summary>
+    /// The single work item this link shows, or null for the whole portfolio.
+    ///
+    /// <para>A scoped link answers one question - here is the piece you asked about - without
+    /// putting the rest of the portfolio in front of someone who did not ask for it. Fixed at
+    /// creation for the same reason as <see cref="IncludesDrafts"/>: a link that quietly grew from
+    /// one item to everything is a link the recipient never accepted.</para>
+    /// </summary>
+    public WorkItemId? ScopedTo { get; private set; }
+
     public IReadOnlyList<WorkItemId> Highlighted => _highlighted;
 
     public static Result<ShareLink> Create(
         PortfolioId portfolioId, string label, DateTimeOffset expiresAt, IDateTimeProvider clock,
         IReadOnlyList<WorkItemId>? highlighted = null, string? introMessage = null,
-        AudienceLens lens = AudienceLens.None)
+        AudienceLens lens = AudienceLens.None, bool includesDrafts = false,
+        WorkItemId? scopedTo = null)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Trim().Length > 80)
             return Result<ShareLink>.Fail(new Error("sharelink.label", "Label is required (max 80 chars)."));
@@ -60,7 +88,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
                 "Highlighted items must be unique."));
 
         var link = new ShareLink(ShareLinkId.New(), portfolioId, ShareToken.Generate(),
-            label.Trim(), expiresAt, introMessage?.Trim(), lens, clock.UtcNow);
+            label.Trim(), expiresAt, introMessage?.Trim(), lens, includesDrafts, scopedTo,
+            clock.UtcNow);
         link._highlighted.AddRange(items);
         return Result<ShareLink>.Ok(link);
     }
@@ -68,6 +97,11 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     /// <summary>
     /// Re-aims an existing link without minting a new token, so a URL already sent keeps working.
     /// A revoked link stays revoked: editing must not be a way to quietly bring one back.
+    ///
+    /// <para>Reach is not editable here. <see cref="IncludesDrafts"/> and <see cref="ScopedTo"/>
+    /// are set once at creation and left alone, because widening what an already-sent link can see
+    /// is not an edit, it is a new link. Narrowing is not offered either: it would leave the owner
+    /// believing a link was pulled back when the recipient has already seen everything.</para>
     /// </summary>
     public Result Update(
         string label, DateTimeOffset expiresAt, IDateTimeProvider clock,

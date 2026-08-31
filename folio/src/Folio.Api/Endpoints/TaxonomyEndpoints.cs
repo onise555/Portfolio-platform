@@ -26,13 +26,13 @@ public static class TaxonomyEndpoints
             ICommandHandler<CreateTechnologyCommand, Guid> h, CancellationToken ct) =>
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
-            return ApiResults.Created(await h.Handle(new CreateTechnologyCommand(actor, r.Name, r.Category), ct),
+            return ApiResults.Created(await h.Handle(new CreateTechnologyCommand(actor, r.Name, r.Slug, r.Category), ct),
                 id => $"/api/technologies/{id}");
         }).WithName("CreateTechnology");
 
         tech.MapPut("/{technologyId:guid}", (Guid technologyId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateTechnologyCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Slug, r.Category), ct)))
             .WithName("UpdateTechnology")
             .WithSummary("Renaming here fixes the name everywhere it is referenced.");
 
@@ -40,6 +40,41 @@ public static class TaxonomyEndpoints
                 ICommandHandler<DeleteTechnologyCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteTechnologyCommand(actor, technologyId), ct)))
             .WithName("DeleteTechnology");
+
+        var disciplines = app.MapGroup("/api/disciplines").WithTags("Taxonomy").WithFolioProblems();
+
+        disciplines.MapGet("/", (IQueryHandler<ListDisciplinesQuery, IReadOnlyList<DisciplineDto>> h,
+                CancellationToken ct) => h.Ask(new ListDisciplinesQuery(), ct))
+            .WithName("ListDisciplines")
+            .WithSummary("Public: the work filters and the section editor read the vocabulary from here.");
+
+        disciplines.MapGet("/{disciplineId:guid}", (Guid disciplineId,
+                IQueryHandler<GetDisciplineQuery, DisciplineDto> h, CancellationToken ct) =>
+                h.Ask(new GetDisciplineQuery(disciplineId), ct))
+            .WithName("GetDiscipline");
+
+        disciplines.MapPost("/", async (DisciplineRequest r, ICurrentUser user,
+            ICommandHandler<CreateDisciplineCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Created(
+                await h.Handle(new CreateDisciplineCommand(actor, r.Name, r.Slug, r.Order), ct),
+                id => $"/api/disciplines/{id}");
+        })
+            .WithName("CreateDiscipline")
+            .WithSummary("A fifth field of practice is a row here, not a deploy.");
+
+        disciplines.MapPut("/{disciplineId:guid}", (Guid disciplineId, DisciplineRequest r, ICurrentUser user,
+                ICommandHandler<UpdateDisciplineCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new UpdateDisciplineCommand(actor, disciplineId, r.Name, r.Slug, r.Order), ct)))
+            .WithName("UpdateDiscipline");
+
+        disciplines.MapDelete("/{disciplineId:guid}", (Guid disciplineId, ICurrentUser user,
+                ICommandHandler<DeleteDisciplineCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteDisciplineCommand(actor, disciplineId), ct)))
+            .WithName("DeleteDiscipline")
+            .WithSummary("Refused with a count while any work, facet or section still names it.");
 
         var tools = app.MapGroup("/api/tools").WithTags("Taxonomy").WithFolioProblems();
 
@@ -56,13 +91,13 @@ public static class TaxonomyEndpoints
             ICommandHandler<CreateToolCommand, Guid> h, CancellationToken ct) =>
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
-            return ApiResults.Created(await h.Handle(new CreateToolCommand(actor, r.Name, r.Category), ct),
+            return ApiResults.Created(await h.Handle(new CreateToolCommand(actor, r.Name, r.Slug, r.Category), ct),
                 id => $"/api/tools/{id}");
         }).WithName("CreateTool");
 
         tools.MapPut("/{toolId:guid}", (Guid toolId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateToolCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Slug, r.Category), ct)))
             .WithName("UpdateTool");
 
         tools.MapDelete("/{toolId:guid}", (Guid toolId, ICurrentUser user,

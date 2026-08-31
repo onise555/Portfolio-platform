@@ -40,6 +40,14 @@ public static class FeedbackTests
 
         Check.Fails(pending.ReplyTo("Thanks!", clock), "feedback.not_published", "reply to pending rejected");
         Check.Fails(pending.Reject("  "), "feedback.reason_required", "blank rejection reason rejected");
+        // A testimonial is published under someone's name, so the moment they agreed to that is
+        // recorded rather than assumed. Approving without it is refused.
+        Check.Fails(pending.Approve(clock), "feedback.consent_required",
+            "a testimonial cannot be published before its author consented");
+        Check.Ok(pending.RecordConsent(clock), "consent recorded");
+        Check.Fails(pending.RecordConsent(clock), "feedback.consent_recorded",
+            "consent is recorded once, not re-dated on every approval");
+
         Check.Ok(pending.Approve(clock), "pending feedback approved");
         Check.True(pending.DomainEvents.Any(e => e is FeedbackPublished), "approval raised FeedbackPublished");
         Check.Fails(pending.Approve(clock), "feedback.not_pending", "double approval rejected");

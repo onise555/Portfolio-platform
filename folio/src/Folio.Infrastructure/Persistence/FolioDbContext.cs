@@ -1,4 +1,5 @@
 using Folio.Domain.Common;
+using Folio.Domain.Content;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
@@ -28,6 +29,8 @@ public sealed class FolioDbContext : DbContext
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<Technology> Technologies => Set<Technology>();
     public DbSet<Discipline> Disciplines => Set<Discipline>();
+    public DbSet<Domain.Threads.Thread> Threads => Set<Domain.Threads.Thread>();
+    public DbSet<ContentSnapshot> ContentSnapshots => Set<ContentSnapshot>();
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
@@ -44,6 +47,9 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<UserId>().HaveConversion<UserIdConverter>();
         configurationBuilder.Properties<PresentationProfileId>().HaveConversion<PresentationProfileIdConverter>();
         configurationBuilder.Properties<DisciplineId>().HaveConversion<DisciplineIdConverter>();
+        configurationBuilder.Properties<ThreadId>().HaveConversion<ThreadIdConverter>();
+        configurationBuilder.Properties<SnapshotId>().HaveConversion<SnapshotIdConverter>();
+        configurationBuilder.Properties<BlockId>().HaveConversion<BlockIdConverter>();
         configurationBuilder.Properties<TechnologyId>().HaveConversion<TechnologyIdConverter>();
         configurationBuilder.Properties<ToolId>().HaveConversion<ToolIdConverter>();
         configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();

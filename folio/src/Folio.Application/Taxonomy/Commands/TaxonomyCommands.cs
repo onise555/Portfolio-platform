@@ -10,12 +10,12 @@ namespace Folio.Application.Taxonomy;
 // action — with a thousand accounts editing freely you would end up with "C#", "C sharp" and
 // "csharp" as three unrelated entries, and every skills list would be a lie.
 
-public sealed record CreateTechnologyCommand(Guid ActorId, string Name, string Category) : ICommand<Guid>;
-public sealed record UpdateTechnologyCommand(Guid ActorId, Guid TechnologyId, string Name, string Category) : ICommand<bool>;
+public sealed record CreateTechnologyCommand(Guid ActorId, string Name, string Slug, string Category) : ICommand<Guid>;
+public sealed record UpdateTechnologyCommand(Guid ActorId, Guid TechnologyId, string Name, string Slug, string Category) : ICommand<bool>;
 public sealed record DeleteTechnologyCommand(Guid ActorId, Guid TechnologyId) : ICommand<bool>;
 
-public sealed record CreateToolCommand(Guid ActorId, string Name, string Category) : ICommand<Guid>;
-public sealed record UpdateToolCommand(Guid ActorId, Guid ToolId, string Name, string Category) : ICommand<bool>;
+public sealed record CreateToolCommand(Guid ActorId, string Name, string Slug, string Category) : ICommand<Guid>;
+public sealed record UpdateToolCommand(Guid ActorId, Guid ToolId, string Name, string Slug, string Category) : ICommand<bool>;
 public sealed record DeleteToolCommand(Guid ActorId, Guid ToolId) : ICommand<bool>;
 
 public sealed class CreateTechnologyHandler : ICommandHandler<CreateTechnologyCommand, Guid>
@@ -42,7 +42,7 @@ public sealed class CreateTechnologyHandler : ICommandHandler<CreateTechnologyCo
         var category = Mapping.ToEnum<TechCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<Guid>.Fail(category.Error);
 
-        var technology = Technology.Create(c.Name, category.Value);
+        var technology = Technology.Create(c.Name, c.Slug, category.Value);
         if (technology.IsFailure) return Result<Guid>.Fail(technology.Error);
 
         _repo.Add(technology.Value);
@@ -75,7 +75,7 @@ public sealed class UpdateTechnologyHandler : ICommandHandler<UpdateTechnologyCo
         var category = Mapping.ToEnum<TechCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<bool>.Fail(category.Error);
 
-        var renamed = technology.Rename(c.Name, category.Value);
+        var renamed = technology.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
         await _uow.SaveChangesAsync(ct);
@@ -142,7 +142,7 @@ public sealed class CreateToolHandler : ICommandHandler<CreateToolCommand, Guid>
         var category = Mapping.ToEnum<ToolCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<Guid>.Fail(category.Error);
 
-        var tool = Tool.Create(c.Name, category.Value);
+        var tool = Tool.Create(c.Name, c.Slug, category.Value);
         if (tool.IsFailure) return Result<Guid>.Fail(tool.Error);
 
         _repo.Add(tool.Value);
@@ -175,7 +175,7 @@ public sealed class UpdateToolHandler : ICommandHandler<UpdateToolCommand, bool>
         var category = Mapping.ToEnum<ToolCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<bool>.Fail(category.Error);
 
-        var renamed = tool.Rename(c.Name, category.Value);
+        var renamed = tool.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
         await _uow.SaveChangesAsync(ct);

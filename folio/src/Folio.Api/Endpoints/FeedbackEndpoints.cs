@@ -17,7 +17,7 @@ public static class FeedbackEndpoints
                 Guid portfolioId, SubmitFeedbackRequest r,
                 ICommandHandler<SubmitFeedbackCommand, Guid> h, CancellationToken ct) =>
             ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
-                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body), ct),
+                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication), ct),
                 id => $"/api/feedback/{id}"))
             .WithTags("Feedback (public)")
             .WithName("SubmitFeedback")

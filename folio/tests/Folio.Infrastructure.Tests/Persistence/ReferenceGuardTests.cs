@@ -10,7 +10,7 @@ using Folio.TestKit;
 namespace Folio.Infrastructure.Tests;
 
 /// <summary>
-/// Each of the twenty-one reference sites is counted, and counted once.
+/// Each of the twenty-five reference sites is counted, and counted once.
 ///
 /// <para>The guardrail suite proves the guard has declared every site the domain can hold. It
 /// cannot prove the counting works: a site can be declared and then counted under the wrong
@@ -54,12 +54,16 @@ public static class ReferenceGuardTests
         var tag = TagId.New();
         var itemDiscipline = DisciplineId.New();
         var facetDiscipline = DisciplineId.New();
+        var sectionDiscipline = DisciplineId.New();
+        var skillDiscipline = DisciplineId.New();
+        var threadDiscipline = DisciplineId.New();
 
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
                 galleryImage, panelImage, deliveredShot, stepReference, stepOutput,
                 avatar, certificate, codeTech, skillTech, filmTool, designTool,
-                tag, itemDiscipline, facetDiscipline));
+                tag, itemDiscipline, facetDiscipline,
+                sectionDiscipline, skillDiscipline, threadDiscipline));
 
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
@@ -102,7 +106,10 @@ public static class ReferenceGuardTests
         await Counts(guard, ReferencedResource.Discipline, new (string, Guid)[]
         {
             ("WorkItem.Disciplines", itemDiscipline.Value),
-            ("DesignFacet.Discipline", facetDiscipline.Value)
+            ("DesignFacet.Discipline", facetDiscipline.Value),
+            ("WorkFilter.Disciplines", sectionDiscipline.Value),
+            ("SkillEmphasis.Disciplines", skillDiscipline.Value),
+            ("ThreadEvidence.Discipline", threadDiscipline.Value)
         });
 
         // Nothing points at a fresh id, so a delete of it is allowed. Without this the whole
@@ -135,7 +142,8 @@ public static class ReferenceGuardTests
         MediaId Avatar, MediaId Certificate,
         TechnologyId CodeTech, TechnologyId SkillTech,
         ToolId FilmTool, ToolId DesignTool,
-        TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline);
+        TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
+        DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
     {
@@ -151,7 +159,16 @@ public static class ReferenceGuardTests
         });
         portfolio.ReplaceSkillEmphases(new[]
         {
-            SkillEmphasis.Create(id.SkillTech, SkillTier.Primary).Value
+            SkillEmphasis.Create(id.SkillTech, SkillTier.Primary,
+                disciplines: new[] { id.SkillDiscipline }).Value
+        });
+
+        // A section that filters on a discipline is the quiet reference: deleting the discipline
+        // does not error anywhere, it empties a band of the front page.
+        portfolio.ReplaceSections(new[]
+        {
+            new PortfolioSection(SectionKind.Work, Slug.Create("filtered").Value, 0, true, null,
+                WorkFilter.Create(disciplines: new[] { id.SectionDiscipline }).Value)
         });
 
         var period = DateRange.Create(new DateOnly(2026, 1, 1), null).Value;
@@ -202,6 +219,16 @@ public static class ReferenceGuardTests
             }).Value
         });
 
+        // A throughline that loses a discipline can fall below the two it needs to exist at all.
+        var thread = Domain.Threads.Thread.Create(portfolio.Id, "Pipelines",
+            "One shape of thinking, proved in more than one practice.", 0,
+            new[]
+            {
+                Domain.Threads.ThreadEvidence.Create(project.Id, id.ThreadDiscipline, "Asset pipeline.").Value,
+                Domain.Threads.ThreadEvidence.Create(WorkItemId.New(), DisciplineId.New(), "CI/CD.").Value
+            }).Value;
+
+        db.Threads.Add(thread);
         db.Portfolios.Add(portfolio);
         db.WorkItems.Add(project);
         await db.SaveChangesAsync();

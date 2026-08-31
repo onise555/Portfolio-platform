@@ -1,0 +1,279 @@
+using Folio.Domain.Common;
+using Folio.Domain.Media;
+using Folio.TestKit;
+
+namespace Folio.Domain.Tests;
+
+public static class MediaAssetDetailTests
+{
+    public static void Run()
+    {
+        Check.Section("Media variants");
+        VariantRules();
+
+        Check.Section("Media assets / focal point");
+        FocalPointRules();
+
+        Check.Section("Media assets / duration");
+        DurationRules();
+
+        Check.Section("Media assets / placeholder");
+        PlaceholderRules();
+
+        Check.Section("Media assets / transfer details");
+        TransferDetailRules();
+
+        Check.Section("Media assets / variant sets");
+        VariantSetRules();
+
+        Check.Section("Media assets / fully populated");
+        FullyPopulated();
+    }
+
+    private static void VariantRules()
+    {
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.Avif, 0, "covers/a.avif", 1),
+            "variant.width", "a variant zero pixels wide rejected");
+        Check.Ok(MediaVariant.Create(MediaVariantFormat.Avif, 1, "covers/a.avif", 1),
+            "a variant one pixel wide accepted");
+        Check.Ok(MediaVariant.Create(MediaVariantFormat.Avif, 8000, "covers/a.avif", 1),
+            "a variant at the widest allowed size accepted");
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.Avif, 8001, "covers/a.avif", 1),
+            "variant.width", "a variant wider than the cap rejected");
+
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.WebP, 640, "   ", 1),
+            "variant.storage_key", "a variant with a blank storage key rejected");
+        Check.Ok(MediaVariant.Create(MediaVariantFormat.WebP, 640, new string('k', 500), 1),
+            "a storage key at the length limit accepted");
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.WebP, 640, new string('k', 501), 1),
+            "variant.storage_key", "an over-long storage key rejected");
+
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.Jpeg, 640, "covers/a.jpg", 0),
+            "variant.bytes", "a variant of zero bytes rejected");
+        Check.Fails(MediaVariant.Create(MediaVariantFormat.Jpeg, 640, "covers/a.jpg", -1),
+            "variant.bytes", "a variant of negative bytes rejected");
+        Check.Ok(MediaVariant.Create(MediaVariantFormat.Jpeg, 640, "covers/a.jpg", 1),
+            "a variant of one byte accepted");
+
+        var trimmed = MediaVariant.Create(MediaVariantFormat.Avif, 640, "  covers/a.avif  ", 4096).Value;
+        Check.True(trimmed.StorageKey == "covers/a.avif", "variant storage key is trimmed");
+        Check.True(trimmed.Format == MediaVariantFormat.Avif && trimmed.Width == 640
+                   && trimmed.Bytes == 4096, "variant values survive creation");
+    }
+
+    private static void FocalPointRules()
+    {
+        // Half a focal point cannot be cropped to, and the missing axis would read as centre.
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", focalX: 0.5m),
+            "media.focal", "a focal point with only an x rejected");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", focalY: 0.5m),
+            "media.focal", "a focal point with only a y rejected");
+
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                focalX: 0m, focalY: 0m),
+            "a focal point at the top left corner accepted");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                focalX: 1m, focalY: 1m),
+            "a focal point at the bottom right corner accepted");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                focalX: -0.001m, focalY: 0.5m),
+            "media.focal", "a focal point left of the frame rejected");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                focalX: 0.5m, focalY: 1.001m),
+            "media.focal", "a focal point below the frame rejected");
+
+        var asset = NewImage();
+        Check.Ok(asset.SetFocalPoint(0.5m, 0.18m), "a focal point on the face accepted");
+        Check.True(asset.FocalX == 0.5m && asset.FocalY == 0.18m, "the focal point survives the mutator");
+
+        Check.Fails(asset.SetFocalPoint(0.5m, null), "media.focal", "dropping one axis rejected");
+        Check.Fails(asset.SetFocalPoint(0.5m, 1.001m), "media.focal", "moving a focal point out of frame rejected");
+        Check.True(asset.FocalX == 0.5m && asset.FocalY == 0.18m, "a rejected move changes nothing");
+
+        Check.Ok(asset.SetFocalPoint(null, null), "clearing the focal point accepted");
+        Check.True(asset.FocalX is null && asset.FocalY is null, "a cleared focal point is null on both axes");
+    }
+
+    private static void DurationRules()
+    {
+        // A list that prints a length for some clips and a blank for others reads as broken.
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Video, "reels/clip.mp4"),
+            "media.duration_required", "a video that does not know its length rejected");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Video, "reels/clip.mp4", durationMs: 1),
+            "a video of one millisecond accepted");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Video, "reels/clip.mp4", durationMs: 0),
+            "media.duration", "a video of zero length rejected");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", durationMs: 0),
+            "media.duration", "a zero duration on an image rejected");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.gif", "An animated cover", durationMs: 2400),
+            "a duration on an image accepted");
+
+        var video = NewVideo();
+        Check.Fails(video.SetDuration(null), "media.duration_required", "a video cannot lose its duration");
+        Check.Fails(video.SetDuration(0), "media.duration", "a video cannot be shortened to nothing");
+        Check.True(video.DurationMs == 12_000, "a rejected duration change leaves the old value");
+        Check.Ok(video.SetDuration(9_500), "a corrected duration accepted");
+        Check.True(video.DurationMs == 9_500, "the duration survives the mutator");
+
+        var image = NewImage();
+        Check.Ok(image.SetDuration(null), "an image may have no duration");
+        Check.True(image.DurationMs is null, "a cleared duration is null");
+    }
+
+    private static void PlaceholderRules()
+    {
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                placeholder: new string('p', 200)),
+            "a placeholder at the length limit accepted");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                placeholder: new string('p', 201)),
+            "media.placeholder", "an over-long placeholder rejected");
+
+        var asset = NewImage();
+        Check.Fails(asset.SetPlaceholder(new string('p', 201)),
+            "media.placeholder", "an over-long placeholder rejected by the mutator");
+        Check.Ok(asset.SetPlaceholder("  LEHV6nWB2yk8pyo0adR*  "), "a blurhash accepted");
+        Check.True(asset.Placeholder == "LEHV6nWB2yk8pyo0adR*", "the placeholder is trimmed");
+        Check.Ok(asset.SetPlaceholder("   "), "a blank placeholder accepted");
+        Check.True(asset.Placeholder is null, "a blank placeholder is stored as null");
+    }
+
+    private static void TransferDetailRules()
+    {
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", bytes: 0),
+            "media.bytes", "a file of zero bytes rejected");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", bytes: -1),
+            "media.bytes", "a file of negative bytes rejected");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover", bytes: 1),
+            "a file of one byte accepted");
+
+        // The shape only. Which type it actually is comes from the magic bytes, upstream.
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                contentType: "imageavif"),
+            "media.content_type", "a content type with no slash rejected");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                contentType: "image/" + new string('x', 94)),
+            "a content type at the length limit accepted");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                contentType: "image/" + new string('x', 95)),
+            "media.content_type", "an over-long content type rejected");
+
+        var asset = NewImage();
+        Check.Fails(asset.SetTransferDetails(0, "image/avif"), "media.bytes", "zero bytes rejected by the mutator");
+        Check.Fails(asset.SetTransferDetails(1024, "imageavif"),
+            "media.content_type", "a slashless content type rejected by the mutator");
+        Check.True(asset.Bytes is null && asset.ContentType is null, "a rejected transfer update writes nothing");
+
+        Check.Ok(asset.SetTransferDetails(1_048_576, "  image/avif  "), "a size and a media type accepted");
+        Check.True(asset.Bytes == 1_048_576 && asset.ContentType == "image/avif",
+            "the transfer details survive the mutator and are trimmed");
+        Check.Ok(asset.SetTransferDetails(null, "   "), "clearing the transfer details accepted");
+        Check.True(asset.Bytes is null && asset.ContentType is null, "cleared transfer details are null");
+    }
+
+    private static void VariantSetRules()
+    {
+        // (Format, Width) is what a srcset candidate is selected on, so a repeat is ambiguous.
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                variants: new[] { Variant(MediaVariantFormat.Avif, 640), Variant(MediaVariantFormat.Avif, 640) }),
+            "media.variant_duplicate", "the same format and width twice rejected");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                variants: new[] { Variant(MediaVariantFormat.Avif, 640), Variant(MediaVariantFormat.WebP, 640) }),
+            "one width in two formats accepted");
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                variants: new[] { Variant(MediaVariantFormat.Avif, 640), Variant(MediaVariantFormat.Avif, 960) }),
+            "one format at two widths accepted");
+
+        Check.Ok(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                variants: VariantSet(24)),
+            "a ladder at the variant cap accepted");
+        Check.Fails(MediaAsset.Create(UserId.New(), MediaKind.Image, "x.avif", "Cover",
+                variants: VariantSet(25)),
+            "media.variants", "a ladder past the variant cap rejected");
+
+        var asset = NewImage();
+        Check.True(asset.Variants.Count == 0, "an asset starts with no variants");
+
+        Check.Fails(asset.ReplaceVariants(VariantSet(25)), "media.variants",
+            "an over-long ladder rejected by the mutator");
+        Check.Fails(asset.ReplaceVariants(new[]
+            {
+                Variant(MediaVariantFormat.Jpeg, 1200), Variant(MediaVariantFormat.Jpeg, 1200)
+            }),
+            "media.variant_duplicate", "a duplicated pair rejected by the mutator");
+        Check.True(asset.Variants.Count == 0, "a rejected replacement adds nothing");
+
+        Check.Ok(asset.ReplaceVariants(VariantSet(24)), "a full ladder accepted by the mutator");
+        Check.True(asset.Variants.Count == 24, "the ladder survives the mutator");
+
+        var supplied = VariantSet(2);
+        Check.Ok(asset.ReplaceVariants(supplied), "a shorter ladder replaces the old one wholesale");
+        supplied.Add(Variant(MediaVariantFormat.Jpeg, 4000));
+        Check.True(asset.Variants.Count == 2, "the stored ladder is a copy of the caller's list");
+    }
+
+    private static void FullyPopulated()
+    {
+        var owner = UserId.New();
+        var ladder = VariantSet(24);
+
+        var created = MediaAsset.Create(
+            owner, MediaKind.Video, "  reels/ceo-ep4.mp4  ", "  Onise at the studio desk  ", 1920, 1080,
+            focalX: 0.42m, focalY: 0.31m, durationMs: 187_400,
+            placeholder: "  LEHV6nWB2yk8pyo0adR*  ", bytes: 84_320_512, contentType: "  video/mp4  ",
+            variants: ladder);
+
+        Check.Ok(created, "a fully populated video accepted");
+        var asset = created.Value;
+
+        Check.True(asset.OwnerId == owner && asset.Kind == MediaKind.Video, "owner and kind survive");
+        Check.True(asset.StorageKey == "reels/ceo-ep4.mp4", "the storage key survives and is trimmed");
+        Check.True(asset.AltText == "Onise at the studio desk", "the alt text survives and is trimmed");
+        Check.True(asset.Width == 1920 && asset.Height == 1080, "the dimensions survive");
+        Check.True(asset.FocalX == 0.42m && asset.FocalY == 0.31m, "the focal point survives");
+        Check.True(asset.DurationMs == 187_400, "the duration survives");
+        Check.True(asset.Placeholder == "LEHV6nWB2yk8pyo0adR*", "the placeholder survives and is trimmed");
+        Check.True(asset.Bytes == 84_320_512, "the byte size survives");
+        Check.True(asset.ContentType == "video/mp4", "the content type survives and is trimmed");
+        Check.True(asset.Variants.Count == 24, "the whole variant ladder survives");
+        Check.True(asset.Variants[0].Format == ladder[0].Format
+                   && asset.Variants[0].Width == ladder[0].Width
+                   && asset.Variants[0].StorageKey == ladder[0].StorageKey
+                   && asset.Variants[0].Bytes == ladder[0].Bytes, "each variant survives intact");
+
+        ladder.Add(Variant(MediaVariantFormat.Jpeg, 4000));
+        Check.True(asset.Variants.Count == 24, "the ladder handed to Create is copied defensively");
+
+        var image = MediaAsset.Create(
+            owner, MediaKind.Image, "covers/folio.avif", "The folio cover, a portrait", 1200, 1600,
+            focalX: 0.5m, focalY: 0.14m,
+            placeholder: "LEHV6nWB2yk8pyo0adR*", bytes: 240_128, contentType: "image/avif",
+            variants: VariantSet(3));
+
+        Check.Ok(image, "a fully populated image accepted");
+        Check.True(image.Value.DurationMs is null && image.Value.Variants.Count == 3,
+            "an image needs no duration and keeps its variants");
+    }
+
+    private static MediaAsset NewImage() =>
+        MediaAsset.Create(UserId.New(), MediaKind.Image, "covers/folio.avif", "The folio cover").Value;
+
+    private static MediaAsset NewVideo() =>
+        MediaAsset.Create(UserId.New(), MediaKind.Video, "reels/ceo-ep4.mp4", durationMs: 12_000).Value;
+
+    private static MediaVariant Variant(MediaVariantFormat format, int width) =>
+        MediaVariant.Create(format, width, $"covers/folio-{width}-{format}.bin", 40_960).Value;
+
+    /// <summary>
+    /// A ladder of the requested length whose format and width pairs are all distinct, so that
+    /// only the cap under test can be the reason a set is rejected.
+    /// </summary>
+    private static List<MediaVariant> VariantSet(int count)
+    {
+        var formats = new[] { MediaVariantFormat.Avif, MediaVariantFormat.WebP, MediaVariantFormat.Jpeg };
+        var set = new List<MediaVariant>();
+        for (var i = 0; i < count; i++)
+            set.Add(Variant(formats[i % formats.Length], 100 + i));
+        return set;
+    }
+}

@@ -19,19 +19,19 @@ public static class CatalogUseCaseTests
 
         // Shared vocabulary: one instance, one list, and only an administrator may edit it.
         Check.Fails(await createTech.Handle(
-                new CreateTechnologyCommand(Guid.NewGuid(), "Rust", "Language"), default),
+                new CreateTechnologyCommand(Guid.NewGuid(), "Rust", "rust", "Language"), default),
             "user.forbidden", "a stranger cannot add to the shared taxonomy");
-        var angular = await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "Framework"), default);
+        var angular = await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "angular", "Framework"), default);
         Check.Ok(angular, "technology created");
-        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "Framework"), default),
+        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Angular", "angular", "Framework"), default),
             "taxonomy.name_taken", "duplicate technology name rejected");
-        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Rust", "Sorcery"), default),
+        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner, "Rust", "rust", "Sorcery"), default),
             "taxonomy.category", "unknown category rejected");
 
         var updateTech = new UpdateTechnologyHandler(w.Technologies, w.Users, w.Uow);
-        Check.Ok(await updateTech.Handle(new UpdateTechnologyCommand(owner, angular.Value, "Angular 19", "Framework"), default),
+        Check.Ok(await updateTech.Handle(new UpdateTechnologyCommand(owner, angular.Value, "Angular 19", "angular-19", "Framework"), default),
             "technology renamed");
-        Check.Fails(await updateTech.Handle(new UpdateTechnologyCommand(owner, Guid.NewGuid(), "X", "Framework"), default),
+        Check.Fails(await updateTech.Handle(new UpdateTechnologyCommand(owner, Guid.NewGuid(), "X", "x-framework", "Framework"), default),
             "technology.not_found", "renaming a missing technology rejected");
 
         var listTech = new ListTechnologiesHandler(w.Technologies);
@@ -39,10 +39,10 @@ public static class CatalogUseCaseTests
         Check.True(techs.Value.Any(t => t.Name == "Angular 19"), "the rename is visible to every reader at once");
 
         var createTool = new CreateToolHandler(w.Tools, w.Users, w.Uow);
-        var kling = await createTool.Handle(new CreateToolCommand(owner, "Kling AI", "AiVideo"), default);
+        var kling = await createTool.Handle(new CreateToolCommand(owner, "Kling AI", "kling-ai", "AiVideo"), default);
         Check.Ok(kling, "tool created");
         Check.Ok(await new UpdateToolHandler(w.Tools, w.Users, w.Uow)
-            .Handle(new UpdateToolCommand(owner, kling.Value, "Kling AI 2", "AiVideo"), default), "tool renamed");
+            .Handle(new UpdateToolCommand(owner, kling.Value, "Kling AI 2", "kling-ai-2", "AiVideo"), default), "tool renamed");
 
         var createTag = new CreateTagHandler(w.Tags, w.Users, w.Uow);
         var tag = await createTag.Handle(new CreateTagCommand(owner, "Performance", null), default);
@@ -101,7 +101,7 @@ public static class CatalogUseCaseTests
         Check.Fails(await update.Handle(new UpdateMediaAssetCommand(owner, cover.Value, "Cover", 800, null), default),
             "media.dimensions", "one-sided dimensions rejected");
 
-        await createMedia.Handle(new CreateMediaAssetCommand(owner, "Video", "reels/ep4.mp4", null, null, null), default);
+        await createMedia.Handle(new CreateMediaAssetCommand(owner, "Video", "reels/ep4.mp4", null, null, null, DurationMs: 240_000), default);
         var list = new ListMediaAssetsHandler(w.Media, w.Users);
         var images = await list.Handle(new ListMediaAssetsQuery(owner, "Image", null, null), default);
         Check.True(images.Value.TotalCount == 1, "kind filter applied to the media library");
@@ -260,6 +260,65 @@ public static class CatalogUseCaseTests
             "auth.reset_expired", "an hour-old link no longer works");
 
         Check.Section("Media upload");
+
+        Check.Section("Disciplines");
+
+        var createDiscipline = new CreateDisciplineHandler(w.Disciplines, w.Users, w.Uow);
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(Guid.NewGuid(), "Storyboard", "storyboard", 0), default),
+            "user.forbidden", "a stranger cannot add to the shared vocabulary");
+
+        var storyboard = await createDiscipline.Handle(
+            new CreateDisciplineCommand(owner, "Storyboard", "storyboard", 0), default);
+        Check.Ok(storyboard, "discipline created");
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Storyboard", "storyboarding", 1), default),
+            "taxonomy.name_taken", "a duplicate name is refused");
+
+        // The slug is what a filter and a URL address, so two disciplines sharing one would make
+        // a route ambiguous. Refused by name and by slug independently.
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Story Boarding", "storyboard", 1), default),
+            "taxonomy.slug_taken", "a duplicate slug is refused even under a different name");
+
+        // Slug normalises rather than rejects, here as everywhere: "Concept Art" becomes
+        // "concept-art" instead of failing. What it refuses is input with nothing left after
+        // normalisation, which is the case a caller cannot recover from by guessing.
+        var normalised = await createDiscipline.Handle(
+            new CreateDisciplineCommand(owner, "Concept Art", "Concept Art", 5), default);
+        Check.Ok(normalised, "a slug with spaces and capitals is normalised, not refused");
+
+        Check.Fails(await createDiscipline.Handle(
+                new CreateDisciplineCommand(owner, "Bad", "!!", 0), default),
+            "slug.too_short", "a slug with nothing left after normalisation is refused");
+
+        var updateDiscipline = new UpdateDisciplineHandler(w.Disciplines, w.Users, w.Uow);
+        Check.Ok(await updateDiscipline.Handle(
+                new UpdateDisciplineCommand(owner, storyboard.Value, "Storyboarding", "storyboard", 2), default),
+            "renaming without changing the slug does not collide with itself");
+        Check.Fails(await updateDiscipline.Handle(
+                new UpdateDisciplineCommand(owner, Guid.NewGuid(), "X", "x", 0), default),
+            "discipline.not_found", "updating a discipline that is not there is refused");
+
+        var listDisciplines = new ListDisciplinesHandler(w.Disciplines);
+        await createDiscipline.Handle(new CreateDisciplineCommand(owner, "Shader Work", "shader-work", 1), default);
+        var ordered = await listDisciplines.Handle(new ListDisciplinesQuery(), default);
+        Check.True(
+            ordered.Value.Select(d => d.Name).SequenceEqual(new[] { "Shader Work", "Storyboarding", "Concept Art" }),
+            $"the list follows the taxonomy's own order, not insertion order "
+            + $"(got {string.Join(", ", ordered.Value.Select(d => $"{d.Name}:{d.Order}"))})");
+
+        var deleteDiscipline = new DeleteDisciplineHandler(w.Disciplines, w.Users, w.Guard, w.Uow);
+        w.Guard.Usages[(ReferencedResource.Discipline, storyboard.Value)] = 3;
+        Check.Fails(await deleteDiscipline.Handle(
+                new DeleteDisciplineCommand(owner, storyboard.Value), default),
+            "discipline.in_use", "a discipline still named by work, a facet or a section is not deletable");
+
+        w.Guard.Usages.Remove((ReferencedResource.Discipline, storyboard.Value));
+        Check.Ok(await deleteDiscipline.Handle(new DeleteDisciplineCommand(owner, storyboard.Value), default),
+            "an unreferenced discipline is deletable");
 
         var upload = new UploadMediaAssetHandler(w.Storage, w.Media, w.Users, w.Uow);
         using var empty = new MemoryStream();

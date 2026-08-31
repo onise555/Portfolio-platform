@@ -94,9 +94,9 @@ public static class PortfolioUseCaseTests
         }), default), "language.proficiency", "unknown proficiency rejected");
 
         var createTech = new CreateTechnologyHandler(w.Technologies, w.Users, w.Uow);
-        var csharp = await createTech.Handle(new CreateTechnologyCommand(owner.Value, "C#", "Language"), default);
+        var csharp = await createTech.Handle(new CreateTechnologyCommand(owner.Value, "C#", "csharp", "Language"), default);
         Check.Ok(csharp, "technology created");
-        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner.Value, "C#", "Language"), default),
+        Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner.Value, "C#", "csharp", "Language"), default),
             "taxonomy.name_taken", "duplicate technology name rejected");
 
         var skills = new ReplacePortfolioSkillsHandler(w.Portfolios, w.Uow);
