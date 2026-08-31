@@ -32,6 +32,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Label")
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
@@ -49,6 +52,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("WorkItem")
@@ -85,6 +91,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<long?>("ConsentedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
@@ -116,6 +125,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("TargetJson");
 
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Status", "SubmittedAt");
@@ -142,6 +154,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<string>("ContentType")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("DurationMs")
                         .HasColumnType("INTEGER");
@@ -172,6 +187,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("Width")
                         .HasColumnType("INTEGER");
 
@@ -200,6 +218,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("ContactJson");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("FeedbackPolicy")
                         .IsRequired()
@@ -232,6 +253,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("ThemeId")
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("_awards")
                         .IsRequired()
@@ -297,6 +321,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Dark")
                         .HasColumnType("TEXT")
                         .HasColumnName("DarkJson");
@@ -339,6 +366,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("TypeScaleJson");
 
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId");
@@ -356,6 +386,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAtUtc")
                         .HasColumnType("INTEGER");
 
                     b.Property<long>("ExpiresAt")
@@ -393,6 +426,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("ViewCount")
                         .HasColumnType("INTEGER");
 
@@ -420,6 +456,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -432,6 +471,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -450,6 +492,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -459,6 +504,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -480,6 +528,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -489,6 +540,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -510,6 +564,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -519,6 +576,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -542,6 +602,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Order")
                         .HasColumnType("INTEGER");
 
@@ -552,6 +615,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("_evidence")
                         .IsRequired()
@@ -573,6 +639,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -610,6 +679,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<string>("SuspensionReason")
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -631,6 +703,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("CoverImage")
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("CustomLayout")
                         .HasColumnType("TEXT")
@@ -669,6 +744,9 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("_blocks")
                         .IsRequired()

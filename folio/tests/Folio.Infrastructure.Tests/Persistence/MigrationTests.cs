@@ -92,6 +92,19 @@ public static class MigrationTests
             + "VALUES (X'00', 'Storyboard', 'storyboard', 0, X'01')");
         Check.True(writable == 1, "a migrated database accepts a write");
 
+        // The two timestamps are shadow properties added in the same central loop as the
+        // concurrency stamp, so a migration that missed them would leave every aggregate unable
+        // to say when it was written - and nothing in the domain would notice, because nothing in
+        // the domain declares them.
+        foreach (var column in new[] { "CreatedAtUtc", "UpdatedAtUtc", "ConcurrencyStamp" })
+        {
+            await using var probe = connection.CreateCommand();
+            probe.CommandText =
+                $"SELECT COUNT(*) FROM pragma_table_info('Portfolios') WHERE name = '{column}'";
+            Check.True(Convert.ToInt64(await probe.ExecuteScalarAsync()) == 1,
+                $"the migration carries the central shadow column {column}");
+        }
+
         await using var stamped = connection.CreateCommand();
         stamped.CommandText =
             "SELECT COUNT(*) FROM pragma_table_info('WorkItems') WHERE name = 'ConcurrencyStamp'";

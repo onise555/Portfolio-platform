@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddSingleton<ConcurrencyStampInterceptor>();
         services.AddSingleton<ProjectionSyncInterceptor>();
+        services.AddScoped<TimestampInterceptor>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         services.AddDbContext<FolioDbContext>((sp, options) =>
@@ -34,6 +35,7 @@ public static class DependencyInjection
                 sp.GetRequiredService<ConcurrencyStampInterceptor>(),
                 sp.GetRequiredService<OutboxSaveChangesInterceptor>(),
                 sp.GetRequiredService<ProjectionSyncInterceptor>(),
+                sp.GetRequiredService<TimestampInterceptor>(),
                 sp.GetRequiredService<AuditSaveChangesInterceptor>());
             configureDb(options);
         });

@@ -83,6 +83,11 @@ public sealed class FolioDbContext : DbContext
             modelBuilder.Entity(entity.ClrType)
                 .Property<Guid>(ConcurrencyStampInterceptor.PropertyName)
                 .IsConcurrencyToken();
+
+            // Added in the same loop as the concurrency stamp and for the same reason: a field
+            // every aggregate must have is one no aggregate should have to remember.
+            modelBuilder.Entity(entity.ClrType).Property<DateTimeOffset>(TimestampInterceptor.CreatedAt);
+            modelBuilder.Entity(entity.ClrType).Property<DateTimeOffset>(TimestampInterceptor.UpdatedAt);
         }
     }
 }

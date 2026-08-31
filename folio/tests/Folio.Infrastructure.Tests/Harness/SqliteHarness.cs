@@ -1,5 +1,6 @@
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
+using Folio.TestKit;
 using Folio.Infrastructure.Persistence.Projections;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,8 @@ public sealed class SqliteHarness : IDisposable
             .AddInterceptors(
                 new ConcurrencyStampInterceptor(),
                 new OutboxSaveChangesInterceptor(),
-                new ProjectionSyncInterceptor())
+                new ProjectionSyncInterceptor(),
+                new TimestampInterceptor(new FixedClock()))
             .Options;
         return new FolioDbContext(options);
     }
