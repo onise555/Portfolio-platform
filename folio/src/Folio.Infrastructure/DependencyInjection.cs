@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IThreadRepository, ThreadRepository>();
         services.AddScoped<IContentSnapshotRepository, ContentSnapshotRepository>();
         services.AddScoped<IWorkItemContentRestorer, Content.WorkItemContentRestorer>();
+        services.AddScoped<IPortfolioContentRestorer, Content.PortfolioContentRestorer>();
         services.AddScoped<IToolRepository, ToolRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();

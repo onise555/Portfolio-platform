@@ -4,38 +4,30 @@ using Folio.Application.Abstractions;
 namespace Folio.Api.Common;
 
 /// <summary>
-/// Resolves the acting owner from authentication claims.
-/// TEMPORARY: in Development only, an <c>X-Folio-Actor</c> header is accepted so the
-/// admin endpoints can be exercised before ASP.NET Identity + passkeys land (stage 3).
-/// The fallback is unreachable outside Development.
+/// Resolves the acting owner from authentication claims, and from nothing else.
+///
+/// <para>There used to be a second way in: an <c>X-Folio-Actor</c> header, accepted in
+/// Development so the admin endpoints could be exercised before authentication existed. It has
+/// been removed. Authentication landed, the README promised the header would go with it, and a
+/// development-only path that outlives its reason is exactly the kind of thing that survives one
+/// hurried configuration change into somewhere it should never have been.</para>
+///
+/// <para>It had also stopped working: it produced an id and no principal, so every route that
+/// requires authorization refused it anyway. Keeping it would have meant keeping a door that
+/// opens onto a wall.</para>
 /// </summary>
 public sealed class HttpContextCurrentUser : ICurrentUser
 {
-    public const string DevelopmentActorHeader = "X-Folio-Actor";
-
     private readonly IHttpContextAccessor _accessor;
-    private readonly IHostEnvironment _environment;
 
-    public HttpContextCurrentUser(IHttpContextAccessor accessor, IHostEnvironment environment)
-    {
-        _accessor = accessor;
-        _environment = environment;
-    }
+    public HttpContextCurrentUser(IHttpContextAccessor accessor) => _accessor = accessor;
 
     public Guid? UserId
     {
         get
         {
-            var context = _accessor.HttpContext;
-            if (context is null) return null;
-
-            var claim = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (Guid.TryParse(claim, out var fromClaim)) return fromClaim;
-
-            if (!_environment.IsDevelopment()) return null;
-
-            var header = context.Request.Headers[DevelopmentActorHeader].ToString();
-            return Guid.TryParse(header, out var fromHeader) ? fromHeader : null;
+            var claim = _accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            return Guid.TryParse(claim, out var actor) ? actor : null;
         }
     }
 }

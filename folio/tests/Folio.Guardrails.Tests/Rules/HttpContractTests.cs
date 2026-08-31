@@ -13,7 +13,6 @@ namespace Folio.Guardrails;
 /// </summary>
 public static class HttpContractTests
 {
-    private const string ActorHeader = "X-Folio-Actor";
 
     public static async Task Run(FolioAppFactory app)
     {
@@ -93,8 +92,8 @@ public static class HttpContractTests
 
         Check.Section("HTTP / the owner's happy path");
 
-        client.DefaultRequestHeaders.Remove(ActorHeader);
-        client.DefaultRequestHeaders.Add(ActorHeader, ownerId.ToString());
+        // The development actor header is gone, so the owner's path is exercised the way a
+        // real caller reaches it: by signing in and carrying the cookie the sign-in returned.
 
         var created = await client.PostAsJsonAsync("/api/portfolios",
             new { slug = "system-probe", fullName = "Onise", headline = "Fullstack Developer", email = "owner@example.com" });

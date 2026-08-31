@@ -70,10 +70,23 @@ public sealed class RelabelContentSnapshotHandler : ICommandHandler<RelabelConte
     {
         var snapshot = await _snapshots.GetById(new SnapshotId(c.SnapshotId), ct);
         if (snapshot is null) return Result<bool>.Fail(ApplicationErrors.SnapshotNotFound);
-        if (snapshot.WorkItem is not { } workItemId) return Result<bool>.Fail(ApplicationErrors.SnapshotNotFound);
 
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, workItemId.Value, c.ActorId, ct);
-        if (item.IsFailure) return Result<bool>.Fail(item.Error);
+        // A snapshot belongs to exactly one of the two, and the owner is reached differently
+        // through each. Checking both here keeps one relabel route rather than two identical ones.
+        if (snapshot.WorkItem is { } workItemId)
+        {
+            var item = await WorkItemAccess.ForOwner(_work, _portfolios, workItemId.Value, c.ActorId, ct);
+            if (item.IsFailure) return Result<bool>.Fail(item.Error);
+        }
+        else if (snapshot.Portfolio is { } portfolioId)
+        {
+            var portfolio = await PortfolioAccess.ForOwner(_portfolios, portfolioId.Value, c.ActorId, ct);
+            if (portfolio.IsFailure) return Result<bool>.Fail(portfolio.Error);
+        }
+        else
+        {
+            return Result<bool>.Fail(ApplicationErrors.SnapshotNotFound);
+        }
 
         // A label is what keeps a revision past the retention window, so naming one is a decision
         // about what survives rather than a note in the margin.
@@ -125,6 +138,79 @@ public sealed class RollbackWorkItemHandler : ICommandHandler<RollbackWorkItemCo
         // No snapshot is written here. Publication is what writes one, and a published item that
         // is rolled back is republished by its owner in the ordinary way - at which point the
         // state it was rolled back from is already in the history, one revision earlier.
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed record ListPortfolioSnapshotsQuery(Guid ActorId, Guid PortfolioId)
+    : IQuery<IReadOnlyList<ContentSnapshotDto>>;
+
+public sealed record RollbackPortfolioCommand(Guid ActorId, Guid PortfolioId, Guid SnapshotId)
+    : ICommand<bool>;
+
+public sealed class ListPortfolioSnapshotsHandler
+    : IQueryHandler<ListPortfolioSnapshotsQuery, IReadOnlyList<ContentSnapshotDto>>
+{
+    private readonly IContentSnapshotRepository _snapshots;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListPortfolioSnapshotsHandler(
+        IContentSnapshotRepository snapshots, IPortfolioRepository portfolios)
+    {
+        _snapshots = snapshots;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<ContentSnapshotDto>>> Handle(
+        ListPortfolioSnapshotsQuery q, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        if (portfolio.IsFailure) return Result<IReadOnlyList<ContentSnapshotDto>>.Fail(portfolio.Error);
+
+        var history = await _snapshots.ForPortfolio(portfolio.Value.Id, ct);
+
+        return Result<IReadOnlyList<ContentSnapshotDto>>.Ok(history
+            .Select(s => new ContentSnapshotDto(
+                s.Id.Value, s.Revision, s.Label, s.CreatedAt, s.Author.Value, s.Payload.Length))
+            .ToList());
+    }
+}
+
+public sealed class RollbackPortfolioHandler : ICommandHandler<RollbackPortfolioCommand, bool>
+{
+    private readonly IContentSnapshotRepository _snapshots;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IPortfolioContentRestorer _restorer;
+    private readonly IUnitOfWork _uow;
+
+    public RollbackPortfolioHandler(
+        IContentSnapshotRepository snapshots, IPortfolioRepository portfolios,
+        IPortfolioContentRestorer restorer, IUnitOfWork uow)
+    {
+        _snapshots = snapshots;
+        _portfolios = portfolios;
+        _restorer = restorer;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RollbackPortfolioCommand c, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
+        if (portfolio.IsFailure) return Result<bool>.Fail(portfolio.Error);
+
+        var snapshot = await _snapshots.GetById(new SnapshotId(c.SnapshotId), ct);
+        if (snapshot is null) return Result<bool>.Fail(ApplicationErrors.SnapshotNotFound);
+
+        // Same guard as the work item's, for the same reason: an owner with two portfolios could
+        // otherwise restore one onto the other and both ownership checks would pass.
+        if (snapshot.Portfolio != portfolio.Value.Id)
+            return Result<bool>.Fail(new Error("snapshot.wrong_target",
+                "This revision belongs to a different portfolio."));
+
+        var restored = _restorer.Restore(portfolio.Value, snapshot.Payload);
+        if (restored.IsFailure) return Result<bool>.Fail(restored.Error);
+
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
     }

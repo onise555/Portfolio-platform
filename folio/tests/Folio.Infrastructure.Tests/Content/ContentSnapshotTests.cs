@@ -140,6 +140,95 @@ public static class ContentSnapshotTests
         await writer.Handle(message, default);
     }
 
+    /// <summary>
+    /// The portfolio half. Same machinery, narrower promise: the content of the page comes back
+    /// and its address, its visibility and its theme are left where they are.
+    /// </summary>
+    public static async Task Portfolio(SqliteHarness harness, FixedClock clock, PortfolioId portfolioId)
+    {
+        Check.Section("Revisions / the portfolio half");
+
+        await using (var db = harness.NewContext())
+        {
+            var portfolio = await db.Portfolios.FirstAsync(p => p.Id == portfolioId);
+            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("First title", "First description").Value);
+            await db.SaveChangesAsync();
+        }
+
+        var first = await PortfolioMessage(harness, portfolioId);
+        Check.True(first is not null, "publishing the portfolio left a message in the outbox");
+
+        await DeliverPortfolio(harness, clock, first!);
+        var afterFirst = await PortfolioCount(harness, portfolioId);
+        Check.True(afterFirst == 1, "delivering it wrote one revision");
+
+        await DeliverPortfolio(harness, clock, first!);
+        Check.True(await PortfolioCount(harness, portfolioId) == afterFirst,
+            "the same message delivered again writes nothing");
+
+        Guid snapshotId;
+        await using (var db = harness.NewContext())
+        {
+            snapshotId = (await db.ContentSnapshots
+                .Where(s => s.Portfolio == portfolioId).OrderBy(s => s.Revision).FirstAsync()).Id.Value;
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var portfolio = await db.Portfolios.FirstAsync(p => p.Id == portfolioId);
+            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("Second title", "Rewritten").Value);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var portfolios = new PortfolioRepository(db);
+            var owner = (await portfolios.GetById(portfolioId, default))!.OwnerId.Value;
+            var slugBefore = (await portfolios.GetById(portfolioId, default))!.Slug.Value;
+
+            var rollback = new Application.Content.RollbackPortfolioHandler(
+                new ContentSnapshotRepository(db), portfolios,
+                new PortfolioContentRestorer(), new EfUnitOfWork(db));
+
+            Check.Ok(await rollback.Handle(
+                    new Application.Content.RollbackPortfolioCommand(owner, portfolioId.Value, snapshotId), default),
+                "the owner restored the first revision");
+
+            var after = await portfolios.GetById(portfolioId, default);
+            Check.True(after!.Seo.MetaTitle == "First title", "the restored title is the old title");
+            Check.True(after.Slug.Value == slugBefore,
+                "and the address is untouched: moving a published URL is a redirect's job, not an undo's");
+        }
+    }
+
+    private static async Task<OutboxMessage?> PortfolioMessage(SqliteHarness harness, PortfolioId id)
+    {
+        await using var db = harness.NewContext();
+
+        return await db.Outbox
+            .Where(m => m.Type == nameof(Domain.Portfolios.PortfolioPublished)
+                        && m.Payload.Contains(id.Value.ToString()))
+            .OrderByDescending(m => m.Sequence)
+            .FirstOrDefaultAsync();
+    }
+
+    private static async Task DeliverPortfolio(SqliteHarness harness, FixedClock clock, OutboxMessage message)
+    {
+        await using var db = harness.NewContext();
+
+        var writer = new PortfolioSnapshotWriter(
+            new PortfolioRepository(db), new ContentSnapshotRepository(db), new EfUnitOfWork(db),
+            clock, NullLogger<PortfolioSnapshotWriter>.Instance);
+
+        await writer.Handle(message, default);
+    }
+
+    private static async Task<int> PortfolioCount(SqliteHarness harness, PortfolioId id)
+    {
+        await using var db = harness.NewContext();
+        return await db.ContentSnapshots.CountAsync(s => s.Portfolio == id);
+    }
+
     private static async Task<int> Count(SqliteHarness harness, WorkItemId id)
     {
         await using var db = harness.NewContext();

@@ -218,14 +218,9 @@ anything fails. A suite that stays green while the domain is quietly broken is d
    fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a real
    runner. Until it does, "green" means green on one machine.
 
-   The `X-Folio-Actor` development header also still exists, though this file said it would go
-   once authentication landed. It produces no principal, so it cannot be used against a route
-   that requires one - which is why the guardrail suite stopped using it - but it is a
-   development-only path that outlived its reason.
-2. **Portfolio revisions are not written.** Work items are snapshotted on publish and can be
-   restored; portfolios are not. The aggregate supports both, and `PortfolioPublished` already
-   fires - what is missing is the equivalent of `WorkItemContent`, which is harder because a
-   portfolio's design lives partly outside the content a rollback should touch.
+
+2. **No SSR front end.** The Angular app is at one route. Everything below the API - the
+   composition system, the lenses, the span rules - is data with nothing rendering it yet.
 3. **No notification handlers yet.** The dispatcher runs and handlers subscribe for slug
    redirects and output-cache eviction. Email and Telegram are v2 — and the retry has no
    backoff until then, so it tolerates roughly fifty seconds of a downstream being away.

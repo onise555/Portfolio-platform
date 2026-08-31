@@ -20,12 +20,14 @@ public sealed record GridSnap(
 /// A lens, stored. Null on a section or a block means everyone, which is the state almost all of
 /// them are in and the reason this is nullable rather than an empty record on every row.
 /// </summary>
+public sealed record LightSnap(LightKind Kind, ColorRole Colour, decimal Intensity, decimal X, decimal Y, decimal Z);
+
 public sealed record LensSnap(IReadOnlyList<AudienceLens> VisibleTo, Emphasis? Emphasis);
 public sealed record CarouselSnap(
     CarouselAxis Axis, bool Loop, SnapAlign SnapAlign, int PerspectivePx, decimal Depth,
     int? AutoplayMs, decimal DragInertia, decimal TiltDeg,
     WheelBehavior Wheel = WheelBehavior.ScrollPage);
-public sealed record SceneSnap(int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance);
+public sealed record SceneSnap(int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance, IReadOnlyList<LightSnap>? Lights = null);
 public sealed record StickySnap(int TopOffsetPx);
 public sealed record ResponsiveSnap(Breakpoint Breakpoint, LayoutSnap Layout);
 public sealed record LayoutSnap(LayoutPrimitive Primitive, GridSnap? Grid, CarouselSnap? Carousel, SceneSnap? Scene, StickySnap? Sticky, IReadOnlyList<ResponsiveSnap> Responsive);
@@ -81,7 +83,9 @@ public static class CompositionMap
             l.Carousel is null ? null : new CarouselSnap(l.Carousel.Axis, l.Carousel.Loop, l.Carousel.SnapAlign,
                 l.Carousel.PerspectivePx, l.Carousel.Depth, l.Carousel.AutoplayMs, l.Carousel.DragInertia,
                 l.Carousel.TiltDeg, l.Carousel.Wheel),
-            l.Scene is null ? null : new SceneSnap(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount, l.Scene.CameraDistance),
+            l.Scene is null ? null : new SceneSnap(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount,
+                l.Scene.CameraDistance,
+                l.Scene.Lights.Select(g => new LightSnap(g.Kind, g.Colour, g.Intensity, g.X, g.Y, g.Z)).ToList()),
             l.Sticky is null ? null : new StickySnap(l.Sticky.TopOffsetPx),
             l.Responsive.Select(r => new ResponsiveSnap(r.Breakpoint, From(r.Layout)!)).ToList());
 
@@ -97,7 +101,11 @@ public static class CompositionMap
             s.Carousel is null ? null : CarouselSpec.Create(s.Carousel.Axis, s.Carousel.Loop, s.Carousel.SnapAlign,
                 s.Carousel.PerspectivePx, s.Carousel.Depth, s.Carousel.AutoplayMs, s.Carousel.DragInertia,
                 s.Carousel.TiltDeg, s.Carousel.Wheel).Value,
-            s.Scene is null ? null : Scene3DSpec.Create(s.Scene.Fov, s.Scene.ParallaxDepth, s.Scene.LayerCount, s.Scene.CameraDistance).Value,
+            s.Scene is null ? null : Scene3DSpec.Create(s.Scene.Fov, s.Scene.ParallaxDepth, s.Scene.LayerCount,
+                s.Scene.CameraDistance,
+                (s.Scene.Lights ?? Array.Empty<LightSnap>())
+                    .Select(g => SceneLight.Create(g.Kind, g.Colour, g.Intensity, g.X, g.Y, g.Z).Value)
+                    .ToList()).Value,
             s.Sticky is null ? null : StickySpec.Create(s.Sticky.TopOffsetPx).Value,
             s.Responsive.Select(r => new ResponsiveOverride(r.Breakpoint, To(r.Layout)!)).ToList()).Value;
 

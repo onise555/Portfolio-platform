@@ -37,6 +37,29 @@ public static class ContentSnapshotEndpoints
             .WithName("LabelWorkItemRevision")
             .WithSummary("A label is what keeps a revision past the retention window.");
 
+        var portfolioHistory = app.MapGroup("/api/portfolios/{portfolioId:guid}/revisions")
+            .WithTags("Revisions").WithFolioProblems();
+
+        portfolioHistory.MapGet("/", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListPortfolioSnapshotsQuery, IReadOnlyList<ContentSnapshotDto>> h,
+                CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListPortfolioSnapshotsQuery(actor, portfolioId), ct)))
+            .WithName("ListPortfolioRevisions");
+
+        portfolioHistory.MapPost("/{snapshotId:guid}/restore", (Guid portfolioId, Guid snapshotId,
+                ICurrentUser user, ICommandHandler<RollbackPortfolioCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RollbackPortfolioCommand(actor, portfolioId, snapshotId), ct)))
+            .WithName("RestorePortfolioRevision")
+            .WithSummary("Content only: the slug, the publication state and the theme are not undone.");
+
+        portfolioHistory.MapPut("/{snapshotId:guid}/label", (Guid portfolioId, Guid snapshotId,
+                LabelRequest r, ICurrentUser user,
+                ICommandHandler<RelabelContentSnapshotCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RelabelContentSnapshotCommand(actor, snapshotId, r.Label), ct)))
+            .WithName("LabelPortfolioRevision");
+
         return app;
     }
 }

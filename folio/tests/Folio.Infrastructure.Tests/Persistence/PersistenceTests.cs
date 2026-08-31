@@ -21,6 +21,7 @@ public static class PersistenceTests
         await EngagementPersistenceTests.Run(harness, clock, portfolioId, projectId);
         await ReferenceGuardTests.Run(harness, clock);
         await ContentSnapshotTests.Run(harness, clock, portfolioId);
+        await ContentSnapshotTests.Portfolio(harness, clock, portfolioId);
         await ConstraintTests.Run(harness);
         await ConcurrencyTests.Run(harness, clock);
         await SlugRedirectTests.Run(harness, clock);

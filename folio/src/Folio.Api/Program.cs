@@ -124,6 +124,7 @@ var builder = WebApplication.CreateBuilder(args);
             .Tag(PublishedContentCacheEviction.PublicContentTag)));
 
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();
+    builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSnapshotWriter>();
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedCacheEviction>();
@@ -157,9 +158,6 @@ var builder = WebApplication.CreateBuilder(args);
             Version = "v1",
             Description = "Portfolio platform. Errors are ProblemDetails carrying a stable `code` field."
         });
-
-        if (builder.Environment.IsDevelopment())
-            options.OperationFilter<DevelopmentActorHeaderFilter>();
     });
 
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
