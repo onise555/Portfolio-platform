@@ -2,6 +2,7 @@ using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
+using Folio.Application.Auth;
 using Folio.Application.Users;
 
 namespace Folio.Api.Endpoints;
@@ -50,6 +51,12 @@ public static class UserEndpoints
                 ICommandHandler<ReactivateUserCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReactivateUserCommand(actor, userId), ct)))
             .WithName("ReactivateUser");
+
+        group.MapPost("/{userId:guid}/unlock", (Guid userId, ICurrentUser user,
+                ICommandHandler<UnlockUserCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new UnlockUserCommand(actor, userId), ct)))
+            .WithName("UnlockUser")
+            .WithSummary("Lifts a sign-in lock early. The sessions of whoever was locked out are left alone.");
 
         return app;
     }

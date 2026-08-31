@@ -4,6 +4,52 @@ using Folio.Domain.Composition;
 
 namespace Folio.Domain.Work.Facets;
 
+/// <summary>What somebody else contributed, and under what terms.</summary>
+public enum CreditRole { Music, Voice, Sound, Colour, Edit, Vfx, Camera, Writing, Other }
+
+/// <summary>
+/// One credit on a film.
+///
+/// <para>Attribution on licensed music is a legal obligation, not a courtesy: most libraries
+/// require the credit line as a condition of the licence, and a portfolio that drops it is in
+/// breach rather than merely impolite. That is why <see cref="Attribution"/> exists beside the
+/// name - the required wording is rarely the person's name.</para>
+/// </summary>
+public sealed record Credit
+{
+    public const int MaxName = 120;
+    public const int MaxAttribution = 300;
+
+    private Credit(CreditRole role, string name, string? attribution, WebUrl? url)
+    {
+        Role = role;
+        Name = name;
+        Attribution = attribution;
+        Url = url;
+    }
+
+    public CreditRole Role { get; }
+    public string Name { get; }
+
+    /// <summary>The wording a licence requires, when it requires particular wording.</summary>
+    public string? Attribution { get; }
+
+    public WebUrl? Url { get; }
+
+    public static Result<Credit> Create(
+        CreditRole role, string name, string? attribution = null, WebUrl? url = null)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > MaxName)
+            return Result<Credit>.Fail(new Error("credit.name", $"A credit needs a name (max {MaxName} chars)."));
+        if (attribution is not null && attribution.Trim().Length > MaxAttribution)
+            return Result<Credit>.Fail(new Error("credit.attribution",
+                $"Attribution is at most {MaxAttribution} chars."));
+
+        return Result<Credit>.Ok(new Credit(role, name.Trim(),
+            string.IsNullOrWhiteSpace(attribution) ? null : attribution.Trim(), url));
+    }
+}
+
 /// <summary>
 /// What kind of film this is. A trailer, an ad and a documentary are watched with different
 /// expectations of length, pacing and authorship, so the format is stated rather than guessed
@@ -30,6 +76,7 @@ public sealed record FilmFacet : WorkFacet
     public const int MaxClientName = 120;
     public const int MaxTools = 20;
     public const int MaxLanguageTag = 20;
+    public const int MaxCredits = 30;
     public const int MaxSubtitles = 6;
 
     private const string LanguageTagPattern = "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$";
@@ -38,7 +85,8 @@ public sealed record FilmFacet : WorkFacet
         MediaId? video, MediaId? poster, TimeSpan? duration, FilmFormat format,
         ProductionRole role, ClientRef? client, IReadOnlyList<ToolId> tools,
         AspectRatio? aspect, string? spokenLanguage, IReadOnlyList<string> subtitles,
-        WebUrl? externalUrl)
+        WebUrl? externalUrl,
+        IReadOnlyList<Credit> credits)
     {
         Video = video;
         Poster = poster;
@@ -51,6 +99,7 @@ public sealed record FilmFacet : WorkFacet
         SpokenLanguage = spokenLanguage;
         Subtitles = subtitles;
         ExternalUrl = externalUrl;
+        Credits = credits;
     }
 
     public override FacetKind Kind => FacetKind.Film;
@@ -67,6 +116,12 @@ public sealed record FilmFacet : WorkFacet
     public IReadOnlyList<string> Subtitles { get; }
     public WebUrl? ExternalUrl { get; }
 
+    /// <summary>
+    /// Who else worked on it. Empty is honest for solo work; missing on collaborative work is
+    /// not, and on licensed material it is a breach of the licence.
+    /// </summary>
+    public IReadOnlyList<Credit> Credits { get; }
+
     public static Result<FilmFacet> Create(
         FilmFormat format,
         ProductionRole role,
@@ -78,7 +133,8 @@ public sealed record FilmFacet : WorkFacet
         AspectRatio? aspect = null,
         string? spokenLanguage = null,
         IReadOnlyList<string>? subtitles = null,
-        WebUrl? externalUrl = null)
+        WebUrl? externalUrl = null,
+        IReadOnlyList<Credit>? credits = null)
     {
         if (duration is { } runtime && runtime <= TimeSpan.Zero)
             return Fail(new Error("facet.duration", "Duration must be greater than zero."));
@@ -137,10 +193,19 @@ public sealed record FilmFacet : WorkFacet
         if (subtitleTags.Distinct(StringComparer.OrdinalIgnoreCase).Count() != subtitleTags.Count)
             return Fail(new Error("facet.subtitles_duplicate", "Subtitle languages must be unique."));
 
+        var creditList = credits ?? Array.Empty<Credit>();
+        if (creditList.Count > MaxCredits)
+            return Fail(new Error("facet.credits", $"At most {MaxCredits} credits."));
+
+        // One person can hold two roles on a small production, so the pair is what must not
+        // repeat rather than the name: the same person credited twice for music is a mistake.
+        if (creditList.Select(c => (c.Role, c.Name)).Distinct().Count() != creditList.Count)
+            return Fail(new Error("facet.credits_duplicate", "The same name in the same role, once."));
+
         return Result<FilmFacet>.Ok(new FilmFacet(
             video, poster, duration, format, role,
             named,
-            toolIds.ToList(), aspect, spoken, subtitleTags, externalUrl));
+            toolIds.ToList(), aspect, spoken, subtitleTags, externalUrl, creditList.ToList()));
     }
 
     private static Result<FilmFacet> Fail(Error error) => Result<FilmFacet>.Fail(error);

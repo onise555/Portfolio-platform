@@ -1,4 +1,5 @@
 using Folio.Domain.Composition;
+using Folio.Domain.Sharing;
 
 namespace Folio.Infrastructure.Persistence.Json;
 
@@ -9,8 +10,21 @@ public sealed record TrackSnap(AnimatableProperty Property, IReadOnlyList<Keyfra
 public sealed record StaggerSnap(int StepMs, StaggerFrom From, StaggerOrder Order);
 public sealed record ScrollSnap(decimal Start, decimal End, bool Scrub, bool Pin, bool Snap);
 public sealed record MotionSnap(MotionTrigger Trigger, IReadOnlyList<TrackSnap> Tracks, StaggerSnap? Stagger, ScrollSnap? Scroll, MotionSnap? Fallback);
-public sealed record GridSnap(int Columns, int GapPx, bool AutoFit, bool FlowDense);
-public sealed record CarouselSnap(CarouselAxis Axis, bool Loop, SnapAlign SnapAlign, int PerspectivePx, decimal Depth, int? AutoplayMs, decimal DragInertia, decimal TiltDeg);
+public sealed record SpanSnap(int Index, int ColumnSpan, int RowSpan, int? AspectWidth, int? AspectHeight);
+
+/// <summary>Span rules default to empty so a grid written before they existed still reads.</summary>
+public sealed record GridSnap(
+    int Columns, int GapPx, bool AutoFit, bool FlowDense, IReadOnlyList<SpanSnap>? SpanRules = null);
+
+/// <summary>
+/// A lens, stored. Null on a section or a block means everyone, which is the state almost all of
+/// them are in and the reason this is nullable rather than an empty record on every row.
+/// </summary>
+public sealed record LensSnap(IReadOnlyList<AudienceLens> VisibleTo, Emphasis? Emphasis);
+public sealed record CarouselSnap(
+    CarouselAxis Axis, bool Loop, SnapAlign SnapAlign, int PerspectivePx, decimal Depth,
+    int? AutoplayMs, decimal DragInertia, decimal TiltDeg,
+    WheelBehavior Wheel = WheelBehavior.ScrollPage);
 public sealed record SceneSnap(int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance);
 public sealed record StickySnap(int TopOffsetPx);
 public sealed record ResponsiveSnap(Breakpoint Breakpoint, LayoutSnap Layout);
@@ -61,18 +75,28 @@ public static class CompositionMap
 
     public static LayoutSnap? From(LayoutSpec? l) => l is null ? null
         : new LayoutSnap(l.Primitive,
-            l.Grid is null ? null : new GridSnap(l.Grid.Columns, l.Grid.GapPx, l.Grid.AutoFit, l.Grid.FlowDense),
+            l.Grid is null ? null : new GridSnap(l.Grid.Columns, l.Grid.GapPx, l.Grid.AutoFit, l.Grid.FlowDense,
+                l.Grid.SpanRules.Select(r => new SpanSnap(
+                    r.Index, r.ColumnSpan, r.RowSpan, r.Aspect?.Width, r.Aspect?.Height)).ToList()),
             l.Carousel is null ? null : new CarouselSnap(l.Carousel.Axis, l.Carousel.Loop, l.Carousel.SnapAlign,
-                l.Carousel.PerspectivePx, l.Carousel.Depth, l.Carousel.AutoplayMs, l.Carousel.DragInertia, l.Carousel.TiltDeg),
+                l.Carousel.PerspectivePx, l.Carousel.Depth, l.Carousel.AutoplayMs, l.Carousel.DragInertia,
+                l.Carousel.TiltDeg, l.Carousel.Wheel),
             l.Scene is null ? null : new SceneSnap(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount, l.Scene.CameraDistance),
             l.Sticky is null ? null : new StickySnap(l.Sticky.TopOffsetPx),
             l.Responsive.Select(r => new ResponsiveSnap(r.Breakpoint, From(r.Layout)!)).ToList());
 
     public static LayoutSpec? To(LayoutSnap? s) => s is null ? null
         : LayoutSpec.Create(s.Primitive,
-            s.Grid is null ? null : GridSpec.Create(s.Grid.Columns, s.Grid.GapPx, s.Grid.AutoFit, s.Grid.FlowDense).Value,
+            s.Grid is null ? null : GridSpec.Create(s.Grid.Columns, s.Grid.GapPx, s.Grid.AutoFit, s.Grid.FlowDense,
+                (s.Grid.SpanRules ?? Array.Empty<SpanSnap>())
+                    .Select(r => SpanRule.Create(r.Index, r.ColumnSpan, r.RowSpan,
+                        r.AspectWidth is null || r.AspectHeight is null
+                            ? null
+                            : AspectRatio.Create(r.AspectWidth.Value, r.AspectHeight.Value).Value).Value)
+                    .ToList()).Value,
             s.Carousel is null ? null : CarouselSpec.Create(s.Carousel.Axis, s.Carousel.Loop, s.Carousel.SnapAlign,
-                s.Carousel.PerspectivePx, s.Carousel.Depth, s.Carousel.AutoplayMs, s.Carousel.DragInertia, s.Carousel.TiltDeg).Value,
+                s.Carousel.PerspectivePx, s.Carousel.Depth, s.Carousel.AutoplayMs, s.Carousel.DragInertia,
+                s.Carousel.TiltDeg, s.Carousel.Wheel).Value,
             s.Scene is null ? null : Scene3DSpec.Create(s.Scene.Fov, s.Scene.ParallaxDepth, s.Scene.LayerCount, s.Scene.CameraDistance).Value,
             s.Sticky is null ? null : StickySpec.Create(s.Sticky.TopOffsetPx).Value,
             s.Responsive.Select(r => new ResponsiveOverride(r.Breakpoint, To(r.Layout)!)).ToList()).Value;
@@ -84,4 +108,10 @@ public static class CompositionMap
     public static StyleSpec? To(StyleSnap? s) => s is null ? null
         : StyleSpec.Create(s.Tag, s.FontStep, s.TextRole, s.BackgroundRole, s.PaddingStep, s.MarginStep,
             s.RadiusStep, s.ShadowStep, s.MaxWidthPx, s.Align).Value;
+
+    public static LensSnap? From(LensSpec? l) => l is null ? null
+        : new LensSnap(l.VisibleTo.ToList(), l.Emphasis);
+
+    public static LensSpec? To(LensSnap? s) => s is null ? null
+        : LensSpec.Create(s.VisibleTo, s.Emphasis).Value;
 }

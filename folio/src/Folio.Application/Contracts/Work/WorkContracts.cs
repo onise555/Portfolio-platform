@@ -30,4 +30,5 @@ public sealed record WorkItemDto(
     IReadOnlyList<BlockDto> Blocks,
     IReadOnlyList<Guid> TagIds,
     IReadOnlyList<Guid> DisciplineIds,
-    IReadOnlyList<FacetDto> Facets);
+    IReadOnlyList<FacetDto> Facets,
+    IReadOnlyList<AwardDto> Awards);

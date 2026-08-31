@@ -17,10 +17,10 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 129 types, 50 enums. Thirteen aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 115 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 132 types, 52 enums. Thirteen aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 118 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 119 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
+- **Api**: 122 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   **`dotnet test` runs none of them** and still exits 0 — the suites are console executables with

@@ -117,6 +117,13 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(new RemoveWorkItemFacetCommand(actor, workItemId, kind), ct)))
             .WithName("RemoveWorkItemFacet");
 
+        item.MapPut("/awards", (Guid workItemId, AwardsRequest r, ICurrentUser user,
+                ICommandHandler<ReplaceWorkItemAwardsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new ReplaceWorkItemAwardsCommand(actor, workItemId, r.Awards ?? Array.Empty<AwardDto>()), ct)))
+            .WithName("ReplaceWorkItemAwards")
+            .WithSummary("What this work won. Stored newest first, whatever order they arrive in.");
+
         item.MapPut("/disciplines", (Guid workItemId, SetDisciplinesRequest r, ICurrentUser user,
                 ICommandHandler<SetWorkItemDisciplinesCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(

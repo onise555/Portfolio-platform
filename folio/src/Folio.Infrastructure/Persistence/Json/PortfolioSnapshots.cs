@@ -17,7 +17,7 @@ public sealed record WorkFilterSnap(
 
 public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool IsVisible,
     string? CustomTitle, WorkFilterSnap Filter,
-    LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style);
+    LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style, LensSnap? Lens = null);
 public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap Period, string? Summary,
     EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl);
 public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description);
@@ -89,7 +89,8 @@ public static class PortfolioMap
                 s.Filter.Facets.ToList(),
                 s.Filter.Disciplines.Select(d => d.Value).ToList(),
                 s.Filter.Tags.Select(t => t.Value).ToList()),
-            CompositionMap.From(s.Layout), CompositionMap.From(s.Motion), CompositionMap.From(s.Style));
+            CompositionMap.From(s.Layout), CompositionMap.From(s.Motion), CompositionMap.From(s.Style),
+            CompositionMap.From(s.Lens));
 
     public static PortfolioSection To(SectionSnap s) =>
         new(s.Kind, Domain.Common.Slug.Create(s.Key).Value, s.Order, s.IsVisible, s.CustomTitle,
@@ -97,7 +98,8 @@ public static class PortfolioMap
                 s.Filter.Facets,
                 s.Filter.Disciplines.Select(d => new Domain.Common.DisciplineId(d)).ToList(),
                 s.Filter.Tags.Select(t => new Domain.Common.TagId(t)).ToList()).Value,
-            CompositionMap.To(s.Layout), CompositionMap.To(s.Motion), CompositionMap.To(s.Style));
+            CompositionMap.To(s.Layout), CompositionMap.To(s.Motion), CompositionMap.To(s.Style),
+            CompositionMap.To(s.Lens));
 
     public static ExperienceSnap From(ExperienceEntry e) =>
         new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value);

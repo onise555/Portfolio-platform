@@ -30,5 +30,6 @@ public static class WorkItemProjection
             w.Blocks.Select(BlockMapper.FromDomain).ToList(),
             w.Tags.Select(t => t.Value).ToList(),
             w.Disciplines.Select(d => d.Value).ToList(),
-            w.Facets.Select(FacetMapper.FromDomain).ToList());
+            w.Facets.Select(FacetMapper.FromDomain).ToList(),
+            w.Awards.Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value)).ToList());
 }

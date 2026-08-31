@@ -102,7 +102,12 @@ public static class FacetRoundTripTests
                 client: new ClientRef("Chris Berkenkamp"),
                 tools: new[] { ToolId.New() }, aspect: aspect,
                 spokenLanguage: "ka-GE", subtitles: new[] { "en", "ka" },
-                externalUrl: url).Value,
+                externalUrl: url,
+                credits: new[]
+                {
+                    Credit.Create(CreditRole.Music, "Epidemic Sound",
+                        "Music: \"Slow Return\" by Ourside, licensed via Epidemic Sound", url).Value
+                }).Value,
 
             SequenceFacet.Create(
                 Enumerable.Range(0, 3)

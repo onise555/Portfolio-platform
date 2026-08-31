@@ -67,7 +67,10 @@ public sealed record FilmFacetSnap(
     Guid? Video, Guid? Poster, TimeSpan? Duration,
     FilmFormat Format, ProductionRole Role,
     string? Client, IReadOnlyList<Guid> Tools, AspectSnap? Aspect,
-    string? SpokenLanguage, IReadOnlyList<string> Subtitles, string? ExternalUrl);
+    string? SpokenLanguage, IReadOnlyList<string> Subtitles, string? ExternalUrl,
+    IReadOnlyList<CreditSnap>? Credits = null);
+
+public sealed record CreditSnap(CreditRole Role, string Name, string? Attribution, string? Url);
 
 public sealed record PanelSnap(
     int Order, Guid Image, string ShotNumber,
@@ -131,7 +134,8 @@ public static class FacetMap
             f.Video?.Value, f.Poster?.Value, f.Duration,
             f.Format, f.Role, f.Client?.Name,
             f.Tools.Select(t => t.Value).ToList(), From(f.Aspect),
-            f.SpokenLanguage, f.Subtitles.ToList(), f.ExternalUrl?.Value)),
+            f.SpokenLanguage, f.Subtitles.ToList(), f.ExternalUrl?.Value,
+            f.Credits.Select(c => new CreditSnap(c.Role, c.Name, c.Attribution, c.Url?.Value)).ToList())),
 
         SequenceFacet q => new FacetSnap("sequence", Sequence: new SequenceFacetSnap(
             q.Panels.Select(p => new PanelSnap(
@@ -203,7 +207,9 @@ public static class FacetMap
             aspect: To(f.Aspect),
             spokenLanguage: f.SpokenLanguage,
             subtitles: f.Subtitles,
-            externalUrl: Url(f.ExternalUrl)).Value;
+            externalUrl: Url(f.ExternalUrl),
+            credits: (f.Credits ?? Array.Empty<CreditSnap>())
+                .Select(c => Credit.Create(c.Role, c.Name, c.Attribution, Url(c.Url)).Value).ToList()).Value;
 
     private static SequenceFacet ToSequence(SequenceFacetSnap q) =>
         SequenceFacet.Create(

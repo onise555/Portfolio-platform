@@ -63,7 +63,6 @@ public sealed record PortfolioPublicDto(
     IReadOnlyList<SkillDto> Skills,
     IReadOnlyList<LanguageDto> Languages,
     IReadOnlyList<CertificateDto> Certificates,
-    IReadOnlyList<AwardDto> Awards,
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
     SeoDto Seo);

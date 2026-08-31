@@ -257,11 +257,6 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("_awards")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("AwardsJson");
-
                     b.Property<string>("_certificates")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -653,7 +648,13 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("LastSignInAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("LockedUntil")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("PasswordHash")
@@ -673,10 +674,17 @@ namespace Folio.Infrastructure.Persistence.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SuspensionReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TotpSecret")
+                        .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAtUtc")
@@ -688,6 +696,8 @@ namespace Folio.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PasswordResetDigest");
+
+                    b.HasIndex("SecurityStamp");
 
                     b.ToTable("Users", (string)null);
                 });
@@ -747,6 +757,11 @@ namespace Folio.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("_awards")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("AwardsJson");
 
                     b.Property<string>("_blocks")
                         .IsRequired()

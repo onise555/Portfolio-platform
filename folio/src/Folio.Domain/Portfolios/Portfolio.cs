@@ -18,7 +18,6 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     private readonly List<ExperienceEntry> _experience = new();
     private readonly List<EducationEntry> _education = new();
     private readonly List<CertificateEntry> _certificates = new();
-    private readonly List<AwardEntry> _awards = new();
     private readonly List<LanguageSkill> _languages = new();
     private readonly List<SkillEmphasis> _skills = new();
 
@@ -60,7 +59,6 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public IReadOnlyList<ExperienceEntry> Experience => _experience;
     public IReadOnlyList<EducationEntry> Education => _education;
     public IReadOnlyList<CertificateEntry> Certificates => _certificates;
-    public IReadOnlyList<AwardEntry> Awards => _awards;
     public IReadOnlyList<LanguageSkill> Languages => _languages;
     public IReadOnlyList<SkillEmphasis> Skills => _skills;
 
@@ -187,23 +185,6 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
-    /// <summary>
-    /// Replaces the award list, newest first.
-    ///
-    /// <para>The order is decided here rather than left to the caller. Awards are read as a
-    /// recency claim - the most recent one is the one that says what the owner is doing now - so
-    /// storing them in submission order would let an old prize sit at the top and quietly date the
-    /// whole portfolio.</para>
-    /// </summary>
-    public Result ReplaceAwards(IReadOnlyList<AwardEntry> entries)
-    {
-        if (entries.Count > 20)
-            return Result.Fail(new Error("portfolio.awards_limit", "At most 20 awards."));
-        var ordered = entries.OrderByDescending(a => a.ReceivedOn).ToList();
-        _awards.Clear();
-        _awards.AddRange(ordered);
-        return Result.Ok();
-    }
 
     public Result ReplaceLanguages(IReadOnlyList<LanguageSkill> entries)
     {

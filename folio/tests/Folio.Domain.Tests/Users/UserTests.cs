@@ -22,5 +22,57 @@ public static class UserTests
         Check.Fails(user.Suspend(null), "user.not_active", "double suspension rejected");
         Check.Ok(user.Reactivate(), "suspended user reactivated");
         Check.Fails(user.Reactivate(), "user.not_suspended", "double reactivation rejected");
+    
+        Check.Section("Account security");
+
+        var clock2 = new FixedClock();
+        var account = User.Register(EmailAddress.Create("locked@example.com").Value,
+            "Locked", UserRole.Owner, clock2).Value;
+        account.SetPassword(PasswordHash.FromHashed(new string('h', 60)).Value);
+
+        var firstStamp = account.SecurityStamp;
+        Check.True(firstStamp != Guid.Empty, "a new account carries a security stamp");
+
+        // Nine wrong guesses are a person; the tenth is somebody trying.
+        for (var i = 0; i < 9; i++) account.RecordFailedSignIn(clock2);
+        Check.True(!account.IsLockedOut(clock2), "nine failures do not lock the account");
+
+        account.RecordFailedSignIn(clock2);
+        Check.True(account.IsLockedOut(clock2), "the tenth does");
+        Check.Fails(account.RecordSignIn(clock2), "user.locked_out",
+            "and the correct password is refused while it holds");
+
+        // Locking ends whatever is already open: a guess that landed before the lock would
+        // otherwise keep the session it earned.
+        Check.True(account.SecurityStamp != firstStamp, "locking revokes existing sessions");
+
+        var lockedUntil = account.LockedUntil!.Value;
+        account.RecordFailedSignIn(clock2);
+        Check.True(account.LockedUntil > lockedUntil,
+            "each further attempt pushes the lock further out, doubling rather than adding");
+
+        clock2.Advance(TimeSpan.FromDays(2));
+        Check.True(!account.IsLockedOut(clock2), "the lock expires against the clock, with no job to run it");
+        Check.Ok(account.RecordSignIn(clock2), "and the account signs in again");
+        Check.True(account.FailedAttempts == 0,
+            "a sign-in that worked is the only thing that forgives the ones that did not");
+
+        var beforePassword = account.SecurityStamp;
+        account.SetPassword(PasswordHash.FromHashed(new string('j', 60)).Value);
+        Check.True(account.SecurityStamp != beforePassword,
+            "changing a password ends every session, which is the point of changing it");
+
+        Check.Fails(account.EnableTwoFactor("short"), "user.totp_secret", "a short TOTP secret is refused");
+        Check.Ok(account.EnableTwoFactor(new string('s', 32)), "two-factor enrolled");
+        Check.True(account.TwoFactorEnabled, "and the account reports it");
+        Check.Fails(account.EnableTwoFactor(new string('t', 32)), "user.totp_enrolled",
+            "enrolling twice is refused rather than silently replacing the secret");
+        Check.Ok(account.DisableTwoFactor(), "two-factor removed");
+        Check.Fails(account.DisableTwoFactor(), "user.totp_absent", "removing it twice is refused");
+
+        var beforeSuspension = account.SecurityStamp;
+        account.Suspend("Testing");
+        Check.True(account.SecurityStamp != beforeSuspension,
+            "suspending ends open sessions: otherwise it suspends only whoever is not signed in");
     }
 }

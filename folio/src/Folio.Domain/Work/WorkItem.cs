@@ -1,5 +1,6 @@
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
+using Folio.Domain.Portfolios;
 using Folio.Domain.Work.Facets;
 
 namespace Folio.Domain.Work;
@@ -22,11 +23,13 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
 
     public const int MaxTitleLength = 120;
     public const int MaxSummaryLength = 500;
+    public const int MaxAwards = 12;
 
     private readonly List<ContentBlock> _blocks = new();
     private readonly List<TagId> _tags = new();
     private readonly List<WorkFacet> _facets = new();
     private readonly List<DisciplineId> _disciplines = new();
+    private readonly List<AwardEntry> _awards = new();
 
     private WorkItem(
         WorkItemId id, PortfolioId portfolioId,
@@ -66,6 +69,28 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     /// afford to get wrong.</para>
     /// </summary>
     public IReadOnlyList<DisciplineId> Disciplines => _disciplines;
+
+    /// <summary>
+    /// What this piece of work won. On the item rather than on the portfolio, because a jam
+    /// placement, a festival selection or a hackathon result belongs to the thing that won it -
+    /// a certificate is a fact about the person, and these are facts about the work. It reads
+    /// differently on a card too: "Best Game, Ludum Dare 57" under the game, not in a list of
+    /// achievements detached from what earned them.
+    /// </summary>
+    public IReadOnlyList<AwardEntry> Awards => _awards;
+
+    public Result ReplaceAwards(IReadOnlyList<AwardEntry> awards)
+    {
+        if (awards.Count > MaxAwards)
+            return Result.Fail(new Error("work.awards_limit", $"At most {MaxAwards} awards."));
+
+        // Newest first, because that is the only order anyone reads a list of prizes in and
+        // storing submission order would let an old one sit on top and date the whole entry.
+        var ordered = awards.OrderByDescending(a => a.ReceivedOn).ToList();
+        _awards.Clear();
+        _awards.AddRange(ordered);
+        return Result.Ok();
+    }
 
     public Result ReplaceDisciplines(IReadOnlyList<DisciplineId> disciplines)
     {

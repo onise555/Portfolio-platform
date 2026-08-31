@@ -34,9 +34,6 @@ public static class PortfolioProjection
             p.Certificates
                 .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
                 .ToList(),
-            p.Awards
-                .Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value))
-                .ToList(),
             p.Experience
                 .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
                     e.Type.ToString(), e.Summary, e.Highlights, e.CompanyUrl?.Value))

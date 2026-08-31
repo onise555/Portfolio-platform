@@ -114,13 +114,6 @@ public static class PortfolioEndpoints
             .WithName("UpdatePortfolioSeo")
             .WithSummary("Without this the title a search engine shows is whatever the renderer guessed.");
 
-        group.MapPut("/{id:guid}/awards", (Guid id, AwardsRequest r, ICurrentUser user,
-                ICommandHandler<ReplacePortfolioAwardsCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(
-                new ReplacePortfolioAwardsCommand(actor, id, r.Awards ?? Array.Empty<AwardDto>()), ct)))
-            .WithName("ReplacePortfolioAwards")
-            .WithSummary("Stored newest first, whatever order they arrive in.");
-
         group.MapPut("/{id:guid}/skills", (Guid id, SkillsRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioSkillsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioSkillsCommand(actor, id, r.Entries), ct)))

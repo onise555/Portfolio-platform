@@ -17,6 +17,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(x => x.PasswordResetDigest).HasMaxLength(64);
         b.HasIndex(x => x.PasswordResetDigest);
         b.Ignore(x => x.CanSignIn);
+        b.Property(x => x.TotpSecret).HasMaxLength(128);
+
+        // Indexed because every authenticated request compares the cookie's stamp against this
+        // one: session revocation is only instant if checking it is.
+        b.HasIndex(x => x.SecurityStamp);
+
         b.Ignore(x => x.DomainEvents);
     }
 }

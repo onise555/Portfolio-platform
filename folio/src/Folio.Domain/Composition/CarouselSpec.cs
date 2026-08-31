@@ -2,11 +2,15 @@ using Folio.Domain.Common;
 
 namespace Folio.Domain.Composition;
 
+/// <summary>What the wheel does over a carousel: leave the page alone, or drive the carousel.</summary>
+public enum WheelBehavior { ScrollPage, AdvanceSlides, Ignore }
+
 public sealed record CarouselSpec
 {
     private CarouselSpec(
         CarouselAxis axis, bool loop, SnapAlign snapAlign, int perspectivePx,
-        decimal depth, int? autoplayMs, decimal dragInertia, decimal tiltDeg)
+        decimal depth, int? autoplayMs, decimal dragInertia, decimal tiltDeg,
+        WheelBehavior wheel)
     {
         Axis = axis;
         Loop = loop;
@@ -27,9 +31,17 @@ public sealed record CarouselSpec
     public decimal DragInertia { get; }
     public decimal TiltDeg { get; }
 
+    /// <summary>
+    /// What a scroll wheel does over the carousel. The default is the one nobody complains
+    /// about: the page keeps scrolling. Hijacking the wheel to advance slides traps a reader who
+    /// was only passing through, which is why it has to be chosen rather than assumed.
+    /// </summary>
+    public WheelBehavior Wheel { get; }
+
     public static Result<CarouselSpec> Create(
         CarouselAxis axis, bool loop, SnapAlign snapAlign, int perspectivePx,
-        decimal depth, int? autoplayMs, decimal dragInertia, decimal tiltDeg)
+        decimal depth, int? autoplayMs, decimal dragInertia, decimal tiltDeg,
+        WheelBehavior wheel = WheelBehavior.ScrollPage)
     {
         if (perspectivePx is < 0 or > 4000)
             return Result<CarouselSpec>.Fail(new Error("carousel.perspective", "Perspective must be 0..4000 px."));
@@ -41,6 +53,6 @@ public sealed record CarouselSpec
             return Result<CarouselSpec>.Fail(new Error("carousel.inertia", "Drag inertia must be within [0,1]."));
         if (tiltDeg is < 0m or > 45m)
             return Result<CarouselSpec>.Fail(new Error("carousel.tilt", "Tilt must be 0..45 degrees."));
-        return Result<CarouselSpec>.Ok(new CarouselSpec(axis, loop, snapAlign, perspectivePx, depth, autoplayMs, dragInertia, tiltDeg));
+        return Result<CarouselSpec>.Ok(new CarouselSpec(axis, loop, snapAlign, perspectivePx, depth, autoplayMs, dragInertia, tiltDeg, wheel));
     }
 }

@@ -214,9 +214,14 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 
 ## Known gaps (deliberate, in build order)
 
-1. **No CI beyond a laptop.** `.github/workflows/verify.yml` now runs the four suites on push
-   and fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a
-   real runner. Until it does, "green" means green on one machine.
+1. **No CI beyond a laptop.** `.github/workflows/verify.yml` runs the four suites on push and
+   fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a real
+   runner. Until it does, "green" means green on one machine.
+
+   The `X-Folio-Actor` development header also still exists, though this file said it would go
+   once authentication landed. It produces no principal, so it cannot be used against a route
+   that requires one - which is why the guardrail suite stopped using it - but it is a
+   development-only path that outlived its reason.
 2. **Portfolio revisions are not written.** Work items are snapshotted on publish and can be
    restored; portfolios are not. The aggregate supports both, and `PortfolioPublished` already
    fires - what is missing is the equivalent of `WorkItemContent`, which is harder because a

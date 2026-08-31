@@ -44,7 +44,7 @@ public static class ReachabilityUseCaseTests
             "published, so the public projection can be read");
 
         await PortfolioSeo(w, owner, portfolio.Value);
-        await Awards(w, owner, portfolio.Value);
+        await Awards(w, owner);
         await MediaDetail(w, owner);
         await LateConsent(w, owner, portfolio.Value);
     }
@@ -67,33 +67,40 @@ public static class ReachabilityUseCaseTests
             "and the value reaches the wire, which is the half that was missing");
     }
 
-    private static async Task Awards(TestWorld w, Guid owner, Guid portfolioId)
+    private static async Task Awards(TestWorld w, Guid owner)
     {
-        var awards = new ReplacePortfolioAwardsHandler(w.Portfolios, w.Uow);
+        // Awards live on the work item: a jam placement is a fact about the game, not the person.
+        var create = new Folio.Application.Work.CreateWorkItemHandler(w.Portfolios, w.Work, w.Uow);
+        var portfolio = w.Portfolios.Items.Values.First(p => p.Slug.Value == "reachability");
+        var item = await create.Handle(new Folio.Application.Work.CreateWorkItemCommand(
+            owner, portfolio.Id.Value, "Ability Forge", "A twin-stick prototype.", "ability-forge",
+            new DateOnly(2026, 1, 1), null, new[] { Guid.NewGuid() }), default);
+        Check.Ok(item, "a work item to award");
 
-        Check.Fails(await awards.Handle(new ReplacePortfolioAwardsCommand(owner, portfolioId, new[]
+        var awards = new Folio.Application.Work.ReplaceWorkItemAwardsHandler(w.Work, w.Portfolios, w.Uow);
+
+        Check.Fails(await awards.Handle(new Folio.Application.Work.ReplaceWorkItemAwardsCommand(owner, item.Value, new[]
             {
                 new AwardDto("Best Game", "  ", new DateOnly(2026, 4, 1), null, null)
             }), default),
             "award.fields", "an award with no issuer is an unverifiable claim");
 
-        Check.Fails(await awards.Handle(new ReplacePortfolioAwardsCommand(owner, portfolioId, new[]
+        Check.Fails(await awards.Handle(new Folio.Application.Work.ReplaceWorkItemAwardsCommand(owner, item.Value, new[]
             {
                 new AwardDto("Best Game", "Ludum Dare 57", new DateOnly(2026, 4, 1), null, "not a url")
             }), default),
             "url.invalid", "a malformed award link is refused before it is stored");
 
-        Check.Ok(await awards.Handle(new ReplacePortfolioAwardsCommand(owner, portfolioId, new[]
+        Check.Ok(await awards.Handle(new Folio.Application.Work.ReplaceWorkItemAwardsCommand(owner, item.Value, new[]
             {
                 new AwardDto("Honourable mention", "Ludum Dare 55", new DateOnly(2025, 4, 1), null, null),
                 new AwardDto("Best Game", "Ludum Dare 57", new DateOnly(2026, 4, 1), "Out of 480.", null)
             }), default),
             "awards replaced");
 
-        var read = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects);
-        var page = await read.Handle(new GetPublicPortfolioQuery("reachability"), default);
-        Check.True(page.Value.Portfolio!.Awards.Count == 2
-                   && page.Value.Portfolio.Awards[0].Title == "Best Game",
+        var read = new Folio.Application.Work.GetWorkItemByIdHandler(w.Work, w.Portfolios);
+        var dto = await read.Handle(new Folio.Application.Work.GetWorkItemByIdQuery(owner, item.Value), default);
+        Check.True(dto.Value.Awards.Count == 2 && dto.Value.Awards[0].Title == "Best Game",
             "awards reach the wire, newest first");
     }
 

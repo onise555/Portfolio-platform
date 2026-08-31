@@ -30,6 +30,32 @@ public sealed class User : AggregateRoot<UserId>
     public DateTimeOffset? PasswordResetExpiresAt { get; private set; }
 
     /// <summary>
+    /// The shared secret behind a time-based one-time code, when the owner has enrolled. Null
+    /// means password only, which is where every account starts.
+    ///
+    /// <para>TOTP rather than passkeys in v1: passkeys are the better credential and the
+    /// specification asked for them first, but Fido2.NET is an additional dependency on .NET 8,
+    /// and TOTP closes most of the gap with none. ADR-13 records that as a decision rather than
+    /// leaving it as a gap somebody finds later.</para>
+    /// </summary>
+    public string? TotpSecret { get; private set; }
+
+    public bool TwoFactorEnabled => TotpSecret is not null;
+
+    /// <summary>How many sign-ins have failed since the last one that worked.</summary>
+    public int FailedAttempts { get; private set; }
+
+    /// <summary>When the account stops refusing. Null means it is not locked.</summary>
+    public DateTimeOffset? LockedUntil { get; private set; }
+
+    /// <summary>
+    /// Changes whenever every existing session must stop working: a password change, a lock, a
+    /// suspension. The cookie carries it, so a stolen cookie dies the moment the owner reacts -
+    /// without this, changing a password locks nobody out but the person who changed it.
+    /// </summary>
+    public Guid SecurityStamp { get; private set; }
+
+    /// <summary>
     /// An account can only sign in once it has a credential and while it is active. Suspension
     /// therefore revokes access immediately, without deleting anything.
     /// </summary>
@@ -53,12 +79,88 @@ public sealed class User : AggregateRoot<UserId>
         return Result.Ok();
     }
 
+    public const int MaxFailedAttempts = 10;
+
+    /// <summary>
+    /// Whether the account is refusing sign-ins right now. Compared against the clock rather than
+    /// cleared by a job: a lock that needed a background task to expire would outlive its reason
+    /// every time the task was not running.
+    /// </summary>
+    public bool IsLockedOut(IDateTimeProvider clock) => LockedUntil is { } until && until > clock.UtcNow;
+
+    /// <summary>
+    /// Records a failed sign-in and locks the account once they add up.
+    ///
+    /// <para>The delay doubles: two minutes, then four, then eight, to a ceiling of a day. Linear
+    /// backoff is a rate limit, which an attacker with time simply waits out; doubling makes the
+    /// eleventh guess cost minutes and the twentieth cost hours, while a person who mistyped
+    /// twice never notices it exists.</para>
+    /// </summary>
+    public Result RecordFailedSignIn(IDateTimeProvider clock)
+    {
+        FailedAttempts++;
+
+        if (FailedAttempts < MaxFailedAttempts) return Result.Ok();
+
+        var overshoot = Math.Min(FailedAttempts - MaxFailedAttempts, 9);
+        var delay = TimeSpan.FromMinutes(2 * Math.Pow(2, overshoot));
+
+        LockedUntil = clock.UtcNow.Add(delay > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : delay);
+
+        // Locking revokes what is already open. An attacker who guessed once before being locked
+        // out would otherwise keep the session that guess earned them.
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    /// <summary>Clears the counter after a sign-in that worked. Nothing else clears it.</summary>
+    public Result ClearFailedSignIns()
+    {
+        FailedAttempts = 0;
+        LockedUntil = null;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Enrols a second factor. The secret is generated outside the domain, because generating it
+    /// needs a cryptographic random source and a domain that reached for one would be reaching
+    /// past its own boundary.
+    /// </summary>
+    public Result EnableTwoFactor(string secret)
+    {
+        if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length is < 16 or > 128)
+            return Result.Fail(new Error("user.totp_secret",
+                "A TOTP secret is between 16 and 128 characters."));
+        if (TotpSecret is not null)
+            return Result.Fail(new Error("user.totp_enrolled",
+                "Two-factor authentication is already enabled; disable it before enrolling again."));
+
+        TotpSecret = secret.Trim();
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    public Result DisableTwoFactor()
+    {
+        if (TotpSecret is null)
+            return Result.Fail(new Error("user.totp_absent", "Two-factor authentication is not enabled."));
+
+        TotpSecret = null;
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
     public Result SetPassword(PasswordHash hash)
     {
         if (Status != UserStatus.Active)
             return Result.Fail(new Error("user.not_active", "A suspended account cannot set a password."));
 
         PasswordHash = hash;
+
+        // Every existing session dies with the old password. Without this, changing a password
+        // after a leak locks out nobody except the person who changed it.
+        SecurityStamp = Guid.NewGuid();
+        ClearFailedSignIns();
         return Result.Ok();
     }
 
@@ -115,10 +217,17 @@ public sealed class User : AggregateRoot<UserId>
 
     public Result RecordSignIn(IDateTimeProvider clock)
     {
+        if (IsLockedOut(clock))
+            return Result.Fail(new Error("user.locked_out",
+                "Too many failed attempts; this account is temporarily locked."));
+
         if (!CanSignIn)
             return Result.Fail(new Error("user.cannot_sign_in", "This account cannot sign in."));
 
         LastSignInAt = clock.UtcNow;
+
+        // A sign-in that worked is the only thing that forgives the ones that did not.
+        ClearFailedSignIns();
         return Result.Ok();
     }
 
@@ -128,12 +237,17 @@ public sealed class User : AggregateRoot<UserId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Suspends the account and ends every session it has open. A suspension that left a live
+    /// cookie working would suspend the account only for whoever is not already signed in.
+    /// </summary>
     public Result Suspend(string? reason)
     {
         if (Status != UserStatus.Active)
             return Result.Fail(new Error("user.not_active", "Only active users can be suspended."));
         Status = UserStatus.Suspended;
         SuspensionReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        SecurityStamp = Guid.NewGuid();
 
         // A pending reset link would otherwise survive the suspension it was meant to stop.
         ClearPasswordReset();

@@ -44,9 +44,25 @@ public sealed class SignInHandler : ICommandHandler<SignInCommand, SignedInUserD
             return Result<SignedInUserDto>.Fail(InvalidCredentials);
         }
 
+        // The lock is checked before the password, and answers the same thing a wrong password
+        // does. Saying "this account is locked" would confirm the address exists and tell an
+        // attacker their guessing is working, which is the opposite of what a lock is for.
+        if (user.IsLockedOut(_clock))
+        {
+            _hasher.Hash(c.Password ?? string.Empty);
+            return Result<SignedInUserDto>.Fail(InvalidCredentials);
+        }
+
         var verification = _hasher.Verify(user.PasswordHash!.Value, c.Password ?? string.Empty);
         if (verification == PasswordVerification.Failed)
+        {
+            // Counted, and saved: a failure the transaction rolls back is a failure that never
+            // happened, and a lockout that forgets is not one.
+            user.RecordFailedSignIn(_clock);
+            await _uow.SaveChangesAsync(ct);
+
             return Result<SignedInUserDto>.Fail(InvalidCredentials);
+        }
 
         if (verification == PasswordVerification.SuccessRehashNeeded)
         {

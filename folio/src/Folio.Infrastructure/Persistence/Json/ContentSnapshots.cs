@@ -4,7 +4,9 @@ using Folio.Domain.Work;
 
 namespace Folio.Infrastructure.Persistence.Json;
 
-public sealed record BlockStyleSnap(BlockVariant Variant, Emphasis Emphasis, bool FullBleed, MotionSnap? Motion, StyleSnap? Overrides);
+public sealed record BlockStyleSnap(
+    BlockVariant Variant, Emphasis Emphasis, bool FullBleed,
+    MotionSnap? Motion, StyleSnap? Overrides, LensSnap? Lens = null);
 public sealed record MetricSnap(string Label, string Value, string? Unit);
 public sealed record BlockSnap(
     Guid Id, int Order, string Type, BlockStyleSnap Style,
@@ -22,10 +24,12 @@ public sealed record DateRangeSnap(DateOnly Start, DateOnly? End);
 public static class ContentMap
 {
     public static BlockStyleSnap From(BlockStyle s) =>
-        new(s.Variant, s.Emphasis, s.FullBleed, CompositionMap.From(s.Motion), CompositionMap.From(s.Overrides));
+        new(s.Variant, s.Emphasis, s.FullBleed, CompositionMap.From(s.Motion),
+            CompositionMap.From(s.Overrides), CompositionMap.From(s.Lens));
 
     public static BlockStyle To(BlockStyleSnap s) =>
-        BlockStyle.Create(s.Variant, CompositionMap.To(s.Motion), s.Emphasis, s.FullBleed, CompositionMap.To(s.Overrides)).Value;
+        BlockStyle.Create(s.Variant, CompositionMap.To(s.Motion), s.Emphasis, s.FullBleed,
+            CompositionMap.To(s.Overrides), CompositionMap.To(s.Lens)).Value;
 
     public static BlockSnap From(ContentBlock b)
     {

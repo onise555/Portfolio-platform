@@ -26,7 +26,6 @@ public sealed class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         Persisted<ExperienceEntry>(b, "_experience", "ExperienceJson", Persist.Experience);
         Persisted<EducationEntry>(b, "_education", "EducationJson", Persist.Education);
         Persisted<CertificateEntry>(b, "_certificates", "CertificatesJson", Persist.Certificates);
-        Persisted<AwardEntry>(b, "_awards", "AwardsJson", Persist.Awards);
         Persisted<LanguageSkill>(b, "_languages", "LanguagesJson", Persist.Languages);
         Persisted<SkillEmphasis>(b, "_skills", "SkillsJson", Persist.Skills);
 
@@ -35,7 +34,6 @@ public sealed class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         b.Ignore(x => x.Experience);
         b.Ignore(x => x.Education);
         b.Ignore(x => x.Certificates);
-        b.Ignore(x => x.Awards);
         b.Ignore(x => x.Languages);
         b.Ignore(x => x.Skills);
         b.Ignore(x => x.DomainEvents);

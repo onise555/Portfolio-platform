@@ -76,6 +76,8 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record TwoFactorRequest(string Secret);
+
 public sealed record LabelRequest(string? Label);
 
 public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription);

@@ -2,6 +2,7 @@ using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 
 namespace Folio.Domain.Tests;
@@ -116,7 +117,11 @@ public static class FieldAdditionTests
 
     private static void Awards()
     {
-        var portfolio = Draft("awards-portfolio");
+        // On the work item, not the portfolio: a jam placement belongs to the game that won it.
+        var item = WorkItem.Create(PortfolioId.New(), "Ability Forge", "A twin-stick prototype.",
+            Slug.Create("ability-forge").Value,
+            DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
+            new[] { DisciplineId.New() }).Value;
 
         Check.Fails(AwardEntry.Create("  ", "Ludum Dare", new DateOnly(2026, 1, 1)),
             "award.fields", "an award with no title is rejected");
@@ -129,16 +134,16 @@ public static class FieldAdditionTests
         var older = AwardEntry.Create("Honourable mention", "Ludum Dare 55", new DateOnly(2025, 4, 1)).Value;
         var newer = AwardEntry.Create("Best Game", "Ludum Dare 57", new DateOnly(2026, 4, 1)).Value;
 
-        Check.Ok(portfolio.ReplaceAwards(new[] { older, newer }), "awards are accepted");
-        Check.True(portfolio.Awards[0].Title == "Best Game",
+        Check.Ok(item.ReplaceAwards(new[] { older, newer }), "awards are accepted");
+        Check.True(item.Awards[0].Title == "Best Game",
             "awards are stored newest first, whatever order they arrived in");
 
-        var twenty = Enumerable.Range(0, 20)
+        var twelve = Enumerable.Range(0, 12)
             .Select(i => AwardEntry.Create($"Award {i}", "Issuer", new DateOnly(2026, 1, 1)).Value)
             .ToList();
-        Check.Ok(portfolio.ReplaceAwards(twenty), "twenty awards are accepted");
-        Check.Fails(portfolio.ReplaceAwards(twenty.Append(newer).ToList()),
-            "portfolio.awards_limit", "a twenty-first award is rejected");
+        Check.Ok(item.ReplaceAwards(twelve), "twelve awards are accepted");
+        Check.Fails(item.ReplaceAwards(twelve.Append(newer).ToList()),
+            "work.awards_limit", "a thirteenth award is rejected");
     }
 
     private static Portfolio Draft(string slug)

@@ -1,4 +1,5 @@
 using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,11 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
             .HasColumnName("FacetsJson")
             .HasConversion(Persist.Facets, Persist.ListComparer<WorkFacet>());
 
+        b.Property<List<AwardEntry>>("_awards")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("AwardsJson")
+            .HasConversion(Persist.Awards, Persist.ListComparer<AwardEntry>());
+
         b.Property<List<DisciplineId>>("_disciplines")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasColumnName("DisciplinesJson")
@@ -49,6 +55,7 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         b.Ignore(x => x.Blocks);
         b.Ignore(x => x.Facets);
         b.Ignore(x => x.Disciplines);
+        b.Ignore(x => x.Awards);
         b.Ignore(x => x.Tags);
         b.Ignore(x => x.DomainEvents);
     }

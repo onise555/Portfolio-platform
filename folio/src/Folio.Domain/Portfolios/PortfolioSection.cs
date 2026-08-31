@@ -17,6 +17,11 @@ namespace Folio.Domain.Portfolios;
 /// with exactly the rules a slug has, and a second near-identical validator would be one more
 /// thing to keep in step for no gain.</para>
 /// </summary>
+/// <para><see cref="Lens"/> is what makes "sections appear and disappear between Engineer and
+/// Client" true rather than a claim. <see cref="IsVisible"/> stays and means something different:
+/// it is the owner switching a section off entirely, while the lens decides who sees it when it
+/// is on. Null is everyone, which is what most sections are.</para>
 public sealed record PortfolioSection(
     SectionKind Kind, Slug Key, int Order, bool IsVisible, string? CustomTitle, WorkFilter Filter,
-    LayoutSpec? Layout = null, MotionSpec? Motion = null, StyleSpec? Style = null);
+    LayoutSpec? Layout = null, MotionSpec? Motion = null, StyleSpec? Style = null,
+    LensSpec? Lens = null);
