@@ -235,6 +235,7 @@ var builder = WebApplication.CreateBuilder(args);
     app.MapShareLinkEndpoints();
     app.MapMediaEndpoints();
     app.MapTaxonomyEndpoints();
+    app.MapThreadEndpoints();
     app.MapThemeEndpoints();
     app.MapTagEndpoints();
     app.MapSeoEndpoints();

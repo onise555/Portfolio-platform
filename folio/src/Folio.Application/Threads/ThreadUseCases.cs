@@ -1,0 +1,187 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Domain.Common;
+using Thread = Folio.Domain.Threads.Thread;
+using ThreadEvidence = Folio.Domain.Threads.ThreadEvidence;
+
+namespace Folio.Application.Threads;
+
+// A throughline is a claim about the person, not about a project, so it belongs to the portfolio
+// and is written by its owner. Everything here goes through PortfolioAccess for that reason: the
+// invariant that a thread spans two disciplines is the domain's, and who may assert it is ours.
+
+public sealed record CreateThreadCommand(
+    Guid ActorId, Guid PortfolioId, string Title, string Claim, int Order,
+    IReadOnlyList<ThreadEvidenceDto> Evidence) : ICommand<Guid>;
+
+public sealed record UpdateThreadCommand(
+    Guid ActorId, Guid ThreadId, string Title, string Claim, int Order,
+    IReadOnlyList<ThreadEvidenceDto> Evidence) : ICommand<bool>;
+
+public sealed record DeleteThreadCommand(Guid ActorId, Guid ThreadId) : ICommand<bool>;
+
+public sealed record ListThreadsQuery(string PortfolioSlug) : IQuery<IReadOnlyList<ThreadDto>>;
+
+public sealed class CreateThreadHandler : ICommandHandler<CreateThreadCommand, Guid>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public CreateThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<Guid>> Handle(CreateThreadCommand c, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
+        if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
+
+        var evidence = ThreadMapper.ToDomain(c.Evidence);
+        if (evidence.IsFailure) return Result<Guid>.Fail(evidence.Error);
+
+        var thread = Thread.Create(portfolio.Value.Id, c.Title, c.Claim, c.Order, evidence.Value);
+        if (thread.IsFailure) return Result<Guid>.Fail(thread.Error);
+
+        _threads.Add(thread.Value);
+        await _uow.SaveChangesAsync(ct);
+        return Result<Guid>.Ok(thread.Value.Id.Value);
+    }
+}
+
+public sealed class UpdateThreadHandler : ICommandHandler<UpdateThreadCommand, bool>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public UpdateThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(UpdateThreadCommand c, CancellationToken ct)
+    {
+        var loaded = await ThreadAccess.ForOwner(_threads, _portfolios, c.ThreadId, c.ActorId, ct);
+        if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
+
+        var evidence = ThreadMapper.ToDomain(c.Evidence);
+        if (evidence.IsFailure) return Result<bool>.Fail(evidence.Error);
+
+        var thread = loaded.Value;
+
+        // Evidence first. If the new set fails the two-discipline rule the whole edit is refused,
+        // and refusing before the rename means a rejected save leaves nothing half-applied.
+        var replaced = thread.ReplaceEvidence(evidence.Value);
+        if (replaced.IsFailure) return Result<bool>.Fail(replaced.Error);
+
+        var renamed = thread.Rename(c.Title, c.Claim);
+        if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
+
+        var reordered = thread.Reorder(c.Order);
+        if (reordered.IsFailure) return Result<bool>.Fail(reordered.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class DeleteThreadHandler : ICommandHandler<DeleteThreadCommand, bool>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public DeleteThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(DeleteThreadCommand c, CancellationToken ct)
+    {
+        var loaded = await ThreadAccess.ForOwner(_threads, _portfolios, c.ThreadId, c.ActorId, ct);
+        if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
+
+        // Nothing references a thread, so nothing has to be checked before removing it. A thread
+        // points outwards at work and disciplines; the arrows do not come back.
+        _threads.Remove(loaded.Value);
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>Public: the throughline page is the argument, so it is readable without an account.</summary>
+public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOnlyList<ThreadDto>>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListThreadsHandler(IThreadRepository threads, IPortfolioRepository portfolios)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<ThreadDto>>> Handle(ListThreadsQuery q, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != Domain.Work.PublicationState.Published)
+            return Result<IReadOnlyList<ThreadDto>>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var threads = await _threads.ListByPortfolio(portfolio.Id, ct);
+
+        return Result<IReadOnlyList<ThreadDto>>.Ok(
+            threads.Select(ThreadMapper.FromDomain).ToList());
+    }
+}
+
+internal static class ThreadAccess
+{
+    public static async Task<Result<Thread>> ForOwner(
+        IThreadRepository threads, IPortfolioRepository portfolios,
+        Guid threadId, Guid actorId, CancellationToken ct)
+    {
+        var thread = await threads.GetById(new ThreadId(threadId), ct);
+        if (thread is null) return Result<Thread>.Fail(ApplicationErrors.ThreadNotFound);
+
+        var portfolio = await portfolios.GetById(thread.PortfolioId, ct);
+        if (portfolio is null) return Result<Thread>.Fail(ApplicationErrors.PortfolioNotFound);
+        if (portfolio.OwnerId.Value != actorId) return Result<Thread>.Fail(ApplicationErrors.PortfolioForbidden);
+
+        return Result<Thread>.Ok(thread);
+    }
+}
+
+public static class ThreadMapper
+{
+    public static ThreadDto FromDomain(Thread t) =>
+        new(t.Id.Value, t.Title, t.Claim, t.Order,
+            t.Evidence
+                .Select(e => new ThreadEvidenceDto(e.Work.Value, e.Discipline.Value, e.Note, e.Anchor?.Value))
+                .ToList());
+
+    public static Result<List<ThreadEvidence>> ToDomain(IReadOnlyList<ThreadEvidenceDto> dtos)
+    {
+        var evidence = new List<ThreadEvidence>();
+
+        foreach (var dto in dtos)
+        {
+            var built = ThreadEvidence.Create(
+                new WorkItemId(dto.WorkItemId), new DisciplineId(dto.DisciplineId), dto.Note,
+                dto.AnchorBlockId is null ? null : new BlockId(dto.AnchorBlockId.Value));
+
+            if (built.IsFailure) return Result<List<ThreadEvidence>>.Fail(built.Error);
+            evidence.Add(built.Value);
+        }
+
+        return Result<List<ThreadEvidence>>.Ok(evidence);
+    }
+}

@@ -228,6 +228,22 @@ public sealed class FakeMediaAssetRepository : IMediaAssetRepository
     public void Remove(MediaAsset asset) => Items.Remove(asset.Id);
 }
 
+public sealed class FakeThreadRepository : IThreadRepository
+{
+    public readonly Dictionary<ThreadId, Domain.Threads.Thread> Items = new();
+
+    public Task<Domain.Threads.Thread?> GetById(ThreadId id, CancellationToken ct) =>
+        Task.FromResult<Domain.Threads.Thread?>(Items.TryGetValue(id, out var t) ? t : null);
+
+    public Task<IReadOnlyList<Domain.Threads.Thread>> ListByPortfolio(
+        PortfolioId portfolioId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Domain.Threads.Thread>>(
+            Items.Values.Where(t => t.PortfolioId == portfolioId).OrderBy(t => t.Order).ToList());
+
+    public void Add(Domain.Threads.Thread thread) => Items[thread.Id] = thread;
+    public void Remove(Domain.Threads.Thread thread) => Items.Remove(thread.Id);
+}
+
 public sealed class FakeDisciplineRepository : IDisciplineRepository
 {
     public readonly Dictionary<DisciplineId, Discipline> Items = new();

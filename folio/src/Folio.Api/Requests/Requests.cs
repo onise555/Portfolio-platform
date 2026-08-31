@@ -76,6 +76,10 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record ThreadRequest(
+    string Title, string Claim, int Order,
+    IReadOnlyList<Folio.Application.Contracts.ThreadEvidenceDto>? Evidence);
+
 public sealed record TaxonomyRequest(string Name, string Slug, string Category);
 public sealed record TagRequest(string Name, string? Slug);
 

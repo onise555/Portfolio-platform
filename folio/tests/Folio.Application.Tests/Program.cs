@@ -8,6 +8,7 @@ var world = new TestWorld();
 var (owner, portfolio) = await PortfolioUseCaseTests.Run(world);
 var (project, design) = await WorkUseCaseTests.Run(world, owner, portfolio);
 
+await ThreadUseCaseTests.Run(world, owner, portfolio, project);
 await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 
