@@ -190,6 +190,12 @@ public static class DependencyInjection
         services.AddHostedService<IdempotencySweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
 
+        // The resizer and the worker that feeds it. The queue is the database: an image asset
+        // with no variants is the work item, so nothing is lost to a crash and nothing needs an
+        // event of its own.
+        services.AddSingleton<IImageVariants, Media.SkiaImageVariants>();
+        services.AddHostedService<Media.MediaVariantWorker>();
+
         return services;
     }
 }

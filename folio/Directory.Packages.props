@@ -16,6 +16,11 @@
     <!-- Pinned to lift a transitive vulnerability: EF Core 8 resolves SQLitePCLRaw 2.1.6, which
          carries GHSA-2m69-gcr7-jv3q (High). A transitive version can only be raised by naming
          it here. -->
+    <!-- Image resizing. MIT, cross-platform, and the reason AVIF is not produced: no .NET
+         imaging library encodes it without a large native dependency, and WebP - which every
+         current browser reads - buys most of the same saving for none of that cost. -->
+    <PackageVersion Include="SkiaSharp" Version="2.88.8" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="SQLitePCLRaw.core" Version="3.0.5" />
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.0.5" />

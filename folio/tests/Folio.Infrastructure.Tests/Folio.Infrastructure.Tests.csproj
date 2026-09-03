@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Folio.Infrastructure\Folio.Infrastructure.csproj" />
     <ProjectReference Include="..\Folio.TestKit\Folio.TestKit.csproj" />
+      <PackageReference Include="SkiaSharp" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
