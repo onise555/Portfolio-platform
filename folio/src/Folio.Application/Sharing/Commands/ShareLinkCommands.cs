@@ -21,7 +21,8 @@ namespace Folio.Application.Sharing;
 public sealed record CreateShareLinkCommand(
     Guid ActorId, Guid PortfolioId, string Label, DateTimeOffset ExpiresAt,
     IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens,
-    bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null)
+    bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null,
+    string? PrivateNote = null)
     : ICommand<ShareLinkCreatedDto>;
 
 public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto>
@@ -59,7 +60,10 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
         var link = ShareLink.Create(portfolio.Value.Id, c.Label, c.ExpiresAt, _clock,
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value,
             c.IncludesDrafts, c.ScopedTo is { } scoped ? new WorkItemId(scoped) : null,
-            c.Focus is { } lean ? new DisciplineId(lean) : null);
+            c.Focus is { } lean ? new DisciplineId(lean) : null,
+            // The author is taken from the actor rather than asked for. It is the one field here
+            // the caller cannot get wrong, and a link is always created by whoever is signed in.
+            new UserId(c.ActorId), c.PrivateNote);
         if (link.IsFailure) return Result<ShareLinkCreatedDto>.Fail(link.Error);
 
         _links.Add(link.Value.Link);

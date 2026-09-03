@@ -15,13 +15,15 @@ public static class EngagementProjection
             f.Reply is null ? null : new OwnerReplyDto(f.Reply.Text, f.Reply.At));
 
     public static FeedbackAdminDto ToAdmin(Feedback f) =>
-        new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason);
+        new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason,
+            f.ConsentedAt, f.ConsentText);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,
             l.Highlighted.Select(h => h.Value).ToList(), l.CreatedAt, l.ExpiresAt,
             l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive,
-            l.IncludesDrafts, l.ScopedTo?.Value);
+            l.IncludesDrafts, l.ScopedTo?.Value,
+            l.Focus?.Value, l.CreatedBy?.Value, l.PrivateNote);
 
     public static MediaAssetDto ToDto(MediaAsset m) =>
         new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height,
@@ -35,7 +37,7 @@ public static class EngagementProjection
 
     public static UserDto ToDto(User u) =>
         new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),
-            u.RegisteredAt, u.SuspensionReason);
+            u.RegisteredAt, u.SuspensionReason, u.LastSignInAt);
 
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 

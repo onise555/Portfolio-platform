@@ -23,7 +23,7 @@ public static class ShareLinkEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(new CreateShareLinkCommand(actor, portfolioId, r.Label, r.ExpiresAt,
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
-                r.IncludesDrafts, r.ScopedTo, r.Focus), ct);
+                r.IncludesDrafts, r.ScopedTo, r.Focus, r.PrivateNote), ct);
             return ApiResults.Created(result, dto => dto.Url);
         })
             .WithName("CreateShareLink")

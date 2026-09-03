@@ -7,6 +7,14 @@ public sealed record FeedbackPublicDto(
     int? Rating, string Body, DateTimeOffset SubmittedAt,
     Guid? WorkItemId, OwnerReplyDto? Reply);
 
+/// <summary>
+/// The moderation view. <c>ConsentedAt</c> and <c>ConsentText</c> are here because this is the
+/// screen where somebody decides to publish another person's words under their own name, and the
+/// domain records the consent precisely so that decision can be made on evidence. Both were
+/// stored and neither was readable: the owner had to approve a testimonial without being able to
+/// see whether its author had agreed, or to what wording.
+/// </summary>
 public sealed record FeedbackAdminDto(
     FeedbackPublicDto Content, string Status, string Source,
-    string? AuthorEmail, string? RejectionReason);
+    string? AuthorEmail, string? RejectionReason,
+    DateTimeOffset? ConsentedAt = null, string? ConsentText = null);

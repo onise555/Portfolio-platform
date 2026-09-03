@@ -18,6 +18,7 @@ DocumentationRules.Run(app);
 DocumentationRules.ScratchRequestsStillResolve(app);
 ReferenceRules.Run();
 ReachabilityRules.Run();
+ReachabilityRules.NoStrandedState();
 await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
 await OpenApiSnapshotRules.Run(app);

@@ -11,7 +11,11 @@ public sealed record ShareLinkDto(
     Guid Id, string Label, string Lens, string? IntroMessage,
     IReadOnlyList<Guid> Highlighted, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
     DateTimeOffset? RevokedAt, int ViewCount, DateTimeOffset? LastViewedAt, bool IsActive,
-    bool IncludesDrafts, Guid? ScopedTo);
+    bool IncludesDrafts, Guid? ScopedTo,
+    // Three fields the aggregate has always carried and no reader ever saw. Focus decides the
+    // order of the listing behind the link, so an owner comparing two links needs it; CreatedBy
+    // and PrivateNote are the owner's own notes about who a link went to and why.
+    Guid? Focus = null, Guid? CreatedBy = null, string? PrivateNote = null);
 
 /// <summary>What the visitor receives when a targeted link is opened.</summary>
 public sealed record ShareLinkOpenedDto(

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Folio.TestKit;
 
@@ -482,4 +483,150 @@ public static class ReachabilityRules
 
         return directory?.Parent?.FullName;
     }
+    /// <summary>
+    /// State the domain guards that nobody can set and nobody can see.
+    ///
+    /// <para>The reachability rule above walks domain <em>methods</em>. This one walks domain
+    /// <em>state</em>, because the same failure happens a level down and the method check cannot
+    /// see it: a property with a private setter is written by some domain method, stored by EF,
+    /// indexed, guarded by <c>ReferenceGuard</c>, asserted by a domain test - and connected to no
+    /// caller who can set it and no reader who can see it.</para>
+    ///
+    /// <para>This is not hypothetical. <c>ShareLink.Focus</c> had every one of those layers and
+    /// neither connection: a link created leaning toward a discipline came back in exactly the
+    /// same order as one leaning nowhere. <c>WorkItem.ScheduledPublishAt</c> was settable and
+    /// acted upon by a background service, and absent from every DTO - so an owner could schedule
+    /// a publication and had no way to see that they had.</para>
+    ///
+    /// <para>Reachable means one of two things, and either is enough: the property's name appears
+    /// in a contract DTO, so a client can see it; or it appears on a command or a request, so a
+    /// caller can set it. A name is also matched with an <c>Id</c> suffix, because a DTO carries
+    /// <c>FaviconId</c> where the aggregate holds <c>Favicon</c>.</para>
+    ///
+    /// <para>Everything else is listed below with a reason. Credentials and lockout counters
+    /// belong there permanently - they are private by design, and the list says so out loud
+    /// rather than leaving their absence to look like an oversight.</para>
+    /// </summary>
+    public static void NoStrandedState()
+    {
+        Check.Section("Reachability / no state that nobody can set and nobody can see");
+
+        var root = SourceRoot();
+
+        if (root is null)
+        {
+            Check.True(false, "the sources are on disk to be read");
+            return;
+        }
+
+        var domain = Path.Combine(root, "Folio.Domain");
+        var contracts = Path.Combine(root, "Folio.Application", "Contracts");
+
+        var guarded = new Regex(
+            @"public\s+[\w<>?,\[\] ]+?\s+(\w+)\s*\{\s*get;\s*private\s+set;\s*\}",
+            RegexOptions.Compiled);
+
+        var outbound = ReadAllUnder(contracts);
+        var inbound = new StringBuilder();
+
+        foreach (var file in Directory.EnumerateFiles(
+                     Path.Combine(root, "Folio.Application"), "*.cs", SearchOption.AllDirectories))
+        {
+            foreach (Match m in Regex.Matches(
+                         File.ReadAllText(file), @"record\s+\w+Command\((.*?)\)\s*:", RegexOptions.Singleline))
+                inbound.Append(m.Groups[1].Value);
+        }
+
+        foreach (var file in Directory.EnumerateFiles(
+                     Path.Combine(root, "Folio.Api"), "*.cs", SearchOption.AllDirectories))
+        {
+            foreach (Match m in Regex.Matches(
+                         File.ReadAllText(file), @"record\s+\w+Request\((.*?)\);", RegexOptions.Singleline))
+                inbound.Append(m.Groups[1].Value);
+        }
+
+        var reachable = outbound + inbound;
+        var properties = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var file in Directory.EnumerateFiles(domain, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+                continue;
+
+            foreach (Match m in guarded.Matches(File.ReadAllText(file)))
+                properties.Add(m.Groups[1].Value);
+        }
+
+        Check.True(properties.Count > 80,
+            $"the domain's guarded state was read ({properties.Count} properties with a private setter)");
+
+        var stranded = properties
+            .Where(name => !Private.ContainsKey(name))
+            .Where(name => !Mentioned(reachable, name) && !Mentioned(reachable, name + "Id"))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(stranded.Count == 0,
+            stranded.Count == 0
+                ? $"every one of the {properties.Count} is either settable by a caller or visible to a client"
+                : "state that no caller can set and no client can see: " + string.Join(", ", stranded));
+
+        // An allowance with no reason is how a hole gets filed as a decision.
+        Check.True(Private.Values.All(reason => reason.Length > 30),
+            "and every deliberately private field says why it is private");
+
+        // A name that no longer exists stops describing anything.
+        var stale = Private.Keys.Where(name => !properties.Contains(name)).OrderBy(n => n).ToList();
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? $"and all {Private.Count} allowances still name state the domain has"
+                : $"allowances for state that no longer exists: {string.Join(", ", stale)}");
+    }
+
+    /// <summary>
+    /// State that is deliberately unreachable, and why. Credentials must never leave the server;
+    /// lockout counters would tell an attacker how close they are; a hash exists to be compared,
+    /// not read.
+    /// </summary>
+    private static readonly Dictionary<string, string> Private = new(StringComparer.Ordinal)
+    {
+        ["PasswordHash"] = "A credential. It exists to be compared against, never to be read back.",
+        ["PasswordResetDigest"] = "The same, for the reset token: held as a digest so a database leak is not a set of live reset links.",
+        ["PasswordResetExpiresAt"] = "Paired with the digest and meaningless without it; publishing it would only narrow a guess.",
+        ["SecurityStamp"] = "Rotated to invalidate sessions. A client that could read it could tell whether a password had just changed.",
+        ["TotpSecret"] = "The shared secret itself. It leaves once, as a QR code at enrolment, and never again.",
+        ["FailedAttempts"] = "How close an attacker is to the lockout threshold, which is exactly what they would like to know.",
+        ["LockedUntil"] = "The same argument: a locked account answers identically to a wrong password, and this would break that.",
+        ["PayloadHash"] = "Internal to snapshot dedup - it decides whether an identical publish is written, and means nothing outside that.",
+        ["LastActivityAt"] = "Conversation bookkeeping that drives expiry; the session's own lifetime is what a caller is told instead.",
+        ["StartedAt"] = "The same: the transcript carries its own timestamps, and this one exists for the sweeper.",
+        ["ModeratedAt"] = "Moderation bookkeeping. The decision is published as Status; when the owner made it is not the author's business.",
+        ["ModeratedBy"] = "The same, and more so: naming the moderator to the author invites an argument with a person rather than a decision.",
+        ["SignCount"] = "The authenticator's own counter, kept to detect a cloned key. A caller who could read it could keep a clone in step.",
+        ["PublicKey"] = "The credential's key material. Nothing outside verification has a use for it, and publishing key material by default is a habit worth not having.",
+        ["AaGuid"] = "Identifies the authenticator model, which is a fingerprint of the owner's hardware and answers no question the owner asked.",
+    };
+
+    private static string ReadAllUnder(string directory) =>
+        Directory.Exists(directory)
+            ? string.Concat(Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+                .Select(File.ReadAllText))
+            : string.Empty;
+
+    private static bool Mentioned(string haystack, string name) =>
+        Regex.IsMatch(haystack, @"\b" + Regex.Escape(name) + @"\b");
+
+    private static string? SourceRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !directory.EnumerateFiles("Folio.sln").Any())
+            directory = directory.Parent;
+
+        var source = directory is null ? null : Path.Combine(directory.FullName, "src");
+        return source is not null && Directory.Exists(source) ? source : null;
+    }
+
 }
