@@ -176,11 +176,28 @@ schema the deploy changed.
 ## 10. What is still missing before this is a deployment rather than a plan
 
 - **A host.** Section 7, step 1. This is now the only thing genuinely in the way.
-- **Share tokens are stored in plaintext.** 256-bit random bearer credentials, so guessing is
-  infeasible, but a database leak would be replayable. Storing a hash and showing the plaintext
-  once, at creation, is the fix.
-- **No CI.** `run-tests.ps1` and `run-tests.sh` are the whole verification story and they run on
-  a laptop. They should run on push, and they already write `docs/VERIFICATION.md` from a green
-  run, so the artefact is ready before the pipeline is.
 - **No SSR front end.** The Angular app is at one route, so what deploys today is the API and the
   OpenAPI page.
+- **No fonts.** `folio-app/public/fonts/` does not exist, so `typography.css` falls back to
+  `local()` and most visitors see Georgia and system-ui rather than the pair the design chose.
+- **Telemetry has nowhere to go.** OpenTelemetry is wired and exports only when an OTLP endpoint
+  is configured. Until one is, traces and metrics are produced and dropped.
+
+### Closed since this list was written
+
+Both were real when this document was first written, and reading a stale runbook is worse than
+reading none — somebody plans around a hole that is no longer there, or trusts a protection that
+is.
+
+- **Share tokens are hashed at rest.** `ShareToken` holds a SHA-256 digest and nothing else; the
+  plaintext exists once, on the way out of `ShareLink.Create`, and is never stored or logged. A
+  database leak is no longer replayable.
+- **CI runs on push.** `.github/workflows/verify.yml` runs all four suites through both
+  `dotnet test` and the runner, fails on a vulnerable package, fails when `docs/VERIFICATION.md`
+  disagrees with the run, and uploads a TRX report. Warnings are deliberately not errors — the
+  repository carries analyser suggestions that predate the pipeline, and failing on them would
+  make the first honest run red for reasons unrelated to the push. Instead there is a ceiling:
+  the number of distinct analyser rules firing is compared against `folio/analyzer-ceiling.txt`,
+  so the count may fall and may not rise.
+  `.github/workflows/restore-drill.yml` restores a backup into a fresh SQL Server weekly and
+  reads a marker row back out, so recovery is tested rather than assumed.
