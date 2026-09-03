@@ -22,6 +22,7 @@ public static class PersistenceTests
         await OutboxResilienceTests.Inbox(harness, clock);
         await OutboxResilienceTests.ClearedOnlyOnCommit(harness, clock);
         await IdempotencySweepTests.Run(harness, clock);
+        await IdempotencySweepTests.Outbox(harness, clock);
 
         // Last of the SQLite stages: every work item every earlier stage created is now in
         // the database, so this is the point where "all of them agree" means something.

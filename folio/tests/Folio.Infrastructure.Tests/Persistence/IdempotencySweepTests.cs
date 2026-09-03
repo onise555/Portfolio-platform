@@ -135,7 +135,71 @@ public static class IdempotencySweepTests
         clock.UtcNow = now;
     }
 
-    private static async Task<(int Records, int Processed, int Conversations)> SweepWith(
+    /// <summary>
+    /// Delivered outbox rows are swept; pending and parked ones are not.
+    ///
+    /// <para>The sweeper cleared idempotency records, inbox rows and expired conversations, and
+    /// left the outbox to grow for as long as the system runs. The dispatcher's index keeps the
+    /// query fast either way, so this is a disk problem rather than a latency one - which is
+    /// exactly the kind that stays invisible until it is urgent.</para>
+    ///
+    /// <para>The half that matters more is what must survive. A parked message is the alarm: it
+    /// stopped retrying and somebody has to look at it. A sweeper that tidied parked rows away
+    /// would delete the evidence of the failure it exists to report, and the table would look
+    /// healthy for the worst possible reason.</para>
+    /// </summary>
+    public static async Task Outbox(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Sweeper / delivered outbox rows go, the alarm stays");
+
+        var options = new IdempotencyOptions { OutboxRetention = TimeSpan.FromDays(30) };
+        var now = clock.UtcNow;
+
+        await using (var db = harness.NewContext())
+        {
+            db.Outbox.AddRange(
+                Row("OldDelivered", now - TimeSpan.FromDays(40), processedAt: now - TimeSpan.FromDays(40)),
+                Row("RecentDelivered", now - TimeSpan.FromDays(2), processedAt: now - TimeSpan.FromDays(2)),
+                Row("StillPending", now - TimeSpan.FromDays(60), processedAt: null),
+                Row("Parked", now - TimeSpan.FromDays(60), processedAt: null, parkedAt: now - TimeSpan.FromDays(59)));
+
+            await db.SaveChangesAsync();
+        }
+
+        var swept = await SweepWith(harness, clock, options);
+
+        Check.True(swept.Delivered == 1, $"one delivered row past the window is swept ({swept.Delivered})");
+
+        await using (var db = harness.NewContext())
+        {
+            var left = await db.Outbox.Select(m => m.Type).ToListAsync();
+
+            Check.True(!left.Contains("OldDelivered"),
+                "the forty-day-old delivered row is gone");
+            Check.True(left.Contains("RecentDelivered"),
+                "a delivered row inside the window stays - the window is a window, not a broom");
+            Check.True(left.Contains("StillPending"),
+                "and a pending row stays however old it is: age is not delivery");
+            Check.True(left.Contains("Parked"),
+                "and the parked row stays, because it is the alarm and not the mess");
+        }
+    }
+
+    /// <summary>A bare outbox row. The payload is irrelevant here; the timestamps are the test.</summary>
+    private static OutboxMessage Row(
+        string type, DateTimeOffset occurredAt,
+        DateTimeOffset? processedAt, DateTimeOffset? parkedAt = null) =>
+        new()
+        {
+            MessageId = Guid.NewGuid(),
+            Type = type,
+            Payload = "{}",
+            OccurredAt = occurredAt,
+            ProcessedAt = processedAt,
+            ParkedAt = parkedAt,
+        };
+
+    private static async Task<(int Records, int Processed, int Conversations, int Delivered)> SweepWith(
         SqliteHarness harness, FixedClock clock, IdempotencyOptions options)
     {
         await using var db = harness.NewContext();

@@ -23,6 +23,16 @@ public sealed class IdempotencyOptions
     /// </summary>
     public TimeSpan SweepInterval { get; set; } = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// How long a delivered outbox row is kept. Much longer than <see cref="Retention"/>, and for
+    /// a different reason: an idempotency record exists so a retry can be answered, and is useless
+    /// once nobody will retry. A delivered outbox row is the record that an event happened and was
+    /// dispatched - the thing you read when somebody asks why a notification arrived, or did not.
+    /// Thirty days is long enough to answer that and short enough that the table is not a permanent
+    /// archive of every domain event the system has ever raised.
+    /// </summary>
+    public TimeSpan OutboxRetention { get; set; } = TimeSpan.FromDays(30);
+
     public bool Enabled { get; set; } = true;
 }
 
@@ -85,7 +95,7 @@ public sealed class IdempotencySweeper : BackgroundService
         }
     }
 
-    internal async Task<(int Records, int Processed, int Conversations)> Sweep(
+    internal async Task<(int Records, int Processed, int Conversations, int Delivered)> Sweep(
         IdempotencyOptions options, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -116,12 +126,23 @@ public sealed class IdempotencySweeper : BackgroundService
             .Where(c => c.ExpiresAt <= now)
             .ExecuteDeleteAsync(ct);
 
-        if (records + processed + conversations > 0)
+        // Delivered outbox rows, and only those. A pending row is work not yet done; a parked one
+        // is the alarm - the whole point of parking is that somebody looks at it, and a sweeper
+        // that tidied parked rows away would delete the evidence of the failure it is reporting.
+        // The condition is written to say both out loud rather than relying on the fact that a
+        // processed row cannot also be parked.
+        var outboxCutoff = now - options.OutboxRetention;
+        var delivered = await db.Outbox
+            .Where(m => m.ProcessedAt != null && m.ProcessedAt < outboxCutoff && m.ParkedAt == null)
+            .ExecuteDeleteAsync(ct);
+
+        if (records + processed + conversations + delivered > 0)
             _logger.LogInformation(
                 "Swept {Records} idempotency record(s), {Processed} inbox record(s) older than {Cutoff}, "
-                + "and {Conversations} expired conversation(s).",
-                records, processed, cutoff, conversations);
+                + "{Conversations} expired conversation(s), and {Delivered} delivered outbox row(s) "
+                + "older than {OutboxCutoff}.",
+                records, processed, cutoff, conversations, delivered, outboxCutoff);
 
-        return (records, processed, conversations);
+        return (records, processed, conversations, delivered);
     }
 }
