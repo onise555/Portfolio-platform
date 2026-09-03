@@ -29,11 +29,38 @@ public static class DependencyInjection
 
                 services.AddScoped(type);
 
-                var decorator = (isCommand ? typeof(LoggingCommandHandler<,>) : typeof(LoggingQueryHandler<,>))
-                    .MakeGenericType(iface.GetGenericArguments());
+                var arguments = iface.GetGenericArguments();
+
+                if (isQuery)
+                {
+                    var logging = typeof(LoggingQueryHandler<,>).MakeGenericType(arguments);
+
+                    services.AddScoped(iface, sp =>
+                        ActivatorUtilities.CreateInstance(sp, logging, sp.GetRequiredService(type)));
+
+                    continue;
+                }
+
+                // The chain the architecture asks for, applied outermost-first so a rejected
+                // command is logged with its reason, a malformed one never opens a transaction,
+                // and the handler runs inside one:
+                //
+                //   Logging  →  Validating  →  Transactional  →  handler
+                //
+                // Built here rather than declared per handler, which is what makes it
+                // opt-out-proof: a new use case cannot forget to be wrapped.
+                var validating = typeof(ValidatingCommandHandler<,>).MakeGenericType(arguments);
+                var transactional = typeof(TransactionalCommandHandler<,>).MakeGenericType(arguments);
+                var loggingCommand = typeof(LoggingCommandHandler<,>).MakeGenericType(arguments);
 
                 services.AddScoped(iface, sp =>
-                    ActivatorUtilities.CreateInstance(sp, decorator, sp.GetRequiredService(type)));
+                {
+                    var handler = sp.GetRequiredService(type);
+                    var withTransaction = ActivatorUtilities.CreateInstance(sp, transactional, handler);
+                    var withValidation = ActivatorUtilities.CreateInstance(sp, validating, withTransaction);
+
+                    return ActivatorUtilities.CreateInstance(sp, loggingCommand, withValidation);
+                });
             }
         }
 

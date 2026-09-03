@@ -23,6 +23,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // one: session revocation is only instant if checking it is.
         b.HasIndex(x => x.SecurityStamp);
 
+        b.Property<List<Passkey>>("_passkeys")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("PasskeysJson")
+            .HasConversion(Persist.Passkeys, Persist.ListComparer<Passkey>());
+
+        b.Ignore(x => x.Passkeys);
         b.Ignore(x => x.DomainEvents);
     }
 }

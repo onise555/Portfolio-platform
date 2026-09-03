@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Folio.Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -22,6 +23,11 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // both correct and immune to how the tests happen to be launched.
         builder.UseContentRoot(ApiContentRoot());
 
+        // Wrapped from outside so the application is unaware of it. What this measures is not an
+        // assertion but the ground the assertions stand on.
+        builder.ConfigureServices(services =>
+            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, EndpointRecorder>());
+
         // Development, because the actor header stands in for authentication until stage 3.
         builder.UseEnvironment(Environments.Development);
         builder.UseSetting("ConnectionStrings:Folio", _database);
@@ -30,7 +36,17 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // The dispatcher would race the assertions; the outbox itself is covered elsewhere.
         builder.UseSetting("Outbox:Enabled", "false");
 
+        // Raised, not disabled. The suite signs in a dozen times across its sections, and the
+        // production five-per-five-minutes would have every later assertion pass on a 429 - which
+        // is the same answer a working system and a broken one both give. The limiter itself is
+        // proved at its configured value in its own section.
+        builder.UseSetting("RateLimits:Credentials:PermitLimit", "200");
+
         // Quiet, and no log files left behind by a test run.
+        // ARCHITECTURE 06's budgets are only budgets when something counts. Enabled here and
+        // nowhere else: the count is an implementation detail, not something to publish.
+        builder.UseSetting("Diagnostics:ExposeQueryCount", "true");
+
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("Serilog:WriteTo:1:Name", "Console");
     }
@@ -60,6 +76,11 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         base.Dispose(disposing);
 
         if (!disposing) return;
+
+        // Without this the delete below always fails: the pool keeps a handle on the file, the
+        // catch swallows the exception, and the run leaves its database behind. Eighty-two of
+        // them had collected before anybody counted.
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
         var file = _database.Replace("Data Source=", string.Empty);
         var path = Path.Combine(ApiContentRoot(), file);

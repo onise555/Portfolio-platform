@@ -5,7 +5,7 @@ using Folio.Domain.Common;
 
 namespace Folio.Application.Outbox;
 
-public sealed record ListOutboxQuery(Guid ActorId, bool PendingOnly, int? Page, int? Size)
+public sealed record ListOutboxQuery(Guid ActorId, string? View, int? Page, int? Size)
     : IQuery<Page<OutboxMessageDto>>;
 
 public sealed class ListOutboxHandler : IQueryHandler<ListOutboxQuery, Page<OutboxMessageDto>>
@@ -26,6 +26,18 @@ public sealed class ListOutboxHandler : IQueryHandler<ListOutboxQuery, Page<Outb
         if (owner.IsFailure) return Result<Page<OutboxMessageDto>>.Fail(owner.Error);
 
         return Result<Page<OutboxMessageDto>>.Ok(
-            await _outbox.List(q.PendingOnly, PageRequest.Of(q.Page, q.Size), ct));
+            await _outbox.List(Parse(q.View), PageRequest.Of(q.Page, q.Size), ct));
     }
+
+    /// <summary>
+    /// An unrecognised view is Pending rather than an error: the default is the one somebody
+    /// checking on the queue wants, and a typo in a query string should not be a 400 on a
+    /// read-only admin list.
+    /// </summary>
+    private static OutboxView Parse(string? view) => view?.Trim().ToLowerInvariant() switch
+    {
+        "all" => OutboxView.All,
+        "parked" => OutboxView.Parked,
+        _ => OutboxView.Pending,
+    };
 }

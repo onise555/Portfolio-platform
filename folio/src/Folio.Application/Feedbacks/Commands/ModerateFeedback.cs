@@ -28,7 +28,12 @@ public sealed record DeleteFeedbackCommand(Guid ActorId, Guid FeedbackId) : ICom
 public abstract class FeedbackCommandHandler<TCommand> : ICommandHandler<TCommand, bool>
     where TCommand : ICommand<bool>
 {
-    protected readonly IFeedbackRepository Feedback;
+    /// <summary>
+    /// A property rather than a protected field: a field is assignable from any subclass, and a
+    /// base class that hands out writable state has no way to be sure what its own methods will
+    /// find when they run.
+    /// </summary>
+    protected IFeedbackRepository Feedback { get; }
     private readonly IPortfolioRepository _portfolios;
     private readonly IUnitOfWork _uow;
 

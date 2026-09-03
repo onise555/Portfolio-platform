@@ -1,7 +1,7 @@
 # Folio (v3.0.2)
 
 A composition-driven portfolio platform: **content is data, presentation is code**, and
-accessibility rules are **type invariants** rather than lint warnings. Nine projects,
+accessibility rules are **type invariants** rather than lint warnings. Twelve projects,
 four layers, one dependency arrow.
 
 ```
@@ -18,6 +18,7 @@ the reverse can never happen.
 dotnet restore
 
 ./run-tests.sh                # or: .\run-tests.ps1   — all four suites, in order
+dotnet test                   # the same four, through an xUnit adapter
 dotnet run --project src/Folio.Api
 ```
 
@@ -214,17 +215,28 @@ anything fails. A suite that stays green while the domain is quietly broken is d
 
 ## Known gaps (deliberate, in build order)
 
-1. **No CI beyond a laptop.** `.github/workflows/verify.yml` runs the four suites on push and
+Everything the specification asks of the backend is built. What remains is work that needs
+something this repository does not have: a runner, a container, a DNS zone, or a front end.
+
+1. **No CI beyond a laptop.** `.github/workflows/verify.yml` runs both entry points on push and
    fails when `docs/VERIFICATION.md` disagrees with the run, but it has never executed on a real
-   runner. Until it does, "green" means green on one machine.
-
-
-2. **No SSR front end.** The Angular app is at one route. Everything below the API - the
-   composition system, the lenses, the span rules - is data with nothing rendering it yet.
-3. **No notification handlers yet.** The dispatcher runs and handlers subscribe for slug
-   redirects and output-cache eviction. Email and Telegram are v2 — and the retry has no
-   backoff until then, so it tolerates roughly fifty seconds of a downstream being away.
-4. **No SSR front end yet.** The Angular app is at one route.
+   runner: this repository has no remote. Until it does, "green" means green on one machine.
+2. **The SQL Server suite needs a local server.** `SqlServerTests` creates a real database from
+   the migrations and drops it afterwards, but skips - loudly, with a SKIPPED line - when nothing
+   answers at `(localdb)\MSSQLLocalDB`.
+3. **Fault injection needs a container runtime.** SPEC 21 wants Testcontainers stopping Redis and
+   the database to prove the degradation matrix. The row that mattered most - Redis down, site up -
+   is proved instead by `CacheTests`, which injects the failure directly; the rest waits for Docker.
+4. **Mail DNS is not code.** SPF, DKIM and DMARC are records on the sending subdomain, listed as
+   a deploy step in `DEPLOYMENT.md`. Without them the CV link lands in spam and `send_cv` is dead
+   however correct the code is.
+5. **Integrations are configured, not connected.** Telegram, SMTP, Twilio, web push, Redis, OTLP
+   and the model each read a configuration section and disable themselves when it is absent. That
+   is deliberate - an unconfigured deployment should be a plainer one, not a broken one - but it
+   does mean none of them has been exercised against a real endpoint from here.
+6. **No SSR front end.** The Angular app is at one route. Everything below the API - the
+   composition system, the lenses, the span rules - is data with nothing rendering it yet. Deferred
+   by the owner, deliberately and explicitly.
 
 Authentication has landed: cookie sessions over the `User` aggregate, PBKDF2-HMAC-SHA256, and
 every owner route now carries a framework authorization requirement rather than relying on each
@@ -427,3 +439,257 @@ switch arm.
 
 ADR-4 is unchanged by this: each `XFacetSnap` still maps back through the domain factory, so
 a row that violates an invariant still throws on load rather than entering the system quietly.
+
+---
+
+## ADR-17: idempotency is an opt-in header, not an automatic guarantee
+
+A retried `POST` should not create a second thing. The obvious implementation — deduplicate
+every write by hashing its body — is wrong, because two identical requests are sometimes both
+meant. "Add a redirect from `/old` to `/work`" sent twice may be a retry, or may be a person
+clicking twice because they genuinely want two rows. The server cannot tell.
+
+The client can. So `Idempotency-Key` is a header the caller sends when it means "this is the
+same request as before", and the absence of the header means "this is a new request". The
+mechanism is deliberately not automatic: a guarantee that guessed would be wrong in both
+directions.
+
+Three details follow from the same reasoning:
+
+- **The key is scoped to the actor.** Two owners may both send `1`. The primary key is
+  `(ActorId, Key)`, and an anonymous caller gets no replay at all — a key scoped to nobody is a
+  key shared by everybody.
+- **The request body is hashed, and a mismatch is refused with 422.** The same key with a
+  different payload is a client bug. Replaying the first answer would tell the caller that its
+  second, different intent had succeeded.
+- **Only 2xx responses are remembered.** A failure is worth retrying: a client that fixes its
+  request and reuses the key should get the fixed result, not the original refusal.
+
+`IdempotencyRecords` is swept on a retention window (24h by default), because a table that only
+ever grows is a defect with a long fuse.
+
+---
+
+## ADR-18: the inbox is keyed by message *and* handler
+
+The outbox promises at-least-once delivery, and the dispatcher keeps that promise by retrying a
+message whose handlers threw. What it could not know was *which* handlers had already succeeded
+before one of them failed — so on the retry, all of them ran again.
+
+That was harmless while both subscribers were naturally idempotent (a slug redirect upsert and a
+cache eviction). It stops being harmless the moment a handler sends an email, and by then the
+bug is a person receiving two of them.
+
+`ProcessedMessages` records `(MessageId, Handler)`. Per handler, not per message: each one
+succeeds or fails on its own, and a single "this message is done" flag would either re-run the
+handlers that worked or skip the one that did not. The record is written in the same transaction
+that closes out the batch, so a later handler throwing cannot undo the fact that an earlier one
+succeeded.
+
+Two things are deliberately left as they are. The handler's *type name* is the key, so renaming
+a handler replays its history once — the safe direction, and a reason handlers should stay
+idempotent even with this table in place. And a concurrent write from a second replica is caught
+at the primary key and its losing rows dropped, rather than being allowed to roll back the whole
+batch: losing the batch would re-deliver every message in it, which is the outcome the inbox
+exists to prevent.
+
+---
+
+## ADR-19: one migration set per provider
+
+A migration is not a description of the model. It is provider-specific SQL, frozen at the moment
+it was scaffolded — and the tooling scaffolds it for whichever provider the design-time factory
+happened to select.
+
+Both providers used to point at the same migrations assembly, and the factory defaulted to
+SQLite. So every migration in the repository declared its columns as `TEXT`. SQLite is happy with
+that. SQL Server accepts `TEXT` as a deprecated LOB type and then refuses to use it as an index
+key, so the very first `CREATE TABLE` failed:
+
+```
+Column 'Id' in table 'ContentSnapshots' is of a type that is invalid for use as a key column in an index.
+```
+
+Nothing caught it, because no test had ever applied a migration to SQL Server — the SQLite
+harness builds its schema with `EnsureCreated`, which reads the model and never runs a migration
+at all. The repository's migrations were unexecuted SQL that only a production deploy would have
+tried, and it would have failed on the first statement.
+
+So each provider now owns its set — `Folio.Migrations.Sqlite` and `Folio.Migrations.SqlServer` —
+and the factory, `Program.cs`, and both test harnesses name the one they mean. Scaffold with
+`FOLIO_PROVIDER=SqlServer` to add to the SQL Server set, and without it for SQLite.
+
+Two migration sets can drift, which would reintroduce the same class of bug more quietly. Two
+guardrails stop that: `SqlServerTests` applies the SQL Server set to a real database and asserts
+nothing is left pending, and a parity check fails when a migration exists in one set and not the
+other. The history was collapsed to a single `InitialSchema` per provider when this landed —
+no database had ever applied the old sequence, so there was nothing for it to be compatible with.
+
+---
+
+## ADR-20: Markdown is refused, not stripped — and only outside code
+
+Markdown permits raw HTML by design, so a case study body is an injection point the moment
+anything renders it. The specification calls this the main XSS vector and marks the defence
+mandatory. Nothing implemented it: content was stored exactly as typed.
+
+Two decisions shape `MarkdownSafety`.
+
+**Refuse rather than sanitise.** The rest of this domain refuses invalid input instead of
+correcting it, and silently editing somebody's writing into something they did not write is a
+worse failure than telling them no. The author gets `markdown.unsafe_html` and can see why.
+
+**Scan the prose, not the code.** This is a developer's portfolio. A case study about a web
+project will legitimately contain `<script>` inside a fenced block, and a rule that refuses it
+breaks the product's own subject matter. Fenced blocks, indented blocks and inline spans are
+removed before the scan, so the rule reads "no live HTML in the prose", not "never mention HTML".
+
+Both halves are asserted, and the second half is the one that matters in practice: the first
+version of this check refused the sentence *"Read about JavaScript: it is a language"*, because
+it looked for the scheme anywhere rather than only where a URI can actually appear — a link
+destination, a reference definition, or an HTML attribute. A rule that fires on ordinary writing
+gets switched off by whoever it blocks, and then it defends nothing.
+
+The check lives inside `Markdown.Create`, not at the call sites. There is no such thing as a
+Markdown that is safe in one place and unsafe in another, and a check that must be remembered is
+one that will eventually be forgotten on the one path that mattered.
+
+---
+
+## ADR-21: a preview link is a share link that admits it
+
+`ShareLink` already carried `IncludesDrafts` and `ScopedTo`. Both were persisted. Both were
+reported in the API's own DTO. Neither was ever read: no query consulted them, and
+`CreateShareLinkCommand` did not even accept them, so every link ever minted had
+`IncludesDrafts = false`.
+
+So the capability was advertised in the aggregate, the schema and the contract, and could not
+happen in any of them. That is a worse failure than a missing feature — a missing feature is
+visibly missing, while this one reads as done from every angle except the only one that counts.
+
+Rather than a second token type, the fix was to make the existing flags mean something:
+`/s/{token}/work` and `/s/{token}/work/{slug}` serve content through a link's own reach. A draft
+is visible only when the link says `IncludesDrafts`; a scoped link reaches exactly the one item
+it names and answers not-found for everything else, including work that is already public, so a
+recipient cannot use it to enumerate the portfolio. Revocation and expiry close the preview too —
+otherwise a review copy outlives the terms it was sent under.
+
+Reach stays fixed at creation, matching the aggregate: a link already in somebody's inbox must
+not quietly grow to show them more than it did when it was sent.
+
+
+---
+
+## ADR-22: strip metadata by deleting bytes, not by re-encoding
+
+A phone photograph carries GPS coordinates, a device serial and a timestamp in its EXIF block.
+A storyboard panel shot at home and published on a portfolio publishes a home address, and
+nothing in the visible image says so.
+
+`MetadataStripper` parses the container and drops the segments that carry identity: APP1, APP13
+and comments in JPEG; `eXIf`, `tEXt`, `zTXt`, `iTXt` and `tIME` in PNG; the `EXIF` and `XMP `
+chunks in WebP, with the VP8X flags that announce them cleared to match.
+
+It does not decode the image. Running a lossy picture through a decoder and re-encoding it would
+change every pixel to solve a problem that lives entirely in the headers. What is kept is as
+deliberate as what is dropped: the JFIF header and the ICC colour profile stay, because they
+describe how to display the image rather than who took it, and dropping the profile visibly
+shifts the colours.
+
+Anything unrecognised is returned byte for byte. A stripper that half-understands a format and
+rewrites it anyway is worse than one that admits the format is not handled.
+
+---
+
+## ADR-23: the assistant's privacy rule is an invariant, not a policy
+
+SPEC 16.2 says a visitor is remembered only within their session and that cross-visit
+recognition is not done. That is the kind of promise a system keeps until the day somebody adds
+a helpful join.
+
+So it is enforced where it cannot be forgotten. `Conversation.Create` refuses a visitor
+conversation that carries a `UserId` - not "should not", refuses - because the moment one exists
+the transcript is a record of what a named person read. The session key that authorizes access
+is opaque and joins to nothing. The lifetime is four hours and the sweeper deletes rather than
+blanks, so "only within the session" is true of the disk and not only of the intent. And ending
+a conversation drops the transcript rather than archiving it.
+
+The second rule is the confirm step. Answering a question is autonomous; anything outward-facing
+- mail, publish, unpublish, a share link - is returned as a `PendingAction` and waits. Modelling
+it as state rather than as a prompt convention is what makes it survive a model that has been
+talked into ignoring its instructions. Confirming hands the action back so the caller runs it
+through the ordinary handler with the ordinary authorization: the assistant never gets a second
+way into the domain.
+
+---
+
+## ADR-24: quiet hours never silence an urgent notification
+
+SPEC 5's `NotificationPreference` carries both a quiet-hours window and a minimum urgency, and
+the interesting question is what happens when they disagree.
+
+High urgency wins. A build that broke the site at two in the morning is exactly the thing worth
+being woken for, and a quiet-hours rule that swallowed it would make the whole mechanism
+untrustworthy - the first time it hid something that mattered, the owner would turn it off.
+
+Two smaller decisions follow the same reasoning. The window is stored as local wall-clock times
+against the site's own `TimeZone`, because "do not wake me between 23:00 and 08:00" is a
+statement about the owner's night and a UTC window would drift across it twice a year. And a
+window that starts and ends at the same moment is refused rather than interpreted: it means
+either nothing or everything, and guessing which would be a silent decision about whether the
+owner gets woken.
+
+
+---
+
+## ADR-25: every integration disables itself when unconfigured
+
+Telegram, SMTP, Twilio, web push, Redis, the OTLP exporter and the language model all read a
+configuration section, and every one of them checks before it acts. An unset section means the
+feature is off, not that the application is broken.
+
+This is a decision rather than an accident, and it has a specific failure in mind. An integration
+that throws when its key is missing turns a half-finished setup into an outage - and worse, into
+an outage whose cause is three layers away from the symptom. The outbox would retry the send five
+times, back off over half an hour, park the message, and log an error that reads like a broken
+Telegram rather than like a bot nobody has connected yet.
+
+So each one degrades in the way that fits it:
+
+- **Telegram** is dropped from routing before a message is ever queued, so an unconnected bot
+  produces no outbox traffic at all.
+- **Email** returns a clear code, because `send_cv` genuinely cannot proceed without it.
+- **Redis** falls back to the in-memory layer, which is the row SPEC 9's degradation matrix
+  actually specifies.
+- **OpenTelemetry** registers nothing rather than instrumenting into a dropped exporter -
+  instrumentation costs allocations on every request, and paying for them to feed nowhere is
+  worse than not measuring.
+- **The model** falls back to the retrieval answer, which is plainer and still true.
+
+The one thing none of them does is fail silently in a way that looks like success. A suppressed
+send is logged. A dropped channel is logged once. A model that could not be reached says so in
+the log and answers anyway.
+
+---
+
+## ADR-26: the assistant's model never sees more than retrieval found
+
+`ModelResponder` wraps `GroundedResponder` rather than replacing it. Retrieval runs first and
+decides what the answer is allowed to be about; the model is then handed those passages and told
+they are the only material it may use.
+
+Three consequences follow, and each is the point:
+
+**When retrieval finds nothing, the model is not called.** A model asked about a portfolio it
+cannot see will describe a plausible one, and a plausible fabrication about somebody's work is
+the worst thing this feature could produce. "Nothing here matches that" is the correct answer and
+is not improved by rephrasing.
+
+**A failure falls back rather than erroring.** An unreachable model, a rate limit, an empty
+completion - all return the retrieval answer. The visitor gets something plainer and still true.
+
+**Proposals stay out of the model's hands.** SPEC 16.1's confirm step is a property of
+`Conversation`: the aggregate refuses a proposal on a visitor's face outright, and the responder
+has no way to mint one. A design where the model emitted the right JSON to trigger an
+outward-facing action would put that safety back inside the prompt, which is exactly where it
+cannot be relied on.

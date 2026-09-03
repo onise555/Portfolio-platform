@@ -12,10 +12,18 @@ public sealed class OutboxReader : IOutboxReader
 
     public OutboxReader(FolioDbContext db) => _db = db;
 
-    public async Task<Page<OutboxMessageDto>> List(bool pendingOnly, PageRequest page, CancellationToken ct)
+    public async Task<Page<OutboxMessageDto>> List(OutboxView view, PageRequest page, CancellationToken ct)
     {
         var query = _db.Outbox.AsNoTracking().AsQueryable();
-        if (pendingOnly) query = query.Where(m => m.ProcessedAt == null);
+        // Pending excludes parked, which is the correction. A message that has given up is not
+        // waiting for anything, and listing it as though it were is how a permanent failure hides
+        // among the new arrivals.
+        query = view switch
+        {
+            OutboxView.Pending => query.Where(m => m.ProcessedAt == null && m.ParkedAt == null),
+            OutboxView.Parked => query.Where(m => m.ParkedAt != null),
+            _ => query,
+        };
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<OutboxMessageDto>.Empty(page);

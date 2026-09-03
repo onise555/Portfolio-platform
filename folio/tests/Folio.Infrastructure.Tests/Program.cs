@@ -4,6 +4,11 @@ using Folio.TestKit;
 Check.Suite("Folio.Infrastructure");
 
 await MigrationTests.Run();
+MetadataStripperTests.Run();
+await CacheTests.Run();
 await PersistenceTests.Run();
+
+// Last, and on its own harness: a real SQL Server database, created from the migrations.
+await SqlServerTests.Run(new FixedClock());
 
 return Check.Exit();

@@ -1,7 +1,9 @@
 using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Folio.Infrastructure.Persistence.Projections;
@@ -45,6 +47,8 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
     {
         if (context is null) return;
 
+        SyncMediaReferences(context);
+
         var touched = context.ChangeTracker.Entries<WorkItem>()
             .Where(e => e.State is EntityState.Added or EntityState.Modified)
             .ToList();
@@ -67,7 +71,7 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
             Reconcile(
                 context,
                 isNew ? new() : context.Set<WorkItemDisciplineRow>().Where(r => r.WorkItemId == id).ToList(),
-                item.Disciplines.ToHashSet(),
+                DisciplinesOf(item),
                 r => r.DisciplineId, d => new WorkItemDisciplineRow { WorkItemId = id, DisciplineId = d });
 
             Reconcile(
@@ -95,10 +99,16 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
     /// exists so that a facet which starts carrying them is added in one place rather than found
     /// missing by a stale filter months later.
     /// </summary>
-    private static HashSet<TechnologyId> TechnologiesOf(WorkItem item) =>
+    /// <summary>
+    /// Internal rather than private so the parity guardrail can ask the same question this
+    /// interceptor answers. A test that restated the rule would disagree with the code whenever
+    /// the rule changed - and would report that disagreement as drift, which is exactly the
+    /// signal it exists to make trustworthy.
+    /// </summary>
+    internal static HashSet<TechnologyId> TechnologiesOf(WorkItem item) =>
         item.Facet<CodeFacet>()?.TechStack.ToHashSet() ?? new HashSet<TechnologyId>();
 
-    private static HashSet<ToolId> ToolsOf(WorkItem item)
+    internal static HashSet<ToolId> ToolsOf(WorkItem item)
     {
         var tools = new HashSet<ToolId>();
 
@@ -123,5 +133,182 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
 
         foreach (var key in desired.Where(k => !present.Contains(k)))
             context.Set<TRow>().Add(make(key));
+    }
+
+    /// <summary>
+    /// Keeps <c>MediaReferences</c> in step for every aggregate that can hold an image.
+    ///
+    /// <para>Five owners rather than one, because an image is referenced from five places and a
+    /// guard that only knew about work items would happily delete the favicon. Deletion is
+    /// handled too: these rows have no foreign key - the owners are five different tables - so
+    /// nothing else would remove them.</para>
+    /// </summary>
+    private static void SyncMediaReferences(DbContext context)
+    {
+        foreach (var entry in context.ChangeTracker.Entries<WorkItem>().ToList())
+            Apply(context, MediaOwnerKind.WorkItem, entry.Entity.Id.Value, entry.State,
+                () => MediaOf(entry.Entity));
+
+        // Only when something that can carry a media id actually changed. A portfolio's media
+        // comes from two places and two only - the profile's avatar and the certificate images -
+        // so a write that touches neither has nothing to reconcile, and reading the rows to find
+        // that out costs a query on every single portfolio write. Editing the SEO description
+        // was paying for a MediaReferences lookup that could not possibly return anything new.
+        foreach (var entry in context.ChangeTracker.Entries<Portfolio>().ToList())
+            if (Touches(entry, PortfolioMediaSources))
+                Apply(context, MediaOwnerKind.Portfolio, entry.Entity.Id.Value, entry.State,
+                    () => MediaOf(entry.Entity));
+
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Media.MediaCollection>().ToList())
+            Apply(context, MediaOwnerKind.MediaCollection, entry.Entity.Id.Value, entry.State,
+                () => entry.Entity.Items.Select(i => i.Media));
+
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Site.SiteSettings>().ToList())
+            Apply(context, MediaOwnerKind.SiteSettings, entry.Entity.Id.Value, entry.State,
+                () => new[] { entry.Entity.DefaultOgImage, entry.Entity.Favicon }
+                    .Where(m => m is not null).Select(m => m!.Value));
+
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Users.User>().ToList())
+            Apply(context, MediaOwnerKind.User, entry.Entity.Id.Value, entry.State,
+                () => entry.Entity.Avatar is { } a ? new[] { a } : Array.Empty<MediaId>());
+    }
+
+    /// <summary>The properties a portfolio's media ids are read out of.</summary>
+    private static readonly string[] PortfolioMediaSources = ["Profile", "_certificates"];
+
+    /// <summary>
+    /// Whether this write could have changed the entity's media at all.
+    ///
+    /// <para>An insert or a delete always can. A modification only can if one of the named
+    /// properties is among the ones being written - EF already knows which those are, and asking
+    /// it is free next to the round trip it saves.</para>
+    ///
+    /// <para>Conservative by construction: an unrecognised state answers yes, so a new state or
+    /// a renamed property costs a query rather than silently skipping the reconciliation.</para>
+    /// </summary>
+    private static bool Touches(EntityEntry entry, string[] sources)
+    {
+        if (entry.State is EntityState.Added or EntityState.Deleted) return true;
+        if (entry.State != EntityState.Modified) return false;
+
+        return sources.Any(name =>
+            entry.Metadata.FindProperty(name) is not null && entry.Property(name).IsModified);
+    }
+
+    private static void Apply(
+        DbContext context, MediaOwnerKind kind, Guid ownerId, EntityState state,
+        Func<IEnumerable<MediaId>> media)
+    {
+        if (state is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) return;
+
+        var set = context.Set<MediaReferenceRow>();
+
+        var existing = state == EntityState.Added
+            ? new List<MediaReferenceRow>()
+            : set.Where(r => r.OwnerKind == kind && r.OwnerId == ownerId).ToList();
+
+        // A deleted owner references nothing. Handled here rather than by a cascade, because
+        // these rows deliberately have no foreign key to five different owner tables.
+        var desired = state == EntityState.Deleted
+            ? new Dictionary<MediaId, int>()
+            : media().GroupBy(m => m).ToDictionary(g => g.Key, g => g.Count());
+
+        foreach (var row in existing.Where(r => !desired.ContainsKey(r.MediaId)))
+            set.Remove(row);
+
+        foreach (var (id, occurrences) in desired)
+        {
+            var row = existing.FirstOrDefault(r => r.MediaId == id);
+
+            if (row is null)
+                set.Add(new MediaReferenceRow
+                {
+                    OwnerKind = kind,
+                    OwnerId = ownerId,
+                    MediaId = id,
+                    Occurrences = occurrences,
+                });
+            else if (row.Occurrences != occurrences)
+                row.Occurrences = occurrences;
+        }
+    }
+
+    /// <summary>
+    /// Every image a work item points at: cover, blocks, and each facet that carries one.
+    ///
+    /// <para>Yielded rather than counted, and duplicates are kept - two panels using one frame is
+    /// two occurrences, and the owner is told "still used in 2 places" so they know there are two
+    /// to go and fix.</para>
+    ///
+    /// <para>This list is the single place that knows where images live inside a work item. It
+    /// used to be duplicated in ReferenceGuard, which is how a facet added later would have been
+    /// projected and not guarded, or guarded and not projected.</para>
+    /// </summary>
+    private static IEnumerable<MediaId> MediaOf(WorkItem item)
+    {
+        if (item.CoverImage is { } cover) yield return cover;
+
+        foreach (var block in item.Blocks)
+        {
+            if (block is MediaBlock m) yield return m.Media;
+
+            if (block is ComparisonBlock c)
+            {
+                yield return c.Before;
+                yield return c.After;
+            }
+        }
+
+        if (item.Facet<FilmFacet>() is { } film)
+        {
+            if (film.Video is { } video) yield return video;
+            if (film.Poster is { } poster) yield return poster;
+        }
+
+        if (item.Facet<GameFacet>() is { } game)
+            foreach (var clip in game.Systems.Select(sys => sys.Clip).Where(x => x is not null))
+                yield return clip!.Value;
+
+        if (item.Facet<GalleryFacet>() is { } gallery)
+            foreach (var g in gallery.Items) yield return g.Media;
+
+        if (item.Facet<SequenceFacet>() is { } sequence)
+            foreach (var panel in sequence.Panels)
+            {
+                if (panel.Image is { } image) yield return image;
+                if (panel.DeliveredShot is { } shot) yield return shot;
+            }
+
+        if (item.Facet<ProvenanceFacet>() is { } provenance)
+            foreach (var step in provenance.Steps)
+            {
+                foreach (var reference in step.References) yield return reference;
+                if (step.Output is { } output) yield return output;
+            }
+    }
+
+    private static IEnumerable<MediaId> MediaOf(Portfolio portfolio)
+    {
+        if (portfolio.Profile.Avatar is { } avatar) yield return avatar;
+
+        foreach (var certificate in portfolio.Certificates)
+            if (certificate.Image is { } image) yield return image;
+    }
+
+    /// <summary>
+    /// Every discipline the item references, which is more than the list it is filed under.
+    ///
+    /// <para>A design facet's practice points at the same <c>Discipline</c> taxonomy - the type's
+    /// own documentation says the vocabulary is shared by every kind of item. Leaving it out of
+    /// the projection meant two things were quietly wrong: filtering by that discipline did not
+    /// find the item, and deleting it was allowed because nothing appeared to reference it.</para>
+    /// </summary>
+    internal static HashSet<DisciplineId> DisciplinesOf(WorkItem item)
+    {
+        var disciplines = item.Disciplines.ToHashSet();
+
+        if (item.Facet<DesignFacet>() is { } design) disciplines.Add(design.Discipline);
+
+        return disciplines;
     }
 }

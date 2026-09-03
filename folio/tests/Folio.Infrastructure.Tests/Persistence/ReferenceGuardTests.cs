@@ -156,12 +156,12 @@ public static class ReferenceGuardTests
         portfolio.ReplaceCertificates(new[]
         {
             CertificateEntry.Create("Certified", "Issuer", new DateOnly(2026, 1, 1), image: id.Certificate).Value
-        });
+        }, clock);
         portfolio.ReplaceSkillEmphases(new[]
         {
             SkillEmphasis.Create(id.SkillTech, SkillTier.Primary,
                 disciplines: new[] { id.SkillDiscipline }).Value
-        });
+        }, clock);
 
         // A section that filters on a discipline is the quiet reference: deleting the discipline
         // does not error anywhere, it empties a band of the front page.
@@ -169,7 +169,7 @@ public static class ReferenceGuardTests
         {
             new PortfolioSection(SectionKind.Work, Slug.Create("filtered").Value, 0, true, null,
                 WorkFilter.Create(disciplines: new[] { id.SectionDiscipline }).Value)
-        });
+        }, clock);
 
         var period = DateRange.Create(new DateOnly(2026, 1, 1), null).Value;
         var aspect = AspectRatio.Create(16, 9).Value;
@@ -220,7 +220,7 @@ public static class ReferenceGuardTests
         });
 
         // A throughline that loses a discipline can fall below the two it needs to exist at all.
-        var thread = Domain.Threads.Thread.Create(portfolio.Id, "Pipelines",
+        var thread = Domain.Threads.Thread.Create(portfolio.Id, Slug.Create("pipelines").Value, "Pipelines",
             "One shape of thinking, proved in more than one practice.", 0,
             new[]
             {
@@ -235,4 +235,47 @@ public static class ReferenceGuardTests
 
         return portfolio.Id;
     }
+
+    /// <summary>
+    /// BUILD-PLAN P9's verification: the guard counts, it does not load.
+    ///
+    /// <para>This used to read every work item, portfolio, collection and settings row with all
+    /// of their JSON on every delete. The number below is what stops that returning: a regression
+    /// would show up here as a count that climbed, long before anybody noticed a slow delete.</para>
+    /// </summary>
+    public static async Task Budget(SqliteHarness harness)
+    {
+        Check.Section("ReferenceGuard / counts in SQL rather than loading");
+
+        await using var db = harness.NewContext();
+        var guard = new ReferenceGuard(db);
+
+        foreach (var (resource, budget) in new[]
+        {
+            (ReferencedResource.Media, 1),        // one COUNT over MediaReferences
+            (ReferencedResource.Tool, 1),         // one COUNT over WorkItemTools
+            (ReferencedResource.Technology, 2),   // the projection, plus the single portfolio row
+            (ReferencedResource.Tag, 2),
+            (ReferencedResource.Discipline, 5),   // projection, links, threads, portfolio
+        })
+        {
+            var counter = QueryCountingInterceptor.Begin();
+
+            try
+            {
+                await guard.CountUsages(resource, Guid.NewGuid(), default);
+            }
+            finally
+            {
+                QueryCountingInterceptor.End();
+            }
+
+            Check.True(counter.Count <= budget,
+                counter.Count <= budget
+                    ? $"counting {resource} usages ran {counter.Count} quer(ies), within {budget}"
+                    : $"counting {resource} usages ran {counter.Count} queries against a budget of "
+                      + $"{budget} - it is loading again: {string.Join(" | ", counter.Statements.Take(3))}");
+        }
+    }
+
 }

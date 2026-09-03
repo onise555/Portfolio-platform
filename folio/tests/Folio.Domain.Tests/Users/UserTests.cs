@@ -22,7 +22,7 @@ public static class UserTests
         Check.Fails(user.Suspend(null), "user.not_active", "double suspension rejected");
         Check.Ok(user.Reactivate(), "suspended user reactivated");
         Check.Fails(user.Reactivate(), "user.not_suspended", "double reactivation rejected");
-    
+
         Check.Section("Account security");
 
         var clock2 = new FixedClock();

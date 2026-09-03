@@ -11,6 +11,19 @@ public sealed record Slug
 
     public string Value { get; }
 
+    // Ordering, so a keyset cursor can name a boundary. Ordinal because the database orders the
+    // stored text and the two have to agree: a culture-aware comparison here and a byte
+    // comparison there would put the page boundary in a different place from the sort.
+    public static bool operator <(Slug left, Slug right) =>
+        string.CompareOrdinal(left.Value, right.Value) < 0;
+
+    public static bool operator >(Slug left, Slug right) =>
+        string.CompareOrdinal(left.Value, right.Value) > 0;
+
+    public static bool operator <=(Slug left, Slug right) => !(left > right);
+
+    public static bool operator >=(Slug left, Slug right) => !(left < right);
+
     public static Result<Slug> Create(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

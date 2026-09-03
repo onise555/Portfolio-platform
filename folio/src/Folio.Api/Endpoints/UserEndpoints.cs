@@ -1,8 +1,8 @@
 using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
-using Folio.Application.Contracts;
 using Folio.Application.Auth;
+using Folio.Application.Contracts;
 using Folio.Application.Users;
 
 namespace Folio.Api.Endpoints;
@@ -11,7 +11,16 @@ public static class UserEndpoints
 {
     public static IEndpointRouteBuilder MapUserEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/users").WithTags("Users").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/users").WithTags("Users").WithFolioProblems();
+
+        // Only ever your own: a preference is not a permission, so there is no path here for an
+        // administrator to set somebody else's time zone.
+        group.MapPut("/me/preferences", (UserPreferencesRequest r, ICurrentUser user,
+                ICommandHandler<SetUserPreferencesCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetUserPreferencesCommand(
+                actor, r.TimeZone ?? "UTC", r.Locale, r.AvatarId), ct)))
+            .WithName("SetUserPreferences")
+            .WithSummary("Time zone drives quiet hours; locale is what the owner is written to in.");
 
         // The only endpoint here that accepts an anonymous caller, and only while no account
         // exists. The handler enforces that; the endpoint simply forwards whoever is calling.
@@ -19,7 +28,7 @@ public static class UserEndpoints
                 ICommandHandler<RegisterUserCommand, Guid> h, CancellationToken ct) =>
             ApiResults.Created(
                 await h.Handle(new RegisterUserCommand(user.UserId, r.Email, r.DisplayName, r.Role, r.Password), ct),
-                id => $"/api/users/{id}"))
+                id => $"/api/v1/users/{id}"))
             .AllowAnonymous()
             .WithName("RegisterUser")
             .WithSummary("Open only for the first account; owner-only afterwards.");

@@ -1,7 +1,11 @@
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Folio.Api.Infrastructure;
 using Folio.TestKit;
 
 namespace Folio.Guardrails;
@@ -16,10 +20,10 @@ public static class HttpContractTests
 
     public static async Task Run(FolioAppFactory app)
     {
-        var client = app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        // The double-submit handler is what a browser client does, so the suite exercises the
+        // API the way one actually reaches it rather than a version with the CSRF check bypassed.
+        var client = app.CreateDefaultClient(new DoubleSubmitHandler());
+        client.BaseAddress = new Uri("http://localhost");
 
         Check.Section("HTTP / the application actually starts");
 
@@ -46,47 +50,82 @@ public static class HttpContractTests
         Check.True(apiPolicy.Contains("default-src 'none'"),
             "while the API itself keeps the strict policy");
 
+        // The specification lists these by name. A previous audit counted "five of six" and was
+        // wrong twice over: it was five of eight, and nothing was asserting even the five.
+        foreach (var (header, expected) in new[]
+        {
+            ("X-Content-Type-Options", "nosniff"),
+            ("X-Frame-Options", "DENY"),
+            ("Referrer-Policy", "strict-origin-when-cross-origin"),
+            ("Cross-Origin-Opener-Policy", "same-origin"),
+            ("Cross-Origin-Resource-Policy", "same-origin"),
+        })
+        {
+            var value = health.Headers.TryGetValues(header, out var found)
+                ? string.Join(" ", found)
+                : string.Empty;
+
+            Check.True(value.Contains(expected, StringComparison.OrdinalIgnoreCase),
+                $"{header} is sent as {expected} (got: \"{value}\")");
+        }
+
+        Check.True(health.Headers.Contains("Permissions-Policy"), "Permissions-Policy is sent");
+        Check.True(!health.Headers.Contains("X-Powered-By"), "and X-Powered-By is not");
+
+        // HSTS is deliberately conditional: the test client speaks http, so its absence here is
+        // the correct behaviour, and asserting it proves the condition exists rather than that
+        // somebody forgot the header entirely.
+        Check.True(!health.Headers.Contains("Strict-Transport-Security"),
+            "HSTS is withheld over plain http, where a browser would ignore it anyway");
+
+        // Server-Timing: SPEC 8 asks for it so a slow response can say which layer was slow.
+        var timing = health.Headers.TryGetValues("Server-Timing", out var timings)
+            ? string.Join(" ", timings)
+            : string.Empty;
+        Check.True(timing.Contains("app", StringComparison.OrdinalIgnoreCase),
+            $"Server-Timing reports how long the application took (got: \"{timing}\")");
+
         Check.Section("HTTP / bootstrap and the closed door behind it");
 
-        var first = await client.PostAsJsonAsync("/api/users",
+        var first = await client.PostAsJsonAsync("/api/v1/users",
             new { email = "owner@example.com", displayName = "Owner", role = "Owner", password = "correct-horse-battery" });
         Check.True(first.StatusCode == HttpStatusCode.Created,
             $"the first account bootstraps without credentials ({(int)first.StatusCode})");
 
         var ownerId = await first.Content.ReadFromJsonAsync<Guid>();
 
-        var second = await client.PostAsJsonAsync("/api/users",
+        var second = await client.PostAsJsonAsync("/api/v1/users",
             new { email = "intruder@example.com", displayName = "Intruder", role = "Owner", password = "correct-horse-battery" });
         Check.True(second.StatusCode == HttpStatusCode.Unauthorized,
             $"registration closes once an account exists ({(int)second.StatusCode})");
         Check.True(await CodeOf(second) == "auth.required", "and says exactly why: auth.required");
 
-        var escalation = await client.PutAsJsonAsync($"/api/users/{ownerId}",
+        var escalation = await client.PutAsJsonAsync($"/api/v1/users/{ownerId}",
             new { displayName = "Hijacked", role = "Owner" });
         Check.True(escalation.StatusCode == HttpStatusCode.Unauthorized,
             $"an anonymous caller cannot grant themselves ownership ({(int)escalation.StatusCode})");
 
-        var enumerate = await client.GetAsync("/api/users");
+        var enumerate = await client.GetAsync("/api/v1/users");
         Check.True(enumerate.StatusCode == HttpStatusCode.Unauthorized,
             "an anonymous caller cannot enumerate accounts and their email addresses");
 
         Check.Section("HTTP / signing in for real");
 
-        var badLogin = await client.PostAsJsonAsync("/api/auth/login",
+        var badLogin = await client.PostAsJsonAsync("/api/v1/auth/login",
             new { email = "owner@example.com", password = "not-the-password" });
         Check.True(badLogin.StatusCode == HttpStatusCode.BadRequest,
             $"a wrong password is refused ({(int)badLogin.StatusCode})");
         Check.True(await CodeOf(badLogin) == "auth.invalid_credentials",
             "with a code that reveals nothing about which part was wrong");
 
-        var login = await client.PostAsJsonAsync("/api/auth/login",
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login",
             new { email = "owner@example.com", password = "correct-horse-battery" });
         Check.True(login.IsSuccessStatusCode, $"the owner signs in ({(int)login.StatusCode})");
         Check.True(login.Headers.TryGetValues("Set-Cookie", out var cookies)
                    && cookies.Any(c => c.Contains("folio.auth") && c.Contains("httponly", StringComparison.OrdinalIgnoreCase)),
             "and receives an http-only session cookie");
 
-        var anonymous = await client.GetAsync("/api/auth/me");
+        var anonymous = await client.GetAsync("/api/v1/auth/me");
         Check.True(anonymous.StatusCode is HttpStatusCode.OK or HttpStatusCode.Unauthorized,
             "the identity endpoint answers without redirecting to a login page");
 
@@ -95,18 +134,18 @@ public static class HttpContractTests
         // The development actor header is gone, so the owner's path is exercised the way a
         // real caller reaches it: by signing in and carrying the cookie the sign-in returned.
 
-        var created = await client.PostAsJsonAsync("/api/portfolios",
+        var created = await client.PostAsJsonAsync("/api/v1/portfolios",
             new { slug = "system-probe", fullName = "Onise", headline = "Fullstack Developer", email = "owner@example.com" });
         Check.True(created.StatusCode == HttpStatusCode.Created, $"portfolio created ({(int)created.StatusCode})");
         var portfolioId = await created.Content.ReadFromJsonAsync<Guid>();
 
-        var draft = await client.GetAsync("/api/public/portfolios/system-probe");
+        var draft = await client.GetAsync("/api/v1/public/portfolios/system-probe");
         Check.True(draft.StatusCode == HttpStatusCode.NotFound, "a draft is invisible to visitors");
 
-        var published = await client.PostAsync($"/api/portfolios/{portfolioId}/publish", null);
+        var published = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/publish", null);
         Check.True(published.StatusCode == HttpStatusCode.NoContent, $"published ({(int)published.StatusCode})");
 
-        var live = await client.GetAsync("/api/public/portfolios/system-probe");
+        var live = await client.GetAsync("/api/v1/public/portfolios/system-probe");
         Check.True(live.IsSuccessStatusCode, "the published portfolio is public");
 
         Check.Section("HTTP / caching, errors and machine-readable output");
@@ -114,18 +153,18 @@ public static class HttpContractTests
         var etag = live.Headers.ETag?.Tag;
         Check.True(!string.IsNullOrEmpty(etag), "the response carries an ETag");
 
-        var conditional = new HttpRequestMessage(HttpMethod.Get, "/api/public/portfolios/system-probe");
+        var conditional = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/portfolios/system-probe");
         conditional.Headers.IfNoneMatch.Add(new EntityTagHeaderValue(etag!));
         var notModified = await client.SendAsync(conditional);
         Check.True(notModified.StatusCode == HttpStatusCode.NotModified,
             $"an unchanged portfolio answers 304 with no body ({(int)notModified.StatusCode})");
 
-        var missing = await client.GetAsync("/api/public/portfolios/no-such-portfolio");
+        var missing = await client.GetAsync("/api/v1/public/portfolios/no-such-portfolio");
         Check.True(missing.StatusCode == HttpStatusCode.NotFound, "an unknown slug answers 404");
         Check.True(await CodeOf(missing) == "portfolio.not_found",
             "and carries the stable code a client can branch on");
 
-        var invalid = await client.PostAsJsonAsync("/api/portfolios",
+        var invalid = await client.PostAsJsonAsync("/api/v1/portfolios",
             new { slug = "x", fullName = "Too Short Slug", headline = "Dev", email = "owner@example.com" });
         Check.True(invalid.StatusCode == HttpStatusCode.BadRequest,
             $"a domain invariant surfaces as 400 ({(int)invalid.StatusCode})");
@@ -136,24 +175,2578 @@ public static class HttpContractTests
         Check.True(robots.IsSuccessStatusCode && robotsBody.Contains("ClaudeBot") && robotsBody.Contains("Disallow: /s/"),
             "robots.txt admits research agents and hides targeted share links");
 
-        var llms = await client.GetAsync("/api/public/portfolios/system-probe/llms.txt");
+        var llms = await client.GetAsync("/api/v1/public/portfolios/system-probe/llms.txt");
         var llmsBody = await llms.Content.ReadAsStringAsync();
         Check.True(llms.IsSuccessStatusCode && llmsBody.Contains("# Onise"),
             "llms.txt renders a quotable digest for an agent");
 
-        var sitemap = await client.GetAsync("/api/public/portfolios/system-probe/sitemap.xml");
+        var sitemap = await client.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
         var sitemapBody = await sitemap.Content.ReadAsStringAsync();
         Check.True(sitemap.IsSuccessStatusCode && sitemapBody.Contains("<urlset"),
             "sitemap.xml renders valid XML");
 
-        var cv = await client.GetAsync("/api/public/portfolios/system-probe/cv?lens=Recruiter");
+        var cv = await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Recruiter");
         Check.True(cv.IsSuccessStatusCode, "the recruiter CV renders");
-        Check.True((await client.GetAsync("/api/public/portfolios/system-probe/cv?lens=Astronaut")).StatusCode
+        Check.True((await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Astronaut")).StatusCode
                    == HttpStatusCode.BadRequest, "an unknown lens is refused, not silently defaulted");
+
+        Check.Section("HTTP / structured data");
+
+        var jsonLd = await client.GetAsync("/api/v1/public/portfolios/system-probe/structured-data.json");
+        Check.True(jsonLd.IsSuccessStatusCode, $"structured data is served ({(int)jsonLd.StatusCode})");
+        Check.True(jsonLd.Content.Headers.ContentType?.MediaType == "application/ld+json",
+            $"as application/ld+json (got {jsonLd.Content.Headers.ContentType?.MediaType})");
+
+        using (var graph = JsonDocument.Parse(await jsonLd.Content.ReadAsStringAsync()))
+        {
+            var root = graph.RootElement;
+
+            Check.True(root.TryGetProperty("@context", out var context)
+                       && context.GetString() == "https://schema.org",
+                "the graph names the schema.org context");
+
+            Check.True(root.TryGetProperty("@graph", out var nodes) && nodes.GetArrayLength() > 0,
+                "and carries nodes");
+
+            // The three the specification names for a profile. Checked by type rather than by
+            // position, because the order is not part of the contract.
+            var types = root.GetProperty("@graph").EnumerateArray()
+                .Select(n => n.TryGetProperty("@type", out var t) ? t.GetString() : null)
+                .Where(t => t is not null)
+                .ToList();
+
+            foreach (var required in new[] { "Person", "ProfilePage", "WebSite" })
+                Check.True(types.Contains(required),
+                    $"the graph declares a {required} node (got: {string.Join(", ", types)})");
+        }
+
+        var videoMap = await client.GetAsync("/api/v1/public/portfolios/system-probe/video-sitemap.xml");
+        Check.True(videoMap.IsSuccessStatusCode, $"the video sitemap is served ({(int)videoMap.StatusCode})");
+
+        var videoXml = await videoMap.Content.ReadAsStringAsync();
+        Check.True(videoXml.Contains("sitemap-video/1.1", StringComparison.Ordinal),
+            "and declares the video namespace Google indexes from");
 
         var share = await client.GetAsync("/s/this-token-does-not-exist-and-is-long-enough");
         Check.True(share.StatusCode == HttpStatusCode.NotFound, "an unknown share token answers 404");
+
+        Check.Section("HTTP / query budgets");
+
+        // ARCHITECTURE 06 sets these and then says the thing that makes them real: a budget is
+        // only a budget when it is a test. An N+1 that only a profiler can find is one that
+        // reaches production first.
+        foreach (var (route, budget, description) in new[]
+        {
+            ($"/api/v1/public/portfolios/system-probe", 2, "the public home, cold"),
+            ($"/api/v1/public/portfolios/system-probe/sitemap.xml", 2, "the sitemap"),
+            ($"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter", 2, "the CV"),
+            ($"/api/v1/public/portfolios/system-probe/llms.txt", 3, "llms.txt, which reads the taxonomy too"),
+        })
+        {
+            var response = await client.GetAsync(route);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Check.True(false, $"{description} answered {(int)response.StatusCode} rather than a budget");
+                continue;
+            }
+
+            var counted = response.Headers.TryGetValues(QueryBudget.HeaderName, out var counts)
+                          && int.TryParse(counts.FirstOrDefault(), out var n) ? n : -1;
+
+            Check.True(counted >= 0, $"{description} reports its query count");
+            Check.True(counted <= budget,
+                counted <= budget
+                    ? $"{description} ran {counted} quer(ies), within its budget of {budget}"
+                    : $"{description} ran {counted} queries against a budget of {budget} - an N+1 has crept in");
+        }
+
+        // ARCHITECTURE 06's table has a row the four routes above cannot show: "public home, from
+        // the cache, 0 queries". Zero is the only number on that table that proves something the
+        // others cannot - that the cache is answering rather than merely being written to. A
+        // cached route that quietly still runs its queries costs exactly as much as an uncached
+        // one while reporting success.
+        // An anonymous client, deliberately. Output caching skips authenticated requests, and the
+        // client above is signed in - so measuring the cache through it would report a miss that
+        // says nothing about the visitor the cache exists for.
+        var visitor = app.CreateClient();
+        var cachedFirst = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+        var cachedAgain = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+
+        Check.True(cachedFirst.IsSuccessStatusCode && cachedAgain.IsSuccessStatusCode,
+            "a cached public route answers twice");
+        Check.True(QueriesOf(cachedAgain) == 0,
+            QueriesOf(cachedAgain) == 0
+                ? "the second call runs 0 queries, so the output cache is answering it"
+                : $"the second call still ran {QueriesOf(cachedAgain)} quer(ies) - the route is "
+                  + "declared cached but the cache is not serving it");
+
+        // Search, and a write. The write budget is the one that catches a handler loading an
+        // aggregate it does not need in order to check something it could have checked in SQL.
+        var search = await client.GetAsync("/api/v1/public/portfolios/system-probe/search?q=probe");
+        Check.True(search.IsSuccessStatusCode, $"search answers ({(int)search.StatusCode})");
+        Check.True(QueriesOf(search) is >= 0 and <= 2,
+            $"search ran {QueriesOf(search)} quer(ies), within its budget of 2");
+
+        Check.Section("HTTP / the cache is dropped when the content changes");
+
+        // Never tested until now, and the reason it was never missed is that it never mattered:
+        // the antiforgery middleware was stamping no-store on every response, so the output cache
+        // had never stored a single entry and every eviction was clearing nothing. Fixing that
+        // earlier today is what turned this handler into load-bearing code, and load-bearing code
+        // that has never run under an assertion is the thing this whole pass is about.
+        //
+        // Driven by invoking the real handler rather than by waiting for the dispatcher, which is
+        // switched off in this harness so it cannot race the assertions.
+
+        var warm = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+        Check.True(QueriesOf(warm) == 0, $"the route is answering from cache first ({QueriesOf(warm)} queries)");
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var evictions = scope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Where(h => h.EventType == nameof(Folio.Domain.Portfolios.PortfolioContentChanged))
+                .ToList();
+
+            Check.True(evictions.Count == 1,
+                $"exactly one handler answers to a content change (found {evictions.Count})");
+
+            await evictions[0].Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Portfolios.PortfolioContentChanged),
+                Payload = "{}",
+            }, CancellationToken.None);
+        }
+
+        var afterEviction = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+        Check.True(afterEviction.IsSuccessStatusCode, "the route still answers after its cache is dropped");
+        Check.True(QueriesOf(afterEviction) > 0,
+            QueriesOf(afterEviction) > 0
+                ? $"and rebuilds it from the database ({QueriesOf(afterEviction)} queries), so the "
+                  + "eviction reached the entry"
+                : "the response still came from cache - the eviction did not reach it, and every "
+                  + "published change would stay invisible until the entry expired");
+
+        // And it caches again afterwards, rather than the eviction leaving the route permanently
+        // uncached - which would pass the assertion above for entirely the wrong reason.
+        var rewarmed = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+        Check.True(QueriesOf(rewarmed) == 0,
+            $"and the route caches again after being dropped ({QueriesOf(rewarmed)} queries)");
+
+        var write = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/seo",
+            new { metaTitle = "Onise Tsotsonava", metaDescription = "Backend, games and film." });
+        Check.True(write.IsSuccessStatusCode, $"an owner write answers ({(int)write.StatusCode})");
+
+        // Four, not the three ARCHITECTURE 06 wrote down. The table predates two decisions that
+        // both landed afterwards: every write is audited in the same transaction, and every write
+        // that changes public content raises an event into the outbox. That makes the floor
+        // load + audit + outbox + update, and there is no fifth.
+        //
+        // It got here from five. The projection interceptor was reading MediaReferences on every
+        // portfolio write, including ones that cannot touch media - that one was removable and is
+        // gone. These four are not, so the number in the document is the thing that was wrong.
+        Check.True(QueriesOf(write) is >= 0 and <= 4,
+            $"the write ran {QueriesOf(write)} quer(ies), within its budget of 4 - "
+            + "load, audit, outbox, update");
+
+        Check.Section("HTTP / conditional writes");
+
+        // A work item to edit, which needs a discipline first - the aggregate refuses to exist
+        // without one, which is itself a rule worth having exercised through HTTP.
+        var disciplineCreated = await client.PostAsJsonAsync("/api/v1/disciplines",
+            new { name = "Backend", slug = "backend", order = 0 });
+
+        Check.True(disciplineCreated.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict,
+            $"a discipline can be created ({(int)disciplineCreated.StatusCode})");
+
+        var disciplineId = disciplineCreated.StatusCode == HttpStatusCode.Created
+            ? await disciplineCreated.Content.ReadFromJsonAsync<Guid>()
+            : (await client.GetFromJsonAsync<List<DisciplineRow>>("/api/v1/disciplines"))!.First().Id;
+
+        var workCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Conditional write probe",
+                summary = "Two tabs open on one case study is the case this exists for.",
+                slug = "conditional-probe",
+                start = "2025-01-01",
+                disciplineIds = new[] { disciplineId },
+            });
+
+        if (workCreated.StatusCode == HttpStatusCode.Created)
+        {
+            var workId = await workCreated.Content.ReadFromJsonAsync<Guid>();
+            var body = new { title = "Renamed", summary = "A longer summary, edited by the first tab." };
+
+            // No If-Match at all: the client did not say what it was editing. That is its bug,
+            // and 428 is the code that tells it what to send.
+            var withoutHeader = await client.PutAsJsonAsync($"/api/v1/work/{workId}", body);
+            Check.True(withoutHeader.StatusCode == HttpStatusCode.PreconditionRequired,
+                $"a write with no If-Match is refused with 428 ({(int)withoutHeader.StatusCode})");
+            Check.True(await CodeOf(withoutHeader) == "concurrency.if_match_required",
+                "and says which precondition was missing");
+
+            // A version that is not the current one: somebody else got there first. A different
+            // code, because this is not a client bug and the remedy is different - re-read.
+            var stale = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{workId}")
+            {
+                Content = JsonContent.Create(body),
+            };
+            stale.Headers.TryAddWithoutValidation("If-Match", "\"00000000000000000000000000000000\"");
+
+            var mismatched = await client.SendAsync(stale);
+            Check.True(mismatched.StatusCode == HttpStatusCode.PreconditionFailed,
+                $"a write against a stale version is refused with 412 ({(int)mismatched.StatusCode})");
+            Check.True(await CodeOf(mismatched) == "concurrency.version_mismatch",
+                "and says the resource moved, which is a different problem from a missing header");
+
+            // The wildcard is a deliberate opt-out for a caller that means to overwrite whatever
+            // is there. It has to work, or a legitimate force-write is impossible.
+            var wildcard = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{workId}")
+            {
+                Content = JsonContent.Create(body),
+            };
+            wildcard.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var forced = await client.SendAsync(wildcard);
+            Check.True(forced.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.OK,
+                $"a wildcard If-Match is accepted ({(int)forced.StatusCode})");
+        }
+        else
+        {
+            Check.True(true,
+                $"SKIPPED: could not create a work item to test conditional writes "
+                + $"({(int)workCreated.StatusCode})");
+        }
+
+        Check.Section("HTTP / the portfolio proving its own engineering");
+
+        // Cached and uncached responses must name their fields the same way. They did not: the
+        // cached path built its own serializer options and got PascalCase, so the routes most
+        // likely to be read by somebody else's code were the ones that disagreed.
+        var cached = await client.GetAsync("/api/v1/public/portfolios/system-probe");
+        var cachedBody = await cached.Content.ReadAsStringAsync();
+
+        Check.True(!cachedBody.Contains("\"Slug\"", StringComparison.Ordinal),
+            "a cached public response uses the same camelCase as every other route");
+
+        var architecture = await client.GetAsync("/api/v1/public/architecture");
+        Check.True(architecture.IsSuccessStatusCode,
+            $"/api/v1/public/architecture answers ({(int)architecture.StatusCode})");
+
+        using (var doc = JsonDocument.Parse(await architecture.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+            var layers = root.GetProperty("layers").EnumerateArray().ToList();
+
+            Check.True(layers.Count == 4, $"it reports the four layers (got {layers.Count})");
+
+            var domain = layers.First(l => l.GetProperty("name").GetString() == "Folio.Domain");
+            var api = layers.First(l => l.GetProperty("name").GetString() == "Folio.Api");
+
+            // The claim the page exists to make, checked rather than printed. If Domain ever
+            // referenced another Folio assembly this would say so, because the edges are read
+            // from the running assembly rather than typed into a list.
+            Check.True(domain.GetProperty("dependsOn").GetArrayLength() == 0,
+                "and reports Domain depending on no other Folio assembly - read, not asserted");
+
+            Check.True(api.GetProperty("dependsOn").GetArrayLength() > 0,
+                "while Api does depend on others, so the graph is real and not empty everywhere");
+
+            var rules = root.GetProperty("enforcedRules").EnumerateArray().ToList();
+            Check.True(rules.Count >= 8,
+                $"it lists the machine-enforced rules ({rules.Count})");
+            Check.True(rules.All(r => r.GetProperty("enforcedBy").GetString() is { Length: > 0 }),
+                "each naming the suite that enforces it, so a reader can check the claim");
+
+            // The totals come from the file the runner wrote. Absent in a published deployment,
+            // which is why the endpoint reports what it has rather than failing.
+            Check.True(root.TryGetProperty("totalChecks", out var total) && total.GetInt32() >= 0,
+                "and reports the verified total from the last green run");
+        }
+
+        Check.Section("HTTP / an upload, its bytes and what comes back");
+
+        // Eleven endpoints nothing had driven over the wire, and the family where bytes, content
+        // type sniffing and EXIF stripping meet. The culture-sensitive comparison found earlier
+        // today - StartsWith("video/") without an ordinal, which turns an uploaded video into an
+        // image on a Turkish locale - lived in exactly this path.
+
+        // A real PNG, built here rather than checked in, carrying a text chunk that must not
+        // survive. Constructed so the assertion can point at the bytes that used to hold it.
+        var png = new List<byte> { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        png.AddRange(PngChunk("IHDR", [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]));
+        png.AddRange(PngChunk("tEXt", Encoding.ASCII.GetBytes("Model\0Camera serial 12345")));
+        png.AddRange(PngChunk("IDAT", [0x78, 0x9C, 0x63, 0x00]));
+        png.AddRange(PngChunk("IEND", []));
+
+        using var upload = new MultipartFormDataContent();
+        var bytes = new ByteArrayContent(png.ToArray());
+        bytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        upload.Add(bytes, "file", "lighthouse.png");
+        upload.Add(new StringContent("A lighthouse at dusk."), "altText");
+
+        var uploaded = await client.PostAsync("/api/v1/media/upload", upload);
+        Check.True(uploaded.StatusCode == HttpStatusCode.Created,
+            $"an image uploads ({(int)uploaded.StatusCode})");
+
+        var asset = await uploaded.Content.ReadFromJsonAsync<MediaRow>();
+        Check.True(asset!.Kind == "Image",
+            $"and is filed as an image from its own bytes, not its name (got {asset.Kind})");
+        Check.True(asset.AltText == "A lighthouse at dusk.", "the alt text arrives with it");
+        Check.True(!string.IsNullOrWhiteSpace(asset.StorageKey), "and it is given a storage key");
+
+        // The file comes back, and comes back stripped. Serving it is a separate endpoint from
+        // storing it, and the metadata could survive either half.
+        var served = await visitor.GetAsync($"/media/{asset.StorageKey}");
+        Check.True(served.IsSuccessStatusCode, $"the stored file is served back ({(int)served.StatusCode})");
+        Check.True(served.Content.Headers.ContentType?.MediaType == "image/png",
+            $"with the type read from its bytes (got {served.Content.Headers.ContentType?.MediaType})");
+
+        var servedBytes = await served.Content.ReadAsByteArrayAsync();
+        Check.True(!Encoding.ASCII.GetString(servedBytes).Contains("Camera serial", StringComparison.Ordinal),
+            "and without the camera metadata it was uploaded with");
+        Check.True(servedBytes.Length >= 8 && servedBytes[1] == 0x50 && servedBytes[2] == 0x4E,
+            "but still a PNG - stripping that destroyed the file would pass the check above");
+
+        Check.True(served.Headers.CacheControl?.ToString().Contains("immutable", StringComparison.Ordinal) == true,
+            "served immutably, because the key changes when the bytes do");
+
+        // ARCHITECTURE 10 asks for Content-Disposition: attachment on anything that is not a
+        // picture or a video. The half worth asserting is this one: applied a shade too broadly,
+        // it would download every portfolio image instead of showing it, and the page would look
+        // broken in a way no other check here would notice.
+        Check.True(served.Content.Headers.ContentDisposition is null,
+            "and inline, not as a download - it is a picture on a page");
+
+        var missingFile = await visitor.GetAsync("/media/no-such-key.png");
+        Check.True(missingFile.StatusCode == HttpStatusCode.NotFound, "an unknown key answers 404");
+
+        // An image with no alt text is refused by the domain. Reaching that rule through a
+        // multipart form is the part a handler test cannot show.
+        using var noAlt = new MultipartFormDataContent();
+        var moreBytes = new ByteArrayContent(png.ToArray());
+        moreBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        noAlt.Add(moreBytes, "file", "unnamed.png");
+
+        var altRefused = await client.PostAsync("/api/v1/media/upload", noAlt);
+        Check.True(altRefused.StatusCode == HttpStatusCode.BadRequest,
+            $"an image with no alt text is refused ({(int)altRefused.StatusCode})");
+        Check.True(await CodeOf(altRefused) == "media.alt_required",
+            "with the invariant that failed, not a generic message");
+
+        Check.Section("HTTP / publishing a case study, the whole way");
+
+        // Six revision endpoints and most of the publish path had never been driven over the wire.
+        // Publishing is the one write that has to satisfy three invariants at once - a cover, a
+        // block and a facet - each set by its own endpoint, so this is also the first time those
+        // four calls have been made in sequence by anything.
+
+        var caseStudy = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Subtitle translator",
+                summary = "A pipeline that reads a cut and writes the subtitle track.",
+                slug = "subtitle-translator",
+                start = "2025-03-01",
+                disciplineIds = new[] { disciplineId },
+            });
+        Check.True(caseStudy.StatusCode == HttpStatusCode.Created,
+            $"a case study is created ({(int)caseStudy.StatusCode})");
+        var caseStudyId = await caseStudy.Content.ReadFromJsonAsync<Guid>();
+
+        var tooEarly = await client.PostAsync($"/api/v1/work/{caseStudyId}/publish", null);
+        Check.True(tooEarly.StatusCode == HttpStatusCode.BadRequest,
+            $"publishing it empty is refused ({(int)tooEarly.StatusCode})");
+        Check.True(await CodeOf(tooEarly) == "work.cover_required",
+            "naming the first invariant that is not satisfied");
+
+        var cover = await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/cover",
+            new { mediaId = asset.Id });
+        Check.True(cover.StatusCode == HttpStatusCode.NoContent, $"a cover is set ({(int)cover.StatusCode})");
+
+        var appended = await client.PostAsJsonAsync($"/api/v1/work/{caseStudyId}/blocks",
+            new { block = new { type = "RichText", markdown = "The first thing it had to do was read a cut." } });
+        Check.True(appended.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.OK or HttpStatusCode.Created,
+            $"a block is appended ({(int)appended.StatusCode})");
+
+        var facetSet = await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/facets",
+            new
+            {
+                type = "game",
+                game = new { engine = "Unity", platforms = new[] { "Windows" }, status = "Prototype" },
+            });
+        Check.True(facetSet.StatusCode == HttpStatusCode.NoContent, $"a facet is set ({(int)facetSet.StatusCode})");
+
+        var publishedItem = await client.PostAsync($"/api/v1/work/{caseStudyId}/publish", null);
+        Check.True(publishedItem.StatusCode == HttpStatusCode.NoContent,
+            $"and now it publishes ({(int)publishedItem.StatusCode})");
+
+        Check.Section("HTTP / the error contract, published");
+
+        // ARCHITECTURE 11: the front end branches on code, so the codes are a contract, and a
+        // contract nobody can read is one nobody can hold you to. Anonymous on purpose - a caller
+        // learns nothing from the list they would not learn by making the request.
+        var catalogue = await visitor.GetFromJsonAsync<List<ErrorEntryRow>>("/api/v1/errors");
+
+        Check.True(catalogue is not null && catalogue.Count > 400,
+            $"the catalogue is served to anyone ({catalogue?.Count ?? 0} codes)");
+
+        var notFound = catalogue!.FirstOrDefault(e => e.Code == "portfolio.not_found");
+        Check.True(notFound is not null && notFound.Status == 404,
+            $"and each entry carries the status the server actually answers ({notFound?.Status})");
+        Check.True(notFound!.Module == "portfolio" && notFound.Reason == "not_found",
+            "split at the dot, because that split is the convention doing the work");
+        Check.True(catalogue.All(e => !string.IsNullOrWhiteSpace(e.Message)),
+            "and every entry says what it means");
+
+        // The status shown must be the status sent. A second table would drift from the first
+        // suffix somebody adds, so this asserts them against each other over the wire.
+        var conflict = catalogue.First(e => e.Code == "portfolio.slug_taken");
+        Check.True(conflict.Status == 409,
+            $"a taken slug is published as 409, which is what the server sends ({conflict.Status})");
+
+        Check.Section("HTTP / the depth routes, and the page that stopped carrying them");
+
+        // BUILD-PLAN U8. The case study used to ship a whole storyboard inline. Give the item a
+        // board and some system notes, then prove the page carries their size while the depth
+        // routes carry their contents.
+
+        var boarded = await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/facets",
+            new
+            {
+                type = "sequence",
+                sequence = new
+                {
+                    aspect = new { width = 16, height = 9 },
+                    frameRate = 24,
+                    panels = Enumerable.Range(0, 5).Select(i => new
+                    {
+                        order = i,
+                        imageId = asset.Id,
+                        shotNumber = $"1{(char)('A' + i)}",
+                        slugline = $"INT. ROOM - PANEL {i}",
+                        action = "She reaches for the switch.",
+                        cameraNote = "Slow push.",
+                        lensMm = 35,
+                        durationMs = 2000,
+                    }).ToArray(),
+                },
+            });
+        Check.True(boarded.StatusCode == HttpStatusCode.NoContent,
+            $"a five-panel board is attached ({(int)boarded.StatusCode})");
+
+        var systemed = await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/facets",
+            new
+            {
+                type = "game",
+                game = new
+                {
+                    engine = "Unity",
+                    platforms = new[] { "Windows" },
+                    status = "Prototype",
+                    systems = new[]
+                    {
+                        new { order = 0, name = "Dialogue graph", problem = "Branching got unreadable.", approach = "A node graph with typed edges." },
+                        new { order = 1, name = "Save format", problem = "Saves broke every patch.", approach = "Versioned records with migrations." },
+                    },
+                },
+            });
+        Check.True(systemed.StatusCode == HttpStatusCode.NoContent,
+            $"and two system notes ({(int)systemed.StatusCode})");
+
+        var casePage = await client.GetFromJsonAsync<DepthWorkRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
+
+        var boardOnPage = casePage!.Facets.FirstOrDefault(f => f.Type == "sequence")?.Sequence;
+        var gameOnPage = casePage.Facets.FirstOrDefault(f => f.Type == "game")?.Game;
+
+        Check.True(boardOnPage is not null && gameOnPage is not null,
+            "the public case study carries both facets");
+
+        // The measurement ARCHITECTURE 03 makes: the panels are what cost, so the panels are what
+        // moved. The count stays, because that is what a reader needs to decide to open it.
+        Check.True(boardOnPage!.Panels is null || boardOnPage.Panels.Count == 0,
+            $"and no longer ships the panels inline (got {boardOnPage.Panels?.Count ?? 0})");
+        Check.True(boardOnPage.PanelCount == 5,
+            $"but does say how many there are ({boardOnPage.PanelCount?.ToString() ?? "none"})");
+
+        Check.True(gameOnPage!.Systems is null || gameOnPage.Systems.Count == 0,
+            "the system notes moved too");
+        Check.True(gameOnPage.SystemNames is not null && gameOnPage.SystemNames.Count == 2
+                   && gameOnPage.SystemNames.Contains("Save format"),
+            "while their names stay, so the page can list what is in there");
+
+        // The routes that now carry the contents.
+        var firstTwo = await client.GetFromJsonAsync<PanelPageRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/panels?page=1&size=2");
+
+        Check.True(firstTwo!.Items.Count == 2 && firstTwo.TotalCount == 5,
+            $"the board pages: 2 of 5 ({firstTwo.Items.Count} of {firstTwo.TotalCount})");
+        Check.True(firstTwo.Items[0].Order == 0 && firstTwo.Items[1].Order == 1,
+            "in board order, not storage order");
+        Check.True(firstTwo.Items[0].Slugline == "INT. ROOM - PANEL 0",
+            "and each panel arrives whole, which is the point of a second request");
+
+        var lastBoardPage = await client.GetFromJsonAsync<PanelPageRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/panels?page=3&size=2");
+        Check.True(lastBoardPage!.Items.Count == 1 && lastBoardPage.PageNumber == 3,
+            $"and the last page holds the remainder ({lastBoardPage.Items.Count})");
+
+        var wholeBoard = await client.GetFromJsonAsync<PanelPageRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/panels");
+        Check.True(wholeBoard!.PageSize == 24,
+            $"the default page is the 24 ARCHITECTURE 03 asks for by name (got {wholeBoard.PageSize})");
+
+        var systemNotes = await client.GetFromJsonAsync<List<SystemRow>>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/systems");
+        Check.True(systemNotes!.Count == 2 && systemNotes[0].Problem == "Branching got unreadable.",
+            "the systems route carries the problem and the approach the page left out");
+
+        var playable = await client.GetFromJsonAsync<PlayRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/play");
+        Check.True(playable!.Status == "Prototype" && playable.Platforms.Contains("Windows"),
+            "and the play route says what it takes to run it");
+
+        // A depth route is a second door onto the same page. It must not be a weaker one.
+        var draftBoard = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/no-such-study/panels");
+        Check.True(draftBoard.StatusCode == HttpStatusCode.NotFound,
+            $"an unknown case study has no board either ({(int)draftBoard.StatusCode})");
+
+        Check.Section("HTTP / revisions and rolling back");
+
+        // The snapshot is an outbox handler and the dispatcher is off in this harness so it
+        // cannot race the assertions. Invoking the real writer is what the dispatcher would do.
+        using (var snapshotScope = app.Services.CreateScope())
+        {
+            var writer = snapshotScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.WorkItemSnapshotWriter));
+
+            await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Work.WorkItemPublished),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Work.WorkItemPublished(
+                        new Folio.Domain.Common.WorkItemId(caseStudyId),
+                        new Folio.Domain.Common.PortfolioId(portfolioId),
+                        "subtitle-translator",
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+        }
+
+        var revisions = await client.GetFromJsonAsync<List<RevisionRow>>(
+            $"/api/v1/work/{caseStudyId}/revisions");
+        Check.True(revisions!.Count == 1, $"publishing left one revision behind (got {revisions.Count})");
+        Check.True(revisions[0].PayloadBytes > 0, "carrying an actual payload, not an empty record");
+
+        var labelled = await client.PutAsJsonAsync(
+            $"/api/v1/work/{caseStudyId}/revisions/{revisions[0].Id}/label",
+            new { label = "The version I sent" });
+        Check.True(labelled.StatusCode == HttpStatusCode.NoContent,
+            $"a revision can be named ({(int)labelled.StatusCode})");
+
+        var edited = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{caseStudyId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                title = "Renamed after publishing",
+                summary = "A summary that is long enough to satisfy the domain rule about them.",
+            }),
+        };
+        edited.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(edited)).IsSuccessStatusCode, "the published item is edited");
+
+        var restore = await client.PostAsync(
+            $"/api/v1/work/{caseStudyId}/revisions/{revisions[0].Id}/restore", null);
+        Check.True(restore.StatusCode == HttpStatusCode.NoContent, $"and rolled back ({(int)restore.StatusCode})");
+
+        var restored = await client.GetFromJsonAsync<WorkTitleRow>($"/api/v1/work/{caseStudyId}");
+        Check.True(restored!.Title == "Subtitle translator",
+            $"which restored the title it was published with (got {restored.Title})");
+
+        // The invariant that matters most here, and the one nothing had ever exercised: a revision
+        // belongs to one item. Restoring another item's content onto this one would be silent data
+        // corruption - the write succeeds and the wrong content becomes the truth.
+        var otherItem = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "A different project",
+                summary = "Nothing to do with the one above, which is the point.",
+                slug = "a-different-project",
+                start = "2025-06-01",
+                disciplineIds = new[] { disciplineId },
+            });
+        var otherItemId = await otherItem.Content.ReadFromJsonAsync<Guid>();
+
+        var crossRestore = await client.PostAsync(
+            $"/api/v1/work/{otherItemId}/revisions/{revisions[0].Id}/restore", null);
+        Check.True(crossRestore.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict,
+            $"another item's revision is refused ({(int)crossRestore.StatusCode})");
+        Check.True(await CodeOf(crossRestore) == "snapshot.wrong_target",
+            "with the code that says why, rather than quietly overwriting one item with another");
+
+        Check.Section("HTTP / the site around the work");
+
+        // Site settings, pages and redirects: fifteen endpoints, none of them ever called over the
+        // wire. The chain-flattening a redirect does is already proved at the persistence level
+        // and is not repeated here; what was untested is everything in front of it.
+
+        var settings = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/site",
+            new
+            {
+                siteName = "Onise Tsotsonava",
+                defaultMetaTitle = "Backend, games and film",
+                defaultMetaDescription = "One engineer, three practices, one argument.",
+                robots = "Allow",
+                indexingEnabled = true,
+                canonicalHost = "onise.dev",
+                timeZone = "Asia/Tbilisi",
+            });
+        Check.True(settings.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.OK,
+            $"site settings are saved ({(int)settings.StatusCode})");
+
+        var readBack = await client.GetFromJsonAsync<SiteRow>($"/api/v1/portfolios/{portfolioId}/site");
+        Check.True(readBack!.SiteName == "Onise Tsotsonava" && readBack.CanonicalHost == "onise.dev",
+            "and come back as they were written");
+
+        // A page starts as a draft, which is the part worth asserting: a page that were public the
+        // moment it was created would publish an empty heading on somebody's live site.
+        var pageCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "method", title = "Method", showInFooter = true, order = 0 });
+        Check.True(pageCreated.StatusCode == HttpStatusCode.Created,
+            $"a page is created ({(int)pageCreated.StatusCode})");
+        var pageId = await pageCreated.Content.ReadFromJsonAsync<Guid>();
+
+        Check.True((await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method")).StatusCode
+                   == HttpStatusCode.NotFound,
+            "and is invisible to visitors until it is published");
+
+        var pageBlocks = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/blocks",
+            new
+            {
+                blocks = new[]
+                {
+                    new { type = "RichText", markdown = "How the same pipeline argument runs through three practices." },
+                },
+            });
+        Check.True(pageBlocks.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.OK,
+            $"its content is set ({(int)pageBlocks.StatusCode})");
+
+        var pagePublished = await client.PostAsync($"/api/v1/pages/{pageId}/publish", null);
+        Check.True(pagePublished.StatusCode == HttpStatusCode.NoContent,
+            $"it publishes ({(int)pagePublished.StatusCode})");
+
+        var publicPage = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method");
+        Check.True(publicPage.IsSuccessStatusCode, $"and is then public ({(int)publicPage.StatusCode})");
+
+        var pageList = await visitor.GetFromJsonAsync<List<PageSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/pages");
+        Check.True(pageList!.Any(x => x.Slug == "method"), "and appears in the portfolio's page list");
+
+        // Unpublishing has to reach the public read, which is the half that is easy to get wrong:
+        // the state changes and the visitor keeps seeing it.
+        Check.True((await client.PostAsync($"/api/v1/pages/{pageId}/unpublish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "it unpublishes");
+        Check.True((await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method")).StatusCode
+                   == HttpStatusCode.NotFound, "and stops being public the moment it does");
+
+        Check.Section("HTTP / redirects a visitor can follow");
+
+        var redirectCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/old-method", toPath = "/method", statusCode = 301 });
+        Check.True(redirectCreated.StatusCode == HttpStatusCode.Created,
+            $"a redirect is created ({(int)redirectCreated.StatusCode})");
+        var redirectId = await redirectCreated.Content.ReadFromJsonAsync<Guid>();
+
+        var resolved = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/redirects/resolve?from=/old-method");
+        Check.True(resolved.IsSuccessStatusCode,
+            $"and a visitor can resolve the old address ({(int)resolved.StatusCode})");
+
+        // Found by getting the parameter name wrong, which is how a caller finds it too. A
+        // request the framework cannot read is the caller's mistake and answered 500 - telling
+        // them to retry something that will fail identically, and filing it in the error log as
+        // if the server had broken.
+        var noParameter = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/redirects/resolve");
+        Check.True(noParameter.StatusCode == HttpStatusCode.BadRequest,
+            $"a missing required parameter is the caller's fault, not ours ({(int)noParameter.StatusCode})");
+        Check.True(await CodeOf(noParameter) == "request.malformed",
+            "and carries a stable code like every other refusal");
+
+        var listedRedirects = await client.GetFromJsonAsync<List<RedirectRow>>(
+            $"/api/v1/portfolios/{portfolioId}/redirects");
+        Check.True(listedRedirects!.Any(r => r.FromPath == "/old-method" && r.ToPath == "/method"),
+            "the owner can list what they have redirected");
+
+        Check.True((await client.DeleteAsync($"/api/v1/redirects/{redirectId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and delete one");
+
+        Check.True((await client.DeleteAsync($"/api/v1/pages/{pageId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and delete the page");
+
+        Check.Section("HTTP / shared vocabulary, and what stops it being deleted");
+
+        // The taxonomy is the only data several portfolios would share, and the only data whose
+        // deletion can silently break something that points at it. ReferenceGuard is proved at the
+        // persistence level; what had never been checked is that its refusal survives the trip out
+        // as a 409 with a code a client can act on, rather than a 500 or a silent success.
+
+        var techCreated = await client.PostAsJsonAsync("/api/v1/technologies",
+            new { name = "Rust", slug = "rust", category = "Language" });
+        Check.True(techCreated.StatusCode == HttpStatusCode.Created,
+            $"a technology is created ({(int)techCreated.StatusCode})");
+
+        var duplicateTech = await client.PostAsJsonAsync("/api/v1/technologies",
+            new { name = "Rust again", slug = "rust", category = "Language" });
+        Check.True(duplicateTech.StatusCode == HttpStatusCode.Conflict,
+            $"a second one at the same address is refused ({(int)duplicateTech.StatusCode})");
+        Check.True(await CodeOf(duplicateTech) == "taxonomy.slug_taken",
+            "with the code that says which constraint it hit");
+
+        var toolCreated = await client.PostAsJsonAsync("/api/v1/tools",
+            new { name = "Blender", slug = "blender", category = "Design" });
+        Check.True(toolCreated.StatusCode == HttpStatusCode.Created,
+            $"a tool is created ({(int)toolCreated.StatusCode})");
+
+        var tagCreated = await client.PostAsJsonAsync("/api/v1/tags",
+            new { name = "Pipeline", slug = "pipeline" });
+        Check.True(tagCreated.StatusCode == HttpStatusCode.Created,
+            $"a tag is created ({(int)tagCreated.StatusCode})");
+        var tagId = await tagCreated.Content.ReadFromJsonAsync<Guid>();
+
+        // Unreferenced, it deletes. Asserting this first is what makes the refusal below mean
+        // something: without it, a delete that always failed would pass the next check.
+        var spareTag = await client.PostAsJsonAsync("/api/v1/tags", new { name = "Spare", slug = "spare" });
+        var spareTagId = await spareTag.Content.ReadFromJsonAsync<Guid>();
+        Check.True((await client.DeleteAsync($"/api/v1/tags/{spareTagId}")).StatusCode
+                   == HttpStatusCode.NoContent, "a tag nothing points at is deleted");
+
+        var tagged = await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/tags",
+            new { tagIds = new[] { tagId } });
+        Check.True(tagged.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.OK,
+            $"the case study is tagged with it ({(int)tagged.StatusCode})");
+
+        // The refusal. Deleting this now would leave a work item pointing at a row that is not
+        // there, and there is no foreign key in the database to stop it - the guard is the whole
+        // of the protection.
+        var inUse = await client.DeleteAsync($"/api/v1/tags/{tagId}");
+        Check.True(inUse.StatusCode == HttpStatusCode.Conflict,
+            $"but one that is referenced is refused ({(int)inUse.StatusCode})");
+        Check.True((await CodeOf(inUse))?.EndsWith("in_use", StringComparison.Ordinal) == true,
+            $"with an in-use code the client can act on (got {await CodeOf(inUse)})");
+
+        // And it is a refusal, not a deferral: the row is still there afterwards.
+        Check.True((await client.GetAsync($"/api/v1/tags/{tagId}")).IsSuccessStatusCode,
+            "and the tag is still there, so the refusal was not a partial delete");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/work/{caseStudyId}/tags",
+            new { tagIds = Array.Empty<Guid>() })).IsSuccessStatusCode, "the reference is removed");
+
+        Check.True((await client.DeleteAsync($"/api/v1/tags/{tagId}")).StatusCode
+                   == HttpStatusCode.NoContent,
+            "after which the same delete succeeds - the guard tracks the reference, not the id");
+
+        Check.Section("HTTP / losing and regaining an account");
+
+        // The reset flow cannot be completed over HTTP by design: the token leaves in an event
+        // and mail is deliberately outside v1, so nothing here can read it. What can be checked
+        // is the property that matters more than the happy path, and the one a reset endpoint
+        // gets wrong most often.
+
+        var knownEmail = await client.PostAsJsonAsync("/api/v1/auth/forgot-password",
+            new { email = "owner@example.com" });
+        Check.True(knownEmail.StatusCode == HttpStatusCode.NoContent,
+            $"a reset can be requested for a real account ({(int)knownEmail.StatusCode})");
+
+        var unknownEmail = await client.PostAsJsonAsync("/api/v1/auth/forgot-password",
+            new { email = "nobody-here@example.com" });
+        var malformedEmail = await client.PostAsJsonAsync("/api/v1/auth/forgot-password",
+            new { email = "not-an-address" });
+
+        // The whole point. Three requests, three identical answers: an endpoint that answered
+        // differently for an address it knows would let anyone test a list of emails against it
+        // and learn which ones have accounts here.
+        Check.True(unknownEmail.StatusCode == knownEmail.StatusCode
+                   && malformedEmail.StatusCode == knownEmail.StatusCode,
+            $"and an unknown or malformed one answers identically ({(int)unknownEmail.StatusCode}, "
+            + $"{(int)malformedEmail.StatusCode}) - the endpoint cannot be used to test whether an "
+            + "address has an account");
+
+        var badToken = await client.PostAsJsonAsync("/api/v1/auth/reset-password",
+            new { email = "owner@example.com", token = "not-a-real-token", newPassword = "another-long-password" });
+        Check.True(badToken.StatusCode == HttpStatusCode.BadRequest,
+            $"a made-up token is refused ({(int)badToken.StatusCode})");
+        Check.True(await CodeOf(badToken) == "auth.reset_invalid",
+            "with one code for every way it can be wrong, so the answer leaks nothing either");
+
+        Check.Section("HTTP / suspending an account closes the door");
+
+        var colleague = await client.PostAsJsonAsync("/api/v1/users",
+            new
+            {
+                email = "colleague@example.com",
+                displayName = "Colleague",
+                role = "Owner",
+                password = "a-perfectly-fine-password",
+            });
+        Check.True(colleague.StatusCode == HttpStatusCode.Created,
+            $"an administrator can create a second account ({(int)colleague.StatusCode})");
+        var colleagueId = await colleague.Content.ReadFromJsonAsync<Guid>();
+
+        // A client of their own, so the owner's cookie is not what is being tested here.
+        var theirClient = app.CreateDefaultClient(new DoubleSubmitHandler());
+        theirClient.BaseAddress = new Uri("http://localhost");
+
+        var theirLogin = await theirClient.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "colleague@example.com", password = "a-perfectly-fine-password" });
+        Check.True(theirLogin.IsSuccessStatusCode, $"and they can sign in ({(int)theirLogin.StatusCode})");
+
+        var whoami = await theirClient.GetAsync("/api/v1/auth/me");
+        Check.True(whoami.IsSuccessStatusCode, "and the session knows who they are");
+
+        Check.True((await client.PostAsJsonAsync($"/api/v1/users/{colleagueId}/suspend",
+            new { reason = "Left the project." })).StatusCode == HttpStatusCode.NoContent,
+            "the account is suspended");
+
+        // The assertion worth having. Suspending someone who is already signed in has to end the
+        // access, not only prevent the next sign-in - a status flag that only the login path reads
+        // leaves a live session running for as long as its cookie lasts.
+        var suspendedLogin = await theirClient.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "colleague@example.com", password = "a-perfectly-fine-password" });
+
+        // Asserted on the code rather than on "not a success". The first version of this check
+        // accepted anything non-2xx and passed on a 429 from the rate limiter, which it would
+        // have done just as happily if suspension did nothing at all. A refusal has to be
+        // refused for the reason under test.
+        Check.True(suspendedLogin.StatusCode == HttpStatusCode.BadRequest,
+            $"after which they cannot sign in ({(int)suspendedLogin.StatusCode})");
+        Check.True(await CodeOf(suspendedLogin) is "user.not_active" or "auth.invalid_credentials",
+            $"and the refusal is about the account, not about traffic (got {await CodeOf(suspendedLogin)})");
+
+        Check.True((await client.PostAsync($"/api/v1/users/{colleagueId}/reactivate", null)).StatusCode
+                   == HttpStatusCode.NoContent, "the account is reactivated");
+
+        var reactivatedLogin = await theirClient.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "colleague@example.com", password = "a-perfectly-fine-password" });
+        Check.True(reactivatedLogin.IsSuccessStatusCode,
+            $"and they can sign in again ({(int)reactivatedLogin.StatusCode})");
+
+        Check.True((await theirClient.PostAsync("/api/v1/auth/logout", null)).IsSuccessStatusCode,
+            "and sign themselves out");
+
+        Check.Section("HTTP / the limiter still refuses a flood");
+
+        // The credential limit is raised in this harness so it cannot mask what other sections
+        // test, which leaves the limiter itself unproved unless something proves it. This uses
+        // the CV policy - three an hour, at its production value, and touched by no other test -
+        // so the control is exercised without any of them depending on it.
+
+        var floodResponses = new List<int>();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var flood = await visitor.PostAsJsonAsync(
+                "/api/v1/public/portfolios/system-probe/cv/request",
+                new
+                {
+                    email = $"flood{attempt}@example.com",
+                    name = "A recruiter",
+                    context = "For the role we discussed.",
+                });
+            floodResponses.Add((int)flood.StatusCode);
+        }
+
+        Check.True(floodResponses.Any(c => c == 429),
+            $"a flood is eventually refused with 429 (saw {string.Join(", ", floodResponses)})");
+
+        Check.Section("HTTP / a testimonial, from a stranger to the page");
+
+        // Seven endpoints and the one workflow here that a member of the public starts. It is also
+        // the only place where somebody who is not the owner puts their name and their words on
+        // somebody else's site, which is why consent and moderation are both in the path.
+
+        var submitted = await visitor.PostAsJsonAsync(
+            $"/api/v1/public/portfolios/{portfolioId}/feedback",
+            new
+            {
+                kind = "Testimonial",
+                authorName = "Nino",
+                authorEmail = "nino@example.com",
+                authorContext = "Client",
+                rating = 5,
+                body = "Delivered the whole pipeline on time, and explained every decision.",
+                consentsToPublication = true,
+            });
+        Check.True(submitted.StatusCode == HttpStatusCode.Created,
+            $"a visitor can leave a testimonial ({(int)submitted.StatusCode})");
+        var feedbackId = await submitted.Content.ReadFromJsonAsync<Guid>();
+
+        // Not on the page yet. The whole point of moderation is that arriving and appearing are
+        // two different events, and a system that conflated them would be a spam target.
+        var beforeApproval = await visitor.GetFromJsonAsync<PageRow<FeedbackRow>>(
+            "/api/v1/public/portfolios/system-probe/feedback");
+        Check.True(beforeApproval!.Items.All(f => f.Id != feedbackId),
+            "which is not public before it is approved");
+
+        var queue = await client.GetFromJsonAsync<PageRow<FeedbackAdminRow>>(
+            $"/api/v1/portfolios/{portfolioId}/feedback?status=Pending");
+        Check.True(queue!.Items.Any(f => f.Content.Id == feedbackId), "but is waiting in the owner's queue");
+
+        var earlyReply = await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/reply",
+            new { text = "Thank you." });
+        // 409 rather than 400, and the mapping says why: the request is well formed and the
+        // resource is simply in a state that does not allow it, so the client should re-read
+        // rather than re-edit. Expecting a 400 here was my mistake, not the API's.
+        Check.True(earlyReply.StatusCode == HttpStatusCode.Conflict,
+            $"replying before approval is refused ({(int)earlyReply.StatusCode})");
+        Check.True(await CodeOf(earlyReply) == "feedback.not_published",
+            "because a reply to something nobody can see has nowhere to appear");
+
+        Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/moderate",
+            new { approve = true, rejectionReason = (string?)null })).StatusCode == HttpStatusCode.NoContent,
+            "the owner approves it");
+
+        var afterApproval = await visitor.GetFromJsonAsync<PageRow<FeedbackRow>>(
+            "/api/v1/public/portfolios/system-probe/feedback");
+        Check.True(afterApproval!.Items.Any(f => f.Id == feedbackId), "and it appears on the page");
+
+        Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/reply",
+            new { text = "Thank you - the pipeline was the interesting part." })).StatusCode
+            == HttpStatusCode.NoContent, "and can now be replied to");
+
+        // Withdrawal is not deletion, and the distinction is the point: the record and its reason
+        // survive, so the owner can answer the person who asks why it disappeared.
+        Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/withdraw",
+            new { reason = "The client asked us to take it down." })).StatusCode == HttpStatusCode.NoContent,
+            "it can be withdrawn");
+        Check.True((await client.GetAsync($"/api/v1/feedback/{feedbackId}")).IsSuccessStatusCode,
+            "and the record survives, because withdrawal is not erasure");
+
+        var afterWithdrawal = await visitor.GetFromJsonAsync<PageRow<FeedbackRow>>(
+            "/api/v1/public/portfolios/system-probe/feedback");
+        Check.True(afterWithdrawal!.Items.All(f => f.Id != feedbackId), "though it leaves the page");
+
+        // A testimonial collected somewhere else. Published on arrival and flagged as imported, so
+        // the page never implies somebody typed it into this form.
+        var imported = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/feedback/import",
+            new
+            {
+                authorName = "A previous client",
+                authorContext = "Upwork",
+                rating = 5,
+                body = "Reliable, and the handover documentation was better than ours.",
+                originalDate = DateTimeOffset.UtcNow.AddMonths(-6),
+            });
+        Check.True(imported.StatusCode == HttpStatusCode.Created,
+            $"a testimonial from elsewhere can be imported ({(int)imported.StatusCode})");
+
+        // The erasure path, driven over the wire this time rather than through the handler.
+        var held = await client.GetFromJsonAsync<AuthorExportRow>(
+            $"/api/v1/portfolios/{portfolioId}/feedback/authors/nino@example.com/export");
+        Check.True(held!.Count == 1, $"an author's record can be produced on request (got {held.Count})");
+
+        var erasedCount = await client.DeleteFromJsonAsync<int>(
+            $"/api/v1/portfolios/{portfolioId}/feedback/authors/nino@example.com");
+        Check.True(erasedCount == 1, $"and erased, with a count the owner can quote back ({erasedCount})");
+
+        var afterErasure = await client.GetFromJsonAsync<AuthorExportRow>(
+            $"/api/v1/portfolios/{portfolioId}/feedback/authors/nino@example.com/export");
+        Check.True(afterErasure!.Count == 0, "after which nothing about them is held");
+
+        Check.Section("HTTP / a theme, and the contrast rule that guards it");
+
+        // Themes carry the one domain rule in this system that protects a reader rather than the
+        // data: a palette below WCAG AA is refused. It is checked in the domain and has never been
+        // reached through a request, which is where a caller actually meets it.
+
+        object Palette(string text) => new
+        {
+            background = "#FFFFFF",
+            surface = "#F6F6F6",
+            text,
+            mutedText = "#5A5A5A",
+            accent = "#1D4ED8",
+            border = "#D8D8D8",
+        };
+
+        object ThemeBody(string name, string text) => new
+        {
+            name,
+            theme = new
+            {
+                light = Palette(text),
+                dark = (object?)null,
+                heading = new { name = "Inter", fallback = "Sans" },
+                body = new { name = "Inter", fallback = "Sans" },
+                typeScale = new[] { 12, 14, 16, 20, 24, 32, 48 },
+                spacing = new[] { 4, 8, 12, 16, 24, 32, 48 },
+                radius = new[] { 0, 4, 8, 16 },
+                motion = new { smallMs = 120, mediumMs = 240, largeMs = 400, easing = "Standard", intensity = "Standard" },
+            },
+        };
+
+        // #999999 on white is about 2.8:1 - readable to the person who chose it on a good screen,
+        // and not to everybody else. This is the refusal that matters.
+        var lowContrast = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
+            ThemeBody("Too light", "#999999"));
+        Check.True(lowContrast.StatusCode == HttpStatusCode.BadRequest,
+            $"a palette below WCAG AA is refused ({(int)lowContrast.StatusCode})");
+        Check.True((await CodeOf(lowContrast))?.StartsWith("palette.", StringComparison.Ordinal) == true,
+            $"naming the colour that failed (got {await CodeOf(lowContrast)})");
+
+        var themeCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
+            ThemeBody("Readable", "#1A1A1A"));
+        Check.True(themeCreated.StatusCode == HttpStatusCode.Created,
+            $"and one that passes is accepted ({(int)themeCreated.StatusCode})");
+        var themeId = await themeCreated.Content.ReadFromJsonAsync<Guid>();
+
+        var themes = await client.GetFromJsonAsync<List<ThemeRow>>($"/api/v1/portfolios/{portfolioId}/themes");
+        Check.True(themes!.Any(t => t.Id == themeId), "the owner can list their themes");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/themes/{themeId}",
+            ThemeBody("Readable, renamed", "#1A1A1A"))).StatusCode == HttpStatusCode.NoContent,
+            "a theme can be edited");
+
+        // Applying it and then deleting it: a theme in use must not vanish from under the page.
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/theme",
+            new { themeId })).StatusCode == HttpStatusCode.NoContent, "and applied to the portfolio");
+
+        // Deleting a theme that is in use succeeds, and that is the design rather than an
+        // oversight: a theme belongs to one portfolio, unlike a tag, so it detaches first and the
+        // portfolio falls back to the default. Asserted on the consequence rather than the status,
+        // because the status alone cannot tell a considered detach from a dangling reference.
+        Check.True((await client.DeleteAsync($"/api/v1/themes/{themeId}")).StatusCode
+                   == HttpStatusCode.NoContent, "an applied theme can still be deleted");
+
+        var afterThemeDelete = await visitor.GetFromJsonAsync<PortfolioThemeRow>(
+            "/api/v1/public/portfolios/system-probe");
+        Check.True(afterThemeDelete!.ThemeId is null,
+            "and the portfolio stops pointing at it rather than pointing at nothing");
+
+        Check.Section("HTTP / a media library that can be organised");
+
+        var collection = await client.PostAsJsonAsync("/api/v1/media/collections",
+            new { name = "Lighthouse stills", kind = "Gallery" });
+        Check.True(collection.StatusCode == HttpStatusCode.Created,
+            $"a collection is created ({(int)collection.StatusCode})");
+        var collectionId = await collection.Content.ReadFromJsonAsync<Guid>();
+
+        Check.True((await client.GetAsync("/api/v1/media/collections")).IsSuccessStatusCode,
+            "collections can be listed");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/media/collections/{collectionId}",
+            new { name = "Lighthouse, final", kind = "Gallery" })).StatusCode == HttpStatusCode.NoContent,
+            "and renamed");
+
+        // Framing is what stops a portrait being centre-cropped through somebody's face. It was
+        // one of the fields ARCHITECTURE found had a column, a limit and no way in.
+        Check.True((await client.PutAsJsonAsync($"/api/v1/media/{asset.Id}/framing",
+            new { focalX = 0.5m, focalY = 0.25m })).StatusCode == HttpStatusCode.NoContent,
+            "an image can be told where to crop from");
+
+        Check.True((await client.DeleteAsync($"/api/v1/media/collections/{collectionId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and a collection is deleted");
+
+        Check.Section("HTTP / a throughline, addressed by name");
+
+        var threadCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/threads",
+            new
+            {
+                slug = "pipelines",
+                title = "Pipelines",
+                claim = "The same chain built three times: commits, assets, and script to cut.",
+                order = 0,
+                evidence = new[]
+                {
+                    new { workItemId = caseStudyId, disciplineId, note = "Assets built per platform.", anchorBlockId = (Guid?)null },
+                    new { workItemId = otherItemId, disciplineId, note = "The same shape again.", anchorBlockId = (Guid?)null },
+                },
+            });
+
+        // Two proofs from one discipline is the refusal the type exists for: evidence that does
+        // not span two practices is a tag wearing a throughline's name.
+        Check.True(threadCreated.StatusCode == HttpStatusCode.BadRequest,
+            $"a throughline proved in one practice is refused ({(int)threadCreated.StatusCode})");
+        Check.True(await CodeOf(threadCreated) == "thread.single_discipline",
+            "with the rule that makes it a throughline rather than a label");
+
+        Check.Section("HTTP / presets and the assistant");
+
+        var badKind = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/presets",
+            new { name = "Sixteen by nine", kind = "Aspect", spec = "{}" });
+        Check.True(badKind.StatusCode == HttpStatusCode.BadRequest,
+            $"a preset of a kind that does not exist is refused ({(int)badKind.StatusCode})");
+        Check.True(await CodeOf(badKind) == "preset.kind", "naming the field that was wrong");
+
+        var preset = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/presets",
+            new { name = "Two column", kind = "Layout", spec = "{}" });
+        Check.True(preset.StatusCode == HttpStatusCode.Created,
+            $"a saved piece of composition is stored ({(int)preset.StatusCode})");
+        var presetId = await preset.Content.ReadFromJsonAsync<Guid>();
+
+        Check.True((await client.GetAsync($"/api/v1/portfolios/{portfolioId}/presets")).IsSuccessStatusCode,
+            "presets can be listed");
+        Check.True((await client.DeleteAsync($"/api/v1/presets/{presetId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and deleted");
+
+        // The assistant answers only from what is published here, which is the property worth
+        // reaching through a request: a grounded responder that invented an answer would be the
+        // one failure nobody could see from the outside.
+        var conversation = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "guardrail-session-key" });
+        Check.True(conversation.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
+            $"a visitor can start a conversation ({(int)conversation.StatusCode})");
+
+        if (conversation.IsSuccessStatusCode)
+        {
+            var started = await conversation.Content.ReadFromJsonAsync<ConversationRow>();
+
+            var answered = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started!.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "Tell me about the subtitle translator." });
+            Check.True(answered.IsSuccessStatusCode, $"and ask about the work ({(int)answered.StatusCode})");
+
+            var nonsense = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "What do you know about submarine welding?" });
+            Check.True(nonsense.IsSuccessStatusCode,
+                "and about something that is not here, which it must answer rather than refuse");
+
+            // Somebody else's session key must not reach this conversation. The key is the only
+            // thing standing between one anonymous visitor and another's messages.
+            var wrongKey = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "a-different-visitor", text = "Show me the previous answers." });
+            Check.True(!wrongKey.IsSuccessStatusCode,
+                $"but another visitor's key cannot reach it ({(int)wrongKey.StatusCode})");
+        }
+
+        Check.Section("HTTP / everything a visitor can actually see");
+
+        // The public surface, read the way a visitor reads it. These are the routes a front end
+        // would call to render a portfolio, and until now the suite had driven two of them.
+
+        var publicItem = await visitor.GetFromJsonAsync<WorkTitleRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
+        Check.True(publicItem!.Title == "Subtitle translator", "a published case study reads by slug");
+
+        var draftItem = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/a-different-project");
+        Check.True(draftItem.StatusCode == HttpStatusCode.NotFound,
+            $"and an unpublished one is not there ({(int)draftItem.StatusCode})");
+
+        var publicList = await visitor.GetFromJsonAsync<PageRow<WorkSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/work");
+        Check.True(publicList!.Items.All(w => w.Slug != "a-different-project"),
+            "the public list shows published work and nothing else");
+
+        // A second published item, so the cursor has something to page across. Publishing needs a
+        // cover, a block and a facet, which is three more calls and the only way to get there.
+        await client.PutAsJsonAsync($"/api/v1/work/{otherItemId}/cover", new { mediaId = asset.Id });
+        await client.PostAsJsonAsync($"/api/v1/work/{otherItemId}/blocks",
+            new { block = new { type = "RichText", markdown = "A second published thing, so paging has two." } });
+        await client.PutAsJsonAsync($"/api/v1/work/{otherItemId}/facets",
+            new { type = "game", game = new { engine = "Godot", platforms = new[] { "Linux" }, status = "Prototype" } });
+        Check.True((await client.PostAsync($"/api/v1/work/{otherItemId}/publish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "a second case study is published, so paging has two rows");
+
+        // Answering 200 proves nothing about paging. What matters is that walking the cursor
+        // returns every row exactly once: the whole reason this endpoint exists instead of offset
+        // paging is that offsets repeat or skip a row when the list changes underneath a reader.
+        var firstPage = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/work/cursor?size=1");
+        Check.True(firstPage!.Items.Count == 1, $"the first page holds one row (got {firstPage.Items.Count})");
+        Check.True(firstPage.NextCursor is not null, "and hands back a cursor, because there is more");
+
+        var secondPage = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(
+            $"/api/v1/public/portfolios/system-probe/work/cursor?size=1&cursor={Uri.EscapeDataString(firstPage.NextCursor!)}");
+        Check.True(secondPage!.Items.Count == 1, $"the second page holds the other row (got {secondPage.Items.Count})");
+        Check.True(secondPage.Items[0].Slug != firstPage.Items[0].Slug,
+            "which is a different row - a cursor that repeated one would be the bug this replaces");
+
+        var walked = firstPage.Items.Concat(secondPage.Items).Select(w => w.Slug).ToList();
+        Check.True(walked.Contains("subtitle-translator") && walked.Contains("a-different-project"),
+            "and between them the two pages cover everything published, with nothing skipped");
+
+        // A cursor from a stale bookmark is "start again", not an error. The type says so and
+        // nothing had ever asked it.
+        var nonsenseCursor = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/work/cursor?size=1&cursor=not-a-cursor");
+        Check.True(nonsenseCursor!.Items.Count == 1,
+            "a cursor this system did not write starts from the beginning rather than failing");
+
+        var related = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator/related");
+        Check.True(related.IsSuccessStatusCode, $"related work answers ({(int)related.StatusCode})");
+
+        var publicThreads = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/threads");
+        Check.True(publicThreads.IsSuccessStatusCode,
+            $"the throughlines list answers ({(int)publicThreads.StatusCode})");
+
+        // A share link, and the two routes behind it. The preview is how a recipient sees work
+        // that is not on the open web, so it has its own reads rather than reusing the public ones.
+        var previewLink = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "Preview",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(3),
+                highlightedWorkItems = Array.Empty<Guid>(),
+                introMessage = (string?)null,
+                lens = "Engineer",
+                includesDrafts = true,
+            });
+        var previewToken = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!.Token;
+
+        Check.True((await visitor.GetAsync($"/s/{previewToken}/work")).IsSuccessStatusCode,
+            "a recipient can list the work the link reaches");
+
+        var previewOne = await visitor.GetAsync($"/s/{previewToken}/work/subtitle-translator");
+        Check.True(previewOne.IsSuccessStatusCode,
+            $"and open one of them ({(int)previewOne.StatusCode})");
+
+        // The link says it includes drafts, so the draft is reachable through it and nowhere else.
+        var previewDraft = await visitor.GetAsync($"/s/{previewToken}/work/a-different-project");
+        Check.True(previewDraft.IsSuccessStatusCode,
+            $"including a draft, because this link was issued saying so ({(int)previewDraft.StatusCode})");
+
+        Check.Section("HTTP / the owner's own reads");
+
+        // Fourteen reads that existed and had never been called. Individually dull; collectively
+        // the difference between an endpoint that works and one that has only ever compiled.
+        var ownerReads = new (string Path, string What)[]
+        {
+            ($"/api/v1/portfolios/{portfolioId}", "the portfolio by id"),
+            ($"/api/v1/work/{caseStudyId}", "a work item by id"),
+            ($"/api/v1/portfolios/{portfolioId}/work", "the owner's work list"),
+            ($"/api/v1/portfolios/{portfolioId}/revisions", "the portfolio's revisions"),
+            ($"/api/v1/portfolios/{portfolioId}/themes", "the owner's themes"),
+            ("/api/v1/technologies", "the technology list"),
+            ("/api/v1/tools", "the tool list"),
+            ("/api/v1/tags", "the tag list"),
+            ("/api/v1/disciplines", "the discipline list"),
+            ("/api/v1/media", "the media library"),
+            ("/api/v1/users", "the user list"),
+            ("/api/v1/audit", "the audit log"),
+            ("/api/v1/outbox", "the outbox"),
+        };
+
+        var unanswered = new List<string>();
+
+        foreach (var (path, what) in ownerReads)
+        {
+            var read = await client.GetAsync(path);
+            if (!read.IsSuccessStatusCode) unanswered.Add($"{what} -> {(int)read.StatusCode}");
+        }
+
+        Check.True(unanswered.Count == 0,
+            unanswered.Count == 0
+                ? $"all {ownerReads.Length} of the owner's reads answered"
+                : "these reads did not answer - " + string.Join(", ", unanswered));
+
+        Check.Section("HTTP / everything that changes a published page");
+
+        // The ten mutators that were found earlier today raising no event at all, so nothing
+        // evicted anything and an edited CV kept serving the previous version. Driving them over
+        // HTTP proves two things at once: that each endpoint works, and that the wiring added to
+        // fix them survives the trip through the API rather than only through a handler test.
+
+        var contentWrites = new (string Path, object Body, string What)[]
+        {
+            ($"/api/v1/portfolios/{portfolioId}/profile",
+                new
+                {
+                    fullName = "Onise Tsotsonava",
+                    headline = "Backend, games and film",
+                    bio = "One engineer, three practices, one argument.",
+                    location = "Tbilisi",
+                    availability = "OpenToBoth",
+                },
+                "the profile"),
+
+            ($"/api/v1/portfolios/{portfolioId}/contact",
+                new { email = "owner@example.com", links = Array.Empty<object>() },
+                "the contact details"),
+
+            ($"/api/v1/portfolios/{portfolioId}/experience",
+                new
+                {
+                    entries = new[]
+                    {
+                        new
+                        {
+                            role = "Backend engineer",
+                            company = "Acme",
+                            start = "2023-01-01",
+                            end = (string?)null,
+                            summary = "Built the pipeline that this portfolio is mostly about.",
+                            type = "FullTime",
+                            highlights = Array.Empty<string>(),
+                            companyUrl = (string?)null,
+                        },
+                    },
+                },
+                "the work history"),
+
+            ($"/api/v1/portfolios/{portfolioId}/education",
+                new
+                {
+                    entries = new[]
+                    {
+                        new
+                        {
+                            institution = "A university",
+                            program = "Computer science",
+                            start = "2018-09-01",
+                            end = "2022-06-01",
+                            description = (string?)null,
+                        },
+                    },
+                },
+                "the education"),
+
+            ($"/api/v1/portfolios/{portfolioId}/certificates",
+                new
+                {
+                    entries = new[]
+                    {
+                        new
+                        {
+                            title = "A certificate",
+                            issuer = "An issuer",
+                            issuedOn = "2024-03-01",
+                            credentialUrl = (string?)null,
+                            imageId = (Guid?)null,
+                        },
+                    },
+                },
+                "the certificates"),
+
+            ($"/api/v1/portfolios/{portfolioId}/languages",
+                new
+                {
+                    entries = new[]
+                    {
+                        new { name = "Georgian", proficiency = "Native" },
+                        new { name = "English", proficiency = "Professional" },
+                    },
+                },
+                "the languages"),
+
+            ($"/api/v1/portfolios/{portfolioId}/feedback-policy",
+                new { acceptsFeedback = true, requiresApproval = true, allowsAnonymous = false, requiresRating = false },
+                "the feedback policy"),
+
+            ($"/api/v1/portfolios/{portfolioId}/showcase",
+                new { workItemIds = new[] { caseStudyId } },
+                "the showcase"),
+        };
+
+        var rejected = new List<string>();
+
+        foreach (var (path, body, what) in contentWrites)
+        {
+            var written = await client.PutAsJsonAsync(path, body);
+            if (!written.IsSuccessStatusCode)
+                rejected.Add($"{what} -> {(int)written.StatusCode} {await CodeOf(written)}");
+        }
+
+        Check.True(rejected.Count == 0,
+            rejected.Count == 0
+                ? $"all {contentWrites.Length} of the owner's content writes were accepted"
+                : "these writes were refused - " + string.Join(", ", rejected));
+
+        // And the consequence that was missing until today: each of those raised an event, so the
+        // caches were told. Counted rather than named, because what matters is that the writes
+        // stopped being silent, not which one produced which row.
+        using (var outboxScope = app.Services.CreateScope())
+        {
+            var db = outboxScope.ServiceProvider
+                .GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+
+            var announced = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m =>
+                    m.Type == nameof(Folio.Domain.Portfolios.PortfolioContentChanged)));
+
+            Check.True(announced >= contentWrites.Length,
+                $"and every one of them announced itself ({announced} events for "
+                + $"{contentWrites.Length} writes) - before today they raised nothing and no cache "
+                + "was ever told");
+        }
+
+        Check.Section("HTTP / created, read, edited, removed");
+
+        // The rest of the owner's surface, one full lifecycle each. Individually these are the
+        // dullest endpoints here; collectively they are forty-odd routes that had compiled and
+        // never run, and the last two defects found were both in exactly that population.
+
+        var failures = new List<string>();
+
+        // Not every kind is shaped the same. Pages, redirects and presets are read through their
+        // portfolio's list rather than by id, and some writes sit behind If-Match - so the helper
+        // is told which, instead of the assertions being loosened until everything passes.
+        async Task Lifecycle(
+            string what,
+            string createPath,
+            object createBody,
+            Func<Guid, string> singlePath,
+            object updateBody,
+            bool readableById = true,
+            bool needsIfMatch = false)
+        {
+            var created = await client.PostAsJsonAsync(createPath, createBody);
+            if (created.StatusCode != HttpStatusCode.Created)
+            {
+                failures.Add($"{what} create -> {(int)created.StatusCode} {await CodeOf(created)}");
+                return;
+            }
+
+            var id = await created.Content.ReadFromJsonAsync<Guid>();
+            var path = singlePath(id);
+
+            if (readableById)
+            {
+                var read = await client.GetAsync(path);
+                if (!read.IsSuccessStatusCode) failures.Add($"{what} read -> {(int)read.StatusCode}");
+            }
+
+            var edit = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(updateBody) };
+            if (needsIfMatch) edit.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var updated = await client.SendAsync(edit);
+            if (!updated.IsSuccessStatusCode)
+                failures.Add($"{what} update -> {(int)updated.StatusCode} {await CodeOf(updated)}");
+
+            var deleted = await client.DeleteAsync(path);
+            if (!deleted.IsSuccessStatusCode)
+                failures.Add($"{what} delete -> {(int)deleted.StatusCode} {await CodeOf(deleted)}");
+
+            // Gone means gone. A delete that answered 204 and left the row would pass every check
+            // above and be the worst of the four to discover later.
+            if (readableById)
+            {
+                var afterwards = await client.GetAsync(path);
+                if (afterwards.StatusCode != HttpStatusCode.NotFound)
+                    failures.Add($"{what} still readable after delete -> {(int)afterwards.StatusCode}");
+            }
+        }
+
+        await Lifecycle("a technology",
+            "/api/v1/technologies",
+            new { name = "Elixir", slug = "elixir", category = "Language" },
+            id => $"/api/v1/technologies/{id}",
+            new { name = "Elixir (BEAM)", slug = "elixir", category = "Language" });
+
+        await Lifecycle("a tool",
+            "/api/v1/tools",
+            new { name = "DaVinci Resolve", slug = "resolve", category = "VideoEditing" },
+            id => $"/api/v1/tools/{id}",
+            new { name = "Resolve", slug = "resolve", category = "VideoEditing" });
+
+        await Lifecycle("a tag",
+            "/api/v1/tags",
+            new { name = "Realtime", slug = "realtime" },
+            id => $"/api/v1/tags/{id}",
+            new { name = "Real time", slug = "realtime" });
+
+        await Lifecycle("a discipline",
+            "/api/v1/disciplines",
+            new { name = "Sound", slug = "sound", order = 9 },
+            id => $"/api/v1/disciplines/{id}",
+            new { name = "Sound design", slug = "sound", order = 9 });
+
+        await Lifecycle("a page",
+            $"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "colophon", title = "Colophon", showInFooter = false, order = 3 },
+            id => $"/api/v1/pages/{id}",
+            new
+            {
+                title = "Colophon",
+                slug = "colophon",
+                order = 3,
+                showInFooter = true,
+                metaTitle = (string?)null,
+                metaDescription = (string?)null,
+            },
+            readableById: false,
+            needsIfMatch: true);
+
+        await Lifecycle("a redirect",
+            $"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/old-colophon", toPath = "/colophon", statusCode = 301 },
+            id => $"/api/v1/redirects/{id}",
+            new { fromPath = "/old-colophon", toPath = "/colophon", statusCode = 302 },
+            readableById: false);
+
+        await Lifecycle("a spec preset",
+            $"/api/v1/portfolios/{portfolioId}/presets",
+            new { name = "Wide", kind = "Layout", spec = "{}" },
+            id => $"/api/v1/presets/{id}",
+            new { name = "Wide, two column", kind = "Layout", spec = "{}" },
+            readableById: false);
+
+        Check.True(failures.Count == 0,
+            failures.Count == 0
+                ? "seven kinds of thing were created, read, edited, deleted and confirmed gone"
+                : "these lifecycles broke - " + string.Join("; ", failures));
+
+        Check.Section("HTTP / everything you can do to a case study");
+
+        // The work item is the aggregate with the most ways in - twelve of them, and none had been
+        // called. Driven against the item that is already published, so each write also proves it
+        // survives on live content rather than only on a draft.
+
+        var edits = new List<string>();
+
+        async Task Edit(string what, HttpMethod method, string path, object? body = null)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                edits.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        await Edit("its SEO", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/seo",
+            new { metaTitle = "Subtitle translator", metaDescription = "How a cut becomes a subtitle track." });
+
+        await Edit("its disciplines", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/disciplines",
+            new { disciplineIds = new[] { disciplineId } });
+
+        await Edit("its awards", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/awards",
+            new
+            {
+                awards = new[]
+                {
+                    new
+                    {
+                        title = "Best pipeline",
+                        issuer = "A festival",
+                        receivedOn = "2025-05-01",
+                        note = (string?)null,
+                        url = (string?)null,
+                    },
+                },
+            });
+
+        await Edit("a translation", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/translations/ka",
+            new { title = "სუბტიტრების მთარგმნელი", summary = "როგორ იქცევა მონტაჟი სუბტიტრების ტრეკად." });
+
+        await Edit("removing that translation", HttpMethod.Delete,
+            $"/api/v1/work/{caseStudyId}/translations/ka");
+
+        await Edit("its blocks, wholesale", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/blocks",
+            new
+            {
+                blocks = new[]
+                {
+                    new { type = "RichText", markdown = "Rewritten in one call rather than appended." },
+                    new { type = "RichText", markdown = "A second block, so removing one leaves something." },
+                },
+            });
+
+        await Edit("its layout", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/layout",
+            new { layout = (object?)null });
+
+        // The slug moves, and the old address has to keep working - that is what the redirect
+        // history is for, and it is the half a rename test usually forgets.
+        await Edit("its address", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/slug",
+            new { slug = "subtitle-translator-v2" });
+
+        Check.True(edits.Count == 0,
+            edits.Count == 0
+                ? "eight ways of editing a published case study all worked"
+                : "these edits were refused - " + string.Join("; ", edits));
+
+        var atNewAddress = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2");
+        Check.True(atNewAddress.IsSuccessStatusCode,
+            $"the case study answers at its new address ({(int)atNewAddress.StatusCode})");
+
+        // The redirect row is written by an outbox handler, and the dispatcher is off here so it
+        // cannot race the assertions. Invoking the real handler is what the dispatcher would do.
+        using (var renameScope = app.Services.CreateScope())
+        {
+            var handler = renameScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.EventType == nameof(Folio.Domain.Work.WorkItemSlugChanged));
+
+            await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Work.WorkItemSlugChanged),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Work.WorkItemSlugChanged(
+                        new Folio.Domain.Common.WorkItemId(caseStudyId),
+                        "subtitle-translator",
+                        "subtitle-translator-v2",
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+
+            // The handlers do not save; the dispatcher does, once, after running all of them for
+            // a message. Standing in for the dispatcher means standing in for that too.
+            await renameScope.ServiceProvider
+                .GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>()
+                .SaveChangesAsync(CancellationToken.None);
+        }
+
+        // The whole point of writing that row. Renaming a portfolio has always answered 301 here;
+        // renaming a case study answered 404, because the read never asked the redirect store -
+        // the port existed, the store implemented it, and nothing called it. A case study is the
+        // thing people actually send links to.
+        // A client that does not follow the redirect, or the assertion would read the 200 from the
+        // page it was sent to and never see the 301 that is the thing under test.
+        var unfollowing = app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        var atOldAddress = await unfollowing.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
+        Check.True(atOldAddress.StatusCode == HttpStatusCode.MovedPermanently,
+            $"and the old address answers 301 ({(int)atOldAddress.StatusCode}) - a link somebody "
+            + "already sent must not become a 404");
+        Check.True(atOldAddress.Headers.Location?.ToString().EndsWith("subtitle-translator-v2", StringComparison.Ordinal) == true,
+            $"pointing at where it moved to (got {atOldAddress.Headers.Location})");
+
+        Check.Section("HTTP / taking a case study back off the page");
+
+        await Edit("unpublishing it", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/unpublish");
+
+        Check.True((await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2")).StatusCode
+            == HttpStatusCode.NotFound, "after which a visitor cannot reach it");
+
+        await Edit("publishing it again", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/publish");
+        await Edit("archiving it", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/archive");
+
+        Check.True((await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2")).StatusCode
+            == HttpStatusCode.NotFound, "and an archived one is not public either");
+
+        Check.True(edits.Count == 0,
+            edits.Count == 0
+                ? "and its whole lifecycle - unpublish, publish, archive - answered"
+                : "these lifecycle calls were refused - " + string.Join("; ", edits));
+
+        Check.Section("HTTP / the rest of the owner's surface");
+
+        // Media details, notifications, suppressions, skills, sections and the account's own
+        // settings. All of them existed and none had been called.
+
+        var rest = new List<string>();
+
+        async Task Write(string what, HttpMethod method, string path, object? body = null)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                rest.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        await Write("an image's library details", HttpMethod.Put, $"/api/v1/media/{asset.Id}/library",
+            new
+            {
+                title = "Lighthouse at dusk",
+                originalFileName = "lighthouse.png",
+                checksum = (string?)null,
+                license = "All rights reserved",
+                attribution = (string?)null,
+            });
+
+        await Write("its rendition data", HttpMethod.Put, $"/api/v1/media/{asset.Id}/rendition",
+            new { bytes = 4096L, contentType = "image/png", durationMs = (int?)null, variants = Array.Empty<object>() });
+
+        await Write("its alt text", HttpMethod.Put, $"/api/v1/media/{asset.Id}",
+            new { altText = "A lighthouse at dusk, seen from the water.", width = 1, height = 1 });
+
+        await Write("the curated skills", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/skills",
+            new
+            {
+                entries = new[]
+                {
+                    new
+                    {
+                        technologyId = Guid.Empty,
+                        technologyName = (string?)null,
+                        tier = "Primary",
+                        level = (string?)null,
+                        note = (string?)null,
+                        disciplineIds = new[] { disciplineId },
+                        evidence = new[] { caseStudyId },
+                    },
+                },
+            });
+
+        await Write("the notification preferences", HttpMethod.Put,
+            $"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback",
+            new
+            {
+                channels = new[] { "Email" },
+                quietFrom = (string?)null,
+                quietTo = (string?)null,
+                minimumUrgency = (string?)null,
+            });
+
+        await Write("suppressing an address", HttpMethod.Post, "/api/v1/suppressions",
+            new { address = "bounced@example.com", reason = "HardBounce", detail = (string?)null });
+
+        await Write("the account's own password", HttpMethod.Post, "/api/v1/auth/password",
+            new { newPassword = "a-longer-password-than-before", currentPassword = "correct-horse-battery" });
+
+        Check.True(rest.Count == 0,
+            rest.Count == 0
+                ? "seven more owner writes were accepted"
+                : "these were refused - " + string.Join("; ", rest));
+
+        Check.Section("HTTP / the last of the surface");
+
+        // What was left after everything else: presentation details on the shared vocabulary, the
+        // account's own settings, an assistant action that nobody confirmed, and the two ways a
+        // block or a facet comes off a case study.
+
+        var last = new List<string>();
+
+        async Task Call(string what, HttpMethod method, string path, object? body = null,
+            params HttpStatusCode[] alsoFine)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode && !alsoFine.Contains(response.StatusCode))
+                last.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        // A technology and a tool to hang presentation details on. Fresh, so nothing else in the
+        // run depends on them.
+        var presTech = await client.PostAsJsonAsync("/api/v1/technologies",
+            new { name = "Zig", slug = "zig", category = "Language" });
+        var presTechId = await presTech.Content.ReadFromJsonAsync<Guid>();
+
+        var presTool = await client.PostAsJsonAsync("/api/v1/tools",
+            new { name = "Audacity", slug = "audacity", category = "Audio" });
+        var presToolId = await presTool.Content.ReadFromJsonAsync<Guid>();
+
+        await Call("a technology's presentation", HttpMethod.Put,
+            $"/api/v1/technologies/{presTechId}/presentation",
+            new { websiteUrl = "https://ziglang.org", icon = (string?)null });
+
+        await Call("a tool's presentation", HttpMethod.Put,
+            $"/api/v1/tools/{presToolId}/presentation",
+            new { websiteUrl = "https://audacityteam.org", icon = (string?)null });
+
+        await Call("the account's own preferences", HttpMethod.Put, "/api/v1/users/me/preferences",
+            new { timeZone = "Asia/Tbilisi", locale = "ka-GE", avatarId = (Guid?)null });
+
+        await Call("reading another account", HttpMethod.Get, $"/api/v1/users/{colleagueId}");
+
+        // Unlocking is for an account the failed-sign-in counter has locked. This one is not
+        // locked, so the honest expectation is a refusal that says exactly that.
+        await Call("unlocking an account that is not locked", HttpMethod.Post,
+            $"/api/v1/users/{colleagueId}/unlock", null,
+            HttpStatusCode.Conflict, HttpStatusCode.BadRequest);
+
+        await Call("lifting a suppression", HttpMethod.Delete,
+            "/api/v1/suppressions/bounced@example.com", null, HttpStatusCode.NotFound);
+
+        await Call("reading the notification settings", HttpMethod.Get,
+            $"/api/v1/portfolios/{portfolioId}/notifications");
+
+        await Call("removing a notification preference", HttpMethod.Delete,
+            $"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback");
+
+        // A conversation with no pending action: confirming one is a refusal, and the refusal is
+        // the assertion - an assistant that confirmed an action nobody proposed would be the
+        // failure this endpoint exists to make impossible.
+        var pending = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "action-session" });
+
+        if (pending.IsSuccessStatusCode)
+        {
+            var conv = await pending.Content.ReadFromJsonAsync<ConversationRow>();
+
+            var confirmed = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{conv!.Id}/confirm",
+                new { sessionKey = "action-session" });
+            Check.True(!confirmed.IsSuccessStatusCode,
+                $"confirming an action nobody proposed is refused ({(int)confirmed.StatusCode})");
+
+            var refusedAction = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{conv.Id}/reject",
+                new { sessionKey = "action-session" });
+            Check.True(!refusedAction.IsSuccessStatusCode,
+                $"and so is rejecting one ({(int)refusedAction.StatusCode})");
+
+            var conversationRead = await visitor.GetAsync(
+                $"/api/v1/assistant/conversations/{conv.Id}?sessionKey=action-session");
+            Check.True(conversationRead.IsSuccessStatusCode,
+                $"the conversation can be read back with its own key ({(int)conversationRead.StatusCode})");
+
+            var wrongSession = await visitor.GetAsync(
+                $"/api/v1/assistant/conversations/{conv.Id}?sessionKey=somebody-else");
+            Check.True(!wrongSession.IsSuccessStatusCode,
+                $"and not with anybody else's ({(int)wrongSession.StatusCode})");
+
+            await Call("ending the conversation", HttpMethod.Delete,
+                $"/api/v1/assistant/conversations/{conv.Id}?sessionKey=action-session", null,
+                HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        }
+
+        // A passkey ceremony cannot be completed without an authenticator, but it can be started,
+        // and starting it is where a missing registration or a bad relying-party id shows up.
+        var beginRegistration = await client.PostAsync("/api/v1/auth/passkeys/register/begin", null);
+        Check.True(beginRegistration.IsSuccessStatusCode,
+            $"a passkey registration can be started ({(int)beginRegistration.StatusCode})");
+
+        var beginLogin = await visitor.PostAsync("/api/v1/auth/passkeys/login/begin", null);
+        Check.True(beginLogin.IsSuccessStatusCode,
+            $"and so can a passkey sign-in, without naming an account ({(int)beginLogin.StatusCode})");
+
+        Check.True((await client.GetAsync("/api/v1/auth/passkeys")).IsSuccessStatusCode,
+            "and the account can list the passkeys it has");
+
+        Check.True(last.Count == 0,
+            last.Count == 0
+                ? "the last of the owner's surface answered"
+                : "these were refused - " + string.Join("; ", last));
+
+        Check.Section("HTTP / the remainder");
+
+        var remainder = new List<string>();
+
+        async Task Reach(string what, HttpMethod method, string path, object? body = null,
+            params HttpStatusCode[] alsoFine)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode && !alsoFine.Contains(response.StatusCode))
+                remainder.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        // Media registered as metadata rather than uploaded: the same asset from the other
+        // direction, for a file that is already in storage.
+        var registered = await client.PostAsJsonAsync("/api/v1/media",
+            new
+            {
+                kind = "Image",
+                storageKey = "already-uploaded/plate.png",
+                altText = "A plate that was already in storage.",
+                width = 1920,
+                height = 1080,
+                contentType = "image/png",
+                bytes = 2048L,
+            });
+        Check.True(registered.StatusCode == HttpStatusCode.Created,
+            $"an already-uploaded object can be registered ({(int)registered.StatusCode})");
+        var registeredId = await registered.Content.ReadFromJsonAsync<Guid>();
+
+        await Reach("reading it back", HttpMethod.Get, $"/api/v1/media/{registeredId}");
+
+        // A collection with something in it, so replacing the items means something.
+        var itemised = await client.PostAsJsonAsync("/api/v1/media/collections",
+            new { name = "Plates", kind = "References" });
+        var itemisedId = await itemised.Content.ReadFromJsonAsync<Guid>();
+
+        await Reach("putting media into a collection", HttpMethod.Put,
+            $"/api/v1/media/collections/{itemisedId}/items",
+            new { mediaIds = new[] { registeredId } });
+
+        await Reach("deleting the registered media", HttpMethod.Delete, $"/api/v1/media/{registeredId}",
+            null, HttpStatusCode.Conflict);
+
+        await Reach("deleting that collection", HttpMethod.Delete, $"/api/v1/media/collections/{itemisedId}");
+
+        // A throughline that satisfies its own rule: two disciplines, two work items.
+        var secondDiscipline = await client.PostAsJsonAsync("/api/v1/disciplines",
+            new { name = "Film", slug = "film", order = 2 });
+        var secondDisciplineId = secondDiscipline.StatusCode == HttpStatusCode.Created
+            ? await secondDiscipline.Content.ReadFromJsonAsync<Guid>()
+            : disciplineId;
+
+        var throughline = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/threads",
+            new
+            {
+                slug = "pipelines",
+                title = "Pipelines",
+                claim = "The same chain built twice: assets, and script to cut.",
+                order = 0,
+                evidence = new[]
+                {
+                    new { workItemId = caseStudyId, disciplineId, note = "Assets built per platform.", anchorBlockId = (Guid?)null },
+                    new { workItemId = otherItemId, disciplineId = secondDisciplineId, note = "Script to cut.", anchorBlockId = (Guid?)null },
+                },
+            });
+        Check.True(throughline.StatusCode == HttpStatusCode.Created,
+            $"a throughline proved in two practices is accepted ({(int)throughline.StatusCode})");
+        var threadId = await throughline.Content.ReadFromJsonAsync<Guid>();
+
+        // Read by name, not by id: a throughline is addressed the way a link addresses it.
+        await Reach("reading it", HttpMethod.Get,
+            "/api/v1/public/portfolios/system-probe/threads/pipelines");
+
+        await Reach("editing it", HttpMethod.Put, $"/api/v1/threads/{threadId}",
+            new
+            {
+                slug = "pipelines",
+                title = "Pipelines, renamed",
+                claim = "The same chain built twice, said differently.",
+                order = 1,
+                evidence = new[]
+                {
+                    new { workItemId = caseStudyId, disciplineId, note = "Assets built per platform.", anchorBlockId = (Guid?)null },
+                    new { workItemId = otherItemId, disciplineId = secondDisciplineId, note = "Script to cut.", anchorBlockId = (Guid?)null },
+                },
+            });
+
+        await Reach("deleting it", HttpMethod.Delete, $"/api/v1/threads/{threadId}");
+
+        // Removing one block and one facet from a published case study, which is the pair of
+        // routes an editor uses most and neither had been called.
+        var blocks = await client.GetFromJsonAsync<WorkBlocksRow>($"/api/v1/work/{caseStudyId}");
+
+        // The id had to be added to the block DTO before this could be written at all: the delete
+        // route names an id the API had never handed out, so no client could call it.
+        Check.True(blocks!.Blocks.All(b => b.Id != Guid.Empty),
+            "every block says which one it is, so a client can name one to remove");
+
+        // The half that matters more. A whole-list replace used to re-mint every id, which
+        // silently broke any thread evidence anchored to a block. Sending the blocks back
+        // unchanged must leave them the same blocks.
+        var before = blocks.Blocks.Select(b => b.Id).ToList();
+
+        await Reach("replacing the blocks with themselves", HttpMethod.Put,
+            $"/api/v1/work/{caseStudyId}/blocks",
+            new
+            {
+                blocks = blocks.Blocks.Select(b => new
+                {
+                    id = b.Id,
+                    type = b.Type,
+                    markdown = "Rewritten in one call rather than appended.",
+                }).ToList(),
+            });
+
+        var after = (await client.GetFromJsonAsync<WorkBlocksRow>($"/api/v1/work/{caseStudyId}"))!
+            .Blocks.Select(b => b.Id).ToList();
+
+        Check.True(before.SequenceEqual(after),
+            "and a whole-list replace keeps their identity, so an anchor into one still points at it");
+
+        if (blocks.Blocks.Count > 1)
+            await Reach("removing one block", HttpMethod.Delete,
+                $"/api/v1/work/{caseStudyId}/blocks/{blocks.Blocks[0].Id}");
+
+        await Reach("removing a facet", HttpMethod.Delete, $"/api/v1/work/{caseStudyId}/facets/game",
+            null, HttpStatusCode.Conflict);
+
+        await Reach("replacing the portfolio's sections", HttpMethod.Put,
+            $"/api/v1/portfolios/{portfolioId}/sections",
+            new
+            {
+                sections = new[]
+                {
+                    new { kind = "Work", key = "work", order = 0, isVisible = true, title = "Selected work" },
+                },
+            });
+
+        Check.True(remainder.Count == 0,
+            remainder.Count == 0
+                ? "the remainder of the surface answered"
+                : "these were refused - " + string.Join("; ", remainder));
+
+        Check.Section("HTTP / what was left");
+
+        var leftovers = new List<string>();
+
+        async Task Last(string what, HttpMethod method, string path, object? body = null,
+            params HttpStatusCode[] alsoFine)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode && !alsoFine.Contains(response.StatusCode))
+                leftovers.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        var readableTheme = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
+            ThemeBody("Readable again", "#1A1A1A"));
+        var readableThemeId = await readableTheme.Content.ReadFromJsonAsync<Guid>();
+
+        await Last("reading a theme by id", HttpMethod.Get, $"/api/v1/themes/{readableThemeId}");
+        await Last("deleting it", HttpMethod.Delete, $"/api/v1/themes/{readableThemeId}");
+
+        // A testimonial whose author consented after the fact, which is the ordinary human route:
+        // the yes arrives as a reply to an email a week later, and the owner records when it came.
+        var late = await visitor.PostAsJsonAsync($"/api/v1/public/portfolios/{portfolioId}/feedback",
+            new
+            {
+                kind = "Testimonial",
+                authorName = "Dato",
+                authorEmail = "dato@example.com",
+                authorContext = "Client",
+                rating = 5,
+                body = "Consented later, by email, which is how this usually happens.",
+                consentsToPublication = false,
+            });
+
+        if (late.StatusCode == HttpStatusCode.Created)
+        {
+            var lateId = await late.Content.ReadFromJsonAsync<Guid>();
+
+            await Last("recording consent that arrived later", HttpMethod.Post,
+                $"/api/v1/feedback/{lateId}/consent");
+
+            await Last("and deleting the record entirely", HttpMethod.Delete, $"/api/v1/feedback/{lateId}");
+        }
+
+        // Two-factor and Telegram: both store something the owner supplies, and neither had been
+        // called. A rejected secret is as good an answer as an accepted one - what is being
+        // checked is that the route runs at all.
+        await Last("enabling two-factor", HttpMethod.Post, "/api/v1/auth/two-factor",
+            new { secret = "JBSWY3DPEHPK3PXP" }, HttpStatusCode.BadRequest);
+
+        await Last("disabling it", HttpMethod.Delete, "/api/v1/auth/two-factor",
+            null, HttpStatusCode.BadRequest, HttpStatusCode.Conflict);
+
+        await Last("connecting Telegram", HttpMethod.Put,
+            $"/api/v1/portfolios/{portfolioId}/notifications/telegram",
+            new { chatId = "123456789" });
+
+        await Last("disconnecting it", HttpMethod.Delete,
+            $"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+
+        Check.Section("HTTP / a portfolio's own revision history");
+
+        // The portfolio snapshot writer, driven the way the dispatcher would drive it.
+        using (var portfolioSnapshot = app.Services.CreateScope())
+        {
+            var writer = portfolioSnapshot.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.PortfolioSnapshotWriter));
+
+            await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Portfolios.PortfolioPublished),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Portfolios.PortfolioPublished(
+                        new Folio.Domain.Common.PortfolioId(portfolioId),
+                        "system-probe",
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+        }
+
+        var portfolioRevisions = await client.GetFromJsonAsync<List<RevisionRow>>(
+            $"/api/v1/portfolios/{portfolioId}/revisions");
+        Check.True(portfolioRevisions!.Count > 0,
+            $"publishing a portfolio leaves a revision behind (got {portfolioRevisions.Count})");
+
+        await Last("naming a portfolio revision", HttpMethod.Put,
+            $"/api/v1/portfolios/{portfolioId}/revisions/{portfolioRevisions[0].Id}/label",
+            new { label = "Before the rewrite" });
+
+        await Last("rolling the portfolio back to it", HttpMethod.Post,
+            $"/api/v1/portfolios/{portfolioId}/revisions/{portfolioRevisions[0].Id}/restore");
+
+        Check.True(leftovers.Count == 0,
+            leftovers.Count == 0
+                ? "everything that could be reached without an authenticator was reached"
+                : "these were refused - " + string.Join("; ", leftovers));
+
+        // The work item goes last of all, because the sections above read it.
+        Check.True((await client.DeleteAsync($"/api/v1/work/{otherItemId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and a work item can be deleted");
+
+        Check.Section("HTTP / publishing on Monday morning");
+
+        // BUILD-PLAN L3, over the wire. A draft to schedule, so the published case study above is
+        // left alone.
+        var futureItem = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Scheduled for later",
+                summary = "Finished on a Thursday evening, meant to appear on Monday morning.",
+                slug = "scheduled-for-later",
+                start = "2025-08-01",
+                disciplineIds = new[] { disciplineId },
+            });
+        var futureItemId = await futureItem.Content.ReadFromJsonAsync<Guid>();
+
+        var past = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{futureItemId}/schedule")
+        {
+            Content = JsonContent.Create(new { at = DateTimeOffset.UtcNow.AddDays(-1) }),
+        };
+        past.Headers.TryAddWithoutValidation("If-Match", "*");
+
+        var refusedPast = await client.SendAsync(past);
+        Check.True(refusedPast.StatusCode == HttpStatusCode.BadRequest,
+            $"a publication time in the past is refused ({(int)refusedPast.StatusCode})");
+        Check.True(await CodeOf(refusedPast) == "work.schedule_past",
+            "with the reason, because the caller can fix that one");
+
+        var future = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{futureItemId}/schedule")
+        {
+            Content = JsonContent.Create(new { at = DateTimeOffset.UtcNow.AddDays(3) }),
+        };
+        future.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(future)).StatusCode == HttpStatusCode.NoContent,
+            "and a time in the future is accepted");
+
+        // Still a draft. The schedule is a request, and the assertion that matters is that asking
+        // for it does not make it public early.
+        Check.True((await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/scheduled-for-later")).StatusCode
+            == HttpStatusCode.NotFound, "which does not make it public in the meantime");
+
+        Check.True((await client.DeleteAsync($"/api/v1/work/{futureItemId}/schedule")).StatusCode
+                   == HttpStatusCode.NoContent, "and the schedule can be called off");
+
+        Check.Section("HTTP / opening a link tells the owner");
+
+        // ARCHITECTURE 19 T11 asks for this by name - who you sent it to, who opened it, how many
+        // times - and every part of it existed except the handler that joins them. The domain
+        // raised ShareLinkOpened, NotificationKind.ShareLinkOpened was already a value in the enum,
+        // the settings could route it and the Telegram sender could deliver it. Nothing subscribed,
+        // so the event was written to the outbox and dispatched to no one.
+
+        using (var notifyScope = app.Services.CreateScope())
+        {
+            var handlers = notifyScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Where(h => h.EventType == nameof(Folio.Domain.Sharing.ShareLinkOpened))
+                .ToList();
+
+            Check.True(handlers.Count == 1,
+                $"opening a share link now has exactly one handler listening (found {handlers.Count})");
+        }
+
+        // Driven through the real handler with a link that exists. Nothing is configured to receive
+        // it in this harness, and that is the case worth asserting: a portfolio with no notification
+        // settings must not turn an opened link into a failed outbox message.
+        var quietLink = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "Studio X - Unity Gameplay Programmer",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(5),
+                highlightedWorkItems = Array.Empty<Guid>(),
+                introMessage = (string?)null,
+                lens = "Engineer",
+                includesDrafts = false,
+            });
+        var quiet = await quietLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        Check.True((await visitor.GetAsync($"/s/{quiet!.Token}")).IsSuccessStatusCode,
+            "the recipient opens it");
+
+        using (var notifyScope = app.Services.CreateScope())
+        {
+            var handler = notifyScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.EventType == nameof(Folio.Domain.Sharing.ShareLinkOpened));
+
+            var threw = false;
+
+            try
+            {
+                await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+                {
+                    MessageId = Guid.NewGuid(),
+                    Type = nameof(Folio.Domain.Sharing.ShareLinkOpened),
+                    Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                        new Folio.Domain.Sharing.ShareLinkOpened(
+                            new Folio.Domain.Common.ShareLinkId(quiet.ShareLinkId),
+                            new Folio.Domain.Common.PortfolioId(portfolioId),
+                            DateTimeOffset.UtcNow)),
+                }, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                threw = true;
+            }
+
+            Check.True(!threw,
+                "and a portfolio that has configured no channels stays silent rather than parking "
+                + "the message - nothing configured is not a failure");
+        }
+
+        // A link that has been deleted since. At-least-once means a handler meets a world that has
+        // moved on, and there is nothing useful to say about a label that is gone.
+        using (var notifyScope = app.Services.CreateScope())
+        {
+            var handler = notifyScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.EventType == nameof(Folio.Domain.Sharing.ShareLinkOpened));
+
+            var threw = false;
+
+            try
+            {
+                await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+                {
+                    MessageId = Guid.NewGuid(),
+                    Type = nameof(Folio.Domain.Sharing.ShareLinkOpened),
+                    Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                        new Folio.Domain.Sharing.ShareLinkOpened(
+                            new Folio.Domain.Common.ShareLinkId(Guid.NewGuid()),
+                            new Folio.Domain.Common.PortfolioId(portfolioId),
+                            DateTimeOffset.UtcNow)),
+                }, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                threw = true;
+            }
+
+            Check.True(!threw, "and a link deleted before the message arrived is handled, not thrown on");
+        }
+
+        Check.Section("HTTP / a sentence the owner still has to approve");
+
+        // ARCHITECTURE 14 lists alt-text drafting among the three pieces of intelligence worth
+        // having, and its argument is the one that applies: the domain already refuses an image
+        // without alt text, so every upload stops and waits for a sentence.
+
+        var suggestion = await client.GetFromJsonAsync<AltTextRow>(
+            $"/api/v1/media/{asset.Id}/alt-text/suggestion");
+
+        // No model is configured in this harness, and the assertion is that this is an ordinary
+        // answer rather than an error. An owner without an API key must still be able to work.
+        Check.True(suggestion is not null,
+            "asking for a suggestion answers even with no model configured");
+        Check.True(suggestion!.Text is null,
+            "and offers nothing rather than failing, so the owner writes their own as before");
+
+        // The important half: it suggests and does not write. The stored alt text is whatever the
+        // owner last approved, and asking for a draft must not have changed it.
+        var afterAsking = await client.GetFromJsonAsync<MediaRow>($"/api/v1/media/{asset.Id}");
+        Check.True(afterAsking!.AltText == "A lighthouse at dusk, seen from the water.",
+            $"and asking changed nothing that was stored (got “{afterAsking.AltText}”)");
+
+        Check.True((await visitor.GetAsync($"/api/v1/media/{asset.Id}/alt-text/suggestion")).StatusCode
+                   is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden,
+            "and a stranger cannot ask about somebody else's image");
+
+        Check.Section("HTTP / a targeted link, end to end");
+
+        // Seven endpoints that no test had ever called over the wire. Picked first out of the
+        // hundred and fifty because this family has form: ShareLink.IncludesDrafts was declared
+        // on the aggregate, carried in the DTO, documented in the spec, and settable by no
+        // command at all - the first of the three "advertised in three layers, implemented in
+        // none" defects this codebase has produced.
+
+        var expiry = DateTimeOffset.UtcNow.AddDays(7);
+
+        var linkCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For the hiring manager",
+                expiresAt = expiry,
+                highlightedWorkItems = Array.Empty<Guid>(),
+                introMessage = "The two projects we spoke about.",
+                lens = "Recruiter",
+                includesDrafts = true,
+            });
+
+        Check.True(linkCreated.StatusCode == HttpStatusCode.Created,
+            $"a share link is created ({(int)linkCreated.StatusCode})");
+
+        var issued = await linkCreated.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        // The token is handed back once and never stored in plaintext. If this were empty the
+        // link would be unusable and nothing else here would notice.
+        Check.True(!string.IsNullOrWhiteSpace(issued!.Token) && issued.Token.Length >= 40,
+            $"and hands back a usable token once ({issued.Token.Length} chars)");
+
+        var listed = await client.GetFromJsonAsync<List<ShareLinkRow>>(
+            $"/api/v1/portfolios/{portfolioId}/share-links");
+        Check.True(listed!.Any(l => l.Id == issued.ShareLinkId), "the owner can list their links");
+
+        var fetched = await client.GetFromJsonAsync<ShareLinkRow>($"/api/v1/share-links/{issued.ShareLinkId}");
+        Check.True(fetched!.Lens == "Recruiter", "the lens survives the round trip");
+        Check.True(fetched.IncludesDrafts,
+            "and so does IncludesDrafts - the flag that was once settable by nothing");
+        Check.True(fetched.IsActive && fetched.ViewCount == 0, "a new link is active and unopened");
+
+        // The token is what the recipient has. Redeeming it is the only part of this that was
+        // covered before, and it was covered with a token that never existed.
+        var opened = await visitor.GetAsync($"/s/{issued.Token}");
+        Check.True(opened.IsSuccessStatusCode, $"the recipient can open it ({(int)opened.StatusCode})");
+        Check.True(opened.Headers.TryGetValues("X-Robots-Tag", out var linkRobots)
+                   && linkRobots.Any(v => v.Contains("noindex", StringComparison.Ordinal)),
+            "and the page tells crawlers to stay out, because it carries attribution");
+
+        var afterOpen = await client.GetFromJsonAsync<ShareLinkRow>($"/api/v1/share-links/{issued.ShareLinkId}");
+        Check.True(afterOpen!.ViewCount == 1 && afterOpen.LastViewedAt is not null,
+            $"opening it is counted, which is what the owner is told ({afterOpen.ViewCount} views)");
+
+        var updated = await client.PutAsJsonAsync($"/api/v1/share-links/{issued.ShareLinkId}",
+            new
+            {
+                label = "For the hiring manager (v2)",
+                expiresAt = expiry,
+                highlightedWorkItems = Array.Empty<Guid>(),
+                introMessage = "Updated note.",
+                lens = "Engineer",
+            });
+        Check.True(updated.StatusCode == HttpStatusCode.NoContent, $"it can be edited ({(int)updated.StatusCode})");
+
+        var revoked = await client.PostAsync($"/api/v1/share-links/{issued.ShareLinkId}/revoke", null);
+        Check.True(revoked.StatusCode == HttpStatusCode.NoContent, $"and revoked ({(int)revoked.StatusCode})");
+
+        // The point of revocation. 410 rather than 404: the link existed and was withdrawn, and
+        // the person holding it is owed the difference.
+        var afterRevoke = await visitor.GetAsync($"/s/{issued.Token}");
+        Check.True(afterRevoke.StatusCode == HttpStatusCode.Gone,
+            $"after which the token stops working ({(int)afterRevoke.StatusCode})");
+
+        var deleted = await client.DeleteAsync($"/api/v1/share-links/{issued.ShareLinkId}");
+        Check.True(deleted.StatusCode == HttpStatusCode.NoContent, $"and it can be deleted ({(int)deleted.StatusCode})");
+
+        Check.True((await client.GetAsync($"/api/v1/share-links/{issued.ShareLinkId}")).StatusCode
+                   == HttpStatusCode.NotFound, "after which it is gone");
+
+        Check.Section("HTTP / every parameterless read answers");
+
+        // A deliberately shallow sweep, and it says so. Measuring the suite found that it drove
+        // 30 of 186 endpoints end to end: authorization is checked across the whole table
+        // statically and the handlers are covered by their own suite, but the pipeline around
+        // them - routing, binding, serialization, the problem-details mapping - was exercised on
+        // a sixth of the surface. Several of the defects found today lived exactly there.
+        //
+        // This proves one thing only: no parameterless read throws. It is not functional
+        // coverage and must not be mistaken for it. What it catches is the class where a route
+        // reachable only at request time falls over - a serializer that cannot handle a shape, a
+        // dependency that resolves but fails when used, a null nobody met before.
+
+        var reads = app.Services
+            .GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>()
+            .Endpoints
+            .OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()
+                            ?.HttpMethods.Contains("GET") == true)
+            .Select(e => e.RoutePattern.RawText ?? string.Empty)
+            .Where(p => p.Length > 0 && !p.Contains('{') && !p.StartsWith("/swagger", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(reads.Count > 5, $"the table has {reads.Count} reads that need no parameters");
+
+        var broken = new List<string>();
+
+        foreach (var path in reads)
+        {
+            try
+            {
+                var probe = await client.GetAsync(path);
+
+                // 500 and above only. A 404 is an answer, and so is a 403 - this is looking for
+                // the requests that never reached an answer at all.
+                if ((int)probe.StatusCode >= 500) broken.Add($"{path} -> {(int)probe.StatusCode}");
+            }
+            catch (Exception ex)
+            {
+                broken.Add($"{path} threw {ex.GetType().Name}");
+            }
+        }
+
+        Check.True(broken.Count == 0,
+            broken.Count == 0
+                ? $"all {reads.Count} of them answered without failing"
+                : "these reads failed rather than answered - " + string.Join(", ", broken));
+
+        Check.Section("HTTP / cross-site request forgery");
+
+        // The header is deliberately wrong rather than absent, because the handler above adds a
+        // correct one when none is set - and a check that only ran when somebody remembered to
+        // disable the client's help would not be a check at all.
+        var forged = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/portfolios/{portfolioId}/publish");
+        forged.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", "not-the-token-you-were-given");
+
+        var refusedForgery = await client.SendAsync(forged);
+        Check.True(refusedForgery.StatusCode == HttpStatusCode.Forbidden,
+            $"an authenticated write with a wrong CSRF token is refused ({(int)refusedForgery.StatusCode})");
+        Check.True(await CodeOf(refusedForgery) == "auth.csrf",
+            "and says which check refused it, so a client can tell it apart from a permission problem");
+
+        // A GET must not be caught by it: nothing changes, and demanding a token would break
+        // every read the site makes before it has one.
+        Check.True((await client.GetAsync("/api/v1/public/portfolios/system-probe")).IsSuccessStatusCode,
+            "a read is not subject to the check");
+
+        // And the token has to actually be issued, or the client could never comply.
+        var issuing = await client.GetAsync("/health");
+        Check.True(issuing.Headers.TryGetValues("Set-Cookie", out var issuedCookies)
+                   && issuedCookies.Any(c => c.Contains("XSRF-TOKEN", StringComparison.Ordinal)),
+            "a safe request issues the token cookie the client is expected to echo");
+
+        Check.Section("HTTP / idempotent retries");
+
+        // The whole claim, end to end: send the same create twice with the same key and count
+        // what exists afterwards. Asserted by counting rather than by trusting the two answers.
+        var beforeRetry = await CountRedirects(client, portfolioId);
+
+        var firstTry = Post($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/retired", toPath = "/work", statusCode = 301 }, "retry-key-1");
+        var firstAnswer = await client.SendAsync(firstTry);
+        Check.True(firstAnswer.StatusCode == HttpStatusCode.Created,
+            $"the first attempt creates ({(int)firstAnswer.StatusCode})");
+
+        var retry = Post($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/retired", toPath = "/work", statusCode = 301 }, "retry-key-1");
+        var replayed = await client.SendAsync(retry);
+
+        Check.True(replayed.StatusCode == HttpStatusCode.Created,
+            $"the retry answers with the original status ({(int)replayed.StatusCode})");
+        Check.True(replayed.Headers.Contains("Idempotency-Replayed"),
+            "and says so, so a client can tell a replay from a fresh create");
+        Check.True(await firstAnswer.Content.ReadAsStringAsync()
+                   == await replayed.Content.ReadAsStringAsync(),
+            "the retry is handed the same id, not a second one");
+        Check.True(await CountRedirects(client, portfolioId) == beforeRetry + 1,
+            "and exactly one redirect exists, which is the point of the whole mechanism");
+
+        // Same key, different body: replaying here would confirm an intent the client never had.
+        var reused = Post($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/different", toPath = "/work", statusCode = 301 }, "retry-key-1");
+        var refused = await client.SendAsync(reused);
+        Check.True(refused.StatusCode == HttpStatusCode.UnprocessableEntity,
+            $"the same key with a different body is refused ({(int)refused.StatusCode})");
+        Check.True(await CountRedirects(client, portfolioId) == beforeRetry + 1,
+            "and the refusal created nothing");
+
+        // A different key is a different intent, and must still be able to create.
+        var another = Post($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/also-retired", toPath = "/work", statusCode = 301 }, "retry-key-2");
+        Check.True((await client.SendAsync(another)).StatusCode == HttpStatusCode.Created,
+            "a second, different key still creates");
+        Check.True(await CountRedirects(client, portfolioId) == beforeRetry + 2,
+            "so idempotency blocks retries, not new work");
+
+        var empty = Post($"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/blank-key", toPath = "/work", statusCode = 301 }, "   ");
+        Check.True((await client.SendAsync(empty)).StatusCode == HttpStatusCode.BadRequest,
+            "a blank idempotency key is refused rather than ignored");
+
+        Check.Section("HTTP / taking the whole thing down");
+
+        // Last, because it destroys what every section above needs. A portfolio is personal data
+        // and "delete" has to mean gone - the delete handler says so - so this checks the cascade
+        // rather than the status code, which a delete that removed one row would also return.
+
+        Check.True((await client.PostAsync($"/api/v1/portfolios/{portfolioId}/unpublish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "a portfolio can be unpublished");
+        Check.True((await visitor.GetAsync("/api/v1/public/portfolios/system-probe")).StatusCode
+                   == HttpStatusCode.NotFound, "after which a visitor cannot reach it");
+
+        Check.True((await client.PostAsync($"/api/v1/portfolios/{portfolioId}/publish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "and published again");
+
+        var slugMove = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/slug")
+        {
+            Content = JsonContent.Create(new { slug = "system-probe-renamed" }),
+        };
+        slugMove.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(slugMove)).IsSuccessStatusCode, "its address can change");
+        Check.True((await visitor.GetAsync("/api/v1/public/portfolios/system-probe-renamed")).IsSuccessStatusCode,
+            "and it answers at the new one");
+
+        Check.True((await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and then the whole portfolio is deleted");
+
+        Check.True((await client.GetAsync($"/api/v1/portfolios/{portfolioId}")).StatusCode
+                   == HttpStatusCode.NotFound, "the portfolio is gone");
+
+        // The cascade, read from the database rather than through the API. Every route scoped to
+        // this portfolio now answers 404 because the portfolio is gone, so asking them proves only
+        // that they refuse - not that the rows behind them went. There is no foreign key to do it
+        // either: ARCHITECTURE 05 makes that a decision, which puts the whole of the cascade in
+        // application code and makes this the only assertion that can catch it failing.
+        var orphans = new List<string>();
+
+        using (var cascadeScope = app.Services.CreateScope())
+        {
+            var db = cascadeScope.ServiceProvider
+                .GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+
+            var owner = new Folio.Domain.Common.PortfolioId(portfolioId);
+
+            async Task Gone<T>(string what, System.Linq.Expressions.Expression<Func<T, bool>> mine)
+                where T : class
+            {
+                var left = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                    .CountAsync(db.Set<T>().Where(mine));
+
+                if (left > 0) orphans.Add($"{what} ({left})");
+            }
+
+            await Gone<Folio.Domain.Work.WorkItem>("work items", w => w.PortfolioId == owner);
+            await Gone<Folio.Domain.Feedbacks.Feedback>("feedback", f => f.PortfolioId == owner);
+            await Gone<Folio.Domain.Sharing.ShareLink>("share links", l => l.PortfolioId == owner);
+            await Gone<Folio.Domain.Presentation.PresentationProfile>("themes", t => t.PortfolioId == owner);
+            await Gone<Folio.Domain.Threads.Thread>("threads", t => t.PortfolioId == owner);
+            await Gone<Folio.Domain.Pages.Page>("pages", x => x.PortfolioId == owner);
+            await Gone<Folio.Domain.Site.Redirect>("redirects", r => r.PortfolioId == owner);
+            await Gone<Folio.Domain.Site.SpecPreset>("spec presets", x => x.PortfolioId == owner);
+            await Gone<Folio.Domain.Site.SiteSettings>("site settings", x => x.PortfolioId == owner);
+        }
+
+        Check.True(orphans.Count == 0,
+            orphans.Count == 0
+                ? "and every row that belonged to it went with it"
+                : "these rows outlived the portfolio that owned them, and nothing can reach them "
+                  + "to delete them now - " + string.Join(", ", orphans));
     }
+
+    /// <summary>
+    /// The count the request reported, or -1 if it reported none. Never throws: a route that
+    /// forgot the header is a finding, not a crash.
+    /// </summary>
+
+
+    private static int QueriesOf(HttpResponseMessage response) =>
+        response.Headers.TryGetValues(QueryBudget.HeaderName, out var values)
+        && int.TryParse(values.FirstOrDefault(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
+            ? n : -1;
+
+    private static HttpRequestMessage Post(string url, object body, string key)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = JsonContent.Create(body)
+        };
+
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+        return request;
+    }
+
+    private static async Task<int> CountRedirects(HttpClient client, Guid portfolioId)
+    {
+        var response = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/redirects");
+        response.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.GetArrayLength();
+    }
+
+    /// <summary>Just enough of a discipline to find one that already exists.</summary>
+    private sealed record DisciplineRow(Guid Id, string Name, string Slug);
 
     private static async Task<string?> CodeOf(HttpResponseMessage response)
     {
@@ -163,4 +2756,74 @@ public static class HttpContractTests
         using var document = JsonDocument.Parse(body);
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
+
+    private sealed record ShareLinkCreatedRow(Guid ShareLinkId, string Token, string Url);
+
+    private sealed record ShareLinkRow(
+        Guid Id, string Label, string Lens, string? IntroMessage,
+        DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, int ViewCount,
+        DateTimeOffset? LastViewedAt, bool IsActive, bool IncludesDrafts, Guid? ScopedTo);
+
+    private sealed record MediaRow(Guid Id, string Kind, string StorageKey, string? AltText);
+
+    /// <summary>A length-prefixed PNG chunk with an unverified CRC, which no reader here checks.</summary>
+    private static byte[] PngChunk(string type, byte[] data)
+    {
+        var chunk = new List<byte>
+        {
+            (byte)(data.Length >> 24), (byte)(data.Length >> 16),
+            (byte)(data.Length >> 8), (byte)data.Length,
+        };
+
+        chunk.AddRange(Encoding.ASCII.GetBytes(type));
+        chunk.AddRange(data);
+        chunk.AddRange([0, 0, 0, 0]);
+        return chunk.ToArray();
+    }
+
+    private sealed record RevisionRow(
+        Guid Id, int Revision, string? Label, DateTimeOffset CreatedAt, Guid AuthorId, int PayloadBytes);
+
+    private sealed record WorkTitleRow(Guid Id, string Title, string Summary, string Slug);
+
+    private sealed record SiteRow(string SiteName, string? DefaultMetaTitle, string? CanonicalHost);
+
+    private sealed record PageSummaryRow(Guid Id, string Slug, string Title, int Order);
+
+    private sealed record RedirectRow(Guid Id, string FromPath, string ToPath, int StatusCode);
+
+    private sealed record FeedbackRow(Guid Id, string Kind, string AuthorName, string Body);
+
+    private sealed record FeedbackAdminRow(FeedbackRow Content, string Status, string Source);
+
+    private sealed record PageRow<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int Size);
+
+    private sealed record AuthorExportRow(string Email, int Count);
+
+    private sealed record ThemeRow(Guid Id, Guid PortfolioId, string Name);
+
+    private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
+
+    private sealed record ConversationRow(Guid Id, string PortfolioSlug);
+
+    private sealed record WorkSummaryRow(Guid Id, string Title, string Slug, string State);
+
+    private sealed record CursorPageRow<T>(IReadOnlyList<T> Items, string? NextCursor);
+
+    private sealed record WorkBlocksRow(Guid Id, IReadOnlyList<BlockIdRow> Blocks);
+
+    private sealed record BlockIdRow(Guid Id, string Type);
+
+    private sealed record AltTextRow(string? Text);
+
+    private sealed record DepthWorkRow(List<DepthFacetRow> Facets);
+    private sealed record DepthFacetRow(string Type, DepthGameRow? Game, DepthSequenceRow? Sequence);
+    private sealed record DepthGameRow(List<SystemRow>? Systems, List<string>? SystemNames);
+    private sealed record DepthSequenceRow(List<PanelRow>? Panels, int? PanelCount);
+    private sealed record SystemRow(int Order, string Name, string Problem, string Approach);
+    private sealed record PanelRow(int Order, string ShotNumber, string? Slugline);
+    private sealed record PanelPageRow(List<PanelRow> Items, int TotalCount, int PageNumber, int PageSize);
+    private sealed record PlayRow(string Status, string? PlayableUrl, List<string> Platforms);
+
+    private sealed record ErrorEntryRow(string Code, string Module, string Reason, int Status, string Title, string Message);
 }

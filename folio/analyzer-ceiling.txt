@@ -1,0 +1,3 @@
+# BUILD-PLAN H14: the number of distinct analyser rules this repository currently breaks.
+# It may fall and may not rise. Raising it is a deliberate act that belongs in a commit message.
+8

@@ -39,7 +39,11 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
         if (stored.IsFailure) return Result<MediaAssetDto>.Fail(stored.Error);
 
         var file = stored.Value;
-        var kind = file.ContentType.StartsWith("video/") ? MediaKind.Video : MediaKind.Image;
+        // Ordinal: a MIME type is ASCII, and a culture-sensitive comparison here answers
+        // differently on a Turkish locale - where the uploaded video quietly becomes an image.
+        var kind = file.ContentType.StartsWith("video/", StringComparison.Ordinal)
+            ? MediaKind.Video
+            : MediaKind.Image;
 
         var asset = MediaAsset.Create(actor.Value.Id, kind, file.StorageKey, c.AltText, file.Width, file.Height);
         if (asset.IsFailure)

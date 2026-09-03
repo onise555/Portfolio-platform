@@ -157,7 +157,7 @@ public static class ThreadTests
         var game = WorkItemId.New();
         var film = WorkItemId.New();
 
-        var created = Thread.Create(portfolio, "  Pipelines  ",
+        var created = Thread.Create(portfolio, Slug.Create("pipelines").Value, "  Pipelines  ",
             "  The same chain built three times: commits, assets, and script to cut.  ", 2,
             new[]
             {
@@ -190,7 +190,7 @@ public static class ThreadTests
         string claim = "One chain, three practices.",
         int order = 0,
         IReadOnlyList<ThreadEvidence>? evidence = null) =>
-        Thread.Create(Portfolio, title, claim, order, evidence ?? Spread(2));
+        Thread.Create(Portfolio, Slug.Create("pipelines").Value, title, claim, order, evidence ?? Spread(2));
 
     private static ThreadEvidence Proof(DisciplineId discipline) =>
         Proof(WorkItemId.New(), discipline);

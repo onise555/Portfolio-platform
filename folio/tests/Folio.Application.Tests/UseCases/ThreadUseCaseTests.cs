@@ -25,6 +25,7 @@ public static class ThreadUseCaseTests
 
         // One discipline is a tag, not a throughline. This is the assertion the type is for.
         Check.Fails(await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "thread-1",
                 "Pipelines", "The same shape of thinking, three times.", 0,
                 new[]
                 {
@@ -34,11 +35,13 @@ public static class ThreadUseCaseTests
             "thread.single_discipline", "evidence from one practice is refused");
 
         Check.Fails(await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "thread-2",
                 "Pipelines", "Only one proof.", 0,
                 new[] { new ThreadEvidenceDto(workItemId, engineering, "CI/CD.", null) }), default),
             "thread.evidence", "a single piece of evidence is refused");
 
         Check.Fails(await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "thread-3",
                 "Pipelines", "Cited twice.", 0,
                 new[]
                 {
@@ -54,10 +57,12 @@ public static class ThreadUseCaseTests
         };
 
         var thread = await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "thread-4",
             "Pipelines", "The same shape of thinking, proved in two practices.", 0, evidence), default);
         Check.Ok(thread, "a throughline with evidence from two practices is accepted");
 
         Check.Fails(await create.Handle(new CreateThreadCommand(Guid.NewGuid(), portfolioId,
+                "thread-5",
                 "Not mine", "Someone else's claim.", 1, evidence), default),
             "portfolio.forbidden", "a stranger cannot make a claim about somebody else");
 
@@ -66,6 +71,7 @@ public static class ThreadUseCaseTests
         // The refused edit must leave the thread as it was. Replacing evidence first is what
         // makes that true: a rename applied before a rejected replacement would half-land.
         Check.Fails(await update.Handle(new UpdateThreadCommand(owner, thread.Value,
+                "thread-6",
                 "Renamed", "Rewritten.", 3,
                 new[]
                 {
@@ -79,10 +85,53 @@ public static class ThreadUseCaseTests
             "the refused edit changed nothing, not even the parts that were valid");
 
         Check.Ok(await update.Handle(new UpdateThreadCommand(owner, thread.Value,
+                "thread-7",
                 "Pipelines", "One shape of thinking, proved in two practices.", 2, evidence), default),
             "a valid edit lands");
 
+        Check.Section("Threads / the address a link uses");
+
+        // ARCHITECTURE 19 T10 is a page about one throughline. Until a thread had a slug the only
+        // public way to reach one was to fetch every thread the portfolio has and pick, so the
+        // single thing here most worth sending to somebody had nothing to send.
+
+        var second = await create.Handle(new CreateThreadCommand(owner, portfolioId,
+            "iteration", "Iteration", "Shipping small, three times over.", 4, evidence), default);
+        Check.Ok(second, "a second throughline is accepted at its own address");
+
+        Check.Fails(await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "iteration", "Iteration again", "The same address.", 5, evidence), default),
+            "thread.slug_taken", "two threads cannot answer to one address");
+
+        Check.Fails(await create.Handle(new CreateThreadCommand(owner, portfolioId,
+                "X", "Too short", "The slug rules are the domain's, not this handler's.", 6, evidence), default),
+            "slug.too_short", "and the address has to be a slug");
+
+        // Renaming and re-addressing are separate acts, so a heading can be rewritten without
+        // breaking a link that was already sent.
+        Check.Ok(await update.Handle(new UpdateThreadCommand(owner, second.Value,
+                "iteration", "Iterating", "Renamed, same address.", 4, evidence), default),
+            "a thread keeps its address across a rename");
+
+        Check.Fails(await update.Handle(new UpdateThreadCommand(owner, second.Value,
+                "thread-7", "Iterating", "Moving onto another thread's address.", 4, evidence), default),
+            "thread.slug_taken", "and cannot be moved onto an address another thread holds");
+
+        // Read rather than assumed: an earlier suite renames the portfolio, and asking the public
+        // route for the wrong slug would answer not-found for a reason that is not the one here.
+        var portfolioSlug = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
+
+        var read = new GetThreadHandler(w.Threads, w.Portfolios);
+        var fetched = await read.Handle(new GetThreadQuery(portfolioSlug, "iteration"), default);
+        Check.Ok(fetched, "one throughline is readable by name");
+        Check.True(fetched.Value.Slug == "iteration" && fetched.Value.Evidence.Count == 2,
+            "and arrives with its evidence, which is the whole of what the page renders");
+
+        Check.Fails(await read.Handle(new GetThreadQuery(portfolioSlug, "no-such-thread"), default),
+            "thread.not_found", "an unknown name answers not-found");
+
         Check.Fails(await update.Handle(new UpdateThreadCommand(owner, Guid.NewGuid(),
+                "thread-8",
                 "X", "Y", 0, evidence), default),
             "thread.not_found", "editing a thread that is not there is refused");
 

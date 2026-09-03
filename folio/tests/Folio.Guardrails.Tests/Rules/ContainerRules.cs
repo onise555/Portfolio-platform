@@ -1,4 +1,3 @@
-using System.Reflection;
 using Folio.Application.Abstractions;
 using Folio.TestKit;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,8 +50,88 @@ public static class ContainerRules
 
         // The decorator is opt-out-proof only if it is actually in the chain.
         var sample = services.GetRequiredService<ICommandHandler<Folio.Application.Portfolios.CreatePortfolioCommand, Guid>>();
-        Check.True(sample.GetType().Name.StartsWith("LoggingCommandHandler"),
+        Check.True(sample.GetType().Name.StartsWith("LoggingCommandHandler", StringComparison.Ordinal),
             $"handlers are wrapped in the logging decorator (got {sample.GetType().Name})");
+
+        EveryEventIsHeard(services);
+    }
+
+    /// <summary>
+    /// Domain events that are deliberately raised with nothing listening, and why. The reason is
+    /// required for the same purpose it is required in <see cref="ReachabilityRules"/>: a bare
+    /// list of names is somewhere to put a gap and stop thinking about it.
+    /// </summary>
+    private static readonly Dictionary<string, string> Unheard = new(StringComparer.Ordinal)
+    {
+        ["PasswordResetRequested"] =
+            "Carries the plaintext token to whatever will deliver it. Mail delivery is deliberately "
+            + "outside v1, and the token is returned to the caller in the meantime.",
+        ["UserRegistered"] =
+            "A welcome message has no sender until mail exists. Raised now so the history is "
+            + "complete rather than starting on the day someone writes the handler.",
+    };
+
+    /// <summary>
+    /// Every domain event either has a subscriber or is on the list above.
+    ///
+    /// <para>The failure this exists for is not hypothetical and not rare: six of eleven events
+    /// were raised with nothing listening, including three rows of SPEC 6.1's own cache table. It
+    /// is invisible by construction - the event is defined, raised, serialised and written to the
+    /// outbox exactly as a working one would be, and the only difference is that the dispatcher
+    /// finds no handler and moves on. Nothing throws. Nothing logs. The feature simply does not
+    /// happen.</para>
+    ///
+    /// <para>The worse half is the one this was written after: an aggregate method that raises no
+    /// event at all. Unpublish and Archive both took content off the public web and announced
+    /// nothing, so every cache went on serving it. A check on raised-but-unheard events would not
+    /// have caught that - but it is the same blind spot, and this is the half a test can see.</para>
+    /// </summary>
+    private static void EveryEventIsHeard(IServiceProvider services)
+    {
+        Check.Section("Composition root / every event is heard");
+
+        var events = typeof(Folio.Domain.Common.IDomainEvent).Assembly.GetTypes()
+            .Where(t => t is { IsAbstract: false, IsInterface: false }
+                        && typeof(Folio.Domain.Common.IDomainEvent).IsAssignableFrom(t))
+            .Select(t => t.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Check.True(events.Count > 10, $"the domain was walked and reports {events.Count} events");
+
+        var heard = services.GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+            .Select(h => h.EventType)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Check.True(heard.Count > 0, $"the container reports {heard.Count} subscribed event types");
+
+        var silent = events.Where(e => !heard.Contains(e) && !Unheard.ContainsKey(e))
+            .OrderBy(e => e, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(silent.Count == 0,
+            silent.Count == 0
+                ? "every domain event either has a subscriber or a stated reason for having none"
+                : "these events are raised and nothing listens, so the work they were meant to "
+                  + "trigger silently does not happen - " + string.Join(", ", silent));
+
+        // A handler subscribed to a name no event carries never fires, and reads as coverage.
+        var orphans = heard.Where(h => !events.Contains(h))
+            .OrderBy(h => h, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(orphans.Count == 0,
+            orphans.Count == 0
+                ? "no handler waits on an event type the domain does not raise"
+                : "these handlers subscribe to events that do not exist - " + string.Join(", ", orphans));
+
+        var stale = Unheard.Keys.Where(e => heard.Contains(e) || !events.Contains(e))
+            .OrderBy(e => e, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? "no allowance is kept for an event that now has a subscriber or no longer exists"
+                : $"these allowances are out of date - {string.Join(", ", stale)}");
     }
 
     private static string Trim(string message)

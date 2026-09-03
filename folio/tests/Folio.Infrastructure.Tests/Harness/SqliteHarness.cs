@@ -1,7 +1,8 @@
+using Folio.Infrastructure.Audit;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
-using Folio.TestKit;
 using Folio.Infrastructure.Persistence.Projections;
+using Folio.TestKit;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +34,17 @@ public sealed class SqliteHarness : IDisposable
                 new ConcurrencyStampInterceptor(),
                 new OutboxSaveChangesInterceptor(),
                 new ProjectionSyncInterceptor(),
-                new TimestampInterceptor(new FixedClock()))
+                new TimestampInterceptor(new FixedClock()),
+
+                // For the same reason the counter is here, and it was missing for longer: the
+                // audit log is registered in DI and was exercised by nothing. Every write in this
+                // suite ran without it, so "the audit log works" was an untested claim about
+                // production behaviour that no test could have contradicted.
+                new AuditSaveChangesInterceptor(new HarnessUser(), new FixedClock()),
+
+                // Registered here as well as in DI, or a budget test against this harness would
+                // count nothing and pass for the wrong reason.
+                new QueryCountingInterceptor())
             .Options;
         return new FolioDbContext(options);
     }
@@ -53,4 +64,15 @@ public sealed class SqliteHarness : IDisposable
     }
 
     public void Dispose() => _connection.Dispose();
+}
+
+/// <summary>
+/// A known actor, so an audit row can be asserted to carry one. A null actor is a legitimate
+/// production state - a background job has no user - but it is not the case worth pinning here.
+/// </summary>
+internal sealed class HarnessUser : Folio.Application.Abstractions.ICurrentUser
+{
+    public static readonly Guid Id = new("11111111-2222-3333-4444-555555555555");
+
+    public Guid? UserId => Id;
 }

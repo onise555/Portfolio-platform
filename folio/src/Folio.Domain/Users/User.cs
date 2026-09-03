@@ -38,6 +38,24 @@ public sealed class User : AggregateRoot<UserId>
     /// and TOTP closes most of the gap with none. ADR-13 records that as a decision rather than
     /// leaving it as a gap somebody finds later.</para>
     /// </summary>
+    public const int MaxPasskeys = 10;
+
+    private readonly List<Passkey> _passkeys = new();
+
+    /// <summary>
+    /// The owner's own time zone. Quiet hours are a statement about somebody's night, and a
+    /// notification judged in UTC silences the wrong nine hours for most of the world.
+    /// </summary>
+    public string TimeZone { get; private set; } = "UTC";
+
+    /// <summary>Which language to write to them in. Separate from the site's content language:
+    /// the portfolio can be English while its owner reads Georgian.</summary>
+    public string Locale { get; private set; } = "en";
+
+    /// <summary>Distinct from the portfolio's profile avatar - this is the person operating the
+    /// admin, and one account may run more than one portfolio.</summary>
+    public MediaId? Avatar { get; private set; }
+
     public string? TotpSecret { get; private set; }
 
     public bool TwoFactorEnabled => TotpSecret is not null;
@@ -126,6 +144,70 @@ public sealed class User : AggregateRoot<UserId>
     /// needs a cryptographic random source and a domain that reached for one would be reaching
     /// past its own boundary.
     /// </summary>
+    /// <summary>
+    /// Registered authenticators. SPEC 7.2 puts these first, ahead of TOTP and well ahead of the
+    /// password: a passkey cannot be phished, because the signature is bound to the origin that
+    /// asked for it and the private key never leaves the device.
+    /// </summary>
+    public IReadOnlyList<Passkey> Passkeys => _passkeys;
+
+    public bool HasPasskey => _passkeys.Count > 0;
+
+    public Result AddPasskey(Passkey passkey)
+    {
+        if (Status != UserStatus.Active)
+            return Result.Fail(new Error("user.inactive", "Only an active account can register a passkey."));
+
+        if (_passkeys.Count >= MaxPasskeys)
+            return Result.Fail(new Error("passkey.limit", $"At most {MaxPasskeys} passkeys."));
+
+        // Registering the same authenticator twice would leave two rows with independent sign
+        // counters, and the stale one would then look like a clone of the fresh one.
+        if (_passkeys.Any(p => p.CredentialId.SequenceEqual(passkey.CredentialId)))
+            return Result.Fail(new Error("passkey.duplicate", "That authenticator is already registered."));
+
+        _passkeys.Add(passkey);
+        return Result.Ok();
+    }
+
+    public Result RemovePasskey(byte[] credentialId)
+    {
+        var removed = _passkeys.RemoveAll(p => p.CredentialId.SequenceEqual(credentialId));
+
+        if (removed == 0)
+            return Result.Fail(new Error("passkey.not_found", "No such passkey is registered."));
+
+        // The security stamp changes, so any session that was riding on the removed authenticator
+        // stops being valid. Removing a lost device has to actually log that device out.
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    public Passkey? FindPasskey(byte[] credentialId) =>
+        _passkeys.FirstOrDefault(p => p.CredentialId.SequenceEqual(credentialId));
+
+    /// <summary>
+    /// Preferences, set together because they are edited together on one screen and are all
+    /// about how this person is addressed rather than what they may do.
+    /// </summary>
+    public Result SetPreferences(string? timeZone, string? locale, MediaId? avatar)
+    {
+        if (string.IsNullOrWhiteSpace(timeZone) || timeZone.Trim().Length > 60)
+            return Result.Fail(new Error("user.time_zone", "A time zone is required (max 60 chars)."));
+
+        // Two letters, optionally with a region: "ka", "en-GB". Validated because an unknown
+        // locale renders as its own raw string somewhere a person will read it.
+        var code = (locale ?? "en").Trim();
+
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z]{2}(-[A-Za-z]{2,4})?$"))
+            return Result.Fail(new Error("user.locale", "A locale looks like \"ka\" or \"en-GB\"."));
+
+        TimeZone = timeZone.Trim();
+        Locale = code;
+        Avatar = avatar;
+        return Result.Ok();
+    }
+
     public Result EnableTwoFactor(string secret)
     {
         if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length is < 16 or > 128)

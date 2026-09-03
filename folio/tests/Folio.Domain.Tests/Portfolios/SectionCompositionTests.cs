@@ -19,7 +19,7 @@ public static class SectionCompositionTests
 
         var hoverSection = new PortfolioSection(SectionKind.Work, Slug.Create("work").Value, 0, true, null, WorkFilter.All,
             Motion: MotionFixtures.Hover());
-        Check.Fails(portfolio.ReplaceSections(new[] { hoverSection }),
+        Check.Fails(portfolio.ReplaceSections(new[] { hoverSection }, clock),
             "portfolio.section_motion", "hover-triggered section motion rejected");
 
         var articleStyle = StyleSpec.Create(SemanticTag.Article, fontStep: 2,
@@ -30,7 +30,7 @@ public static class SectionCompositionTests
             Layout: LayoutSpec.Create(LayoutPrimitive.Stack).Value,
             Motion: MotionFixtures.SafeFade(),
             Style: articleStyle);
-        Check.Ok(portfolio.ReplaceSections(new[] { styled }), "fully styled section accepted");
+        Check.Ok(portfolio.ReplaceSections(new[] { styled }, clock), "fully styled section accepted");
 
         var theme = ThemeTests.BuildNoir(portfolio.Id);
         Check.Ok(portfolio.SetTheme(theme.Id, clock), "theme attached to portfolio");

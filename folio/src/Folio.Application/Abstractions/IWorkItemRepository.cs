@@ -1,4 +1,5 @@
 using Folio.Application.Common;
+using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
@@ -22,6 +23,24 @@ public interface IWorkItemRepository
 
     /// <summary>Unpaged, for cascade deletes and sitemap generation only.</summary>
     Task<IReadOnlyList<WorkItem>> ListAll(PortfolioId portfolioId, bool publishedOnly, CancellationToken ct);
+
+    /// <summary>
+    /// Every other published item in the portfolio, with how much each shares with the source.
+    ///
+    /// <para>Counted in SQL against the projection tables - that is what they are for. Doing it
+    /// in memory would mean loading every work item and its JSON to answer a question that is
+    /// asked at the bottom of every case study page.</para>
+    /// </summary>
+    Task<IReadOnlyList<RelatedCandidate>> FindRelated(
+        PortfolioId portfolioId, WorkItemId sourceId, CancellationToken ct);
+
+    /// <summary>
+    /// One page of published work continuing from <paramref name="after"/>, plus whether more
+    /// follows. Stable where offset paging is not: a publish mid-read cannot make the next page
+    /// repeat or skip an item.
+    /// </summary>
+    Task<(IReadOnlyList<WorkItem> Items, bool HasMore)> ListAfter(
+        PortfolioId portfolioId, WorkFilter filter, Common.WorkCursor? after, int size, CancellationToken ct);
 
     void Add(WorkItem item);
     void Remove(WorkItem item);

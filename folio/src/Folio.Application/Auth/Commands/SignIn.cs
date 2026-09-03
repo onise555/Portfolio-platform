@@ -1,5 +1,4 @@
 using Folio.Application.Abstractions;
-using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 
@@ -12,7 +11,8 @@ public sealed record SignInCommand(string Email, string Password) : ICommand<Sig
 /// "wrong password" would turn the login form into an account-enumeration oracle, and the extra
 /// hash on the miss path keeps the timing from doing the same thing.
 /// </summary>
-public sealed class SignInHandler : ICommandHandler<SignInCommand, SignedInUserDto>
+public sealed class SignInHandler
+    : ICommandHandler<SignInCommand, SignedInUserDto>, Behaviors.IWritesOutsideTransaction
 {
     private static readonly Error InvalidCredentials =
         new("auth.invalid_credentials", "Email or password is incorrect.");

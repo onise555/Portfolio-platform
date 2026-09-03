@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Folio.Domain.Common;
@@ -13,7 +12,16 @@ namespace Folio.Api.Common;
 /// </summary>
 public static class CachedResults
 {
-    private static readonly JsonSerializerOptions Options = new()
+    /// <summary>
+    /// <c>JsonSerializerDefaults.Web</c>, matching what <c>Results.Ok</c> uses everywhere else.
+    ///
+    /// <para>A bare <c>new JsonSerializerOptions()</c> is <c>General</c>, which serialises
+    /// PascalCase - so every cached public response used to disagree with every uncached one
+    /// about the shape of its own field names. A client reading the portfolio would have got
+    /// <c>Slug</c> from one route and <c>slug</c> from the next, and the endpoint most likely to
+    /// be consumed by somebody else's code was the one that differed.</para>
+    /// </summary>
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() }

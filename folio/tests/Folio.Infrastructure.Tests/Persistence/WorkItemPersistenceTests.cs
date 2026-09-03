@@ -82,7 +82,7 @@ public static class WorkItemPersistenceTests
 
             var project = loaded;
             Check.True(project.Facet<CodeFacet>()!.TechStack.Count == 1, "tech stack restored");
-            Check.True(project.Facet<CodeFacet>()!.Repository!.Value.EndsWith("subtitle-translator"),
+            Check.True(project.Facet<CodeFacet>()!.Repository!.Value.EndsWith("subtitle-translator", StringComparison.Ordinal),
                 "repository url restored");
             Check.True(project.Blocks.Count == 4, "all four blocks restored");
             Check.True(project.Blocks[0] is RichTextBlock && project.Blocks[3] is DecisionBlock,

@@ -1,14 +1,19 @@
+using Folio.Domain.Assistant;
 using Folio.Domain.Common;
 using Folio.Domain.Content;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Media;
+using Folio.Domain.Notifications;
+using Folio.Domain.Pages;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
+using Folio.Domain.Site;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Audit;
+using Folio.Infrastructure.Idempotency;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Seo;
 using Microsoft.EntityFrameworkCore;
@@ -31,11 +36,23 @@ public sealed class FolioDbContext : DbContext
     public DbSet<Discipline> Disciplines => Set<Discipline>();
     public DbSet<Domain.Threads.Thread> Threads => Set<Domain.Threads.Thread>();
     public DbSet<ContentSnapshot> ContentSnapshots => Set<ContentSnapshot>();
+    public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<Page> Pages => Set<Page>();
+    public DbSet<Redirect> Redirects => Set<Redirect>();
+    public DbSet<SpecPreset> SpecPresets => Set<SpecPreset>();
+    public DbSet<MediaCollection> MediaCollections => Set<MediaCollection>();
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+    public DbSet<EmailSuppression> EmailSuppressions => Set<EmailSuppression>();
+    public DbSet<Projections.MediaReferenceRow> MediaReferences => Set<Projections.MediaReferenceRow>();
+    public DbSet<Passkeys.WebAuthnChallenge> WebAuthnChallenges => Set<Passkeys.WebAuthnChallenge>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -48,6 +65,14 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<PresentationProfileId>().HaveConversion<PresentationProfileIdConverter>();
         configurationBuilder.Properties<DisciplineId>().HaveConversion<DisciplineIdConverter>();
         configurationBuilder.Properties<ThreadId>().HaveConversion<ThreadIdConverter>();
+        configurationBuilder.Properties<SiteSettingsId>().HaveConversion<SiteSettingsIdConverter>();
+        configurationBuilder.Properties<PageId>().HaveConversion<PageIdConverter>();
+        configurationBuilder.Properties<RedirectId>().HaveConversion<RedirectIdConverter>();
+        configurationBuilder.Properties<SpecPresetId>().HaveConversion<SpecPresetIdConverter>();
+        configurationBuilder.Properties<ConversationId>().HaveConversion<ConversationIdConverter>();
+        configurationBuilder.Properties<NotificationSettingsId>().HaveConversion<NotificationSettingsIdConverter>();
+        configurationBuilder.Properties<EmailSuppressionId>().HaveConversion<EmailSuppressionIdConverter>();
+        configurationBuilder.Properties<MediaCollectionId>().HaveConversion<MediaCollectionIdConverter>();
         configurationBuilder.Properties<SnapshotId>().HaveConversion<SnapshotIdConverter>();
         configurationBuilder.Properties<BlockId>().HaveConversion<BlockIdConverter>();
         configurationBuilder.Properties<TechnologyId>().HaveConversion<TechnologyIdConverter>();

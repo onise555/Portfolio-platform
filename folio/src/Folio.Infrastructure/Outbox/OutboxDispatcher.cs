@@ -1,3 +1,4 @@
+using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -111,7 +112,24 @@ public sealed class OutboxDispatcher : BackgroundService
             .Take(options.BatchSize)
             .ToListAsync(ct);
 
+        // The lag, taken from the batch already in hand rather than by a second query. Ordered by
+        // sequence, so the first row is the oldest thing still waiting - which is the number that
+        // distinguishes a big queue that drains from a small one that is stuck.
+        FolioMetrics.OutboxLagSeconds.Record(
+            pending.Count == 0 ? 0 : Math.Max(0, (now - pending[0].OccurredAt).TotalSeconds));
+
         if (pending.Count == 0) return;
+
+        // Which handlers have already dealt with which of these messages. Read once for the
+        // whole batch rather than per handler: without it, a message whose second handler threw
+        // would run its first handler again on every retry.
+        var ids = pending.Select(m => m.MessageId).ToList();
+        var alreadyDone = (await db.ProcessedMessages
+                .Where(p => ids.Contains(p.MessageId))
+                .Select(p => new { p.MessageId, p.Handler })
+                .ToListAsync(ct))
+            .Select(p => (p.MessageId, p.Handler))
+            .ToHashSet();
 
         foreach (var message in pending)
         {
@@ -120,7 +138,23 @@ public sealed class OutboxDispatcher : BackgroundService
             try
             {
                 foreach (var handler in matching)
+                {
+                    var name = handler.GetType().Name;
+                    if (alreadyDone.Contains((message.MessageId, name)))
+                    {
+                        _logger.LogDebug(
+                            "Outbox {MessageId} was already handled by {Handler}; skipping.",
+                            message.MessageId, name);
+                        continue;
+                    }
+
                     await handler.Handle(message, ct);
+
+                    // Recorded immediately, so a later handler throwing cannot undo the fact
+                    // that this one succeeded. Saved with the message state below, in the one
+                    // transaction that closes out this batch.
+                    db.ProcessedMessages.Add(new ProcessedMessage(message.MessageId, name, now));
+                }
 
                 message.ProcessedAt = now;
                 message.LastError = null;
@@ -138,6 +172,11 @@ public sealed class OutboxDispatcher : BackgroundService
                 if (message.Attempts >= options.MaxAttempts)
                 {
                     message.ParkedAt = now;
+
+                    // Counted as well as logged. A log line is where a parked message goes to be
+                    // read by nobody; a counter is what an alert can watch, and this one should
+                    // sit at zero.
+                    FolioMetrics.RecordParked(message.Type);
 
                     // An error, not a warning: this one is finished failing and needs a person.
                     _logger.LogError(ex,
@@ -160,6 +199,32 @@ public sealed class OutboxDispatcher : BackgroundService
             }
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Only one thing in this batch can collide: an inbox row another instance wrote
+            // between the read above and here. The semaphore rules that out within a process,
+            // so this is the two-replica case.
+            //
+            // Losing the whole batch to it would be the worse outcome - the message state would
+            // roll back and every message here would be delivered again. So the losing inbox
+            // rows are dropped and the batch is saved without them.
+            var duplicates = db.ChangeTracker.Entries<ProcessedMessage>()
+                .Where(e => e.State == EntityState.Added)
+                .ToList();
+
+            if (duplicates.Count == 0) throw;
+
+            _logger.LogWarning(ex,
+                "Outbox batch hit a concurrent inbox write; {Count} record(s) dropped and the "
+                + "batch saved without them.", duplicates.Count);
+
+            foreach (var entry in duplicates) entry.State = EntityState.Detached;
+
+            await db.SaveChangesAsync(ct);
+        }
     }
 }

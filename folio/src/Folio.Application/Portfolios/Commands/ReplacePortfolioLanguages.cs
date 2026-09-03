@@ -11,8 +11,10 @@ public sealed record ReplacePortfolioLanguagesCommand(
 
 public sealed class ReplacePortfolioLanguagesHandler : PortfolioCommandHandler<ReplacePortfolioLanguagesCommand>
 {
-    public ReplacePortfolioLanguagesHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public ReplacePortfolioLanguagesHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioLanguagesCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioLanguagesCommand c) => c.PortfolioId;
@@ -28,6 +30,6 @@ public sealed class ReplacePortfolioLanguagesHandler : PortfolioCommandHandler<R
         });
         if (entries.IsFailure) return entries;
 
-        return portfolio.ReplaceLanguages(entries.Value);
+        return portfolio.ReplaceLanguages(entries.Value, _clock);
     }
 }

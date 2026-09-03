@@ -24,6 +24,8 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
             .HasConversion(Persist.WorkIds, Persist.ListComparer<WorkItemId>());
 
         b.Ignore(x => x.Highlighted);
+        b.Property(x => x.PrivateNote).HasMaxLength(500);
+
         b.Ignore(x => x.DomainEvents);
     }
 }

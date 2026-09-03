@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Folio.Domain.Common;
 
 namespace Folio.Domain.Sharing;
@@ -16,13 +15,17 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     private ShareLink(
         ShareLinkId id, PortfolioId portfolioId, ShareToken token, string label,
         DateTimeOffset expiresAt, string? introMessage, AudienceLens lens, bool includesDrafts,
-        WorkItemId? scopedTo, DateTimeOffset createdAt) : base(id)
+        WorkItemId? scopedTo, DisciplineId? focus, UserId? createdBy, string? privateNote,
+        DateTimeOffset createdAt) : base(id)
     {
         PortfolioId = portfolioId;
         Token = token;
         Label = label;
         ExpiresAt = expiresAt;
         IntroMessage = introMessage;
+        Focus = focus;
+        CreatedBy = createdBy;
+        PrivateNote = privateNote;
         Lens = lens;
         IncludesDrafts = includesDrafts;
         ScopedTo = scopedTo;
@@ -55,6 +58,26 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     public bool IncludesDrafts { get; private set; }
 
     /// <summary>
+    /// The discipline this link leans toward. ARCHITECTURE 02.5: sending a link for a C# role
+    /// should put the backend first <em>without the game and the film disappearing</em> - it
+    /// changes the weight, never the contents.
+    ///
+    /// <para>That distinction is the whole point. Hiding a discipline by omission is a lie about
+    /// who the person is, and it destroys the one argument this portfolio exists to make.</para>
+    /// </summary>
+    public DisciplineId? Focus { get; private set; }
+
+    /// <summary>Who minted it. A link is somebody's outreach, and the list is only prunable
+    /// when it says whose.</summary>
+    public UserId? CreatedBy { get; private set; }
+
+    /// <summary>
+    /// The owner's own note - "met at the meetup, wants backend". Never rendered to the
+    /// recipient: it is the reason the link was sent, not part of what was sent.
+    /// </summary>
+    public string? PrivateNote { get; private set; }
+
+    /// <summary>
     /// The single work item this link shows, or null for the whole portfolio.
     ///
     /// <para>A scoped link answers one question - here is the piece you asked about - without
@@ -70,7 +93,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         PortfolioId portfolioId, string label, DateTimeOffset expiresAt, IDateTimeProvider clock,
         IReadOnlyList<WorkItemId>? highlighted = null, string? introMessage = null,
         AudienceLens lens = AudienceLens.None, bool includesDrafts = false,
-        WorkItemId? scopedTo = null)
+        WorkItemId? scopedTo = null,
+        DisciplineId? focus = null, UserId? createdBy = null, string? privateNote = null)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Trim().Length > 80)
             return Result<IssuedShareLink>.Fail(new Error("sharelink.label", "Label is required (max 80 chars)."));
@@ -91,6 +115,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
         var link = new ShareLink(ShareLinkId.New(), portfolioId, stored,
             label.Trim(), expiresAt, introMessage?.Trim(), lens, includesDrafts, scopedTo,
+            focus, createdBy,
+            string.IsNullOrWhiteSpace(privateNote) ? null : privateNote.Trim(),
             clock.UtcNow);
         link._highlighted.AddRange(items);
 

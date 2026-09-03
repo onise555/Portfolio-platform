@@ -12,15 +12,15 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 | Path | What |
 |---|---|
-| `folio/` | ASP.NET Core 8 backend, nine projects. ~92% of the content backend, roughly half of the specification — chapters 3, 4, 5, 16, 20 and 21 have no code. Target design in `docs/ARCHITECTURE.html` |
+| `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
 | `folio-app/` | Angular 20 workspace, zoneless, SSR. Stage 1 — the design library exports two symbols and only the home route exists. The `folio-app-v0.5` patch bundle is not applied |
 
 ## Backend, already built
 
-- **Domain**: 133 types, 53 enums. Thirteen aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 120 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 162 types, 63 enums. Twenty-one aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 187 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 125 Minimal API endpoints, 185 stable error codes, cookie auth `SameSite=Strict`.
+- **Api**: 193 Minimal API endpoints, 429 stable error codes, cookie auth `SameSite=Strict`.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own
@@ -81,7 +81,9 @@ The frontend surfaces these, it never duplicates the check.
   Text: Public Sans + Noto Sans Georgian. Technical: JetBrains Mono.
   See `folio-app/src/styles/typography.css` — earlier revisions of this file said
   "Source Serif 4", which was never what the code used.
-- Hairline borders `#DFDCD6`, canvas `#FAF9F7`, ink `#111014`, one accent `#A03A20`.
+- Hairline borders `#E4E0D6`, canvas `#FBFAF8`, ink `#16150F`, one accent `#A6402A` (6.2:1).
+  These are read from `folio-app/src/styles/tokens.css`, which is the only place they are decided;
+  the four values written here before were a fourth palette nobody had implemented.
   Dark mode lifts the accent to `#E2714F` to keep AA.
 - Reading column 62ch. Spacing on an 8px rhythm, nothing between steps.
 - Index rows instead of card grids on the public site. Hover: underline sweeps left to right,
@@ -96,19 +98,35 @@ The frontend surfaces these, it never duplicates the check.
 "Cost" not "Trade-offs". Contact is not in the nav; the email is the footer at display size.
 No exclamation marks. Errors name the cause and the remedy in one sentence.
 
+## Which plan to follow
+
+`docs/OWNERSHIP.md` is the rule (BUILD-PLAN task D7). Two halves:
+
+**Code > generated > written.** When a document disagrees with the running system, the document
+is stale — not up for discussion. `DocumentationRules` enforces this on every run.
+
+**One question, one document.** Structure → `ARCHITECTURE.html`. Behaviour → `SPEC.md`. Order →
+`BUILD-PLAN.html` (88 tasks, S0–S7). Reality → the code and `/api/v1/public/architecture`.
+`SCHEMA.html` is a record of intent, superseded by ARCHITECTURE where they disagree.
+
 ## Known gaps, in priority order
 
-1. **First EF migration not generated.** `EnsureCreated` cannot evolve a schema. Do this before
-   any real content is entered.
-2. **Version snapshots and rollback.** The spec marked this critical, nothing writes one. A bad
-   edit to a published case study is currently unrecoverable. The outbox already carries
-   `WorkItemPublished` and `PortfolioPublished`; the handler is an afternoon.
-3. **Preview tokens for drafts.** Draft state exists, `/preview/{token}` does not, so an
-   unpublished case study cannot be shown to anyone.
-4. `Strict-Transport-Security` and `Server-Timing` headers. Ten minutes, with the deploy stage.
-5. EXIF stripping on upload. A phone photo carries GPS.
-6. Localization: not started. `LocalizedText` **does not exist** — this file previously claimed it
-   did. Lands with the admin zone because public DTOs do not change shape.
+The backend is closed against both plans. What remains needs something this repository does not
+have rather than more code:
+
+1. **Never run on CI.** No remote, so `verify.yml` has never executed on a real runner. "Green"
+   means green on one machine.
+2. **Every integration is unexercised.** Telegram, SMTP, Twilio, web push, Redis, OTLP and the
+   model each read a configuration section and disable themselves when it is absent (ADR-25).
+   None has spoken to a real endpoint.
+3. **77 of 82 identifier columns have no foreign key.** Aggregates reference each other by id
+   only; the five FKs that exist are the projection tables cascading from `WorkItems`.
+   Referential integrity lives in `ReferenceGuard`, which loads the tables it checks into memory.
+4. **Three domain events have no subscriber**: `ShareLinkOpened` (SPEC 5 names it as a
+   notification kind), `PasswordResetRequested` (should send mail), `UserRegistered`.
+5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
+   proved by `CacheTests`; the rest waits for Docker.
+6. **No SSR front end.** Deferred deliberately.
 
 ## Next work on the frontend
 

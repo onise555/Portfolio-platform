@@ -36,11 +36,11 @@ public static class ConcurrencyTests
         var a = await first.Portfolios.FirstAsync(p => p.Id == id);
         var b = await second.Portfolios.FirstAsync(p => p.Id == id);
 
-        a.UpdateProfile(Profile.Create("Probe", "Edited in tab one").Value);
+        a.UpdateProfile(Profile.Create("Probe", "Edited in tab one").Value, clock);
         await first.SaveChangesAsync();
         Check.True(true, "the first writer saves normally");
 
-        b.UpdateProfile(Profile.Create("Probe", "Edited in tab two").Value);
+        b.UpdateProfile(Profile.Create("Probe", "Edited in tab two").Value, clock);
 
         var conflicted = false;
         try { await second.SaveChangesAsync(); }

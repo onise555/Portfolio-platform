@@ -24,34 +24,63 @@ public sealed class GetWorkItemByIdHandler : IQueryHandler<GetWorkItemByIdQuery,
         var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
         return loaded.IsFailure
             ? Result<WorkItemDto>.Fail(loaded.Error)
-            : Result<WorkItemDto>.Ok(WorkItemProjection.ToDto(loaded.Value));
+            : Result<WorkItemDto>.Ok(WorkItemProjection.ToOwnerDto(loaded.Value));
     }
 }
 
-public sealed record GetPublishedWorkItemQuery(string PortfolioSlug, string WorkSlug) : IQuery<WorkItemDto>;
+/// <summary>What the visitor asked for, or the address it moved to.</summary>
+public sealed record PublicWorkItemResult(WorkItemDto? Item, string? MovedToSlug);
 
-public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWorkItemQuery, WorkItemDto>
+public sealed record GetPublishedWorkItemQuery(string PortfolioSlug, string WorkSlug)
+    : IQuery<PublicWorkItemResult>;
+
+public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWorkItemQuery, PublicWorkItemResult>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
 
-    public GetPublishedWorkItemHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
+    private readonly ISlugRedirectStore _redirects;
+
+    public GetPublishedWorkItemHandler(
+        IPortfolioRepository portfolios, IWorkItemRepository work, ISlugRedirectStore redirects)
     {
         _portfolios = portfolios;
         _work = work;
+        _redirects = redirects;
     }
 
-    public async Task<Result<WorkItemDto>> Handle(GetPublishedWorkItemQuery q, CancellationToken ct)
+    public async Task<Result<PublicWorkItemResult>> Handle(GetPublishedWorkItemQuery q, CancellationToken ct)
     {
         var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
         if (portfolio is null || portfolio.State != PublicationState.Published)
-            return Result<WorkItemDto>.Fail(ApplicationErrors.PortfolioNotFound);
+            return Result<PublicWorkItemResult>.Fail(ApplicationErrors.PortfolioNotFound);
 
         var item = await _work.GetBySlug(portfolio.Id, q.WorkSlug, ct);
-        if (item is null || item.State != PublicationState.Published)
-            return Result<WorkItemDto>.Fail(ApplicationErrors.WorkNotFound);
 
-        return Result<WorkItemDto>.Ok(WorkItemProjection.ToDto(item));
+        if (item is { State: PublicationState.Published })
+            // summarise: the case study page. BUILD-PLAN U8 - the board and the system notes move
+            // to their own routes, and this read carries their size instead of their contents.
+            return Result<PublicWorkItemResult>.Ok(
+                new PublicWorkItemResult(WorkItemProjection.ToDto(item, summarise: true), null));
+
+        // Only a genuinely absent slug can be a rename; a draft was never reachable under it.
+        //
+        // This is the half that was missing. Renaming a work item raises WorkItemSlugChanged, an
+        // outbox handler writes the redirect row, and the store can resolve it - and nothing ever
+        // asked. Every link already sent to a renamed case study answered 404, while the same
+        // rename on a portfolio answered 301, because the portfolio read has always done this.
+        //
+        // A case study is the thing people actually send. The portfolio read's own reason applies
+        // here with more force: the link in someone's inbox still works, and a search engine
+        // carries the ranking across instead of dropping the page.
+        if (item is null)
+        {
+            var current = await _redirects.ResolveWorkItem(q.PortfolioSlug, q.WorkSlug, ct);
+            if (current is not null)
+                return Result<PublicWorkItemResult>.Ok(new PublicWorkItemResult(null, current));
+        }
+
+        return Result<PublicWorkItemResult>.Fail(ApplicationErrors.WorkNotFound);
     }
 }
 
@@ -114,5 +143,123 @@ public sealed class ListPublishedWorkHandler : IQueryHandler<ListPublishedWorkQu
             portfolio.Id, filter.Value, publishedOnly: true, PageRequest.Of(q.Page, q.Size), ct);
 
         return Result<Page<WorkItemSummaryDto>>.Ok(page.Map(WorkItemProjection.ToSummary));
+    }
+}
+
+// SPEC 19: a Georgian version per work item, optional. The English on the item itself is the
+// primary language, so a missing translation falls back rather than failing.
+
+public sealed record SetTranslationCommand(
+    Guid ActorId, Guid WorkItemId, string Language, string Title, string Summary) : ICommand<bool>;
+
+public sealed record RemoveTranslationCommand(
+    Guid ActorId, Guid WorkItemId, string Language) : ICommand<bool>;
+
+public sealed class SetTranslationHandler : ICommandHandler<SetTranslationCommand, bool>
+{
+    private readonly IWorkItemRepository _work;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public SetTranslationHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _work = work;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(SetTranslationCommand c, CancellationToken ct)
+    {
+        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        if (item.IsFailure) return Result<bool>.Fail(item.Error);
+
+        var translation = Translation.Create(c.Language, c.Title, c.Summary);
+        if (translation.IsFailure) return Result<bool>.Fail(translation.Error);
+
+        var set = item.Value.SetTranslation(translation.Value);
+        if (set.IsFailure) return Result<bool>.Fail(set.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class RemoveTranslationHandler : ICommandHandler<RemoveTranslationCommand, bool>
+{
+    private readonly IWorkItemRepository _work;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public RemoveTranslationHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _work = work;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RemoveTranslationCommand c, CancellationToken ct)
+    {
+        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        if (item.IsFailure) return Result<bool>.Fail(item.Error);
+
+        var removed = item.Value.RemoveTranslation(c.Language);
+        if (removed.IsFailure) return Result<bool>.Fail(removed.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+// BUILD-PLAN A12. Offered alongside the page/size list rather than replacing it: an existing
+// client keeps working, and a client that cares about correctness under concurrent publishing
+// has a stable path. Both read the same filtered query.
+
+public sealed record ListPublishedWorkByCursorQuery(
+    string PortfolioSlug, string? Facets, string? DisciplineIds, string? TagIds,
+    string? Cursor, int? Size) : IQuery<CursorPage<WorkItemSummaryDto>>;
+
+public sealed class ListPublishedWorkByCursorHandler
+    : IQueryHandler<ListPublishedWorkByCursorQuery, CursorPage<WorkItemSummaryDto>>
+{
+    public const int DefaultSize = 20;
+    public const int MaxSize = 100;
+
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
+
+    public ListPublishedWorkByCursorHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
+    {
+        _portfolios = portfolios;
+        _work = work;
+    }
+
+    public async Task<Result<CursorPage<WorkItemSummaryDto>>> Handle(
+        ListPublishedWorkByCursorQuery q, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != PublicationState.Published)
+            return Result<CursorPage<WorkItemSummaryDto>>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
+        if (filter.IsFailure) return Result<CursorPage<WorkItemSummaryDto>>.Fail(filter.Error);
+
+        var size = Math.Clamp(q.Size ?? DefaultSize, 1, MaxSize);
+
+        // A cursor that cannot be read starts from the beginning. It is what a stale bookmark
+        // produces, and a 400 there helps nobody.
+        var after = WorkCursor.Decode(q.Cursor);
+
+        var (items, hasMore) = await _work.ListAfter(portfolio.Id, filter.Value, after, size, ct);
+
+        // Null on the last page, which is how a client knows to stop without a total it would
+        // need a second query to compute.
+        var next = hasMore && items.Count > 0
+            ? new WorkCursor(items[^1].PublishedAt ?? DateTimeOffset.MinValue, items[^1].Slug.Value).Encode()
+            : null;
+
+        return Result<CursorPage<WorkItemSummaryDto>>.Ok(new CursorPage<WorkItemSummaryDto>(
+            items.Select(WorkItemProjection.ToSummary).ToList(), next));
     }
 }

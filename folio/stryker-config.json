@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-net/master/src/Stryker.Core/Stryker.Core/schema.json",
+  "stryker-config": {
+    "project": "Folio.Domain.csproj",
+    "test-projects": ["tests/Folio.Domain.Tests/Folio.Domain.Tests.csproj"],
+    "solution": "folio.sln",
+    "reporters": ["html", "progress", "cleartext"],
+    "thresholds": { "high": 85, "low": 70, "break": 60 },
+    "mutation-level": "Standard",
+    "coverage-analysis": "perTest",
+    "ignore-mutations": ["string"],
+    "mutate": [
+      "src/Folio.Domain/**/*.cs",
+      "!src/Folio.Domain/Common/Ids.cs"
+    ]
+  }
+}

@@ -30,5 +30,12 @@ MediaTests.Run();
 FeedbackTests.Run();
 ShareLinkTests.Run();
 UserTests.Run();
+ManagementTests.Run();
+MarkdownSafetyTests.Run();
+ConversationTests.Run();
+NotificationTests.Run();
+PasskeyTests.Run();
+BuilderTests.Run();
+PlannedFieldTests.Run();
 
 return Check.Exit();

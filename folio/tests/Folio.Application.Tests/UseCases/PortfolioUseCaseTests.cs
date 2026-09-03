@@ -42,7 +42,7 @@ public static class PortfolioUseCaseTests
             "portfolio.slug_taken", "duplicate slug rejected");
 
         var stranger = Guid.NewGuid();
-        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow);
+        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Fails(await profile.Handle(new UpdatePortfolioProfileCommand(
                 stranger, pf.Value, "X", "Y", null, null, null, "OpenToWork", null), default),
             "portfolio.forbidden", "non-owner update rejected");
@@ -53,7 +53,7 @@ public static class PortfolioUseCaseTests
 
         Check.Section("About me");
 
-        var contact = new UpdatePortfolioContactHandler(w.Portfolios, w.Uow);
+        var contact = new UpdatePortfolioContactHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await contact.Handle(new UpdatePortfolioContactCommand(
                 owner.Value, pf.Value, "onise@example.com", "+995555123456", "https://cal.com/onise",
                 new[] { new SocialLinkDto("GitHub", null, "https://github.com/onise") }), default),
@@ -62,7 +62,7 @@ public static class PortfolioUseCaseTests
                 owner.Value, pf.Value, "onise@example.com", "abc", null, Array.Empty<SocialLinkDto>()), default),
             "phone.invalid", "invalid phone rejected through the mapper");
 
-        var experience = new ReplacePortfolioExperienceHandler(w.Portfolios, w.Uow);
+        var experience = new ReplacePortfolioExperienceHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await experience.Handle(new ReplacePortfolioExperienceCommand(owner.Value, pf.Value, new[]
         {
             new ExperienceDto("Freelance Fullstack Developer", "Upwork", new DateOnly(2025, 1, 1), null,
@@ -70,20 +70,20 @@ public static class PortfolioUseCaseTests
                 new[] { "Chrome extension with 392 tests" }, null)
         }), default), "experience replaced");
 
-        var education = new ReplacePortfolioEducationHandler(w.Portfolios, w.Uow);
+        var education = new ReplacePortfolioEducationHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await education.Handle(new ReplacePortfolioEducationCommand(owner.Value, pf.Value, new[]
         {
             new EducationDto("IT Academy Step Georgia", "Fullstack Development",
                 new DateOnly(2024, 1, 1), new DateOnly(2025, 1, 1), null)
         }), default), "education replaced");
 
-        var certificates = new ReplacePortfolioCertificatesHandler(w.Portfolios, w.Uow);
+        var certificates = new ReplacePortfolioCertificatesHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await certificates.Handle(new ReplacePortfolioCertificatesCommand(owner.Value, pf.Value, new[]
         {
             new CertificateDto("Fullstack Development", "IT Academy Step", new DateOnly(2025, 1, 15), null, null)
         }), default), "certificates replaced");
 
-        var languages = new ReplacePortfolioLanguagesHandler(w.Portfolios, w.Uow);
+        var languages = new ReplacePortfolioLanguagesHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await languages.Handle(new ReplacePortfolioLanguagesCommand(owner.Value, pf.Value, new[]
         {
             new LanguageDto("Georgian", "Native"), new LanguageDto("English", "Professional")
@@ -99,7 +99,7 @@ public static class PortfolioUseCaseTests
         Check.Fails(await createTech.Handle(new CreateTechnologyCommand(owner.Value, "C#", "csharp", "Language"), default),
             "taxonomy.name_taken", "duplicate technology name rejected");
 
-        var skills = new ReplacePortfolioSkillsHandler(w.Portfolios, w.Uow);
+        var skills = new ReplacePortfolioSkillsHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await skills.Handle(new ReplacePortfolioSkillsCommand(owner.Value, pf.Value, new[]
         {
             new SkillDto(csharp.Value, null, "Primary", "Advanced", "3 projects")
@@ -123,7 +123,7 @@ public static class PortfolioUseCaseTests
         Check.True(page.Skills.Count == 1 && page.Skills[0].TechnologyName == "C#",
             "skill ids are resolved to technology names");
 
-        var unpublish = new UnpublishPortfolioHandler(w.Portfolios, w.Uow);
+        var unpublish = new UnpublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await unpublish.Handle(new UnpublishPortfolioCommand(owner.Value, pf.Value), default),
             "portfolio unpublished");
         Check.Fails(await query.Handle(new GetPublicPortfolioQuery("onise"), default),

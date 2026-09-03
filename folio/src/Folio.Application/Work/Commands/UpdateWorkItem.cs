@@ -83,24 +83,30 @@ public sealed record UnpublishWorkItemCommand(Guid ActorId, Guid WorkItemId) : I
 
 public sealed class UnpublishWorkItemHandler : WorkItemCommandHandler<UnpublishWorkItemCommand>
 {
-    public UnpublishWorkItemHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(work, portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UnpublishWorkItemHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(work, portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UnpublishWorkItemCommand c) => c.ActorId;
     protected override Guid WorkItemOf(UnpublishWorkItemCommand c) => c.WorkItemId;
 
-    protected override Result Apply(WorkItem item, UnpublishWorkItemCommand c) => item.Unpublish();
+    protected override Result Apply(WorkItem item, UnpublishWorkItemCommand c) => item.Unpublish(_clock);
 }
 
 public sealed record ArchiveWorkItemCommand(Guid ActorId, Guid WorkItemId) : ICommand<bool>;
 
 public sealed class ArchiveWorkItemHandler : WorkItemCommandHandler<ArchiveWorkItemCommand>
 {
-    public ArchiveWorkItemHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(work, portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public ArchiveWorkItemHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(work, portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(ArchiveWorkItemCommand c) => c.ActorId;
     protected override Guid WorkItemOf(ArchiveWorkItemCommand c) => c.WorkItemId;
 
-    protected override Result Apply(WorkItem item, ArchiveWorkItemCommand c) => item.Archive();
+    protected override Result Apply(WorkItem item, ArchiveWorkItemCommand c) => item.Archive(_clock);
 }

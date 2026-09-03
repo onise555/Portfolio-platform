@@ -12,8 +12,16 @@ await ThreadUseCaseTests.Run(world, owner, portfolio, project);
 await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 
+// The slug is read rather than assumed: an earlier suite renames the portfolio, and a public
+// route that is asked for the wrong slug answers not-found for the wrong reason.
+var slug = world.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolio)].Slug.Value;
+await ManagementUseCaseTests.Run(world, owner, portfolio, slug);
+
 // Runs last: it ends by deleting the portfolio and asserting the cascade.
 await ReachabilityUseCaseTests.Run(world, owner);
 await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
+
+// No world of its own: it subscribes a MeterListener and drives the real decorator directly.
+await MetricsTests.Run();
 
 return Check.Exit();

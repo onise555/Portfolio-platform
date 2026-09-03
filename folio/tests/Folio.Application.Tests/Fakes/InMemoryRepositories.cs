@@ -10,12 +10,43 @@ using Folio.Domain.Sharing;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
-using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Tests;
 
 public sealed class FakeUnitOfWork : IUnitOfWork
 {
+    /// <summary>
+    /// Counted rather than merely tracked, so a test can assert that a command opened exactly one
+    /// transaction - which is the whole claim the transaction behavior makes.
+    /// </summary>
+    public int TransactionsOpened { get; private set; }
+
+    public int Committed { get; private set; }
+    public int RolledBack { get; private set; }
+
+    public bool HasActiveTransaction { get; private set; }
+
+    public Task BeginTransaction(CancellationToken ct)
+    {
+        TransactionsOpened++;
+        HasActiveTransaction = true;
+        return Task.CompletedTask;
+    }
+
+    public Task CommitTransaction(CancellationToken ct)
+    {
+        Committed++;
+        HasActiveTransaction = false;
+        return Task.CompletedTask;
+    }
+
+    public Task RollbackTransaction(CancellationToken ct)
+    {
+        RolledBack++;
+        HasActiveTransaction = false;
+        return Task.CompletedTask;
+    }
+
     public int Saves { get; private set; }
 
     public Task SaveChangesAsync(CancellationToken ct)
@@ -32,6 +63,13 @@ public sealed class FakeCurrentUser : ICurrentUser
 
 public sealed class FakeUserRepository : IUserRepository
 {
+    /// <summary>
+    /// Matched on the real bytes, as the production repository ultimately does. A fake that
+    /// compared base64 strings would keep passing after the real lookup started failing.
+    /// </summary>
+    public Task<Folio.Domain.Users.User?> ByPasskey(byte[] credentialId, CancellationToken ct) =>
+        Task.FromResult(Items.Values.FirstOrDefault(u => u.FindPasskey(credentialId) is not null));
+
     public readonly Dictionary<UserId, User> Items = new();
 
     public Task<User?> GetById(UserId id, CancellationToken ct) =>
@@ -74,6 +112,66 @@ public sealed class FakePortfolioRepository : IPortfolioRepository
 
 public sealed class FakeWorkItemRepository : IWorkItemRepository
 {
+    /// <summary>
+    /// Threads the fake cannot see, so a test that wants a shared throughline sets it here. The
+    /// counting is otherwise the same shape the SQL version produces.
+    /// </summary>
+    public readonly Dictionary<(WorkItemId Source, WorkItemId Other), int> SharedThreads = new();
+
+    public Task<(IReadOnlyList<WorkItem> Items, bool HasMore)> ListAfter(
+        PortfolioId portfolioId, WorkFilter filter, Folio.Application.Common.WorkCursor? after,
+        int size, CancellationToken ct)
+    {
+        // The same ordering and the same one-extra-row trick the SQL version uses, so a test
+        // against the fake exercises the real paging shape rather than a simpler one.
+        var ordered = Items.Values
+            .Where(w => w.PortfolioId == portfolioId && w.State == Domain.Work.PublicationState.Published)
+            .Where(w => filter.Matches(w))
+            .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => w.Slug.Value, StringComparer.Ordinal)
+            .ToList();
+
+        if (after is not null)
+            ordered = ordered
+                .Where(w => w.PublishedAt < after.PublishedAt
+                            || (w.PublishedAt == after.PublishedAt
+                                && string.CompareOrdinal(w.Slug.Value, after.Slug) < 0))
+                .ToList();
+
+        var page = ordered.Take(size + 1).ToList();
+
+        return Task.FromResult(page.Count > size
+            ? ((IReadOnlyList<WorkItem>)page.Take(size).ToList(), true)
+            : (page, false));
+    }
+
+    public Task<IReadOnlyList<RelatedCandidate>> FindRelated(
+        PortfolioId portfolioId, WorkItemId sourceId, CancellationToken ct)
+    {
+        var source = Items.TryGetValue(sourceId, out var s) ? s : null;
+        if (source is null) return Task.FromResult<IReadOnlyList<RelatedCandidate>>(Array.Empty<RelatedCandidate>());
+
+        var sourceTech = source.Facets.OfType<Domain.Work.Facets.CodeFacet>()
+            .SelectMany(f => f.TechStack).ToHashSet();
+        var sourceTags = source.Tags.ToHashSet();
+
+        var result = Items.Values
+            .Where(w => w.PortfolioId == portfolioId
+                        && w.Id != sourceId
+                        && w.State == Domain.Work.PublicationState.Published)
+            .Select(w => new RelatedCandidate(
+                w.Id, w.Title, w.Slug.Value, w.Summary,
+                w.Disciplines.ToList(),
+                SharedThreads.GetValueOrDefault((sourceId, w.Id)),
+                w.Facets.OfType<Domain.Work.Facets.CodeFacet>()
+                    .SelectMany(f => f.TechStack).Count(t => sourceTech.Contains(t)),
+                w.Tags.Count(t => sourceTags.Contains(t)),
+                w.PublishedAt))
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<RelatedCandidate>>(result);
+    }
+
     public readonly Dictionary<WorkItemId, WorkItem> Items = new();
 
     public Task<WorkItem?> GetById(WorkItemId id, CancellationToken ct) =>
@@ -168,6 +266,9 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
 
 public sealed class FakeShareLinkRepository : IShareLinkRepository
 {
+    public Task<int> CountCreatedSince(PortfolioId portfolioId, DateTimeOffset since, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Count(l => l.PortfolioId == portfolioId && l.CreatedAt >= since));
+
     public readonly Dictionary<ShareLinkId, ShareLink> Items = new();
 
     public Task<ShareLink?> GetById(ShareLinkId id, CancellationToken ct) =>
@@ -188,6 +289,10 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
         Task.FromResult<IReadOnlyList<ShareLink>>(
             Items.Values.Where(l => l.PortfolioId == portfolioId).ToList());
 
+    public Task<IReadOnlyList<ShareLink>> ListAllForDeletion(PortfolioId portfolioId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ShareLink>>(
+            Items.Values.Where(l => l.PortfolioId == portfolioId).ToList());
+
     public void Add(ShareLink link) => Items[link.Id] = link;
     public void Remove(ShareLink link) => Items.Remove(link.Id);
 }
@@ -201,6 +306,10 @@ public sealed class FakePresentationProfileRepository : IPresentationProfileRepo
 
     public Task<IReadOnlyList<PresentationProfile>> ListByPortfolio(
         PortfolioId portfolioId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PresentationProfile>>(
+            Items.Values.Where(p => p.PortfolioId == portfolioId).ToList());
+
+    public Task<IReadOnlyList<PresentationProfile>> ListAllForDeletion(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PresentationProfile>>(
             Items.Values.Where(p => p.PortfolioId == portfolioId).ToList());
 
@@ -234,6 +343,20 @@ public sealed class FakeThreadRepository : IThreadRepository
 
     public Task<Domain.Threads.Thread?> GetById(ThreadId id, CancellationToken ct) =>
         Task.FromResult<Domain.Threads.Thread?>(Items.TryGetValue(id, out var t) ? t : null);
+
+    public Task<Domain.Threads.Thread?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct) =>
+        Task.FromResult(Items.Values.FirstOrDefault(
+            t => t.PortfolioId == portfolioId
+                 && string.Equals(t.Slug.Value, slug, StringComparison.Ordinal)));
+
+    // Ordinal, like the real query. A fake that matched case-insensitively would hide a
+    // collision the database would allow and the handler would not.
+    public Task<bool> SlugExists(
+        PortfolioId portfolioId, string slug, ThreadId? excluding, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(
+            t => t.PortfolioId == portfolioId
+                 && string.Equals(t.Slug.Value, slug, StringComparison.Ordinal)
+                 && (excluding is null || t.Id != excluding)));
 
     public Task<IReadOnlyList<Domain.Threads.Thread>> ListByPortfolio(
         PortfolioId portfolioId, CancellationToken ct) =>
@@ -283,6 +406,9 @@ public sealed class FakeTechnologyRepository : ITechnologyRepository
     public Task<bool> NameExists(string name, CancellationToken ct) =>
         Task.FromResult(Items.Values.Any(t => t.Name == name));
 
+    public Task<bool> SlugExists(string slug, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(t => t.Slug.Value == slug));
+
     public void Add(Technology technology) => Items[technology.Id] = technology;
     public void Remove(Technology technology) => Items.Remove(technology.Id);
 }
@@ -299,6 +425,9 @@ public sealed class FakeToolRepository : IToolRepository
 
     public Task<bool> NameExists(string name, CancellationToken ct) =>
         Task.FromResult(Items.Values.Any(t => t.Name == name));
+
+    public Task<bool> SlugExists(string slug, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(t => t.Slug.Value == slug));
 
     public void Add(Tool tool) => Items[tool.Id] = tool;
     public void Remove(Tool tool) => Items.Remove(tool.Id);

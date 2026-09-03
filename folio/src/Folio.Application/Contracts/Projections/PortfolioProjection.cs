@@ -1,11 +1,29 @@
+using Folio.Domain.Sharing;
 using Folio.Domain.Feedbacks;
+using Folio.Domain.Composition;
 using Folio.Domain.Portfolios;
 
 namespace Folio.Application.Contracts;
 
 public static class PortfolioProjection
 {
-    public static PortfolioPublicDto ToPublic(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
+    /// <summary>
+    /// The visitor-facing shape, as one particular reader sees it.
+    ///
+    /// <para><paramref name="lens"/> is who is reading, when that is known - a share link says so,
+    /// an anonymous visit does not. ARCHITECTURE 18, item 34: <c>LensSpec</c> was built onto
+    /// sections and blocks and nothing ever consulted it, so a section marked for engineers was
+    /// shown to everybody and the claim both documents lead with - "sections appear and disappear
+    /// between Engineer and Client" - had data behind it and no behaviour.</para>
+    ///
+    /// <para>No lens means everything, rather than nothing. A reader nobody identified is shown
+    /// the whole page, which is what an unrestricted section already means and the only default
+    /// that cannot empty a portfolio by accident.</para>
+    /// </summary>
+    public static PortfolioPublicDto ToPublic(
+        Portfolio p,
+        IReadOnlyDictionary<Guid, string>? technologyNames = null,
+        AudienceLens? lens = null) =>
         new(
             p.Id.Value, p.Slug.Value, p.Profile.FullName, p.Profile.Headline, p.Profile.Bio,
             p.Profile.Location, p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
@@ -14,6 +32,7 @@ public static class PortfolioProjection
                 p.Contact.Email.Value, p.Contact.Phone?.Value, p.Contact.BookingUrl?.Value,
                 p.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList()),
             p.Sections
+                .Where(s => lens is not { } who || s.Lens is null || s.Lens.IsVisibleTo(who))
                 .Select(s => new SectionDto(
                     s.Kind.ToString(), s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,
                     WorkFilterMapper.FromDomain(s.Filter),

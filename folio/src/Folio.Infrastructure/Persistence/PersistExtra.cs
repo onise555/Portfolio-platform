@@ -1,7 +1,5 @@
 using Folio.Domain.Common;
 using Folio.Domain.Work;
-using Folio.Infrastructure.Persistence.Json;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Folio.Infrastructure.Persistence;

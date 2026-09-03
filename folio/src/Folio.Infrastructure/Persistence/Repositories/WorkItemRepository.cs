@@ -1,5 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
+using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
@@ -94,9 +95,19 @@ public sealed class WorkItemRepository : IWorkItemRepository
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);
     }
 
+    /// <summary>
+    /// Tracked, unlike every other listing here, because its callers delete what it returns.
+    ///
+    /// <para>The concurrency stamp is a shadow property, and an untracked entity does not carry
+    /// one - so removing a row loaded without tracking issues a DELETE whose WHERE clause matches
+    /// nothing, and EF reports a concurrency conflict. It surfaced as a 500 on deleting a
+    /// portfolio, which is the one delete that must not fail: the whole reason it is a hard delete
+    /// is that a portfolio is personal data.</para>
+    /// </summary>
     public async Task<IReadOnlyList<WorkItem>> ListAll(
         PortfolioId portfolioId, bool publishedOnly, CancellationToken ct) =>
         await Filtered(portfolioId, WorkFilter.All, publishedOnly)
+            .AsTracking()
             .OrderByDescending(w => w.PublishedAt)
             .ToListAsync(ct);
 
@@ -106,6 +117,49 @@ public sealed class WorkItemRepository : IWorkItemRepository
     /// not a predicate any provider can index, and answering it in memory would mean reading
     /// every row of every portfolio to render one page of cards.
     /// </summary>
+    /// <summary>
+    /// One page of published work, continuing from a cursor rather than skipping a count.
+    ///
+    /// <para>Ordered by <c>(PublishedAt desc, Id desc)</c>, which is the index
+    /// <c>IX_WorkItems_PortfolioId_State_PublishedAt</c> already covers. The id is in the sort
+    /// because the timestamp is not unique - two items published in one import share it, and a
+    /// tie on the sort key silently drops every row after the first.</para>
+    ///
+    /// <para>One row more than asked for is read, and then dropped. That is how the caller learns
+    /// whether a next page exists without a second COUNT over the whole filtered set.</para>
+    /// </summary>
+    public async Task<(IReadOnlyList<WorkItem> Items, bool HasMore)> ListAfter(
+        PortfolioId portfolioId, WorkFilter filter, WorkCursor? after, int size, CancellationToken ct)
+    {
+        var query = Filtered(portfolioId, filter, publishedOnly: true);
+
+        // Compared and ordered on the same two columns, so the boundary and the sort agree. Both
+        // are expressed without reaching inside a value object: EF maps `w.Slug` to its column,
+        // and a member access on the converted value is what made the previous version
+        // untranslatable.
+        if (after is not null)
+        {
+            var parsed = Slug.Create(after.Slug);
+            if (parsed.IsFailure) return (Array.Empty<WorkItem>(), false);
+
+            var boundary = parsed.Value;
+
+            query = query.Where(w =>
+                w.PublishedAt < after.PublishedAt
+                || (w.PublishedAt == after.PublishedAt && w.Slug < boundary));
+        }
+
+        var rows = await query
+            .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => w.Slug)
+            .Take(size + 1)
+            .ToListAsync(ct);
+
+        return rows.Count > size
+            ? (rows.Take(size).ToList(), true)
+            : (rows, false);
+    }
+
     private IQueryable<WorkItem> Filtered(PortfolioId portfolioId, WorkFilter filter, bool publishedOnly)
     {
         var query = _db.WorkItems.AsNoTracking().Where(w => w.PortfolioId == portfolioId);
@@ -134,6 +188,78 @@ public sealed class WorkItemRepository : IWorkItemRepository
         }
 
         return query;
+    }
+
+    /// <summary>
+    /// ARCHITECTURE 02.3's candidate set, counted in SQL.
+    ///
+    /// <para>Four small queries rather than one join of everything: each projection is a separate
+    /// index, and letting the database answer "which items share a tag with this one" four times
+    /// is cheaper and far more readable than a single query that outer-joins five tables and then
+    /// has to de-duplicate the row explosion.</para>
+    ///
+    /// <para>Threads are the exception - they have no projection table, so the evidence is read
+    /// from the thread aggregates. There are a handful of threads per portfolio by construction:
+    /// a throughline that had to be paged would not be a throughline.</para>
+    /// </summary>
+    public async Task<IReadOnlyList<RelatedCandidate>> FindRelated(
+        PortfolioId portfolioId, WorkItemId sourceId, CancellationToken ct)
+    {
+        var sourceTechnologies = await _db.Set<WorkItemTechnologyRow>().AsNoTracking()
+            .Where(r => r.WorkItemId == sourceId).Select(r => r.TechnologyId).ToListAsync(ct);
+
+        var sourceTags = await _db.Set<WorkItemTagRow>().AsNoTracking()
+            .Where(r => r.WorkItemId == sourceId).Select(r => r.TagId).ToListAsync(ct);
+
+        var candidates = await _db.WorkItems.AsNoTracking()
+            .Where(w => w.PortfolioId == portfolioId
+                        && w.Id != sourceId
+                        && w.State == PublicationState.Published)
+            .Select(w => new { w.Id, w.Title, Slug = w.Slug.Value, w.Summary, w.PublishedAt })
+            .ToListAsync(ct);
+
+        if (candidates.Count == 0) return Array.Empty<RelatedCandidate>();
+
+        var ids = candidates.Select(c => c.Id).ToList();
+
+        var sharedTechnologies = (await _db.Set<WorkItemTechnologyRow>().AsNoTracking()
+                .Where(r => ids.Contains(r.WorkItemId) && sourceTechnologies.Contains(r.TechnologyId))
+                .ToListAsync(ct))
+            .GroupBy(r => r.WorkItemId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var sharedTags = (await _db.Set<WorkItemTagRow>().AsNoTracking()
+                .Where(r => ids.Contains(r.WorkItemId) && sourceTags.Contains(r.TagId))
+                .ToListAsync(ct))
+            .GroupBy(r => r.WorkItemId)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var disciplines = (await _db.Set<WorkItemDisciplineRow>().AsNoTracking()
+                .Where(r => ids.Contains(r.WorkItemId))
+                .ToListAsync(ct))
+            .GroupBy(r => r.WorkItemId)
+            .ToDictionary(g => g.Key, g => g.Select(r => r.DisciplineId).ToList());
+
+        var threads = await _db.Threads.AsNoTracking()
+            .Where(t => t.PortfolioId == portfolioId)
+            .ToListAsync(ct);
+
+        var sharedThreads = threads
+            .Where(t => t.Evidence.Any(e => e.Work == sourceId))
+            .SelectMany(t => t.Evidence.Select(e => e.Work))
+            .Where(w => w != sourceId)
+            .GroupBy(w => w)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        return candidates
+            .Select(c => new RelatedCandidate(
+                c.Id, c.Title, c.Slug, c.Summary,
+                disciplines.TryGetValue(c.Id, out var d) ? d : new List<DisciplineId>(),
+                sharedThreads.GetValueOrDefault(c.Id),
+                sharedTechnologies.GetValueOrDefault(c.Id),
+                sharedTags.GetValueOrDefault(c.Id),
+                c.PublishedAt))
+            .ToList();
     }
 
     public void Add(WorkItem item) => _db.WorkItems.Add(item);

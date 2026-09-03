@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Migrations.Internal;
 
 namespace Folio.Infrastructure.Tests;
 
@@ -30,7 +29,12 @@ public static class MigrationTests
         await using var connection = new SqliteConnection("Filename=:memory:");
         await connection.OpenAsync();
 
-        var options = new DbContextOptionsBuilder<FolioDbContext>().UseSqlite(connection).Options;
+        // Names its migrations assembly, as every caller must now that each provider has its
+        // own set. Without it EF looks in the context's own assembly, finds nothing, and this
+        // suite reports zero migrations rather than a drift.
+        var options = new DbContextOptionsBuilder<FolioDbContext>()
+            .UseSqlite(connection, o => o.MigrationsAssembly(FolioDbContextFactory.SqliteMigrations))
+            .Options;
         await using var db = new FolioDbContext(options);
 
         var declared = db.Database.GetMigrations().ToList();
@@ -87,9 +91,12 @@ public static class MigrationTests
         // named explicitly because it is a shadow property: nothing in the domain declares it, it
         // is added centrally to every aggregate root, and a migration that quietly dropped it
         // would leave every optimistic-concurrency check passing against a column that is gone.
+        // All three shadow columns are supplied, because all three are NOT NULL in the schema.
+        // Writing without them is what this row is for: if a central shadow property stopped
+        // reaching the migration, this insert would start failing on the column that vanished.
         var writable = await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO Disciplines (Id, Name, Slug, \"Order\", ConcurrencyStamp) "
-            + "VALUES (X'00', 'Storyboard', 'storyboard', 0, X'01')");
+            "INSERT INTO Disciplines (Id, Name, Slug, \"Order\", ConcurrencyStamp, CreatedAtUtc, UpdatedAtUtc) "
+            + "VALUES (X'00', 'Storyboard', 'storyboard', 0, X'01', 0, 0)");
         Check.True(writable == 1, "a migrated database accepts a write");
 
         // The two timestamps are shadow properties added in the same central loop as the

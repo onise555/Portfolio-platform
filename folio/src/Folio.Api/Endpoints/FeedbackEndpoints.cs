@@ -5,7 +5,6 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace Folio.Api.Endpoints;
 
@@ -13,18 +12,18 @@ public static class FeedbackEndpoints
 {
     public static IEndpointRouteBuilder MapFeedbackEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/public/portfolios/{portfolioId:guid}/feedback", async (
+        app.MapPost("/api/v1/public/portfolios/{portfolioId:guid}/feedback", async (
                 Guid portfolioId, SubmitFeedbackRequest r,
                 ICommandHandler<SubmitFeedbackCommand, Guid> h, CancellationToken ct) =>
             ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
                 r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication), ct),
-                id => $"/api/feedback/{id}"))
+                id => $"/api/v1/feedback/{id}"))
             .WithTags("Feedback (public)")
             .WithName("SubmitFeedback")
             .WithSummary("The portfolio's FeedbackPolicy decides whether it lands pending or published.")
             .RequireRateLimiting(RateLimitPolicies.PublicWrite);
 
-        app.MapGet("/api/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
+        app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
                 int? page, int? size, HttpContext http,
                 IQueryHandler<ListPublishedFeedbackQuery, Page<FeedbackPublicDto>> h,
                 CancellationToken ct) =>
@@ -34,7 +33,7 @@ public static class FeedbackEndpoints
             .WithName("ListPublishedFeedback")
             .WithSummary("Published testimonials only; author emails are never projected.");
 
-        var group = app.MapGroup("/api/portfolios/{portfolioId:guid}/feedback").WithTags("Feedback").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/feedback").WithTags("Feedback").WithFolioProblems();
 
         group.MapGet("/", (Guid portfolioId, string? status, int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListFeedbackQuery, Page<FeedbackAdminDto>> h, CancellationToken ct) =>
@@ -48,12 +47,34 @@ public static class FeedbackEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(new ImportTestimonialCommand(actor, portfolioId, r.WorkItemId,
                 r.AuthorName, r.AuthorContext, r.Rating, r.Body, r.OriginalDate), ct);
-            return ApiResults.Created(result, id => $"/api/feedback/{id}");
+            return ApiResults.Created(result, id => $"/api/v1/feedback/{id}");
         })
             .WithName("ImportTestimonial")
             .WithSummary("For testimonials collected elsewhere (Upwork, email): published, flagged Imported.");
 
-        var single = app.MapGroup("/api/feedback/{feedbackId:guid}").WithTags("Feedback").WithFolioProblems();
+        // The two rights a person who left feedback here actually has, and the reason they are
+        // owner-operated: feedback is left anonymously, so there is no account to authenticate
+        // and a self-service portal would itself be a way to read strangers' addresses out of the
+        // database. The request arrives as an email; these are how it gets honoured.
+
+        group.MapGet("/authors/{email}/export", (Guid portfolioId, string email, ICurrentUser user,
+                IQueryHandler<ExportFeedbackAuthorQuery, FeedbackAuthorExportDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ExportFeedbackAuthorQuery(actor, portfolioId, email), ct)))
+            .WithName("ExportFeedbackAuthor")
+            .WithSummary("Everything held about one feedback author, for a subject access request. "
+                         + "Holding nothing is a successful answer, not a 404.");
+
+        group.MapDelete("/authors/{email}", async (Guid portfolioId, string email, ICurrentUser user,
+            ICommandHandler<EraseFeedbackAuthorCommand, int> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Ok(await h.Handle(new EraseFeedbackAuthorCommand(actor, portfolioId, email), ct));
+        })
+            .WithName("EraseFeedbackAuthor")
+            .WithSummary("Erasure, not withdrawal: the records go. Returns how many, so the owner "
+                         + "can say what was done. A testimonial body often names its own author.");
+
+        var single = app.MapGroup("/api/v1/feedback/{feedbackId:guid}").WithTags("Feedback").WithFolioProblems();
 
         single.MapGet("/", (Guid feedbackId, ICurrentUser user,
                 IQueryHandler<GetFeedbackQuery, FeedbackAdminDto> h, CancellationToken ct) =>

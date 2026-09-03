@@ -24,4 +24,14 @@ public sealed class TestWorld
     public FakeMediaStorage Storage { get; } = new();
     public FakeReferenceGuard Guard { get; } = new();
     public FakeSlugRedirectStore Redirects { get; } = new();
+
+    public FakePortfolioCascade Cascade => new(this);
+
+    // The management layer. `SiteRedirects` and not `Redirects`: the store above rewrites a
+    // renamed work item's old slug, which is a different thing from an owner-authored redirect.
+    public FakeSiteSettingsRepository Settings { get; } = new();
+    public FakePageRepository Pages { get; } = new();
+    public FakeRedirectRepository SiteRedirects { get; } = new();
+    public FakeSpecPresetRepository Presets { get; } = new();
+    public FakeMediaCollectionRepository Collections { get; } = new();
 }

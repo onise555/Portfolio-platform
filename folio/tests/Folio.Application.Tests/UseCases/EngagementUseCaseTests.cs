@@ -3,6 +3,8 @@ using Folio.Application.Portfolios;
 using Folio.Application.Sharing;
 using Folio.Application.Work;
 using Folio.Domain.Common;
+using Folio.Domain.Taxonomy;
+using Folio.Domain.Work;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -14,7 +16,7 @@ public static class EngagementUseCaseTests
     {
         Check.Section("Feedback policy and moderation");
 
-        var policy = new UpdateFeedbackPolicyHandler(w.Portfolios, w.Uow);
+        var policy = new UpdateFeedbackPolicyHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await policy.Handle(new UpdateFeedbackPolicyCommand(
                 owner, portfolioId, false, true, true, false), default), "feedback closed by policy");
 
@@ -63,6 +65,64 @@ public static class EngagementUseCaseTests
         Check.Fails(await list.Handle(new ListFeedbackQuery(Guid.NewGuid(), portfolioId, null, null, null), default),
             "portfolio.forbidden", "a stranger cannot read the moderation queue");
 
+        Check.Section("Feedback / what the author can ask for");
+
+        // ARCHITECTURE's security registry named this and marked it missing. A testimonial holds
+        // somebody else's name, email and description of themselves, indefinitely, and Withdraw
+        // deliberately keeps all three - correctly, since withdrawal is not erasure.
+
+        var export = new ExportFeedbackAuthorHandler(w.Feedback, w.Portfolios);
+
+        var held = await export.Handle(
+            new ExportFeedbackAuthorQuery(owner, portfolioId, "chris@example.com"), default);
+        Check.Ok(held, "an owner can produce everything held about one author");
+        Check.True(held.Value.Count == 1, $"which is the one record they left (got {held.Value.Count})");
+        Check.True(held.Value.Entries[0].DisplayName == "Chris"
+                   && held.Value.Entries[0].Context == "Client — CEO series",
+            "including the fields that identify them, which is the point of a subject access request");
+
+        // Holding nothing is an answer the owner has to be able to give. A 404 would say the
+        // request failed when what actually happened is that it was answered.
+        var nothing = await export.Handle(
+            new ExportFeedbackAuthorQuery(owner, portfolioId, "stranger@example.com"), default);
+        Check.Ok(nothing, "holding nothing about someone is a successful answer, not a 404");
+        Check.True(nothing.Value.Count == 0, "and reports zero records");
+
+        Check.Fails(await export.Handle(
+                new ExportFeedbackAuthorQuery(Guid.NewGuid(), portfolioId, "chris@example.com"), default),
+            "portfolio.forbidden",
+            "a stranger cannot read an author's data out of somebody else's portfolio");
+        Check.Fails(await export.Handle(
+                new ExportFeedbackAuthorQuery(owner, portfolioId, "not-an-address"), default),
+            "email.invalid", "and the address has to be one");
+
+        var erase = new EraseFeedbackAuthorHandler(w.Feedback, w.Portfolios, w.Uow);
+
+        Check.Fails(await erase.Handle(
+                new EraseFeedbackAuthorCommand(Guid.NewGuid(), portfolioId, "nino@example.com"), default),
+            "portfolio.forbidden", "and a stranger cannot erase from it either");
+
+        var erased = await erase.Handle(
+            new EraseFeedbackAuthorCommand(owner, portfolioId, "nino@example.com"), default);
+        Check.Ok(erased, "an owner can honour an erasure request");
+        Check.True(erased.Value == 1, $"and is told how many records went (got {erased.Value})");
+
+        var afterwards = await export.Handle(
+            new ExportFeedbackAuthorQuery(owner, portfolioId, "nino@example.com"), default);
+        Check.True(afterwards.Value.Count == 0,
+            "after which nothing is held about them - erasure means gone, not hidden");
+
+        // Chris is untouched. An erasure that reached further than the person who asked would be
+        // its own kind of failure, and this is the assertion that would catch a predicate matching
+        // more rows than it should.
+        Check.True((await export.Handle(
+            new ExportFeedbackAuthorQuery(owner, portfolioId, "chris@example.com"), default)).Value.Count == 1,
+            "and nobody else's record was touched");
+
+        Check.Ok(await erase.Handle(
+                new EraseFeedbackAuthorCommand(owner, portfolioId, "nino@example.com"), default),
+            "erasing again succeeds with nothing to erase, so a repeated request is not an error");
+
         var publicList = new ListPublishedFeedbackHandler(w.Feedback, w.Portfolios);
         var visible = await publicList.Handle(new ListPublishedFeedbackQuery("onise-dev", null, null), default);
         Check.True(visible.Value.Items.All(f => f.Id != pending.Value),
@@ -110,7 +170,7 @@ public static class EngagementUseCaseTests
 
         Check.Section("Share links");
 
-        var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Uow, w.Clock);
+        var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Disciplines, w.Uow, w.Clock);
         Check.Fails(await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Bad lens",
                 w.Clock.UtcNow.AddDays(3), Array.Empty<Guid>(), null, "Astronaut"), default),
             "sharelink.lens", "unknown audience lens rejected");
@@ -143,14 +203,143 @@ public static class EngagementUseCaseTests
                 "Trying to resurrect", w.Clock.UtcNow.AddDays(30), Array.Empty<Guid>(), null, "None"), default),
             "sharelink.revoked", "and editing cannot quietly bring it back");
 
+        Check.Section("Preview links");
+
+        // A draft, which is the entire point: before this existed, showing an unfinished case
+        // study to anyone meant publishing it first.
+        var draft = WorkItem.Create(
+            new PortfolioId(portfolioId), "Unfinished film", "Still in the edit.",
+            Slug.Create("unfinished-film").Value,
+            DateRange.Create(DateOnly.FromDateTime(w.Clock.UtcNow.AddMonths(-2).DateTime), null).Value,
+            new[] { DisciplineId.New() }).Value;
+
+        w.Work.Items[draft.Id] = draft;
+        Check.True(draft.State == PublicationState.Draft, "the fixture really is a draft");
+
+        var plain = await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Published only",
+            w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Recruiter"), default);
+
+        var preview = await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Review copy",
+            w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Recruiter",
+            IncludesDrafts: true), default);
+
+        var previewItem = new PreviewWorkItemHandler(w.Links, w.Portfolios, w.Work, w.Clock);
+        var previewList = new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Clock);
+
+        // The two halves of the flag, asserted against each other. Either one alone would pass
+        // while the flag was still being ignored.
+        Check.Fails(await previewItem.Handle(
+                new PreviewWorkItemQuery(plain.Value.Token, "unfinished-film"), default),
+            "work.not_found", "an ordinary link cannot reach a draft");
+
+        var seen = await previewItem.Handle(
+            new PreviewWorkItemQuery(preview.Value.Token, "unfinished-film"), default);
+        Check.True(seen.IsSuccess, "a preview link can");
+        Check.True(seen.Value.Title == "Unfinished film", "and returns the draft's own content");
+
+        var listed = await previewList.Handle(new PreviewPortfolioQuery(preview.Value.Token), default);
+        Check.True(listed.IsSuccess && listed.Value.Any(i => i.Slug == "unfinished-film"),
+            "the preview listing includes the draft");
+
+        var plainList = await previewList.Handle(new PreviewPortfolioQuery(plain.Value.Token), default);
+        Check.True(plainList.IsSuccess && !plainList.Value.Any(i => i.Slug == "unfinished-film"),
+            "and the ordinary listing does not");
+
+        // ARCHITECTURE 02.5b, and BUILD-PLAN's ShareLink.Focus. The field was written by
+        // ShareLink.Create, stored, indexed and guarded by ReferenceGuard against its discipline
+        // being deleted - and no command, request or endpoint ever passed it, while no query ever
+        // read it. A link created "leaning toward film" came back in the same order as one leaning
+        // nowhere.
+        //
+        // The section states two rules that pull against each other, and both are asserted here.
+        // A focused link leans hard, because it is private and shaping it is legitimate. And no
+        // rendered view may drop a discipline to zero, because hiding one by omission is a lie.
+
+        var film = Discipline.Create("Film", Slug.Create("film").Value, 0).Value;
+        var games = Discipline.Create("Games", Slug.Create("games").Value, 1).Value;
+        w.Disciplines.Items[film.Id] = film;
+        w.Disciplines.Items[games.Id] = games;
+
+        var filmPiece = WorkItem.Create(
+            new PortfolioId(portfolioId), "A short", "Two minutes.",
+            Slug.Create("a-short").Value,
+            DateRange.Create(new DateOnly(2026, 2, 1), null).Value, new[] { film.Id }).Value;
+
+        var gamePiece = WorkItem.Create(
+            new PortfolioId(portfolioId), "A prototype", "One mechanic.",
+            Slug.Create("a-prototype").Value,
+            DateRange.Create(new DateOnly(2026, 3, 1), null).Value, new[] { games.Id }).Value;
+
+        w.Work.Items[filmPiece.Id] = filmPiece;
+        w.Work.Items[gamePiece.Id] = gamePiece;
+
+        var leaning = await create.Handle(new CreateShareLinkCommand(owner, portfolioId,
+            "For a film studio", w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Client",
+            IncludesDrafts: true, Focus: film.Id.Value), default);
+        Check.Ok(leaning, "a link can be created leaning toward a discipline");
+
+        var leaningList = await previewList.Handle(new PreviewPortfolioQuery(leaning.Value.Token), default);
+        Check.True(leaningList.IsSuccess, "and it lists the portfolio");
+
+        var order = leaningList.Value.Select(i => i.Slug).ToList();
+
+        Check.True(order.IndexOf("a-short") >= 0 && order.IndexOf("a-prototype") >= 0,
+            "with both disciplines present - neither is hidden by omission");
+        Check.True(order.IndexOf("a-short") < order.IndexOf("a-prototype"),
+            $"the focused discipline leads (order: {string.Join(", ", order)})");
+
+        // The half that is easy to lose: without the focus, the leaning must not persist.
+        var neutral = await create.Handle(new CreateShareLinkCommand(owner, portfolioId,
+            "For anyone", w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Client",
+            IncludesDrafts: true), default);
+
+        var neutralList = await previewList.Handle(new PreviewPortfolioQuery(neutral.Value.Token), default);
+        Check.True(neutralList.Value.Count == leaningList.Value.Count,
+            "an unfocused link shows exactly as much - focus reorders, it never removes");
+
+        // A focus naming nothing would sort by nothing and look like the feature working.
+        Check.Fails(await create.Handle(new CreateShareLinkCommand(owner, portfolioId,
+                "Leaning nowhere real", w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null,
+                "Client", Focus: Guid.NewGuid()), default),
+            "discipline.not_found", "and a focus on a discipline that does not exist is refused");
+
+        // Scoping: a link aimed at one item must not become a key to the rest.
+        var scoped = await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "One item only",
+            w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Recruiter",
+            IncludesDrafts: true, ScopedTo: draft.Id.Value), default);
+
+        Check.True((await previewItem.Handle(
+                new PreviewWorkItemQuery(scoped.Value.Token, "unfinished-film"), default)).IsSuccess,
+            "a scoped link reaches the item it names");
+        Check.Fails(await previewItem.Handle(
+                new PreviewWorkItemQuery(scoped.Value.Token, "subtitle-translator-v2"), default),
+            "work.not_found", "and nothing else - not even something already published");
+
+        // Expiry and revocation have to close the preview too, or the link outlives its own terms.
+        var revokePreview = new RevokeShareLinkHandler(w.Links, w.Portfolios, w.Uow, w.Clock);
+        await revokePreview.Handle(new RevokeShareLinkCommand(owner, preview.Value.ShareLinkId), default);
+        Check.Fails(await previewItem.Handle(
+                new PreviewWorkItemQuery(preview.Value.Token, "unfinished-film"), default),
+            "sharelink.not_found", "a revoked preview link stops reaching the draft");
+
+        var expiring = await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Short lived",
+            w.Clock.UtcNow.AddDays(1), Array.Empty<Guid>(), null, "Recruiter",
+            IncludesDrafts: true), default);
+
+        w.Clock.Advance(TimeSpan.FromDays(2));
+        Check.Fails(await previewItem.Handle(
+                new PreviewWorkItemQuery(expiring.Value.Token, "unfinished-film"), default),
+            "sharelink.not_found", "and so does an expired one");
+        w.Clock.Advance(TimeSpan.FromDays(-2));
+
         Check.Ok(await new DeleteShareLinkHandler(w.Links, w.Portfolios, w.Uow)
             .Handle(new DeleteShareLinkCommand(owner, link.Value.ShareLinkId), default), "share link deleted");
 
         Check.Section("Work lifecycle and deletion");
 
-        var archive = new ArchiveWorkItemHandler(w.Work, w.Portfolios, w.Uow);
+        var archive = new ArchiveWorkItemHandler(w.Work, w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await archive.Handle(new ArchiveWorkItemCommand(owner, projectId), default), "work item archived");
-        Check.Fails(await new UnpublishWorkItemHandler(w.Work, w.Portfolios, w.Uow)
+        Check.Fails(await new UnpublishWorkItemHandler(w.Work, w.Portfolios, w.Uow, w.Clock)
                 .Handle(new UnpublishWorkItemCommand(owner, projectId), default),
             "work.not_published", "an archived item cannot be unpublished");
 
@@ -171,15 +360,14 @@ public static class EngagementUseCaseTests
             .Handle(new ReplaceWorkItemTagsCommand(owner, projectId, new[] { Guid.NewGuid() }), default),
             "tags replaced");
 
-        var deleteWork = new DeleteWorkItemHandler(w.Work, w.Portfolios, w.Uow);
+        var deleteWork = new DeleteWorkItemHandler(w.Work, w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await deleteWork.Handle(new DeleteWorkItemCommand(owner, designId), default),
             "design work deleted");
         var portfolio = await w.Portfolios.GetById(new PortfolioId(portfolioId), default);
         Check.True(portfolio is not null && !portfolio.Showcase.Contains(new WorkItemId(designId)),
             "deleting a work item removes it from the showcase");
 
-        var deletePortfolio = new DeletePortfolioHandler(
-            w.Portfolios, w.Work, w.Feedback, w.Links, w.Themes, w.Uow);
+        var deletePortfolio = new DeletePortfolioHandler(w.Portfolios, w.Cascade, w.Uow);
         Check.Fails(await deletePortfolio.Handle(new DeletePortfolioCommand(Guid.NewGuid(), portfolioId), default),
             "portfolio.forbidden", "a stranger cannot delete the portfolio");
         Check.Ok(await deletePortfolio.Handle(new DeletePortfolioCommand(owner, portfolioId), default),
@@ -197,6 +385,6 @@ public static class EngagementUseCaseTests
         Check.True(w.Portfolios.Items.Count > 0
                    && w.Feedback.Items.Values.Any(x => x.PortfolioId != pid),
             "and stopped there: another portfolio's feedback is untouched");
-    
+
     }
 }

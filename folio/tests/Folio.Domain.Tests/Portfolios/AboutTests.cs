@@ -10,6 +10,8 @@ public static class AboutTests
     {
         Check.Section("About me / profile & contact");
 
+        var clock = new FixedClock();
+
         Check.Ok(PhoneNumber.Create("+995 555 12-34-56"), "phone with spaces/dashes normalizes");
         Check.Fails(PhoneNumber.Create("12ab34"), "phone.invalid", "alphanumeric phone rejected");
 
@@ -42,27 +44,37 @@ public static class AboutTests
                 PhoneNumber.Create("+995555123456").Value,
                 WebUrl.Create("https://cal.com/onise").Value).Value).Value;
 
-        Check.Fails(portfolio.ReplaceLanguages(new[] { ka, kaDup }),
+        Check.Fails(portfolio.ReplaceLanguages(new[] { ka, kaDup }, clock),
             "portfolio.languages_duplicate", "case-insensitive duplicate language rejected");
-        Check.Ok(portfolio.ReplaceLanguages(new[] { ka, en }), "languages replaced");
-        Check.Ok(portfolio.ReplaceCertificates(new[] { cert }), "certificates replaced");
+        Check.Ok(portfolio.ReplaceLanguages(new[] { ka, en }, clock), "languages replaced");
+        Check.Ok(portfolio.ReplaceCertificates(new[] { cert }, clock), "certificates replaced");
+
+        // The bug this was written after. The public CV is built from exactly these lists and is
+        // cached for ten minutes under one tag; the mutators that write them announced nothing, so
+        // editing a job title left the published CV serving the previous one until the entry
+        // expired. Asserted on the event rather than on the stored value, because the stored value
+        // was always right - it was the telling that was missing, and nothing failed without it.
+        Check.True(portfolio.DomainEvents.OfType<PortfolioContentChanged>().Any(e => e.Area == "Languages"),
+            "replacing languages announces that public content changed");
+        Check.True(portfolio.DomainEvents.OfType<PortfolioContentChanged>().Any(e => e.Area == "Certificates"),
+            "and so does replacing certificates");
 
         var tech = TechnologyId.New();
         var sixteen = Enumerable.Range(0, 16)
             .Select(_ => SkillEmphasis.Create(TechnologyId.New(), SkillTier.Secondary).Value)
             .ToList();
-        Check.Fails(portfolio.ReplaceSkillEmphases(sixteen), "portfolio.skills_limit", "16 curated skills rejected");
+        Check.Fails(portfolio.ReplaceSkillEmphases(sixteen, clock), "portfolio.skills_limit", "16 curated skills rejected");
         Check.Fails(portfolio.ReplaceSkillEmphases(new[]
             {
                 SkillEmphasis.Create(tech, SkillTier.Primary).Value,
                 SkillEmphasis.Create(tech, SkillTier.Secondary).Value
-            }),
+            }, clock),
             "portfolio.skills_duplicate", "duplicate technology emphasis rejected");
         Check.Ok(portfolio.ReplaceSkillEmphases(new[]
             {
                 SkillEmphasis.Create(tech, SkillTier.Primary, "3 projects incl. this site", SkillLevel.Advanced).Value,
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Secondary).Value
-            }), "curated skills replaced");
+            }, clock), "curated skills replaced");
 
         var period = DateRange.Create(new DateOnly(2025, 1, 1), null).Value;
         var nine = Enumerable.Range(0, 9).Select(i => $"Point {i}").ToList();
@@ -78,8 +90,8 @@ public static class AboutTests
         var eduPeriod = DateRange.Create(new DateOnly(2024, 1, 1), new DateOnly(2025, 1, 1)).Value;
         var edu = EducationEntry.Create("IT Academy Step Georgia", "Fullstack Development", eduPeriod).Value;
 
-        Check.Ok(portfolio.ReplaceExperience(new[] { exp }), "experience replaced");
-        Check.Ok(portfolio.ReplaceEducation(new[] { edu }), "education replaced");
+        Check.Ok(portfolio.ReplaceExperience(new[] { exp }, clock), "experience replaced");
+        Check.Ok(portfolio.ReplaceEducation(new[] { edu }, clock), "education replaced");
         Check.True(portfolio.Experience.Count == 1 && portfolio.Education.Count == 1, "entries stored");
     }
 }

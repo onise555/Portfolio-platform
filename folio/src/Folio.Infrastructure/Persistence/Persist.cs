@@ -1,10 +1,13 @@
+using Folio.Domain.Assistant;
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
 using Folio.Domain.Feedbacks;
+using Folio.Domain.Media;
+using Folio.Domain.Notifications;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
-using Folio.Domain.Media;
+using Folio.Domain.Users;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence.Json;
@@ -19,6 +22,16 @@ public static class Persist
         new ValueConverter<Domain.Users.PasswordHash?, string?>(
             v => v == null ? null : v.Value,
             v => v == null ? null : Domain.Users.PasswordHash.FromHashed(v).Value);
+
+    /// <summary>
+    /// A nullable <c>WebUrl</c> as a plain column. Needed the moment one appears outside a JSON
+    /// payload: without a converter EF treats the value object as an entity and fails to find a
+    /// constructor it can bind.
+    /// </summary>
+    public static readonly ValueConverter<WebUrl?, string?> OptionalUrl =
+        new ValueConverter<WebUrl?, string?>(
+            v => v == null ? null : v.Value,
+            v => v == null ? null : WebUrl.Create(v).Value);
 
     public static readonly ValueConverter<Slug, string> Slug =
         new ValueConverter<Slug, string>(v => v.Value, v => Domain.Common.Slug.Create(v).Value);
@@ -94,6 +107,97 @@ public static class Persist
         new ValueConverter<List<DisciplineId>, string>(
             v => JsonStore.Write(v.Select(d => d.Value).ToList()),
             v => JsonStore.Read<List<Guid>>(v).Select(g => new DisciplineId(g)).ToList());
+
+    public static readonly ValueConverter<List<MediaCollectionItem>, string> CollectionItems =
+        new ValueConverter<List<MediaCollectionItem>, string>(
+            v => JsonStore.Write(v.Select(i => new CollectionItemSnap(i.Media.Value, i.Order)).ToList()),
+            v => JsonStore.Read<List<CollectionItemSnap>>(v)
+                .Select(i => new MediaCollectionItem(new MediaId(i.Media), i.Order)).ToList());
+
+    /// <summary>
+    /// The transcript, stored as one JSON column. A turn is only ever read with its conversation
+    /// and never queried on its own, so a table of rows would buy a join and nothing else.
+    /// </summary>
+    public static readonly ValueConverter<List<ConversationTurn>, string> Turns =
+        new ValueConverter<List<ConversationTurn>, string>(
+            v => JsonStore.Write(v.Select(t => new TurnSnap(t.Order, t.Role.ToString(), t.Text, t.At)).ToList()),
+            v => JsonStore.Read<List<TurnSnap>>(v)
+                .Select(t => new ConversationTurn(
+                    t.Order, Enum.Parse<TurnRole>(t.Role), t.Text, t.At)).ToList());
+
+    public static readonly ValueConverter<PendingAction?, string?> Pending =
+        new ValueConverter<PendingAction?, string?>(
+            v => v == null ? null : JsonStore.Write(new ActionSnap(v.Tool, v.Arguments, v.RequestedAt)),
+            v => v == null ? null : Rehydrate(JsonStore.Read<ActionSnap>(v)));
+
+    private static PendingAction Rehydrate(ActionSnap snap) =>
+        new(snap.Tool, snap.Arguments, snap.RequestedAt);
+
+    public static readonly ValueConverter<List<Translation>, string> Translations =
+        new ValueConverter<List<Translation>, string>(
+            v => JsonStore.Write(v.Select(t => new TranslationSnap(t.Language, t.Title, t.Summary)).ToList()),
+            v => JsonStore.Read<List<TranslationSnap>>(v)
+                .Select(t => new Translation(t.Language, t.Title, t.Summary)).ToList());
+
+    /// <summary>
+    /// Written through helper methods rather than inline lambdas: a value converter is compiled
+    /// as an expression tree, and expression trees admit neither null-propagation nor pattern
+    /// matching. Keeping the logic in ordinary methods is the only way to write it readably.
+    /// </summary>
+    public static readonly ValueConverter<List<NotificationPreference>, string> Preferences =
+        new ValueConverter<List<NotificationPreference>, string>(
+            v => WritePreferences(v),
+            v => ReadPreferences(v));
+
+    private static string WritePreferences(List<NotificationPreference> preferences) =>
+        JsonStore.Write(preferences.Select(p => new PreferenceSnap(
+            p.Kind.ToString(),
+            p.Channels.Select(c => c.ToString()).ToList(),
+            p.QuietHours == null ? null : p.QuietHours.From.ToString("HH:mm"),
+            p.QuietHours == null ? null : p.QuietHours.To.ToString("HH:mm"),
+            p.MinimumUrgency.ToString())).ToList());
+
+    private static List<NotificationPreference> ReadPreferences(string json) =>
+        JsonStore.Read<List<PreferenceSnap>>(json)
+            .Select(p => new NotificationPreference(
+                Enum.Parse<NotificationKind>(p.Kind),
+                p.Channels.Select(Enum.Parse<Channel>).ToList(),
+                p.QuietFrom == null || p.QuietTo == null
+                    ? null
+                    : new QuietHours(TimeOnly.Parse(p.QuietFrom), TimeOnly.Parse(p.QuietTo)),
+                Enum.Parse<Urgency>(p.MinimumUrgency)))
+            .ToList();
+
+    public static readonly ValueConverter<List<Passkey>, string> Passkeys =
+        new ValueConverter<List<Passkey>, string>(
+            v => WritePasskeys(v),
+            v => ReadPasskeys(v));
+
+    private static string WritePasskeys(List<Passkey> passkeys) =>
+        JsonStore.Write(passkeys.Select(p => new PasskeySnap(
+            Convert.ToBase64String(p.CredentialId),
+            Convert.ToBase64String(p.PublicKey),
+            p.SignCount, p.AaGuid, p.Name, p.CreatedAt, p.LastUsedAt)).ToList());
+
+    /// <summary>
+    /// Rehydrated through the domain factory like every other snapshot, so a row that violates an
+    /// invariant throws on load rather than entering the system quietly. The sign count and last
+    /// use are then replayed, because they are history rather than construction arguments.
+    /// </summary>
+    private static List<Passkey> ReadPasskeys(string json) =>
+        JsonStore.Read<List<PasskeySnap>>(json)
+            .Select(p =>
+            {
+                var passkey = Passkey.Create(
+                    Convert.FromBase64String(p.CredentialId),
+                    Convert.FromBase64String(p.PublicKey),
+                    p.SignCount, p.AaGuid, p.Name, p.CreatedAt).Value;
+
+                if (p.LastUsedAt is { } used) passkey.RecordUse(p.SignCount, used);
+
+                return passkey;
+            })
+            .ToList();
 
     public static readonly ValueConverter<List<MediaVariant>, string> MediaVariants =
         new ValueConverter<List<MediaVariant>, string>(

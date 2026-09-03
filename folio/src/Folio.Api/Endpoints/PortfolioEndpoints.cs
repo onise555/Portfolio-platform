@@ -1,10 +1,9 @@
 using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
-using Folio.Application.Common;
 using Folio.Application.Contracts;
-using Folio.Domain.Common;
 using Folio.Application.Portfolios;
+using Folio.Domain.Common;
 
 namespace Folio.Api.Endpoints;
 
@@ -19,7 +18,7 @@ public static class PortfolioEndpoints
 
     private static void MapPublic(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/public/portfolios").WithTags("Portfolios (public)").WithFolioProblems(ownerOnly: false);
+        var group = app.MapGroup("/api/v1/public/portfolios").WithTags("Portfolios (public)").WithFolioProblems(ownerOnly: false);
 
         group.MapGet("/{slug}", async (string slug, HttpContext http,
             IQueryHandler<GetPublicPortfolioQuery, PublicPortfolioResult> h, CancellationToken ct) =>
@@ -30,7 +29,7 @@ public static class PortfolioEndpoints
             // A renamed portfolio answers 301, not 404: the link in someone's inbox still works
             // and search engines carry the ranking across instead of dropping the page.
             return result.Value.MovedToSlug is { } moved
-                ? Results.Redirect($"/api/public/portfolios/{moved}", permanent: true)
+                ? Results.Redirect($"/api/v1/public/portfolios/{moved}", permanent: true)
                 : CachedResults.Public(http, Result<PortfolioPublicDto>.Ok(result.Value.Portfolio!));
         })
             .WithName("GetPublicPortfolio")
@@ -39,7 +38,7 @@ public static class PortfolioEndpoints
 
     private static void MapOwner(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/portfolios").WithTags("Portfolios").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/portfolios").WithTags("Portfolios").WithFolioProblems();
 
         group.MapGet("/", (ICurrentUser user,
                 IQueryHandler<ListPortfoliosQuery, IReadOnlyList<PortfolioSummaryDto>> h, CancellationToken ct) =>
@@ -57,7 +56,7 @@ public static class PortfolioEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(
                 new CreatePortfolioCommand(actor, r.Slug, r.FullName, r.Headline, r.Email), ct);
-            return ApiResults.Created(result, id => $"/api/portfolios/{id}");
+            return ApiResults.Created(result, id => $"/api/v1/portfolios/{id}");
         }).WithName("CreatePortfolio");
 
         group.MapPut("/{id:guid}/profile", (Guid id, UpdateProfileRequest r, ICurrentUser user,

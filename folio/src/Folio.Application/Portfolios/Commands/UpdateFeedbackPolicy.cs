@@ -12,13 +12,15 @@ public sealed record UpdateFeedbackPolicyCommand(
 
 public sealed class UpdateFeedbackPolicyHandler : PortfolioCommandHandler<UpdateFeedbackPolicyCommand>
 {
-    public UpdateFeedbackPolicyHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UpdateFeedbackPolicyHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UpdateFeedbackPolicyCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdateFeedbackPolicyCommand c) => c.PortfolioId;
 
     protected override Result Apply(Portfolio portfolio, UpdateFeedbackPolicyCommand c) =>
         portfolio.UpdateFeedbackPolicy(new FeedbackPolicy(
-            c.AcceptsFeedback, c.RequiresApproval, c.AllowsAnonymous, c.RequiresRating));
+            c.AcceptsFeedback, c.RequiresApproval, c.AllowsAnonymous, c.RequiresRating), _clock);
 }

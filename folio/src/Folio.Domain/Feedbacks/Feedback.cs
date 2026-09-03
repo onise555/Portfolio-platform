@@ -4,6 +4,9 @@ namespace Folio.Domain.Feedbacks;
 
 public sealed class Feedback : AggregateRoot<FeedbackId>
 {
+    /// <summary>Long enough for a consent paragraph, short enough not to be an essay store.</summary>
+    public const int MaxConsentText = 1_000;
+
 #pragma warning disable CS8618 // EF Core materialization
     private Feedback() { }
 #pragma warning restore CS8618
@@ -46,10 +49,30 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     /// </summary>
     public DateTimeOffset? ConsentedAt { get; private set; }
 
+    /// <summary>
+    /// The exact wording the author agreed to, captured at the moment they agreed.
+    ///
+    /// <para>A timestamp alone records that consent happened; it does not record what was
+    /// consented to. If the form's wording is later changed, every stored `ConsentedAt` silently
+    /// starts meaning something its author never read. Keeping the text makes the record
+    /// self-contained and is what makes it worth anything if it is ever questioned.</para>
+    /// </summary>
+    public string? ConsentText { get; private set; }
+
+    /// <summary>When it became public. Distinct from <see cref="ConsentedAt"/>: an author may
+    /// consent weeks before the owner gets round to moderating.</summary>
+    public DateTimeOffset? PublishedAt { get; private set; }
+
+    /// <summary>Who moderated it, and when. An audit trail of one decision that is somebody's
+    /// reputation - approving a testimonial puts a name on a public page.</summary>
+    public UserId? ModeratedBy { get; private set; }
+
+    public DateTimeOffset? ModeratedAt { get; private set; }
+
     public static Result<Feedback> Submit(
         PortfolioId portfolioId, FeedbackPolicy policy, FeedbackTarget target, FeedbackKind kind,
         Author author, Rating? rating, FeedbackBody body, IDateTimeProvider clock,
-        bool consentsToPublication = false)
+        bool consentsToPublication = false, string? consentText = null)
     {
         if (!policy.AcceptsFeedback)
             return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
@@ -66,12 +89,20 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         // approval: an owner who could consent on someone else's behalf would empty the field of
         // the only meaning it has. RecordConsent exists for the case where it arrives afterwards,
         // by reply, which is the other way a real person actually says yes.
-        if (consentsToPublication) feedback.ConsentedAt = clock.UtcNow;
+        if (consentsToPublication)
+        {
+            feedback.ConsentedAt = clock.UtcNow;
+
+            // The wording travels with the consent on this path too. A record that says only
+            // "they agreed" is worth much less than one that says what they agreed to.
+            feedback.ConsentText = Trim(consentText);
+        }
         feedback.Raise(new FeedbackSubmitted(feedback.Id, portfolioId, clock.UtcNow));
 
         if (!policy.RequiresApproval && kind != FeedbackKind.PrivateNote)
         {
             feedback.Status = ModerationStatus.Published;
+            feedback.PublishedAt = clock.UtcNow;
             feedback.Raise(new FeedbackPublished(feedback.Id, portfolioId, clock.UtcNow));
         }
 
@@ -90,7 +121,13 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         // the honest version of that: it does not claim the author consented here, it records
         // when the claim was made and by which route.
         feedback.ConsentedAt = clock.UtcNow;
+
+        // Said plainly in the record itself, because the alternative is a stored consent that
+        // looks exactly like one the author gave on this site.
+        feedback.ConsentText = "Imported by the owner: consent was given where this was published.";
+
         feedback.Status = ModerationStatus.Published;
+        feedback.PublishedAt = clock.UtcNow;
         feedback.Raise(new FeedbackPublished(feedback.Id, portfolioId, clock.UtcNow));
         return Result<Feedback>.Ok(feedback);
     }
@@ -101,17 +138,23 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     /// <para>Recorded once. A second call would move the timestamp to the moment of the call, and
     /// a consent date that can be rewritten later is not evidence of anything.</para>
     /// </summary>
-    public Result RecordConsent(IDateTimeProvider clock)
+    public Result RecordConsent(IDateTimeProvider clock, string? consentText = null)
     {
         if (ConsentedAt is not null)
             return Result.Fail(new Error("feedback.consent_recorded",
                 "Consent has already been recorded and cannot be re-dated."));
 
         ConsentedAt = clock.UtcNow;
+        ConsentText = Trim(consentText);
         return Result.Ok();
     }
 
-    public Result Approve(IDateTimeProvider clock)
+    private static string? Trim(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null
+        : text.Trim().Length > MaxConsentText ? text.Trim()[..MaxConsentText]
+        : text.Trim();
+
+    public Result Approve(IDateTimeProvider clock, UserId? moderatedBy = null)
     {
         if (Status != ModerationStatus.Pending)
             return Result.Fail(new Error("feedback.not_pending", "Only pending feedback can be approved."));
@@ -125,6 +168,10 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
                 "A testimonial cannot be published before its author consents."));
 
         Status = ModerationStatus.Published;
+        PublishedAt = clock.UtcNow;
+        ModeratedBy = moderatedBy;
+        ModeratedAt = clock.UtcNow;
+
         Raise(new FeedbackPublished(Id, PortfolioId, clock.UtcNow));
         return Result.Ok();
     }

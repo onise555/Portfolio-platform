@@ -20,13 +20,13 @@ public static class ArchitectureRules
         Check.Section("Architecture / dependency direction");
 
         var domainRefs = Domain.GetReferencedAssemblies().Select(a => a.Name).ToList();
-        Check.True(domainRefs.All(n => n is null || !n.StartsWith("Folio.")),
-            $"Domain references no other Folio assembly (found: {string.Join(", ", domainRefs.Where(n => n?.StartsWith("Folio.") == true))})");
-        Check.True(domainRefs.All(n => n is null || !n.StartsWith("Microsoft.EntityFrameworkCore")),
+        Check.True(domainRefs.All(n => n is null || !n.StartsWith("Folio.", StringComparison.Ordinal)),
+            $"Domain references no other Folio assembly (found: {string.Join(", ", domainRefs.Where(n => n?.StartsWith("Folio.", StringComparison.Ordinal) == true))})");
+        Check.True(domainRefs.All(n => n is null || !n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)),
             "Domain does not know EF Core exists");
 
         var appRefs = Application.GetReferencedAssemblies().Select(a => a.Name).ToList();
-        Check.True(appRefs.All(n => n is null || !n.StartsWith("Microsoft.EntityFrameworkCore")),
+        Check.True(appRefs.All(n => n is null || !n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)),
             "Application does not reference EF Core — its tests can run without a database");
         Check.True(appRefs.All(n => n != "Folio.Infrastructure" && n != "Folio.Api"),
             "Application does not reference outward");
@@ -92,7 +92,7 @@ public static class ArchitectureRules
             + (orphans.Count == 0 ? "" : $" — orphaned: {string.Join(", ", orphans)}"));
 
         var unsealed = Application.GetTypes()
-            .Where(t => t.Name.EndsWith("Handler") && t is { IsAbstract: false, IsSealed: false })
+            .Where(t => t.Name.EndsWith("Handler", StringComparison.Ordinal) && t is { IsAbstract: false, IsSealed: false })
             .Select(t => t.Name).ToList();
         Check.True(unsealed.Count == 0,
             "every concrete handler is sealed"
@@ -133,7 +133,7 @@ public static class ArchitectureRules
 
         var configurations = Infrastructure.GetTypes()
             .Where(t => t.GetInterfaces().Any(i => i.IsGenericType
-                                                   && i.Name.StartsWith("IEntityTypeConfiguration")))
+                                                   && i.Name.StartsWith("IEntityTypeConfiguration", StringComparison.Ordinal)))
             .Count();
         Check.True(configurations >= 13, $"{configurations} EF configurations discovered");
     }

@@ -48,6 +48,7 @@ public sealed record ReplaceBlocksRequest(IReadOnlyList<BlockDto> Blocks);
 public sealed record TagsRequest(IReadOnlyList<Guid> TagIds);
 public sealed record AppendBlockRequest(BlockDto Block);
 public sealed record SetLayoutRequest(LayoutSpecDto? Layout);
+public sealed record ScheduleRequest(DateTimeOffset At);
 
 // Feedback
 public sealed record SubmitFeedbackRequest(
@@ -64,7 +65,8 @@ public sealed record ReplyRequest(string Text);
 // Sharing
 public sealed record CreateShareLinkRequest(
     string Label, DateTimeOffset ExpiresAt, IReadOnlyList<Guid>? HighlightedWorkItems,
-    string? IntroMessage, string Lens = "None");
+    string? IntroMessage, string Lens = "None",
+    bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null);
 
 // Media
 public sealed record CreateMediaRequest(
@@ -76,6 +78,26 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record SiteSettingsRequest(
+    string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
+    Guid? DefaultOgImageId, Guid? FaviconId,
+    string? Robots, bool IndexingEnabled, string? CanonicalHost, string? TimeZone);
+
+public sealed record PageRequest(string Kind, string Slug, string Title, bool ShowInFooter, int Order);
+
+public sealed record UpdatePageRequest(
+    string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription);
+
+public sealed record PageBlocksRequest(IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
+
+public sealed record RedirectRequest(string FromPath, string ToPath, int StatusCode);
+
+public sealed record SpecPresetRequest(string Name, string Kind, string Spec);
+
+public sealed record MediaCollectionRequest(string Name, string Kind, Guid? WorkItemId);
+
+public sealed record CollectionItemsRequest(IReadOnlyList<Guid>? MediaIds);
+
 public sealed record TwoFactorRequest(string Secret);
 
 public sealed record LabelRequest(string? Label);
@@ -86,12 +108,15 @@ public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.Awa
 
 public sealed record MediaFramingRequest(decimal? FocalX, decimal? FocalY, string? Placeholder);
 
+public sealed record MediaLibraryDetailsRequest(
+    string? Title, string? OriginalFileName, string? Checksum, string? License, string? Attribution);
+
 public sealed record MediaRenditionRequest(
     long? Bytes, string? ContentType, int? DurationMs,
     IReadOnlyList<Folio.Application.Contracts.MediaVariantDto>? Variants);
 
 public sealed record ThreadRequest(
-    string Title, string Claim, int Order,
+    string Slug, string Title, string Claim, int Order,
     IReadOnlyList<Folio.Application.Contracts.ThreadEvidenceDto>? Evidence);
 
 public sealed record TaxonomyRequest(string Name, string Slug, string Category);
@@ -100,3 +125,28 @@ public sealed record TagRequest(string Name, string? Slug);
 // Themes
 public sealed record CreateThemeRequest(string Name, ThemePayload Theme);
 public sealed record UpdateThemeRequest(string Name, ThemePayload Theme);
+
+public sealed record StartConversationRequest(string PortfolioSlug, string SessionKey);
+
+public sealed record ConversationMessageRequest(string SessionKey, string Text);
+
+public sealed record ConversationActionRequest(string SessionKey);
+
+public sealed record TranslationRequest(string Title, string Summary);
+
+public sealed record NotificationPreferenceRequest(
+    IReadOnlyList<string>? Channels, string? QuietFrom, string? QuietTo, string? MinimumUrgency);
+
+public sealed record TelegramRequest(string ChatId);
+
+public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson, string? Name);
+
+public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
+
+public sealed record CvRequestRequest(string Email, string? Name, string? Context);
+
+public sealed record SuppressionRequest(string Address, string? Reason, string? Detail);
+
+public sealed record PresentationRequest(string? WebsiteUrl, string? Icon);
+
+public sealed record UserPreferencesRequest(string? TimeZone, string? Locale, Guid? AvatarId);

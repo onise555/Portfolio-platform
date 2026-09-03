@@ -13,7 +13,7 @@ public static class ThreadEndpoints
         // Reading is public and writing is not. The throughline page is the argument the
         // portfolio makes about the person, so it has to be readable without an account; asserting
         // it is the owner's alone.
-        var pub = app.MapGroup("/api/public/portfolios/{portfolioSlug}/threads")
+        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/threads")
             .WithTags("Threads (public)").WithFolioProblems(ownerOnly: false);
 
         pub.MapGet("/", async (string portfolioSlug, HttpContext http,
@@ -22,7 +22,13 @@ public static class ThreadEndpoints
             .WithName("ListThreads")
             .WithSummary("The throughlines of a published portfolio, in their own order.");
 
-        var owned = app.MapGroup("/api/portfolios/{portfolioId:guid}/threads")
+        pub.MapGet("/{threadSlug}", async (string portfolioSlug, string threadSlug, HttpContext http,
+                IQueryHandler<GetThreadQuery, ThreadDto> h, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new GetThreadQuery(portfolioSlug, threadSlug), ct)))
+            .WithName("GetThread")
+            .WithSummary("One throughline and its evidence — the page a link to an argument opens.");
+
+        var owned = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/threads")
             .WithTags("Threads").WithFolioProblems();
 
         owned.MapPost("/", async (Guid portfolioId, ThreadRequest r, ICurrentUser user,
@@ -30,19 +36,19 @@ public static class ThreadEndpoints
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             return ApiResults.Created(
-                await h.Handle(new CreateThreadCommand(actor, portfolioId, r.Title, r.Claim, r.Order,
+                await h.Handle(new CreateThreadCommand(actor, portfolioId, r.Slug, r.Title, r.Claim, r.Order,
                     r.Evidence ?? Array.Empty<ThreadEvidenceDto>()), ct),
-                id => $"/api/threads/{id}");
+                id => $"/api/v1/threads/{id}");
         })
             .WithName("CreateThread")
             .WithSummary("Refused as thread.single_discipline unless the evidence spans two practices.");
 
-        var one = app.MapGroup("/api/threads/{threadId:guid}").WithTags("Threads").WithFolioProblems();
+        var one = app.MapGroup("/api/v1/threads/{threadId:guid}").WithTags("Threads").WithFolioProblems();
 
         one.MapPut("/", (Guid threadId, ThreadRequest r, ICurrentUser user,
                 ICommandHandler<UpdateThreadCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
-                new UpdateThreadCommand(actor, threadId, r.Title, r.Claim, r.Order,
+                new UpdateThreadCommand(actor, threadId, r.Slug, r.Title, r.Claim, r.Order,
                     r.Evidence ?? Array.Empty<ThreadEvidenceDto>()), ct)))
             .WithName("UpdateThread")
             .WithSummary("The whole thread, evidence included: a partial edit could pass through "

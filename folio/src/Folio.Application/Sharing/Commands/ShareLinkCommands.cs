@@ -6,23 +6,39 @@ using Folio.Domain.Sharing;
 
 namespace Folio.Application.Sharing;
 
+/// <summary>
+/// <paramref name="IncludesDrafts"/> and <paramref name="ScopedTo"/> are settable only here,
+/// matching the aggregate: a link's reach is fixed at creation, so a link already sent to
+/// somebody cannot quietly grow to show them more than it did when it was sent.
+/// </summary>
+/// <summary>
+/// <paramref name="Focus"/> is the discipline the link leans toward. <c>ShareLink.Create</c> has
+/// always accepted one; no command, request or endpoint ever passed it, so the field was written
+/// only by a domain test. It was stored, indexed, and guarded by <c>ReferenceGuard</c> against the
+/// discipline being deleted under it - every layer built except the two that connect it to a
+/// caller and to a reader.
+/// </summary>
 public sealed record CreateShareLinkCommand(
     Guid ActorId, Guid PortfolioId, string Label, DateTimeOffset ExpiresAt,
-    IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens)
+    IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens,
+    bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null)
     : ICommand<ShareLinkCreatedDto>;
 
 public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IShareLinkRepository _links;
+    private readonly IDisciplineRepository _disciplines;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public CreateShareLinkHandler(
-        IPortfolioRepository portfolios, IShareLinkRepository links, IUnitOfWork uow, IDateTimeProvider clock)
+        IPortfolioRepository portfolios, IShareLinkRepository links,
+        IDisciplineRepository disciplines, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _portfolios = portfolios;
         _links = links;
+        _disciplines = disciplines;
         _uow = uow;
         _clock = clock;
     }
@@ -35,8 +51,15 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
         var lens = Mapping.ToEnum<AudienceLens>(c.Lens, "sharelink.lens");
         if (lens.IsFailure) return Result<ShareLinkCreatedDto>.Fail(lens.Error);
 
+        // Checked rather than trusted: a focus naming a discipline that does not exist would sort
+        // the listing by nothing and look like the feature working.
+        if (c.Focus is { } wanted && await _disciplines.GetById(new DisciplineId(wanted), ct) is null)
+            return Result<ShareLinkCreatedDto>.Fail(ApplicationErrors.DisciplineNotFound);
+
         var link = ShareLink.Create(portfolio.Value.Id, c.Label, c.ExpiresAt, _clock,
-            c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value);
+            c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value,
+            c.IncludesDrafts, c.ScopedTo is { } scoped ? new WorkItemId(scoped) : null,
+            c.Focus is { } lean ? new DisciplineId(lean) : null);
         if (link.IsFailure) return Result<ShareLinkCreatedDto>.Fail(link.Error);
 
         _links.Add(link.Value.Link);
@@ -90,7 +113,7 @@ public sealed record DeleteShareLinkCommand(Guid ActorId, Guid ShareLinkId) : IC
 public abstract class ShareLinkCommandHandler<TCommand> : ICommandHandler<TCommand, bool>
     where TCommand : ICommand<bool>
 {
-    protected readonly IShareLinkRepository Links;
+    protected IShareLinkRepository Links { get; }
     private readonly IPortfolioRepository _portfolios;
     private readonly IUnitOfWork _uow;
 

@@ -31,16 +31,29 @@ public sealed class Thread : AggregateRoot<ThreadId>
 
     private readonly List<ThreadEvidence> _evidence = new();
 
-    private Thread(ThreadId id, PortfolioId portfolioId, string title, string claim, int order)
+    private Thread(ThreadId id, PortfolioId portfolioId, Slug slug, string title, string claim, int order)
         : base(id)
     {
         PortfolioId = portfolioId;
+        Slug = slug;
         Title = title;
         Claim = claim;
         Order = order;
     }
 
     public PortfolioId PortfolioId { get; private set; }
+
+    /// <summary>
+    /// How this thread is reached. A thread is the one thing here that is worth sending on its
+    /// own - "look at how the pipeline argument holds across three disciplines" is a link, not a
+    /// scroll position - and until it had a slug it could only be fetched inside the list of all
+    /// threads, or by a guid that nobody puts in a message.
+    ///
+    /// <para>Separate from <see cref="Title"/> rather than derived from it on read, for the same
+    /// reason work items and pages keep theirs: renaming a heading must not silently break every
+    /// link that was already sent.</para>
+    /// </summary>
+    public Slug Slug { get; private set; }
 
     /// <summary>
     /// The name of the skill, short enough to be read as a heading: "Pipelines", "Iteration",
@@ -73,7 +86,7 @@ public sealed class Thread : AggregateRoot<ThreadId>
     public IReadOnlyList<ThreadEvidence> Evidence => _evidence;
 
     public static Result<Thread> Create(
-        PortfolioId portfolioId, string title, string claim, int order,
+        PortfolioId portfolioId, Slug slug, string title, string claim, int order,
         IReadOnlyList<ThreadEvidence> evidence)
     {
         var naming = ValidateNaming(title, claim);
@@ -82,7 +95,7 @@ public sealed class Thread : AggregateRoot<ThreadId>
         var placing = ValidateOrder(order);
         if (placing.IsFailure) return Result<Thread>.Fail(placing.Error);
 
-        var thread = new Thread(ThreadId.New(), portfolioId, title.Trim(), claim.Trim(), order);
+        var thread = new Thread(ThreadId.New(), portfolioId, slug, title.Trim(), claim.Trim(), order);
 
         // The two-discipline rule lives in one place and Create goes through it, so a thread
         // cannot be born in a state that ReplaceEvidence would refuse to put it back into.
@@ -99,6 +112,17 @@ public sealed class Thread : AggregateRoot<ThreadId>
 
         Title = title.Trim();
         Claim = claim.Trim();
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Moves the thread to a new address. The old one stops working: threads are not indexed and
+    /// are shared by hand, so the redirect machinery the work items carry would be answering a
+    /// question nobody asks. Renaming is <see cref="Rename"/> and does not touch this.
+    /// </summary>
+    public Result ChangeSlug(Slug slug)
+    {
+        Slug = slug;
         return Result.Ok();
     }
 

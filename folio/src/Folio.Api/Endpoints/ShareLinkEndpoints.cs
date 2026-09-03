@@ -10,7 +10,7 @@ public static class ShareLinkEndpoints
 {
     public static IEndpointRouteBuilder MapShareLinkEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/portfolios/{portfolioId:guid}/share-links").WithTags("Sharing").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/share-links").WithTags("Sharing").WithFolioProblems();
 
         group.MapGet("/", (Guid portfolioId, ICurrentUser user,
                 IQueryHandler<ListShareLinksQuery, IReadOnlyList<ShareLinkDto>> h, CancellationToken ct) =>
@@ -22,11 +22,16 @@ public static class ShareLinkEndpoints
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(new CreateShareLinkCommand(actor, portfolioId, r.Label, r.ExpiresAt,
-                r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens), ct);
+                r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
+                r.IncludesDrafts, r.ScopedTo, r.Focus), ct);
             return ApiResults.Created(result, dto => dto.Url);
-        }).WithName("CreateShareLink");
+        })
+            .WithName("CreateShareLink")
+            .WithSummary("IncludesDrafts turns this into a preview link; ScopedTo narrows it to one "
+                         + "item; Focus names the discipline the listing leans toward, while still "
+                         + "keeping one piece from each of the others.");
 
-        var single = app.MapGroup("/api/share-links/{shareLinkId:guid}").WithTags("Sharing").WithFolioProblems();
+        var single = app.MapGroup("/api/v1/share-links/{shareLinkId:guid}").WithTags("Sharing").WithFolioProblems();
 
         single.MapGet("/", (Guid shareLinkId, ICurrentUser user,
                 IQueryHandler<GetShareLinkQuery, ShareLinkDto> h, CancellationToken ct) =>
@@ -62,6 +67,31 @@ public static class ShareLinkEndpoints
             .WithTags("Sharing")
             .WithName("OpenShareLink")
             .WithSummary("Records a view. 410 Gone when expired or revoked.");
+
+        // Preview. Never cached and never indexed: the content behind these is unpublished, and
+        // a cached copy would outlive the link's own expiry - which is the point of the expiry.
+        app.MapGet("/s/{token}/work", async (string token, HttpContext http,
+            IQueryHandler<PreviewPortfolioQuery, IReadOnlyList<WorkItemSummaryDto>> h,
+            CancellationToken ct) =>
+        {
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            http.Response.Headers.CacheControl = "no-store";
+            return ApiResults.Ok(await h.Handle(new PreviewPortfolioQuery(token), ct));
+        })
+            .WithTags("Sharing")
+            .WithName("PreviewWork")
+            .WithSummary("What this link may reach - drafts included only when it says so.");
+
+        app.MapGet("/s/{token}/work/{workSlug}", async (string token, string workSlug, HttpContext http,
+            IQueryHandler<PreviewWorkItemQuery, WorkItemDto> h, CancellationToken ct) =>
+        {
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            http.Response.Headers.CacheControl = "no-store";
+            return ApiResults.Ok(await h.Handle(new PreviewWorkItemQuery(token, workSlug), ct));
+        })
+            .WithTags("Sharing")
+            .WithName("PreviewWorkItem")
+            .WithSummary("Reads an unpublished case study, which is what a draft state is for.");
 
         return app;
     }

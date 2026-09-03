@@ -1,0 +1,113 @@
+# BUILD-PLAN H10. A backup nobody has restored is a plan, not a backup.
+#
+# The specification's line is the whole argument: "restore tested, not planned". Every backup
+# scheme is fine until the day it is needed, and the failures are never in the taking - they are a
+# file that was empty, a schema the restore could not read, or credentials nobody kept. None of
+# those show up until somebody tries, and the point of a drill is that somebody tries every week
+# instead of once, in an incident, at three in the morning.
+#
+# It runs against a real SQL Server rather than SQLite, because that is what production is and
+# because BACKUP DATABASE is exactly the mechanism being rehearsed - a SQLite file copy would
+# rehearse nothing.
+
+name: restore drill
+
+on:
+  schedule:
+    # Monday, early. Weekly is what the plan asks for: often enough that a break is found within
+    # days, rare enough that nobody starts ignoring it.
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'Folio-Drill-Password-1'
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Folio-Drill-Password-1 -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the schema from the migrations
+        env:
+          FOLIO_PROVIDER: SqlServer
+          ConnectionStrings__Folio: 'Server=localhost,1433;Database=folio_drill;User Id=sa;Password=Folio-Drill-Password-1;TrustServerCertificate=true'
+        run: |
+          dotnet tool install --global dotnet-ef --version 8.*
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update \
+            --project folio/src/Folio.Migrations.SqlServer \
+            --startup-project folio/src/Folio.Api
+
+      # Something to lose. A restore that brings back an empty database proves only that the file
+      # opened, so the drill writes a row and looks for it on the other side.
+      - name: Write a row the restore has to bring back
+        run: |
+          docker exec "$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}')" \
+            /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Folio-Drill-Password-1' \
+            -d folio_drill -Q "CREATE TABLE DrillMarker (Id INT PRIMARY KEY, WrittenAt DATETIME2 NOT NULL); INSERT INTO DrillMarker VALUES (1, SYSUTCDATETIME());"
+
+      - name: Take the backup
+        run: |
+          docker exec "$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}')" \
+            /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Folio-Drill-Password-1' \
+            -Q "BACKUP DATABASE folio_drill TO DISK = '/var/opt/mssql/data/folio_drill.bak' WITH INIT, FORMAT;"
+
+      # Restored under a different name, into a database that did not exist a moment ago. Restoring
+      # over the original would prove that the file could be read and nothing about whether it
+      # carries a working database.
+      - name: Restore it as a new database
+        run: |
+          docker exec "$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}')" \
+            /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Folio-Drill-Password-1' \
+            -Q "RESTORE DATABASE folio_restored FROM DISK = '/var/opt/mssql/data/folio_drill.bak' WITH MOVE 'folio_drill' TO '/var/opt/mssql/data/folio_restored.mdf', MOVE 'folio_drill_log' TO '/var/opt/mssql/data/folio_restored.ldf', RECOVERY;"
+
+      - name: Read the row back out of the restored copy
+        run: |
+          docker exec "$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}')" \
+            /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Folio-Drill-Password-1' \
+            -d folio_restored -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM DrillMarker;" > marker.txt
+          cat marker.txt
+          grep -qx '1' marker.txt || { echo "The restored database does not contain the marker row."; exit 1; }
+
+      # And the schema, not only the one table. A restore that lost the migration history would
+      # leave a database EF refuses to touch, which is the same as no backup at all.
+      - name: The restored copy still knows its migrations
+        run: |
+          docker exec "$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}')" \
+            /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Folio-Drill-Password-1' \
+            -d folio_restored -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM __EFMigrationsHistory;" > migrations.txt
+          cat migrations.txt
+          test "$(cat migrations.txt | tr -d '[:space:]')" -gt 0 \
+            || { echo "The restored database has no migration history."; exit 1; }
+
+      - name: Nothing is pending against the restored copy
+        env:
+          FOLIO_PROVIDER: SqlServer
+          ConnectionStrings__Folio: 'Server=localhost,1433;Database=folio_restored;User Id=sa;Password=Folio-Drill-Password-1;TrustServerCertificate=true'
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          PENDING=$(dotnet ef migrations list \
+            --project folio/src/Folio.Migrations.SqlServer \
+            --startup-project folio/src/Folio.Api \
+            --no-build 2>/dev/null | grep -ci "pending" || true)
+          if [ "$PENDING" -gt 0 ]; then
+            echo "The restored database is behind the migrations."
+            exit 1
+          fi

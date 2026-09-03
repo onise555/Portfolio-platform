@@ -80,3 +80,21 @@ public sealed class WorkItemToolRowConfiguration : IEntityTypeConfiguration<Work
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public sealed class MediaReferenceRowConfiguration : IEntityTypeConfiguration<MediaReferenceRow>
+{
+    public void Configure(EntityTypeBuilder<MediaReferenceRow> b)
+    {
+        b.ToTable("MediaReferences");
+        b.HasKey(x => new { x.OwnerKind, x.OwnerId, x.MediaId });
+
+        b.Property(x => x.OwnerKind).HasConversion<string>().HasMaxLength(20);
+
+        // The question this table exists to answer: "who still uses this image".
+        b.HasIndex(x => x.MediaId);
+
+        // No foreign key to the owner: the owners are five different tables, and a reference
+        // that spans aggregates is exactly the kind the database is deliberately not enforcing.
+        // The interceptor removes the rows when the owner goes.
+    }
+}

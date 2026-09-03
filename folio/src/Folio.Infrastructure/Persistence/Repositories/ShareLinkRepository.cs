@@ -1,5 +1,4 @@
 using Folio.Application.Abstractions;
-using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +33,14 @@ public sealed class ShareLinkRepository : IShareLinkRepository
             .Take(ReferenceDataCap)
             .ToListAsync(ct);
 
+    public Task<int> CountCreatedSince(PortfolioId portfolioId, DateTimeOffset since, CancellationToken ct) =>
+        _db.ShareLinks.CountAsync(l => l.PortfolioId == portfolioId && l.CreatedAt >= since, ct);
+
     public void Add(ShareLink link) => _db.ShareLinks.Add(link);
+    /// <summary>Tracked, so the shadow concurrency stamp travels with the row it deletes.</summary>
+    public async Task<IReadOnlyList<ShareLink>> ListAllForDeletion(
+        PortfolioId portfolioId, CancellationToken ct) =>
+        await _db.ShareLinks.Where(x => x.PortfolioId == portfolioId).ToListAsync(ct);
+
     public void Remove(ShareLink link) => _db.ShareLinks.Remove(link);
 }

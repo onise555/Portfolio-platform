@@ -42,6 +42,36 @@ public readonly record struct TechnologyId(Guid Value)
     public override string ToString() => Value.ToString("N");
 }
 
+public readonly record struct SiteSettingsId(Guid Value)
+{
+    public static SiteSettingsId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct PageId(Guid Value)
+{
+    public static PageId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct RedirectId(Guid Value)
+{
+    public static RedirectId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct SpecPresetId(Guid Value)
+{
+    public static SpecPresetId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct MediaCollectionId(Guid Value)
+{
+    public static MediaCollectionId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
 public readonly record struct ThreadId(Guid Value)
 {
     public static ThreadId New() => new(Guid.NewGuid());
@@ -81,5 +111,23 @@ public readonly record struct ShareLinkId(Guid Value)
 public readonly record struct PresentationProfileId(Guid Value)
 {
     public static PresentationProfileId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct ConversationId(Guid Value)
+{
+    public static ConversationId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct NotificationSettingsId(Guid Value)
+{
+    public static NotificationSettingsId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct EmailSuppressionId(Guid Value)
+{
+    public static EmailSuppressionId New() => new(Guid.NewGuid());
     public override string ToString() => Value.ToString("N");
 }

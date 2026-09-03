@@ -1,9 +1,9 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Auth;
-using Folio.Domain.Users;
 using Folio.Application.Media;
 using Folio.Application.Taxonomy;
 using Folio.Application.Users;
+using Folio.Domain.Users;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -89,11 +89,18 @@ public static class CatalogUseCaseTests
         Check.Ok(cover, "image with alt text and dimensions accepted");
 
         var get = new GetMediaAssetHandler(w.Media);
-        var fetched = await get.Handle(new GetMediaAssetQuery(cover.Value), default);
+        var fetched = await get.Handle(new GetMediaAssetQuery(owner, cover.Value), default);
         Check.True(fetched.Value.AltText == "Subtitle Translator cover" && fetched.Value.Width == 1200,
             "media asset round-trips through the projection");
-        Check.Fails(await get.Handle(new GetMediaAssetQuery(Guid.NewGuid()), default),
+        Check.Fails(await get.Handle(new GetMediaAssetQuery(owner, Guid.NewGuid()), default),
             "media.not_found", "missing media answers not_found");
+
+        // The hole this query used to have: it took no actor, so any signed-in account could read
+        // any asset it could name - alt text, dimensions, licence, and the storage key the file is
+        // served from. Not-found rather than forbidden, because whether an id exists is not a
+        // stranger's business either.
+        Check.Fails(await get.Handle(new GetMediaAssetQuery(Guid.NewGuid(), cover.Value), default),
+            "media.not_found", "and somebody else's media is not readable by a signed-in stranger");
 
         var update = new UpdateMediaAssetHandler(w.Media, w.Uow);
         Check.Fails(await update.Handle(new UpdateMediaAssetCommand(owner, cover.Value, "  ", 1200, 630), default),

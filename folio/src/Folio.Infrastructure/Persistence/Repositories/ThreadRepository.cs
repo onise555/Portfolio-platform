@@ -25,6 +25,32 @@ public sealed class ThreadRepository : IThreadRepository
             .OrderBy(t => t.Order)
             .ToListAsync(ct);
 
+    /// <summary>
+    /// Untracked: this serves the public read, which never writes what it loaded.
+    /// </summary>
+    public Task<Thread?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct)
+    {
+        // Parsed rather than compared as a string: an unparseable slug is not in the database, and
+        // answering that without a round trip is both faster and the same answer.
+        var parsed = Slug.Create(slug);
+        if (parsed.IsFailure) return Task.FromResult<Thread?>(null);
+
+        return _db.Threads.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.PortfolioId == portfolioId && t.Slug == parsed.Value, ct);
+    }
+
+    public Task<bool> SlugExists(
+        PortfolioId portfolioId, string slug, ThreadId? excluding, CancellationToken ct)
+    {
+        var parsed = Slug.Create(slug);
+        if (parsed.IsFailure) return Task.FromResult(false);
+
+        return _db.Threads.AnyAsync(
+            t => t.PortfolioId == portfolioId
+                 && t.Slug == parsed.Value
+                 && (excluding == null || t.Id != excluding), ct);
+    }
+
     public void Add(Thread thread) => _db.Threads.Add(thread);
     public void Remove(Thread thread) => _db.Threads.Remove(thread);
 }

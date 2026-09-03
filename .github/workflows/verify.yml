@@ -38,9 +38,56 @@ jobs:
         # run is red for reasons unrelated to the change being pushed.
         run: dotnet build --no-restore --configuration Release
 
+      # BUILD-PLAN H15. The generated migrations are excluded: EF scaffolds block-scoped
+      # namespaces and unnecessary usings, so holding them to the hand-written style would mean
+      # every `dotnet ef migrations add` broke this gate for a reason nobody caused.
+      - name: Formatting
+        working-directory: folio
+        run: >
+          dotnet format --verify-no-changes --verbosity minimal
+          --exclude "src/Folio.Migrations.Sqlite/**"
+          --exclude "src/Folio.Migrations.SqlServer/**"
+
+      # BUILD-PLAN H11. A hard gate rather than a report: a known vulnerability in a dependency
+      # is not something to notice later. Transitive packages included, because that is where
+      # they usually are - nobody adds a vulnerable package on purpose.
+      - name: Vulnerable packages
+        working-directory: folio
+        run: |
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo ""
+            echo "A dependency has a known vulnerability. Update it, or record the decision."
+            exit 1
+          fi
+
+      # BUILD-PLAN H14. A ratchet, not a wall: the repository carries analyser suggestions that
+      # predate this pipeline, and failing on all of them would make the first honest run red for
+      # reasons unrelated to the change. The count may fall and may not rise.
+      - name: Analyser ceiling
+        working-directory: folio
+        run: |
+          dotnet build --no-incremental --configuration Release 2>&1 | tee analysis.txt
+          COUNT=$(grep -oE "warning [A-Z]+[0-9]+" analysis.txt | sort -u | wc -l)
+          CEILING=$(grep -v "^#" analyzer-ceiling.txt | tr -d "[:space:]")
+          echo "Distinct analyser rules firing: $COUNT (ceiling $CEILING)"
+          if [ "$COUNT" -gt "$CEILING" ]; then
+            echo ""
+            echo "This change introduces analyser rules the repository was not already breaking."
+            echo "Fix them, or raise analyzer-ceiling.txt deliberately and say why in the commit."
+            exit 1
+          fi
+
+      # --logger trx because a green console line is not a CI report: a TRX file is what makes a
+      # failure legible in the run summary and what any test-reporting action reads. ARCHITECTURE
+      # 15 listed it among the things an honest `dotnet test` was supposed to give back, and it
+      # was the one item still missing after the xUnit shell landed.
       - name: Run every suite through dotnet test
         working-directory: folio
-        run: dotnet test --no-build --configuration Release --nologo
+        run: >
+          dotnet test --no-build --configuration Release --nologo
+          --logger "trx;LogFileName=folio.trx"
+          --results-directory TestResults
 
       - name: Run every suite through the runner
         working-directory: folio
@@ -64,4 +111,14 @@ jobs:
         with:
           name: verification
           path: docs/VERIFICATION.md
+          if-no-files-found: warn
+
+      # Uploaded on failure too, and especially then: the whole point of a TRX is to say which
+      # suite fell over when the console output has already scrolled past.
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: folio/TestResults/*.trx
           if-no-files-found: warn

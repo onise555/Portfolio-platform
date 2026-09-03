@@ -1,10 +1,9 @@
-using Folio.Application.Abstractions;
 using Folio.Domain.Common;
+using Folio.Domain.Content;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Content;
 using Folio.Infrastructure.Outbox;
-using Folio.Infrastructure.Persistence;
 using Folio.Infrastructure.Persistence.Repositories;
 using Folio.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -68,7 +67,7 @@ public static class ContentSnapshotTests
             {
                 RichTextBlock.Create(0, Markdown.Create("## Second\nRewritten.").Value).Value
             });
-            item.Unpublish();
+            item.Unpublish(clock);
             item.Publish(clock);
             await db.SaveChangesAsync();
         }
@@ -144,6 +143,69 @@ public static class ContentSnapshotTests
     /// The portfolio half. Same machinery, narrower promise: the content of the page comes back
     /// and its address, its visibility and its theme are left where they are.
     /// </summary>
+    /// <summary>
+    /// ARCHITECTURE 07 asks for a compressed payload, and nothing compressed anything.
+    ///
+    /// <para>Three things worth asserting, because each could be true without the others: the
+    /// JSON survives the trip, the column is genuinely smaller than the JSON, and a row written
+    /// before any of this existed still reads. The last matters most - a conversion that assumed
+    /// its own format would have made every existing snapshot unreadable, which is the opposite
+    /// of what a revision history is for.</para>
+    /// </summary>
+    public static async Task PayloadIsCompressed(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Revisions / the payload is stored compressed");
+
+        // Repetitive on purpose: a snapshot is a serialised aggregate, so its JSON is mostly
+        // repeated key names - which is the shape gzip is good at, and the shape this stores.
+        var json = "{\"blocks\":[" + string.Join(",", Enumerable.Range(0, 120).Select(i =>
+            $"{{\"order\":{i},\"type\":\"RichText\",\"markdown\":\"The original words, again.\"}}")) + "]}";
+
+        var snapshot = ContentSnapshot.ForWorkItem(
+            WorkItemId.New(), 1, json, new UserId(Guid.NewGuid()), clock).Value;
+
+        await using (var db = harness.NewContext())
+        {
+            db.Set<ContentSnapshot>().Add(snapshot);
+            await db.SaveChangesAsync();
+        }
+
+        // Addressed by rowid rather than by Id: the provider decides how a Guid is spelled in
+        // the column, and this assertion is about the payload, not about that.
+        var stored = await harness.ScalarAsync(
+            "SELECT Payload FROM ContentSnapshots ORDER BY rowid DESC LIMIT 1");
+
+        Check.True(stored is not null, "the snapshot was written");
+        Check.True(stored!.StartsWith("gz:", StringComparison.Ordinal),
+            "and the column holds a compressed value rather than the JSON");
+        Check.True(stored.Length < json.Length / 2,
+            $"which is under half the size of the JSON ({stored.Length} vs {json.Length} chars)");
+
+        await using (var db = harness.NewContext())
+        {
+            var read = await db.Set<ContentSnapshot>().FirstAsync(x => x.Id == snapshot.Id);
+
+            Check.True(read.Payload == json,
+                "and reading it back gives the JSON exactly");
+            Check.True(read.PayloadHash == snapshot.PayloadHash,
+                "so the hash that dedupes an identical publish still matches");
+        }
+
+        // What a row written before the conversion existed looks like: plain JSON, no marker.
+        // Put there with SQL, because the model is the thing being tested.
+        await harness.ScalarAsync(
+            "UPDATE ContentSnapshots SET Payload = '{\"legacy\":true}' "
+            + "WHERE rowid = (SELECT MAX(rowid) FROM ContentSnapshots)");
+
+        await using (var db = harness.NewContext())
+        {
+            var legacy = await db.Set<ContentSnapshot>().FirstAsync(x => x.Id == snapshot.Id);
+
+            Check.True(legacy.Payload == "{\"legacy\":true}",
+                $"an uncompressed row still reads as the JSON it holds (got {legacy.Payload})");
+        }
+    }
+
     public static async Task Portfolio(SqliteHarness harness, FixedClock clock, PortfolioId portfolioId)
     {
         Check.Section("Revisions / the portfolio half");
@@ -151,7 +213,7 @@ public static class ContentSnapshotTests
         await using (var db = harness.NewContext())
         {
             var portfolio = await db.Portfolios.FirstAsync(p => p.Id == portfolioId);
-            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("First title", "First description").Value);
+            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("First title", "First description").Value, clock);
             await db.SaveChangesAsync();
         }
 
@@ -176,7 +238,7 @@ public static class ContentSnapshotTests
         await using (var db = harness.NewContext())
         {
             var portfolio = await db.Portfolios.FirstAsync(p => p.Id == portfolioId);
-            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("Second title", "Rewritten").Value);
+            portfolio.UpdateSeo(Domain.Work.SeoMetadata.Create("Second title", "Rewritten").Value, clock);
             await db.SaveChangesAsync();
         }
 
@@ -188,7 +250,7 @@ public static class ContentSnapshotTests
 
             var rollback = new Application.Content.RollbackPortfolioHandler(
                 new ContentSnapshotRepository(db), portfolios,
-                new PortfolioContentRestorer(), new EfUnitOfWork(db));
+                new PortfolioContentRestorer(clock), new EfUnitOfWork(db));
 
             Check.Ok(await rollback.Handle(
                     new Application.Content.RollbackPortfolioCommand(owner, portfolioId.Value, snapshotId), default),

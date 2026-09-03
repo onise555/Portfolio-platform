@@ -1,163 +1,233 @@
+### Folio — a walkthrough you can actually run.
+###
+### ARCHITECTURE 18 §33. Every request in this file used to send an `X-Folio-Actor` header, on
+### paths under `/api/`. The header was removed when real authentication arrived and the routes
+### moved under `/api/v1/`, so all twenty-five requests answered 404 — and nothing said so. A
+### guardrail now checks every path here against the live route table, which is why this file is
+### worth keeping rather than deleting.
+###
+### Authentication is a cookie. Sign in at step 2 and the client sends it for you.
+
 @host = https://localhost:7133
 
-### 0. Is it alive?
-GET {{host}}/health
-
-### 1. Bootstrap the owner. No header — this works only while no account exists.
-###    Copy the returned guid into @actor below.
-POST {{host}}/api/users
-Content-Type: application/json
-
-{ "email": "onise@example.com", "displayName": "Onise", "role": "Owner" }
-
-@actor = 00000000-0000-0000-0000-000000000000
-
-### 2. Registration is now closed: this must answer 401 auth.required.
-POST {{host}}/api/users
-Content-Type: application/json
-
-{ "email": "intruder@example.com", "displayName": "Intruder", "role": "Owner" }
-
-### 3. Create the portfolio. Copy the returned guid into @portfolio below.
-POST {{host}}/api/portfolios
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "slug": "onise", "fullName": "Onise", "headline": "Fullstack .NET / Angular Developer", "email": "onise@example.com" }
-
+### Fill these in as you go — each is returned by the step above it.
 @portfolio = 00000000-0000-0000-0000-000000000000
+@work = 00000000-0000-0000-0000-000000000000
+@media = 00000000-0000-0000-0000-000000000000
+@technology = 00000000-0000-0000-0000-000000000000
 
-### 4. A draft is invisible to visitors — expect 404.
-GET {{host}}/api/public/portfolios/onise
+### 0. Is it alive? Deliberately not a database check — see Program.cs.
+GET {{host}}/healthz/live
 
-### 5. Publish it.
-POST {{host}}/api/portfolios/{{portfolio}}/publish
-X-Folio-Actor: {{actor}}
-
-### 6. Now it is public.
-GET {{host}}/api/public/portfolios/onise
-
-### 7. Fill in the about-me sections.
-PUT {{host}}/api/portfolios/{{portfolio}}/experience
+### 1. Bootstrap the owner. Open only while no account exists.
+POST {{host}}/api/v1/users
 Content-Type: application/json
-X-Folio-Actor: {{actor}}
+
+{
+  "email": "onise@example.com",
+  "displayName": "Onise",
+  "password": "correct horse battery staple",
+  "role": "Owner"
+}
+
+### 2. Registration is now closed: this must answer 401.
+POST {{host}}/api/v1/users
+Content-Type: application/json
+
+{
+  "email": "intruder@example.com",
+  "displayName": "Intruder",
+  "password": "another long passphrase entirely",
+  "role": "Owner"
+}
+
+### 3. Sign in. Everything below rides on the cookie this returns.
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "email": "onise@example.com", "password": "correct horse battery staple" }
+
+### 4. Who am I? Confirms the cookie took.
+GET {{host}}/api/v1/auth/me
+
+### 5. Create the portfolio. Copy the returned id into @portfolio above.
+POST {{host}}/api/v1/portfolios
+Content-Type: application/json
+
+{
+  "slug": "onise",
+  "fullName": "Onise",
+  "headline": "Fullstack Developer",
+  "email": "onise@example.com"
+}
+
+### 6. Publish it.
+POST {{host}}/api/v1/portfolios/{{portfolio}}/publish
+
+### 7. Experience.
+PUT {{host}}/api/v1/portfolios/{{portfolio}}/experience
+Content-Type: application/json
 
 {
   "entries": [
     {
-      "role": "Freelance Fullstack Developer",
-      "company": "Upwork",
-      "start": "2025-01-01",
-      "type": "Freelance",
-      "summary": "Delivery for international clients.",
-      "highlights": [ "Chrome extension with 392 tests", "Cloudflare Worker backend" ]
+      "role": "Backend Engineer",
+      "company": "Studio",
+      "start": "2022-03-01",
+      "end": null,
+      "type": "FullTime",
+      "summary": "Payments, identity, and the parts nobody photographs.",
+      "highlights": ["Cut settlement time from three days to one."],
+      "companyUrl": null
     }
   ]
 }
 
 ### 8. Languages.
-PUT {{host}}/api/portfolios/{{portfolio}}/languages
+PUT {{host}}/api/v1/portfolios/{{portfolio}}/languages
 Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "entries": [ { "name": "Georgian", "proficiency": "Native" }, { "name": "English", "proficiency": "Professional" } ] }
-
-### 9. Create a technology first — skills reference it by id.
-POST {{host}}/api/technologies
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "name": "C#", "category": "Language" }
-
-@technology = 00000000-0000-0000-0000-000000000000
-
-### 10. Skills: emphasis and level, never a percentage.
-PUT {{host}}/api/portfolios/{{portfolio}}/skills
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "entries": [ { "technologyId": "{{technology}}", "tier": "Primary", "level": "Advanced", "note": "3 projects" } ] }
-
-### 11. Add a project. Copy the returned guid into @work below.
-POST {{host}}/api/portfolios/{{portfolio}}/work/software
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
 
 {
-  "title": "Subtitle Translator",
-  "summary": "Chrome MV3 extension translating subtitles into Georgian in real time.",
-  "slug": "subtitle-translator",
-  "start": "2025-04-01",
-  "repositoryUrl": "https://github.com/onise/subtitle-translator"
-}
-
-@work = 00000000-0000-0000-0000-000000000000
-
-### 12. Register a cover image. An image without alt text is rejected on purpose.
-POST {{host}}/api/media
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "kind": "Image", "storageKey": "covers/subtitle.png", "altText": "Subtitle Translator cover", "width": 1200, "height": 630 }
-
-@cover = 00000000-0000-0000-0000-000000000000
-
-### 13. Content blocks — order comes from array position.
-PUT {{host}}/api/work/{{work}}/blocks
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{
-  "blocks": [
-    { "type": "richText", "markdown": "## Problem\nGeorgian subtitles are rare." },
-    { "type": "metrics", "metrics": [ { "label": "Tests", "value": "392" } ] },
-    { "type": "decision", "title": "Why D1", "context": "Needed shared translation memory", "choice": "Cloudflare D1", "tradeoff": "Vendor lock-in" }
+  "entries": [
+    { "name": "Georgian", "proficiency": "Native" },
+    { "name": "English", "proficiency": "Professional" }
   ]
 }
 
-### 14. Publishing without a cover fails on purpose: 400 work.cover_required.
-POST {{host}}/api/work/{{work}}/publish
-X-Folio-Actor: {{actor}}
-
-### 15. Set the cover, then publish for real.
-PUT {{host}}/api/work/{{work}}/cover
-Content-Type: application/json
-X-Folio-Actor: {{actor}}
-
-{ "mediaId": "{{cover}}" }
-
-### 16.
-POST {{host}}/api/work/{{work}}/publish
-X-Folio-Actor: {{actor}}
-
-### 17. The visitor's view.
-GET {{host}}/api/public/portfolios/onise/work
-
-### 18. Leave feedback as a visitor (no header).
-POST {{host}}/api/public/portfolios/{{portfolio}}/feedback
+### 9. A technology. Copy the returned id into @technology above.
+POST {{host}}/api/v1/technologies
 Content-Type: application/json
 
-{ "kind": "Testimonial", "authorName": "Chris", "rating": 5, "body": "Fast, reliable delivery across every episode." }
+{ "name": ".NET", "slug": "dotnet", "category": "Backend" }
 
-### 19. The moderation queue.
-GET {{host}}/api/portfolios/{{portfolio}}/feedback?status=Pending
-X-Folio-Actor: {{actor}}
-
-### 20. A targeted link for one vacancy.
-POST {{host}}/api/portfolios/{{portfolio}}/share-links
+### 10. Skills reference that technology rather than repeating its name.
+PUT {{host}}/api/v1/portfolios/{{portfolio}}/skills
 Content-Type: application/json
-X-Folio-Actor: {{actor}}
 
-{ "label": "TBC Bank - Backend role", "expiresAt": "2026-12-31T00:00:00Z", "highlightedWorkItems": [ "{{work}}" ], "introMessage": "These match your posting.", "lens": "Recruiter" }
+{
+  "entries": [
+    {
+      "technologyId": "{{technology}}",
+      "technologyName": null,
+      "tier": "Primary",
+      "level": null,
+      "note": null
+    }
+  ]
+}
 
-### 21. What an agent reads.
-GET {{host}}/api/public/portfolios/onise/llms.txt
+### 11. Register a media asset. Copy the returned id into @media above.
+POST {{host}}/api/v1/media
+Content-Type: application/json
 
-### 22. The CV, three ways.
-GET {{host}}/api/public/portfolios/onise/cv?lens=Recruiter
+{
+  "kind": "Image",
+  "storageKey": "covers/lighthouse.png",
+  "altText": "A lighthouse at dusk, seen from the water.",
+  "width": 1600,
+  "height": 900,
+  "contentType": "image/png"
+}
 
-### 23.
-GET {{host}}/api/public/portfolios/onise/cv?lens=Engineer
+### 12. Create a work item. Copy the returned id into @work above.
+POST {{host}}/api/v1/portfolios/{{portfolio}}/work
+Content-Type: application/json
 
-### 24. Search.
-GET {{host}}/api/public/portfolios/onise/search?q=subtitle
+{
+  "title": "Ledger",
+  "summary": "Double-entry bookkeeping for a studio that had none.",
+  "slug": "ledger",
+  "start": "2023-01-09",
+  "end": null,
+  "disciplineIds": null
+}
+
+### 13. Give it a facet. The payload names which one; a work item cannot publish without one.
+PUT {{host}}/api/v1/work/{{work}}/facets
+Content-Type: application/json
+
+{
+  "type": "Code",
+  "code": {
+    "technologyIds": ["{{technology}}"],
+    "repositoryUrl": "https://github.com/example/ledger",
+    "myRole": "Sole engineer"
+  }
+}
+
+### 14. The cover.
+PUT {{host}}/api/v1/work/{{work}}/cover
+Content-Type: application/json
+
+{ "mediaId": "{{media}}" }
+
+### 15. A block of prose. Also required before publishing.
+POST {{host}}/api/v1/work/{{work}}/blocks
+Content-Type: application/json
+
+{
+  "block": {
+    "type": "RichText",
+    "markdown": "The first thing to go was the spreadsheet."
+  }
+}
+
+### 16. Publish the work item.
+POST {{host}}/api/v1/work/{{work}}/publish
+
+### 17. A share link for someone who has not seen it yet.
+POST {{host}}/api/v1/portfolios/{{portfolio}}/share-links
+Content-Type: application/json
+
+{
+  "label": "For the studio",
+  "expiresAt": "2027-01-01T00:00:00Z",
+  "highlightedWorkItems": null,
+  "introMessage": "The ledger project is the one to read.",
+  "lens": "Recruiter"
+}
+
+
+### --- The public surface. No cookie needed for anything below. ---
+
+### 18. The portfolio as a visitor sees it.
+GET {{host}}/api/v1/public/portfolios/onise
+
+### 19. Its published work.
+GET {{host}}/api/v1/public/portfolios/onise/work
+
+### 20. One work item.
+GET {{host}}/api/v1/public/portfolios/onise/work/ledger
+
+### 21. Search within it.
+GET {{host}}/api/v1/public/portfolios/onise/search?q=ledger
+
+### 22. The CV.
+GET {{host}}/api/v1/public/portfolios/onise/cv
+
+### 23. What an agent reads instead of the HTML.
+GET {{host}}/api/v1/public/portfolios/onise/llms.txt
+
+### 24. Structured data for the same page.
+GET {{host}}/api/v1/public/portfolios/onise/structured-data.json
+
+### 25. The sitemap.
+GET {{host}}/api/v1/public/portfolios/onise/sitemap.xml
+
+### 26. Leave feedback as a visitor. Consent is asked for, not assumed.
+POST {{host}}/api/v1/public/portfolios/{{portfolio}}/feedback
+Content-Type: application/json
+
+{
+  "workItemId": null,
+  "kind": "Testimonial",
+  "authorName": "A former colleague",
+  "authorEmail": "colleague@example.com",
+  "authorContext": "Worked together on the ledger",
+  "rating": null,
+  "body": "Shipped the thing, then explained it so I could keep it running.",
+  "consentsToPublication": true
+}
+
+### 27. And read what the owner has approved.
+GET {{host}}/api/v1/public/portfolios/onise/feedback

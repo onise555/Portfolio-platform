@@ -10,7 +10,7 @@ public static class SearchEndpoints
 {
     public static IEndpointRouteBuilder MapSearchEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/public/portfolios/{slug}/search", async (
+        app.MapGet("/api/v1/public/portfolios/{slug}/search", async (
                 string slug, string q, int? page, int? size, HttpContext http,
                 IQueryHandler<SearchPortfolioQuery, Page<SearchHitDto>> h, CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(new SearchPortfolioQuery(slug, q, page, size), ct), 30))

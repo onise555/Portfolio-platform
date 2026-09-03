@@ -47,7 +47,7 @@ public static class PortfolioPersistenceTests
             {
                 styledSection,
                 new PortfolioSection(SectionKind.About, Slug.Create("about").Value, 1, true, null, WorkFilter.All)
-            });
+            }, clock);
 
             portfolio.ReplaceExperience(new[]
             {
@@ -55,16 +55,16 @@ public static class PortfolioPersistenceTests
                     DateRange.Create(new DateOnly(2025, 1, 1), null).Value,
                     type: EmploymentType.Freelance,
                     highlights: new[] { "Chrome extension with 392 tests", "Cloudflare Worker backend" }).Value
-            });
+            }, clock);
             portfolio.ReplaceLanguages(new[]
             {
                 LanguageSkill.Create("Georgian", LanguageProficiency.Native).Value,
                 LanguageSkill.Create("English", LanguageProficiency.Professional).Value
-            });
+            }, clock);
             portfolio.ReplaceSkillEmphases(new[]
             {
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced).Value
-            });
+            }, clock);
             portfolio.Publish(clock);
 
             db.Portfolios.Add(portfolio);

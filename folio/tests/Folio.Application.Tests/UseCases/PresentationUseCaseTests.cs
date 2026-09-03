@@ -38,9 +38,34 @@ public static class PresentationUseCaseTests
         var theme = await create.Handle(new CreateThemeCommand(owner, portfolioId, "Noir", Payload()), default);
         Check.Ok(theme, "theme created");
 
-        var fetched = await new GetThemeHandler(w.Themes).Handle(new GetThemeQuery(theme.Value), default);
+        var readTheme = new GetThemeHandler(w.Themes, w.Portfolios);
+        var fetched = await readTheme.Handle(new GetThemeQuery(owner, theme.Value), default);
         Check.True(fetched.Value.TypeScale.Count == 6 && fetched.Value.Motion.MediumMs == 300,
             "theme tokens round-trip");
+
+        // Two faults met here, pointing opposite ways. The query took no actor, so any signed-in
+        // account could read any theme; and the route required a login, while the tokens are what
+        // a visitor needs to draw a published page. One rule closes both, and both halves of it
+        // are worth proving.
+
+        // A draft's theme, and a stranger who is signed in and still told nothing.
+        var draft = await new CreatePortfolioHandler(w.Portfolios, w.Uow).Handle(
+            new CreatePortfolioCommand(owner, "unlit", "Unlit", "Designer", "unlit@example.com"), default);
+        var hidden = await create.Handle(new CreateThemeCommand(owner, draft.Value, "Hidden", Payload()), default);
+
+        Check.Fails(await readTheme.Handle(new GetThemeQuery(Guid.NewGuid(), hidden.Value), default),
+            "theme.not_found", "a draft's theme is not readable by a signed-in stranger");
+        Check.Fails(await readTheme.Handle(new GetThemeQuery(null, hidden.Value), default),
+            "theme.not_found", "nor by nobody at all");
+        Check.Ok(await readTheme.Handle(new GetThemeQuery(owner, hidden.Value), default),
+            "while its owner reads it");
+
+        // Published, and now the tokens are as public as the page they draw.
+        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock)
+                .Handle(new PublishPortfolioCommand(owner, draft.Value), default),
+            "the portfolio is published");
+        Check.Ok(await readTheme.Handle(new GetThemeQuery(null, hidden.Value), default),
+            "and an anonymous visitor can now read the theme, which is the point of having one");
 
         var themes = await new ListThemesHandler(w.Portfolios, w.Themes)
             .Handle(new ListThemesQuery(owner, portfolioId), default);
@@ -64,7 +89,7 @@ public static class PresentationUseCaseTests
 
         Check.Section("Composition");
 
-        var sections = new ReplacePortfolioSectionsHandler(w.Portfolios, w.Uow);
+        var sections = new ReplacePortfolioSectionsHandler(w.Portfolios, w.Uow, w.Clock);
 
         var hover = new MotionSpecDto("OnHover",
             new[] { new MotionTrackDto("Opacity", new[] { new KeyframeDto(0m, 0m), new KeyframeDto(1m, 1m) }, 240) });

@@ -1,5 +1,4 @@
 using Folio.Application.Abstractions;
-using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Taxonomy;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +19,23 @@ public sealed class ToolRepository : IToolRepository
 
     public async Task<IReadOnlyList<Tool>> List(CancellationToken ct) =>
         await _db.Tools.AsNoTracking().OrderBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
+
+    public Task<bool> SlugExists(string slug, CancellationToken ct)
+
+    {
+
+        // Parsed rather than compared as text: something that is not a slug is not
+
+        // in the table, and answering that without a round trip is the same answer.
+
+        var parsed = Slug.Create(slug);
+
+        if (parsed.IsFailure) return Task.FromResult(false);
+
+        return _db.Tools.AnyAsync(x => x.Slug == parsed.Value, ct);
+
+    }
+
 
     public Task<bool> NameExists(string name, CancellationToken ct) =>
         _db.Tools.AnyAsync(t => t.Name == name, ct);

@@ -1,7 +1,6 @@
 using Folio.Application.Contracts;
 using Folio.Application.Portfolios;
 using Folio.Application.Work;
-using Folio.Domain.Common;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -107,6 +106,110 @@ public static class WorkUseCaseTests
         Check.Ok(await publish.Handle(new PublishWorkItemCommand(owner, project.Value), default),
             "work item published");
 
+        Check.Section("Work / a withheld prompt is actually withheld");
+
+        // The flag existed, was stored, round-tripped through JSON and was carried in the DTO,
+        // and hid nothing: the public case study shipped the prompt, the negative prompt and the
+        // seed of every step to anybody who asked. The facet's own documentation promises the
+        // opposite twice. Asserted through the handler a visitor actually reaches, because the
+        // mapper being right is only half of it - the other half is which projection the public
+        // read calls, and that was the part that was wrong.
+
+        var openStep = new GenerationStepDto(
+            0, "Script", "Claude", "opus-4.6", "A lighthouse keeper who stops keeping it.",
+            null, null, Array.Empty<Guid>(), null, 2, true, "Third draft kept.");
+
+        var heldStep = new GenerationStepDto(
+            1, "Still", "Midjourney", "v7", "Lighthouse at dusk, 35mm, hard side light.",
+            "text, watermark", 8842119L, Array.Empty<Guid>(), null, 14, false, "Held back.");
+
+        Check.Ok(await setFacet.Handle(new SetWorkItemFacetCommand(owner, project.Value,
+                new FacetDto("provenance", Provenance: new ProvenanceFacetDto(
+                    new[] { openStep, heldStep }, "Written, then framed."))), default),
+            "a provenance facet with one open and one withheld step is stored");
+
+        var visitorRead = new GetPublishedWorkItemHandler(w.Portfolios, w.Work, w.Redirects);
+        var portfolioSlugForWork = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
+        var projectSlug = (await w.Work.GetById(new Folio.Domain.Common.WorkItemId(project.Value), default))!.Slug.Value;
+
+        var seenByVisitor = await visitorRead.Handle(
+            new GetPublishedWorkItemQuery(portfolioSlugForWork, projectSlug), default);
+        Check.Ok(seenByVisitor, "a visitor can read the published case study");
+
+        var visitorSteps = seenByVisitor.Value.Item!.Facets
+            .Single(f => f.Type == "provenance").Provenance!.Steps;
+
+        var visitorHeld = visitorSteps.Single(x => x.Order == 1);
+        Check.True(visitorHeld.Prompt is null && visitorHeld.NegativePrompt is null && visitorHeld.Seed is null,
+            "the withheld step arrives with no prompt, no negative prompt and no seed");
+        Check.True(visitorHeld.Notes is null,
+            "nor its notes, which are written about the prompt being withheld");
+
+        // The whole point of the feature: withheld is not blank. The reader still learns that it
+        // took fourteen attempts on a named model.
+        Check.True(visitorHeld.Iterations == 14 && visitorHeld.Model == "Midjourney",
+            "but keeps its iteration count and its model - withheld is not the same as absent");
+        Check.True(visitorHeld.IsPublic == false, "and says of itself that it is withheld");
+
+        var visitorOpen = visitorSteps.Single(x => x.Order == 0);
+        Check.True(visitorOpen.Prompt == "A lighthouse keeper who stops keeping it."
+                   && visitorOpen.Notes == "Third draft kept.",
+            "a step that was not withheld is untouched");
+
+        // And the owner, who is looking at their own copy, loses nothing.
+        var ownerRead = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
+        var seenByOwner = await ownerRead.Handle(new GetWorkItemByIdQuery(owner, project.Value), default);
+
+        var ownerHeld = seenByOwner.Value.Facets
+            .Single(f => f.Type == "provenance").Provenance!.Steps.Single(x => x.Order == 1);
+
+        Check.True(ownerHeld.Prompt == "Lighthouse at dusk, 35mm, hard side light."
+                   && ownerHeld.Seed == 8842119L && ownerHeld.Notes == "Held back.",
+            "the owner still sees everything they wrote - the hiding is a read concern, not a delete");
+
+        Check.Section("Work / a page that reads differently to different readers");
+
+        // ARCHITECTURE 18, item 34. Both documents lead with the claim that sections and blocks
+        // appear and disappear between audiences. LensSpec was built onto both and nothing ever
+        // consulted it, so an engineer and a recruiter were shown the same page.
+
+        var forEngineers = Folio.Domain.Composition.LensSpec.Create(
+            new[] { Folio.Domain.Sharing.AudienceLens.Engineer }, null);
+        Check.Ok(forEngineers, "a block can say who it is for");
+
+        var loaded = await w.Work.GetById(new Folio.Domain.Common.WorkItemId(project.Value), default);
+
+        var everyone = Folio.Domain.Work.RichTextBlock.Create(
+            0, Folio.Domain.Common.Markdown.Create("What it does, for anybody reading.").Value).Value;
+
+        var engineersOnly = Folio.Domain.Work.RichTextBlock.Create(
+            1, Folio.Domain.Common.Markdown.Create("Why the queue is at-least-once and not exactly-once.").Value,
+            Folio.Domain.Work.BlockStyle.Create(
+                Folio.Domain.Composition.BlockVariant.Default, null,
+                Folio.Domain.Composition.Emphasis.Normal, false,
+                lens: forEngineers.Value).Value).Value;
+
+        Check.Ok(loaded!.ReplaceBlocks(new Folio.Domain.Work.ContentBlock[] { everyone, engineersOnly }),
+            "and the item carries one of each");
+
+        var asEngineer = WorkItemProjection.ToDto(loaded, lens: Folio.Domain.Sharing.AudienceLens.Engineer);
+        Check.True(asEngineer.Blocks.Count == 2,
+            $"an engineer sees both blocks (got {asEngineer.Blocks.Count})");
+
+        var asRecruiter = WorkItemProjection.ToDto(loaded, lens: Folio.Domain.Sharing.AudienceLens.Recruiter);
+        Check.True(asRecruiter.Blocks.Count == 1,
+            $"a recruiter sees only the one written for everybody (got {asRecruiter.Blocks.Count})");
+
+        // The default matters more than either. A reader nobody identified must see the whole
+        // page: a filter that hid content when the lens was unknown would empty every portfolio
+        // that ever used the feature.
+        var anonymous = WorkItemProjection.ToDto(loaded);
+        Check.True(anonymous.Blocks.Count == 2,
+            $"and an unidentified visitor sees everything, not nothing (got {anonymous.Blocks.Count})");
+
+        var whole = WorkItemProjection.ToOwnerDto(loaded);
+        Check.True(whole.Blocks.Count == 2, "as does the owner, whoever the page was written for");
+
         Check.Section("Work queries");
 
         var listAll = new ListWorkItemsHandler(w.Portfolios, w.Work);
@@ -151,7 +254,7 @@ public static class WorkUseCaseTests
 
         Check.Section("Showcase, sharing, feedback, deletion");
 
-        var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Uow);
+        var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
             new[] { project.Value, art.Value }), default), "showcase set");
 

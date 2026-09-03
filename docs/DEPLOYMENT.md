@@ -116,10 +116,39 @@ hiccuped, which turns a brief outage into a crash loop.
 1. Choose the host. Everything above is host-agnostic; this is the one decision the repository
    cannot make for itself.
 2. Provision two volumes: database and media.
-3. Set the five configuration keys above.
-4. Apply migrations against the target database, as its own step.
+3. Set the configuration keys above, plus the optional sections each integration reads. Every
+   one of these is checked before use, and an unset section disables its feature rather than
+   breaking the application:
+
+   | Section | Enables | Unset behaviour |
+   |---|---|---|
+   | `Telegram:BotToken` | Telegram notifications | The channel is dropped from routing |
+   | `Email:Host`, `Email:From` | Email, and the CV link | `send_cv` fails with a clear code |
+   | `Sms:AccountSid` | SMS fallback | The channel is skipped |
+   | `WebPush:PublicKey`, `PrivateKey` | Browser push | The channel is skipped |
+   | `Cache:RedisConnection` | The L2 cache | Runs on the in-memory L1 alone |
+   | `OpenTelemetry:Endpoint` | Traces and metrics | No instrumentation is registered at all |
+   | `Passkeys:ServerDomain`, `Origins` | WebAuthn | Defaults to localhost, which will refuse a real origin |
+   | `Model:ApiKey` | The generative assistant | Retrieval-only answers |
+   | `Features:*` | Feature flags | Every flag is off |
+
+   **Mail DNS is not application configuration and has to be done separately.** SPEC 20 asks for
+   SPF, DKIM and DMARC on the sending subdomain, moving `p=quarantine` to `p=reject` once the
+   reports are clean. Without them the CV link lands in spam, and the whole `send_cv` path is
+   dead however correct the code is.
+4. Apply migrations against the target database, as its own step, from the set that matches the
+   provider. Each provider owns its migrations (ADR-19), because a migration is provider-specific
+   SQL and a shared set produced columns SQL Server refuses to index:
+
+   ```
+   dotnet ef database update      --project src/Folio.Migrations.SqlServer      --startup-project src/Folio.Api      --connection "<the production connection string>"
+   ```
+
+   Set `FOLIO_PROVIDER=SqlServer` in the environment when scaffolding a new migration, and add
+   the matching one to `Folio.Migrations.Sqlite` in the same change — the guardrail suite fails
+   when the two sets disagree.
 5. Deploy behind the proxy with TLS, and put the proxy's address in `KnownProxies`.
-6. Create the first account. `POST /api/users` is deliberately anonymous and closes itself after
+6. Create the first account. `POST /api/v1/users` is deliberately anonymous and closes itself after
    the first account exists.
 7. Verify `/healthz/ready`, then a full page fetch through the proxy - not against the container
    directly, because that skips exactly the forwarded-header path most likely to be wrong.

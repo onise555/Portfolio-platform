@@ -1,6 +1,12 @@
 namespace Folio.Application.Contracts;
 
-public sealed record SiteMapEntryDto(string Path, DateTimeOffset? LastModified, string ChangeFrequency, string Priority);
+/// <summary>
+/// <paramref name="Languages"/> drives the hreflang alternates SPEC 19 asks for. Empty means the
+/// page exists only in the primary language, which is the normal case and not a gap.
+/// </summary>
+public sealed record SiteMapEntryDto(
+    string Path, DateTimeOffset? LastModified, string ChangeFrequency, string Priority,
+    IReadOnlyList<string>? Languages = null);
 
 public sealed record SiteMapDto(IReadOnlyList<SiteMapEntryDto> Entries);
 
@@ -9,3 +15,86 @@ public sealed record SiteMapDto(IReadOnlyList<SiteMapEntryDto> Entries);
 /// candidate through an assistant, so the site is written to be quotable by one.
 /// </summary>
 public sealed record LlmsTxtDto(string Content);
+
+/// <summary>
+/// One schema.org node. The payload is a loose dictionary on purpose: schema.org is an open
+/// vocabulary, the properties differ per type, and a typed record per type would be fifteen
+/// records that all mean "a JSON object".
+/// </summary>
+public sealed record StructuredDataNodeDto(string Type, IReadOnlyDictionary<string, object?> Properties);
+
+public sealed record StructuredDataDto(IReadOnlyList<StructuredDataNodeDto> Nodes);
+
+public sealed record VideoSiteMapEntryDto(
+    string Path, string Title, string Description,
+    Guid? ThumbnailMediaId, string? ContentUrl, int? DurationSeconds, DateTimeOffset? PublishedAt);
+
+public sealed record VideoSiteMapDto(IReadOnlyList<VideoSiteMapEntryDto> Entries);
+
+public sealed record ConversationTurnDto(int Order, string Role, string Text, DateTimeOffset At);
+
+public sealed record PendingActionDto(string Tool, string Arguments, DateTimeOffset RequestedAt);
+
+/// <summary>
+/// The session as a caller sees it. The session key is deliberately absent: the caller already
+/// holds it, and echoing it back would put it in every log that records a response body.
+/// </summary>
+public sealed record ConversationDto(
+    Guid Id, string Face, DateTimeOffset ExpiresAt,
+    IReadOnlyList<ConversationTurnDto> Turns, PendingActionDto? Pending);
+
+public sealed record NotificationPreferenceDto(
+    string Kind, IReadOnlyList<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
+
+public sealed record NotificationSettingsDto(
+    string? TelegramChatId, IReadOnlyList<NotificationPreferenceDto> Preferences);
+
+public sealed record SuppressionDto(
+    string Address, string Reason, string? Detail,
+    DateTimeOffset SuppressedAt, DateTimeOffset? ExpiresAt, bool IsActive);
+
+/// <summary>One layer and the Folio layers it is allowed to reach.</summary>
+public sealed record LayerDto(string Name, string Responsibility, IReadOnlyList<string> DependsOn);
+
+public sealed record EnforcedRuleDto(string Rule, string EnforcedBy);
+
+public sealed record SuiteResultDto(string Suite, int Checks);
+
+/// <summary>
+/// What the API answers at <c>/api/public/architecture</c>: the dependency direction, the rules
+/// that are machine-enforced, and the last verified totals. Every number is read rather than
+/// written - see <c>IArchitectureReport</c>.
+/// </summary>
+public sealed record ArchitectureDto(
+    string Summary,
+    IReadOnlyList<LayerDto> Layers,
+    IReadOnlyList<EnforcedRuleDto> EnforcedRules,
+    IReadOnlyList<SuiteResultDto> Verification,
+    int TotalChecks,
+    DateTimeOffset? LastVerifiedAt);
+
+/// <summary>
+/// One candidate with its shared counts, as SQL returns them. Scoring happens above this: the
+/// counting is a database question and the weighting is an editorial one.
+/// </summary>
+public sealed record RelatedCandidate(
+    Folio.Domain.Common.WorkItemId WorkItemId, string Title, string Slug, string Summary,
+    IReadOnlyList<Folio.Domain.Common.DisciplineId> Disciplines,
+    int SharedThreads, int SharedTechnologies, int SharedTags,
+    DateTimeOffset? PublishedAt);
+
+/// <summary>
+/// <paramref name="Reason"/> is part of the contract, not decoration: ARCHITECTURE 02.3 asks for
+/// "two, explained by why they are here" rather than a grid of everything.
+/// </summary>
+public sealed record RelatedWorkDto(
+    Guid Id, string Title, string Slug, string Summary,
+    bool IsCrossDiscipline, int Score, string Reason);
+
+/// <summary>
+/// A page that names where it ended rather than how far in it was.
+///
+/// <para><paramref name="NextCursor"/> is null on the last page - which is how a client knows to
+/// stop, without a total it would otherwise need a second query to compute.</para>
+/// </summary>
+public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor);

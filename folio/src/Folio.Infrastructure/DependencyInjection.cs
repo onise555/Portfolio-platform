@@ -1,17 +1,20 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Audit;
-using Folio.Infrastructure.Outbox;
+using Folio.Infrastructure.Idempotency;
 using Folio.Infrastructure.Media;
-using Folio.Infrastructure.Search;
-using Folio.Infrastructure.Security;
-using Folio.Infrastructure.Seo;
+using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Folio.Infrastructure.Persistence.Projections;
 using Folio.Infrastructure.Persistence.Repositories;
+using Folio.Infrastructure.Resilience;
+using Folio.Infrastructure.Search;
+using Folio.Infrastructure.Security;
+using Folio.Infrastructure.Seo;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Folio.Infrastructure;
 
@@ -36,10 +39,15 @@ public static class DependencyInjection
                 sp.GetRequiredService<OutboxSaveChangesInterceptor>(),
                 sp.GetRequiredService<ProjectionSyncInterceptor>(),
                 sp.GetRequiredService<TimestampInterceptor>(),
-                sp.GetRequiredService<AuditSaveChangesInterceptor>());
+                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+
+                // Always registered, and inert until somebody calls Begin(). ARCHITECTURE 06:
+                // a budget is only a budget when it is a test.
+                sp.GetRequiredService<QueryCountingInterceptor>());
             configureDb(options);
         });
 
+        services.AddSingleton<QueryCountingInterceptor>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPortfolioRepository, PortfolioRepository>();
@@ -52,6 +60,80 @@ public static class DependencyInjection
         services.AddScoped<IDisciplineRepository, DisciplineRepository>();
         services.AddScoped<IThreadRepository, ThreadRepository>();
         services.AddScoped<IContentSnapshotRepository, ContentSnapshotRepository>();
+        services.AddScoped<ISiteSettingsRepository, SiteSettingsRepository>();
+        services.AddScoped<IPageRepository, PageRepository>();
+        services.AddScoped<IRedirectRepository, RedirectRepository>();
+        services.AddScoped<ISpecPresetRepository, SpecPresetRepository>();
+        services.AddScoped<IMediaCollectionRepository, MediaCollectionRepository>();
+        services.AddScoped<IConversationRepository, ConversationRepository>();
+        services.AddScoped<INotificationSettingsRepository, NotificationSettingsRepository>();
+
+        // SPEC 5's first real subscriber: new feedback reaches whichever channels the owner
+        // asked for, with the routing decided by the aggregate rather than repeated here.
+        services.AddScoped<IOutboxMessageHandler, Notifications.FeedbackNotificationHandler>();
+
+        // ARCHITECTURE 19 T11. The link is sent to one named person, so its being opened is the
+        // most informative thing that happens on this site - and until now the event was raised,
+        // written to the outbox, and dispatched to nobody.
+        services.AddScoped<IOutboxMessageHandler, Notifications.ShareLinkOpenedNotificationHandler>();
+        // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
+        // Applied to the client rather than written into each sender, so a new integration
+        // inherits it instead of having to remember it.
+        services.AddHttpClient<ISearchEnginePing, Seo.IndexNowPing>().AddFolioResilience();
+
+        // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
+        // second key: there is one model for this deployment or there is none.
+        services.AddHttpClient<IAltTextSuggester, Media.ModelAltTextSuggester>().AddFolioResilience();
+        services.AddHttpClient<INotificationSender, Notifications.TelegramSender>().AddFolioResilience();
+        services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
+        services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
+        services.AddScoped<INotificationSender, Notifications.EmailSender>();
+        services.AddScoped<IEmailDeliverability, Notifications.DnsEmailDeliverability>();
+        services.AddScoped<IEmailSuppressionRepository, EmailSuppressionRepository>();
+        services.AddScoped<IEntityVersions, EfEntityVersions>();
+
+        // SPEC 6 layer 5, and SPEC 9's degradation rule with it: Redis is registered only when a
+        // connection string exists, and TwoLayerCache runs on L1 alone when it does not - or
+        // when Redis is there and then goes away mid-request.
+        services.AddMemoryCache();
+        services.AddSingleton<IFolioCache, Caching.TwoLayerCache>();
+        services.AddSingleton<IFeatureFlags, Configuration.ConfigurationFeatureFlags>();
+
+        // ARCHITECTURE 13.1: the portfolio proving its own engineering. Read from the running
+        // assemblies rather than a generated file, so it cannot be the one stale thing on a page
+        // whose whole argument is that everything here is checked.
+        services.AddSingleton<Architecture.IWebHostPaths, Architecture.RepositoryPaths>();
+        services.AddSingleton<IArchitectureReport, Architecture.AssemblyArchitectureReport>();
+
+        // Retrieval today, a language model later. The conversation aggregate owns the rules
+        // either way, so the swap changes the prose and none of the guarantees.
+        // Retrieval always. The model is layered on top of it only when a key exists, so an
+        // unconfigured deployment gets a plainer assistant rather than a broken one.
+        services.AddScoped<Assistant.GroundedResponder>();
+
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+        {
+            services.AddHttpClient<IAssistantResponder, Assistant.ModelResponder>().AddFolioResilience();
+        }
+        else
+        {
+            services.AddScoped<IAssistantResponder>(sp => sp.GetRequiredService<Assistant.GroundedResponder>());
+        }
+
+        // WebAuthn. The library does the signature checking; PasskeyCeremony owns only where the
+        // challenge lives and that a registration challenge cannot complete a sign-in.
+        services.AddScoped<IPasskeyCeremony, Passkeys.PasskeyCeremony>();
+        services.AddSingleton<Fido2NetLib.IFido2>(sp =>
+        {
+            var passkeys = sp.GetRequiredService<IOptions<Passkeys.PasskeyOptions>>().Value;
+
+            return new Fido2NetLib.Fido2(new Fido2NetLib.Fido2Configuration
+            {
+                ServerDomain = passkeys.ServerDomain,
+                ServerName = passkeys.ServerName,
+                Origins = passkeys.Origins.ToHashSet(StringComparer.Ordinal),
+            });
+        });
         services.AddScoped<IWorkItemContentRestorer, Content.WorkItemContentRestorer>();
         services.AddScoped<IPortfolioContentRestorer, Content.PortfolioContentRestorer>();
         services.AddScoped<IToolRepository, ToolRepository>();
@@ -60,6 +142,7 @@ public static class DependencyInjection
         services.AddScoped<ISlugRedirectStore, SlugRedirectStore>();
         services.AddScoped<ISearchIndex, SqlSearchIndex>();
         services.AddScoped<IReferenceGuard, ReferenceGuard>();
+        services.AddScoped<IPortfolioCascade, PortfolioCascade>();
         services.AddScoped<IOutboxReader, OutboxReader>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IMediaStorage, LocalMediaStorage>();
@@ -71,15 +154,41 @@ public static class DependencyInjection
         if (configuration is not null)
         {
             services.Configure<OutboxOptions>(configuration.GetSection("Outbox"));
+            services.Configure<Publishing.ScheduledPublishingOptions>(configuration.GetSection("ScheduledPublishing"));
+            services.Configure<Seo.IndexNowOptions>(configuration.GetSection("IndexNow"));
             services.Configure<MediaStorageOptions>(configuration.GetSection("Media"));
+            services.Configure<IdempotencyOptions>(configuration.GetSection("Idempotency"));
+            services.Configure<Notifications.TelegramOptions>(configuration.GetSection("Telegram"));
+            services.Configure<Passkeys.PasskeyOptions>(configuration.GetSection("Passkeys"));
+            services.Configure<Notifications.EmailOptions>(configuration.GetSection("Email"));
+            services.Configure<Notifications.SmsOptions>(configuration.GetSection("Sms"));
+            services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
+            services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
+            services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+
+            var redis = configuration.GetSection("Cache")["RedisConnection"];
+            if (!string.IsNullOrWhiteSpace(redis))
+                services.AddStackExchangeRedisCache(o => o.Configuration = redis);
         }
         else
         {
             services.Configure<OutboxOptions>(_ => { });
+            services.Configure<Publishing.ScheduledPublishingOptions>(_ => { });
+            services.Configure<Seo.IndexNowOptions>(_ => { });
             services.Configure<MediaStorageOptions>(_ => { });
+            services.Configure<IdempotencyOptions>(_ => { });
+            services.Configure<Notifications.TelegramOptions>(_ => { });
+            services.Configure<Passkeys.PasskeyOptions>(_ => { });
+            services.Configure<Notifications.EmailOptions>(_ => { });
+            services.Configure<Notifications.SmsOptions>(_ => { });
+            services.Configure<Notifications.WebPushOptions>(_ => { });
+            services.Configure<Caching.CacheOptions>(_ => { });
+            services.Configure<Assistant.ModelOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();
+        services.AddHostedService<IdempotencySweeper>();
+        services.AddHostedService<Publishing.ScheduledPublisher>();
 
         return services;
     }

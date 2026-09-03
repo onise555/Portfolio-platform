@@ -30,6 +30,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     private readonly List<WorkFacet> _facets = new();
     private readonly List<DisciplineId> _disciplines = new();
     private readonly List<AwardEntry> _awards = new();
+    private readonly List<Translation> _translations = new();
 
     private WorkItem(
         WorkItemId id, PortfolioId portfolioId,
@@ -90,6 +91,55 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         _awards.Clear();
         _awards.AddRange(ordered);
         return Result.Ok();
+    }
+
+    /// <summary>
+    /// Other-language versions of this item's title and summary. Empty is the normal case:
+    /// SPEC 19 makes the Georgian version optional and per item, so a page without one falls
+    /// back to the English it was written in rather than showing a gap.
+    /// </summary>
+    public IReadOnlyList<Translation> Translations => _translations;
+
+    /// <summary>
+    /// Adds or replaces one language. Upsert rather than add, because "translate this again,
+    /// better" is the common edit and an append-only list would quietly keep the worse one.
+    /// </summary>
+    public Result SetTranslation(Translation translation)
+    {
+        // The primary language is the item's own Title and Summary. A translation into it would
+        // be a second English title that nothing knows how to choose between.
+        if (string.Equals(translation.Language, "en", StringComparison.Ordinal))
+            return Result.Fail(new Error("translation.primary",
+                "English is the primary language and is written on the item itself."));
+
+        _translations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _translations.Add(translation);
+        return Result.Ok();
+    }
+
+    public Result RemoveTranslation(string language)
+    {
+        var code = (language ?? string.Empty).Trim().ToLowerInvariant();
+        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+
+        return removed == 0
+            ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
+            : Result.Ok();
+    }
+
+    /// <summary>
+    /// The title and summary a reader asking for <paramref name="language"/> should see, falling
+    /// back to the primary. Returned as a pair rather than resolved field by field, so a half
+    /// translated item never shows a Georgian title above an English summary.
+    /// </summary>
+    public (string Title, string Summary, string Language) InLanguage(string? language)
+    {
+        var code = (language ?? string.Empty).Trim().ToLowerInvariant();
+
+        var match = _translations.FirstOrDefault(
+            t => string.Equals(t.Language, code, StringComparison.Ordinal));
+
+        return match is null ? (Title, Summary, "en") : (match.Title, match.Summary, match.Language);
     }
 
     public Result ReplaceDisciplines(IReadOnlyList<DisciplineId> disciplines)
@@ -298,6 +348,10 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
 
         State = PublicationState.Published;
         PublishedAt = clock.UtcNow;
+        // Cleared here rather than by the scheduler, so publishing by hand also disarms it: two
+        // routes into one state, and only one of them would have remembered.
+        ScheduledPublishAt = null;
+
         Raise(new WorkItemPublished(Id, PortfolioId, Slug.Value, clock.UtcNow));
         return Result.Ok();
     }
@@ -306,21 +360,79 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     /// Returns a published item to draft. Distinct from Archive: archiving records that the
     /// work is over, unpublishing records that it was not ready. Both leave the content intact.
     /// </summary>
-    public Result Unpublish()
+    /// <summary>
+    /// When this is due to publish itself, if it is.
+    ///
+    /// <para>BUILD-PLAN L3. The case for it is the one a person actually has: work is finished on
+    /// a Thursday evening and should appear on Monday morning, and the alternative is remembering
+    /// to press a button at the right moment or publishing at the wrong one.</para>
+    ///
+    /// <para>It is a request, not a state. The item stays a draft until something publishes it,
+    /// and that something goes through <see cref="Publish"/> like every other caller - so a
+    /// scheduled item with no cover is refused at the moment it is due, exactly as it would be
+    /// refused by hand, rather than reaching the public web incomplete.</para>
+    /// </summary>
+    public DateTimeOffset? ScheduledPublishAt { get; private set; }
+
+    /// <summary>
+    /// Asks for this to publish itself at a given moment.
+    ///
+    /// <para>The time has to be in the future: scheduling something for the past is either a
+    /// mistake or a way of saying "now", and "now" already has a button. Publishing clears it, so
+    /// a schedule cannot fire twice, and unpublishing does not restore it - an item taken down on
+    /// purpose must not put itself back up.</para>
+    /// </summary>
+    public Result SchedulePublish(DateTimeOffset at, IDateTimeProvider clock)
+    {
+        if (State == PublicationState.Published)
+            return Result.Fail(new Error("work.already_published",
+                "This is already published; scheduling it would do nothing."));
+
+        if (State == PublicationState.Archived)
+            return Result.Fail(new Error("work.archived",
+                "An archived item cannot schedule itself to publish."));
+
+        if (at <= clock.UtcNow)
+            return Result.Fail(new Error("work.schedule_past",
+                "A publication time must be in the future."));
+
+        ScheduledPublishAt = at;
+        return Result.Ok();
+    }
+
+    /// <summary>Calls it off. Silent when nothing was scheduled: the caller wanted it unscheduled.</summary>
+    public Result CancelScheduledPublish()
+    {
+        ScheduledPublishAt = null;
+        return Result.Ok();
+    }
+
+    /// <summary>Back to draft, and off every public surface. See <see cref="WorkItemUnpublished"/>.</summary>
+    public Result Unpublish(IDateTimeProvider clock)
     {
         if (State != PublicationState.Published)
             return Result.Fail(new Error("work.not_published", "Only published items can be unpublished."));
 
         State = PublicationState.Draft;
         PublishedAt = null;
+
+        Raise(new WorkItemUnpublished(Id, PortfolioId, Slug.Value, clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result Archive()
+    /// <summary>
+    /// Files the item away as finished. A different act from unpublishing, and it raises its own
+    /// event rather than reusing that one: the consequence for a cache is identical, but a
+    /// subscriber that wants to tell the two apart cannot un-merge them later.
+    /// </summary>
+    public Result Archive(IDateTimeProvider clock)
     {
         if (State != PublicationState.Published)
             return Result.Fail(new Error("work.not_published", "Only published items can be archived."));
+
         State = PublicationState.Archived;
+
+        Raise(new WorkItemArchived(Id, PortfolioId, Slug.Value, clock.UtcNow));
         return Result.Ok();
     }
 

@@ -4,7 +4,6 @@ using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Folio.Infrastructure.Persistence.Configurations;
 
@@ -22,6 +21,10 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
 
         // Covers the list query exactly: filter by portfolio and state, order by publication date.
         b.HasIndex(x => new { x.PortfolioId, x.State, x.PublishedAt });
+
+        // The scheduler asks one question every tick - what is due - and asks it of the whole
+        // table rather than one portfolio. Without this it is a scan on a timer.
+        b.HasIndex(x => x.ScheduledPublishAt);
 
         b.Property(x => x.Period).HasConversion(Persist.Period).HasColumnName("PeriodJson");
         b.Property(x => x.Seo).HasConversion(Persist.Seo).HasColumnName("SeoJson");
@@ -47,6 +50,11 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
             .HasColumnName("DisciplinesJson")
             .HasConversion(Persist.Disciplines, Persist.ListComparer<DisciplineId>());
 
+        b.Property<List<Translation>>("_translations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("TranslationsJson")
+            .HasConversion(Persist.Translations, Persist.ListComparer<Translation>());
+
         b.Property<List<TagId>>("_tags")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasColumnName("TagsJson")
@@ -55,6 +63,7 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         b.Ignore(x => x.Blocks);
         b.Ignore(x => x.Facets);
         b.Ignore(x => x.Disciplines);
+        b.Ignore(x => x.Translations);
         b.Ignore(x => x.Awards);
         b.Ignore(x => x.Tags);
         b.Ignore(x => x.DomainEvents);

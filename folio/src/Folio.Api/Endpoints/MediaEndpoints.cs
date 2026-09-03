@@ -12,7 +12,7 @@ public static class MediaEndpoints
 {
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/media").WithTags("Media").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/media").WithTags("Media").WithFolioProblems();
 
         group.MapGet("/", (string? kind, int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListMediaAssetsQuery, Page<MediaAssetDto>> h, CancellationToken ct) =>
@@ -20,11 +20,14 @@ public static class MediaEndpoints
             .WithName("ListMediaAssets")
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");
 
-        group.MapGet("/{mediaId:guid}", (Guid mediaId,
+        group.MapGet("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 IQueryHandler<GetMediaAssetQuery, MediaAssetDto> h, CancellationToken ct) =>
-                h.Ask(new GetMediaAssetQuery(mediaId), ct))
+            user.Guarded(actor => h.Ask(new GetMediaAssetQuery(actor, mediaId), ct)))
             .WithName("GetMediaAsset")
-            .WithSummary("Public by id: a published page needs it, and an id is not guessable.");
+            .WithSummary("Owner-only, like the rest of this group. The summary here used to say "
+                         + "public-by-id, which the group's own RequireAuthorization contradicted: "
+                         + "a published page assembles URLs from the storage key and never calls "
+                         + "this, so nothing anonymous ever needed it.");
 
         group.MapPost("/", async (CreateMediaRequest r, ICurrentUser user,
             ICommandHandler<CreateMediaAssetCommand, Guid> h, CancellationToken ct) =>
@@ -33,7 +36,7 @@ public static class MediaEndpoints
             var result = await h.Handle(
                 new CreateMediaAssetCommand(actor, r.Kind, r.StorageKey, r.AltText, r.Width, r.Height,
                 r.DurationMs, r.FocalX, r.FocalY, r.Placeholder, r.Bytes, r.ContentType), ct);
-            return ApiResults.Created(result, id => $"/api/media/{id}");
+            return ApiResults.Created(result, id => $"/api/v1/media/{id}");
         })
             .WithName("CreateMediaAsset")
             .WithSummary("Registers an already-uploaded object. Images without alt text are rejected.");
@@ -44,12 +47,32 @@ public static class MediaEndpoints
                 new UpdateMediaAssetCommand(actor, mediaId, r.AltText, r.Width, r.Height), ct)))
             .WithName("UpdateMediaAsset");
 
+        // ARCHITECTURE 14. A draft, not a value: the owner reads it, edits it, and sends it back
+        // through the ordinary update. The invariant exists so a screen reader is told something
+        // useful, and filling the field in automatically would satisfy it and defeat it at once.
+        group.MapGet("/{mediaId:guid}/alt-text/suggestion", (Guid mediaId, ICurrentUser user,
+                IQueryHandler<SuggestAltTextQuery, AltTextSuggestion> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new SuggestAltTextQuery(actor, mediaId), ct)))
+            .WithName("SuggestAltText")
+            .WithSummary("A proposed sentence for the owner to correct. Empty when no model is "
+                         + "configured, which is not an error.");
+
         group.MapPut("/{mediaId:guid}/framing", (Guid mediaId, MediaFramingRequest r, ICurrentUser user,
                 ICommandHandler<SetMediaFramingCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new SetMediaFramingCommand(actor, mediaId, r.FocalX, r.FocalY, r.Placeholder), ct)))
             .WithName("SetMediaFraming")
             .WithSummary("Editorial: where the subject is, so three aspect ratios keep it.");
+
+        group.MapPut("/{mediaId:guid}/library", (Guid mediaId, MediaLibraryDetailsRequest r,
+                ICurrentUser user,
+                ICommandHandler<SetMediaLibraryDetailsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetMediaLibraryDetailsCommand(
+                actor, mediaId, r.Title, r.OriginalFileName, r.Checksum,
+                r.License, r.Attribution), ct)))
+            .WithName("SetMediaLibraryDetails")
+            .WithSummary("Filing, not rendering: what the owner calls it, what it arrived as, and "
+                         + "what licence it carries.");
 
         group.MapPut("/{mediaId:guid}/rendition", (Guid mediaId, MediaRenditionRequest r, ICurrentUser user,
                 ICommandHandler<SetMediaRenditionCommand, bool> h, CancellationToken ct) =>
@@ -65,7 +88,7 @@ public static class MediaEndpoints
 
             await using var stream = file.OpenReadStream();
             var result = await h.Handle(new UploadMediaAssetCommand(actor, stream, file.FileName, altText), ct);
-            return ApiResults.Created(result, dto => $"/api/media/{dto.Id}");
+            return ApiResults.Created(result, dto => $"/api/v1/media/{dto.Id}");
         })
             .WithName("UploadMediaAsset")
             .WithSummary("The type is read from the file's own bytes, never from its name or extension.")

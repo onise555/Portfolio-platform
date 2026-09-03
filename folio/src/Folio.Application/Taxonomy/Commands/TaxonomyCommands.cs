@@ -42,6 +42,14 @@ public sealed class CreateTechnologyHandler : ICommandHandler<CreateTechnologyCo
         var category = Mapping.ToEnum<TechCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<Guid>.Fail(category.Error);
 
+        // Checked here as well as by the unique index. Without it the index still refuses the row,
+        // but it does so as a DbUpdateException that escapes as a 500 - telling the caller the
+        // server broke when what actually happened is that they picked a name already in use.
+        // Disciplines and tags have always checked; these two could not, because the port had no
+        // way to ask.
+        if (await _repo.SlugExists(c.Slug, ct))
+            return Result<Guid>.Fail(ApplicationErrors.TaxonomySlugTaken);
+
         var technology = Technology.Create(c.Name, c.Slug, category.Value);
         if (technology.IsFailure) return Result<Guid>.Fail(technology.Error);
 
@@ -74,6 +82,9 @@ public sealed class UpdateTechnologyHandler : ICommandHandler<UpdateTechnologyCo
 
         var category = Mapping.ToEnum<TechCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<bool>.Fail(category.Error);
+
+        if (c.Slug != technology.Slug.Value && await _repo.SlugExists(c.Slug, ct))
+            return Result<bool>.Fail(ApplicationErrors.TaxonomySlugTaken);
 
         var renamed = technology.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
@@ -142,6 +153,9 @@ public sealed class CreateToolHandler : ICommandHandler<CreateToolCommand, Guid>
         var category = Mapping.ToEnum<ToolCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<Guid>.Fail(category.Error);
 
+        if (await _repo.SlugExists(c.Slug, ct))
+            return Result<Guid>.Fail(ApplicationErrors.TaxonomySlugTaken);
+
         var tool = Tool.Create(c.Name, c.Slug, category.Value);
         if (tool.IsFailure) return Result<Guid>.Fail(tool.Error);
 
@@ -174,6 +188,9 @@ public sealed class UpdateToolHandler : ICommandHandler<UpdateToolCommand, bool>
 
         var category = Mapping.ToEnum<ToolCategory>(c.Category, "taxonomy.category");
         if (category.IsFailure) return Result<bool>.Fail(category.Error);
+
+        if (c.Slug != tool.Slug.Value && await _repo.SlugExists(c.Slug, ct))
+            return Result<bool>.Fail(ApplicationErrors.TaxonomySlugTaken);
 
         var renamed = tool.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);

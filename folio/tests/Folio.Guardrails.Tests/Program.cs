@@ -13,10 +13,16 @@ EfModelRules.Run(app);
 ContainerRules.Run(app);
 AuthorizationRules.Run(app);
 AuthorizationRules.ErrorStatusMapping();
+AuthorizationRules.EveryActorIsUsed();
 DocumentationRules.Run(app);
+DocumentationRules.ScratchRequestsStillResolve(app);
 ReferenceRules.Run();
 ReachabilityRules.Run();
 await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
+await OpenApiSnapshotRules.Run(app);
+
+// Last: it reports what every rule above actually reached.
+OpenApiSnapshotRules.ReportCoverage(app);
 
 return Check.Exit();

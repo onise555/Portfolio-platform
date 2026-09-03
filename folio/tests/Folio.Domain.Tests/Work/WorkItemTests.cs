@@ -51,7 +51,19 @@ public static class WorkItemTests
         Check.Fails(project.Publish(clock), "work.facet_required", "publish without a facet rejected");
         project.SetFacet(CodeFacet.Create(new[] { TechnologyId.New() }).Value);
 
+        // BUILD-PLAN L3, before the item is published: a schedule is a request, not a state.
+        Check.Fails(project.SchedulePublish(clock.UtcNow.AddHours(-1), clock), "work.schedule_past",
+            "scheduling something for the past is refused - that is what the publish button is for");
+        Check.Ok(project.SchedulePublish(clock.UtcNow.AddDays(3), clock), "and for the future is accepted");
+        Check.True(project.State == PublicationState.Draft,
+            "which leaves it a draft: nothing is public until something publishes it");
+
         Check.Ok(project.Publish(clock), "publish succeeds with cover, block and facet");
+        Check.True(project.ScheduledPublishAt is null,
+            "and publishing clears the schedule, so it cannot fire a second time");
+
+        Check.Fails(project.SchedulePublish(clock.UtcNow.AddDays(1), clock), "work.already_published",
+            "scheduling something already published would do nothing, and says so");
         Check.True(project.DomainEvents.Any(e => e is WorkItemPublished), "publish raised WorkItemPublished");
         Check.Fails(project.Publish(clock), "work.already_published", "double publish rejected");
 
@@ -60,6 +72,21 @@ public static class WorkItemTests
         Check.True(
             project.DomainEvents.OfType<WorkItemSlugChanged>().Any(e => e.OldSlug == "subtitle-translator"),
             "slug change on published item raised event with old slug");
+
+        // Withdrawal announces itself too, and this is the half that did not. Publishing may
+        // reach a cache late without harm; unpublishing may not - until the event existed, a
+        // withdrawn item went on being served by every cached surface for as long as the entry
+        // lived. Asserted on the event rather than on the state because the state was always
+        // right: it was the telling that was missing.
+        Check.Ok(project.Unpublish(clock), "a published item unpublishes");
+        Check.True(project.DomainEvents.Any(e => e is WorkItemUnpublished),
+            "unpublish raised WorkItemUnpublished, so caches are told to drop it");
+        Check.Fails(project.Unpublish(clock), "work.not_published", "double unpublish rejected");
+
+        Check.Ok(project.Publish(clock), "and it can be published again");
+        Check.Ok(project.Archive(clock), "a published item archives");
+        Check.True(project.DomainEvents.Any(e => e is WorkItemArchived),
+            "archiving raised WorkItemArchived, which is a different event from unpublishing");
 
         var b1 = RichTextBlock.Create(0, body).Value;
         var b2 = RichTextBlock.Create(2, body).Value;

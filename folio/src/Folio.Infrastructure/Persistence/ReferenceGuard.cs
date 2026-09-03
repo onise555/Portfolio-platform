@@ -3,6 +3,7 @@ using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
+using Folio.Infrastructure.Persistence.Projections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Folio.Infrastructure.Persistence;
@@ -19,7 +20,7 @@ namespace Folio.Infrastructure.Persistence;
 ///
 /// <para><see cref="CoveredSites"/> lists every place a reference can live, written down so a test
 /// can compare it against what the domain actually contains. Facets took this from three sites to
-/// twenty-five, and the failure when one is missed is silent: the delete succeeds, the 409 never
+/// twenty-eight, and the failure when one is missed is silent: the delete succeeds, the 409 never
 /// fires, and a panel renders a blank frame months later, far from the cause. That list is the
 /// only reason it cannot happen quietly.</para>
 /// </summary>
@@ -47,6 +48,10 @@ public sealed class ReferenceGuard : IReferenceGuard
         "GenerationStep.Output",
         "Profile.Avatar",
         "CertificateEntry.Image",
+        "MediaCollectionItem.Media",
+        "SiteSettings.DefaultOgImage",
+        "SiteSettings.Favicon",
+        "User.Avatar",
 
         // Technology
         "CodeFacet.TechStack",
@@ -65,38 +70,90 @@ public sealed class ReferenceGuard : IReferenceGuard
         "DesignFacet.Discipline",
         "WorkFilter.Disciplines",
         "SkillEmphasis.Disciplines",
-        "ThreadEvidence.Discipline"
+        "ThreadEvidence.Discipline",
+        "ShareLink.Focus"
     };
 
     private readonly FolioDbContext _db;
 
     public ReferenceGuard(FolioDbContext db) => _db = db;
 
+    /// <summary>
+    /// Counted in SQL against the projection tables.
+    ///
+    /// <para>This used to load every work item, portfolio, collection and settings row into
+    /// memory with all of their JSON, on every delete - and its own comment said the fix was a
+    /// join table. The five work-item projections already existed; <c>MediaReferences</c> was
+    /// added for the one resource whose references live in five different aggregates.</para>
+    ///
+    /// <para>Portfolio-level references stay in memory deliberately: section filters and skill
+    /// emphases are a handful of rows inside one portfolio's JSON, there is one portfolio per
+    /// deployment, and a projection for them would be maintenance for no measurable gain. The
+    /// query-count guardrail is what keeps that judgement honest.</para>
+    /// </summary>
     public async Task<int> CountUsages(ReferencedResource resource, Guid id, CancellationToken ct)
     {
-        var work = await _db.WorkItems.AsNoTracking().ToListAsync(ct);
-        var portfolios = await _db.Portfolios.AsNoTracking().ToListAsync(ct);
+        // One portfolio per deployment. Read for the section filters and skills that live in its
+        // JSON and have no projection - a bounded, single-row cost.
+        // Loaded only where its JSON actually holds a reference. Media lives in the projection
+        // now, and a tool is never named in a section filter or a skill - reading the row for
+        // those was work with no answer in it.
+        var needsPortfolio = resource is ReferencedResource.Technology
+            or ReferencedResource.Tag or ReferencedResource.Discipline;
 
-        // Threads are read for the discipline count alone. A thread that lost a discipline can
-        // fall below the two it needs to be a throughline at all, which is why deleting one is
-        // refused rather than left to repair itself.
+        var portfolios = needsPortfolio
+            ? await _db.Portfolios.AsNoTracking().ToListAsync(ct)
+            : new List<Portfolio>();
+
+        // Thread evidence is a JSON column, so this one genuinely cannot be a COUNT. It is
+        // bounded by construction rather than by luck: a throughline is a named argument a person
+        // wrote, and a portfolio has a handful. If that ever stops being true the answer is a
+        // ThreadEvidence projection, not a cleverer query - and the query-count guardrail is
+        // what would notice.
         var threads = resource == ReferencedResource.Discipline
             ? await _db.Threads.AsNoTracking().ToListAsync(ct)
             : new List<Domain.Threads.Thread>();
 
         return resource switch
         {
-            ReferencedResource.Media => CountMedia(work, portfolios, new MediaId(id)),
-            ReferencedResource.Technology => CountTechnology(work, portfolios, new TechnologyId(id)),
-            ReferencedResource.Tool => CountTool(work, new ToolId(id)),
-            ReferencedResource.Discipline => CountDiscipline(work, portfolios, threads, new DisciplineId(id)),
-            ReferencedResource.Tag => CountTag(work, portfolios, new TagId(id)),
-            _ => 0
+            ReferencedResource.Media =>
+                await _db.MediaReferences.AsNoTracking()
+                    .Where(r => r.MediaId == new MediaId(id))
+                    .SumAsync(r => r.Occurrences, ct),
+
+            ReferencedResource.Technology =>
+                await _db.Set<WorkItemTechnologyRow>().AsNoTracking()
+                    .CountAsync(r => r.TechnologyId == new TechnologyId(id), ct)
+                + portfolios.Sum(p => p.Skills.Count(sk => sk.Technology == new TechnologyId(id))),
+
+            ReferencedResource.Tool =>
+                await _db.Set<WorkItemToolRow>().AsNoTracking()
+                    .CountAsync(r => r.ToolId == new ToolId(id), ct),
+
+            ReferencedResource.Tag =>
+                await _db.Set<WorkItemTagRow>().AsNoTracking()
+                    .CountAsync(r => r.TagId == new TagId(id), ct)
+                + portfolios.Sum(p => p.Sections.Count(sec => sec.Filter.Tags.Contains(new TagId(id)))),
+
+            ReferencedResource.Discipline =>
+                await _db.Set<WorkItemDisciplineRow>().AsNoTracking()
+                    .CountAsync(r => r.DisciplineId == new DisciplineId(id), ct)
+                + threads.Sum(t => t.Evidence.Count(e => e.Discipline == new DisciplineId(id)))
+                + await _db.ShareLinks.AsNoTracking()
+                    .CountAsync(l => l.Focus == new DisciplineId(id), ct)
+                + portfolios.Sum(p => p.Sections.Count(sec => sec.Filter.Disciplines.Contains(new DisciplineId(id))))
+                + portfolios.Sum(p => p.Skills.Count(sk => sk.Disciplines.Contains(new DisciplineId(id)))),
+
+            _ => 0,
         };
     }
 
     private static int CountMedia(
-        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, MediaId id)
+        IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios,
+        IReadOnlyList<Domain.Media.MediaCollection> collections,
+        IReadOnlyList<Domain.Site.SiteSettings> settings,
+        IReadOnlyList<Domain.Users.User> users,
+        MediaId id)
     {
         var count = work.Count(w => w.CoverImage == id);
 
@@ -113,6 +170,11 @@ public sealed class ReferenceGuard : IReferenceGuard
 
         count += portfolios.Count(p => p.Profile.Avatar == id);
         count += portfolios.Sum(p => p.Certificates.Count(c => c.Image == id));
+
+        count += collections.Sum(c => c.Items.Count(i => i.Media == id));
+        count += settings.Count(x => x.DefaultOgImage == id);
+        count += settings.Count(x => x.Favicon == id);
+        count += users.Count(u => u.Avatar == id);
 
         return count;
     }
@@ -169,10 +231,11 @@ public sealed class ReferenceGuard : IReferenceGuard
     /// </summary>
     private static int CountDiscipline(
         IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios,
-        IReadOnlyList<Domain.Threads.Thread> threads, DisciplineId id) =>
+        IReadOnlyList<Domain.Threads.Thread> threads, IReadOnlyList<Domain.Sharing.ShareLink> links, DisciplineId id) =>
         work.Count(w => w.Disciplines.Contains(id))
         + work.Count(w => w.Facet<DesignFacet>()?.Discipline == id)
         + portfolios.Sum(p => p.Sections.Count(s => s.Filter.Disciplines.Contains(id)))
         + portfolios.Sum(p => p.Skills.Count(s => s.Disciplines.Contains(id)))
-        + threads.Sum(t => t.Evidence.Count(e => e.Discipline == id));
+        + threads.Sum(t => t.Evidence.Count(e => e.Discipline == id))
+        + links.Count(l => l.Focus == id);
 }

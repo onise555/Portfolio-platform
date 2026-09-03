@@ -12,7 +12,7 @@ public static class ContentSnapshotEndpoints
     {
         // Owner-only throughout. A revision history says what somebody changed their mind about,
         // which is nobody else's business even when the published result is public.
-        var history = app.MapGroup("/api/work/{workItemId:guid}/revisions")
+        var history = app.MapGroup("/api/v1/work/{workItemId:guid}/revisions")
             .WithTags("Revisions").WithFolioProblems();
 
         history.MapGet("/", (Guid workItemId, ICurrentUser user,
@@ -37,7 +37,7 @@ public static class ContentSnapshotEndpoints
             .WithName("LabelWorkItemRevision")
             .WithSummary("A label is what keeps a revision past the retention window.");
 
-        var portfolioHistory = app.MapGroup("/api/portfolios/{portfolioId:guid}/revisions")
+        var portfolioHistory = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/revisions")
             .WithTags("Revisions").WithFolioProblems();
 
         portfolioHistory.MapGet("/", (Guid portfolioId, ICurrentUser user,

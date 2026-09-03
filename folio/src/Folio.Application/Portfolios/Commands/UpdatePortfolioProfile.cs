@@ -11,8 +11,11 @@ public sealed record UpdatePortfolioProfileCommand(
 
 public sealed class UpdatePortfolioProfileHandler : PortfolioCommandHandler<UpdatePortfolioProfileCommand>
 {
-    public UpdatePortfolioProfileHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UpdatePortfolioProfileHandler(
+        IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UpdatePortfolioProfileCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdatePortfolioProfileCommand c) => c.PortfolioId;
@@ -27,6 +30,6 @@ public sealed class UpdatePortfolioProfileHandler : PortfolioCommandHandler<Upda
             c.Location, availability.Value, c.AvailabilityNote);
         if (profile.IsFailure) return profile;
 
-        return portfolio.UpdateProfile(profile.Value);
+        return portfolio.UpdateProfile(profile.Value, _clock);
     }
 }

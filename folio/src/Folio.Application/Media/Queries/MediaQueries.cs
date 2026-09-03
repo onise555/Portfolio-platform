@@ -6,7 +6,19 @@ using Folio.Domain.Media;
 
 namespace Folio.Application.Media;
 
-public sealed record GetMediaAssetQuery(Guid MediaId) : IQuery<MediaAssetDto>;
+/// <summary>
+/// One media asset, read by the person who owns it.
+///
+/// <para>It used to take no actor at all. The route requires a signed-in caller, so the hole was
+/// not open to the public - but authentication is not ownership, and any second account could read
+/// any asset it could name: alt text, dimensions, licence, attribution, and the storage key the
+/// file itself is served from.</para>
+///
+/// <para>ARCHITECTURE 09 predicts exactly this. Its complaint about authorization living in a
+/// hundred handlers is not that the checks are wrong; it is that one of them will be missing, and
+/// nothing about a missing check looks like anything.</para>
+/// </summary>
+public sealed record GetMediaAssetQuery(Guid ActorId, Guid MediaId) : IQuery<MediaAssetDto>;
 
 /// <summary>
 /// Public on purpose, and only by id. A published page has to resolve the ids embedded in its
@@ -21,7 +33,9 @@ public sealed class GetMediaAssetHandler : IQueryHandler<GetMediaAssetQuery, Med
     public async Task<Result<MediaAssetDto>> Handle(GetMediaAssetQuery q, CancellationToken ct)
     {
         var asset = await _media.GetById(new MediaId(q.MediaId), ct);
-        return asset is null
+        // Not-found rather than forbidden for an asset somebody else owns: whether an id exists
+        // is not a signed-in stranger's business either.
+        return asset is null || asset.OwnerId.Value != q.ActorId
             ? Result<MediaAssetDto>.Fail(ApplicationErrors.MediaNotFound)
             : Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset));
     }

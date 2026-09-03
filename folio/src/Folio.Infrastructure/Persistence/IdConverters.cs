@@ -1,6 +1,4 @@
 using Folio.Domain.Common;
-using Folio.Infrastructure.Persistence.Json;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Folio.Infrastructure.Persistence;
@@ -40,6 +38,31 @@ public sealed class PresentationProfileIdConverter : ValueConverter<Presentation
     public PresentationProfileIdConverter() : base(v => v.Value, v => new PresentationProfileId(v)) { }
 }
 
+public sealed class SiteSettingsIdConverter : ValueConverter<SiteSettingsId, Guid>
+{
+    public SiteSettingsIdConverter() : base(v => v.Value, v => new SiteSettingsId(v)) { }
+}
+
+public sealed class PageIdConverter : ValueConverter<PageId, Guid>
+{
+    public PageIdConverter() : base(v => v.Value, v => new PageId(v)) { }
+}
+
+public sealed class RedirectIdConverter : ValueConverter<RedirectId, Guid>
+{
+    public RedirectIdConverter() : base(v => v.Value, v => new RedirectId(v)) { }
+}
+
+public sealed class SpecPresetIdConverter : ValueConverter<SpecPresetId, Guid>
+{
+    public SpecPresetIdConverter() : base(v => v.Value, v => new SpecPresetId(v)) { }
+}
+
+public sealed class MediaCollectionIdConverter : ValueConverter<MediaCollectionId, Guid>
+{
+    public MediaCollectionIdConverter() : base(v => v.Value, v => new MediaCollectionId(v)) { }
+}
+
 public sealed class ThreadIdConverter : ValueConverter<ThreadId, Guid>
 {
     public ThreadIdConverter() : base(v => v.Value, v => new ThreadId(v)) { }
@@ -73,4 +96,19 @@ public sealed class ToolIdConverter : ValueConverter<ToolId, Guid>
 public sealed class TagIdConverter : ValueConverter<TagId, Guid>
 {
     public TagIdConverter() : base(v => v.Value, v => new TagId(v)) { }
+}
+
+public sealed class ConversationIdConverter : ValueConverter<ConversationId, Guid>
+{
+    public ConversationIdConverter() : base(v => v.Value, v => new ConversationId(v)) { }
+}
+
+public sealed class NotificationSettingsIdConverter : ValueConverter<NotificationSettingsId, Guid>
+{
+    public NotificationSettingsIdConverter() : base(v => v.Value, v => new NotificationSettingsId(v)) { }
+}
+
+public sealed class EmailSuppressionIdConverter : ValueConverter<EmailSuppressionId, Guid>
+{
+    public EmailSuppressionIdConverter() : base(v => v.Value, v => new EmailSuppressionId(v)) { }
 }

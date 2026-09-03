@@ -27,7 +27,9 @@ public static class AuthorizationRules
     /// </summary>
     private static readonly string[] PublicPrefixes =
     {
-        "api/public/", "s/", "media/", "swagger", "robots.txt", "health"
+        // ARCHITECTURE 11: the public reads are their own group under the version, and carry a
+        // stricter compatibility guarantee than the admin zone.
+        "api/v1/public/", "s/", "media/", "swagger", "robots.txt", "health"
     };
 
     /// <summary>
@@ -38,9 +40,46 @@ public static class AuthorizationRules
     private static readonly string[] AnonymousRoutes =
     {
         "/",
-        "api/auth/login", "api/auth/logout", "api/auth/me",
-        "api/auth/forgot-password", "api/auth/reset-password",
-        "api/users"
+        "api/v1/auth/login", "api/v1/auth/logout", "api/v1/auth/me",
+        "api/v1/auth/forgot-password", "api/v1/auth/reset-password",
+        "api/v1/users",
+
+        // The assistant. A visitor has no account and SPEC 16.2 says their memory lives only
+        // inside the session, so there is no principal for a policy to check. Authorization is
+        // the session key instead: minted with the conversation, held only by the caller, and
+        // compared on every later call - so a conversation id on its own reads nothing.
+        //
+        // The owner's face is reached through these same routes, and is granted by ownership of
+        // the portfolio rather than requested: StartConversationHandler decides the face from
+        // the actor, so a visitor cannot ask for the copilot that can change things.
+        "api/v1/assistant/conversations",
+        "api/v1/assistant/conversations/{conversationId:guid}",
+        "api/v1/assistant/conversations/{conversationId:guid}/messages",
+        "api/v1/assistant/conversations/{conversationId:guid}/confirm",
+        "api/v1/assistant/conversations/{conversationId:guid}/reject",
+
+        // Signing in with a passkey. Anonymous by necessity - it is the call that establishes who
+        // the caller is - and it names no account on purpose, so it cannot be used to probe which
+        // addresses are registered. Registering, listing and removing a passkey all require a
+        // session and carry a policy.
+        "api/v1/auth/passkeys/login/begin",
+        "api/v1/auth/passkeys/login/complete",
+
+        // One theme by id, read only. A published portfolio carries a ThemeId and nothing that
+        // resolves it, so with a login required here a visitor could not draw the page they were
+        // looking at. GetThemeQuery decides who sees what: published is public, a draft is its
+        // owner's and answers not-found to everybody else.
+        //
+        // Written with the method because the first version of this entry was not, and it
+        // silently exempted PUT and DELETE on the same path - an exception that covered three
+        // times what it was meant to.
+        "GET api/v1/themes/{themeId:guid}",
+
+        // The error catalogue. Anonymous because it is the contract, not the data: it lists the
+        // codes the API can answer with and what each means, and a caller learns nothing from the
+        // list that they would not learn by making the request and reading the answer. Requiring a
+        // login to read a published contract would only stop the people writing clients against it.
+        "GET api/v1/errors"
     };
 
     public static void Run(FolioAppFactory app)
@@ -57,15 +96,14 @@ public static class AuthorizationRules
 
         var owner = endpoints
             .Where(e => !IsPublic(e.RoutePattern.RawText))
-            .Where(e => !IsDeliberatelyAnonymous(e.RoutePattern.RawText))
+            .Where(e => !IsDeliberatelyAnonymous(e.RoutePattern.RawText, MethodOf(e)))
             .ToList();
 
         Check.True(owner.Count > 40, $"{owner.Count} routes are owner-scoped and must refuse an anonymous caller");
 
         var unprotected = owner
             .Where(e => e.Metadata.GetMetadata<IAuthorizeData>() is null)
-            .Select(e => Normalise(e.RoutePattern.RawText))
-            .Where(r => !IsDeliberatelyAnonymous(r))
+            .Select(e => $"{MethodOf(e)} {Normalise(e.RoutePattern.RawText)}")
             .Distinct()
             .ToList();
 
@@ -76,8 +114,15 @@ public static class AuthorizationRules
 
         // An allowlist that outlives the routes it names stops describing anything. If a route
         // is renamed or removed, the exception for it must go too.
-        var routes = endpoints.Select(e => Normalise(e.RoutePattern.RawText)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var stale = AnonymousRoutes.Where(r => !routes.Contains(Normalise(r))).ToList();
+        var routes = endpoints
+            .SelectMany(e => new[]
+            {
+                Normalise(e.RoutePattern.RawText),
+                $"{MethodOf(e)} {Normalise(e.RoutePattern.RawText)}",
+            })
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var stale = AnonymousRoutes.Where(r => !routes.Contains(Bare(r))).ToList();
 
         Check.True(stale.Count == 0,
             stale.Count == 0
@@ -100,14 +145,14 @@ public static class AuthorizationRules
 
         var probes = new (string Method, string Path)[]
         {
-            ("GET", "/api/portfolios"),
-            ("GET", "/api/media"),
-            ("GET", "/api/technologies"),
-            ("GET", "/api/tools"),
-            ("GET", "/api/tags"),
-            ("GET", "/api/audit"),
-            ("GET", "/api/outbox"),
-            ("GET", "/api/users")
+            ("GET", "/api/v1/portfolios"),
+            ("GET", "/api/v1/media"),
+            ("GET", "/api/v1/technologies"),
+            ("GET", "/api/v1/tools"),
+            ("GET", "/api/v1/tags"),
+            ("GET", "/api/v1/audit"),
+            ("GET", "/api/v1/outbox"),
+            ("GET", "/api/v1/users")
         };
 
         foreach (var (method, path) in probes)
@@ -120,7 +165,7 @@ public static class AuthorizationRules
 
         // The public surface must stay reachable: default-deny is only correct if it did not
         // also close the front door.
-        var open = await client.GetAsync("/api/public/portfolios/no-such-portfolio");
+        var open = await client.GetAsync("/api/v1/public/portfolios/no-such-portfolio");
 
         Check.True(open.StatusCode == HttpStatusCode.NotFound,
             $"the public surface is still anonymous ({(int)open.StatusCode})");
@@ -160,6 +205,127 @@ public static class AuthorizationRules
         }
     }
 
+    /// <summary>
+    /// A handler that is given an actor has to do something with it.
+    ///
+    /// <para>Everything above proves the route table is default-deny, and every route that leaked
+    /// passed it. <c>GetMediaAssetQuery</c> and <c>GetThemeQuery</c> sat behind
+    /// <c>RequireAuthorization()</c> and took no actor at all, so any second signed-in account
+    /// could read another owner's alt text, licence, and the storage key their file is served
+    /// from. Authentication was declared, enforced, and proven. Ownership was never asked for, and
+    /// nothing anywhere noticed, because a missing check looks exactly like a handler that had
+    /// nothing to check.</para>
+    ///
+    /// <para>ARCHITECTURE 09 asks for this in one place. It cannot be a decorator - ownership is
+    /// not a property of an actor but a relationship between an actor and a particular row, and
+    /// only the handler knows which row - so it is the next best thing: read every handler whose
+    /// message carries an <c>ActorId</c> and fail when the body never uses it to decide
+    /// anything.</para>
+    ///
+    /// <para>Two shapes count, because two are real. A handler can <b>check</b> - ask whether this
+    /// actor owns this row and refuse if not - or it can <b>scope</b>, passing the actor into the
+    /// query as the filter so rows belonging to anyone else are never loaded.
+    /// <c>ListPortfoliosHandler</c> is the second kind and cannot leak: it never asks for anything
+    /// that could.</para>
+    /// </summary>
+    public static void EveryActorIsUsed()
+    {
+        Check.Section("Authorization / every actor is used to decide something");
+
+        var root = ApplicationRoot();
+
+        if (root is null)
+        {
+            Check.True(false, "the application sources are on disk to be read");
+            return;
+        }
+
+        var unguarded = new List<string>();
+        var read = 0;
+
+        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            var source = File.ReadAllText(file);
+
+            foreach (System.Text.RegularExpressions.Match message in CarriesActor.Matches(source))
+            {
+                var name = message.Groups[1].Value;
+                var body = HandlerBody(source, name);
+
+                if (body is null) continue;
+
+                read++;
+
+                if (Checks.IsMatch(body) || Scopes.IsMatch(body)) continue;
+
+                unguarded.Add($"{name} ({Path.GetFileName(file)})");
+            }
+        }
+
+        // A pattern that stops matching would empty the failure list and read as a pass. The floor
+        // is the guard against the rule quietly measuring nothing.
+        Check.True(read > 40,
+            $"the rule found handlers to read at all - {read} take an actor");
+
+        Check.True(unguarded.Count == 0,
+            unguarded.Count == 0
+                ? $"and all {read} either check ownership or scope the query by it"
+                : "handed an actor and never using it to decide anything: "
+                  + string.Join(", ", unguarded.OrderBy(u => u)));
+    }
+
+    /// <summary>
+    /// The actor is compared against something owned. Every marker names ownership out loud - a
+    /// guard list broad enough to be satisfied by accident is a guard list that catches nothing.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex Checks = new(
+        @"\w*Access\.\w+|ActorOf\(|RequireActive|OwnerId\s*[=!]=|OwnerId\.Value\s*[=!]=|\.Owns\(|IsOwnedBy",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The actor is the filter rather than the subject of a comparison: nothing belonging to
+    /// anybody else is ever loaded, so there is nothing to refuse.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex Scopes = new(
+        @"ByOwner\(|ForOwner\(|ForActor\(",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>A message whose first business is an actor's identity.</summary>
+    private static readonly System.Text.RegularExpressions.Regex CarriesActor = new(
+        @"record\s+(\w+(?:Query|Command))\([^)]*?Guid\??\s+ActorId",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The handler answering a given message, from its declaration to the next top-level type.
+    /// Source rather than reflection: a method body is not visible to reflection, and a call made
+    /// through an interface would not be visible either way.
+    /// </summary>
+    private static string? HandlerBody(string source, string message)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(
+            source,
+            @"class\s+\w+\s*:\s*I(?:Query|Command)Handler<"
+                + System.Text.RegularExpressions.Regex.Escape(message)
+                + @"\b.*?(?=\n(?:public|internal)\s+(?:sealed\s+)?(?:class|record)|\Z)",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+
+        return match.Success ? match.Value : null;
+    }
+
+    /// <summary>The solution sits in <c>folio/</c>; the handlers sit under <c>src/</c>.</summary>
+    private static string? ApplicationRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !directory.EnumerateFiles("Folio.sln").Any())
+            directory = directory.Parent;
+
+        if (directory is null) return null;
+
+        var source = Path.Combine(directory.FullName, "src", "Folio.Application");
+        return Directory.Exists(source) ? source : null;
+    }
+
     /// <summary>Route patterns arrive with a leading slash and sometimes a trailing one.</summary>
     private static string Normalise(string? route) =>
         (route ?? string.Empty).Trim('/') is { Length: 0 } ? "/" : (route ?? string.Empty).Trim('/');
@@ -167,8 +333,32 @@ public static class AuthorizationRules
     private static bool IsPublic(string? route) =>
         PublicPrefixes.Any(p => Normalise(route).StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsDeliberatelyAnonymous(string? route) =>
-        AnonymousRoutes.Any(r => string.Equals(Normalise(route), r.Trim('/') is { Length: 0 } ? "/" : r.Trim('/'), StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The verb an endpoint answers, or <c>ANY</c> when it does not say. Route patterns are
+    /// per-method in the table, so an exception can be as narrow as the hole it describes.
+    /// </summary>
+    private static string MethodOf(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods is { Count: 1 } methods
+            ? methods[0]
+            : "ANY";
+
+    /// <summary>
+    /// An entry is either a path, which exempts every method on it, or a method and a path, which
+    /// exempts exactly one. Both forms are compared in their normalised shape.
+    /// </summary>
+    private static string Bare(string entry)
+    {
+        var parts = entry.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length == 2 && parts[0].All(char.IsUpper)
+            ? $"{parts[0]} {Normalise(parts[1])}"
+            : Normalise(entry);
+    }
+
+    private static bool IsDeliberatelyAnonymous(string? route, string method) =>
+        AnonymousRoutes.Any(r =>
+            string.Equals(Bare(r), Normalise(route), StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Bare(r), $"{method} {Normalise(route)}", StringComparison.OrdinalIgnoreCase));
 
     private static string Join(IEnumerable<string> values) =>
         string.Join(", ", values) is { Length: > 0 } joined ? joined : "none";

@@ -70,6 +70,8 @@ public sealed record FilmFacetSnap(
     string? SpokenLanguage, IReadOnlyList<string> Subtitles, string? ExternalUrl,
     IReadOnlyList<CreditSnap>? Credits = null);
 
+public sealed record CollectionItemSnap(Guid Media, int Order);
+
 public sealed record CreditSnap(CreditRole Role, string Name, string? Attribution, string? Url);
 
 public sealed record PanelSnap(
@@ -253,3 +255,28 @@ public static class FacetMap
     private static InvalidOperationException Missing(string type) =>
         new($"A facet stored as '{type}' carries no {type} payload.");
 }
+
+/// <summary>
+/// One transcript line as stored. The role travels as its name rather than its number so a
+/// stored conversation stays readable after somebody reorders the enum.
+/// </summary>
+public sealed record TurnSnap(int Order, string Role, string Text, DateTimeOffset At);
+
+public sealed record ActionSnap(string Tool, string Arguments, DateTimeOffset RequestedAt);
+
+public sealed record TranslationSnap(string Language, string Title, string Summary);
+
+/// <summary>
+/// A notification rule as stored. Enums travel as names so a stored rule stays meaningful after
+/// somebody inserts a value in the middle of the enum.
+/// </summary>
+public sealed record PreferenceSnap(
+    string Kind, List<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
+
+/// <summary>
+/// A registered authenticator as stored. The binary fields travel base64: JSON has no byte array,
+/// and a credential id that went through a string encoding would stop matching on lookup.
+/// </summary>
+public sealed record PasskeySnap(
+    string CredentialId, string PublicKey, uint SignCount,
+    Guid AaGuid, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);

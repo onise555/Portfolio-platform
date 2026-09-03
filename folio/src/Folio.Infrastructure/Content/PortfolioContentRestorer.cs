@@ -7,6 +7,10 @@ namespace Folio.Infrastructure.Content;
 
 public sealed class PortfolioContentRestorer : IPortfolioContentRestorer
 {
+    private readonly IDateTimeProvider _clock;
+
+    public PortfolioContentRestorer(IDateTimeProvider clock) => _clock = clock;
+
     public Result Restore(Portfolio portfolio, string payload)
     {
         PortfolioContent content;
@@ -21,6 +25,6 @@ public sealed class PortfolioContentRestorer : IPortfolioContentRestorer
                 "This revision can no longer be restored: it does not satisfy the rules the model has now."));
         }
 
-        return content.RestoreOnto(portfolio);
+        return content.RestoreOnto(portfolio, _clock);
     }
 }

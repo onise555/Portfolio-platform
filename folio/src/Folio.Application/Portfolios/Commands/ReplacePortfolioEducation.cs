@@ -11,8 +11,10 @@ public sealed record ReplacePortfolioEducationCommand(
 
 public sealed class ReplacePortfolioEducationHandler : PortfolioCommandHandler<ReplacePortfolioEducationCommand>
 {
-    public ReplacePortfolioEducationHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public ReplacePortfolioEducationHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioEducationCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioEducationCommand c) => c.PortfolioId;
@@ -28,6 +30,6 @@ public sealed class ReplacePortfolioEducationHandler : PortfolioCommandHandler<R
         });
         if (entries.IsFailure) return entries;
 
-        return portfolio.ReplaceEducation(entries.Value);
+        return portfolio.ReplaceEducation(entries.Value, _clock);
     }
 }

@@ -7,4 +7,5 @@ namespace Folio.Application.Contracts;
 public sealed record ThreadEvidenceDto(Guid WorkItemId, Guid DisciplineId, string Note, Guid? AnchorBlockId);
 
 public sealed record ThreadDto(
-    Guid Id, string Title, string Claim, int Order, IReadOnlyList<ThreadEvidenceDto> Evidence);
+    Guid Id, string Slug, string Title, string Claim, int Order,
+    IReadOnlyList<ThreadEvidenceDto> Evidence);

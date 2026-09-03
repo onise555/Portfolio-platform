@@ -1,0 +1,223 @@
+using Microsoft.Extensions.DependencyInjection;
+using System.Text;
+using System.Text.Json;
+using Folio.TestKit;
+
+namespace Folio.Guardrails;
+
+/// <summary>
+/// The published contract, held against a committed copy of itself.
+///
+/// <para>ARCHITECTURE 15's pyramid lists an OpenAPI snapshot and marks it missing. It is the one
+/// level that catches a class of mistake nothing else here can: a change that is perfectly valid,
+/// compiles, passes every test, and breaks callers. Renaming a route, dropping a response code,
+/// changing a parameter from required to optional - none of those fail anything today, and all of
+/// them are what a version number is supposed to be for.</para>
+///
+/// <para><b>What is snapshotted, and what deliberately is not.</b> Method, path, and the set of
+/// response status codes. Not summaries, not descriptions, not schema bodies. A snapshot that
+/// churns on every reworded sentence gets re-approved without being read, and a snapshot nobody
+/// reads is worse than none: it converts a real diff into a keystroke. What is kept is the part
+/// a client actually binds to.</para>
+///
+/// <para>The file is a normal reviewable artifact. When the diff is intended, the fix is to
+/// re-approve it in the same commit as the change - which is what makes the change visible in
+/// review rather than only in production.</para>
+/// </summary>
+public static class OpenApiSnapshotRules
+{
+    private const string SnapshotPath = "docs/api-surface.txt";
+
+    public static async Task Run(FolioAppFactory app)
+    {
+        Check.Section("OpenAPI / the published contract has not moved");
+
+        var client = app.CreateClient();
+        var response = await client.GetAsync("/swagger/v1/swagger.json");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            Check.True(false, $"the OpenAPI document is served ({(int)response.StatusCode})");
+            return;
+        }
+
+        var surface = Surface(await response.Content.ReadAsStringAsync());
+        Check.True(surface.Count > 100, $"the document describes {surface.Count} operations");
+
+        var root = RepositoryRoot();
+        if (root is null)
+        {
+            Check.True(false, "the repository root was located so the snapshot can be read");
+            return;
+        }
+
+        var file = Path.Combine(root, SnapshotPath);
+        var current = string.Join('\n', surface);
+
+        // First run writes the file rather than failing. A guardrail that cannot be adopted
+        // without hand-authoring its own baseline tends not to get adopted.
+        if (!File.Exists(file))
+        {
+            // Except on CI, where the same behaviour would be the failure it exists to prevent:
+            // a fresh checkout of a repository where the snapshot was never committed would write
+            // it, skip, and report success on every run forever. A check that cannot fail is not a
+            // check, and this one would look exactly like a passing one.
+            if (Environment.GetEnvironmentVariable("CI") is { Length: > 0 })
+            {
+                Check.True(false,
+                    $"{SnapshotPath} is missing from the checkout. It is the baseline this check "
+                    + "compares against, so without it the check silently passes; commit it.");
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, current + '\n', new UTF8Encoding(false));
+            Check.True(true, $"SKIPPED: wrote the first snapshot to {SnapshotPath} ({surface.Count} operations)");
+            return;
+        }
+
+        var recorded = (await File.ReadAllTextAsync(file)).Replace("\r\n", "\n").Trim('\n')
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        var added = surface.Except(recorded, StringComparer.Ordinal).ToList();
+        var removed = recorded.Except(surface, StringComparer.Ordinal).ToList();
+
+        // Removals are reported first and separately. Adding an operation cannot break a caller;
+        // removing or renaming one is the whole reason this exists.
+        Check.True(removed.Count == 0,
+            removed.Count == 0
+                ? "no operation was removed or renamed"
+                : $"these operations are gone from the contract - a caller bound to them breaks: "
+                  + Summarise(removed));
+
+        Check.True(added.Count == 0,
+            added.Count == 0
+                ? "no operation was added without the snapshot being re-approved"
+                : $"these operations are new; re-approve {SnapshotPath} in the same commit: "
+                  + Summarise(added));
+    }
+
+    /// <summary>
+    /// Method, path and response codes, sorted. Everything a client binds to and nothing that
+    /// changes when somebody improves a sentence.
+    /// </summary>
+    private static List<string> Surface(string document)
+    {
+        using var json = JsonDocument.Parse(document);
+
+        if (!json.RootElement.TryGetProperty("paths", out var paths)) return [];
+
+        var lines = new List<string>();
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                var method = operation.Name.ToUpperInvariant();
+                if (method is not ("GET" or "POST" or "PUT" or "PATCH" or "DELETE" or "HEAD")) continue;
+
+                var codes = operation.Value.TryGetProperty("responses", out var responses)
+                    ? responses.EnumerateObject().Select(r => r.Name)
+                        .OrderBy(c => c, StringComparer.Ordinal).ToList()
+                    : new List<string>();
+
+                lines.Add($"{method} {path.Name} -> {string.Join(",", codes)}");
+            }
+        }
+
+        lines.Sort(StringComparer.Ordinal);
+        return lines;
+    }
+
+    private static string Summarise(List<string> lines) =>
+        string.Join("; ", lines.Take(6)) + (lines.Count > 6 ? $" (+{lines.Count - 6} more)" : "");
+
+    private static string? RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !directory.EnumerateFiles("Folio.sln").Any())
+            directory = directory.Parent;
+
+        return directory?.Parent?.FullName;
+    }
+
+    /// <summary>
+    /// Endpoints nothing can drive from this suite, and why. Anything else that goes untouched
+    /// fails the run.
+    ///
+    /// <para>These three need a real authenticator. WebAuthn completion is a signed attestation
+    /// from hardware or a platform keystore; there is nothing to sign with here, and a stub that
+    /// accepted an unsigned one would be worse than no test - it would assert that the check this
+    /// endpoint exists to perform can be skipped.</para>
+    /// </summary>
+    private static readonly Dictionary<string, string> Undrivable = new(StringComparer.Ordinal)
+    {
+        ["CompletePasskeyRegistration"] =
+            "Needs a signed WebAuthn attestation from a real authenticator.",
+        ["CompletePasskeyAuthentication"] =
+            "Needs a signed assertion; the same reason, on the way back in.",
+        ["RemovePasskey"] =
+            "Needs a registered passkey, which needs the two above.",
+    };
+
+    /// <summary>
+    /// Every endpoint is driven end to end, or is declared undrivable with a reason.
+    ///
+    /// <para>This began as a number reported for honesty: the suite was executing 30 of 186
+    /// operations, and 2000 assertions said how much was asserted rather than how much was
+    /// reached. Seven defects came out of closing that gap, and every one of them was invisible to
+    /// a handler test - a framework refusing to read a request, a database refusing to store one,
+    /// a query that could not be translated, a redirect nothing consulted, a delete that answered
+    /// 500, a cascade that left rows behind, an id the API never handed out.</para>
+    ///
+    /// <para>So it is a rule now rather than a number. A new endpoint that nothing calls fails
+    /// here on the day it is written, which is the only day it is cheap to fix. Adding a name to
+    /// the list above is possible and deliberately uncomfortable: it needs a reason that survives
+    /// being read aloud.</para>
+    /// </summary>
+    public static void ReportCoverage(FolioAppFactory app)
+    {
+        Check.Section("OpenAPI / every endpoint is driven, or says why not");
+
+        var declared = app.Services
+            .GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>()
+            .Endpoints
+            .OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .Select(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IEndpointNameMetadata>()?.EndpointName)
+            .Where(n => !string.IsNullOrEmpty(n))
+            .Select(n => n!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var executed = EndpointRecorder.Executed.ToHashSet(StringComparer.Ordinal);
+        var reached = declared.Intersect(executed, StringComparer.Ordinal).Count();
+
+        Check.True(declared.Count > 100, $"the endpoint table names {declared.Count} operations");
+        Check.True(true,
+            $"the suite executed {reached} of them "
+            + $"({100 * reached / Math.Max(1, declared.Count)}%)");
+
+        var untouched = declared
+            .Where(n => !executed.Contains(n) && !Undrivable.ContainsKey(n))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(untouched.Count == 0,
+            untouched.Count == 0
+                ? "and every one it did not is on the list of things that need an authenticator"
+                : "these endpoints were never called by any test - " + string.Join(", ", untouched));
+
+        // An allowance for an endpoint that no longer exists reads as considered when it is only
+        // stale, and one for an endpoint the suite now drives is a claim that has stopped being
+        // true.
+        var stale = Undrivable.Keys
+            .Where(n => !declared.Contains(n) || executed.Contains(n))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? "and no allowance outlived what it was written for"
+                : $"these allowances are out of date - {string.Join(", ", stale)}");
+    }
+}

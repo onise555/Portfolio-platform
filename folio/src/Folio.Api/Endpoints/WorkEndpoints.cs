@@ -1,4 +1,5 @@
 using Folio.Api.Common;
+using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
@@ -11,7 +12,7 @@ public static class WorkEndpoints
 {
     public static IEndpointRouteBuilder MapWorkEndpoints(this IEndpointRouteBuilder app)
     {
-        var pub = app.MapGroup("/api/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false);
+        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false);
 
         pub.MapGet("/", async (string portfolioSlug, string? facets, string? disciplines, string? tags,
                 int? page, int? size, HttpContext http,
@@ -23,11 +24,79 @@ public static class WorkEndpoints
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
         pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, HttpContext http,
-                IQueryHandler<GetPublishedWorkItemQuery, WorkItemDto> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new GetPublishedWorkItemQuery(portfolioSlug, workSlug), ct)))
-            .WithName("GetPublishedWorkItem");
+            IQueryHandler<GetPublishedWorkItemQuery, PublicWorkItemResult> h, CancellationToken ct) =>
+        {
+            var result = await h.Handle(new GetPublishedWorkItemQuery(portfolioSlug, workSlug), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
 
-        var scoped = app.MapGroup("/api/portfolios/{portfolioId:guid}/work").WithTags("Work").WithFolioProblems();
+            // A renamed case study answers 301, not 404 - the same rule the portfolio read has
+            // always kept, and the one this route was missing. A link somebody already sent is
+            // the reason the redirect history is written at all.
+            return result.Value.MovedToSlug is { } moved
+                ? Results.Redirect($"/api/v1/public/portfolios/{portfolioSlug}/work/{moved}", permanent: true)
+                : CachedResults.Public(http, Folio.Domain.Common.Result<WorkItemDto>.Ok(result.Value.Item!));
+        })
+            .WithName("GetPublishedWorkItem")
+            .WithSummary("Drafts answer 404; renamed slugs answer 301.");
+
+        // BUILD-PLAN A12. Stable where the page/size list is not: publishing while somebody is
+        // reading cannot make the next page repeat or skip an item.
+        pub.MapGet("/cursor", async (string portfolioSlug, string? facets, string? disciplines,
+                string? tags, string? cursor, int? size, HttpContext http,
+                IQueryHandler<ListPublishedWorkByCursorQuery, CursorPage<WorkItemSummaryDto>> h,
+                CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(
+                new ListPublishedWorkByCursorQuery(
+                    portfolioSlug, facets, disciplines, tags, cursor, size), ct)))
+            .WithName("ListPublishedWorkByCursor")
+            .WithSummary("nextCursor is null on the last page - no total needed to know when to stop.");
+
+        // ARCHITECTURE 02.3. Public and cached: it changes when work is published, not per read.
+        pub.MapGet("/{workSlug}/related", async (string portfolioSlug, string workSlug,
+                int? limit, HttpContext http,
+                IQueryHandler<RelatedWorkQuery, IReadOnlyList<RelatedWorkDto>> h,
+                CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(
+                new RelatedWorkQuery(portfolioSlug, workSlug, limit), ct)))
+            .WithName("GetRelatedWork")
+            .WithSummary("Inverted similarity: a different discipline is rewarded, and at least "
+                         + "one result comes from one when any exists.");
+
+        // BUILD-PLAN U8, specified in ARCHITECTURE 03. The board, the systems and the build each
+        // get their own request, because the case study stopped carrying them: sixty panels with
+        // sluglines, action, dialogue, camera notes and two media ids apiece roughly doubled every
+        // film page for a view most readers never open. All three are public and cached for the
+        // same reason the page is - they change when the item is published, not per read.
+
+        pub.MapGet("/{workSlug}/panels", async (string portfolioSlug, string workSlug,
+                int? page, int? size, HttpContext http,
+                IQueryHandler<GetWorkPanelsQuery, Page<PanelDto>> h, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(
+                new GetWorkPanelsQuery(portfolioSlug, workSlug, page, size), ct)))
+            .WithName("GetWorkPanels")
+            .WithSummary("A storyboard's panels, 24 to a page. An item with no board answers an "
+                         + "empty page: the page exists, there is simply nothing on it.");
+
+        pub.MapGet("/{workSlug}/systems", async (string portfolioSlug, string workSlug,
+                HttpContext http,
+                IQueryHandler<GetWorkSystemsQuery, IReadOnlyList<SystemNoteDto>> h,
+                CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(
+                new GetWorkSystemsQuery(portfolioSlug, workSlug), ct)))
+            .WithName("GetWorkSystems")
+            .WithSummary("A game's system notes in full - problem, approach, snippet and clip. "
+                         + "The case study carries only their names.");
+
+        pub.MapGet("/{workSlug}/play", async (string portfolioSlug, string workSlug,
+                HttpContext http,
+                IQueryHandler<GetWorkPlayQuery, PlayableDto> h, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(
+                new GetWorkPlayQuery(portfolioSlug, workSlug), ct)))
+            .WithName("GetWorkPlayable")
+            .WithSummary("What it takes to play it. Answers not-found for a case study that is "
+                         + "not a game, rather than an empty playable that reads as a broken one.");
+
+        var scoped = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/work").WithTags("Work").WithFolioProblems();
 
         scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
                 int? page, int? size, ICurrentUser user,
@@ -43,12 +112,12 @@ public static class WorkEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(new CreateWorkItemCommand(actor, portfolioId, r.Title, r.Summary,
                 r.Slug, r.Start, r.End, r.DisciplineIds ?? Array.Empty<Guid>()), ct);
-            return ApiResults.Created(result, id => $"/api/work/{id}");
+            return ApiResults.Created(result, id => $"/api/v1/work/{id}");
         })
             .WithName("CreateWorkItem")
             .WithSummary("Creates the item; facets are attached afterwards, one call each.");
 
-        var item = app.MapGroup("/api/work/{workItemId:guid}").WithTags("Work").WithFolioProblems();
+        var item = app.MapGroup("/api/v1/work/{workItemId:guid}").WithTags("Work").WithFolioProblems();
 
         item.MapGet("/", (Guid workItemId, ICurrentUser user,
                 IQueryHandler<GetWorkItemByIdQuery, WorkItemDto> h, CancellationToken ct) =>
@@ -58,7 +127,10 @@ public static class WorkEndpoints
         item.MapPut("/", (Guid workItemId, UpdateWorkBasicsRequest r, ICurrentUser user,
                 ICommandHandler<UpdateWorkItemBasicsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateWorkItemBasicsCommand(actor, workItemId, r.Title, r.Summary, r.Start, r.End), ct)))
-            .WithName("UpdateWorkItemBasics");
+            .WithName("UpdateWorkItemBasics")
+            // The one edit two admin tabs genuinely collide on: the title and summary of a case
+            // study somebody is in the middle of writing.
+            .RequiresIfMatch(EntityKind.WorkItem, "workItemId");
 
         item.MapPut("/slug", (Guid workItemId, ChangeSlugRequest r, ICurrentUser user,
                 ICommandHandler<ChangeWorkItemSlugCommand, bool> h, CancellationToken ct) =>
@@ -117,6 +189,22 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(new RemoveWorkItemFacetCommand(actor, workItemId, kind), ct)))
             .WithName("RemoveWorkItemFacet");
 
+        // SPEC 19. Per item and optional: a page with no translation falls back to the English
+        // it was written in, so adding one is never a prerequisite for publishing.
+        item.MapPut("/translations/{language}", (Guid workItemId, string language,
+                TranslationRequest r, ICurrentUser user,
+                ICommandHandler<SetTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetTranslationCommand(actor, workItemId, language, r.Title, r.Summary), ct)))
+            .WithName("SetWorkItemTranslation")
+            .WithSummary("Upsert: translating again replaces the previous version rather than adding one.");
+
+        item.MapDelete("/translations/{language}", (Guid workItemId, string language, ICurrentUser user,
+                ICommandHandler<RemoveTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RemoveTranslationCommand(actor, workItemId, language), ct)))
+            .WithName("RemoveWorkItemTranslation");
+
         item.MapPut("/awards", (Guid workItemId, AwardsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemAwardsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
@@ -135,6 +223,22 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(new PublishWorkItemCommand(actor, workItemId), ct)))
             .WithName("PublishWorkItem")
             .WithSummary("Needs a cover image and at least one content block.");
+
+        // BUILD-PLAN L3. Finished on a Thursday evening, live on Monday morning, without anybody
+        // having to be at a keyboard at the right moment.
+        item.MapPut("/schedule", (Guid workItemId, ScheduleRequest r, ICurrentUser user,
+                ICommandHandler<SchedulePublicationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SchedulePublicationCommand(actor, workItemId, r.At), ct)))
+            .WithName("SchedulePublication")
+            .WithSummary("A time in the future. The invariants are still checked when it comes due, "
+                         + "so an incomplete item is refused then rather than published incomplete.");
+
+        item.MapDelete("/schedule", (Guid workItemId, ICurrentUser user,
+                ICommandHandler<CancelScheduledPublicationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new CancelScheduledPublicationCommand(actor, workItemId), ct)))
+            .WithName("CancelScheduledPublication");
 
         item.MapPost("/unpublish", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<UnpublishWorkItemCommand, bool> h, CancellationToken ct) =>

@@ -7,7 +7,6 @@ using Folio.Application.Auth;
 using Folio.Application.Contracts;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace Folio.Api.Endpoints;
 
@@ -15,7 +14,7 @@ public static class AuthEndpoints
 {
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/auth").WithTags("Auth").WithFolioProblems(ownerOnly: false);
+        var group = app.MapGroup("/api/v1/auth").WithTags("Auth").WithFolioProblems(ownerOnly: false);
 
         group.MapPost("/login", async (SignInRequest r, HttpContext http,
             ICommandHandler<SignInCommand, SignedInUserDto> h, CancellationToken ct) =>
@@ -45,6 +44,76 @@ public static class AuthEndpoints
             .WithName("SignIn")
             .WithSummary("One failure code for every reason, so the form cannot be used to enumerate accounts.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        // SPEC 7.2 puts these ahead of the password. A passkey cannot be phished: the signature
+        // is bound to the origin that asked for it, so a convincing copy of this site gets nothing.
+
+        group.MapPost("/passkeys/register/begin", (ICurrentUser user,
+                ICommandHandler<BeginPasskeyRegistrationCommand, CeremonyStartDto> h,
+                CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new BeginPasskeyRegistrationCommand(actor), ct)))
+            .WithName("BeginPasskeyRegistration")
+            .RequireAuthorization()
+            .WithSummary("The challenge is kept server-side; the client gets an opaque handle.");
+
+        group.MapPost("/passkeys/register/complete", (PasskeyRegistrationRequest r, ICurrentUser user,
+                ICommandHandler<CompletePasskeyRegistrationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new CompletePasskeyRegistrationCommand(
+                actor, r.Handle, r.ResponseJson, r.Name), ct)))
+            .WithName("CompletePasskeyRegistration")
+            .RequireAuthorization();
+
+        group.MapPost("/passkeys/login/begin", (
+                ICommandHandler<BeginPasskeyAuthenticationCommand, CeremonyStartDto> h,
+                CancellationToken ct) =>
+            h.Send(new BeginPasskeyAuthenticationCommand(), ct))
+            .WithName("BeginPasskeyAuthentication")
+            .WithSummary("Names no account: the authenticator says who it is, so nobody can probe.")
+            .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        group.MapPost("/passkeys/login/complete", async (PasskeyAssertionRequest r, HttpContext http,
+            ICommandHandler<CompletePasskeyAuthenticationCommand, SignedInUserDto> h,
+            CancellationToken ct) =>
+        {
+            var result = await h.Handle(
+                new CompletePasskeyAuthenticationCommand(r.Handle, r.ResponseJson), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            var user = result.Value;
+
+            // The same cookie the password path issues. A second session mechanism would be a
+            // second thing to get wrong, and the cookie already carries identity only.
+            var identity = new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Name, user.DisplayName),
+                new Claim(ClaimTypes.Email, user.Email)
+            }, CookieAuthenticationDefaults.AuthenticationScheme);
+
+            await http.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties { IsPersistent = true });
+
+            return Results.Ok(user);
+        })
+            .WithName("CompletePasskeyAuthentication")
+            .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        group.MapGet("/passkeys", (ICurrentUser user,
+                IQueryHandler<ListPasskeysQuery, IReadOnlyList<PasskeyDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListPasskeysQuery(actor), ct)))
+            .WithName("ListPasskeys")
+            .RequireAuthorization()
+            .WithSummary("Names and dates only - the key material stays where it is.");
+
+        group.MapDelete("/passkeys/{credentialId}", (string credentialId, ICurrentUser user,
+                ICommandHandler<RemovePasskeyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RemovePasskeyCommand(actor, Uri.UnescapeDataString(credentialId)), ct)))
+            .WithName("RemovePasskey")
+            .RequireAuthorization()
+            .WithSummary("Rotates the security stamp, so a lost device is actually signed out.");
 
         group.MapPost("/logout", async (HttpContext http) =>
         {

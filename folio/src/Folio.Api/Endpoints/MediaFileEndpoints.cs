@@ -29,6 +29,14 @@ public static class MediaFileEndpoints
                 _ => "application/octet-stream"
             };
 
+            // ARCHITECTURE 10 asks for this: anything that is not a picture or a video is handed
+            // over as a download rather than rendered. Upload already refuses everything but the
+            // five accepted formats, and nosniff already stops a browser guessing - this is the
+            // third layer, and the one that still holds if a future storage backend serves a key
+            // this endpoint did not write.
+            if (contentType == "application/octet-stream")
+                http.Response.Headers.ContentDisposition = "attachment";
+
             return Results.Stream(content, contentType, enableRangeProcessing: true);
         })
             .WithTags("Media")

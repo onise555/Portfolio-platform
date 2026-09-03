@@ -48,35 +48,39 @@ public sealed record PortfolioContent(
     /// Puts the content back through the domain's own mutators, so a stored version that would no
     /// longer be legal is refused rather than forced in behind the rules.
     /// </summary>
-    public Result RestoreOnto(Portfolio p)
+    public Result RestoreOnto(Portfolio p, IDateTimeProvider clock)
     {
-        var profile = p.UpdateProfile(PortfolioMap.To(Profile));
+        // A rollback is an edit like any other, so every mutator here raises its event and the
+        // caches are evicted. Restoring silently would leave every cached page showing the
+        // version the owner just rolled away from - which for a while was exactly what happened
+        // for nine of these ten, because only UpdateProfile announced itself.
+        var profile = p.UpdateProfile(PortfolioMap.To(Profile), clock);
         if (profile.IsFailure) return profile;
 
-        var contact = p.UpdateContact(PortfolioMap.To(Contact));
+        var contact = p.UpdateContact(PortfolioMap.To(Contact), clock);
         if (contact.IsFailure) return contact;
 
-        var seo = p.UpdateSeo(ContentMap.To(Seo));
+        var seo = p.UpdateSeo(ContentMap.To(Seo), clock);
         if (seo.IsFailure) return seo;
 
-        var sections = p.ReplaceSections(Sections.Select(PortfolioMap.To).ToList());
+        var sections = p.ReplaceSections(Sections.Select(PortfolioMap.To).ToList(), clock);
         if (sections.IsFailure) return sections;
 
-        var showcase = p.SetShowcase(Showcase.Select(w => new WorkItemId(w)).ToList());
+        var showcase = p.SetShowcase(Showcase.Select(w => new WorkItemId(w)).ToList(), clock);
         if (showcase.IsFailure) return showcase;
 
-        var skills = p.ReplaceSkillEmphases(Skills.Select(PortfolioMap.To).ToList());
+        var skills = p.ReplaceSkillEmphases(Skills.Select(PortfolioMap.To).ToList(), clock);
         if (skills.IsFailure) return skills;
 
-        var languages = p.ReplaceLanguages(Languages.Select(PortfolioMap.To).ToList());
+        var languages = p.ReplaceLanguages(Languages.Select(PortfolioMap.To).ToList(), clock);
         if (languages.IsFailure) return languages;
 
-        var certificates = p.ReplaceCertificates(Certificates.Select(PortfolioMap.To).ToList());
+        var certificates = p.ReplaceCertificates(Certificates.Select(PortfolioMap.To).ToList(), clock);
         if (certificates.IsFailure) return certificates;
 
-        var experience = p.ReplaceExperience(Experience.Select(PortfolioMap.To).ToList());
+        var experience = p.ReplaceExperience(Experience.Select(PortfolioMap.To).ToList(), clock);
         if (experience.IsFailure) return experience;
 
-        return p.ReplaceEducation(Education.Select(PortfolioMap.To).ToList());
+        return p.ReplaceEducation(Education.Select(PortfolioMap.To).ToList(), clock);
     }
 }

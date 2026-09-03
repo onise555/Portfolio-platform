@@ -24,12 +24,12 @@ public static class CompositionMapper
                     ? Result<Easing>.Fail(new Error("easing.bezier_length", "Custom easing needs 4 bezier values."))
                     : Easing.Custom(d.Bezier);
             case "spring":
-            {
-                if (d.Spring is null)
-                    return Result<Easing>.Fail(new Error("easing.spring_params", "Spring easing needs spring parameters."));
-                var spring = SpringSpec.Create(d.Spring.Mass, d.Spring.Stiffness, d.Spring.Damping, d.Spring.InitialVelocity);
-                return spring.IsFailure ? Result<Easing>.Fail(spring.Error) : Easing.OfSpring(spring.Value);
-            }
+                {
+                    if (d.Spring is null)
+                        return Result<Easing>.Fail(new Error("easing.spring_params", "Spring easing needs spring parameters."));
+                    var spring = SpringSpec.Create(d.Spring.Mass, d.Spring.Stiffness, d.Spring.Damping, d.Spring.InitialVelocity);
+                    return spring.IsFailure ? Result<Easing>.Fail(spring.Error) : Easing.OfSpring(spring.Value);
+                }
             default:
                 return Result<Easing>.Fail(new Error("easing.kind", $"Unknown easing kind '{d.Kind}'."));
         }

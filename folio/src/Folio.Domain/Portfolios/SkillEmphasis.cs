@@ -1,5 +1,4 @@
 using Folio.Domain.Common;
-using Folio.Domain.Taxonomy;
 
 namespace Folio.Domain.Portfolios;
 

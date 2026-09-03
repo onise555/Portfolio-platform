@@ -21,6 +21,7 @@ public sealed class Tool : AggregateRoot<ToolId>
 #pragma warning restore CS8618
 
     public const int MaxNameLength = 60;
+    public const int MaxIconLength = 40;
 
     private Tool(ToolId id, string name, Slug slug, ToolCategory category) : base(id)
     {
@@ -31,6 +32,41 @@ public sealed class Tool : AggregateRoot<ToolId>
 
     public string Name { get; private set; }
     public Slug Slug { get; private set; }
+
+    /// <summary>
+    /// The canonical site for this technology. Kept on the taxonomy rather than repeated on every
+    /// work item that uses it: the URL for "PostgreSQL" is a fact about PostgreSQL, and storing it
+    /// per item is how forty work items end up with thirty-eight spellings of the same link.
+    /// </summary>
+    public WebUrl? WebsiteUrl { get; private set; }
+
+    /// <summary>An icon key - a name a renderer resolves, not a file. Which icon set is used is a
+    /// presentation decision, and this is the domain.</summary>
+    public string? Icon { get; private set; }
+
+    /// <summary>
+    /// Set separately from <c>Rename</c>, because the two change for different reasons: a rename
+    /// is a correction, and this is enrichment that arrives later and from elsewhere.
+    /// </summary>
+    public Result SetPresentation(string? websiteUrl, string? icon)
+    {
+        WebUrl? url = null;
+
+        if (!string.IsNullOrWhiteSpace(websiteUrl))
+        {
+            var parsed = WebUrl.Create(websiteUrl);
+            if (parsed.IsFailure) return Result.Fail(parsed.Error);
+
+            url = parsed.Value;
+        }
+
+        if (icon is not null && icon.Trim().Length > MaxIconLength)
+            return Result.Fail(new Error("taxonomy.icon", $"An icon key is at most {MaxIconLength} characters."));
+
+        WebsiteUrl = url;
+        Icon = string.IsNullOrWhiteSpace(icon) ? null : icon.Trim();
+        return Result.Ok();
+    }
     public ToolCategory Category { get; private set; }
 
     public static Result<Tool> Create(string name, string slug, ToolCategory category)

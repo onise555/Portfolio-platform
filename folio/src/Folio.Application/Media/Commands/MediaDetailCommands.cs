@@ -24,6 +24,15 @@ public sealed record SetMediaRenditionCommand(
     Guid ActorId, Guid MediaId, long? Bytes, string? ContentType, int? DurationMs,
     IReadOnlyList<MediaVariantDto>? Variants) : ICommand<bool>;
 
+/// <summary>
+/// The paperwork: what the owner calls the file, what it arrived as, what it hashes to, and what
+/// licence it carries. Separate from framing and rendition because it is edited at a different
+/// moment and by a different concern - a checksum is not a design decision.
+/// </summary>
+public sealed record SetMediaLibraryDetailsCommand(
+    Guid ActorId, Guid MediaId, string? Title, string? OriginalFileName,
+    string? Checksum, string? License, string? Attribution) : ICommand<bool>;
+
 public abstract class MediaAssetCommandHandler<TCommand> : ICommandHandler<TCommand, bool>
     where TCommand : ICommand<bool>
 {
@@ -99,4 +108,16 @@ public sealed class SetMediaRenditionHandler : MediaAssetCommandHandler<SetMedia
 
         return variants.IsFailure ? variants : asset.ReplaceVariants(variants.Value);
     }
+}
+
+public sealed class SetMediaLibraryDetailsHandler : MediaAssetCommandHandler<SetMediaLibraryDetailsCommand>
+{
+    public SetMediaLibraryDetailsHandler(IMediaAssetRepository media, IUnitOfWork uow)
+        : base(media, uow) { }
+
+    protected override Guid ActorOf(SetMediaLibraryDetailsCommand c) => c.ActorId;
+    protected override Guid MediaOf(SetMediaLibraryDetailsCommand c) => c.MediaId;
+
+    protected override Result Apply(MediaAsset asset, SetMediaLibraryDetailsCommand c) =>
+        asset.SetLibraryDetails(c.Title, c.OriginalFileName, c.Checksum, c.License, c.Attribution);
 }

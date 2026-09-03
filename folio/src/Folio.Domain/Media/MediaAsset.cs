@@ -103,6 +103,27 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     /// </summary>
     public string? ContentType { get; private set; }
 
+    /// <summary>A name for the admin. A storage key is generated and unreadable.</summary>
+    public string? Title { get; private set; }
+
+    /// <summary>The name the file arrived under, kept because it is what the owner recognises.</summary>
+    public string? OriginalFileName { get; private set; }
+
+    /// <summary>
+    /// A digest of the bytes. Without it the same image uploaded twice becomes two records, two
+    /// files and two things to keep in step - and a library the owner stops trusting.
+    /// </summary>
+    public string? Checksum { get; private set; }
+
+    /// <summary>
+    /// The licence the file is used under, and the wording it requires. On stock or Creative
+    /// Commons material the attribution is a condition of use rather than a courtesy, and a
+    /// portfolio that drops it is in breach.
+    /// </summary>
+    public string? License { get; private set; }
+
+    public string? Attribution { get; private set; }
+
     /// <summary>
     /// The pre-rendered encodings this asset can be served as.
     ///
@@ -194,6 +215,37 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
 
         FocalX = x;
         FocalY = y;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The library metadata: what the owner calls it, what it arrived as, what it hashes to and
+    /// what licence it carries. Separate from the framing and the rendition because this is
+    /// paperwork rather than presentation, and it is edited at a different moment.
+    /// </summary>
+    public Result SetLibraryDetails(
+        string? title, string? originalFileName, string? checksum, string? license, string? attribution)
+    {
+        if (title is not null && title.Trim().Length > 120)
+            return Result.Fail(new Error("media.title", "A title is at most 120 chars."));
+        if (originalFileName is not null && originalFileName.Trim().Length > 260)
+            return Result.Fail(new Error("media.file_name", "A file name is at most 260 chars."));
+        if (license is not null && license.Trim().Length > 120)
+            return Result.Fail(new Error("media.license", "A licence is at most 120 chars."));
+        if (attribution is not null && attribution.Trim().Length > 300)
+            return Result.Fail(new Error("media.attribution", "An attribution is at most 300 chars."));
+
+        // Fixed length and hexadecimal: it holds a SHA-256 digest, and anything else in the
+        // column would be a value that looks like a checksum and matches nothing.
+        var digest = string.IsNullOrWhiteSpace(checksum) ? null : checksum.Trim().ToLowerInvariant();
+        if (digest is not null && (digest.Length != 64 || !digest.All(Uri.IsHexDigit)))
+            return Result.Fail(new Error("media.checksum", "A checksum is 64 hexadecimal characters."));
+
+        Title = Clean(title);
+        OriginalFileName = Clean(originalFileName);
+        Checksum = digest;
+        License = Clean(license);
+        Attribution = Clean(attribution);
         return Result.Ok();
     }
 

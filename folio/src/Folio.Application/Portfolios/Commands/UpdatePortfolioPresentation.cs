@@ -1,6 +1,5 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
-using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
@@ -18,8 +17,10 @@ public sealed record UpdatePortfolioSeoCommand(
 
 public sealed class UpdatePortfolioSeoHandler : PortfolioCommandHandler<UpdatePortfolioSeoCommand>
 {
-    public UpdatePortfolioSeoHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UpdatePortfolioSeoHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UpdatePortfolioSeoCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdatePortfolioSeoCommand c) => c.PortfolioId;
@@ -27,6 +28,6 @@ public sealed class UpdatePortfolioSeoHandler : PortfolioCommandHandler<UpdatePo
     protected override Result Apply(Portfolio portfolio, UpdatePortfolioSeoCommand c)
     {
         var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription);
-        return seo.IsFailure ? seo : portfolio.UpdateSeo(seo.Value);
+        return seo.IsFailure ? seo : portfolio.UpdateSeo(seo.Value, _clock);
     }
 }

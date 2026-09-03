@@ -9,11 +9,13 @@ public sealed record UnpublishPortfolioCommand(Guid ActorId, Guid PortfolioId) :
 
 public sealed class UnpublishPortfolioHandler : PortfolioCommandHandler<UnpublishPortfolioCommand>
 {
-    public UnpublishPortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UnpublishPortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UnpublishPortfolioCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UnpublishPortfolioCommand c) => c.PortfolioId;
 
-    protected override Result Apply(Portfolio portfolio, UnpublishPortfolioCommand c) => portfolio.Unpublish();
+    protected override Result Apply(Portfolio portfolio, UnpublishPortfolioCommand c) => portfolio.Unpublish(_clock);
 }

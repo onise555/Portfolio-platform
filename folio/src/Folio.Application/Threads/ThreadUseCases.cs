@@ -12,11 +12,11 @@ namespace Folio.Application.Threads;
 // invariant that a thread spans two disciplines is the domain's, and who may assert it is ours.
 
 public sealed record CreateThreadCommand(
-    Guid ActorId, Guid PortfolioId, string Title, string Claim, int Order,
+    Guid ActorId, Guid PortfolioId, string Slug, string Title, string Claim, int Order,
     IReadOnlyList<ThreadEvidenceDto> Evidence) : ICommand<Guid>;
 
 public sealed record UpdateThreadCommand(
-    Guid ActorId, Guid ThreadId, string Title, string Claim, int Order,
+    Guid ActorId, Guid ThreadId, string Slug, string Title, string Claim, int Order,
     IReadOnlyList<ThreadEvidenceDto> Evidence) : ICommand<bool>;
 
 public sealed record DeleteThreadCommand(Guid ActorId, Guid ThreadId) : ICommand<bool>;
@@ -44,7 +44,13 @@ public sealed class CreateThreadHandler : ICommandHandler<CreateThreadCommand, G
         var evidence = ThreadMapper.ToDomain(c.Evidence);
         if (evidence.IsFailure) return Result<Guid>.Fail(evidence.Error);
 
-        var thread = Thread.Create(portfolio.Value.Id, c.Title, c.Claim, c.Order, evidence.Value);
+        var slug = Slug.Create(c.Slug);
+        if (slug.IsFailure) return Result<Guid>.Fail(slug.Error);
+
+        if (await _threads.SlugExists(portfolio.Value.Id, slug.Value.Value, null, ct))
+            return Result<Guid>.Fail(ApplicationErrors.ThreadSlugTaken);
+
+        var thread = Thread.Create(portfolio.Value.Id, slug.Value, c.Title, c.Claim, c.Order, evidence.Value);
         if (thread.IsFailure) return Result<Guid>.Fail(thread.Error);
 
         _threads.Add(thread.Value);
@@ -76,6 +82,14 @@ public sealed class UpdateThreadHandler : ICommandHandler<UpdateThreadCommand, b
 
         var thread = loaded.Value;
 
+        var slug = Slug.Create(c.Slug);
+        if (slug.IsFailure) return Result<bool>.Fail(slug.Error);
+
+        // Excluding itself, or saving a thread without changing its address would collide with
+        // the row being saved.
+        if (await _threads.SlugExists(thread.PortfolioId, slug.Value.Value, thread.Id, ct))
+            return Result<bool>.Fail(ApplicationErrors.ThreadSlugTaken);
+
         // Evidence first. If the new set fails the two-discipline rule the whole edit is refused,
         // and refusing before the rename means a rejected save leaves nothing half-applied.
         var replaced = thread.ReplaceEvidence(evidence.Value);
@@ -83,6 +97,9 @@ public sealed class UpdateThreadHandler : ICommandHandler<UpdateThreadCommand, b
 
         var renamed = thread.Rename(c.Title, c.Claim);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
+
+        var readdressed = thread.ChangeSlug(slug.Value);
+        if (readdressed.IsFailure) return Result<bool>.Fail(readdressed.Error);
 
         var reordered = thread.Reorder(c.Order);
         if (reordered.IsFailure) return Result<bool>.Fail(reordered.Error);
@@ -143,6 +160,42 @@ public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOn
     }
 }
 
+/// <summary>
+/// One throughline, by name.
+///
+/// <para>ARCHITECTURE 19's T10 is a page about a single thread - the pipeline argument holding
+/// across three disciplines - and until this existed the only way to reach one publicly was to
+/// fetch every thread the portfolio has and pick. That works and is what the front end would have
+/// done; it also means the one thing here most worth sending to somebody had no address to send.</para>
+/// </summary>
+public sealed record GetThreadQuery(string PortfolioSlug, string ThreadSlug) : IQuery<ThreadDto>;
+
+public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+
+    public GetThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<ThreadDto>> Handle(GetThreadQuery q, CancellationToken ct)
+    {
+        // A draft portfolio answers not-found rather than forbidden, the same as every other
+        // public read here: whether an unpublished portfolio exists is not a visitor's business.
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != Domain.Work.PublicationState.Published)
+            return Result<ThreadDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var thread = await _threads.GetBySlug(portfolio.Id, q.ThreadSlug, ct);
+        if (thread is null) return Result<ThreadDto>.Fail(ApplicationErrors.ThreadNotFound);
+
+        return Result<ThreadDto>.Ok(ThreadMapper.FromDomain(thread));
+    }
+}
+
 internal static class ThreadAccess
 {
     public static async Task<Result<Thread>> ForOwner(
@@ -163,7 +216,7 @@ internal static class ThreadAccess
 public static class ThreadMapper
 {
     public static ThreadDto FromDomain(Thread t) =>
-        new(t.Id.Value, t.Title, t.Claim, t.Order,
+        new(t.Id.Value, t.Slug.Value, t.Title, t.Claim, t.Order,
             t.Evidence
                 .Select(e => new ThreadEvidenceDto(e.Work.Value, e.Discipline.Value, e.Note, e.Anchor?.Value))
                 .ToList());

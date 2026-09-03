@@ -1,0 +1,302 @@
+using Folio.Application.Abstractions;
+using Folio.Application.Common;
+using Folio.Application.Contracts;
+using Folio.Domain.Common;
+using Folio.Domain.Pages;
+using Folio.Domain.Work;
+
+namespace Folio.Application.Site;
+
+// Standing pages: privacy, imprint, "uses", "now". Reading is public because a privacy notice
+// nobody can read is not a privacy notice; everything else is the owner's.
+
+public sealed record ListPagesQuery(string PortfolioSlug) : IQuery<IReadOnlyList<PageSummaryDto>>;
+
+public sealed record GetPageQuery(string PortfolioSlug, string PageSlug) : IQuery<PageDto>;
+
+public sealed record CreatePageCommand(
+    Guid ActorId, Guid PortfolioId, string Kind, string Slug, string Title,
+    bool ShowInFooter, int Order) : ICommand<Guid>;
+
+public sealed record UpdatePageCommand(
+    Guid ActorId, Guid PageId, string Title, string Slug, int Order, bool ShowInFooter,
+    string? MetaTitle, string? MetaDescription) : ICommand<bool>;
+
+public sealed record ReplacePageBlocksCommand(
+    Guid ActorId, Guid PageId, IReadOnlyList<BlockDto> Blocks) : ICommand<int>;
+
+public sealed record PublishPageCommand(Guid ActorId, Guid PageId) : ICommand<bool>;
+
+public sealed record UnpublishPageCommand(Guid ActorId, Guid PageId) : ICommand<bool>;
+
+public sealed record DeletePageCommand(Guid ActorId, Guid PageId) : ICommand<bool>;
+
+public sealed class ListPagesHandler : IQueryHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListPagesHandler(IPageRepository pages, IPortfolioRepository portfolios)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<PageSummaryDto>>> Handle(ListPagesQuery q, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != PublicationState.Published)
+            return Result<IReadOnlyList<PageSummaryDto>>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var pages = await _pages.ListByPortfolio(portfolio.Id, publishedOnly: true, ct);
+
+        return Result<IReadOnlyList<PageSummaryDto>>.Ok(pages.Select(PageMapper.ToSummary).ToList());
+    }
+}
+
+public sealed class GetPageHandler : IQueryHandler<GetPageQuery, PageDto>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+
+    public GetPageHandler(IPageRepository pages, IPortfolioRepository portfolios)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<PageDto>> Handle(GetPageQuery q, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != PublicationState.Published)
+            return Result<PageDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var page = await _pages.GetBySlug(portfolio.Id, q.PageSlug, ct);
+
+        // A draft page answers not-found rather than forbidden: to a visitor it does not exist,
+        // and saying "it exists but you cannot see it" leaks what is being worked on.
+        return page is null || page.State != PublicationState.Published
+            ? Result<PageDto>.Fail(ApplicationErrors.PageNotFound)
+            : Result<PageDto>.Ok(PageMapper.ToDto(page));
+    }
+}
+
+public sealed class CreatePageHandler : ICommandHandler<CreatePageCommand, Guid>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public CreatePageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<Guid>> Handle(CreatePageCommand c, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
+        if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
+
+        var kind = Mapping.ToEnum<PageKind>(c.Kind, "page.kind");
+        if (kind.IsFailure) return Result<Guid>.Fail(kind.Error);
+
+        var slug = Slug.Create(c.Slug);
+        if (slug.IsFailure) return Result<Guid>.Fail(slug.Error);
+
+        if (await _pages.SlugExists(portfolio.Value.Id, slug.Value.Value, ct))
+            return Result<Guid>.Fail(new Error("page.slug_taken", "That page address is already used."));
+
+        var page = Page.Create(portfolio.Value.Id, kind.Value, slug.Value, c.Title, c.ShowInFooter, c.Order);
+        if (page.IsFailure) return Result<Guid>.Fail(page.Error);
+
+        _pages.Add(page.Value);
+        await _uow.SaveChangesAsync(ct);
+        return Result<Guid>.Ok(page.Value.Id.Value);
+    }
+}
+
+public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public UpdatePageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(UpdatePageCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        var slug = Slug.Create(c.Slug);
+        if (slug.IsFailure) return Result<bool>.Fail(slug.Error);
+
+        if (slug.Value.Value != page.Value.Slug.Value
+            && await _pages.SlugExists(page.Value.PortfolioId, slug.Value.Value, ct))
+            return Result<bool>.Fail(new Error("page.slug_taken", "That page address is already used."));
+
+        var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter);
+        if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
+
+        var moved = page.Value.ChangeSlug(slug.Value);
+        if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+
+        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription);
+        if (seo.IsFailure) return Result<bool>.Fail(seo.Error);
+
+        var applied = page.Value.UpdateSeo(seo.Value);
+        if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class ReplacePageBlocksHandler : ICommandHandler<ReplacePageBlocksCommand, int>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public ReplacePageBlocksHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<int>> Handle(ReplacePageBlocksCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<int>.Fail(page.Error);
+
+        // Order comes from position, as it does for a work item: the editor sends an array and
+        // reordering is a re-send rather than a separate protocol.
+        var blocks = new List<ContentBlock>();
+        for (var i = 0; i < c.Blocks.Count; i++)
+        {
+            var built = BlockMapper.ToDomain(i, c.Blocks[i]);
+            if (built.IsFailure) return Result<int>.Fail(built.Error);
+            blocks.Add(built.Value);
+        }
+
+        var replaced = page.Value.ReplaceBlocks(blocks);
+        if (replaced.IsFailure) return Result<int>.Fail(replaced.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<int>.Ok(blocks.Count);
+    }
+}
+
+public sealed class PublishPageHandler : ICommandHandler<PublishPageCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public PublishPageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(PublishPageCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        var published = page.Value.Publish();
+        if (published.IsFailure) return Result<bool>.Fail(published.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class UnpublishPageHandler : ICommandHandler<UnpublishPageCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public UnpublishPageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(UnpublishPageCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        var unpublished = page.Value.Unpublish();
+        if (unpublished.IsFailure) return Result<bool>.Fail(unpublished.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class DeletePageHandler : ICommandHandler<DeletePageCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public DeletePageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(DeletePageCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        _pages.Remove(page.Value);
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+internal static class PageAccess
+{
+    public static async Task<Result<Page>> ForOwner(
+        IPageRepository pages, IPortfolioRepository portfolios,
+        Guid pageId, Guid actorId, CancellationToken ct)
+    {
+        var page = await pages.GetById(new PageId(pageId), ct);
+        if (page is null) return Result<Page>.Fail(ApplicationErrors.PageNotFound);
+
+        var portfolio = await portfolios.GetById(page.PortfolioId, ct);
+        if (portfolio is null) return Result<Page>.Fail(ApplicationErrors.PortfolioNotFound);
+        if (portfolio.OwnerId.Value != actorId) return Result<Page>.Fail(ApplicationErrors.PortfolioForbidden);
+
+        return Result<Page>.Ok(page);
+    }
+}
+
+public static class PageMapper
+{
+    public static PageSummaryDto ToSummary(Page p) =>
+        new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
+            p.ShowInFooter, p.Order);
+
+    public static PageDto ToDto(Page p) =>
+        new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
+            p.ShowInFooter, p.Order,
+            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription),
+            p.Blocks.Select(BlockMapper.FromDomain).ToList());
+}

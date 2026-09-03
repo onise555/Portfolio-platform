@@ -15,4 +15,19 @@ public sealed record BlockDto(
     Guid? BeforeMediaId = null, Guid? AfterMediaId = null, string? ComparisonMode = null,
     string? Title = null, string? Context = null, string? Choice = null, string? Tradeoff = null,
     IReadOnlyList<MetricDto>? Metrics = null,
-    string? Url = null, string? EmbedProvider = null);
+    string? Url = null, string? EmbedProvider = null,
+
+    /// <summary>
+    /// The block's own identity, on the way out and optionally on the way back in.
+    ///
+    /// <para>It was missing in both directions and each absence cost something. A client
+    /// could read a case study's blocks and never learn which was which, so
+    /// <c>DELETE /work/{id}/blocks/{blockId}</c> named an id the API had never given out and
+    /// could not be called by anyone. And a whole-list replace re-created every block with a
+    /// fresh id, which silently broke any thread evidence anchored to one - the domain
+    /// factories all take an optional id for exactly this reason, and nothing passed it.</para>
+    ///
+    /// <para>Optional, because a caller appending a block has no id to offer. Last in the
+    /// list rather than first, so no existing positional construction moves.</para>
+    /// </summary>
+    Guid? Id = null);

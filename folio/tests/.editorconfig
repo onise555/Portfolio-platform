@@ -1,0 +1,11 @@
+# Rules relaxed for test projects only. Scoped to this folder rather than the repository root,
+# so production code keeps the full set.
+
+[*.cs]
+
+# CA1051: do not declare visible instance fields.
+#
+# The in-memory fakes expose `public readonly Dictionary<TId, TAggregate> Items` on purpose: a
+# test reaches into it to arrange a world, and wrapping that in a property would be ceremony
+# around a fixture. The rule is right about production types and wrong about test doubles.
+dotnet_diagnostic.CA1051.severity = none

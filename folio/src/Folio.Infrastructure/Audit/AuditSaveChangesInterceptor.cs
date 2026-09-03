@@ -50,8 +50,15 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 EntityType = e.Entity.GetType().Name,
                 EntityId = e.Properties.FirstOrDefault(p => p.Metadata.IsPrimaryKey())?.CurrentValue?.ToString()
                            ?? string.Empty,
+                // Concurrency tokens are excluded, and by metadata rather than by name: the
+                // stamp changes on every single write by construction, so listing it says nothing
+                // about what the write was for. Every modified row began "ConcurrencyStamp, ..."
+                // and an audit log is read by somebody under time pressure looking for the part
+                // that is not on every other row.
                 ChangedProperties = e.State == EntityState.Modified
-                    ? string.Join(", ", e.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name))
+                    ? string.Join(", ", e.Properties
+                        .Where(p => p.IsModified && !p.Metadata.IsConcurrencyToken)
+                        .Select(p => p.Metadata.Name))
                     : null,
                 At = _clock.UtcNow
             })

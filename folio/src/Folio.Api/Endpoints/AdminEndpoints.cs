@@ -2,9 +2,9 @@ using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Audit;
-using Folio.Application.Outbox;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Application.Outbox;
 using Folio.Application.Taxonomy;
 
 namespace Folio.Api.Endpoints;
@@ -13,7 +13,7 @@ public static class AdminEndpoints
 {
     public static IEndpointRouteBuilder MapTagEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/tags").WithTags("Taxonomy").WithFolioProblems();
+        var group = app.MapGroup("/api/v1/tags").WithTags("Taxonomy").WithFolioProblems();
 
         group.MapGet("/", (IQueryHandler<ListTagsQuery, IReadOnlyList<TagDto>> h, CancellationToken ct) =>
                 h.Ask(new ListTagsQuery(), ct))
@@ -29,7 +29,7 @@ public static class AdminEndpoints
         {
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             return ApiResults.Created(await h.Handle(new CreateTagCommand(actor, r.Name, r.Slug), ct),
-                id => $"/api/tags/{id}");
+                id => $"/api/v1/tags/{id}");
         }).WithName("CreateTag");
 
         group.MapPut("/{tagId:guid}", (Guid tagId, TagRequest r, ICurrentUser user,
@@ -47,7 +47,7 @@ public static class AdminEndpoints
 
     public static IEndpointRouteBuilder MapAuditEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/audit", (string? entityType, string? entityId, int? page, int? size, ICurrentUser user,
+        app.MapGet("/api/v1/audit", (string? entityType, string? entityId, int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListAuditQuery, Page<AuditEntryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListAuditQuery(actor, entityType, entityId, page, size), ct)))
             .WithTags("Admin")
@@ -60,9 +60,9 @@ public static class AdminEndpoints
 
     public static IEndpointRouteBuilder MapOutboxEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/outbox", (bool? pendingOnly, int? page, int? size, ICurrentUser user,
+        app.MapGet("/api/v1/outbox", (string? view, int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListOutboxQuery, Page<OutboxMessageDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListOutboxQuery(actor, pendingOnly ?? true, page, size), ct)))
+            user.Guarded(actor => h.Ask(new ListOutboxQuery(actor, view, page, size), ct)))
             .WithTags("Admin")
             .WithFolioProblems()
             .WithName("ListOutbox")

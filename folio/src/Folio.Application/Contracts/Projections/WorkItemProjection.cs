@@ -1,4 +1,6 @@
+using Folio.Domain.Sharing;
 using Folio.Application.Abstractions;
+using Folio.Domain.Composition;
 using Folio.Domain.Work;
 
 namespace Folio.Application.Contracts;
@@ -22,14 +24,31 @@ public static class WorkItemProjection
     /// fields onto the same DTO for each, is now one projection: the facets carry their own shape,
     /// so adding an eighth changes nothing here.
     /// </summary>
-    public static WorkItemDto ToDto(WorkItem w) =>
+    /// <summary>
+    /// The owner's own view: nothing withheld, because it is all theirs.
+    /// </summary>
+    /// <summary>The owner sees their own page whole, whoever it was written for.</summary>
+    public static WorkItemDto ToOwnerDto(WorkItem w) => ToDto(w, asOwner: true);
+
+    /// <summary>
+    /// What a visitor sees. The default, and deliberately the safe one: a provenance step marked
+    /// private arrives without its prompt, negative prompt, seed or notes. A read path that
+    /// forgets to say who is asking therefore under-discloses rather than leaking.
+    /// </summary>
+    public static WorkItemDto ToDto(
+        WorkItem w, bool asOwner = false, AudienceLens? lens = null, bool summarise = false) =>
         new(w.Id.Value, w.PortfolioId.Value, w.Title, w.Summary, w.Slug.Value,
             w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
             new SeoDto(w.Seo.MetaTitle, w.Seo.MetaDescription),
             CompositionMapper.FromDomain(w.CustomLayout),
-            w.Blocks.Select(BlockMapper.FromDomain).ToList(),
+            // Blocks carry the same lens as sections, and for the same reason: a decision log
+            // that speaks to an engineer is noise to a recruiter reading for two minutes.
+            w.Blocks
+                .Where(b => lens is not { } who || b.Style.Lens is null || b.Style.Lens.IsVisibleTo(who))
+                .Select(BlockMapper.FromDomain)
+                .ToList(),
             w.Tags.Select(t => t.Value).ToList(),
             w.Disciplines.Select(d => d.Value).ToList(),
-            w.Facets.Select(FacetMapper.FromDomain).ToList(),
+            w.Facets.Select(f => FacetMapper.FromDomain(f, asOwner, summarise)).ToList(),
             w.Awards.Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value)).ToList());
 }

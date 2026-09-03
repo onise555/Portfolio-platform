@@ -44,7 +44,8 @@ public sealed record GameFacetDto(
     int? TeamSize = null, string? MyRole = null,
     string? JamName = null, string? JamPlacement = null,
     int? BuildSizeMb = null, string? Playtime = null,
-    IReadOnlyList<SystemNoteDto>? Systems = null);
+    IReadOnlyList<SystemNoteDto>? Systems = null,
+    IReadOnlyList<string>? SystemNames = null);
 
 public sealed record AspectDto(int Width, int Height);
 
@@ -61,9 +62,14 @@ public sealed record PanelDto(
     string? CameraNote = null, int? LensMm = null, int? DurationMs = null,
     string? Out = null, Guid? DeliveredShotId = null);
 
+/// <summary>
+/// A board. <c>PanelCount</c> is what the public case study carries instead of the panels: it is
+/// what a reader needs to decide whether to open the board, and it stays correct when
+/// <c>Panels</c> arrives empty from a summarised read (ARCHITECTURE 03, BUILD-PLAN U8).
+/// </summary>
 public sealed record SequenceFacetDto(
     IReadOnlyList<PanelDto> Panels, AspectDto Aspect,
-    int? FrameRate = null, string? BoardNote = null);
+    int? FrameRate = null, string? BoardNote = null, int? PanelCount = null);
 
 public sealed record GalleryItemDto(int Order, Guid MediaId, string? Caption = null);
 

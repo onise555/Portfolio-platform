@@ -24,12 +24,6 @@ public sealed class SqlSearchIndex : ISearchIndex
     {
         var pattern = $"%{term.Trim()}%";
 
-        var portfolio = await _db.Portfolios.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == portfolioId, ct);
-        if (portfolio is null) return Page<SearchHitDto>.Empty(page);
-
-        var slug = portfolio.Slug.Value;
-
         var query = _db.WorkItems.AsNoTracking()
             .Where(w => w.PortfolioId == portfolioId
                         && w.State == PublicationState.Published
@@ -46,7 +40,13 @@ public sealed class SqlSearchIndex : ISearchIndex
             .ThenByDescending(w => w.PublishedAt)
             .Skip(page.Skip)
             .Take(page.Size)
-            .Select(w => new { w.Id, w.Title, w.Summary, w.Slug })
+            // Joined rather than fetched first. The portfolio row was being loaded on its own
+            // beforehand purely to read one string for the result URL, which put every search at
+            // three queries against ARCHITECTURE 06's budget of two - and the caller that had the
+            // slug all along could not hand it over, because the other caller (the assistant) has
+            // only an id. Joining serves both without either paying a round trip.
+            .Join(_db.Portfolios.AsNoTracking(), w => w.PortfolioId, p => p.Id,
+                (w, p) => new { w.Id, w.Title, w.Summary, w.Slug, PortfolioSlug = p.Slug })
             .ToListAsync(ct);
 
         var hits = rows
@@ -54,7 +54,7 @@ public sealed class SqlSearchIndex : ISearchIndex
             // search will grow to cover portfolios and pages, and a result that cannot say what
             // it is cannot be rendered with the right icon.
             .Select(r => new SearchHitDto("work", r.Id.Value, r.Title,
-                Snippet(r.Summary), $"/p/{slug}/{r.Slug.Value}"))
+                Snippet(r.Summary), $"/p/{r.PortfolioSlug.Value}/{r.Slug.Value}"))
             .ToList();
 
         return new Page<SearchHitDto>(hits, total, page.Number, page.Size);

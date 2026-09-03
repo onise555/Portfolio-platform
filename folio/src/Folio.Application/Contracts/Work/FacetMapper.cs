@@ -28,7 +28,17 @@ public static class FacetMapper
             _ => Fail("facet.unknown_type", $"Unknown facet type '{dto.Type}'.")
         };
 
-    public static FacetDto FromDomain(WorkFacet facet) => facet switch
+    /// <summary>
+    /// <paramref name="summarise"/> is BUILD-PLAN U8. The public case study carries a board's size
+    /// and a game's system names rather than their contents, because ARCHITECTURE 03 measured what
+    /// the contents cost: sixty panels, each with a slugline, an action line, dialogue, a camera
+    /// note, a lens, a duration and two media ids, roughly double the page - for a view most
+    /// readers never open. The depth routes carry the rest.
+    ///
+    /// <para>Off by default, and off for the owner and for a preview: the editor and the person
+    /// holding a share link are looking at the work itself, not skimming a page.</para>
+    /// </summary>
+    public static FacetDto FromDomain(WorkFacet facet, bool asOwner = false, bool summarise = false) => facet switch
     {
         CodeFacet c => new FacetDto("code", Code: new CodeFacetDto(
             c.TechStack.Select(t => t.Value).ToList(),
@@ -46,9 +56,12 @@ public static class FacetMapper
             g.PlayableUrl?.Value,
             g.Stores.Select(s => new StorePageDto(s.Store.ToString(), s.Url.Value)).ToList(),
             g.TeamSize, g.MyRole, g.JamName, g.JamPlacement, g.BuildSizeMb, g.Playtime,
-            g.Systems.Select(n => new SystemNoteDto(
-                n.Order, n.Name, n.Problem, n.Approach,
-                n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList())),
+            summarise
+                ? new List<SystemNoteDto>()
+                : g.Systems.Select(n => new SystemNoteDto(
+                    n.Order, n.Name, n.Problem, n.Approach,
+                    n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList(),
+            g.Systems.OrderBy(n => n.Order).Select(n => n.Name).ToList())),
 
         FilmFacet f => new FacetDto("film", Film: new FilmFacetDto(
             f.Format.ToString(), f.Role.ToString(),
@@ -58,11 +71,14 @@ public static class FacetMapper
             f.SpokenLanguage, f.Subtitles.ToList(), f.ExternalUrl?.Value)),
 
         SequenceFacet q => new FacetDto("sequence", Sequence: new SequenceFacetDto(
-            q.Panels.Select(p => new PanelDto(
-                p.Order, p.Image.Value, p.ShotNumber,
-                p.Slugline, p.Action, p.Dialogue, p.CameraNote,
-                p.LensMm, p.DurationMs, p.Out?.ToString(), p.DeliveredShot?.Value)).ToList(),
-            new AspectDto(q.Aspect.Width, q.Aspect.Height), q.FrameRate, q.BoardNote)),
+            summarise
+                ? new List<PanelDto>()
+                : q.Panels.Select(p => new PanelDto(
+                    p.Order, p.Image.Value, p.ShotNumber,
+                    p.Slugline, p.Action, p.Dialogue, p.CameraNote,
+                    p.LensMm, p.DurationMs, p.Out?.ToString(), p.DeliveredShot?.Value)).ToList(),
+            new AspectDto(q.Aspect.Width, q.Aspect.Height), q.FrameRate, q.BoardNote,
+            q.Panels.Count)),
 
         GalleryFacet l => new FacetDto("gallery", Gallery: new GalleryFacetDto(
             l.Items.Select(i => new GalleryItemDto(i.Order, i.Media.Value, i.Caption)).ToList(),
@@ -73,15 +89,47 @@ public static class FacetMapper
             d.Tools.Select(t => t.Value).ToList(), d.Deliverables.ToList())),
 
         ProvenanceFacet v => new FacetDto("provenance", Provenance: new ProvenanceFacetDto(
-            v.Steps.Select(s => new GenerationStepDto(
-                s.Order, s.Kind.ToString(), s.Model, s.ModelVersion,
-                s.Prompt, s.NegativePrompt, s.Seed,
-                s.References.Select(r => r.Value).ToList(), s.Output?.Value,
-                s.Iterations, s.IsPublic, s.Notes)).ToList(),
+            v.Steps.Select(s => Step(s, asOwner)).ToList(),
             v.Summary)),
 
         _ => throw new InvalidOperationException($"Unknown facet {facet.GetType().Name}.")
     };
+
+    /// <summary>
+    /// One generation step, as a particular reader is allowed to see it.
+    ///
+    /// <para><see cref="GenerationStep.IsPublic"/> existed, was stored, was round-tripped through
+    /// JSON and was carried in the DTO, and hid nothing: the public case study shipped the prompt,
+    /// the negative prompt and the seed of every step to anybody who asked. The facet's own
+    /// documentation promises the opposite in two places, and says the hiding belongs exactly
+    /// here - "the projection that builds a public view decides what a particular reader is
+    /// shown".</para>
+    ///
+    /// <para><paramref name="asOwner"/> defaults to false so the safe answer is the one a caller
+    /// gets by forgetting. A new read path that omits the flag under-discloses, which is
+    /// recoverable; the other default leaks, which is not.</para>
+    ///
+    /// <para><see cref="GenerationStep.Iterations"/> survives either way, which is the point of
+    /// the feature: the reader sees "three attempts, prompt withheld" rather than a blank, so the
+    /// truth about the process stays on the page without anyone being made to give away how they
+    /// work. <see cref="GenerationStep.Notes"/> is withheld too, which is one more field than the
+    /// architecture's sentence lists: a note attached to a step whose prompt is being withheld is
+    /// a note about that prompt, and the author who wanted it public can put it in the facet's
+    /// <c>Summary</c>, where nothing is hidden.</para>
+    /// </summary>
+    private static GenerationStepDto Step(GenerationStep s, bool asOwner)
+    {
+        var withheld = !asOwner && !s.IsPublic;
+
+        return new GenerationStepDto(
+            s.Order, s.Kind.ToString(), s.Model, s.ModelVersion,
+            withheld ? null : s.Prompt,
+            withheld ? null : s.NegativePrompt,
+            withheld ? null : s.Seed,
+            s.References.Select(r => r.Value).ToList(), s.Output?.Value,
+            s.Iterations, s.IsPublic,
+            withheld ? null : s.Notes);
+    }
 
     private static Result<WorkFacet> Code(CodeFacetDto? dto)
     {

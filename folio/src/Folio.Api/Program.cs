@@ -1,17 +1,17 @@
 using System.Text.Json.Serialization;
 using Folio.Api.Caching;
 using Folio.Api.Common;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Folio.Application.Abstractions;
 using Folio.Api.Endpoints;
 using Folio.Api.Infrastructure;
 using Folio.Application;
+using Folio.Application.Abstractions;
 using Folio.Infrastructure;
 using Folio.Infrastructure.Content;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -24,7 +24,7 @@ try
 {
     const string PublishedContentPolicy = "published-content";
 
-var builder = WebApplication.CreateBuilder(args);
+    var builder = WebApplication.CreateBuilder(args);
 
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
@@ -40,14 +40,26 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddFolioInfrastructure(options =>
     {
         if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
-            options.UseSqlServer(connectionString);
+            options.UseSqlServer(connectionString,
+                o => o.MigrationsAssembly(FolioDbContextFactory.SqlServerMigrations));
         else
-            options.UseSqlite(connectionString);
+            options.UseSqlite(connectionString,
+                o => o.MigrationsAssembly(FolioDbContextFactory.SqliteMigrations));
     }, builder.Configuration);
 
     // Cookie authentication over the existing User aggregate. No second identity store: the
     // cookie holds a user id, and role and status are re-read per request so a suspension takes
     // effect at once. SameSite=Strict is also the current CSRF defence for state-changing calls.
+    // The header the double-submit token travels in. Named for the convention Angular's own
+    // HttpClient already implements, so the SPA needs no interceptor of its own.
+    builder.Services.AddAntiforgery(options =>
+    {
+        options.HeaderName = AntiforgeryMiddleware.HeaderName;
+        options.Cookie.Name = ".Folio.Antiforgery";
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.HttpOnly = true;
+    });
+
     builder.Services
         .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
         .AddCookie(options =>
@@ -113,7 +125,8 @@ var builder = WebApplication.CreateBuilder(args);
             context.HttpContext.Request.Path, context.HttpContext.TraceIdentifier);
     });
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-    builder.Services.AddFolioRateLimiting();
+    builder.Services.AddFolioTelemetry(builder.Configuration);
+    builder.Services.AddFolioRateLimiting(builder.Configuration);
 
     // Computed public responses are cached server-side and evicted by domain events rather
     // than by a timer, so they are both fast and never stale.
@@ -128,6 +141,24 @@ var builder = WebApplication.CreateBuilder(args);
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedCacheEviction>();
+
+    // The other half of SPEC 6.1's table. Each of these events was already raised and had
+    // nothing listening, so a published testimonial, a new theme or an edited profile left every
+    // cached surface showing what it said before.
+    builder.Services.AddScoped<IOutboxMessageHandler, FeedbackPublishedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, ThemeChangedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, PresentationChangedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, ProfileUpdatedCacheEviction>();
+
+    // The withdrawal half: taking content down has to reach the caches at least as promptly as
+    // putting it up, and until these existed it did not reach them at all.
+    builder.Services.AddScoped<IOutboxMessageHandler, PortfolioUnpublishedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, WorkItemUnpublishedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, WorkItemArchivedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, PortfolioContentChangedCacheEviction>();
+
+    // BUILD-PLAN U6. A sitemap says what exists; this says what just changed.
+    builder.Services.AddScoped<IOutboxMessageHandler, Folio.Infrastructure.Seo.PublishedContentAnnouncer>();
 
     // Tagged so liveness and readiness can be answered separately: a database outage means the
     // instance is not ready to serve, not that the process is broken. Without the split an
@@ -175,19 +206,44 @@ var builder = WebApplication.CreateBuilder(args);
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();
+    // Before everything it measures. Enabled by configuration only: the count is an
+    // implementation detail, and the guardrail suite is what turns it on.
+    app.UseFolioQueryBudget(builder.Configuration.GetValue<bool>("Diagnostics:ExposeQueryCount"));
+    app.UseFolioServerTiming();
     app.UseFolioSecurityHeaders();
     app.UseSerilogRequestLogging(options =>
         options.EnrichDiagnosticContext = (diagnostic, http) =>
         {
             // One correlation id per request, echoed to the client so a user can quote it.
             diagnostic.Set("TraceId", http.TraceIdentifier);
-            diagnostic.Set("ClientIp", http.Connection.RemoteIpAddress?.ToString());
+
+            // The client's IP address is deliberately not here. ARCHITECTURE 19 T12 states the
+            // property plainly - "no IP is stored; country comes from a header, aggregated" - and
+            // a request log is storage: it is written to a file, usually shipped onward, and kept
+            // for as long as whoever runs the aggregator decided. It was worse than a general
+            // privacy slip in this system's shape, because /s/{token} is a link sent to one named
+            // person: a log line pairing that token with an address is the deanonymisation the
+            // same section says does not happen.
+            //
+            // The same rule is already kept in two other places - the audit log records property
+            // names and never values, and the EF tracing sets SetDbStatementForText = false so a
+            // form's contents stay out of a trace. This was the third and it was inverted.
+            //
+            // The rate limiter still partitions on the address, which is fine and necessary: it
+            // holds it in memory for a window and writes it nowhere.
         });
     app.UseCors();
     app.UseAuthentication();
     app.UseAuthorization();
+
+    // After authorization, because it only applies to a request that carries a session - and
+    // before the endpoints, because a refused one must never reach a handler.
+    app.UseFolioAntiforgery();
     app.UseRateLimiter();
     app.UseOutputCache();
+
+    // After authentication: a key is scoped to the actor, so there has to be one to scope it to.
+    app.UseFolioIdempotency();
 
     if (app.Environment.IsDevelopment())
     {
@@ -237,6 +293,9 @@ var builder = WebApplication.CreateBuilder(args);
     app.MapTaxonomyEndpoints();
     app.MapThreadEndpoints();
     app.MapContentSnapshotEndpoints();
+    app.MapSiteEndpoints();
+    app.MapAssistantEndpoints();
+    app.MapCvRequestEndpoints();
     app.MapThemeEndpoints();
     app.MapTagEndpoints();
     app.MapSeoEndpoints();
@@ -244,6 +303,7 @@ var builder = WebApplication.CreateBuilder(args);
     app.MapOutboxEndpoints();
     app.MapAuthEndpoints();
     app.MapMediaFiles();
+    app.MapErrorCatalogue();
     app.MapSearchEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);

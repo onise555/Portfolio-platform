@@ -78,27 +78,36 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         new PortfolioSection(SectionKind.Contact, Slug.Create("contact").Value, 4, true, null, WorkFilter.All)
     };
 
-    public Result UpdateProfile(Profile profile)
+    /// <summary>
+    /// Raises <see cref="ProfileUpdated"/>, because the profile is what every cached public
+    /// surface is built from - the CV, the JSON-LD graph, the page header. Changing it silently
+    /// left all three showing the previous name until they expired on their own.
+    /// </summary>
+    public Result UpdateProfile(Profile profile, IDateTimeProvider clock)
     {
         Profile = profile;
+        Raise(new ProfileUpdated(Id, clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result UpdateContact(ContactInfo contact)
+    public Result UpdateContact(ContactInfo contact, IDateTimeProvider clock)
     {
         Contact = contact;
+        Raise(new PortfolioContentChanged(Id, "Contact", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result UpdateSeo(SeoMetadata seo)
+    public Result UpdateSeo(SeoMetadata seo, IDateTimeProvider clock)
     {
         Seo = seo;
+        Raise(new PortfolioContentChanged(Id, "Seo", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result UpdateFeedbackPolicy(FeedbackPolicy policy)
+    public Result UpdateFeedbackPolicy(FeedbackPolicy policy, IDateTimeProvider clock)
     {
         FeedbackPolicy = policy;
+        Raise(new PortfolioContentChanged(Id, "FeedbackPolicy", clock.UtcNow));
         return Result.Ok();
     }
 
@@ -109,7 +118,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
-    public Result ReplaceSections(IReadOnlyList<PortfolioSection> sections)
+    public Result ReplaceSections(IReadOnlyList<PortfolioSection> sections, IDateTimeProvider clock)
     {
         if (sections.Count == 0)
             return Result.Fail(new Error("portfolio.sections_invalid", "At least one section is required."));
@@ -138,10 +147,11 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         var ordered = sections.OrderBy(s => s.Order).ToList();
         _sections.Clear();
         _sections.AddRange(ordered);
+        Raise(new PortfolioContentChanged(Id, "Sections", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result SetShowcase(IReadOnlyList<WorkItemId> workItemIds)
+    public Result SetShowcase(IReadOnlyList<WorkItemId> workItemIds, IDateTimeProvider clock)
     {
         if (workItemIds.Count > MaxShowcaseItems)
             return Result.Fail(new Error("portfolio.showcase_limit",
@@ -152,41 +162,45 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         var copy = workItemIds.ToList();
         _showcase.Clear();
         _showcase.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Showcase", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries)
+    public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 20)
             return Result.Fail(new Error("portfolio.experience_limit", "At most 20 experience entries."));
         var copy = entries.ToList();
         _experience.Clear();
         _experience.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Experience", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result ReplaceEducation(IReadOnlyList<EducationEntry> entries)
+    public Result ReplaceEducation(IReadOnlyList<EducationEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 20)
             return Result.Fail(new Error("portfolio.education_limit", "At most 20 education entries."));
         var copy = entries.ToList();
         _education.Clear();
         _education.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Education", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result ReplaceCertificates(IReadOnlyList<CertificateEntry> entries)
+    public Result ReplaceCertificates(IReadOnlyList<CertificateEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 30)
             return Result.Fail(new Error("portfolio.certificates_limit", "At most 30 certificates."));
         var copy = entries.ToList();
         _certificates.Clear();
         _certificates.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Certificates", clock.UtcNow));
         return Result.Ok();
     }
 
 
-    public Result ReplaceLanguages(IReadOnlyList<LanguageSkill> entries)
+    public Result ReplaceLanguages(IReadOnlyList<LanguageSkill> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 10)
             return Result.Fail(new Error("portfolio.languages_limit", "At most 10 languages."));
@@ -195,10 +209,11 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         var copy = entries.ToList();
         _languages.Clear();
         _languages.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Languages", clock.UtcNow));
         return Result.Ok();
     }
 
-    public Result ReplaceSkillEmphases(IReadOnlyList<SkillEmphasis> entries)
+    public Result ReplaceSkillEmphases(IReadOnlyList<SkillEmphasis> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 15)
             return Result.Fail(new Error("portfolio.skills_limit", "At most 15 curated skills."));
@@ -207,6 +222,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         var copy = entries.ToList();
         _skills.Clear();
         _skills.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Skills", clock.UtcNow));
         return Result.Ok();
     }
 
@@ -227,13 +243,23 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
-    public Result Unpublish()
+    /// <summary>
+    /// Takes the portfolio back off the public web.
+    ///
+    /// <para>Takes a clock so it can raise <see cref="PortfolioUnpublished"/>. Withdrawal has to
+    /// announce itself for the same reason publishing does, and with more urgency: everything
+    /// holding a cached copy of the public answer is, until told, still serving content the
+    /// owner has just decided should not be served.</para>
+    /// </summary>
+    public Result Unpublish(IDateTimeProvider clock)
     {
         if (State != PublicationState.Published)
             return Result.Fail(new Error("portfolio.not_published", "Only a published portfolio can be unpublished."));
 
         State = PublicationState.Draft;
         PublishedAt = null;
+
+        Raise(new PortfolioUnpublished(Id, Slug.Value, clock.UtcNow));
         return Result.Ok();
     }
 

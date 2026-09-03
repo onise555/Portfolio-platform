@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Folio.Migrations.Sqlite</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!--
+      One migration set per provider, because a migration is provider-specific SQL and not a
+      description of the model. The set that was generated against SQLite writes every column
+      as TEXT, which SQL Server accepts as a deprecated LOB type and then refuses to index -
+      so a single shared set applied cleanly on one provider and failed on the other.
+    -->
+    <ProjectReference Include="..\Folio.Infrastructure\Folio.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

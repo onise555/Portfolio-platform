@@ -3,8 +3,13 @@
 Derived from the API, not from a moodboard. 104 endpoints decide what pages exist, what each
 one must be able to show, and therefore what components have to exist and in which states.
 
-Generated with `ui-ux-pro-max` (pattern: Portfolio Grid · type: Playfair Display / Source Serif 4
-· palette: Portfolio monochrome) and then reasoned against the domain.
+Generated with `ui-ux-pro-max` (pattern: Portfolio Grid · palette: Portfolio monochrome) and then
+reasoned against the domain.
+
+The typefaces it proposed — Playfair Display and Source Serif 4 — are **not** the ones that were
+built. `typography.css` loads Instrument Serif and Public Sans, and the code is what a browser
+renders, so it is what this document now describes. The generated names survived here long enough
+to become a second answer to a question that already had one.
 
 One rejection worth recording: the tool's default palette for this query was violet `#7C3AED`
 with a green CTA. That is the exact SaaS-template look the project is trying not to have, so the
@@ -71,7 +76,7 @@ A perfect fourth (1.333), fluid between 375 and 1440 with `clamp()` so nothing s
 Body 16px minimum, line-height 1.7 for serif prose and 1.5 for the display face. Georgian gets
 1.75, because it sits taller at the same size.
 
-**Two families, split by `unicode-range`.** Playfair Display and Source Serif 4 cover Latin;
+**Two families, split by `unicode-range`.** Instrument Serif and Public Sans cover Latin;
 Noto Serif Georgian and Noto Sans Georgian cover `U+10A0–10FF`. The browser picks per glyph, so
 a Georgian headline is the same size on the same line as an English one.
 

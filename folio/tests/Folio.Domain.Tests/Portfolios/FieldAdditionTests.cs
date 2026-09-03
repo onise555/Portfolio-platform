@@ -2,7 +2,6 @@ using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
 using Folio.Domain.Work;
-using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 
 namespace Folio.Domain.Tests;
@@ -30,13 +29,14 @@ public static class FieldAdditionTests
 
     private static void PortfolioSeo()
     {
+        var clock = new FixedClock();
         var portfolio = Draft("seo-portfolio");
 
         Check.True(portfolio.Seo.MetaTitle is null && portfolio.Seo.MetaDescription is null,
             "a new portfolio starts with empty seo rather than null");
 
         var seo = SeoMetadata.Create("Onise Tsotsonava", "Backend, games and film.").Value;
-        Check.Ok(portfolio.UpdateSeo(seo), "a portfolio can state its own meta title and description");
+        Check.Ok(portfolio.UpdateSeo(seo, clock), "a portfolio can state its own meta title and description");
         Check.True(portfolio.Seo.MetaTitle == "Onise Tsotsonava", "the meta title is kept");
     }
 

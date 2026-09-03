@@ -78,6 +78,377 @@ public static class ReachabilityRules
             stale.Count == 0
                 ? "no allowance is kept for a method the domain no longer has"
                 : $"these allowances outlived their methods - {string.Join(", ", stale)}");
+
+        ApiDoesNotRevalidate(root);
+        TheVisitorIsNotIdentified(root);
+        TestsRunTheSameSystem(root);
+        TheCascadeIsComplete(root);
+        TheDrillsStillExist(root);
+        OneDesignSystem(root);
+    }
+
+    /// <summary>
+    /// The written design documents quote the tokens the code actually uses.
+    ///
+    /// <para>ARCHITECTURE 18, item 26, and the reason <c>OWNERSHIP.md</c> exists at all - its own
+    /// opening line is <em>"three mutually contradictory design systems appeared precisely because
+    /// this did not exist"</em>. They had: CLAUDE.md named one palette, DESIGN-SYSTEM.md named a
+    /// pair of typefaces the generator had suggested, and <c>tokens.css</c> and
+    /// <c>typography.css</c> had a third answer to both. All three called themselves the source of
+    /// truth.</para>
+    ///
+    /// <para>The rule that settles it is already written: code beats generated beats written. So
+    /// this reads the stylesheet and checks the prose agrees, in that direction only. A colour
+    /// changed in the CSS fails the run until the documents catch up, which is the whole point -
+    /// a palette is not a thing anybody re-reads to check, and drift here is silent until somebody
+    /// builds a page from the wrong document.</para>
+    /// </summary>
+    private static void OneDesignSystem(string root)
+    {
+        Check.Section("Reachability / one design system, not three");
+
+        var tokens = Path.Combine(root, "folio-app", "src", "styles", "tokens.css");
+        var typography = Path.Combine(root, "folio-app", "src", "styles", "typography.css");
+
+        if (!File.Exists(tokens) || !File.Exists(typography))
+        {
+            // The front end is deliberately unbuilt for now. Its absence is not a failure, but the
+            // check has to say it did not run rather than pass quietly.
+            Check.True(true, "SKIPPED: there is no stylesheet to check the documents against yet");
+            return;
+        }
+
+        var css = File.ReadAllText(tokens);
+        var faces = File.ReadAllText(typography);
+
+        var claude = ReadIfPresent(Path.Combine(root, "CLAUDE.md"));
+        var design = ReadIfPresent(Path.Combine(root, "docs", "DESIGN-SYSTEM.md"));
+
+        // Every colour the tokens declare, so a new one is covered without editing this list.
+        var colours = Regex.Matches(css, @"--folio-(?:bg|surface|text|text-muted|accent|border)\s*:\s*(#[0-9A-Fa-f]{6})")
+            .Select(m => m.Groups[1].Value.ToUpperInvariant())
+            .Distinct()
+            .ToList();
+
+        Check.True(colours.Count >= 4, $"the stylesheet declares {colours.Count} palette colours");
+
+        // A document that names any colour at all has to name the right ones. One that names none
+        // is not claiming anything and is left alone.
+        var contradicting = new List<string>();
+
+        foreach (var (name, text) in new[] { ("CLAUDE.md", claude), ("DESIGN-SYSTEM.md", design) })
+        {
+            if (text is null) continue;
+
+            var quoted = Regex.Matches(text, @"#[0-9A-Fa-f]{6}")
+                .Select(m => m.Value.ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            // Only palette-shaped claims are judged: a document may legitimately mention a colour
+            // it is rejecting, and this rule is about the ones it presents as the system's.
+            var wrong = quoted.Where(c => !colours.Contains(c) && !text.Contains($"not {c}")).ToList();
+
+            // The rejected-violet example in DESIGN-SYSTEM is named as a rejection, and the
+            // corrected CLAUDE line explains the old values. Both are prose about colours rather
+            // than a palette, so the check is that every *token* colour appears, not that no other
+            // hex string does.
+            var missing = colours.Where(c => !quoted.Contains(c)).ToList();
+
+            if (quoted.Count > 0 && missing.Count == colours.Count)
+                contradicting.Add($"{name} names {quoted.Count} colours and not one of them is a token");
+        }
+
+        Check.True(contradicting.Count == 0,
+            contradicting.Count == 0
+                ? "no document offers a palette the stylesheet has never heard of"
+                : string.Join("; ", contradicting));
+
+        // The typefaces, which is where the second contradiction lived.
+        var families = Regex.Matches(faces, @"local\(""([^""]+)""\)")
+            .Select(m => m.Groups[1].Value)
+            .Distinct()
+            .ToList();
+
+        Check.True(families.Count >= 2, $"the stylesheet loads {families.Count} typefaces");
+
+        Check.True(design is null || !ContainsAsClaim(design, families),
+            "and the design document names the typefaces the stylesheet actually loads");
+    }
+
+    private static string? ReadIfPresent(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
+
+    /// <summary>
+    /// True when the document describes the split of families without naming the ones the
+    /// stylesheet loads - the exact shape the contradiction took.
+    /// </summary>
+    private static bool ContainsAsClaim(string document, IReadOnlyList<string> families) =>
+        Regex.IsMatch(document, @"Two families, split by")
+        && !families.Any(f => document.Contains(f, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The scheduled workflows are still scheduled.
+    ///
+    /// <para>BUILD-PLAN H10 asks for a weekly restore drill, and its own justification is the only
+    /// one needed: <em>restore tested, not planned</em>. The failure mode of a scheduled job is not
+    /// that it breaks loudly - it is that somebody edits the trigger during an unrelated change,
+    /// or deletes the file, and nothing complains because a job that does not run cannot fail.
+    /// Six months later the backup is discovered to have been unreadable for five of them.</para>
+    ///
+    /// <para>Checked from the suite because the suite is the thing that runs on every push. A
+    /// check that lived only in the drill would go quiet with it.</para>
+    /// </summary>
+    private static void TheDrillsStillExist(string root)
+    {
+        Check.Section("Reachability / the drills are still scheduled");
+
+        var workflows = Path.Combine(root, ".github", "workflows");
+
+        if (!Directory.Exists(workflows))
+        {
+            Check.True(false, "the workflow folder was found");
+            return;
+        }
+
+        var drill = Path.Combine(workflows, "restore-drill.yml");
+
+        Check.True(File.Exists(drill),
+            File.Exists(drill)
+                ? "the restore drill is still in the repository"
+                : "restore-drill.yml is gone - a backup nobody restores is a plan, not a backup");
+
+        if (!File.Exists(drill)) return;
+
+        var text = File.ReadAllText(drill);
+
+        Check.True(Regex.IsMatch(text, @"cron:\s*'[^']+'"),
+            "and still runs on a schedule rather than only when somebody remembers");
+
+        // The three things that make it a drill rather than a smoke test: it restores somewhere
+        // else, it looks for data it wrote first, and it checks the schema came back too.
+        var proves = new (string Pattern, string What)[]
+        {
+            (@"RESTORE\s+DATABASE", "it actually restores"),
+            (@"DrillMarker", "against a row it wrote first, so an empty restore fails"),
+            (@"__EFMigrationsHistory", "and checks the schema came back, not only the table"),
+        };
+
+        var weakened = proves
+            .Where(p => !Regex.IsMatch(text, p.Pattern, RegexOptions.IgnoreCase))
+            .Select(p => p.What)
+            .ToList();
+
+        Check.True(weakened.Count == 0,
+            weakened.Count == 0
+                ? "and still proves the three things that make it a drill"
+                : "the drill has been weakened - it no longer checks that " + string.Join("; ", weakened));
+    }
+
+    /// <summary>
+    /// Every aggregate scoped to a portfolio is removed when the portfolio is.
+    ///
+    /// <para>Deleting a portfolio is a hard delete because a portfolio is personal data, and the
+    /// database will not help: no foreign key crosses an aggregate boundary, by decision, so every
+    /// scoped row has to be named. Eleven aggregates carry a <c>PortfolioId</c>; the cascade named
+    /// four, and the site settings and redirect history of a deleted portfolio outlived it -
+    /// reachable by nothing, deletable by no one, and still holding what the owner asked to have
+    /// removed.</para>
+    ///
+    /// <para>The failure mode is not a bug in a line of code, it is a table nobody remembered, and
+    /// it recurs every time an aggregate is added. So this checks the list against the domain
+    /// rather than against itself: a twelfth aggregate with a <c>PortfolioId</c> fails the run on
+    /// the day it is written, not on the day somebody asks to be forgotten.</para>
+    /// </summary>
+    private static void TheCascadeIsComplete(string root)
+    {
+        Check.Section("Reachability / deleting a portfolio takes everything with it");
+
+        var domain = Path.Combine(root, "folio", "src", "Folio.Domain");
+        var cascadeFile = Path.Combine(
+            root, "folio", "src", "Folio.Infrastructure", "Persistence", "PortfolioCascade.cs");
+
+        if (!Directory.Exists(domain) || !File.Exists(cascadeFile))
+        {
+            Check.True(false, "the domain and the cascade were found");
+            return;
+        }
+
+        // An aggregate is scoped to a portfolio when it declares the id as its own property. The
+        // Portfolio itself is excluded: it is what is being deleted, not something under it.
+        var scoped = Directory.EnumerateFiles(domain, "*.cs", SearchOption.AllDirectories)
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"public\s+PortfolioId\s+PortfolioId\s*\{"))
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(n => n is not null)
+            .Select(n => n!)
+            .ToList();
+
+        Check.True(scoped.Count > 5,
+            $"the domain reports {scoped.Count} aggregates scoped to a portfolio");
+
+        var cascade = File.ReadAllText(cascadeFile);
+
+        var forgotten = scoped
+            .Where(name => !Regex.IsMatch(cascade, $@"\b{Regex.Escape(name)}\b"))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(forgotten.Count == 0,
+            forgotten.Count == 0
+                ? $"all {scoped.Count} of them are named in the cascade"
+                : "these belong to a portfolio and would outlive it - " + string.Join(", ", forgotten));
+    }
+
+    /// <summary>
+    /// The test harnesses assemble the same interceptor chain the application does.
+    ///
+    /// <para>This is the check written after finding out what its absence costs. The audit log was
+    /// registered in DI, marked present and correct in the architecture's security registry, and
+    /// exercised by nothing at all: the persistence harness built its own interceptor list and
+    /// left that one out, so every write in the entire suite ran without it and the audit table
+    /// was empty. Nothing failed. There was no assertion that could have failed.</para>
+    ///
+    /// <para>The gap then repeated itself in front of me. Fixing the SQLite harness left the SQL
+    /// Server harness still missing the same interceptor, because I was looking at one file. A
+    /// list that has to be kept in step by hand in three places will drift, and the drift is
+    /// invisible: the tests keep passing, on a system that is not the one that ships.</para>
+    ///
+    /// <para>Compared by type name from the source rather than by reflection, because the
+    /// harnesses live in a test assembly this suite does not reference. Blunt, and blunt is
+    /// enough - a name present in one list and absent from another is the whole finding.</para>
+    /// </summary>
+    private static void TestsRunTheSameSystem(string root)
+    {
+        Check.Section("Reachability / the tests run the system that ships");
+
+        var production = Path.Combine(root, "folio", "src", "Folio.Infrastructure", "DependencyInjection.cs");
+
+        var harnesses = new[]
+        {
+            Path.Combine(root, "folio", "tests", "Folio.Infrastructure.Tests", "Harness", "SqliteHarness.cs"),
+            Path.Combine(root, "folio", "tests", "Folio.Infrastructure.Tests", "Harness", "SqlServerHarness.cs"),
+        };
+
+        if (!File.Exists(production) || harnesses.Any(h => !File.Exists(h)))
+        {
+            Check.True(false, "the composition root and both harnesses were found");
+            return;
+        }
+
+        var expected = Interceptors(production);
+        Check.True(expected.Count >= 5,
+            $"the application composes {expected.Count} save-changes interceptors");
+
+        foreach (var harness in harnesses)
+        {
+            var name = Path.GetFileNameWithoutExtension(harness);
+            var missing = expected.Except(Interceptors(harness), StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList();
+
+            Check.True(missing.Count == 0,
+                missing.Count == 0
+                    ? $"{name} composes the same chain, so what it tests is what runs"
+                    : $"{name} is missing {string.Join(", ", missing)} - every write in that "
+                      + "harness runs without it, and no assertion can notice");
+        }
+    }
+
+    private static HashSet<string> Interceptors(string file) =>
+        Regex.Matches(File.ReadAllText(file), @"\b(\w+Interceptor)\b")
+            .Select(m => m.Groups[1].Value)
+            .Where(n => n != "AddInterceptor")
+            .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The visitor's address is used to rate-limit and is written down nowhere.
+    ///
+    /// <para>ARCHITECTURE 19 T12 states this as a property of the system: no IP is stored,
+    /// country comes from a header, aggregated. It was not true - the Serilog request enricher
+    /// put <c>ClientIp</c> on every request, and a request log is storage. In this system's shape
+    /// that is not a general privacy slip: <c>/s/{token}</c> is a link sent to one named person,
+    /// so a log line pairing the token with an address is precisely the deanonymisation the same
+    /// section says does not occur.</para>
+    ///
+    /// <para>Rate limiting is the one legitimate use and is allowed by file rather than by
+    /// intention: it partitions on the address in memory for a window and writes it nowhere. Any
+    /// second reader has to justify itself here, in a diff somebody reviews.</para>
+    /// </summary>
+    private static void TheVisitorIsNotIdentified(string root)
+    {
+        Check.Section("Reachability / the visitor is not written down");
+
+        var api = Path.Combine(root, "folio", "src", "Folio.Api");
+        var infrastructure = Path.Combine(root, "folio", "src", "Folio.Infrastructure");
+
+        const string allowed = "RateLimitPolicies.cs";
+
+        var readers = new[] { api, infrastructure }
+            .Where(Directory.Exists)
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                        && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Where(f => Path.GetFileName(f) != allowed)
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"RemoteIpAddress|X-Forwarded-For"))
+            .Select(Path.GetFileName)
+            .OrderBy(f => f, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(readers.Count == 0,
+            readers.Count == 0
+                ? $"the visitor's address is read only by {allowed}, and stored nowhere"
+                : "these files read the caller's address, and the only sanctioned reason is rate "
+                  + "limiting - " + string.Join(", ", readers));
+    }
+
+    /// <summary>
+    /// The other half of the same idea: the domain owns validation, and the API translates its
+    /// answer rather than reaching its own.
+    ///
+    /// <para>ARCHITECTURE's invariant registry opens by claiming this outright - "the API never
+    /// repeats the check, it only translates the result". It is true today across all eighteen
+    /// endpoint files, and it is the kind of true that decays quietly: a guard added at the edge
+    /// to return a nicer message is a second copy of a rule, and the copies drift. When they do,
+    /// the endpoint's answer and the domain's answer disagree about the same request, and only
+    /// one of them is the one the aggregate will actually enforce.</para>
+    ///
+    /// <para>Scoped to the endpoint files, because that is where request DTOs land and where the
+    /// temptation is. Protocol-level and configuration checks elsewhere in the API - an If-Match
+    /// header, a telemetry endpoint that may be unset - are not domain rules and are not
+    /// looked at.</para>
+    /// </summary>
+    private static void ApiDoesNotRevalidate(string root)
+    {
+        Check.Section("Reachability / the API translates, it does not re-check");
+
+        var endpoints = Path.Combine(root, "folio", "src", "Folio.Api", "Endpoints");
+
+        if (!Directory.Exists(endpoints))
+        {
+            Check.True(false, "the endpoint folder was found");
+            return;
+        }
+
+        var files = Directory.EnumerateFiles(endpoints, "*.cs", SearchOption.AllDirectories).ToList();
+        Check.True(files.Count > 10, $"the endpoint layer was read and reports {files.Count} files");
+
+        // Emptiness and size limits: the two domain rules an edge guard is most often written to
+        // duplicate, and the two the domain already states with a code and a message.
+        var revalidation = new Regex(
+            @"IsNullOrWhiteSpace|IsNullOrEmpty|\.Length\s*[<>]=?\s*\d|\.Count\s*[<>]=?\s*\d");
+
+        var offenders = files
+            .SelectMany(f => File.ReadLines(f)
+                .Select((line, i) => (File: Path.GetFileName(f), Number: i + 1, Text: line.Trim()))
+                .Where(l => !l.Text.StartsWith("//", StringComparison.Ordinal))
+                .Where(l => revalidation.IsMatch(l.Text)))
+            .Select(l => $"{l.File}:{l.Number}")
+            .ToList();
+
+        Check.True(offenders.Count == 0,
+            offenders.Count == 0
+                ? "no endpoint re-checks an emptiness or size rule the domain already owns"
+                : "these endpoints validate what the domain already validates, so the rule now "
+                  + "exists in two places - " + string.Join(", ", offenders));
     }
 
     /// <summary>

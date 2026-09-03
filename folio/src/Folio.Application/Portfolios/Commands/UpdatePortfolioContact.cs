@@ -12,8 +12,10 @@ public sealed record UpdatePortfolioContactCommand(
 
 public sealed class UpdatePortfolioContactHandler : PortfolioCommandHandler<UpdatePortfolioContactCommand>
 {
-    public UpdatePortfolioContactHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public UpdatePortfolioContactHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(UpdatePortfolioContactCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdatePortfolioContactCommand c) => c.PortfolioId;
@@ -44,6 +46,6 @@ public sealed class UpdatePortfolioContactHandler : PortfolioCommandHandler<Upda
         var contact = ContactInfo.Create(email.Value, links.Value, phone.Value, booking.Value);
         if (contact.IsFailure) return contact;
 
-        return portfolio.UpdateContact(contact.Value);
+        return portfolio.UpdateContact(contact.Value, _clock);
     }
 }

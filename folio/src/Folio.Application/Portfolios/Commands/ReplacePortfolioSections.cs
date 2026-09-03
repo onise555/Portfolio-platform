@@ -3,7 +3,6 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
-using Folio.Domain.Work;
 
 namespace Folio.Application.Portfolios;
 
@@ -12,8 +11,10 @@ public sealed record ReplacePortfolioSectionsCommand(
 
 public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<ReplacePortfolioSectionsCommand>
 {
-    public ReplacePortfolioSectionsHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public ReplacePortfolioSectionsHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioSectionsCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioSectionsCommand c) => c.PortfolioId;
@@ -69,6 +70,6 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
         });
         if (sections.IsFailure) return sections;
 
-        return portfolio.ReplaceSections(sections.Value);
+        return portfolio.ReplaceSections(sections.Value, _clock);
     }
 }

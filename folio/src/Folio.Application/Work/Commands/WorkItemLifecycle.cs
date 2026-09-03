@@ -104,12 +104,15 @@ public sealed class DeleteWorkItemHandler : ICommandHandler<DeleteWorkItemComman
     private readonly IWorkItemRepository _work;
     private readonly IPortfolioRepository _portfolios;
     private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
 
-    public DeleteWorkItemHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
+    public DeleteWorkItemHandler(
+        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _work = work;
         _portfolios = portfolios;
         _uow = uow;
+        _clock = clock;
     }
 
     public async Task<Result<bool>> Handle(DeleteWorkItemCommand c, CancellationToken ct)
@@ -121,7 +124,7 @@ public sealed class DeleteWorkItemHandler : ICommandHandler<DeleteWorkItemComman
         var portfolio = await _portfolios.GetById(loaded.Value.PortfolioId, ct);
         if (portfolio is not null && portfolio.Showcase.Contains(loaded.Value.Id))
         {
-            var trimmed = portfolio.SetShowcase(portfolio.Showcase.Where(id => id != loaded.Value.Id).ToList());
+            var trimmed = portfolio.SetShowcase(portfolio.Showcase.Where(id => id != loaded.Value.Id).ToList(), _clock);
             if (trimmed.IsFailure) return Result<bool>.Fail(trimmed.Error);
         }
 

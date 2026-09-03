@@ -1,7 +1,6 @@
 using Folio.Domain.Common;
 using Folio.Infrastructure.Persistence;
 using Folio.TestKit;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Folio.Guardrails;
@@ -35,7 +34,7 @@ public static class EfModelRules
 
         var idProperties = entities
             .SelectMany(e => e.GetProperties())
-            .Where(p => p.ClrType.Name.EndsWith("Id") && p.ClrType.IsValueType && !p.ClrType.IsPrimitive)
+            .Where(p => p.ClrType.Name.EndsWith("Id", StringComparison.Ordinal) && p.ClrType.IsValueType && !p.ClrType.IsPrimitive)
             .ToList();
         var withoutConverter = idProperties
             .Where(p => p.GetValueConverter() is null)
@@ -82,5 +81,55 @@ public static class EfModelRules
         var portfolio = model.FindEntityType(typeof(Folio.Domain.Portfolios.Portfolio))!;
         Check.True(portfolio.GetIndexes().Any(i => i.IsUnique && i.Properties.Any(p => p.Name == "Slug")),
             "portfolio slugs are unique at the database level, not just in a handler");
+
+        Check.Section("EF model / aggregates know each other only by id");
+
+        // ARCHITECTURE 05 makes this a decision and states its price: no referential integrity in
+        // the database, so deletion is protected entirely by ReferenceGuard in application code.
+        // The decision is defensible; what is not defensible is losing it by accident. A single
+        // HasOne written for convenience turns two aggregates into one transactional boundary, and
+        // nothing about that shows up until a delete somewhere else starts cascading.
+        //
+        // The five projection tables are the stated exception, and a real exception rather than a
+        // grudging one: they are a persistence detail of the item they index, not a relationship
+        // between aggregates, so they carry a genuine foreign key with ON DELETE CASCADE. A
+        // projection cannot be allowed to outlive the row it describes.
+        var projectionOwners = new[]
+        {
+            "WorkItemFacetRow", "WorkItemDisciplineRow", "WorkItemTagRow",
+            "WorkItemTechnologyRow", "WorkItemToolRow",
+        };
+
+        var keys = model.GetEntityTypes()
+            .SelectMany(e => e.GetForeignKeys().Select(fk => (Owner: e.ClrType.Name, Key: fk)))
+            .ToList();
+
+        var betweenAggregates = keys
+            .Where(k => !projectionOwners.Contains(k.Owner, StringComparer.Ordinal))
+            .Select(k => $"{k.Owner} -> {k.Key.PrincipalEntityType.ClrType.Name}")
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(betweenAggregates.Count == 0,
+            betweenAggregates.Count == 0
+                ? $"no foreign key crosses an aggregate boundary ({keys.Count} exist, all from projections)"
+                : "these foreign keys make two aggregates one transactional boundary - "
+                  + string.Join(", ", betweenAggregates));
+
+        var projectionKeys = keys.Where(k => projectionOwners.Contains(k.Owner, StringComparer.Ordinal)).ToList();
+
+        Check.True(projectionKeys.Count == projectionOwners.Length,
+            $"each of the {projectionOwners.Length} projection tables has its foreign key "
+            + $"(found {projectionKeys.Count})");
+
+        var notCascading = projectionKeys
+            .Where(k => k.Key.DeleteBehavior != Microsoft.EntityFrameworkCore.DeleteBehavior.Cascade)
+            .Select(k => $"{k.Owner} ({k.Key.DeleteBehavior})")
+            .ToList();
+
+        Check.True(notCascading.Count == 0,
+            notCascading.Count == 0
+                ? "and deletes cascade, so an index cannot survive what it describes"
+                : "these projections would outlive their work item - " + string.Join(", ", notCascading));
     }
 }

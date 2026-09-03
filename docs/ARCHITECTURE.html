@@ -1042,7 +1042,7 @@ score = 5 * sharedThreads
 
   <ul>
     <li><code>/architecture</code> — Roslyn-ით გენერირებული გრაფი <b>და guardrail-ების შედეგები</b>:
-      494 შემოწმება, ბოლო გაშვება. ინჟინერი ხედავს არა მხოლოდ რას ამბობ, არამედ რა მოწმდება</li>
+      guardrail-ების ჯამი და ბოლო გაშვების დრო — რიცხვს <code>docs/VERIFICATION.md</code> ფლობს. ინჟინერი ხედავს არა მხოლოდ რას ამბობ, არამედ რა მოწმდება</li>
     <li>case study-დან პირდაპირი ბმული იმ ADR-ზე, რომელმაც ის გადაწყვეტილება მიიღო</li>
   </ul>
 
@@ -1871,20 +1871,29 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   <h3>ვერსირება</h3>
 
   <p>
-    104 ენდპოინტი დღეს ვერსიის გარეშეა. <code>/api/v1/**</code> ახლა ღირს ერთ sed-ს;
-    პირველი გარე მომხმარებლის შემდეგ — breaking change. საჯარო წაკითხვები
-    (<code>/api/v1/public/**</code>) ცალკე ჯგუფია, რომელსაც უფრო მკაცრი თავსებადობის
-    გარანტია აქვს, ვიდრე admin ზონას.
+    <b>გაკეთდა.</b> ყველა მარშრუტი <code>/api/v1/**</code>-ის ქვეშაა, საჯარო წაკითხვები კი
+    (<code>/api/v1/public/**</code>) ცალკე ჯგუფია, უფრო მკაცრი თავსებადობის გარანტიით, ვიდრე
+    admin ზონა. კონტრაქტი <code>docs/api-surface.txt</code>-ში დევს და
+    <code>OpenApiSnapshotRules</code> ყოველ გაშვებაზე ადარებს: წაშლილი ან გადარქმეული ოპერაცია
+    build-ს აგდებს, ახალი კი მოითხოვს, რომ snapshot იმავე commit-ში დამტკიცდეს.
   </p>
 
   <h3>ავტორიზაცია — default-deny</h3>
 
   <div class="note">
-    <span class="label">გასწორება</span>
+    <span class="label">გაკეთდა</span>
     <p>
-      <code>RequireAuthorization()</code> კოდში <b>0-ჯერ</b> გვხვდება. დაცვა მთლიანად
-      ხელით დაწერილ <code>user.Guarded(...)</code>-ზეა — ანუ ენდპოინტი, რომელსაც ის დაავიწყდა,
-      საჯაროა. guardrails მხოლოდ სამ ენდპოინტს ამოწმებს.
+      <code>RequireAuthorization()</code> ახლა <code>WithFolioProblems()</code>-შია: ჯგუფი,
+      რომელიც 401/403-ს <em>აცხადებს</em>, იმავე მოძრაობით მათ <em>აღსრულებასაც</em> იღებს, ანუ
+      კონტრაქტის დაწერას და დაცვას ვეღარ დაშორდება ერთმანეთს. <code>Guarded</code> მეორე ფენად
+      რჩება — ავთენტიფიკაცია ჩარჩოს, მფლობელობა დომენს.
+    </p>
+    <p>
+      და ერთი ფენით ქვემოთ: <code>AuthorizationRules.EveryActorIsUsed()</code> კითხულობს ყოველ
+      handler-ს, რომლის შეტყობინებაც <code>ActorId</code>-ს ატარებს, და ვარდება, თუ სხეული მას
+      გადაწყვეტილებისთვის არ იყენებს. ეს იმიტომ დაიწერა, რომ ორი მარშრუტი — მედიის და თემის
+      წაკითხვა — ავთენტიფიკაციას <em>ითხოვდა</em> და მფლობელობას <em>არა</em>: ჩარჩოს შემოწმება
+      გადიოდა, დომენისა კი საერთოდ არ არსებობდა.
     </p>
   </div>
 
@@ -1895,7 +1904,9 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     .WithFolioProblems();
 </code></pre>
 
-  <p>და guardrail, რომელიც ყოველ არა-საჯარო მარშრუტს ამოწმებს, არა სამს:</p>
+  <p>და guardrail, რომელიც ყოველ არა-საჯარო მარშრუტს ამოწმებს, არა სამს — გამონაკლისები
+     მეთოდითაა დასახელებული, რადგან მხოლოდ გზით დაწერილი გამონაკლისი იმავე გზაზე PUT-სა და
+     DELETE-საც ჩუმად ფარავდა:</p>
 
 <pre><code><span class="k">foreach</span> (<span class="k">var</span> route <span class="k">in</span> AllRoutes().Where(r =&gt; !r.StartsWith(<span class="k">"/api/v1/public"</span>)))
     Check.True(await Anonymous(route) <span class="k">is</span> 401 <span class="k">or</span> 405,
@@ -1904,26 +1915,27 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 
   <h4>Credential-ები</h4>
   <ul>
-    <li>TOTP მეორე ფაქტორად <span class="chip gap">v1</span> — passkeys v2-ზე გადადის, რადგან .NET 8-ზე Fido2.NET დამატებითი დამოკიდებულებაა</li>
-    <li>ანგარიშის დაბლოკვა 10 წარუმატებელი ცდის შემდეგ, ექსპონენციალური დაყოვნებით</li>
-    <li>სესიის გაუქმება პაროლის ცვლილებაზე — stamp cookie-ში</li>
+    <li>TOTP მეორე ფაქტორად <span class="chip ok">არის</span> — და passkeys-იც აშენდა, თუმცა ეს თავი მათ v2-ზე გადადებდა: WebAuthn <code>Fido2NetLib</code>-ზე, sign-counter-ის კლონის შემოწმებით დომენურ წესად</li>
+    <li>ანგარიშის დაბლოკვა <span class="chip ok">არის</span> — <code>MaxFailedAttempts = 10</code>, დაყოვნება ორმაგდება: ორი წუთი, ოთხი, რვა, ჭერი ერთი დღე</li>
+    <li>სესიის გაუქმება პაროლის ცვლილებაზე <span class="chip ok">არის</span> — <code>SecurityStamp</code> ბრუნდება პაროლის ცვლილებაზეც და ავთენტიფიკატორის მოხსნაზეც</li>
   </ul>
 
   <h3>შეცდომები</h3>
 
   <p>
-    ProblemDetails სტაბილური <code>code</code>-ით უკვე კარგადაა. ორი გასწორება:
+    ProblemDetails სტაბილური <code>code</code>-ით უკვე კარგადაა. ორივე გასწორება გაკეთდა.
   </p>
 
-  <p><b>1. სტატუსის რუკის fall-through.</b> <code>Reason()</code> პირველი წერტილის შემდეგ
-  ყველაფერს იღებს და <em>ზუსტ</em> დამთხვევას ეძებს:</p>
+  <p><b>1. სტატუსის რუკის fall-through — გასწორდა.</b> <code>Reason()</code> ახლა სუფიქსზე
+  ემთხვევა და არა მთელ სტრიქონზე, ანუ ნებისმიერი შედგენილი reason იქ ვარდება, სადაც მისი
+  დაბოლოება ჰპირდება. ეს ორი ქვემოთ სწორედ ის შემთხვევებია, რომლებიც ამას ამტკიცებს:</p>
 
   <div class="tw">
   <table>
     <thead><tr><th>კოდი</th><th>ახლა</th><th>უნდა</th></tr></thead>
     <tbody>
-      <tr><td><code>work.block_not_found</code></td><td>400</td><td>404</td></tr>
-      <tr><td><code>motion.scroll_forbidden</code></td><td>400</td><td>403</td></tr>
+      <tr><td><code>work.block_not_found</code></td><td>404</td><td>404</td></tr>
+      <tr><td><code>motion.scroll_forbidden</code></td><td>403</td><td>403</td></tr>
     </tbody>
   </table>
   </div>
@@ -1937,10 +1949,12 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 };
 </code></pre>
 
-  <p><b>2. შეცდომების კატალოგი როგორც ენდპოინტი.</b> <code>GET /api/v1/errors</code> აბრუნებს
-  ყველა კოდს, სტატუსსა და მნიშვნელობას. ფრონტენდი კოდზე იტოტება — ესე იგი კოდები
-  კონტრაქტია და კონტრაქტი გამოქვეყნებული უნდა იყოს. ტესტი ამოწმებს, რომ კატალოგი
-  სრულია: ყოველი <code>new Error("...")</code> კოდი კატალოგშია.</p>
+  <p><b>2. შეცდომების კატალოგი როგორც ენდპოინტი — გაკეთდა.</b> <code>GET /api/v1/errors</code>
+  აბრუნებს 429-ვე კოდს, მის სტატუსსა და მნიშვნელობას, ანონიმურად: ფრონტენდი კოდზე იტოტება,
+  ესე იგი კოდები კონტრაქტია და კონტრაქტი გამოქვეყნებული უნდა იყოს. სტატუსი იმავე ფუნქციიდან
+  მოდის, რომელიც ნამდვილ მოთხოვნას პასუხობს — მეორე ცხრილი პირველივე ახალ სუფიქსზე
+  დაშორდებოდა. სია დაგენერირებულია და <code>DocumentationRules</code> მას წყაროს სკანს ადარებს:
+  გამოუქვეყნებელი კოდი build-ს აგდებს და სახელით ასახელებს.</p>
 
   <h3>იდემპოტენტურობა და კონკურენტულობა</h3>
 
@@ -1950,7 +1964,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     <tbody>
       <tr>
         <td><code>Idempotency-Key</code></td>
-        <td>სავალდებულო ყოველ <code>POST</code>-ზე, რომელიც ქმნის. იმავე გასაღებით მეორე მოთხოვნა აბრუნებს პირველის პასუხს, არ ასრულებს ხელახლა. რეტენცია 24 სთ.</td>
+        <td>ყოველ <code>POST</code>-სა და <code>PUT</code>-ზე პატივცემულია: იმავე გასაღებით მეორე მოთხოვნა აბრუნებს პირველის პასუხს და ხელახლა არ ასრულებს. რეტენცია <b>24 სთ</b>, <code>IdempotencySweeper</code>-ით და მისი ტესტით. <b>ღია:</b> ამ თავმა ის <em>სავალდებულოდ</em> დაწერა — ანუ უგასაღებო შემქმნელი <code>POST</code> უარყოფილიყო. ეს არ აშენებულა: ის გამოქვეყნებულ კონტრაქტს ტეხს და ყოველ კლიენტს ავალდებულებს გასაღების გენერაციას მაშინაც, როცა ცდა ერთია. გადაწყვეტილება მფლობელისაა.</td>
       </tr>
       <tr>
         <td><code>ETag</code> / <code>If-Match</code></td>
@@ -1964,15 +1978,16 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </table>
   </div>
 
-  <h3>Rate limiting — გასწორება</h3>
+  <h3>Rate limiting</h3>
 
   <div class="note">
-    <span class="label">გასწორება</span>
+    <span class="label">გაკეთდა</span>
     <p>
-      პარტიცია <code>RemoteIpAddress</code>-ზეა, <code>UseForwardedHeaders</code> კი არსად.
-      README ამბობს, რომ პროდაქშენში reverse proxy-ს უკან იდგება — ანუ ყველა მოთხოვნა
-      პროქსის ერთ IP-ს გაიზიარებს და „5 ცდა 5 წუთში" პაროლზე <b>გლობალური</b> ხდება
-      per-client-ის ნაცვლად. ერთი middleware, <code>KnownProxies</code>-ის ცხადი სიით.
+      <code>UseForwardedHeaders</code> ჩართულია, <code>KnownProxies</code> და
+      <code>KnownNetworks</code> კი ჯერ ცხადად იწმინდება და მერე კონფიგურაციიდან ივსება — ანუ
+      ნაგულისხმევი „ვენდობი ყველას" მდგომარეობა არ რჩება. ამის გარეშე reverse proxy-ს უკან
+      ყველა მოთხოვნა ერთ IP-ს გაიზიარებდა და „5 ცდა 5 წუთში" პაროლზე per-client-ის ნაცვლად
+      <b>გლობალური</b> იქნებოდა.
     </p>
   </div>
 </section>
@@ -1989,15 +2004,15 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
     <tbody>
       <tr><td>CSP (split Swagger-ისთვის)</td><td><span class="chip ok">არის</span></td><td>nonce v2-ზე, როცა ფრონტენდი SSR-ს გამოიყენებს</td></tr>
       <tr><td>nosniff · DENY · Referrer-Policy · Permissions-Policy</td><td><span class="chip ok">არის</span></td><td></td></tr>
-      <tr><td><code>Strict-Transport-Security</code></td><td><span class="chip gap">აკლია</span></td><td>ერთი ხაზი, დეპლოის ეტაპთან ერთად</td></tr>
-      <tr><td><code>COOP</code> / <code>CORP</code></td><td><span class="chip gap">აკლია</span></td><td>სპეციფიკაცია §7.1 ითხოვდა</td></tr>
-      <tr><td><b>Markdown sanitization</b></td><td><span class="chip gap">აკლია</span></td><td>§7.3: „სავალდებულოა... XSS-ის მთავარი ვექტორი". <code>RichTextBlock</code> Markdown-ს ინახავს, არსად არ იწმინდება</td></tr>
-      <tr><td>EXIF-ის მოცილება</td><td><span class="chip gap">აკლია</span></td><td>ხელახალი დაკოდირება ატვირთვისას</td></tr>
+      <tr><td><code>Strict-Transport-Security</code></td><td><span class="chip ok">არის</span></td><td>იგზავნება TLS-ზე, loopback-ზე კი არა — ლოკალური <code>max-age</code> დეველოპერის მთელ მანქანას არ უნდა მიამაგროს</td></tr>
+      <tr><td><code>COOP</code> / <code>CORP</code></td><td><span class="chip ok">არის</span></td><td>ორივე <code>same-origin</code>. სათაურების რაოდენობა რვა რვიდან, თითოეული ცოცხალი მოთხოვნით მტკიცდება</td></tr>
+      <tr><td><b>Markdown sanitization</b></td><td><span class="chip ok">არის</span></td><td><code>MarkdownSafety</code>, გამოძახებული <code>Markdown.Create</code>-ის შიგნით, ანუ არცერთ call site-ს დავიწყება არ შეუძლია. კოდის ბლოკები სკანირებამდე იჭრება — case study web-პროექტზე ლეგიტიმურად შეიცავს <code>&lt;script&gt;</code>-ს</td></tr>
+      <tr><td>EXIF-ის მოცილება</td><td><span class="chip ok">არის</span></td><td><code>MetadataStripper</code>, გაშვებული ჩაწერამდე. JPEG, PNG, WebP; დაუმუშავებელი ფორმატი ხელუხლებლად გადის და არა ნახევრად გადაწერილი</td></tr>
       <tr><td>magic bytes ვალიდაცია</td><td><span class="chip ok">არის</span></td><td>PNG, JPEG, GIF, WebP, MP4</td></tr>
-      <tr><td>ანგარიშის დაბლოკვა</td><td><span class="chip gap">აკლია</span></td><td></td></tr>
-      <tr><td>TOTP</td><td><span class="chip gap">აკლია</span></td><td>სპეციფიკაცია passkeys-ს ითხოვდა; პაროლი მარტო დაქვეითებაა</td></tr>
+      <tr><td>ანგარიშის დაბლოკვა</td><td><span class="chip ok">არის</span></td><td><code>SignInHandler</code>-ში, პაროლამდე შემოწმებული — დაბლოკილი ანგარიში იდენტურად პასუხობს არასწორ პაროლს</td></tr>
+      <tr><td>TOTP</td><td><span class="chip ok">არის</span></td><td><code>User.TotpSecret</code> enable/disable-ით. Passkeys-იც აშენდა — WebAuthn <code>Fido2NetLib</code>-ზე, sign-counter-ის კლონის შემოწმებით დომენურ წესად</td></tr>
       <tr><td>Audit log</td><td><span class="chip ok">არის</span></td><td>ჩაწერს რა შეიცვალა, არა მნიშვნელობებს — სწორია</td></tr>
-      <tr><td>GDPR export / delete</td><td><span class="chip gap">აკლია</span></td><td>ფიდბექის ავტორისთვის</td></tr>
+      <tr><td>GDPR export / delete</td><td><span class="chip ok">არის</span></td><td><code>GET .../feedback/authors/{email}/export</code> პორტაბელობისთვის და <code>DELETE .../feedback/authors/{email}</code> წაშლისთვის</td></tr>
       <tr><td>Turnstile / honeypot</td><td><span class="chip gap">v2</span></td><td>rate limit ჯერჯერობით ფარავს</td></tr>
     </tbody>
   </table>
@@ -2008,9 +2023,10 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   <ul>
     <li><b>OpenTelemetry</b> — traces + metrics, OTLP exporter. Serilog რჩება ლოგებზე, correlation id ორივეში</li>
     <li><code>Server-Timing</code> header — §8 ითხოვდა; ამის გარეშე „ნელია" გამოცნობით ისწავლება</li>
-    <li>Health checks გაიყოს: <code>/healthz/live</code> (პროცესი ცოცხალია) და
-        <code>/healthz/ready</code> (DB + storage). დღეს ერთია და liveness-ს DB-ზე აბამს —
-        ეს orchestrator-ს პროცესის გადატვირთვას აიძულებს მაშინ, როცა ბაზაა დაცემული</li>
+    <li>Health checks <b>გაიყო</b>: <code>/healthz/live</code> (პროცესი ცოცხალია —
+        <code>Predicate = _ =&gt; false</code>, ანუ ბაზას საერთოდ არ ეკითხება) და
+        <code>/healthz/ready</code> (DB + storage, tag-ით შერჩეული). liveness ბაზაზე აღარ ჰკიდია,
+        ანუ დაცემული ბაზა orchestrator-ს პროცესის გადატვირთვას აღარ აიძულებს</li>
     <li>ოთხი მეტრიკა, რომელიც რეალურად წაიკითხება: publish-ის ხანგრძლივობა, outbox-ის ჩამორჩენა,
         4xx/5xx კოდის მიხედვით, ქეშის hit ratio</li>
   </ul>
@@ -2044,7 +2060,7 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
 
   <p>
     გაფართოება, რომელიც სპეციფიკაციაში არ იყო: <b>იმავე ენდპოინტზე გამოდის guardrail-ების შედეგები</b> —
-    494 შემოწმება, ოთხი suite, ბოლო გაშვების დრო. ინჟინერი, რომელიც შენს პორტფოლიოს კითხულობს,
+    ოთხი suite, მათი ჯამი და ბოლო გაშვების დრო — რიცხვს <code>docs/VERIFICATION.md</code> ფლობს. ინჟინერი, რომელიც შენს პორტფოლიოს კითხულობს,
     ხედავს არა მხოლოდ <em>რას</em> ამბობ არქიტექტურაზე, არამედ <em>რა მოწმდება ავტომატურად</em>.
     ეს არის განსხვავება პრეტენზიასა და მტკიცებულებას შორის.
   </p>
@@ -2182,37 +2198,45 @@ Published ──rollback(snapshotId)──&gt; Published (აღდგენი�
   </div>
 
   <p>
-    <b>494 შემოწმების შიგთავსი შესანიშნავია და მთლიანად რჩება.</b> იცვლება მხოლოდ გარსი:
-    ყოველი <code>Check.Section</code> ხდება xUnit-ის <code>[Fact]</code> ან
-    <code>[Theory]</code>, <code>Check.True</code> ხდება assert. ერთი დღის მექანიკური
-    სამუშაო, რომელიც აბრუნებს: პატიოსან <code>dotnet test</code>-ს, ტესტების ფილტრაციას,
-    პარალელურ გაშვებას, TRX/JUnit რეპორტს CI-სთვის და mutation testing-ს.
+    <b>გაკეთდა — მაგრამ სხვა ფორმით, ვიდრე ეს აბზაცი გეგმავდა.</b> შიგთავსი მართლაც
+    მთლიანად დარჩა, გარსი კი არ გადაწერილა: <code>Check</code> ისევ assertion-ების
+    გამშვებია ოთხივე suite-ში, ხოლო <code>Folio.Suites.Tests</code> — ერთი xUnit-ის
+    პროექტი — თითოეულ suite-ს <em>ცალკე პროცესად</em> უშვებს, ზუსტად ისე, როგორც
+    <code>run-tests.sh</code>. ამიტომ ორ შესვლის წერტილს ვერ ექნება განსხვავებული აზრი
+    იმაზე, თუ რა გაიარა. <code>dotnet test</code> ახლა სიმართლეს ამბობს — გატეხილ suite-ზე
+    ის მართლა ვარდება — და მასთან ერთად მოვიდა TRX რეპორტი CI-ში და
+    <code>stryker-config.json</code>. ერთადერთი, რაც ამ სიიდან <em>არ</em> მოვიდა,
+    პარალელური გაშვებაა: ოთხი suite თანმიმდევრულად მიდის, რადგან ისინი ერთსა და იმავე
+    ბაზას ეხებიან და მათი რიგი მნიშვნელოვანია.
   </p>
 
-  <h3>პირამიდა — სამიზნე</h3>
+  <h3>პირამიდა</h3>
 
   <div class="tw">
   <table>
     <thead><tr><th>დონე</th><th>ინსტრუმენტი</th><th>სტატუსი</th></tr></thead>
     <tbody>
-      <tr><td>დომენის ინვარიანტები</td><td>xUnit</td><td><span class="chip ok">163 შემოწმება</span></td></tr>
-      <tr><td>Application handler-ები</td><td>xUnit + fakes</td><td><span class="chip ok">200 შემოწმება</span></td></tr>
+      <tr><td>დომენის ინვარიანტები</td><td><code>Folio.Domain.Tests</code></td><td><span class="chip ok">აშენებულია</span></td></tr>
+      <tr><td>Application handler-ები</td><td>fakes + <code>Folio.Application.Tests</code></td><td><span class="chip ok">აშენებულია</span></td></tr>
       <tr><td>არქიტექტურა</td><td>guardrails</td><td><span class="chip ok">დაფარულია</span></td></tr>
-      <tr><td>Integration (SQLite + SQL Server)</td><td>Testcontainers</td><td><span class="chip part">SQLite მხოლოდ</span></td></tr>
-      <tr><td>ცოცხალი HTTP კონტრაქტი</td><td><code>WebApplicationFactory</code></td><td><span class="chip ok">82 შემოწმება</span></td></tr>
-      <tr><td>OpenAPI snapshot</td><td>Verify</td><td><span class="chip gap">აკლია</span></td></tr>
-      <tr><td>Fault injection (degradation)</td><td>Testcontainers</td><td><span class="chip gap">აკლია</span></td></tr>
-      <tr><td>Mutation testing</td><td>Stryker.NET</td><td><span class="chip gap">დაბლოკილია ჩარჩოთი</span></td></tr>
-      <tr><td>მოწყვლადობები</td><td><code>list package --vulnerable</code></td><td><span class="chip gap">აკლია CI-ში</span></td></tr>
-      <tr><td>Load smoke</td><td>k6</td><td><span class="chip gap">v2</span></td></tr>
+      <tr><td>Integration (SQLite + SQL Server)</td><td><code>SqliteHarness</code> · <code>SqlServerHarness</code></td><td><span class="chip ok">ორივე პროვაიდერი</span></td></tr>
+      <tr><td>ცოცხალი HTTP კონტრაქტი</td><td><code>WebApplicationFactory</code></td><td><span class="chip ok">186 ოპერაციიდან 183</span></td></tr>
+      <tr><td>OpenAPI snapshot</td><td><code>docs/api-surface.txt</code></td><td><span class="chip ok">აშენებულია</span></td></tr>
+      <tr><td>Fault injection (degradation)</td><td>პირდაპირი ინჟექცია <code>CacheTests</code>-ში</td><td><span class="chip part">Testcontainers-ის გარეშე</span></td></tr>
+      <tr><td>Mutation testing</td><td>Stryker.NET</td><td><span class="chip part">კონფიგურირებულია, გასაშვებია</span></td></tr>
+      <tr><td>მოწყვლადობები</td><td><code>list package --vulnerable</code></td><td><span class="chip ok">CI-ში</span></td></tr>
+      <tr><td>Backup/restore drill</td><td>ნამდვილი SQL Server, კვირეულად</td><td><span class="chip ok">CI-ში</span></td></tr>
+      <tr><td>Load smoke</td><td>k6</td><td><span class="chip ok">p95 გეიტად</span></td></tr>
     </tbody>
   </table>
   </div>
 
   <p>
-    <b>შენიშვნა SPEC-AUDIT-ზე:</b> ის წერს „493 checks against a specified pyramid of roughly 200" —
-    თითქოს გეგმას გადააჭარბა. მაგრამ §13 <em>ცხრა დონეს</em> ითხოვდა და აშენდა <em>ოთხი</em>.
-    მეტი მტკიცება ნაკლებ დონეზე არ არის გადაჭარბება — ეს სხვა ფორმაა.
+    <b>შენიშვნა SPEC-AUDIT-ზე:</b> ის ერთხელ დათვალა მტკიცებები და შეადარა სპეციფიკაციის
+    პირამიდას — თითქოს გეგმას გადააჭარბა. მაგრამ §13 <em>ცხრა დონეს</em> ითხოვდა და აშენდა
+    <em>ოთხი</em>. მეტი მტკიცება ნაკლებ დონეზე არ არის გადაჭარბება — ეს სხვა ფორმაა.
+    (თავად რიცხვი აქ აღარ წერია: მას <code>docs/VERIFICATION.md</code> ფლობს და
+    <code>DocumentationRules</code> ამოწმებს, რომ არცერთი დოკუმენტი მას არ იმეორებს.)
   </p>
 </section>
 
@@ -2906,7 +2930,7 @@ GET /api/v1/public/portfolios/{slug}/work     <span class="c">// 1 + COUNT, პ�
 
   <p>
     Roslyn-ით build-ზე გენერირებული დამოკიდებულების გრაფი, <b>პლუს guardrail-ების შედეგები</b>:
-    494 შემოწმება, ოთხი suite, ბოლო გაშვება. DB მოთხოვნა <b>ნული</b> — ეს build არტეფაქტია.
+    ოთხი suite, მათი ჯამი და ბოლო გაშვება — რიცხვს <code>docs/VERIFICATION.md</code> ფლობს. DB მოთხოვნა <b>ნული</b> — ეს build არტეფაქტია.
   </p>
 
   <p>

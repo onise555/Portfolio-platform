@@ -50,3 +50,27 @@ public sealed class WorkItemToolRow
     public WorkItemId WorkItemId { get; set; }
     public ToolId ToolId { get; set; }
 }
+
+/// <summary>Which aggregate a media reference was found in.</summary>
+public enum MediaOwnerKind { WorkItem, Portfolio, MediaCollection, SiteSettings, User }
+
+/// <summary>
+/// One aggregate's use of one image, with how many times it uses it.
+///
+/// <para>The other five projections exist so a work item can be filtered in SQL. This one exists
+/// for a different reason: <c>ReferenceGuard</c> had to load every work item, portfolio,
+/// collection and settings row into memory to answer "can this image be deleted", because almost
+/// every reference to it lives inside a JSON column. The guard's own comment said the fix was a
+/// join table. This is it.</para>
+///
+/// <para><see cref="Occurrences"/> rather than one row per use: the number is shown to the owner
+/// as "still used in N places", and two panels using one frame really is two places to go and
+/// fix - but they are one row to maintain.</para>
+/// </summary>
+public sealed class MediaReferenceRow
+{
+    public MediaOwnerKind OwnerKind { get; set; }
+    public Guid OwnerId { get; set; }
+    public MediaId MediaId { get; set; }
+    public int Occurrences { get; set; }
+}

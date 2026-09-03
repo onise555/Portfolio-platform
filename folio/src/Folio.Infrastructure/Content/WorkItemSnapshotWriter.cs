@@ -4,7 +4,6 @@ using Folio.Domain.Content;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
-using Folio.Infrastructure.Persistence.Json;
 using Microsoft.Extensions.Logging;
 
 namespace Folio.Infrastructure.Content;

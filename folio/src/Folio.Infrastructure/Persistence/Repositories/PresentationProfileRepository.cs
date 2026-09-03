@@ -1,5 +1,4 @@
 using Folio.Application.Abstractions;
-using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Presentation;
 using Microsoft.EntityFrameworkCore;
@@ -23,5 +22,10 @@ public sealed class PresentationProfileRepository : IPresentationProfileReposito
             .ToListAsync(ct);
 
     public void Add(PresentationProfile profile) => _db.PresentationProfiles.Add(profile);
+    /// <summary>Tracked, so the shadow concurrency stamp travels with the row it deletes.</summary>
+    public async Task<IReadOnlyList<PresentationProfile>> ListAllForDeletion(
+        PortfolioId portfolioId, CancellationToken ct) =>
+        await _db.PresentationProfiles.Where(x => x.PortfolioId == portfolioId).ToListAsync(ct);
+
     public void Remove(PresentationProfile profile) => _db.PresentationProfiles.Remove(profile);
 }

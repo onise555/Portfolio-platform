@@ -10,12 +10,14 @@ public sealed record SetPortfolioShowcaseCommand(
 
 public sealed class SetPortfolioShowcaseHandler : PortfolioCommandHandler<SetPortfolioShowcaseCommand>
 {
-    public SetPortfolioShowcaseHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
-        : base(portfolios, uow) { }
+    private readonly IDateTimeProvider _clock;
+
+    public SetPortfolioShowcaseHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        : base(portfolios, uow) => _clock = clock;
 
     protected override Guid ActorOf(SetPortfolioShowcaseCommand c) => c.ActorId;
     protected override Guid PortfolioOf(SetPortfolioShowcaseCommand c) => c.PortfolioId;
 
     protected override Result Apply(Portfolio portfolio, SetPortfolioShowcaseCommand c) =>
-        portfolio.SetShowcase(c.WorkItemIds.Select(id => new WorkItemId(id)).ToList());
+        portfolio.SetShowcase(c.WorkItemIds.Select(id => new WorkItemId(id)).ToList(), _clock);
 }

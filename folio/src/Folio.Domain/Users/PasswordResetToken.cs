@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Folio.Domain.Common;
 
 namespace Folio.Domain.Users;
 

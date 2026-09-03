@@ -34,7 +34,12 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
         };
 
         entries.AddRange(items.Select(w =>
-            new SiteMapEntryDto($"/p/{portfolio.Slug.Value}/{w.Slug.Value}", w.PublishedAt, "monthly", "0.8")));
+            new SiteMapEntryDto($"/p/{portfolio.Slug.Value}/{w.Slug.Value}", w.PublishedAt, "monthly", "0.8",
+                // The primary language plus whatever this item was translated into. Listed only
+                // when there is more than one, because an hreflang set of one says nothing.
+                w.Translations.Count == 0
+                    ? null
+                    : new[] { "en" }.Concat(w.Translations.Select(t => t.Language)).ToList())));
 
         return Result<SiteMapDto>.Ok(new SiteMapDto(entries));
     }

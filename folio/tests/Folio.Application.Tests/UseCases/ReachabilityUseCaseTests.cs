@@ -32,7 +32,7 @@ public static class ReachabilityUseCaseTests
             owner, "reachability", "Onise", "Fullstack Developer", "onise@example.com"), default);
         Check.Ok(portfolio, "a portfolio of its own to work on");
 
-        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow);
+        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow, w.Clock);
         await profile.Handle(new UpdatePortfolioProfileCommand(owner, portfolio.Value,
             "Onise", "Fullstack Developer", "Backend, games and film.", null, "Tbilisi",
             "OpenToWork", null), default);
@@ -51,7 +51,7 @@ public static class ReachabilityUseCaseTests
 
     private static async Task PortfolioSeo(TestWorld w, Guid owner, Guid portfolioId)
     {
-        var seo = new UpdatePortfolioSeoHandler(w.Portfolios, w.Uow);
+        var seo = new UpdatePortfolioSeoHandler(w.Portfolios, w.Uow, w.Clock);
 
         Check.Ok(await seo.Handle(new UpdatePortfolioSeoCommand(owner, portfolioId,
                 "Onise Tsotsonava", "Backend, games and film."), default),
@@ -158,10 +158,15 @@ public static class ReachabilityUseCaseTests
             "transfer details and variants recorded");
 
         var read = new GetMediaAssetHandler(w.Media);
-        var dto = await read.Handle(new GetMediaAssetQuery(asset.Value), default);
+        var dto = await read.Handle(new GetMediaAssetQuery(owner, asset.Value), default);
         Check.True(dto.Value.FocalX == 0.5m && dto.Value.Placeholder == "LEHV6n"
                    && dto.Value.ContentType == "image/png" && dto.Value.Variants.Count == 2,
             "every one of the new fields reaches the wire");
+
+        // The read took no actor at all until this was written, and the storage key it returns is
+        // the path the file is served from.
+        Check.Fails(await read.Handle(new GetMediaAssetQuery(Guid.NewGuid(), asset.Value), default),
+            "media.not_found", "and a second signed-in account is told the asset does not exist");
     }
 
     private static async Task LateConsent(TestWorld w, Guid owner, Guid portfolioId)

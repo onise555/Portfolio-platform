@@ -59,6 +59,15 @@ public static class ApiResults
         }
     };
 
+    /// <summary>
+    /// One catalogue row: the code, the status it answers with, and the title that goes beside it.
+    ///
+    /// <para>Public because ARCHITECTURE 11 publishes the catalogue, and the catalogue has to be
+    /// computed by the same function that answers a real request. A second table listing the
+    /// statuses would be a table that disagrees with the code the first time a suffix is added.</para>
+    /// </summary>
+    public static (int Status, string Title) Describe(string code) => (StatusFor(code), TitleFor(code));
+
     private static string TitleFor(string code) => StatusFor(code) switch
     {
         StatusCodes.Status404NotFound => "Not found.",

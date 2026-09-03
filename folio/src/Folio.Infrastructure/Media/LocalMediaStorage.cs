@@ -51,6 +51,13 @@ public sealed class LocalMediaStorage : IMediaStorage
                 "Only PNG, JPEG, GIF, WebP and MP4 files are accepted."));
 
         var (extension, contentType) = detected.Value;
+
+        // Before anything is written. A phone photograph carries GPS coordinates, and a
+        // storyboard panel shot at home would otherwise publish a home address that nothing in
+        // the visible image reveals. Stripped at the boundary rather than on the way out, so a
+        // stored file is never the dangerous one.
+        bytes = MetadataStripper.Strip(bytes, extension);
+
         var key = $"{DateTime.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{extension}";
         var path = ResolvePath(key);
 

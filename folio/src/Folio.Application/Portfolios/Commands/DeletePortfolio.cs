@@ -14,21 +14,14 @@ public sealed record DeletePortfolioCommand(Guid ActorId, Guid PortfolioId) : IC
 public sealed class DeletePortfolioHandler : ICommandHandler<DeletePortfolioCommand, bool>
 {
     private readonly IPortfolioRepository _portfolios;
-    private readonly IWorkItemRepository _work;
-    private readonly IFeedbackRepository _feedback;
-    private readonly IShareLinkRepository _links;
-    private readonly IPresentationProfileRepository _themes;
+    private readonly IPortfolioCascade _cascade;
     private readonly IUnitOfWork _uow;
 
     public DeletePortfolioHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work, IFeedbackRepository feedback,
-        IShareLinkRepository links, IPresentationProfileRepository themes, IUnitOfWork uow)
+        IPortfolioRepository portfolios, IPortfolioCascade cascade, IUnitOfWork uow)
     {
         _portfolios = portfolios;
-        _work = work;
-        _feedback = feedback;
-        _links = links;
-        _themes = themes;
+        _cascade = cascade;
         _uow = uow;
     }
 
@@ -39,17 +32,11 @@ public sealed class DeletePortfolioHandler : ICommandHandler<DeletePortfolioComm
 
         var portfolio = loaded.Value;
 
-        foreach (var item in await _work.ListAll(portfolio.Id, publishedOnly: false, ct))
-            _work.Remove(item);
-
-        foreach (var entry in await _feedback.ListAll(portfolio.Id, ct))
-            _feedback.Remove(entry);
-
-        foreach (var link in await _links.ListByPortfolio(portfolio.Id, ct))
-            _links.Remove(link);
-
-        foreach (var theme in await _themes.ListByPortfolio(portfolio.Id, ct))
-            _themes.Remove(theme);
+        // One call rather than a repository per aggregate. This handler used to name four of the
+        // eleven kinds of row a portfolio owns, and the seven it did not name outlived it -
+        // reachable by nothing, deletable by no one, and still holding what the owner asked to
+        // have removed. The list lives in one place now so a guardrail can check it is complete.
+        await _cascade.Erase(portfolio.Id, ct);
 
         _portfolios.Remove(portfolio);
 
