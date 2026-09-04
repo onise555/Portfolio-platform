@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SkiaSharp;
 
 namespace Folio.Infrastructure.Media;
 
@@ -125,7 +126,16 @@ public sealed class MediaVariantWorker : BackgroundService
 
                 await using (content)
                 {
-                    var generated = await resizer.Generate(content, ct);
+                    // Read once, used three times. The bytes are here for the resizer anyway, and
+                    // a checksum and a placeholder each need exactly the same read - fetching the
+                    // object again for either would be paying twice for one download.
+                    using var bytes = new MemoryStream();
+                    await content.CopyToAsync(bytes, ct);
+
+                    Describe(asset, bytes.ToArray());
+
+                    bytes.Position = 0;
+                    var generated = await resizer.Generate(bytes, ct);
 
                     if (generated.Count == 0) continue;
 
@@ -137,8 +147,8 @@ public sealed class MediaVariantWorker : BackgroundService
                         // second pass over the same asset would overwrite rather than accumulate.
                         var key = $"{Strip(asset.StorageKey)}-{variant.Width}.{variant.Extension}";
 
-                        await using var bytes = new MemoryStream(variant.Bytes);
-                        var written = await storage.Save(bytes, key, ct);
+                        await using var encoded = new MemoryStream(variant.Bytes);
+                        var written = await storage.Save(encoded, key, ct);
 
                         if (written.IsFailure)
                         {
@@ -178,6 +188,46 @@ public sealed class MediaVariantWorker : BackgroundService
         {
             OneAtATime.Release();
         }
+    }
+
+    /// <summary>
+    /// The checksum and the placeholder, both computed from the bytes already in hand.
+    ///
+    /// <para>ARCHITECTURE 10 asks for a blurhash placeholder so a page loads with no layout shift,
+    /// and BUILD-PLAN L4 asks for a checksum so the same file uploaded twice is recognisable as
+    /// one file. Both fields existed and both were settable through the API; nothing computed
+    /// either, so in practice both were always null and the features they carry never ran.</para>
+    ///
+    /// <para>Neither failure is worth abandoning an upload over. A missing placeholder costs a
+    /// layout shift; a missing checksum costs a duplicate nobody notices.</para>
+    /// </summary>
+    private void Describe(MediaAsset asset, byte[] bytes)
+    {
+        if (asset.Checksum is null)
+        {
+            var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))
+                .ToLowerInvariant();
+
+            var recorded = asset.SetLibraryDetails(
+                asset.Title, asset.OriginalFileName, digest, asset.License, asset.Attribution);
+
+            if (recorded.IsFailure)
+                _logger.LogWarning("Media {Asset}: the checksum was refused ({Code}).",
+                    asset.Id.Value, recorded.Error.Code);
+        }
+
+        if (asset.Placeholder is not null) return;
+
+        using var bitmap = SKBitmap.Decode(bytes);
+        if (bitmap is null) return;
+
+        if (BlurHash.Encode(bitmap) is not { } hash) return;
+
+        var placed = asset.SetPlaceholder(hash);
+
+        if (placed.IsFailure)
+            _logger.LogWarning("Media {Asset}: the placeholder was refused ({Code}).",
+                asset.Id.Value, placed.Error.Code);
     }
 
     /// <summary>The key without its extension, so "covers/a.png" becomes "covers/a".</summary>

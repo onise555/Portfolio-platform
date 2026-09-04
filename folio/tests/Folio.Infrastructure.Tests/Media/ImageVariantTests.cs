@@ -65,6 +65,37 @@ public static class ImageVariantTests
         await using var empty = new MemoryStream();
         Check.True((await resizer.Generate(empty, default)).Count == 0,
             "and neither does an empty stream");
+
+        Check.Section("Media / the placeholder a page draws while the image arrives");
+
+        // MediaAsset.Placeholder existed, was settable through the API, and was computed by
+        // nothing - so in practice it was always null and every image loaded against blank space,
+        // which is the layout shift the field was added to prevent.
+
+        using var blue = SKBitmap.Decode(Solid(SKColors.MidnightBlue));
+        using var orange = SKBitmap.Decode(Solid(SKColors.Orange));
+
+        var blueHash = BlurHash.Encode(blue);
+        var orangeHash = BlurHash.Encode(orange);
+
+        Check.True(blueHash is not null && orangeHash is not null, "a hash is produced");
+        Check.True(blueHash!.Length is >= 20 and <= 40,
+            $"of the length a 4x3 hash is - {blueHash.Length} characters, well inside the 200 the column allows");
+
+        // The whole value of the thing: the placeholder and the picture share a colour. Two
+        // different images must not hash the same, or the blur says nothing about either.
+        Check.True(blueHash != orangeHash,
+            "and a blue image and an orange one do not hash alike");
+
+        // Character set, because a hash outside base83 is one no client library can decode.
+        const string base83 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~";
+        Check.True(blueHash.All(c => base83.Contains(c, StringComparison.Ordinal)),
+            "written in base83, which is what makes it decodable by a standard client");
+
+        // Deterministic: the same bytes must give the same hash, or a re-run rewrites every row.
+        using var blueAgain = SKBitmap.Decode(Solid(SKColors.MidnightBlue));
+        Check.True(BlurHash.Encode(blueAgain) == blueHash,
+            "and the same image always hashes the same");
     }
 
     /// <summary>
@@ -89,6 +120,19 @@ public static class ImageVariantTests
 
         using var line = new SKPaint { Color = SKColors.White, StrokeWidth = width / 40f };
         canvas.DrawLine(0, height, width, 0, line);
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+
+        return data.ToArray();
+    }
+
+    /// <summary>A flat colour, which is all this particular assertion needs.</summary>
+    private static byte[] Solid(SKColor colour)
+    {
+        using var bitmap = new SKBitmap(64, 64);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(colour);
 
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
