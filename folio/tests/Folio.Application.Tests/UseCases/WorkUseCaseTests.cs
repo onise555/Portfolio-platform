@@ -1,6 +1,9 @@
 using Folio.Application.Contracts;
 using Folio.Application.Portfolios;
 using Folio.Application.Work;
+using Folio.Domain.Common;
+using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -254,10 +257,74 @@ public static class WorkUseCaseTests
 
         Check.Section("Showcase, sharing, feedback, deletion");
 
-        var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Uow, w.Clock);
+        var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Work, w.Uow, w.Clock);
         Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
             new[] { project.Value, art.Value }), default), "showcase set");
 
+        // ARCHITECTURE 02.4. The rule is conditional, and this portfolio is the case where it
+        // correctly stands down: only one item is published here, so one discipline is all there
+        // is to show and a narrow showcase is telling the truth rather than hiding anything.
+        Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
+                new[] { project.Value }), default),
+            "one discipline published means a one-discipline showcase is honest, not a silo");
+
+        // Clearing it is how an owner starts again.
+        Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
+                Array.Empty<Guid>()), default),
+            "and emptying the showcase is allowed - an absence is not a silo either");
+
+        // Now the case the rule exists for. Two published items in two disciplines, built here
+        // because the fixture above publishes only one - and a rule asserted against data that
+        // cannot trigger it is a rule asserted against nothing.
+        var backend = DisciplineId.New();
+        var games = DisciplineId.New();
+
+        var api = Published(w, portfolioId, "Ledger API", "ledger-api", backend);
+        var game = Published(w, portfolioId, "One-button game", "one-button", games);
+
+        Check.Fails(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
+                new[] { api }), default),
+            "portfolio.showcase_single_discipline",
+            "with two disciplines published, a showcase featuring one is refused");
+
+        Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
+                new[] { api, game }), default),
+            "and accepted the moment it covers both - the home page cannot become one discipline "
+            + "by accident or by laziness");
+
+        // Put the original pair back, so what follows sees the showcase the rest of this expects.
+        Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
+            new[] { api, game }), default), "and the showcase is left covering both");
+
         return (project.Value, art.Value);
+    }
+
+    /// <summary>
+    /// A published work item in one discipline, put straight into the repository.
+    ///
+    /// <para>Through the domain rather than a stub, so it is a real aggregate with a real cover,
+    /// block and facet — the three things Publish refuses without. Built here because the fixture
+    /// this file shares publishes exactly one item, and ARCHITECTURE 02.4's rule cannot be
+    /// asserted against a portfolio that has nothing to spread across.</para>
+    /// </summary>
+    private static Guid Published(
+        TestWorld w, Guid portfolioId, string title, string slug, DisciplineId discipline)
+    {
+        var item = WorkItem.Create(
+            new PortfolioId(portfolioId), title, "Built for the showcase rule.",
+            Slug.Create(slug).Value,
+            DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
+            new[] { discipline }).Value;
+
+        item.SetCover(MediaId.New());
+        item.ReplaceBlocks(new ContentBlock[]
+        {
+            RichTextBlock.Create(0, Markdown.Create("## A page\nWith words on it.").Value).Value
+        });
+        item.SetFacet(CodeFacet.Create(new[] { TechnologyId.New() }).Value);
+        item.Publish(w.Clock);
+
+        w.Work.Items[item.Id] = item;
+        return item.Id.Value;
     }
 }
