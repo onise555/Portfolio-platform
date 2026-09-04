@@ -1,6 +1,7 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Content;
+using Folio.Domain.Presentation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Folio.Infrastructure.Persistence.Repositories;
@@ -28,6 +29,12 @@ public sealed class ContentSnapshotRepository : IContentSnapshotRepository
     public async Task<IReadOnlyList<ContentSnapshot>> ForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         await _db.ContentSnapshots
             .Where(s => s.Portfolio == portfolioId)
+            .OrderByDescending(s => s.Revision)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ContentSnapshot>> ForProfile(PresentationProfileId profileId, CancellationToken ct) =>
+        await _db.ContentSnapshots
+            .Where(s => s.Profile == profileId)
             .OrderByDescending(s => s.Revision)
             .ToListAsync(ct);
 

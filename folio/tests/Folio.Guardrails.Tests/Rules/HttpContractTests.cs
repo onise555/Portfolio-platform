@@ -1290,6 +1290,23 @@ public static class HttpContractTests
             ThemeBody("Readable, renamed", "#1A1A1A"))).StatusCode == HttpStatusCode.NoContent,
             "a theme can be edited");
 
+        // BUILD-PLAN L8. A theme has a history of its own because a bad palette changes every
+        // page at once, and the portfolio snapshot deliberately leaves the theme out of its own
+        // restore. The list is empty here only because the dispatcher is off in this harness -
+        // what matters is that the route exists, answers the owner, and refuses everyone else.
+        var themeRevisions = await client.GetFromJsonAsync<List<RevisionRow>>(
+            $"/api/v1/themes/{themeId}/revisions");
+        Check.True(themeRevisions is not null, "a theme's revisions can be listed");
+
+        Check.True((await visitor.GetAsync($"/api/v1/themes/{themeId}/revisions")).StatusCode
+                   is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden,
+            "and not by a stranger - a design history is the owner's working notes");
+
+        var noSuchRevision = await client.PostAsync(
+            $"/api/v1/themes/{themeId}/revisions/{Guid.NewGuid()}/restore", null);
+        Check.True(noSuchRevision.StatusCode == HttpStatusCode.NotFound,
+            $"restoring a revision that does not exist answers 404 ({(int)noSuchRevision.StatusCode})");
+
         // Applying it and then deleting it: a theme in use must not vanish from under the page.
         Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/theme",
             new { themeId })).StatusCode == HttpStatusCode.NoContent, "and applied to the portfolio");

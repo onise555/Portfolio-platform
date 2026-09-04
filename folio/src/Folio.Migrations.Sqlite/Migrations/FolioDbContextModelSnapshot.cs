@@ -109,6 +109,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid?>("Portfolio")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("Profile")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Revision")
                         .HasColumnType("INTEGER");
 
@@ -121,6 +124,8 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Portfolio", "Revision");
+
+                    b.HasIndex("Profile", "Revision");
 
                     b.HasIndex("WorkItem", "Revision");
 

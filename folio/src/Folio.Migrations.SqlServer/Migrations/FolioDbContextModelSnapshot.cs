@@ -114,6 +114,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("Portfolio")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("Profile")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Revision")
                         .HasColumnType("int");
 
@@ -126,6 +129,8 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Portfolio", "Revision");
+
+                    b.HasIndex("Profile", "Revision");
 
                     b.HasIndex("WorkItem", "Revision");
 

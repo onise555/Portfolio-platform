@@ -77,6 +77,7 @@ GET /api/v1/tags/{tagId} -> 400,401,403,404,409,500
 GET /api/v1/technologies -> 400,401,403,404,409,500
 GET /api/v1/technologies/{technologyId} -> 400,401,403,404,409,500
 GET /api/v1/themes/{themeId} -> 400,404,409,500
+GET /api/v1/themes/{themeId}/revisions -> 400,401,403,404,409,500
 GET /api/v1/tools -> 400,401,403,404,409,500
 GET /api/v1/tools/{toolId} -> 400,401,403,404,409,500
 GET /api/v1/users -> 400,401,403,404,409,500
@@ -128,6 +129,7 @@ POST /api/v1/share-links/{shareLinkId}/revoke -> 400,401,403,404,409,500
 POST /api/v1/suppressions -> 400,401,403,404,409,500
 POST /api/v1/tags -> 400,401,403,404,409,500
 POST /api/v1/technologies -> 400,401,403,404,409,500
+POST /api/v1/themes/{themeId}/revisions/{snapshotId}/restore -> 400,401,403,404,409,500
 POST /api/v1/tools -> 400,401,403,404,409,500
 POST /api/v1/users -> 400,401,403,404,409,500
 POST /api/v1/users/{userId}/reactivate -> 400,401,403,404,409,500

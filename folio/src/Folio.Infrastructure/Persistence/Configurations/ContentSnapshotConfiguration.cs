@@ -27,6 +27,7 @@ public sealed class ContentSnapshotConfiguration : IEntityTypeConfiguration<Cont
         // one of them and a combined index would be half null on every row.
         b.HasIndex(x => new { x.WorkItem, x.Revision });
         b.HasIndex(x => new { x.Portfolio, x.Revision });
+        b.HasIndex(x => new { x.Profile, x.Revision });
 
         b.Ignore(x => x.DomainEvents);
     }

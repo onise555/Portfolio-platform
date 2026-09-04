@@ -1,5 +1,8 @@
 using Folio.Domain.Common;
+using Folio.Domain.Composition;
 using Folio.Domain.Content;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Presentation;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Content;
@@ -152,6 +155,120 @@ public static class ContentSnapshotTests
     /// its own format would have made every existing snapshot unreadable, which is the opposite
     /// of what a revision history is for.</para>
     /// </summary>
+    /// <summary>
+    /// A palette can be put back.
+    ///
+    /// <para>BUILD-PLAN L8. A work item's rollback undoes one page; a theme's undoes the look of
+    /// every page at once, which is why the plan singles it out. It was the one snapshot target
+    /// that did not exist: <c>PortfolioContent</c> deliberately excludes the theme, with a good
+    /// reason for doing so, and nothing else covered it - so a palette edited badly could not be
+    /// restored at all.</para>
+    ///
+    /// <para>Driven through the real writer and the real restorer rather than a fake of either.
+    /// A test that stored a payload it had written itself would prove the two halves agree with
+    /// the test, which is not the same as agreeing with each other.</para>
+    /// </summary>
+    public static async Task ThemeRollback(SqliteHarness harness, FixedClock clock, PortfolioId portfolioId)
+    {
+        Check.Section("Revisions / a bad palette can be put back");
+
+        PresentationProfileId themeId;
+
+        await using (var db = harness.NewContext())
+        {
+            var theme = PresentationProfile.Create(
+                portfolioId, "Noir",
+                ThemePalette.Create(
+                    Color.FromHex("#FFFFFF").Value, Color.FromHex("#FFFFFF").Value,
+                    Color.FromHex("#1A1A1A").Value, Color.FromHex("#949494").Value,
+                    Color.FromHex("#949494").Value, Color.FromHex("#E2E2E2").Value).Value,
+                null,
+                FontFamily.Create("Space Grotesk", FontFallback.Sans).Value,
+                FontFamily.Create("Inter", FontFallback.Sans).Value,
+                TypeScale.Create(new[] { 13, 16, 20, 25, 31, 39 }).Value,
+                SpacingScale.Create(new[] { 4, 8, 16, 24, 40, 64 }).Value,
+                RadiusScale.Create(new[] { 0, 6, 12, 24 }).Value,
+                MotionTokens.Create(
+                    Duration.Create(150).Value, Duration.Create(300).Value, Duration.Create(500).Value,
+                    Easing.Standard, MotionIntensity.Standard).Value).Value;
+
+            db.Set<PresentationProfile>().Add(theme);
+            await db.SaveChangesAsync();
+            themeId = theme.Id;
+        }
+
+        // The first revision, written by the real handler off the real event.
+        await WriteThemeSnapshot(harness, clock, themeId);
+
+        // Now the bad edit: an accent nobody can read against the surface would have been caught,
+        // so this is simply a different, wrong-looking palette.
+        await using (var db = harness.NewContext())
+        {
+            var theme = await db.Set<PresentationProfile>().FirstAsync(t => t.Id == themeId);
+
+            Check.Ok(theme.UpdatePalettes(
+                ThemePalette.Create(
+                    Color.FromHex("#101010").Value, Color.FromHex("#181818").Value,
+                    Color.FromHex("#F5F5F5").Value, Color.FromHex("#8A8A8A").Value,
+                    Color.FromHex("#B4381F").Value, Color.FromHex("#2A2A2A").Value).Value,
+                null, clock),
+                "the palette is changed to something else entirely");
+
+            await db.SaveChangesAsync();
+        }
+
+        await WriteThemeSnapshot(harness, clock, themeId);
+
+        await using (var db = harness.NewContext())
+        {
+            var history = await db.ContentSnapshots
+                .Where(s => s.Profile == themeId)
+                .OrderBy(s => s.Revision)
+                .ToListAsync();
+
+            Check.True(history.Count == 2,
+                $"the theme has a history of its own ({history.Count} revisions)");
+            Check.True(history[0].Revision == 1 && history[1].Revision == 2,
+                "numbered from one, with no gap");
+
+            var theme = await db.Set<PresentationProfile>().FirstAsync(t => t.Id == themeId);
+            var restorer = new ThemeContentRestorer(clock);
+
+            Check.Ok(restorer.Restore(theme, history[0].Payload), "the first revision restores");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var theme = await db.Set<PresentationProfile>().FirstAsync(t => t.Id == themeId);
+
+            Check.True(theme.Light.Surface.R == 0xFF && theme.Light.Text.R == 0x1A,
+                "and the original palette is back, read from the database rather than from memory");
+            Check.True(theme.Name == "Noir", "with the name it had");
+        }
+    }
+
+    /// <summary>Runs the real writer against a real event, the way the dispatcher would.</summary>
+    private static async Task WriteThemeSnapshot(
+        SqliteHarness harness, FixedClock clock, PresentationProfileId themeId)
+    {
+        await using var db = harness.NewContext();
+
+        var writer = new ThemeSnapshotWriter(
+            new PresentationProfileRepository(db), new PortfolioRepository(db),
+            new ContentSnapshotRepository(db), new EfUnitOfWork(db), clock,
+            NullLogger<ThemeSnapshotWriter>.Instance);
+
+        await writer.Handle(new OutboxMessage
+        {
+            MessageId = Guid.NewGuid(),
+            Type = nameof(PresentationProfileChanged),
+            Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                new PresentationProfileChanged(themeId, new PortfolioId(Guid.Empty), clock.UtcNow)),
+            OccurredAt = clock.UtcNow,
+        }, default);
+    }
+
     public static async Task PayloadIsCompressed(SqliteHarness harness, FixedClock clock)
     {
         Check.Section("Revisions / the payload is stored compressed");

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Folio.Domain.Common;
+using Folio.Domain.Presentation;
 
 namespace Folio.Domain.Content;
 
@@ -33,12 +34,13 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
     public const int MaxLabelLength = 80;
 
     private ContentSnapshot(
-        SnapshotId id, WorkItemId? workItem, PortfolioId? portfolio, int revision,
-        string payload, string payloadHash, UserId author, string? label,
+        SnapshotId id, WorkItemId? workItem, PortfolioId? portfolio, PresentationProfileId? profile,
+        int revision, string payload, string payloadHash, UserId author, string? label,
         DateTimeOffset createdAt) : base(id)
     {
         WorkItem = workItem;
         Portfolio = portfolio;
+        Profile = profile;
         Revision = revision;
         Payload = payload;
         PayloadHash = payloadHash;
@@ -52,6 +54,17 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
 
     /// <summary>The portfolio this copies, when it copies one. Null when it copies a work item.</summary>
     public PortfolioId? Portfolio { get; private set; }
+
+    /// <summary>
+    /// The theme this copies, when it copies one.
+    ///
+    /// <para>BUILD-PLAN L8, and the argument is in <c>PortfolioContent</c>'s own comment: a
+    /// portfolio snapshot deliberately leaves the theme out, because the theme is a separate
+    /// aggregate the owner may have edited since. That is the right call for the portfolio and it
+    /// left the theme with no history at all — a bad palette changes every page at once and
+    /// nothing could put it back.</para>
+    /// </summary>
+    public PresentationProfileId? Profile { get; private set; }
 
     /// <summary>
     /// Counts from 1 and moves one at a time, so the history of a thing reads as a list with no
@@ -92,24 +105,38 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
     public static Result<ContentSnapshot> ForWorkItem(
         WorkItemId workItem, int revision, string payload, UserId author,
         IDateTimeProvider clock, string? label = null) =>
-        Create(workItem, null, revision, payload, author, clock, label);
+        Create(workItem, null, null, revision, payload, author, clock, label);
 
     /// <summary>Copies a portfolio. The work item form is <see cref="ForWorkItem"/>.</summary>
     public static Result<ContentSnapshot> ForPortfolio(
         PortfolioId portfolio, int revision, string payload, UserId author,
         IDateTimeProvider clock, string? label = null) =>
-        Create(null, portfolio, revision, payload, author, clock, label);
+        Create(null, portfolio, null, revision, payload, author, clock, label);
+
+    /// <summary>Copies a theme, so a palette can be put back the way it was.</summary>
+    public static Result<ContentSnapshot> ForProfile(
+        PresentationProfileId profile, int revision, string payload, UserId author,
+        IDateTimeProvider clock, string? label = null) =>
+        Create(null, null, profile, revision, payload, author, clock, label);
 
     private static Result<ContentSnapshot> Create(
-        WorkItemId? workItem, PortfolioId? portfolio, int revision, string payload,
+        WorkItemId? workItem, PortfolioId? portfolio, PresentationProfileId? profile,
+        int revision, string payload,
         UserId author, IDateTimeProvider clock, string? label)
     {
-        // Unreachable through the two factories, and kept anyway: they are the guard, and this is
-        // what the guard is guarding. A third caller added later, or a row materialised with both
-        // columns filled, fails here instead of becoming a snapshot nothing can restore.
-        if (workItem.HasValue == portfolio.HasValue)
+        // Unreachable through the three factories, and kept anyway: they are the guard, and this
+        // is what the guard is guarding. A fourth caller added later, or a row materialised with
+        // two columns filled, fails here instead of becoming a snapshot nothing can restore.
+        //
+        // Counted rather than compared, because the pairwise version of this check was already
+        // the kind of expression that stops being read once there are three of them.
+        var targets = (workItem.HasValue ? 1 : 0)
+                      + (portfolio.HasValue ? 1 : 0)
+                      + (profile.HasValue ? 1 : 0);
+
+        if (targets != 1)
             return Fail(new Error("snapshot.target",
-                "A snapshot copies exactly one of a work item or a portfolio."));
+                "A snapshot copies exactly one of a work item, a portfolio or a theme."));
 
         if (revision < 1)
             return Fail(new Error("snapshot.revision", "Revision numbers start at 1."));
@@ -125,7 +152,7 @@ public sealed class ContentSnapshot : AggregateRoot<SnapshotId>
         if (check.IsFailure) return Fail(check.Error);
 
         return Result<ContentSnapshot>.Ok(new ContentSnapshot(
-            SnapshotId.New(), workItem, portfolio, revision, body, HashOf(body),
+            SnapshotId.New(), workItem, portfolio, profile, revision, body, HashOf(body),
             author, Clean(label), clock.UtcNow));
     }
 

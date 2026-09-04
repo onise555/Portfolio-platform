@@ -37,6 +37,25 @@ public static class ContentSnapshotEndpoints
             .WithName("LabelWorkItemRevision")
             .WithSummary("A label is what keeps a revision past the retention window.");
 
+        // BUILD-PLAN L8. A theme's history, because a bad palette changes every page at once and
+        // the portfolio snapshot deliberately leaves the theme out of its own restore.
+        var themeHistory = app.MapGroup("/api/v1/themes/{themeId:guid}/revisions")
+            .WithTags("Revisions").WithFolioProblems();
+
+        themeHistory.MapGet("/", (Guid themeId, ICurrentUser user,
+                IQueryHandler<ListThemeSnapshotsQuery, IReadOnlyList<ContentSnapshotDto>> h,
+                CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListThemeSnapshotsQuery(actor, themeId), ct)))
+            .WithName("ListThemeRevisions");
+
+        themeHistory.MapPost("/{snapshotId:guid}/restore", (Guid themeId, Guid snapshotId,
+                ICurrentUser user, ICommandHandler<RollbackThemeCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RollbackThemeCommand(actor, themeId, snapshotId), ct)))
+            .WithName("RestoreThemeRevision")
+            .WithSummary("Puts a palette, its typography and its scales back. Applied through the "
+                         + "theme's own rules, so a restore cannot reinstate a contrast failure.");
+
         var portfolioHistory = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/revisions")
             .WithTags("Revisions").WithFolioProblems();
 

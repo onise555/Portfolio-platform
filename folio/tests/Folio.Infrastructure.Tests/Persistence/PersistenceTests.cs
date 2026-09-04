@@ -32,6 +32,7 @@ public static class PersistenceTests
         await ReferenceGuardTests.Budget(harness);
         await ContentSnapshotTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Portfolio(harness, clock, portfolioId);
+        await ContentSnapshotTests.ThemeRollback(harness, clock, portfolioId);
         await ContentSnapshotTests.PayloadIsCompressed(harness, clock);
         await ConstraintTests.Run(harness);
         await ConcurrencyTests.Run(harness, clock);

@@ -141,6 +141,7 @@ try
 
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSnapshotWriter>();
+    builder.Services.AddScoped<IOutboxMessageHandler, ThemeSnapshotWriter>();
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioPublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedCacheEviction>();

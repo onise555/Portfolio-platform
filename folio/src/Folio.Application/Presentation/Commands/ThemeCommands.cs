@@ -24,7 +24,12 @@ public sealed record DeleteThemeCommand(Guid ActorId, Guid ThemeId) : ICommand<b
 /// Builds every theme value object, surfacing the first invariant that fails — including the
 /// contrast checks, which is where a hand-picked palette usually dies.
 /// </summary>
-internal static class ThemeBuilder
+/// <summary>
+/// Payload to domain, in one place. Public rather than internal because the snapshot restorer
+/// lives in infrastructure and must build a theme the same way the endpoints do - a second mapper
+/// would be a second set of rules, and the one that ran less often would be the one that was wrong.
+/// </summary>
+public static class ThemeBuilder
 {
     public static Result<ThemePalette> Palette(PaletteDto d)
     {
