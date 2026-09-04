@@ -76,6 +76,7 @@ public sealed class SignInHandler
         await _uow.SaveChangesAsync(ct);
 
         return Result<SignedInUserDto>.Ok(new SignedInUserDto(
-            user.Id.Value, user.Email.Value, user.DisplayName, user.Role.ToString()));
+            user.Id.Value, user.Email.Value, user.DisplayName, user.Role.ToString(),
+            user.SecurityStamp));
     }
 }

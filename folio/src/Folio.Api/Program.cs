@@ -89,6 +89,9 @@ try
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Task.CompletedTask;
             };
+
+            // And the half that makes "changing your password signs out the other sessions" true.
+            SecurityStampValidation.Wire(options);
         });
 
     builder.Services.AddAuthorization();

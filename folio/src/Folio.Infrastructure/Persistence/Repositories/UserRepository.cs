@@ -14,8 +14,14 @@ public sealed class UserRepository : IUserRepository
 
     public UserRepository(FolioDbContext db) => _db = db;
 
-    public Task<User?> GetById(UserId id, CancellationToken ct) =>
-        _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    /// <summary>
+    /// <c>FindAsync</c> rather than <c>FirstOrDefaultAsync</c>, because within one request the
+    /// same user is often asked for twice: once when the cookie's security stamp is validated and
+    /// again when a handler checks the actor is active. The first load tracks the entity and the
+    /// second then costs nothing, where a query would have paid for the same row twice.
+    /// </summary>
+    public async Task<User?> GetById(UserId id, CancellationToken ct) =>
+        await _db.Users.FindAsync(new object?[] { id }, ct);
 
     public async Task<IReadOnlyList<User>> List(CancellationToken ct) =>
         await _db.Users.AsNoTracking().OrderBy(u => u.DisplayName).Take(ReferenceDataCap).ToListAsync(ct);

@@ -175,17 +175,26 @@ public static class HttpContractTests
         Check.True(robots.IsSuccessStatusCode && robotsBody.Contains("ClaudeBot") && robotsBody.Contains("Disallow: /s/"),
             "robots.txt admits research agents and hides targeted share links");
 
+        // An anonymous client, deliberately. Output caching skips authenticated requests, and the
+        // client above is signed in - so measuring the cache through it would report a miss that
+        // says nothing about the visitor the cache exists for.
+        var visitor = app.CreateClient();
+
         var llms = await client.GetAsync("/api/v1/public/portfolios/system-probe/llms.txt");
         var llmsBody = await llms.Content.ReadAsStringAsync();
         Check.True(llms.IsSuccessStatusCode && llmsBody.Contains("# Onise"),
             "llms.txt renders a quotable digest for an agent");
 
-        var sitemap = await client.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
+        // The visitor client, not the owner's, and the query budgets below are why. A public
+        // read is served to somebody with no cookie: no principal to validate, no security-stamp
+        // lookup, nothing loaded that the page does not need. Measuring these with an
+        // authenticated client would count a cost production never pays on this path.
+        var sitemap = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
         var sitemapBody = await sitemap.Content.ReadAsStringAsync();
         Check.True(sitemap.IsSuccessStatusCode && sitemapBody.Contains("<urlset"),
             "sitemap.xml renders valid XML");
 
-        var cv = await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Recruiter");
+        var cv = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Recruiter");
         Check.True(cv.IsSuccessStatusCode, "the recruiter CV renders");
         Check.True((await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Astronaut")).StatusCode
                    == HttpStatusCode.BadRequest, "an unknown lens is refused, not silently defaulted");
@@ -243,7 +252,10 @@ public static class HttpContractTests
             ($"/api/v1/public/portfolios/system-probe/llms.txt", 3, "llms.txt, which reads the taxonomy too"),
         })
         {
-            var response = await client.GetAsync(route);
+            // As a visitor, because that is who reads these. An authenticated request also
+            // validates its security stamp, which is one query production never spends on a
+            // public page - counting it here would report a cost this path does not have.
+            var response = await visitor.GetAsync(route);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -266,10 +278,6 @@ public static class HttpContractTests
         // others cannot - that the cache is answering rather than merely being written to. A
         // cached route that quietly still runs its queries costs exactly as much as an uncached
         // one while reporting success.
-        // An anonymous client, deliberately. Output caching skips authenticated requests, and the
-        // client above is signed in - so measuring the cache through it would report a miss that
-        // says nothing about the visitor the cache exists for.
-        var visitor = app.CreateClient();
         var cachedFirst = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
         var cachedAgain = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/sitemap.xml");
 
@@ -283,7 +291,7 @@ public static class HttpContractTests
 
         // Search, and a write. The write budget is the one that catches a handler loading an
         // aggregate it does not need in order to check something it could have checked in SQL.
-        var search = await client.GetAsync("/api/v1/public/portfolios/system-probe/search?q=probe");
+        var search = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/search?q=probe");
         Check.True(search.IsSuccessStatusCode, $"search answers ({(int)search.StatusCode})");
         Check.True(QueriesOf(search) is >= 0 and <= 2,
             $"search ran {QueriesOf(search)} quer(ies), within its budget of 2");
@@ -347,9 +355,16 @@ public static class HttpContractTests
         // It got here from five. The projection interceptor was reading MediaReferences on every
         // portfolio write, including ones that cannot touch media - that one was removable and is
         // gone. These four are not, so the number in the document is the thing that was wrong.
-        Check.True(QueriesOf(write) is >= 0 and <= 4,
-            $"the write ran {QueriesOf(write)} quer(ies), within its budget of 4 - "
-            + "load, audit, outbox, update");
+        //
+        // Five again, and deliberately: an authenticated request now reads the account to compare
+        // its security stamp against the cookie's, which is what makes changing a password end
+        // the other sessions. The number is raised only because the fifth query is named and
+        // wanted - a sixth still fails, which is the whole job of this budget. It is paid on
+        // authenticated requests alone; the public reads above are measured as a visitor and
+        // still cost two.
+        Check.True(QueriesOf(write) is >= 0 and <= 5,
+            $"the write ran {QueriesOf(write)} quer(ies), within its budget of 5 - "
+            + "load, audit, outbox, update, security stamp");
 
         Check.Section("HTTP / conditional writes");
 
@@ -583,6 +598,63 @@ public static class HttpContractTests
         var publishedItem = await client.PostAsync($"/api/v1/work/{caseStudyId}/publish", null);
         Check.True(publishedItem.StatusCode == HttpStatusCode.NoContent,
             $"and now it publishes ({(int)publishedItem.StatusCode})");
+
+        Check.Section("HTTP / changing a password ends the other sessions");
+
+        // User.SecurityStamp was rotated on every credential change, indexed with a comment saying
+        // "every authenticated request compares the cookie's stamp against this one", and asserted
+        // by domain tests - and no sign-in put it in a cookie and no request compared it. Somebody
+        // whose session was stolen could change their password, be told the other sessions were
+        // gone, and the stolen cookie would keep working for its full seven days.
+
+        var stamped = await client.PostAsJsonAsync("/api/v1/users",
+            new { email = "stamped@example.com", displayName = "Stamped",
+                  password = "the-staying-password-here", role = "Owner" });
+        Check.True(stamped.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
+            $"an account is created to test session revocation ({(int)stamped.StatusCode})");
+
+        // Two independent sessions for the same account: one that will change the password, and
+        // one that must stop working when it does.
+        var staying = app.CreateDefaultClient(new DoubleSubmitHandler());
+        staying.BaseAddress = new Uri("http://localhost");
+        var evictee = app.CreateDefaultClient(new DoubleSubmitHandler());
+        evictee.BaseAddress = new Uri("http://localhost");
+
+        foreach (var session in new[] { staying, evictee })
+        {
+            var signIn = await session.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "stamped@example.com", password = "the-staying-password-here" });
+            Check.True(signIn.IsSuccessStatusCode, $"a session signs in ({(int)signIn.StatusCode})");
+        }
+
+        // A read first, on both: an antiforgery token is issued on an authenticated safe request,
+        // so a client that goes straight from sign-in to a POST has no token to send. Any real
+        // client loads something before it writes.
+        Check.True((await staying.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "the session that will change the password works");
+        Check.True((await evictee.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "and so does the one that must stop working");
+
+        var changed = await staying.PostAsJsonAsync("/api/v1/auth/password",
+            new { newPassword = "a-completely-different-one", currentPassword = "the-staying-password-here" });
+        Check.True(changed.IsSuccessStatusCode,
+            $"the first session changes the password ({(int)changed.StatusCode})");
+
+        // The assertion the whole mechanism exists for.
+        var evicted = await evictee.GetAsync("/api/v1/auth/me");
+        Check.True(evicted.StatusCode == HttpStatusCode.Unauthorized,
+            $"and the other session is ended by it ({(int)evicted.StatusCode}) - "
+            + "the stamp in its cookie no longer matches the account");
+
+        // And the session that made the change survives it, because the endpoint re-issues its
+        // cookie with the new stamp. Both halves are asserted: without the first the feature does
+        // nothing, and without this one it signs people out of their own account for changing
+        // their own password, which is how a security measure gets switched off by whoever it
+        // annoys most.
+        var stillWorking = await staying.GetAsync("/api/v1/auth/me");
+        Check.True(stillWorking.IsSuccessStatusCode,
+            $"while the session that made it carries on ({(int)stillWorking.StatusCode}) - "
+            + "it is handed the new stamp rather than locked out by its own action");
 
         Check.Section("HTTP / the error contract, published");
 
@@ -1036,6 +1108,12 @@ public static class HttpContractTests
             new { email = "colleague@example.com", password = "a-perfectly-fine-password" });
         Check.True(reactivatedLogin.IsSuccessStatusCode,
             $"and they can sign in again ({(int)reactivatedLogin.StatusCode})");
+
+        // A read first: suspension rotated the security stamp, so this is a new session and it
+        // needs a new antiforgery token before it may write. Any real client loads a page after
+        // signing in; this is that.
+        Check.True((await theirClient.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "the reactivated session identifies itself");
 
         Check.True((await theirClient.PostAsync("/api/v1/auth/logout", null)).IsSuccessStatusCode,
             "and sign themselves out");

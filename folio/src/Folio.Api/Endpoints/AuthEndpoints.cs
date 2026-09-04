@@ -31,7 +31,8 @@ public static class AuthEndpoints
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, user.DisplayName),
-                new Claim(ClaimTypes.Email, user.Email)
+                new Claim(ClaimTypes.Email, user.Email),
+                SecurityStampValidation.For(user.SecurityStamp)
             }, CookieAuthenticationDefaults.AuthenticationScheme);
 
             await http.SignInAsync(
@@ -87,7 +88,8 @@ public static class AuthEndpoints
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, user.DisplayName),
-                new Claim(ClaimTypes.Email, user.Email)
+                new Claim(ClaimTypes.Email, user.Email),
+                SecurityStampValidation.For(user.SecurityStamp)
             }, CookieAuthenticationDefaults.AuthenticationScheme);
 
             await http.SignInAsync(
@@ -107,13 +109,23 @@ public static class AuthEndpoints
             .RequireAuthorization()
             .WithSummary("Names and dates only - the key material stays where it is.");
 
-        group.MapDelete("/passkeys/{credentialId}", (string credentialId, ICurrentUser user,
-                ICommandHandler<RemovePasskeyCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(
-                new RemovePasskeyCommand(actor, Uri.UnescapeDataString(credentialId)), ct)))
+        group.MapDelete("/passkeys/{credentialId}", async (string credentialId, ICurrentUser user,
+                HttpContext http, ICommandHandler<RemovePasskeyCommand, bool> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(
+                new RemovePasskeyCommand(actor, Uri.UnescapeDataString(credentialId)), ct);
+
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            await SecurityStampValidation.Restamp(http, actor);
+            return Results.NoContent();
+        })
             .WithName("RemovePasskey")
             .RequireAuthorization()
-            .WithSummary("Rotates the security stamp, so a lost device is actually signed out.");
+            .WithSummary("Rotates the security stamp, so a lost device is actually signed out - "
+                         + "and this session, which is doing the removing, is not.");
 
         group.MapPost("/logout", async (HttpContext http) =>
         {
@@ -146,25 +158,57 @@ public static class AuthEndpoints
             .WithSummary("Single use: the token is cleared the moment it succeeds.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
-        group.MapPost("/password", (SetPasswordRequest r, ICurrentUser user,
+        group.MapPost("/password", async (SetPasswordRequest r, ICurrentUser user, HttpContext http,
                 ICommandHandler<SetPasswordCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(
-                new SetPasswordCommand(actor, r.UserId ?? actor, r.NewPassword, r.CurrentPassword), ct)))
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(
+                new SetPasswordCommand(actor, r.UserId ?? actor, r.NewPassword, r.CurrentPassword), ct);
+
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            // Changing your own password ends the other sessions and keeps this one. The stamp
+            // rotated, so every cookie carrying the old one is dead - including this request's,
+            // until it is re-issued here. Without this the person who changed their password is
+            // signed out by their own action, which is the opposite of the point.
+            if (r.UserId is null || r.UserId == actor) await SecurityStampValidation.Restamp(http, actor);
+
+            return Results.NoContent();
+        })
             .RequireAuthorization()
             .WithName("SetPassword")
-            .WithSummary("Changing your own password requires the current one; an owner can reset anyone's.")
+            .WithSummary("Changing your own password requires the current one; an owner can reset "
+                         + "anyone's. Every other session ends; this one continues.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
-        group.MapPost("/two-factor", (TwoFactorRequest r, ICurrentUser user,
+        group.MapPost("/two-factor", async (TwoFactorRequest r, ICurrentUser user, HttpContext http,
                 ICommandHandler<EnableTwoFactorCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new EnableTwoFactorCommand(actor, r.Secret), ct)))
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new EnableTwoFactorCommand(actor, r.Secret), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            await SecurityStampValidation.Restamp(http, actor);
+            return Results.NoContent();
+        })
             .RequireAuthorization()
             .WithName("EnableTwoFactor")
-            .WithSummary("The secret is generated by the caller and shown once, as a QR code.");
+            .WithSummary("The secret is generated by the caller and shown once, as a QR code. "
+                         + "Enrolling ends other sessions and keeps this one.");
 
-        group.MapDelete("/two-factor", (ICurrentUser user,
+        group.MapDelete("/two-factor", async (ICurrentUser user, HttpContext http,
                 ICommandHandler<DisableTwoFactorCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new DisableTwoFactorCommand(actor), ct)))
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new DisableTwoFactorCommand(actor), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            await SecurityStampValidation.Restamp(http, actor);
+            return Results.NoContent();
+        })
             .RequireAuthorization()
             .WithName("DisableTwoFactor");
 

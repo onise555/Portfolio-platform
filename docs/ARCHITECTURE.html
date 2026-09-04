@@ -1457,8 +1457,10 @@ MediaVariants
       <b>SQLite ↔ SQL Server.</b> SQLite-ს თარიღის ტიპი არ აქვს, ამიტომ
       <code>DateTimeOffset</code> ბინარულად ინახება მხოლოდ იქ. ეს ნიშნავს, რომ
       <b>ორივე პროვაიდერზე ერთი და იგივე integration ტესტები უნდა გაირბინოს</b> —
-      დღეს მხოლოდ SQLite-ზე ირბენს, ანუ SQL Server-ის ქცევა გადაუმოწმებელია.
-      Testcontainers-ის ერთადერთი რეალური საჭიროება სწორედ ეს არის.
+      და <b>ირბენს</b>: <code>SqlServerHarness</code> ნამდვილ ბაზას ქმნის და შლის, ხოლო
+      მიგრაციები ორივე პროვაიდერისთვის ცალკე ასამბლეაშია. Testcontainers არ დასჭირვებია —
+      SQL Server-ის ინსტანცია საკმარისი აღმოჩნდა, და CI-ის კვირეული restore-drill
+      ნამდვილ სერვისზე ირბენს.
     </li>
     <li>
       <code>nvarchar(max)</code> სვეტები SQL Server-ზე row-ის გარეთ ინახება — ანუ

@@ -158,7 +158,8 @@ public sealed class CompletePasskeyAuthenticationHandler
         await _uow.SaveChangesAsync(ct);
 
         return Result<SignedInUserDto>.Ok(new SignedInUserDto(
-            signedIn.Id.Value, signedIn.Email.Value, signedIn.DisplayName, signedIn.Role.ToString()));
+            signedIn.Id.Value, signedIn.Email.Value, signedIn.DisplayName, signedIn.Role.ToString(),
+            signedIn.SecurityStamp));
     }
 }
 
