@@ -5,6 +5,9 @@ using Folio.Application.Presentation;
 using Folio.Application.Search;
 using Folio.Application.Seo;
 using Folio.Application.Work;
+using Folio.Domain.Common;
+using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -196,6 +199,44 @@ public static class PresentationUseCaseTests
             "the engineer lens keeps repository links");
         Check.True(engineer.Value.Skills.Count >= recruiter.Value.Skills.Count,
             "the recruiter lens shows primary skills only");
+
+        // FIELD-REFERENCE places DesignFacet.Client on the case-study head and in the CV. Both
+        // DesignFacet and FilmFacet have carried a client since they were written, and no CV ever
+        // read one - so a designer's CV listed commissioned work without saying who commissioned
+        // it, which is the column a reader looks for first.
+        var commissioned = WorkItem.Create(
+            new PortfolioId(portfolioId), "Identity for a festival", "A mark, a grid, and a rule.",
+            Slug.Create("festival-identity").Value,
+            DateRange.Create(new DateOnly(2026, 4, 1), new DateOnly(2026, 5, 1)).Value,
+            new[] { DisciplineId.New() }).Value;
+
+        commissioned.SetCover(MediaId.New());
+        commissioned.ReplaceBlocks(new ContentBlock[]
+        {
+            RichTextBlock.Create(0, Markdown.Create("## The mark\nIt had to work at 16 pixels.").Value).Value
+        });
+
+        var design = DesignFacet.Create(
+            DisciplineId.New(), new ClientRef("Tbilisi Film Festival"),
+            Array.Empty<ToolId>(), new[] { "Logo", "Poster" });
+        Check.Ok(design, "a design facet with a client is accepted");
+
+        commissioned.SetFacet(design.Value);
+        Check.Ok(commissioned.Publish(w.Clock), "and the piece publishes");
+
+        w.Work.Items[commissioned.Id] = commissioned;
+
+        var withClient = await cv.Handle(new GetCvQuery("onise-dev", "Client"), default);
+        Check.Ok(withClient, "a CV is produced for the client lens");
+
+        var entry = withClient.Value.Projects.FirstOrDefault(p => p.Title == "Identity for a festival");
+        Check.True(entry is not null, "and it lists the commissioned piece");
+        Check.True(entry!.Client == "Tbilisi Film Festival",
+            $"naming who it was for (got {entry.Client ?? "nothing"})");
+
+        // Work with no client says nothing rather than inventing one.
+        Check.True(withClient.Value.Projects.Any(p => p.Client is null),
+            "while work that had no client carries none");
 
         var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work)
             .Handle(new GetSiteMapQuery("onise-dev"), default);

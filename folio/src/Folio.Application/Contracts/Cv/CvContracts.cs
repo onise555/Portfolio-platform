@@ -1,7 +1,15 @@
 namespace Folio.Application.Contracts;
 
+/// <summary>
+/// <paramref name="Client"/> is who the work was for. FIELD-REFERENCE places it on the case-study
+/// head <em>and</em> in the CV, and it reached neither: both <c>DesignFacet</c> and
+/// <c>FilmFacet</c> carry a client, and no CV ever read one. For commissioned work that is the
+/// line a reader looks for first, and a designer's CV that cannot name a client is a CV with the
+/// interesting column missing.
+/// </summary>
 public sealed record CvProjectDto(
-    string Title, string Summary, string? Link, IReadOnlyList<string> Technologies, string Period);
+    string Title, string Summary, string? Link, IReadOnlyList<string> Technologies, string Period,
+    string? Client = null);
 
 public sealed record CvDto(
     string Lens, string FullName, string? Headline, string? Location, string Availability,

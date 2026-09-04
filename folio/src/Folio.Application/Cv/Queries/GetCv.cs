@@ -62,7 +62,10 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
             w.Facet<CodeFacet>() is { } code
                 ? code.TechStack.Select(t => names.TryGetValue(t.Value, out var n) ? n : t.ToString()).ToList()
                 : Array.Empty<string>(),
-            Period(w.Period))).ToList();
+            Period(w.Period),
+            // Design first, then film: an item can hold both facets, and the design client is the
+            // commissioning one where they differ.
+            w.Facet<DesignFacet>()?.Client?.Name ?? w.Facet<FilmFacet>()?.Client?.Name)).ToList();
 
         var skills = portfolio.Skills
             .Where(s => lens.Value != CvLens.Recruiter || s.Tier == SkillTier.Primary)
