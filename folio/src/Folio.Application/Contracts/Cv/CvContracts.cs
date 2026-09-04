@@ -9,7 +9,12 @@ namespace Folio.Application.Contracts;
 /// </summary>
 public sealed record CvProjectDto(
     string Title, string Summary, string? Link, IReadOnlyList<string> Technologies, string Period,
-    string? Client = null);
+    string? Client = null,
+    // Which practice the piece is filed under. FIELD-REFERENCE puts disciplines in the list, in
+    // the filter and in the CV; the first two were built and this one was not, so a CV that
+    // deliberately mixes three disciplines could not say which was which - and separating them is
+    // the entire argument this portfolio makes.
+    IReadOnlyList<string>? Disciplines = null);
 
 public sealed record CvDto(
     string Lens, string FullName, string? Headline, string? Location, string Availability,

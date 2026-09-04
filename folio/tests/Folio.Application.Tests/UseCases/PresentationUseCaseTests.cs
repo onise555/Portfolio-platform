@@ -6,6 +6,7 @@ using Folio.Application.Search;
 using Folio.Application.Seo;
 using Folio.Application.Work;
 using Folio.Domain.Common;
+using Folio.Domain.Taxonomy;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.TestKit;
@@ -185,7 +186,7 @@ public static class PresentationUseCaseTests
 
         Check.Section("CV, SEO and search");
 
-        var cv = new GetCvHandler(w.Portfolios, w.Work, w.Technologies);
+        var cv = new GetCvHandler(w.Portfolios, w.Work, w.Technologies, w.Disciplines);
         Check.Fails(await cv.Handle(new GetCvQuery("onise-dev", "Astronaut"), default),
             "cv.lens", "unknown lens rejected");
 
@@ -233,6 +234,33 @@ public static class PresentationUseCaseTests
         Check.True(entry is not null, "and it lists the commissioned piece");
         Check.True(entry!.Client == "Tbilisi Film Festival",
             $"naming who it was for (got {entry.Client ?? "nothing"})");
+
+        // FIELD-REFERENCE puts disciplines in the list, in the filter and in the CV. The first two
+        // were built; a CV that deliberately mixes three practices could not say which was which,
+        // and separating them is the whole argument this portfolio makes.
+        var practice = Discipline.Create("Graphic design", Slug.Create("graphic-design").Value, 2).Value;
+        w.Disciplines.Items[practice.Id] = practice;
+
+        var labelled = WorkItem.Create(
+            new PortfolioId(portfolioId), "A poster series", "Six of them.",
+            Slug.Create("poster-series").Value,
+            DateRange.Create(new DateOnly(2026, 6, 1), null).Value,
+            new[] { practice.Id }).Value;
+
+        labelled.SetCover(MediaId.New());
+        labelled.ReplaceBlocks(new ContentBlock[]
+        {
+            RichTextBlock.Create(0, Markdown.Create("## Posters. Six of them.").Value).Value
+        });
+        labelled.SetFacet(DesignFacet.Create(practice.Id).Value);
+        labelled.Publish(w.Clock);
+        w.Work.Items[labelled.Id] = labelled;
+
+        var named = await cv.Handle(new GetCvQuery("onise-dev", "Client"), default);
+        var poster = named.Value.Projects.First(p => p.Title == "A poster series");
+
+        Check.True(poster.Disciplines is { Count: 1 } && poster.Disciplines[0] == "Graphic design",
+            $"and the CV says which practice a piece is filed under (got {string.Join(", ", poster.Disciplines ?? Array.Empty<string>())})");
 
         // Work with no client says nothing rather than inventing one.
         Check.True(withClient.Value.Projects.Any(p => p.Client is null),

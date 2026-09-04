@@ -21,13 +21,16 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly ITechnologyRepository _technologies;
+    private readonly IDisciplineRepository _disciplines;
 
     public GetCvHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work, ITechnologyRepository technologies)
+        IPortfolioRepository portfolios, IWorkItemRepository work,
+        ITechnologyRepository technologies, IDisciplineRepository disciplines)
     {
         _portfolios = portfolios;
         _work = work;
         _technologies = technologies;
+        _disciplines = disciplines;
     }
 
     public async Task<Result<CvDto>> Handle(GetCvQuery q, CancellationToken ct)
@@ -55,6 +58,12 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var take = lens.Value == CvLens.Recruiter ? 4 : ordered.Count;
 
+        // One query for every discipline named across the whole CV, in the same shape the
+        // technology names already use. Per project it would be a query per row, which is the
+        // N+1 ARCHITECTURE 06's registry exists to keep out.
+        var practices = await DisciplineNames.For(
+            _disciplines, ordered.Take(take).SelectMany(w => w.Disciplines), ct);
+
         var projects = ordered.Take(take).Select(w => new CvProjectDto(
             w.Title,
             w.Summary,
@@ -65,7 +74,12 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
             Period(w.Period),
             // Design first, then film: an item can hold both facets, and the design client is the
             // commissioning one where they differ.
-            w.Facet<DesignFacet>()?.Client?.Name ?? w.Facet<FilmFacet>()?.Client?.Name)).ToList();
+            w.Facet<DesignFacet>()?.Client?.Name ?? w.Facet<FilmFacet>()?.Client?.Name,
+            w.Disciplines
+                .Select(d => practices.TryGetValue(d, out var name) ? name : null)
+                .Where(name => name is not null)
+                .Select(name => name!)
+                .ToList())).ToList();
 
         var skills = portfolio.Skills
             .Where(s => lens.Value != CvLens.Recruiter || s.Tier == SkillTier.Primary)
