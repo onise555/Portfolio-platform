@@ -238,11 +238,39 @@ public static class PresentationUseCaseTests
         Check.True(withClient.Value.Projects.Any(p => p.Client is null),
             "while work that had no client carries none");
 
-        var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work)
+        var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
         Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/p/onise-dev",
             "sitemap lists the portfolio and its published work");
-        Check.Fails(await new GetSiteMapHandler(w.Portfolios, w.Work)
+
+        // SCHEMA warned about this and the fields were added without the sitemap being rewired to
+        // them: a page edited after publication kept its original lastmod, so a crawler was told
+        // nothing had changed and the edit waited for a recrawl that had no reason to come.
+        var itemEntry = sitemap.Value.Entries.First(e => e.Path != "/p/onise-dev");
+        var publishedAt = itemEntry.LastModified;
+
+        var edited = w.Clock.UtcNow.AddDays(30);
+        foreach (var touched in w.Work.Items.Values) w.Timestamps.Items[touched.Id] = edited;
+
+        var afterEdit = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+            .Handle(new GetSiteMapQuery("onise-dev"), default);
+
+        var movedEntry = afterEdit.Value.Entries.First(e => e.Path == itemEntry.Path);
+
+        Check.True(movedEntry.LastModified == edited,
+            $"an edit moves lastmod forward (was {publishedAt:d}, now {movedEntry.LastModified:d})");
+
+        // And never backwards. An item touched only before it went live must not advertise a date
+        // earlier than its own publication.
+        foreach (var touched in w.Work.Items.Values)
+            w.Timestamps.Items[touched.Id] = w.Clock.UtcNow.AddYears(-5);
+
+        var beforePublish = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+            .Handle(new GetSiteMapQuery("onise-dev"), default);
+
+        Check.True(beforePublish.Value.Entries.First(e => e.Path == itemEntry.Path).LastModified == publishedAt,
+            "while a timestamp older than publication is ignored - publication is the floor");
+        Check.Fails(await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
                 .Handle(new GetSiteMapQuery("does-not-exist"), default),
             "portfolio.not_found", "sitemap for an unknown portfolio answers not_found");
 

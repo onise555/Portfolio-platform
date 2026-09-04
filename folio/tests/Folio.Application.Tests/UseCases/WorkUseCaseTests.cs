@@ -255,6 +255,31 @@ public static class WorkUseCaseTests
             "setting a facet replaces it wholesale: a field left out is a field removed");
         Check.True(dto.Value.DisciplineIds.Single() == film, "the projection carries the disciplines");
 
+        // FilmFacet has carried a credit list since it was written - nine roles, an attribution
+        // line, a limit of thirty - and it persisted correctly and was dropped at the API
+        // boundary, so a filmmaker could not say who wrote the music.
+        var credited = await setFacet.Handle(new SetWorkItemFacetCommand(owner, episode.Value,
+            new FacetDto("film", Film: new FilmFacetDto("ShortFilm", "Director",
+                Credits: new[]
+                {
+                    new CreditDto("Music", "A composer", "Licensed under CC BY 4.0"),
+                    new CreditDto("Colour", "A colourist"),
+                }))), default);
+        Check.Ok(credited, "a film can carry its credits");
+
+        var withCredits = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
+        var credits = withCredits.Value.Facets.Single(f => f.Type == "film").Film!.Credits;
+
+        Check.True(credits is { Count: 2 }, $"and they come back ({credits?.Count ?? 0})");
+        Check.True(credits!.Any(c => c.Role == "Music" && c.Name == "A composer"
+                                     && c.Attribution == "Licensed under CC BY 4.0"),
+            "with the role, the name and the wording a licence requires");
+
+        Check.Fails(await setFacet.Handle(new SetWorkItemFacetCommand(owner, episode.Value,
+                new FacetDto("film", Film: new FilmFacetDto("ShortFilm", "Director",
+                    Credits: new[] { new CreditDto("Choreography", "Someone") }))), default),
+            "credit.role", "and a role the enum does not have is refused by name");
+
         Check.Section("Showcase, sharing, feedback, deletion");
 
         var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Work, w.Uow, w.Clock);

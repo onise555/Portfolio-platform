@@ -13,11 +13,14 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
+    private readonly IContentTimestamps _timestamps;
 
-    public GetSiteMapHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
+    public GetSiteMapHandler(
+        IPortfolioRepository portfolios, IWorkItemRepository work, IContentTimestamps timestamps)
     {
         _portfolios = portfolios;
         _work = work;
+        _timestamps = timestamps;
     }
 
     public async Task<Result<SiteMapDto>> Handle(GetSiteMapQuery q, CancellationToken ct)
@@ -28,13 +31,27 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
 
         var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
 
+        // lastmod is when the page last changed, not when it first went up. SCHEMA warned about
+        // this exactly: a case study edited after publication kept its original date, so a crawler
+        // was told nothing had changed and the edit waited for a recrawl with no reason to come.
+        // PublishedAt is the floor, because an item edited only before it went live should not
+        // advertise a date earlier than its own publication.
+        var changed = await _timestamps.ForPortfolio(portfolio.Id, ct);
+
+        DateTimeOffset Modified(WorkItem w) =>
+            changed.Items.TryGetValue(w.Id, out var at) && at > w.PublishedAt
+                ? at
+                : w.PublishedAt ?? changed.Portfolio;
+
         var entries = new List<SiteMapEntryDto>
         {
-            new($"/p/{portfolio.Slug.Value}", portfolio.PublishedAt, "weekly", "1.0")
+            new($"/p/{portfolio.Slug.Value}",
+                changed.Portfolio > portfolio.PublishedAt ? changed.Portfolio : portfolio.PublishedAt,
+                "weekly", "1.0")
         };
 
         entries.AddRange(items.Select(w =>
-            new SiteMapEntryDto($"/p/{portfolio.Slug.Value}/{w.Slug.Value}", w.PublishedAt, "monthly", "0.8",
+            new SiteMapEntryDto($"/p/{portfolio.Slug.Value}/{w.Slug.Value}", Modified(w), "monthly", "0.8",
                 // The primary language plus whatever this item was translated into. Listed only
                 // when there is more than one, because an hreflang set of one says nothing.
                 w.Translations.Count == 0

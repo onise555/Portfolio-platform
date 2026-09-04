@@ -16,6 +16,7 @@ public sealed class TestWorld
     public FakeMediaAssetRepository Media { get; } = new();
     public FakeTechnologyRepository Technologies { get; } = new();
     public FakeDisciplineRepository Disciplines { get; } = new();
+    public FakeContentTimestamps Timestamps { get; } = new();
     public FakeThreadRepository Threads { get; } = new();
     public FakeToolRepository Tools { get; } = new();
     public FakeTagRepository Tags { get; } = new();

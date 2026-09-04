@@ -68,7 +68,9 @@ public static class FacetMapper
             f.Video?.Value, f.Poster?.Value, (int?)f.Duration?.TotalSeconds,
             f.Client?.Name, f.Tools.Select(t => t.Value).ToList(),
             f.Aspect is { } a ? new AspectDto(a.Width, a.Height) : null,
-            f.SpokenLanguage, f.Subtitles.ToList(), f.ExternalUrl?.Value)),
+            f.SpokenLanguage, f.Subtitles.ToList(), f.ExternalUrl?.Value,
+            f.Credits.Select(c => new CreditDto(
+                c.Role.ToString(), c.Name, c.Attribution, c.Url?.Value)).ToList())),
 
         SequenceFacet q => new FacetDto("sequence", Sequence: new SequenceFacetDto(
             summarise
@@ -214,6 +216,9 @@ public static class FacetMapper
         var aspect = Aspect(dto.Aspect);
         if (aspect.IsFailure) return Result<WorkFacet>.Fail(aspect.Error);
 
+        var credits = Credits(dto.Credits);
+        if (credits.IsFailure) return Result<WorkFacet>.Fail(credits.Error);
+
         return Widen(FilmFacet.Create(
             format.Value, role.Value,
             dto.VideoId is null ? null : new MediaId(dto.VideoId.Value),
@@ -221,7 +226,35 @@ public static class FacetMapper
             dto.DurationSeconds is null ? null : TimeSpan.FromSeconds(dto.DurationSeconds.Value),
             string.IsNullOrWhiteSpace(dto.Client) ? null : new ClientRef(dto.Client),
             (dto.ToolIds ?? Array.Empty<Guid>()).Select(g => new ToolId(g)).ToList(),
-            aspect.Value, dto.SpokenLanguage, dto.Subtitles, external.Value));
+            aspect.Value, dto.SpokenLanguage, dto.Subtitles, external.Value, credits.Value));
+    }
+
+    /// <summary>
+    /// Credits, parsed one at a time so a bad role or a bad url names itself rather than failing
+    /// the whole facet with a shrug.
+    /// </summary>
+    private static Result<IReadOnlyList<Credit>> Credits(IReadOnlyList<CreditDto>? dtos)
+    {
+        if (dtos is null || dtos.Count == 0)
+            return Result<IReadOnlyList<Credit>>.Ok(Array.Empty<Credit>());
+
+        var credits = new List<Credit>(dtos.Count);
+
+        foreach (var dto in dtos)
+        {
+            var role = Mapping.ToEnum<CreditRole>(dto.Role, "credit.role");
+            if (role.IsFailure) return Result<IReadOnlyList<Credit>>.Fail(role.Error);
+
+            var url = Mapping.Optional(dto.Url, WebUrl.Create);
+            if (url.IsFailure) return Result<IReadOnlyList<Credit>>.Fail(url.Error);
+
+            var credit = Credit.Create(role.Value, dto.Name, dto.Attribution, url.Value);
+            if (credit.IsFailure) return Result<IReadOnlyList<Credit>>.Fail(credit.Error);
+
+            credits.Add(credit.Value);
+        }
+
+        return Result<IReadOnlyList<Credit>>.Ok(credits);
     }
 
     private static Result<WorkFacet> Sequence(SequenceFacetDto? dto)

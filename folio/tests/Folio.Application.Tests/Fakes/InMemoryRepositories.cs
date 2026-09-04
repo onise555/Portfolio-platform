@@ -534,3 +534,17 @@ public sealed class FakeSlugRedirectStore : ISlugRedirectStore
     public Task<string?> ResolveWorkItem(string portfolioSlug, string oldSlug, CancellationToken ct) =>
         Task.FromResult(WorkItems.TryGetValue((portfolioSlug, oldSlug), out var current) ? current : null);
 }
+
+/// <summary>
+/// Shadow timestamps, faked. The real one reads columns EF owns; a test world has no columns, so
+/// it answers with what it was told and nothing by default - which is also the honest default,
+/// because an item nobody has edited has no edit date to report.
+/// </summary>
+public sealed class FakeContentTimestamps : IContentTimestamps
+{
+    public DateTimeOffset PortfolioChangedAt { get; set; }
+    public Dictionary<WorkItemId, DateTimeOffset> Items { get; } = new();
+
+    public Task<LastModified> ForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
+        Task.FromResult(new LastModified(PortfolioChangedAt, Items));
+}

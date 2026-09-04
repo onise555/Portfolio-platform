@@ -49,12 +49,22 @@ public sealed record GameFacetDto(
 
 public sealed record AspectDto(int Width, int Height);
 
+/// <summary>One person or company on a film, and what they did.</summary>
+public sealed record CreditDto(string Role, string Name, string? Attribution = null, string? Url = null);
+
+/// <summary>
+/// <paramref name="Credits"/> was the field the domain had and the API did not. <c>FilmFacet</c>
+/// has carried a full credit list since it was written - nine roles, a licence attribution line,
+/// a limit of thirty and a rule that the same person cannot hold the same role twice - and it
+/// persisted correctly and was dropped at this boundary. So a filmmaker could not say who wrote
+/// the music, which on a film is not a detail: it is often a contractual obligation.
+/// </summary>
 public sealed record FilmFacetDto(
     string Format, string Role,
     Guid? VideoId = null, Guid? PosterId = null, int? DurationSeconds = null,
     string? Client = null, IReadOnlyList<Guid>? ToolIds = null, AspectDto? Aspect = null,
     string? SpokenLanguage = null, IReadOnlyList<string>? Subtitles = null,
-    string? ExternalUrl = null);
+    string? ExternalUrl = null, IReadOnlyList<CreditDto>? Credits = null);
 
 public sealed record PanelDto(
     int Order, Guid ImageId, string ShotNumber,
