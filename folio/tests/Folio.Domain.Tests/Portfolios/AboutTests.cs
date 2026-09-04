@@ -70,9 +70,26 @@ public static class AboutTests
                 SkillEmphasis.Create(tech, SkillTier.Secondary).Value
             }, clock),
             "portfolio.skills_duplicate", "duplicate technology emphasis rejected");
+
+        // BUILD-PLAN M13 and M22. Learning through Proficient are self-assessment and cost a
+        // reader nothing to discount; Advanced and Expert are the two that carry weight in a
+        // hiring conversation, so they are the two that must point at work.
+        Check.Fails(SkillEmphasis.Create(tech, SkillTier.Primary, null, SkillLevel.Expert),
+            "skill.evidence_required", "Expert with nothing behind it is refused");
+        Check.Fails(SkillEmphasis.Create(tech, SkillTier.Primary, null, SkillLevel.Advanced),
+            "skill.evidence_required", "and so is Advanced");
+
+        Check.Ok(SkillEmphasis.Create(tech, SkillTier.Primary, null, SkillLevel.Proficient),
+            "while Proficient needs none - it claims less, so it proves less");
+        Check.Ok(SkillEmphasis.Create(tech, SkillTier.Primary, null, SkillLevel.Expert,
+                evidence: new[] { WorkItemId.New() }),
+            "and Expert is accepted the moment it cites work");
+        Check.Ok(SkillEmphasis.Create(tech, SkillTier.Primary, null, level: null),
+            "a skill with no level stated is not a claim at all, so it needs no proof");
         Check.Ok(portfolio.ReplaceSkillEmphases(new[]
             {
-                SkillEmphasis.Create(tech, SkillTier.Primary, "3 projects incl. this site", SkillLevel.Advanced).Value,
+                SkillEmphasis.Create(tech, SkillTier.Primary, "3 projects incl. this site", SkillLevel.Advanced,
+                    evidence: new[] { WorkItemId.New() }).Value,
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Secondary).Value
             }, clock), "curated skills replaced");
 

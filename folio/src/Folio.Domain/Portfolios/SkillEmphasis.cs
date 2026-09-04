@@ -75,6 +75,15 @@ public sealed record SkillEmphasis
             return Result<SkillEmphasis>.Fail(new Error("skill.evidence_duplicate",
                 "Evidence items must be unique."));
 
+        // BUILD-PLAN M13 and M22 both name this, and it is the invariant the Evidence field exists
+        // for. Learning through Proficient are honest self-assessment and cost a reader nothing to
+        // discount. Advanced and Expert are the two that carry weight in a hiring conversation, so
+        // they are the two that have to point at work: a claim at that level with nothing behind
+        // it is exactly the claim a reader has no way to check and every reason to distrust.
+        if (level is SkillLevel.Advanced or SkillLevel.Expert && proof.Count == 0)
+            return Result<SkillEmphasis>.Fail(new Error("skill.evidence_required",
+                $"A skill claimed at {level} must cite at least one piece of work that used it."));
+
         return Result<SkillEmphasis>.Ok(new SkillEmphasis(
             technology, tier, note?.Trim(), level, fields.ToList(), proof.ToList()));
     }

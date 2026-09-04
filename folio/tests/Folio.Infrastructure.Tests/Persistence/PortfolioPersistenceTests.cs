@@ -63,7 +63,8 @@ public static class PortfolioPersistenceTests
             }, clock);
             portfolio.ReplaceSkillEmphases(new[]
             {
-                SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced).Value
+                SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced,
+                    evidence: new[] { WorkItemId.New() }).Value
             }, clock);
             portfolio.Publish(clock);
 

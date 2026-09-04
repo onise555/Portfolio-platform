@@ -20,7 +20,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Domain**: 162 types, 63 enums. Twenty-one aggregates, strongly typed ids, invariants in constructors.
 - **Application**: 187 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 193 Minimal API endpoints, 429 stable error codes, cookie auth `SameSite=Strict`.
+- **Api**: 193 Minimal API endpoints, 430 stable error codes, cookie auth `SameSite=Strict`.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own

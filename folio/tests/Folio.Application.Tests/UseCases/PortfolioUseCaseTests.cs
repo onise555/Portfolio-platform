@@ -102,8 +102,16 @@ public static class PortfolioUseCaseTests
         var skills = new ReplacePortfolioSkillsHandler(w.Portfolios, w.Uow, w.Clock);
         Check.Ok(await skills.Handle(new ReplacePortfolioSkillsCommand(owner.Value, pf.Value, new[]
         {
-            new SkillDto(csharp.Value, null, "Primary", "Advanced", "3 projects")
+            new SkillDto(csharp.Value, null, "Primary", "Advanced", "3 projects",
+                Evidence: new[] { Guid.NewGuid() })
         }), default), "skills replaced");
+
+        // BUILD-PLAN M13, over the wire rather than in the domain: the same claim without work
+        // behind it is refused before it reaches the aggregate.
+        Check.Fails(await skills.Handle(new ReplacePortfolioSkillsCommand(owner.Value, pf.Value, new[]
+        {
+            new SkillDto(csharp.Value, null, "Primary", "Advanced", "3 projects")
+        }), default), "skill.evidence_required", "and Advanced with no evidence is refused here too");
 
         Check.Section("Publication lifecycle");
 

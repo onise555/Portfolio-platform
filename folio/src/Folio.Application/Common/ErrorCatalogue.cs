@@ -328,6 +328,7 @@ public static class ErrorCatalogue
         new("skill.disciplines_limit", "A skill can be attributed to at most {value} disciplines."),
         new("skill.evidence_duplicate", "Evidence items must be unique."),
         new("skill.evidence_limit", "A skill can cite at most {value} pieces of evidence."),
+        new("skill.evidence_required", "A skill claimed at {value} must cite at least one piece of work that used it."),
         new("skill.note_long", "Skill note exceeds 200 characters."),
         new("slug.empty", "Slug is required."),
         new("slug.too_long", "Slug must be at most {value} characters."),
