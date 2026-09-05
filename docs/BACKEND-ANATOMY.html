@@ -1,0 +1,1432 @@
+<title>Backend Anatomy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --new:#2F6B4F;--new-bg:#E2EDE7;
+  --keep:#4A5C6A;--keep-bg:#E7ECEF;
+  --gone:#8C2A17;--gone-bg:#F5E0DB;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);max-width:1280px;margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
+@media (min-width:1080px){.wrap{grid-template-columns:200px minmax(0,1fr);gap:var(--s7);align-items:start}}
+.mast{grid-column:1/-1;border-bottom:1px solid var(--rule);padding-bottom:var(--s5)}
+.eyebrow{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.2rem,5vw,3.1rem);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 var(--s3);max-inline-size:15ch;text-wrap:balance}
+.stand{font-size:1.15rem;color:var(--ink-2);max-inline-size:64ch;margin:0 0 var(--s4)}
+.counts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-family:var(--mono);font-size:13px;color:var(--muted)}
+.counts b{color:var(--accent);font-weight:500}
+nav{font-family:var(--sans);font-size:13px}
+@media (min-width:1080px){nav{position:sticky;top:var(--s4)}}
+nav h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--rule)}
+nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--ink-2);text-decoration:none;display:grid;grid-template-columns:1.6em 1fr;gap:var(--s2);padding:3px 0}
+nav a:hover,nav a:hover span{color:var(--accent)}
+nav a span{color:var(--muted);font-family:var(--mono)}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--s7)}
+section{scroll-margin-top:var(--s4)}
+h2.h{font-size:2rem;line-height:1.12;letter-spacing:-.015em;font-weight:700;margin:0 0 var(--s3);display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline;text-wrap:balance}
+h2.h .n{font-family:var(--mono);font-size:1.05rem;color:var(--accent);font-weight:500}
+h3{font-size:1.28rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s3);text-wrap:balance}
+h3:first-of-type{margin-top:var(--s5)}
+p{margin:0 0 var(--s3);max-inline-size:68ch}
+.lede{font-size:1.1rem;color:var(--ink-2);max-inline-size:64ch}
+ul{margin:0 0 var(--s3);padding-left:1.15em;max-inline-size:68ch}
+li{margin-bottom:6px}li::marker{color:var(--accent)}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;margin:0 0 var(--s4)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+th{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td code{font-size:.86em}
+td:first-child{white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums;text-align:right;font-family:var(--mono);color:var(--accent)}
+td.wrapcell{white-space:normal}
+td.wrapcell code{display:inline-block;margin:1px 2px 1px 0}
+.t{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+.t.n{color:var(--new);background:var(--new-bg);border-color:var(--new)}
+.t.k{color:var(--keep);background:var(--keep-bg);border-color:var(--keep)}
+.t.g{color:var(--gone);background:var(--gone-bg);border-color:var(--gone)}
+.t.a{color:var(--accent);background:var(--accent-wash);border-color:var(--accent)}
+.dia{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s4);margin:0 0 var(--s4);overflow-x:auto}
+.dia pre.mermaid{margin:0;background:none;border:none;padding:0}
+.cap{font-family:var(--sans);font-size:12px;color:var(--muted);margin:0 0 var(--s4);max-inline-size:70ch}
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note .lb{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note p:last-child{margin-bottom:0}
+footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* the figure strip */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:4px;margin:0 0 var(--s4);overflow:hidden}
+.fig{background:var(--surface);padding:var(--s4) var(--s3)}
+.fig b{display:block;font-family:var(--mono);font-size:1.9rem;line-height:1;color:var(--accent);font-weight:500;font-variant-numeric:tabular-nums}
+.fig span{display:block;font-family:var(--sans);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:var(--s2)}
+.fig i{display:block;font-style:normal;font-size:12.5px;color:var(--ink-2);margin-top:var(--s2);line-height:1.4}
+
+/* the card grid used for tables and aggregates */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:var(--s4);margin:0 0 var(--s4)}
+.card{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s3);min-width:0}
+.card .ch{border-bottom:1px solid var(--rule-2);padding-bottom:var(--s2);margin-bottom:var(--s3)}
+.card h4{margin:0 0 var(--s2);font-size:1rem;font-weight:600}
+.card h4 code{background:none;border:none;padding:0;font-size:1em;color:var(--ink)}
+.card .meta{font-family:var(--sans);font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.card .meta .n{font-family:var(--mono);color:var(--accent)}
+.card .tw{margin:0;border:none}
+.card table{font-size:12.5px}
+.card td{padding:4px 6px;border-bottom:1px solid var(--rule-2)}
+.card td:first-child{width:44%}
+.card .sub{margin-top:var(--s3);border-top:1px solid var(--rule-2);padding-top:var(--s2)}
+.card .sub h5{margin:0 0 var(--s1);font-family:var(--sans);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+ul.tight{margin:0;padding-left:1em;font-size:12.5px}
+ul.tight li{margin:0 0 2px}
+.nu{color:var(--muted);font-family:var(--mono);font-size:11px;margin-left:2px}
+.len{color:var(--muted);font-family:var(--mono);font-size:10.5px;margin-left:5px}
+.ty{color:var(--ink-2)}
+.muted{color:var(--muted)}
+
+/* the verdict grid */
+.verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--s3);margin:0 0 var(--s4)}
+.v{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s3);border-top:3px solid var(--rule)}
+.v.good{border-top-color:var(--new)}
+.v.fair{border-top-color:var(--keep)}
+.v.weak{border-top-color:var(--gone)}
+.v h4{margin:0 0 var(--s1);font-size:1rem;font-weight:600}
+.v .grade{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:var(--s2)}
+.v.good .grade{color:var(--new)}
+.v.fair .grade{color:var(--keep)}
+.v.weak .grade{color:var(--gone)}
+.v p{font-size:14px;margin:0;max-inline-size:none}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="eyebrow">Folio · ბექენდის ანატომია</p>
+  <h1>Backend Anatomy</h1>
+  <p class="stand">
+    ყოველი ცხრილი, ყოველი სვეტი, ყოველი კავშირი და ყოველი აგრეგატი — EF-ის იმ მოდელიდან
+    ამოღებული, რომელსაც პროგრამა მართლა აშენებს, პლუს C4-ის ოთხი დონე და გულწრფელი შეფასება.
+  </p>
+  <div class="counts">
+    <span><b>33</b> ცხრილი</span>
+    <span><b>332</b> სვეტი</span>
+    <span><b>39</b> კავშირი</span>
+    <span><b>21</b> აგრეგატი</span>
+    <span><b>162</b> დომენის ტიპი</span>
+    <span><b>63</b> enum</span>
+    <span><b>190</b> use case</span>
+  </div>
+</header>
+
+<nav aria-label="სარჩევი">
+  <h2>ანატომია</h2>
+  <ol>
+    <li><a href="#n"><span>1</span> რიცხვები</a></li>
+    <li><a href="#c1"><span>2</span> C4 · კონტექსტი</a></li>
+    <li><a href="#c2"><span>3</span> C4 · კონტეინერები</a></li>
+    <li><a href="#c3"><span>4</span> C4 · კომპონენტები</a></li>
+    <li><a href="#rel"><span>5</span> კავშირები</a></li>
+    <li><a href="#tab"><span>6</span> ცხრილები</a></li>
+    <li><a href="#agg"><span>7</span> აგრეგატები</a></li>
+    <li><a href="#en"><span>8</span> Enum-ები</a></li>
+    <li><a href="#uc"><span>9</span> Use case-ები</a></li>
+    <li><a href="#ver"><span>10</span> შეფასება</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="n">
+  <h2 class="h"><span class="n">1</span> რიცხვები</h2>
+  <p class="lede">
+    ყველა ეს ციფრი რეფლექსიით არის აღებული აწყობილი ასემბლიებიდან და EF-ის მოდელიდან —
+    იმავე ორი წყაროდან, რომელსაც <code>DocumentationRules</code> იყენებს. ანუ ისინი ვერ
+    დაშორდებიან იმ რიცხვებს, რომლებსაც სუიტი ამტკიცებს.
+  </p>
+
+  <div class="figs">
+    <div class="fig"><b>33</b><span>ცხრილი</span><i>332 სვეტი, 46 ინდექსი (16 unique)</i></div>
+    <div class="fig"><b>39</b><span>კავშირი</span><i>მხოლოდ 5 არის foreign key</i></div>
+    <div class="fig"><b>21</b><span>აგრეგატი</span><i>162 დომენის ტიპი</i></div>
+    <div class="fig"><b>190</b><span>use case</span><i>130 ბრძანება, 60 მოთხოვნა</i></div>
+    <div class="fig"><b>104</b><span>DTO</span><i>16 დომენის მოვლენა</i></div>
+    <div class="fig"><b>63</b><span>enum</span><i>დახურული სიები, არა თავისუფალი ტექსტი</i></div>
+  </div>
+
+  <h3>რას ამბობს სვეტების შემადგენლობა</h3>
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>რამდენი</th><th>რას ნიშნავს</th></tr></thead>
+    <tbody>
+      <tr><td>JSON სვეტი</td><td class="num">42</td>
+        <td>აგრეგატის შიდა კოლექციები ერთ სვეტში. ეს არის მიზეზი, რატომაც ცხრილების რაოდენობა
+            (33) დომენის ტიპებზე (162) ბევრად ნაკლებია.</td></tr>
+      <tr><td>კონვერტირებული სვეტი</td><td class="num">191</td>
+        <td>ძლიერტიპიზებული id-ები და value object-ები. ბაზაში პრიმიტივია, კოდში — არა.</td></tr>
+      <tr><td>ჩრდილოვანი სვეტი</td><td class="num">63</td>
+        <td><code>CreatedAtUtc</code>, <code>UpdatedAtUtc</code>, <code>ConcurrencyStamp</code> —
+            ცენტრალურად დამატებული <code>OnModelCreating</code>-ში, არა ხელით თითო კლასზე.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="c1">
+  <h2 class="h"><span class="n">2</span> C4 · დონე 1 — კონტექსტი</h2>
+  <p class="lede">
+    ვინ ელაპარაკება სისტემას და რას ელაპარაკება ის. ოთხი მკითხველი, ოთხი გარე სერვისი.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+flowchart TB
+  visitor([მნახველი<br/>ბრაუზერი])
+  owner([მფლობელი<br/>ბრაუზერი])
+  crawler([საძიებო რობოტი])
+  agent([AI აგენტი<br/>llms.txt])
+
+  folio[Folio<br/>პორტფოლიოს პლატფორმა]
+
+  mail[(SMTP relay)]
+  tg[(Telegram)]
+  now[(IndexNow)]
+  llm[(მოდელის პროვაიდერი)]
+
+  visitor --> folio
+  owner --> folio
+  crawler --> folio
+  agent --> folio
+
+  folio --> mail
+  folio --> tg
+  folio --> now
+  folio --> llm
+  </pre></div>
+
+  <p class="cap">
+    გარე დამოკიდებულებები რეალურია, არა დაგეგმილი: ოთხივე <code>HttpClient</code>-ით ან
+    <code>SmtpClient</code>-ით არის განხორციელებული <code>Folio.Infrastructure</code>-ში.
+  </p>
+
+  <div class="note">
+    <span class="lb">რაც აქ არ წერია</span>
+    <p>
+      ფრონტენდი. ის შეგნებულად გადადებულია, ანუ დღეს ერთადერთი კლიენტი, რომელიც ამ სისტემას
+      ნამდვილად იყენებს, ტესტების HTTP-კლიენტია. ეს C4-ის კონტექსტის დონეზე მნიშვნელოვანი
+      გამოტოვებაა: სისტემა თავის მთავარ მომხმარებელს ჯერ არ შეხვედრია.
+    </p>
+  </div>
+</section>
+
+<section id="c2">
+  <h2 class="h"><span class="n">3</span> C4 · დონე 2 — კონტეინერები</h2>
+  <p class="lede">
+    <code>DEPLOYMENT.md</code> ამას ერთი წინადადებით აყალიბებს: <em>ერთი პროცესი, ერთი ბაზა,
+    ერთი დისკი.</em> ეს გადაწყვეტილებაა და არა შემთხვევითობა — და მას შედეგები აქვს.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+flowchart TB
+  proxy[reverse proxy<br/>TLS, gzip]
+
+  subgraph process[ერთი პროცესი · Kestrel]
+    api[Folio.Api<br/>Minimal API · 196 endpoint]
+    cache[[output cache]]
+    ob[OutboxDispatcher]
+    sp[ScheduledPublisher]
+    mv[MediaVariantWorker]
+    sw[IdempotencySweeper]
+  end
+
+  db[(რელაციური ბაზა<br/>SQL Server · 33 ცხრილი)]
+  disk[/media დირექტორია<br/>ფაილები დისკზე/]
+
+  proxy --> api
+  api --> cache
+  api --> db
+  api --> disk
+  ob --> db
+  sp --> db
+  mv --> db
+  mv --> disk
+  sw --> db
+  </pre></div>
+
+  <p class="cap">
+    ოთხივე ფონური მუშაკი <code>BackgroundService</code>-ია იმავე პროცესში.
+    თითოეული თავს იცავს <code>static SemaphoreSlim OneAtATime</code>-ით.
+  </p>
+
+  <div class="note">
+    <span class="lb">კონტეინერის დონის ჭერი</span>
+    <p>
+      ის სემაფორი <strong>პროცესის შიგნითაა</strong>. ანუ „ერთდროულად ერთი" გარანტია
+      მოქმედებს ერთ პროცესზე, არა სისტემაზე. ორი რეპლიკა ერთსა და იმავე მოლოდინში მყოფ
+      სტრიქონებს წაიკითხავდა და თითოეულს ორჯერ მიაწოდებდა. Inbox
+      (<code>ProcessedMessages</code>) მიმღების მხარეს დუბლიკატს იჭერს, მაგრამ
+      <em>გამავალი</em> ეფექტი — გაგზავნილი ელფოსტა, Telegram-ის შეტყობინება — უკვე გასული
+      იქნებოდა.
+    </p>
+    <p>
+      ეს დეფექტი <strong>არ არის</strong>, რადგან ერთპროცესიანობა დოკუმენტირებული და
+      დასაბუთებული გადაწყვეტილებაა. მაგრამ ჭერია: ჰორიზონტალური მასშტაბირება ამ სისტემაში
+      დღეს არა კონფიგურაციის, არამედ კოდის საკითხია — და ერთი პროცესი ნიშნავს, რომ დეპლოი
+      მოკლე გათიშვაა, არა rolling restart.
+    </p>
+  </div>
+</section>
+
+<section id="c3">
+  <h2 class="h"><span class="n">4</span> C4 · დონე 3 — კომპონენტები</h2>
+  <p class="lede">
+    ოთხი პროექტი და დამოკიდებულების ერთი მიმართულება. <code>Folio.Domain</code>-ს არაფერზე
+    აქვს დამოკიდებულება — ეს არის ის, რასაც ArchitectureRules ყოველ გაშვებაზე ამოწმებს.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+flowchart LR
+  api[Folio.Api<br/>endpoint-ები, auth, ქეში]
+  app[Folio.Application<br/>use case-ები, კონტრაქტები]
+  dom[Folio.Domain<br/>აგრეგატები, წესები]
+  inf[Folio.Infrastructure<br/>EF, outbox, media, SMTP]
+
+  api --> app
+  api --> inf
+  inf --> app
+  app --> dom
+  inf --> dom
+  </pre></div>
+
+  <p class="cap">
+    ორი მიგრაციის ასემბლია — <code>Folio.Migrations.Sqlite</code> და
+    <code>Folio.Migrations.SqlServer</code> — თითო 12 მიგრაციით, პარიტეტი ტესტით დაცული.
+  </p>
+</section>
+
+<section id="rel">
+  <h2 class="h"><span class="n">5</span> კავშირები</h2>
+  <p class="lede">
+    ეს არის ამ ბაზის ყველაზე მნიშვნელოვანი ფაქტი: <strong>39 კავშირიდან მხოლოდ
+    5 არის foreign key.</strong> დანარჩენ 34-ს ბაზაში არაფერი იცავს.
+  </p>
+
+  <p>
+    ეს არ არის დაუდევრობა — ARCHITECTURE 05 კრძალავს foreign key-ს აგრეგატის საზღვრის
+    გადაღმა. ხუთივე დეკლარირებული FK ერთი აგრეგატის შიგნითაა: <code>WorkItems</code> და მისი
+    ხუთი საპროექციო ცხრილი. ყველა დანარჩენი კავშირი ძლიერტიპიზებული id-ია სვეტში, და მას
+    კოდი იცავს — წაშლის guard და <code>ReferenceGuardTests</code>.
+  </p>
+
+  <div class="dia"><pre class="mermaid">
+flowchart LR
+  ContentSnapshots -->|id| Portfolios
+  ContentSnapshots -->|id| Users
+  ContentSnapshots -->|id| WorkItems
+  Conversations -->|id| Portfolios
+  Conversations -->|id| Users
+  Feedbacks -->|id| Portfolios
+  Feedbacks -->|id| Users
+  MediaAssets -->|id| Users
+  MediaCollections -->|id| Users
+  MediaCollections -->|id| WorkItems
+  MediaReferences -->|id| MediaAssets
+  NotificationSettings -->|id| Portfolios
+  Pages -->|id| Portfolios
+  Portfolios -->|id| Users
+  PresentationProfiles -->|id| Portfolios
+  Redirects -->|id| Portfolios
+  ShareLinks -->|id| Portfolios
+  ShareLinks -->|id| Users
+  ShareLinks -->|id| WorkItems
+  SiteSettings -->|id| MediaAssets
+  SiteSettings -->|id| Portfolios
+  SpecPresets -->|id| Portfolios
+  Threads -->|id| Portfolios
+  Users -->|id| MediaAssets
+  WorkItemDisciplines -->|FK| WorkItems
+  WorkItemFacets -->|FK| WorkItems
+  WorkItemTags -->|FK| WorkItems
+  WorkItemTechnologies -->|FK| WorkItems
+  WorkItemTools -->|FK| WorkItems
+  WorkItems -->|id| MediaAssets
+  WorkItems -->|id| Portfolios
+  </pre></div>
+
+  <p class="cap">
+    ოთხი ყველაზე ხშირად მითითებული ცხრილი. სრული სია ქვემოთ.
+  </p>
+
+  <h3>ვისზე მიუთითებენ ყველაზე ხშირად</h3>
+  <div class="tw"><table>
+    <thead><tr><th>ცხრილი</th><th>მითითება</th><th>საიდან</th></tr></thead>
+    <tbody>      <tr><td><code>Portfolios</code></td><td class="num">12</td><td class="wrapcell"><code>ContentSnapshots</code> <code>Conversations</code> <code>Feedbacks</code> <code>NotificationSettings</code> <code>Pages</code> <code>PresentationProfiles</code> <code>Redirects</code> <code>ShareLinks</code> <code>SiteSettings</code> <code>SpecPresets</code> <code>Threads</code> <code>WorkItems</code></td></tr>
+      <tr><td><code>WorkItems</code></td><td class="num">8</td><td class="wrapcell"><code>ContentSnapshots</code> <code>MediaCollections</code> <code>ShareLinks</code> <code>WorkItemDisciplines</code> <code>WorkItemFacets</code> <code>WorkItemTags</code> <code>WorkItemTechnologies</code> <code>WorkItemTools</code></td></tr>
+      <tr><td><code>Users</code></td><td class="num">7</td><td class="wrapcell"><code>ContentSnapshots</code> <code>Conversations</code> <code>Feedbacks</code> <code>MediaAssets</code> <code>MediaCollections</code> <code>Portfolios</code> <code>ShareLinks</code></td></tr>
+      <tr><td><code>MediaAssets</code></td><td class="num">5</td><td class="wrapcell"><code>MediaReferences</code> <code>SiteSettings</code> <code>Users</code> <code>WorkItems</code></td></tr>
+      <tr><td><code>PresentationProfiles</code></td><td class="num">2</td><td class="wrapcell"><code>ContentSnapshots</code> <code>Portfolios</code></td></tr>
+      <tr><td><code>Disciplines</code></td><td class="num">2</td><td class="wrapcell"><code>ShareLinks</code> <code>WorkItemDisciplines</code></td></tr>
+      <tr><td><code>Tags</code></td><td class="num">1</td><td class="wrapcell"><code>WorkItemTags</code></td></tr>
+      <tr><td><code>Technologies</code></td><td class="num">1</td><td class="wrapcell"><code>WorkItemTechnologies</code></td></tr>
+      <tr><td><code>Tools</code></td><td class="num">1</td><td class="wrapcell"><code>WorkItemTools</code></td></tr></tbody>
+  </table></div>
+
+  <h3>სრული გრაფი</h3>
+  <div class="tw"><table>
+    <thead><tr><th>საიდან</th><th>სვეტი</th><th>სად</th><th>ტიპი</th><th>დაცვა</th></tr></thead>
+    <tbody>      <tr><td><code>ContentSnapshots</code></td><td><code>Author</code></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ContentSnapshots</code></td><td><code>Portfolio</code><span class="nu">?</span></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ContentSnapshots</code></td><td><code>Profile</code><span class="nu">?</span></td><td><code>PresentationProfiles</code></td><td><code class="ty">PresentationProfileId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ContentSnapshots</code></td><td><code>WorkItem</code><span class="nu">?</span></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Conversations</code></td><td><code>OwnerId</code><span class="nu">?</span></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Conversations</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Feedbacks</code></td><td><code>ModeratedBy</code><span class="nu">?</span></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Feedbacks</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>MediaAssets</code></td><td><code>OwnerId</code></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>MediaCollections</code></td><td><code>OwnerId</code></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>MediaCollections</code></td><td><code>WorkItem</code><span class="nu">?</span></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>MediaReferences</code></td><td><code>MediaId</code></td><td><code>MediaAssets</code></td><td><code class="ty">MediaId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>NotificationSettings</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Pages</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Portfolios</code></td><td><code>OwnerId</code></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Portfolios</code></td><td><code>ThemeId</code><span class="nu">?</span></td><td><code>PresentationProfiles</code></td><td><code class="ty">PresentationProfileId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>PresentationProfiles</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Redirects</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td><code>CreatedBy</code><span class="nu">?</span></td><td><code>Users</code></td><td><code class="ty">UserId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td><code>Focus</code><span class="nu">?</span></td><td><code>Disciplines</code></td><td><code class="ty">DisciplineId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>ShareLinks</code></td><td><code>ScopedTo</code><span class="nu">?</span></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>SiteSettings</code></td><td><code>DefaultOgImage</code><span class="nu">?</span></td><td><code>MediaAssets</code></td><td><code class="ty">MediaId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>SiteSettings</code></td><td><code>Favicon</code><span class="nu">?</span></td><td><code>MediaAssets</code></td><td><code class="ty">MediaId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>SiteSettings</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>SpecPresets</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Threads</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>Users</code></td><td><code>Avatar</code><span class="nu">?</span></td><td><code>MediaAssets</code></td><td><code class="ty">MediaId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItemDisciplines</code></td><td><code>DisciplineId</code></td><td><code>Disciplines</code></td><td><code class="ty">DisciplineId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItemDisciplines</code></td><td><code>WorkItemId</code></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t n">FK</span></td></tr>
+      <tr><td><code>WorkItemFacets</code></td><td><code>WorkItemId</code></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t n">FK</span></td></tr>
+      <tr><td><code>WorkItemTags</code></td><td><code>TagId</code></td><td><code>Tags</code></td><td><code class="ty">TagId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItemTags</code></td><td><code>WorkItemId</code></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t n">FK</span></td></tr>
+      <tr><td><code>WorkItemTechnologies</code></td><td><code>TechnologyId</code></td><td><code>Technologies</code></td><td><code class="ty">TechnologyId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItemTechnologies</code></td><td><code>WorkItemId</code></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t n">FK</span></td></tr>
+      <tr><td><code>WorkItemTools</code></td><td><code>ToolId</code></td><td><code>Tools</code></td><td><code class="ty">ToolId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItemTools</code></td><td><code>WorkItemId</code></td><td><code>WorkItems</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t n">FK</span></td></tr>
+      <tr><td><code>WorkItems</code></td><td><code>CoverImage</code><span class="nu">?</span></td><td><code>MediaAssets</code></td><td><code class="ty">MediaId</code></td><td><span class="t g">კოდი</span></td></tr>
+      <tr><td><code>WorkItems</code></td><td><code>PortfolioId</code></td><td><code>Portfolios</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t g">კოდი</span></td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="tab">
+  <h2 class="h"><span class="n">6</span> ცხრილები</h2>
+  <p class="lede">
+    ყველა 33 ცხრილი და მისი ყველა სვეტი, EF-ის მოდელიდან. <span class="t a">pk</span>
+    პირველადი გასაღები, <span class="t a">json</span> სერიალიზებული კოლექცია,
+    <span class="t k">shadow</span> ჩრდილოვანი სვეტი, <span class="t n">stamp</span>
+    კონკურენტულობის ნიშანი, <code>?</code> nullable.
+  </p>
+  <div class="cards">  <article class="card" id="t-ContentSnapshots">
+    <header class="ch"><h4><code>ContentSnapshots</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">13 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">SnapshotId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Author</code></td><td><code class="ty">UserId</code></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Label</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>Payload</code></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>PayloadHash</code></td><td><code class="ty">String</code><span class="len">64</span></td><td> </td></tr>
+      <tr><td><code>Portfolio</code><span class="nu">?</span></td><td><code class="ty">PortfolioId?</code></td><td> </td></tr>
+      <tr><td><code>Profile</code><span class="nu">?</span></td><td><code class="ty">PresentationProfileId?</code></td><td> </td></tr>
+      <tr><td><code>Revision</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>WorkItem</code><span class="nu">?</span></td><td><code class="ty">WorkItemId?</code></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>Portfolio, Revision</code></li><li><code>Profile, Revision</code></li><li><code>WorkItem, Revision</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Conversations">
+    <header class="ch"><h4><code>Conversations</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">13 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">ConversationId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Face</code></td><td><code class="ty">ConversationFace</code><span class="len">20</span></td><td> </td></tr>
+      <tr><td><code>LastActivityAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>OwnerId</code><span class="nu">?</span></td><td><code class="ty">UserId?</code></td><td> </td></tr>
+      <tr><td><code>Pending</code><span class="nu">?</span></td><td><code class="ty">PendingAction</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>SessionKey</code></td><td><code class="ty">String</code><span class="len">100</span></td><td> </td></tr>
+      <tr><td><code>StartedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_turns</code></td><td><code class="ty">List&lt;ConversationTurn&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>ExpiresAt</code></li><li><code>PortfolioId, SessionKey</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Disciplines">
+    <header class="ch"><h4><code>Disciplines</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">7 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">DisciplineId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-EmailSuppressions">
+    <header class="ch"><h4><code>EmailSuppressions</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">9 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">EmailSuppressionId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Address</code></td><td><code class="ty">String</code><span class="len">320</span></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Detail</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">500</span></td><td> </td></tr>
+      <tr><td><code>ExpiresAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Reason</code></td><td><code class="ty">SuppressionReason</code><span class="len">20</span></td><td> </td></tr>
+      <tr><td><code>SuppressedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Address</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Feedbacks">
+    <header class="ch"><h4><code>Feedbacks</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">20 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">FeedbackId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Author</code></td><td><code class="ty">Author</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Body</code></td><td><code class="ty">FeedbackBody</code><span class="len">2000</span></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>ConsentText</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">1000</span></td><td> </td></tr>
+      <tr><td><code>ConsentedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">FeedbackKind</code></td><td> </td></tr>
+      <tr><td><code>ModeratedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>ModeratedBy</code><span class="nu">?</span></td><td><code class="ty">UserId?</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>PublishedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Rating</code><span class="nu">?</span></td><td><code class="ty">Rating?</code></td><td> </td></tr>
+      <tr><td><code>RejectionReason</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">2000</span></td><td> </td></tr>
+      <tr><td><code>Reply</code><span class="nu">?</span></td><td><code class="ty">OwnerReply</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Source</code></td><td><code class="ty">FeedbackSource</code></td><td> </td></tr>
+      <tr><td><code>Status</code></td><td><code class="ty">ModerationStatus</code></td><td> </td></tr>
+      <tr><td><code>SubmittedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Target</code></td><td><code class="ty">FeedbackTarget</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>PortfolioId, Status, SubmittedAt</code></li></ul></div>
+  </article>
+  <article class="card" id="t-MediaAssets">
+    <header class="ch"><h4><code>MediaAssets</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">22 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">MediaId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>AltText</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">300</span></td><td> </td></tr>
+      <tr><td><code>Attribution</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>Bytes</code><span class="nu">?</span></td><td><code class="ty">Int64?</code></td><td> </td></tr>
+      <tr><td><code>Checksum</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>ContentType</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">100</span></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>DurationMs</code><span class="nu">?</span></td><td><code class="ty">Int32?</code></td><td> </td></tr>
+      <tr><td><code>FocalX</code><span class="nu">?</span></td><td><code class="ty">Decimal?</code></td><td> </td></tr>
+      <tr><td><code>FocalY</code><span class="nu">?</span></td><td><code class="ty">Decimal?</code></td><td> </td></tr>
+      <tr><td><code>Height</code><span class="nu">?</span></td><td><code class="ty">Int32?</code></td><td> </td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">MediaKind</code></td><td> </td></tr>
+      <tr><td><code>License</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>OriginalFileName</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td> </td></tr>
+      <tr><td><code>Placeholder</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">200</span></td><td> </td></tr>
+      <tr><td><code>StorageKey</code></td><td><code class="ty">String</code><span class="len">500</span></td><td> </td></tr>
+      <tr><td><code>Title</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Width</code><span class="nu">?</span></td><td><code class="ty">Int32?</code></td><td> </td></tr>
+      <tr><td><code>_variants</code></td><td><code class="ty">List&lt;MediaVariant&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>OwnerId, Kind</code></li></ul></div>
+  </article>
+  <article class="card" id="t-MediaCollections">
+    <header class="ch"><h4><code>MediaCollections</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">9 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">MediaCollectionId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">MediaCollectionKind</code></td><td> </td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>WorkItem</code><span class="nu">?</span></td><td><code class="ty">WorkItemId?</code></td><td> </td></tr>
+      <tr><td><code>_items</code></td><td><code class="ty">List&lt;MediaCollectionItem&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>WorkItem</code></li><li><code>OwnerId, Kind</code></li></ul></div>
+  </article>
+  <article class="card" id="t-NotificationSettings">
+    <header class="ch"><h4><code>NotificationSettings</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">7 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">NotificationSettingsId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>TelegramChatId</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">40</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_preferences</code></td><td><code class="ty">List&lt;NotificationPreference&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>PortfolioId</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Pages">
+    <header class="ch"><h4><code>Pages</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">13 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">PageId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">PageKind</code></td><td> </td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>ShowInFooter</code></td><td><code class="ty">Boolean</code></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td> </td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code><span class="len">120</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_blocks</code></td><td><code class="ty">List&lt;ContentBlock&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>PortfolioId, Slug</code></li><li><code>PortfolioId, ShowInFooter, Order</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Portfolios">
+    <header class="ch"><h4><code>Portfolios</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">21 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">PortfolioId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>Contact</code></td><td><code class="ty">ContactInfo</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>DefaultLocale</code></td><td><code class="ty">String</code><span class="len">8</span></td><td> </td></tr>
+      <tr><td><code>FeedbackPolicy</code></td><td><code class="ty">FeedbackPolicy</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td> </td></tr>
+      <tr><td><code>Profile</code></td><td><code class="ty">Profile</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>PublishedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td> </td></tr>
+      <tr><td><code>ThemeId</code><span class="nu">?</span></td><td><code class="ty">PresentationProfileId?</code></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_certificates</code></td><td><code class="ty">List&lt;CertificateEntry&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_education</code></td><td><code class="ty">List&lt;EducationEntry&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_experience</code></td><td><code class="ty">List&lt;ExperienceEntry&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_languages</code></td><td><code class="ty">List&lt;LanguageSkill&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_sections</code></td><td><code class="ty">List&lt;PortfolioSection&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_showcase</code></td><td><code class="ty">List&lt;WorkItemId&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_skills</code></td><td><code class="ty">List&lt;SkillEmphasis&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>OwnerId</code></li><li><span class="t n">unique</span> <code>Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-PresentationProfiles">
+    <header class="ch"><h4><code>PresentationProfiles</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">14 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">PresentationProfileId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Body</code></td><td><code class="ty">FontFamily</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Dark</code><span class="nu">?</span></td><td><code class="ty">ThemePalette</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Heading</code></td><td><code class="ty">FontFamily</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Light</code></td><td><code class="ty">ThemePalette</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Motion</code></td><td><code class="ty">MotionTokens</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>Radius</code></td><td><code class="ty">RadiusScale</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Spacing</code></td><td><code class="ty">SpacingScale</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>TypeScale</code></td><td><code class="ty">TypeScale</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>PortfolioId</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Redirects">
+    <header class="ch"><h4><code>Redirects</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">10 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">RedirectId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>FromPath</code></td><td><code class="ty">String</code><span class="len">300</span></td><td> </td></tr>
+      <tr><td><code>HitCount</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>StatusCode</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>ToPath</code></td><td><code class="ty">String</code><span class="len">300</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>PortfolioId, FromPath</code></li></ul></div>
+  </article>
+  <article class="card" id="t-ShareLinks">
+    <header class="ch"><h4><code>ShareLinks</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">20 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">ShareLinkId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>CreatedBy</code><span class="nu">?</span></td><td><code class="ty">UserId?</code></td><td> </td></tr>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Focus</code><span class="nu">?</span></td><td><code class="ty">DisciplineId?</code></td><td> </td></tr>
+      <tr><td><code>IncludesDrafts</code></td><td><code class="ty">Boolean</code></td><td> </td></tr>
+      <tr><td><code>IntroMessage</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">500</span></td><td> </td></tr>
+      <tr><td><code>Label</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>LastViewedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Lens</code></td><td><code class="ty">AudienceLens</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>PrivateNote</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">500</span></td><td> </td></tr>
+      <tr><td><code>RevokedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>ScopedTo</code><span class="nu">?</span></td><td><code class="ty">WorkItemId?</code></td><td> </td></tr>
+      <tr><td><code>Token</code></td><td><code class="ty">ShareToken</code><span class="len">64</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>ViewCount</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>_highlighted</code></td><td><code class="ty">List&lt;WorkItemId&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>PortfolioId</code></li><li><span class="t n">unique</span> <code>Token</code></li></ul></div>
+  </article>
+  <article class="card" id="t-SiteSettings">
+    <header class="ch"><h4><code>SiteSettings</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">14 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">SiteSettingsId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>CanonicalHost</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">253</span></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>DefaultMetaDescription</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">160</span></td><td> </td></tr>
+      <tr><td><code>DefaultMetaTitle</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">70</span></td><td> </td></tr>
+      <tr><td><code>DefaultOgImage</code><span class="nu">?</span></td><td><code class="ty">MediaId?</code></td><td> </td></tr>
+      <tr><td><code>Favicon</code><span class="nu">?</span></td><td><code class="ty">MediaId?</code></td><td> </td></tr>
+      <tr><td><code>IndexingEnabled</code></td><td><code class="ty">Boolean</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>Robots</code></td><td><code class="ty">RobotsPolicy</code></td><td> </td></tr>
+      <tr><td><code>SiteName</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>TimeZone</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>PortfolioId</code></li></ul></div>
+  </article>
+  <article class="card" id="t-SpecPresets">
+    <header class="ch"><h4><code>SpecPresets</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">9 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">SpecPresetId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">SpecPresetKind</code></td><td> </td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>Spec</code></td><td><code class="ty">String</code><span class="len">20000</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>PortfolioId, Kind</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Tags">
+    <header class="ch"><h4><code>Tags</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">6 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">TagId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">40</span></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Technologies">
+    <header class="ch"><h4><code>Technologies</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">9 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">TechnologyId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Category</code></td><td><code class="ty">TechCategory</code></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Icon</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">40</span></td><td> </td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>WebsiteUrl</code><span class="nu">?</span></td><td><code class="ty">WebUrl</code><span class="len">500</span></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Threads">
+    <header class="ch"><h4><code>Threads</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">10 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">ThreadId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Claim</code></td><td><code class="ty">String</code><span class="len">300</span></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_evidence</code></td><td><code class="ty">List&lt;ThreadEvidence&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>PortfolioId, Order</code></li><li><span class="t n">unique</span> <code>PortfolioId, Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Tools">
+    <header class="ch"><h4><code>Tools</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">9 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">ToolId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Category</code></td><td><code class="ty">ToolCategory</code></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>Icon</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">40</span></td><td> </td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code><span class="len">60</span></td><td> </td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>WebsiteUrl</code><span class="nu">?</span></td><td><code class="ty">WebUrl</code><span class="len">500</span></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Slug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Users">
+    <header class="ch"><h4><code>Users</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">22 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">UserId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Avatar</code><span class="nu">?</span></td><td><code class="ty">MediaId?</code></td><td> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>DisplayName</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>Email</code></td><td><code class="ty">EmailAddress</code><span class="len">254</span></td><td> </td></tr>
+      <tr><td><code>FailedAttempts</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>LastSignInAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Locale</code></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>LockedUntil</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>PasswordHash</code><span class="nu">?</span></td><td><code class="ty">PasswordHash</code><span class="len">400</span></td><td> </td></tr>
+      <tr><td><code>PasswordResetDigest</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">64</span></td><td> </td></tr>
+      <tr><td><code>PasswordResetExpiresAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>RegisteredAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Role</code></td><td><code class="ty">UserRole</code></td><td> </td></tr>
+      <tr><td><code>SecurityStamp</code></td><td><code class="ty">Guid</code></td><td> </td></tr>
+      <tr><td><code>Status</code></td><td><code class="ty">UserStatus</code></td><td> </td></tr>
+      <tr><td><code>SuspensionReason</code><span class="nu">?</span></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>TimeZone</code></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>TotpSecret</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">128</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_passkeys</code></td><td><code class="ty">List&lt;Passkey&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Email</code></li><li><code>PasswordResetDigest</code></li><li><code>SecurityStamp</code></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItems">
+    <header class="ch"><h4><code>WorkItems</code></h4><div class="meta"><span class="t a">აგრეგატი</span> <span class="n">22 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Id</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ConcurrencyStamp</code></td><td><code class="ty">Guid</code></td><td> <span class="t k">shadow</span> <span class="t n">stamp</span></td></tr>
+      <tr><td><code>CoverImage</code><span class="nu">?</span></td><td><code class="ty">MediaId?</code></td><td> </td></tr>
+      <tr><td><code>CreatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>CustomLayout</code><span class="nu">?</span></td><td><code class="ty">LayoutSpec</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Period</code></td><td><code class="ty">DateRange</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td> </td></tr>
+      <tr><td><code>PrimaryLanguage</code></td><td><code class="ty">String</code><span class="len">8</span></td><td> </td></tr>
+      <tr><td><code>PublishedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>ScheduledPublishAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td> </td></tr>
+      <tr><td><code>Summary</code></td><td><code class="ty">String</code><span class="len">500</span></td><td> </td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code><span class="len">120</span></td><td> </td></tr>
+      <tr><td><code>UpdatedAtUtc</code></td><td><code class="ty">DateTimeOffset</code></td><td> <span class="t k">shadow</span></td></tr>
+      <tr><td><code>_awards</code></td><td><code class="ty">List&lt;AwardEntry&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_blocks</code></td><td><code class="ty">List&lt;ContentBlock&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_disciplines</code></td><td><code class="ty">List&lt;DisciplineId&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_facets</code></td><td><code class="ty">List&lt;WorkFacet&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_tags</code></td><td><code class="ty">List&lt;TagId&gt;</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>_translations</code></td><td><code class="ty">List&lt;Translation&gt;</code></td><td> <span class="t a">json</span></td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>ScheduledPublishAt</code></li><li><span class="t n">unique</span> <code>PortfolioId, Slug</code></li><li><code>PortfolioId, State, PublishedAt</code></li></ul></div>
+  </article>
+  <article class="card" id="t-AuditLog">
+    <header class="ch"><h4><code>AuditLog</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">7 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Sequence</code></td><td><code class="ty">Int64</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Action</code></td><td><code class="ty">String</code><span class="len">20</span></td><td> </td></tr>
+      <tr><td><code>ActorId</code><span class="nu">?</span></td><td><code class="ty">Guid?</code></td><td> </td></tr>
+      <tr><td><code>At</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>ChangedProperties</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">2000</span></td><td> </td></tr>
+      <tr><td><code>EntityId</code></td><td><code class="ty">String</code><span class="len">64</span></td><td> </td></tr>
+      <tr><td><code>EntityType</code></td><td><code class="ty">String</code><span class="len">100</span></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>ActorId</code></li><li><code>EntityType, EntityId</code></li></ul></div>
+  </article>
+  <article class="card" id="t-IdempotencyRecords">
+    <header class="ch"><h4><code>IdempotencyRecords</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">8 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>ActorId</code></td><td><code class="ty">Guid</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Key</code></td><td><code class="ty">String</code><span class="len">200</span></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Body</code></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Endpoint</code></td><td><code class="ty">String</code><span class="len">400</span></td><td> </td></tr>
+      <tr><td><code>Location</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">400</span></td><td> </td></tr>
+      <tr><td><code>RequestHash</code></td><td><code class="ty">String</code><span class="len">64</span></td><td> </td></tr>
+      <tr><td><code>StatusCode</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>CreatedAt</code></li></ul></div>
+  </article>
+  <article class="card" id="t-MediaReferences">
+    <header class="ch"><h4><code>MediaReferences</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">4 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>MediaId</code></td><td><code class="ty">MediaId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">Guid</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>OwnerKind</code></td><td><code class="ty">MediaOwnerKind</code><span class="len">20</span></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Occurrences</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>MediaId</code></li></ul></div>
+  </article>
+  <article class="card" id="t-Outbox">
+    <header class="ch"><h4><code>Outbox</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">10 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Sequence</code></td><td><code class="ty">Int64</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>Attempts</code></td><td><code class="ty">Int32</code></td><td> </td></tr>
+      <tr><td><code>LastError</code><span class="nu">?</span></td><td><code class="ty">String</code><span class="len">1000</span></td><td> </td></tr>
+      <tr><td><code>MessageId</code></td><td><code class="ty">Guid</code></td><td> </td></tr>
+      <tr><td><code>NextAttemptAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>OccurredAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>ParkedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Payload</code></td><td><code class="ty">String</code></td><td> </td></tr>
+      <tr><td><code>ProcessedAt</code><span class="nu">?</span></td><td><code class="ty">DateTimeOffset?</code></td><td> </td></tr>
+      <tr><td><code>Type</code></td><td><code class="ty">String</code><span class="len">200</span></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>MessageId</code></li><li><code>ProcessedAt, Sequence</code></li></ul></div>
+  </article>
+  <article class="card" id="t-ProcessedMessages">
+    <header class="ch"><h4><code>ProcessedMessages</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">3 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Handler</code></td><td><code class="ty">String</code><span class="len">200</span></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>MessageId</code></td><td><code class="ty">Guid</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ProcessedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card" id="t-SlugRedirects">
+    <header class="ch"><h4><code>SlugRedirects</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">6 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Sequence</code></td><td><code class="ty">Int64</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">String</code><span class="len">20</span></td><td> </td></tr>
+      <tr><td><code>NewSlug</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>OldSlug</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+      <tr><td><code>Scope</code></td><td><code class="ty">String</code><span class="len">80</span></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><span class="t n">unique</span> <code>Kind, Scope, OldSlug</code></li></ul></div>
+  </article>
+  <article class="card" id="t-WebAuthnChallenges">
+    <header class="ch"><h4><code>WebAuthnChallenges</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">5 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Handle</code></td><td><code class="ty">Guid</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset</code></td><td> </td></tr>
+      <tr><td><code>OptionsJson</code></td><td><code class="ty">String</code></td><td> <span class="t a">json</span></td></tr>
+      <tr><td><code>Purpose</code></td><td><code class="ty">String</code><span class="len">20</span></td><td> </td></tr>
+      <tr><td><code>UserId</code><span class="nu">?</span></td><td><code class="ty">Guid?</code></td><td> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>ExpiresAt</code></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItemDisciplines">
+    <header class="ch"><h4><code>WorkItemDisciplines</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">2 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>DisciplineId</code></td><td><code class="ty">DisciplineId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>WorkItemId</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>DisciplineId</code></li></ul></div><div class="sub"><h5>Foreign key</h5><ul class="tight"><li><code>WorkItemId</code> &rarr; <code>WorkItems</code> <span class="t g">Cascade</span></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItemFacets">
+    <header class="ch"><h4><code>WorkItemFacets</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">2 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Kind</code></td><td><code class="ty">FacetKind</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>WorkItemId</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>Kind</code></li></ul></div><div class="sub"><h5>Foreign key</h5><ul class="tight"><li><code>WorkItemId</code> &rarr; <code>WorkItems</code> <span class="t g">Cascade</span></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItemTags">
+    <header class="ch"><h4><code>WorkItemTags</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">2 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>TagId</code></td><td><code class="ty">TagId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>WorkItemId</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>TagId</code></li></ul></div><div class="sub"><h5>Foreign key</h5><ul class="tight"><li><code>WorkItemId</code> &rarr; <code>WorkItems</code> <span class="t g">Cascade</span></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItemTechnologies">
+    <header class="ch"><h4><code>WorkItemTechnologies</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">2 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>TechnologyId</code></td><td><code class="ty">TechnologyId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>WorkItemId</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>TechnologyId</code></li></ul></div><div class="sub"><h5>Foreign key</h5><ul class="tight"><li><code>WorkItemId</code> &rarr; <code>WorkItems</code> <span class="t g">Cascade</span></li></ul></div>
+  </article>
+  <article class="card" id="t-WorkItemTools">
+    <header class="ch"><h4><code>WorkItemTools</code></h4><div class="meta"><span class="t k">დამხმარე</span> <span class="n">2 სვეტი</span></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>ToolId</code></td><td><code class="ty">ToolId</code></td><td><span class="t a">pk</span> </td></tr>
+      <tr><td><code>WorkItemId</code></td><td><code class="ty">WorkItemId</code></td><td><span class="t a">pk</span> </td></tr>
+    </tbody></table></div>
+    <div class="sub"><h5>ინდექსები</h5><ul class="tight"><li><code>ToolId</code></li></ul></div><div class="sub"><h5>Foreign key</h5><ul class="tight"><li><code>WorkItemId</code> &rarr; <code>WorkItems</code> <span class="t g">Cascade</span></li></ul></div>
+  </article></div>
+</section>
+
+<section id="agg">
+  <h2 class="h"><span class="n">7</span> აგრეგატები</h2>
+  <p class="lede">
+    21 აგრეგატი და მათი ველები — <em>დომენის</em> ფორმა, არა ცხრილის. ეს ორი
+    სხვადასხვა ფაქტია: კოლექცია დომენში სიაა, ბაზაში კი ერთი JSON სვეტი.
+  </p>
+  <div class="cards">  <article class="card">
+    <header class="ch"><h4>Conversation</h4><div class="meta"><span class="t a">Assistant</span> <span class="n">9 ველი</span> &middot; <code>Conversations</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Face</code></td><td><code class="ty">ConversationFace</code></td><td></td></tr>
+      <tr><td><code>LastActivityAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId?</code></td><td></td></tr>
+      <tr><td><code>Pending</code></td><td><code class="ty">PendingAction</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>SessionKey</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>StartedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Turns</code></td><td><code class="ty">IReadOnlyList&lt;ConversationTurn&gt;</code></td><td><span class="t k">სია</span></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>ContentSnapshot</h4><div class="meta"><span class="t a">Content</span> <span class="n">9 ველი</span> &middot; <code>ContentSnapshots</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Author</code></td><td><code class="ty">UserId</code></td><td></td></tr>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Label</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Payload</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>PayloadHash</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Portfolio</code></td><td><code class="ty">PortfolioId?</code></td><td></td></tr>
+      <tr><td><code>Profile</code></td><td><code class="ty">PresentationProfileId?</code></td><td></td></tr>
+      <tr><td><code>Revision</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>WorkItem</code></td><td><code class="ty">WorkItemId?</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Feedback</h4><div class="meta"><span class="t a">Feedbacks</span> <span class="n">16 ველი</span> &middot; <code>Feedbacks</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Author</code></td><td><code class="ty">Author</code></td><td></td></tr>
+      <tr><td><code>Body</code></td><td><code class="ty">FeedbackBody</code></td><td></td></tr>
+      <tr><td><code>ConsentedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>ConsentText</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">FeedbackKind</code></td><td></td></tr>
+      <tr><td><code>ModeratedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>ModeratedBy</code></td><td><code class="ty">UserId?</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>PublishedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Rating</code></td><td><code class="ty">Rating?</code></td><td></td></tr>
+      <tr><td><code>RejectionReason</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Reply</code></td><td><code class="ty">OwnerReply</code></td><td></td></tr>
+      <tr><td><code>Source</code></td><td><code class="ty">FeedbackSource</code></td><td></td></tr>
+      <tr><td><code>Status</code></td><td><code class="ty">ModerationStatus</code></td><td></td></tr>
+      <tr><td><code>SubmittedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Target</code></td><td><code class="ty">FeedbackTarget</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>MediaAsset</h4><div class="meta"><span class="t a">Media</span> <span class="n">18 ველი</span> &middot; <code>MediaAssets</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>AltText</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Attribution</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Bytes</code></td><td><code class="ty">Int64?</code></td><td></td></tr>
+      <tr><td><code>Checksum</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>ContentType</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>DurationMs</code></td><td><code class="ty">Int32?</code></td><td></td></tr>
+      <tr><td><code>FocalX</code></td><td><code class="ty">Decimal?</code></td><td></td></tr>
+      <tr><td><code>FocalY</code></td><td><code class="ty">Decimal?</code></td><td></td></tr>
+      <tr><td><code>Height</code></td><td><code class="ty">Int32?</code></td><td></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">MediaKind</code></td><td></td></tr>
+      <tr><td><code>License</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>OriginalFileName</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td></td></tr>
+      <tr><td><code>Placeholder</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>StorageKey</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Variants</code></td><td><code class="ty">IReadOnlyList&lt;MediaVariant&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Width</code></td><td><code class="ty">Int32?</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>MediaCollection</h4><div class="meta"><span class="t a">Media</span> <span class="n">5 ველი</span> &middot; <code>MediaCollections</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Items</code></td><td><code class="ty">IReadOnlyList&lt;MediaCollectionItem&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">MediaCollectionKind</code></td><td></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td></td></tr>
+      <tr><td><code>WorkItem</code></td><td><code class="ty">WorkItemId?</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>EmailSuppression</h4><div class="meta"><span class="t a">Notifications</span> <span class="n">5 ველი</span> &middot; <code>EmailSuppressions</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Address</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Detail</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Reason</code></td><td><code class="ty">SuppressionReason</code></td><td></td></tr>
+      <tr><td><code>SuppressedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>NotificationSettings</h4><div class="meta"><span class="t a">Notifications</span> <span class="n">3 ველი</span> &middot; <code>NotificationSettings</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Preferences</code></td><td><code class="ty">IReadOnlyList&lt;NotificationPreference&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>TelegramChatId</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Page</h4><div class="meta"><span class="t a">Pages</span> <span class="n">9 ველი</span> &middot; <code>Pages</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Blocks</code></td><td><code class="ty">IReadOnlyList&lt;ContentBlock&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">PageKind</code></td><td></td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td></td></tr>
+      <tr><td><code>ShowInFooter</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td></td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Portfolio</h4><div class="meta"><span class="t a">Portfolios</span> <span class="n">17 ველი</span> &middot; <code>Portfolios</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Certificates</code></td><td><code class="ty">IReadOnlyList&lt;CertificateEntry&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Contact</code></td><td><code class="ty">ContactInfo</code></td><td></td></tr>
+      <tr><td><code>DefaultLocale</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Education</code></td><td><code class="ty">IReadOnlyList&lt;EducationEntry&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Experience</code></td><td><code class="ty">IReadOnlyList&lt;ExperienceEntry&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>FeedbackPolicy</code></td><td><code class="ty">FeedbackPolicy</code></td><td></td></tr>
+      <tr><td><code>Languages</code></td><td><code class="ty">IReadOnlyList&lt;LanguageSkill&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>OwnerId</code></td><td><code class="ty">UserId</code></td><td></td></tr>
+      <tr><td><code>Profile</code></td><td><code class="ty">Profile</code></td><td></td></tr>
+      <tr><td><code>PublishedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Sections</code></td><td><code class="ty">IReadOnlyList&lt;PortfolioSection&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td></td></tr>
+      <tr><td><code>Showcase</code></td><td><code class="ty">IReadOnlyList&lt;WorkItemId&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Skills</code></td><td><code class="ty">IReadOnlyList&lt;SkillEmphasis&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td></td></tr>
+      <tr><td><code>ThemeId</code></td><td><code class="ty">PresentationProfileId?</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>PresentationProfile</h4><div class="meta"><span class="t a">Presentation</span> <span class="n">10 ველი</span> &middot; <code>PresentationProfiles</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Body</code></td><td><code class="ty">FontFamily</code></td><td></td></tr>
+      <tr><td><code>Dark</code></td><td><code class="ty">ThemePalette</code></td><td></td></tr>
+      <tr><td><code>Heading</code></td><td><code class="ty">FontFamily</code></td><td></td></tr>
+      <tr><td><code>Light</code></td><td><code class="ty">ThemePalette</code></td><td></td></tr>
+      <tr><td><code>Motion</code></td><td><code class="ty">MotionTokens</code></td><td></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Radius</code></td><td><code class="ty">RadiusScale</code></td><td></td></tr>
+      <tr><td><code>Spacing</code></td><td><code class="ty">SpacingScale</code></td><td></td></tr>
+      <tr><td><code>TypeScale</code></td><td><code class="ty">TypeScale</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>ShareLink</h4><div class="meta"><span class="t a">Sharing</span> <span class="n">16 ველი</span> &middot; <code>ShareLinks</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>CreatedBy</code></td><td><code class="ty">UserId?</code></td><td></td></tr>
+      <tr><td><code>ExpiresAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Focus</code></td><td><code class="ty">DisciplineId?</code></td><td></td></tr>
+      <tr><td><code>Highlighted</code></td><td><code class="ty">IReadOnlyList&lt;WorkItemId&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>IncludesDrafts</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+      <tr><td><code>IntroMessage</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Label</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>LastViewedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Lens</code></td><td><code class="ty">AudienceLens</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>PrivateNote</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>RevokedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>ScopedTo</code></td><td><code class="ty">WorkItemId?</code></td><td></td></tr>
+      <tr><td><code>Token</code></td><td><code class="ty">ShareToken</code></td><td></td></tr>
+      <tr><td><code>ViewCount</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Redirect</h4><div class="meta"><span class="t a">Site</span> <span class="n">6 ველი</span> &middot; <code>Redirects</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>FromPath</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>HitCount</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>StatusCode</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>ToPath</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>SiteSettings</h4><div class="meta"><span class="t a">Site</span> <span class="n">10 ველი</span> &middot; <code>SiteSettings</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>CanonicalHost</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>DefaultMetaDescription</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>DefaultMetaTitle</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>DefaultOgImage</code></td><td><code class="ty">MediaId?</code></td><td></td></tr>
+      <tr><td><code>Favicon</code></td><td><code class="ty">MediaId?</code></td><td></td></tr>
+      <tr><td><code>IndexingEnabled</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Robots</code></td><td><code class="ty">RobotsPolicy</code></td><td></td></tr>
+      <tr><td><code>SiteName</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>TimeZone</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>SpecPreset</h4><div class="meta"><span class="t a">Site</span> <span class="n">5 ველი</span> &middot; <code>SpecPresets</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>CreatedAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Kind</code></td><td><code class="ty">SpecPresetKind</code></td><td></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Spec</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Discipline</h4><div class="meta"><span class="t a">Taxonomy</span> <span class="n">3 ველი</span> &middot; <code>Disciplines</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Tag</h4><div class="meta"><span class="t a">Taxonomy</span> <span class="n">2 ველი</span> &middot; <code>Tags</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Technology</h4><div class="meta"><span class="t a">Taxonomy</span> <span class="n">5 ველი</span> &middot; <code>Technologies</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Category</code></td><td><code class="ty">TechCategory</code></td><td></td></tr>
+      <tr><td><code>Icon</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>WebsiteUrl</code></td><td><code class="ty">WebUrl</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Tool</h4><div class="meta"><span class="t a">Taxonomy</span> <span class="n">5 ველი</span> &middot; <code>Tools</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Category</code></td><td><code class="ty">ToolCategory</code></td><td></td></tr>
+      <tr><td><code>Icon</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Name</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>WebsiteUrl</code></td><td><code class="ty">WebUrl</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>Thread</h4><div class="meta"><span class="t a">Threads</span> <span class="n">6 ველი</span> &middot; <code>Threads</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Claim</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Evidence</code></td><td><code class="ty">IReadOnlyList&lt;ThreadEvidence&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Order</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>User</h4><div class="meta"><span class="t a">Users</span> <span class="n">21 ველი</span> &middot; <code>Users</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Avatar</code></td><td><code class="ty">MediaId?</code></td><td></td></tr>
+      <tr><td><code>CanSignIn</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+      <tr><td><code>DisplayName</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Email</code></td><td><code class="ty">EmailAddress</code></td><td></td></tr>
+      <tr><td><code>FailedAttempts</code></td><td><code class="ty">Int32</code></td><td></td></tr>
+      <tr><td><code>HasPasskey</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+      <tr><td><code>LastSignInAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Locale</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>LockedUntil</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Passkeys</code></td><td><code class="ty">IReadOnlyList&lt;Passkey&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>PasswordHash</code></td><td><code class="ty">PasswordHash</code></td><td></td></tr>
+      <tr><td><code>PasswordResetDigest</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>PasswordResetExpiresAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>RegisteredAt</code></td><td><code class="ty">DateTimeOffset</code></td><td></td></tr>
+      <tr><td><code>Role</code></td><td><code class="ty">UserRole</code></td><td></td></tr>
+      <tr><td><code>SecurityStamp</code></td><td><code class="ty">Guid</code></td><td></td></tr>
+      <tr><td><code>Status</code></td><td><code class="ty">UserStatus</code></td><td></td></tr>
+      <tr><td><code>SuspensionReason</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>TimeZone</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>TotpSecret</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>TwoFactorEnabled</code></td><td><code class="ty">Boolean</code></td><td></td></tr>
+    </tbody></table></div>
+  </article>
+  <article class="card">
+    <header class="ch"><h4>WorkItem</h4><div class="meta"><span class="t a">Work</span> <span class="n">18 ველი</span> &middot; <code>WorkItems</code></div></header>
+    <div class="tw"><table><tbody>
+      <tr><td><code>Awards</code></td><td><code class="ty">IReadOnlyList&lt;AwardEntry&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Blocks</code></td><td><code class="ty">IReadOnlyList&lt;ContentBlock&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>CoverImage</code></td><td><code class="ty">MediaId?</code></td><td></td></tr>
+      <tr><td><code>CustomLayout</code></td><td><code class="ty">LayoutSpec</code></td><td></td></tr>
+      <tr><td><code>Disciplines</code></td><td><code class="ty">IReadOnlyList&lt;DisciplineId&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Facets</code></td><td><code class="ty">IReadOnlyList&lt;WorkFacet&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Period</code></td><td><code class="ty">DateRange</code></td><td></td></tr>
+      <tr><td><code>PortfolioId</code></td><td><code class="ty">PortfolioId</code></td><td></td></tr>
+      <tr><td><code>PrimaryLanguage</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>PublishedAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>ScheduledPublishAt</code></td><td><code class="ty">DateTimeOffset?</code></td><td></td></tr>
+      <tr><td><code>Seo</code></td><td><code class="ty">SeoMetadata</code></td><td></td></tr>
+      <tr><td><code>Slug</code></td><td><code class="ty">Slug</code></td><td></td></tr>
+      <tr><td><code>State</code></td><td><code class="ty">PublicationState</code></td><td></td></tr>
+      <tr><td><code>Summary</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Tags</code></td><td><code class="ty">IReadOnlyList&lt;TagId&gt;</code></td><td><span class="t k">სია</span></td></tr>
+      <tr><td><code>Title</code></td><td><code class="ty">String</code></td><td></td></tr>
+      <tr><td><code>Translations</code></td><td><code class="ty">IReadOnlyList&lt;Translation&gt;</code></td><td><span class="t k">სია</span></td></tr>
+    </tbody></table></div>
+  </article></div>
+</section>
+
+<section id="en">
+  <h2 class="h"><span class="n">8</span> Enum-ები</h2>
+  <p class="lede">
+    63 enum მოდულებად. თითოეული დახურული სიაა იმის ნაცვლად, რომ თავისუფალი ტექსტი
+    იყოს — რაც ნიშნავს, რომ ბაზაში ბეჭდვითი შეცდომა ვერ მოხვდება.
+  </p>
+  <div class="tw"><table>
+    <thead><tr><th>მოდული</th><th>რაოდ.</th><th>enum-ები</th></tr></thead>
+    <tbody>      <tr><td><code>Assistant</code></td><td class="num">2</td><td class="wrapcell"><code>ConversationFace</code> <code>TurnRole</code></td></tr>
+      <tr><td><code>Composition</code></td><td class="num">19</td><td class="wrapcell"><code>Alignment</code> <code>AnimatableProperty</code> <code>BlockVariant</code> <code>Breakpoint</code> <code>CardShell</code> <code>CardSlot</code> <code>CarouselAxis</code> <code>ColorRole</code> <code>EasingKind</code> <code>Emphasis</code> <code>LayoutPrimitive</code> <code>LightKind</code> <code>MediaFit</code> <code>MotionTrigger</code> <code>SemanticTag</code> <code>SnapAlign</code> <code>StaggerFrom</code> <code>StaggerOrder</code> <code>WheelBehavior</code></td></tr>
+      <tr><td><code>Feedbacks</code></td><td class="num">4</td><td class="wrapcell"><code>FeedbackKind</code> <code>FeedbackSource</code> <code>ModerationStatus</code> <code>TargetKind</code></td></tr>
+      <tr><td><code>Media</code></td><td class="num">3</td><td class="wrapcell"><code>MediaCollectionKind</code> <code>MediaKind</code> <code>MediaVariantFormat</code></td></tr>
+      <tr><td><code>Notifications</code></td><td class="num">4</td><td class="wrapcell"><code>Channel</code> <code>NotificationKind</code> <code>SuppressionReason</code> <code>Urgency</code></td></tr>
+      <tr><td><code>Pages</code></td><td class="num">1</td><td class="wrapcell"><code>PageKind</code></td></tr>
+      <tr><td><code>Portfolios</code></td><td class="num">7</td><td class="wrapcell"><code>AvailabilityStatus</code> <code>EmploymentType</code> <code>LanguageProficiency</code> <code>SectionKind</code> <code>SkillLevel</code> <code>SkillTier</code> <code>SocialKind</code></td></tr>
+      <tr><td><code>Presentation</code></td><td class="num">2</td><td class="wrapcell"><code>FontFallback</code> <code>MotionIntensity</code></td></tr>
+      <tr><td><code>Sharing</code></td><td class="num">1</td><td class="wrapcell"><code>AudienceLens</code></td></tr>
+      <tr><td><code>Site</code></td><td class="num">2</td><td class="wrapcell"><code>RobotsPolicy</code> <code>SpecPresetKind</code></td></tr>
+      <tr><td><code>Taxonomy</code></td><td class="num">2</td><td class="wrapcell"><code>TechCategory</code> <code>ToolCategory</code></td></tr>
+      <tr><td><code>Users</code></td><td class="num">2</td><td class="wrapcell"><code>UserRole</code> <code>UserStatus</code></td></tr>
+      <tr><td><code>Work</code></td><td class="num">14</td><td class="wrapcell"><code>ComparisonMode</code> <code>CreditRole</code> <code>EmbedProvider</code> <code>FacetKind</code> <code>FilmFormat</code> <code>InputMethod</code> <code>MediaLayout</code> <code>Platform</code> <code>ProductionRole</code> <code>PublicationState</code> <code>ReleaseStatus</code> <code>StepKind</code> <code>Storefront</code> <code>Transition</code></td></tr></tbody>
+  </table></div>
+</section>
+
+<section id="uc">
+  <h2 class="h"><span class="n">9</span> Use case-ები</h2>
+  <p class="lede">
+    190 use case — 130 ბრძანება და 60 მოთხოვნა — მოდულებად. თითოეულს
+    ერთი sealed handler აქვს, MediatR-ის გარეშე (ADR-2).
+  </p>
+  <div class="tw"><table>
+    <thead><tr><th>მოდული</th><th>use case</th></tr></thead>
+    <tbody>      <tr><td><code>Work</code></td><td class="num">31</td></tr>
+      <tr><td><code>Taxonomy</code></td><td class="num">22</td></tr>
+      <tr><td><code>Portfolios</code></td><td class="num">21</td></tr>
+      <tr><td><code>Site</code></td><td class="num">19</td></tr>
+      <tr><td><code>Media</code></td><td class="num">15</td></tr>
+      <tr><td><code>Auth</code></td><td class="num">13</td></tr>
+      <tr><td><code>Feedbacks</code></td><td class="num">12</td></tr>
+      <tr><td><code>Sharing</code></td><td class="num">9</td></tr>
+      <tr><td><code>Notifications</code></td><td class="num">8</td></tr>
+      <tr><td><code>Content</code></td><td class="num">7</td></tr>
+      <tr><td><code>Users</code></td><td class="num">7</td></tr>
+      <tr><td><code>Assistant</code></td><td class="num">6</td></tr>
+      <tr><td><code>Presentation</code></td><td class="num">5</td></tr>
+      <tr><td><code>Threads</code></td><td class="num">5</td></tr>
+      <tr><td><code>Seo</code></td><td class="num">4</td></tr>
+      <tr><td><code>Cv</code></td><td class="num">2</td></tr>
+      <tr><td><code>Architecture</code></td><td class="num">1</td></tr>
+      <tr><td><code>Audit</code></td><td class="num">1</td></tr>
+      <tr><td><code>Outbox</code></td><td class="num">1</td></tr>
+      <tr><td><code>Search</code></td><td class="num">1</td></tr></tbody>
+  </table></div>
+
+  <h3>დომენის მოვლენები (16)</h3>
+  <p class="wrapcell"><code>FeedbackPublished</code> <code>FeedbackSubmitted</code> <code>PasswordResetRequested</code> <code>PortfolioContentChanged</code> <code>PortfolioPublished</code> <code>PortfolioSlugChanged</code> <code>PortfolioThemeChanged</code> <code>PortfolioUnpublished</code> <code>PresentationProfileChanged</code> <code>ProfileUpdated</code> <code>ShareLinkOpened</code> <code>UserRegistered</code> <code>WorkItemArchived</code> <code>WorkItemPublished</code> <code>WorkItemSlugChanged</code> <code>WorkItemUnpublished</code></p>
+</section>
+
+<section id="ver">
+  <h2 class="h"><span class="n">10</span> C4 შეფასება</h2>
+  <p class="lede">
+    C4 ოთხ დონეს ითხოვს. აი, სად დგას თითოეული — და სად არა.
+  </p>
+
+  <div class="verdicts">
+    <div class="v good">
+      <h4>საზღვრები</h4>
+      <div class="grade">ძლიერი</div>
+      <p>
+        21 აგრეგატი, და საზღვარი მართლა საზღვარია: 34 კავშირიდან
+        არცერთი არ არის foreign key. ეს თანმიმდევრულად გატარებულია, არა ადგილ-ადგილ.
+      </p>
+    </div>
+    <div class="v good">
+      <h4>ფენების მიმართულება</h4>
+      <div class="grade">ძლიერი</div>
+      <p>
+        <code>Folio.Domain</code>-ს გარე დამოკიდებულება არ აქვს, და ეს ყოველ გაშვებაზე
+        მოწმდება — არა კონვენციით, არამედ ტესტით.
+      </p>
+    </div>
+    <div class="v fair">
+      <h4>კონტეინერები</h4>
+      <div class="grade">შეგნებულად ვიწრო</div>
+      <p>
+        ერთი პროცესი ხუთ საქმეს აკეთებს: API პლუს ოთხი ფონური მუშაკი. ეს დოკუმენტირებული
+        არჩევანია, მაგრამ ჰორიზონტალური მასშტაბირება დღეს კოდის ცვლილებას ითხოვს.
+      </p>
+    </div>
+    <div class="v weak">
+      <h4>კონტექსტი</h4>
+      <div class="grade">არასრული</div>
+      <p>
+        ფრონტენდი არ არსებობს. ანუ C4-ის პირველ დონეზე მთავარი მომხმარებელი ჯერ არავითარ
+        რეალურ კლიენტს არ წარმოადგენს — მხოლოდ ტესტების HTTP-კლიენტს.
+      </p>
+    </div>
+    <div class="v fair">
+      <h4>კოდის დონე</h4>
+      <div class="grade">დამოკიდებულია აუდიტზე</div>
+      <p>
+        190 use case, თითო sealed handler-ით — ფორმა სუფთაა. მაგრამ დღეს სამი ნამდვილი
+        დეფექტი მწვანე სუიტს გადიოდა, ანუ ფორმა კორექტულობას ჯერ არ ნიშნავს.
+      </p>
+    </div>
+    <div class="v good">
+      <h4>თვითაღწერა</h4>
+      <div class="grade">იშვიათად ძლიერი</div>
+      <p>
+        ეს დოკუმენტი მთლიანად აწყობილი ასემბლიებიდან გენერირდება. სისტემა საკუთარ თავზე
+        ტყუილს ვერ ამბობს — და სწორედ ეს ხდის დასრულებას გაზომვადს.
+      </p>
+    </div>
+  </div>
+
+  <div class="note">
+    <span class="lb">ერთი დაკვირვება, რომელიც ციფრებიდან გამოდის</span>
+    <p>
+      162 დომენის ტიპი 33 ცხრილში ზის, და 42 JSON სვეტი ხსნის
+      სხვაობას. ეს არჩევანი აგრეგატებს სუფთას ხდის და შეკითხვებს — შეზღუდულს: რასაც JSON-ში
+      ინახავ, იმაზე SQL-ით ვერ ფილტრავ. სწორედ ამიტომ არსებობს ხუთი საპროექციო ცხრილი, და
+      სწორედ ამიტომ ვერ ეძებს ძებნა ბლოკების ტექსტს — ის <code>BlocksJson</code>-შია.
+      ანუ შემდეგი საპროექციო ცხრილი უკვე ცნობილია.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  ამოღებულია <code>FolioDbContext</code>-ის მოდელიდან და აწყობილი ასემბლიებიდან რეფლექსიით —
+  იმავე ორი წყაროდან, რომელსაც <code>DocumentationRules</code> იყენებს. ხელით არცერთი ციფრი
+  არ არის აკრეფილი.
+</footer>
+
+</div>
