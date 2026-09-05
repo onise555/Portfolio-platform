@@ -51,6 +51,12 @@ public static class SearchTests
                 DesignFacet.Create(DisciplineId.New()).Value);
             poster.ReplaceTags(new[] { retro.Id });
 
+            // A title that really contains a LIKE metacharacter, so escaping can be shown to
+            // preserve meaning rather than merely to suppress it.
+            var literal = Published(portfolioId, clock, "100% coverage", "full-coverage",
+                "Every branch, and the ones that were not worth it.",
+                CodeFacet.Create(new[] { TechnologyId.New() }).Value);
+
             // And one that carries the technology but was never published. The taxonomy is a new
             // way in; it must not become a way around the publication state.
             var draft = WorkItem.Create(portfolioId, "Unfinished", "Not for anyone yet.",
@@ -59,7 +65,7 @@ public static class SearchTests
                 new[] { DisciplineId.New() }).Value;
             draft.SetFacet(CodeFacet.Create(new[] { csharp.Id }).Value);
 
-            db.WorkItems.AddRange(game, film, poster, draft);
+            db.WorkItems.AddRange(game, film, poster, literal, draft);
             await db.SaveChangesAsync();
         }
 
@@ -87,6 +93,31 @@ public static class SearchTests
             var byTitle = await index.Search(portfolioId, "Ability Forge", PageRequest.Default, default);
             Check.True(byTitle.Items.Count == 1 && byTitle.Items[0].Title == "Ability Forge",
                 "and the prose still answers what it always answered");
+
+            // The term is interpolated into a LIKE pattern, so until it was escaped its own
+            // metacharacters were operators. "%%" is two characters, which clears the
+            // minimum-length guard the handler applies, and expanded to a pattern matching every
+            // published row - search quietly became "list everything" for an anonymous caller.
+            var wildcards = await index.Search(portfolioId, "%%", PageRequest.Default, default);
+            Check.True(wildcards.TotalCount == 0,
+                $"a term of nothing but wildcards matches nothing, not everything ({wildcards.TotalCount} hits)");
+
+            // Underscore is LIKE's any-single-character. "A_ility" must not find "Ability".
+            var underscore = await index.Search(portfolioId, "A_ility", PageRequest.Default, default);
+            Check.True(underscore.TotalCount == 0,
+                $"an underscore is a character, not a wildcard ({underscore.TotalCount} hits)");
+
+            // And on SQL Server, though not on SQLite, "[" opens a character class. Asserted here
+            // too so the two providers are held to the same answer rather than to their defaults.
+            var bracket = await index.Search(portfolioId, "[A-Z]bility", PageRequest.Default, default);
+            Check.True(bracket.TotalCount == 0,
+                $"a bracket is a character, not a range ({bracket.TotalCount} hits)");
+
+            // Escaped, not stripped: the characters are legitimate in a title, so a piece actually
+            // called "100% coverage" has to be findable by typing what it is called.
+            var literal = await index.Search(portfolioId, "100%", PageRequest.Default, default);
+            Check.True(literal.Items.Any(h => h.Title == "100% coverage"),
+                "while a title that really contains a percent sign is found by typing it");
 
             // A name that belongs to no work item, no technology, no tool and no tag. Widening a
             // predicate with three OR-ed EXISTS clauses is exactly the change that starts

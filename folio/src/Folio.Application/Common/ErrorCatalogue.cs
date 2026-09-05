@@ -307,6 +307,7 @@ public static class ErrorCatalogue
         new("scene.parallax", "Parallax depth must be within [0,1]."),
         new("scroll.offsets", "Scroll offsets must be within [0,1] with start < end."),
         new("scroll.scrub_snap", "Scrub and snap are mutually exclusive."),
+        new("search.term_too_long", "Search term must be at most {value} characters."),
         new("search.term_too_short", "Search term must be at least {value} characters."),
         new("seo.description_long", "Meta description exceeds 160 characters."),
         new("seo.title_long", "Meta title exceeds 70 characters."),

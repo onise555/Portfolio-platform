@@ -2,6 +2,8 @@ using Folio.Domain.Common;
 using Folio.Domain.Pages;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Site;
+using Folio.Domain.Taxonomy;
+using Folio.Domain.Work.Facets;
 using Folio.Domain.Work;
 using Folio.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -210,6 +212,64 @@ public static class SqlServerTests
             }
 
             Check.True(refused, "and a second portfolio on the same slug is refused by the database");
+        }
+
+        Check.Section("SQL Server / the query SQLite cannot vouch for");
+
+        // Search is the one read whose SQL got materially harder, and every test of it runs on
+        // SQLite. Three correlated EXISTS subqueries, each comparing two strongly typed ids that
+        // reach the database through value converters, and each calling LIKE with an ESCAPE - if
+        // any part of that does not translate, EF Core throws at runtime on the provider that
+        // deploys and on no other. ADR-19 exists because exactly this gap once shipped.
+        await using (var db = harness.NewContext())
+        {
+            var csharp = Technology.Create("C#", "csharp", TechCategory.Language).Value;
+            db.Technologies.Add(csharp);
+
+            var item = WorkItem.Create(portfolioId, "Ability Forge",
+                "A twin-stick prototype with a shared ability registry.",
+                Slug.Create("ability-forge-sqlserver").Value,
+                DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
+                new[] { DisciplineId.New() }).Value;
+
+            item.SetCover(MediaId.New());
+            item.ReplaceBlocks(new ContentBlock[]
+            {
+                RichTextBlock.Create(0, Markdown.Create("## A page with words on it.").Value).Value
+            });
+            item.SetFacet(CodeFacet.Create(new[] { csharp.Id }).Value);
+            Check.Ok(item.Publish(clock), "a work item publishes on SQL Server");
+
+            db.WorkItems.Add(item);
+            await db.SaveChangesAsync(ct);
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var index = new Folio.Infrastructure.Search.SqlSearchIndex(db);
+
+            // "C#" appears in no title and no summary here. If this returns the item, all three
+            // EXISTS clauses translated and ran as SQL on a real server.
+            var byTechnology = await index.Search(
+                portfolioId, "C#", Folio.Application.Common.PageRequest.Default, ct);
+
+            Check.True(byTechnology.Items.Any(h => h.Title == "Ability Forge"),
+                "the widened search predicate translates and runs on SQL Server, not only on SQLite");
+
+            // The provider difference that matters: on SQL Server "[" opens a character class and
+            // on SQLite it does not. Asserting it here is the only place the deployed behaviour is
+            // actually observed rather than assumed from the SQLite result.
+            var bracket = await index.Search(
+                portfolioId, "[A-Z]bility", Folio.Application.Common.PageRequest.Default, ct);
+
+            Check.True(bracket.TotalCount == 0,
+                $"and a bracket is escaped into a character on the provider where it is not one ({bracket.TotalCount} hits)");
+
+            var wildcards = await index.Search(
+                portfolioId, "%%", Folio.Application.Common.PageRequest.Default, ct);
+
+            Check.True(wildcards.TotalCount == 0,
+                $"and a wildcard term cannot list the whole corpus ({wildcards.TotalCount} hits)");
         }
 
         Check.Section("SQL Server / migrations roll back as well as forward");

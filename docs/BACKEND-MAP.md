@@ -198,7 +198,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 | Concern | Detail |
 |---|---|
-| Errors | 432 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 433 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
 | Caching | ETag on public reads, output cache 10 min on SEO and CV, evicted by domain events |

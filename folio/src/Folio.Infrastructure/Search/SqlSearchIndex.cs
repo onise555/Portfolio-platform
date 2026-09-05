@@ -23,7 +23,7 @@ public sealed class SqlSearchIndex : ISearchIndex
     public async Task<Page<SearchHitDto>> Search(
         PortfolioId portfolioId, string term, PageRequest page, CancellationToken ct)
     {
-        var pattern = $"%{term.Trim()}%";
+        var pattern = $"%{Escape(term.Trim())}%";
 
         // Title and summary are prose the owner happened to write; the taxonomy is what the work
         // actually is. Searching only the prose meant "C#" found a project only if those two
@@ -37,17 +37,17 @@ public sealed class SqlSearchIndex : ISearchIndex
         var query = _db.WorkItems.AsNoTracking()
             .Where(w => w.PortfolioId == portfolioId
                         && w.State == PublicationState.Published
-                        && (EF.Functions.Like(w.Title, pattern)
-                            || EF.Functions.Like(w.Summary, pattern)
+                        && (EF.Functions.Like(w.Title, pattern, Escaper)
+                            || EF.Functions.Like(w.Summary, pattern, Escaper)
                             || _db.Set<WorkItemTechnologyRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Technologies.Any(t => t.Id == r.TechnologyId
-                                    && EF.Functions.Like(t.Name, pattern)))
+                                    && EF.Functions.Like(t.Name, pattern, Escaper)))
                             || _db.Set<WorkItemToolRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Tools.Any(t => t.Id == r.ToolId
-                                    && EF.Functions.Like(t.Name, pattern)))
+                                    && EF.Functions.Like(t.Name, pattern, Escaper)))
                             || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Tags.Any(t => t.Id == r.TagId
-                                    && EF.Functions.Like(t.Name, pattern)))));
+                                    && EF.Functions.Like(t.Name, pattern, Escaper)))));
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<SearchHitDto>.Empty(page);
@@ -58,7 +58,7 @@ public sealed class SqlSearchIndex : ISearchIndex
             // it. Below that the order is recency, which is the only other honest signal here.
             // Ordered by an explicit 1/0 rather than a bare predicate — SQL Server cannot
             // ORDER BY a boolean, and spelling out the CASE WHEN removes the guesswork.
-            .OrderByDescending(w => EF.Functions.Like(w.Title, pattern) ? 1 : 0)
+            .OrderByDescending(w => EF.Functions.Like(w.Title, pattern, Escaper) ? 1 : 0)
             .ThenByDescending(w => w.PublishedAt)
             .Skip(page.Skip)
             .Take(page.Size)
@@ -81,6 +81,30 @@ public sealed class SqlSearchIndex : ISearchIndex
 
         return new Page<SearchHitDto>(hits, total, page.Number, page.Size);
     }
+
+    private const string Escaper = "\\";
+
+    /// <summary>
+    /// Makes a search term mean itself.
+    ///
+    /// <para>The term was interpolated straight into <c>%...%</c> and handed to LIKE, so its own
+    /// metacharacters were operators rather than text. <c>%%</c> is two characters, which clears
+    /// the minimum-length guard, and expands to a pattern that matches every published item -
+    /// search became "list everything". <c>_</c> matched any single character, so a term found
+    /// work it does not name. And on SQL Server, but not on SQLite, <c>[</c> opens a character
+    /// class: <c>[a-z]</c> typed into the box was a range, and an unclosed bracket quietly matched
+    /// nothing at all - a difference between the test provider and the deployed one, which is the
+    /// class of bug ADR-19 exists to keep out.</para>
+    ///
+    /// <para>Escaping rather than stripping, because the characters are legitimate in a title: a
+    /// C# project called <c>100% coverage</c> should be findable by typing what it is called. The
+    /// backslash goes first, or it would escape the escapes added after it.</para>
+    /// </summary>
+    private static string Escape(string term) => term
+        .Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("%", "\\%", StringComparison.Ordinal)
+        .Replace("_", "\\_", StringComparison.Ordinal)
+        .Replace("[", "\\[", StringComparison.Ordinal);
 
     private static string Snippet(string text) =>
         text.Length <= 160 ? text : text[..157] + "...";
