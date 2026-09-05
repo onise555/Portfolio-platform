@@ -4,6 +4,7 @@ using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Persistence;
+using Folio.Infrastructure.Persistence.Projections;
 using Microsoft.EntityFrameworkCore;
 
 namespace Folio.Infrastructure.Search;
@@ -24,16 +25,37 @@ public sealed class SqlSearchIndex : ISearchIndex
     {
         var pattern = $"%{term.Trim()}%";
 
+        // Title and summary are prose the owner happened to write; the taxonomy is what the work
+        // actually is. Searching only the prose meant "C#" found a project only if those two
+        // characters sat in a sentence somewhere - a Unity game whose C# lives in its
+        // CodeFacet.TechStack, which is where a Unity game's C# belongs, did not come back at
+        // all. That is the one search a portfolio exists to answer.
+        //
+        // EXISTS rather than a join, on the same projection tables the filter and FindRelated
+        // already read: a join would multiply a row by its technologies and need a Distinct, and
+        // both the count and the page must stay inside ARCHITECTURE 06's budget of two queries.
         var query = _db.WorkItems.AsNoTracking()
             .Where(w => w.PortfolioId == portfolioId
                         && w.State == PublicationState.Published
-                        && (EF.Functions.Like(w.Title, pattern) || EF.Functions.Like(w.Summary, pattern)));
+                        && (EF.Functions.Like(w.Title, pattern)
+                            || EF.Functions.Like(w.Summary, pattern)
+                            || _db.Set<WorkItemTechnologyRow>().Any(r => r.WorkItemId == w.Id
+                                && _db.Technologies.Any(t => t.Id == r.TechnologyId
+                                    && EF.Functions.Like(t.Name, pattern)))
+                            || _db.Set<WorkItemToolRow>().Any(r => r.WorkItemId == w.Id
+                                && _db.Tools.Any(t => t.Id == r.ToolId
+                                    && EF.Functions.Like(t.Name, pattern)))
+                            || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
+                                && _db.Tags.Any(t => t.Id == r.TagId
+                                    && EF.Functions.Like(t.Name, pattern)))));
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<SearchHitDto>.Empty(page);
 
         var rows = await query
-            // Title matches outrank summary matches: a name is a stronger signal than a mention.
+            // Title matches outrank the rest: the piece called "Renderer" is a better answer for
+            // "renderer" than one that merely mentions it, or one that happens to be tagged with
+            // it. Below that the order is recency, which is the only other honest signal here.
             // Ordered by an explicit 1/0 rather than a bare predicate — SQL Server cannot
             // ORDER BY a boolean, and spelling out the CASE WHEN removes the guesswork.
             .OrderByDescending(w => EF.Functions.Like(w.Title, pattern) ? 1 : 0)

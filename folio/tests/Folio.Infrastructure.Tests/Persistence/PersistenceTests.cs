@@ -39,5 +39,6 @@ public static class PersistenceTests
         await SlugRedirectTests.Run(harness, clock);
         await ManagementPersistenceTests.Run(harness, clock, portfolioId);
         await AuditContentTests.Run(harness);
+        await SearchTests.Run(harness, clock, portfolioId);
     }
 }
