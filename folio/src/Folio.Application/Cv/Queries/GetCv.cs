@@ -8,7 +8,12 @@ using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Cv;
 
-public sealed record GetCvQuery(string PortfolioSlug, string Lens) : IQuery<CvDto>;
+/// <summary>
+/// <paramref name="Focus"/> is the discipline the reader came for. ARCHITECTURE 02.5 specifies
+/// <c>?lens=Recruiter&amp;focus=backend</c> and says exactly what it may do: <em>focus changes the
+/// order and the emphasis, not the membership</em>.
+/// </summary>
+public sealed record GetCvQuery(string PortfolioSlug, string Lens, Guid? Focus = null) : IQuery<CvDto>;
 
 /// <summary>
 /// One dataset, three audiences. The lens does not invent content — it decides how much of
@@ -50,21 +55,29 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         // A client cares what it looked like; an engineer cares how it was built. The test is
         // now "does this carry code" rather than "is this a software project", which is the same
         // question asked of an item that can also be a game or a film.
-        var ordered = lens.Value switch
+        var byLens = lens.Value switch
         {
             CvLens.Client => items.OrderBy(w => w.Has(FacetKind.Code) ? 1 : 0).ToList(),
             _ => items.OrderBy(w => w.Has(FacetKind.Code) ? 0 : 1).ToList()
         };
 
+        // Focus leans the order and nothing else. Membership is decided by the cut below, which
+        // is the only place anything is dropped.
+        var ordered = q.Focus is { } lean
+            ? byLens.OrderBy(w => w.Disciplines.Contains(new DisciplineId(lean)) ? 0 : 1).ToList()
+            : byLens;
+
         var take = lens.Value == CvLens.Recruiter ? 4 : ordered.Count;
+
+        ordered = Covering(ordered, take);
 
         // One query for every discipline named across the whole CV, in the same shape the
         // technology names already use. Per project it would be a query per row, which is the
         // N+1 ARCHITECTURE 06's registry exists to keep out.
         var practices = await DisciplineNames.For(
-            _disciplines, ordered.Take(take).SelectMany(w => w.Disciplines), ct);
+            _disciplines, ordered.SelectMany(w => w.Disciplines), ct);
 
-        var projects = ordered.Take(take).Select(w => new CvProjectDto(
+        var projects = ordered.Select(w => new CvProjectDto(
             w.Title,
             w.Summary,
             lens.Value == CvLens.Engineer ? w.Facet<CodeFacet>()?.Repository?.Value : null,
@@ -111,6 +124,46 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
                 .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
                 .ToList(),
             portfolio.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList()));
+    }
+
+    /// <summary>
+    /// The cut, made so that no discipline falls to zero.
+    ///
+    /// <para>ARCHITECTURE 02 states the rule for this surface in four words — <em>weighted, never
+    /// single-discipline</em> — and 02.5b gives the reason: a discipline hidden by omission is a
+    /// lie, and it destroys the argument the whole portfolio exists to make. The Recruiter lens
+    /// takes four projects from a list ordered by whether they carry code, so an owner with four
+    /// backend projects had a CV with no film and no game on it at all. Silently, and exactly for
+    /// the reader most likely to conclude that the film work was decorative.</para>
+    ///
+    /// <para>Coverage first, preference second: one representative of each discipline in the
+    /// order already chosen, then the remaining slots filled from that same order. When there are
+    /// more disciplines than slots the earlier ones win, which is the lens and the focus doing
+    /// their job — the guarantee is that the cut never invents a silo, not that it can fit
+    /// everything into four.</para>
+    /// </summary>
+    private static List<WorkItem> Covering(List<WorkItem> ordered, int take)
+    {
+        if (take >= ordered.Count) return ordered;
+
+        var represented = new HashSet<DisciplineId>();
+        var chosen = new List<WorkItem>(take);
+
+        foreach (var item in ordered)
+        {
+            if (chosen.Count == take) break;
+            if (item.Disciplines.Any(d => represented.Add(d))) chosen.Add(item);
+        }
+
+        foreach (var item in ordered)
+        {
+            if (chosen.Count == take) break;
+            if (!chosen.Contains(item)) chosen.Add(item);
+        }
+
+        // Back into the order the lens and the focus asked for. The pass above decides what
+        // survives; it has no business deciding what comes first.
+        return ordered.Where(chosen.Contains).ToList();
     }
 
     private static string Period(DateRange range) =>

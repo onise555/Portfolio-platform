@@ -120,11 +120,13 @@ public static class SeoEndpoints
             .WithName("LlmsTxt")
             .WithSummary("A quotable plain-text digest for AI crawlers and research agents.");
 
-        group.MapGet("/cv", async (string slug, string? lens,
+        group.MapGet("/cv", async (string slug, string? lens, Guid? focus,
             IQueryHandler<GetCvQuery, CvDto> h, CancellationToken ct) =>
-            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter"), ct)))
+            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus), ct)))
             .WithName("GetCv")
-            .WithSummary("lens=Recruiter|Engineer|Client — one dataset, three depths.");
+            .WithSummary("lens=Recruiter|Engineer|Client - one dataset, three depths. "
+                         + "focus=<disciplineId> leans the order toward one practice and never "
+                         + "empties another: the cut keeps at least one piece from each.");
 
         // ARCHITECTURE 13.1. Public and cached: it is a portfolio page, and the thing it
         // describes changes on a deploy rather than on a request.

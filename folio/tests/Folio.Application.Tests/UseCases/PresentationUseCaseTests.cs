@@ -266,6 +266,57 @@ public static class PresentationUseCaseTests
         Check.True(withClient.Value.Projects.Any(p => p.Client is null),
             "while work that had no client carries none");
 
+        // ARCHITECTURE 02 states the rule for this surface in four words - weighted, never
+        // single-discipline - and 02.5b gives the reason: a discipline hidden by omission is a
+        // lie. The Recruiter lens takes four projects ordered by whether they carry code, so an
+        // owner with five backend projects had a CV with no film on it at all, silently, for
+        // exactly the reader most likely to conclude the film work was decorative.
+        //
+        // On its own portfolio, because the one above already carries several disciplines whose
+        // ids were never registered as disciplines - their names cannot resolve, so a count of
+        // named practices there would measure name lookup rather than the cut.
+
+        var mixed = await new CreatePortfolioHandler(w.Portfolios, w.Uow).Handle(
+            new CreatePortfolioCommand(owner, "mixed", "Mixed", "Two practices", "mixed@example.com"),
+            default);
+
+        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock)
+            .Handle(new PublishPortfolioCommand(owner, mixed.Value), default), "a second portfolio publishes");
+
+        var code = Discipline.Create("Backend", Slug.Create("backend").Value, 3).Value;
+        var moving = Discipline.Create("Film", Slug.Create("film-practice").Value, 4).Value;
+        w.Disciplines.Items[code.Id] = code;
+        w.Disciplines.Items[moving.Id] = moving;
+
+        // Five code-bearing projects, so a straight Take(4) of the Recruiter ordering fills every
+        // slot with backend before the film is ever reached.
+        for (var i = 0; i < 5; i++)
+            Publish(w, mixed.Value, $"Service {i}", $"service-{i}", code.Id,
+                CodeFacet.Create(new[] { TechnologyId.New() }).Value);
+
+        Publish(w, mixed.Value, "A short", "a-short-film", moving.Id,
+            FilmFacet.Create(FilmFormat.ShortFilm, ProductionRole.Director).Value);
+
+        var shortlist = await cv.Handle(new GetCvQuery("mixed", "Recruiter"), default);
+
+        Check.True(shortlist.Value.Projects.Count == 4,
+            $"the recruiter CV is still four projects ({shortlist.Value.Projects.Count})");
+
+        Check.True(shortlist.Value.Projects.Any(p => p.Title == "A short"),
+            "and the film survives a cut five backend projects would otherwise have filled");
+
+        Check.True(shortlist.Value.Projects.Count(p => p.Title.StartsWith("Service", StringComparison.Ordinal)) == 3,
+            "while the lens keeps the rest of the room it asked for");
+
+        // Focus leans the order and empties nothing.
+        var focused = await cv.Handle(new GetCvQuery("mixed", "Recruiter", moving.Id.Value), default);
+
+        Check.True(focused.Value.Projects[0].Title == "A short",
+            $"focus puts its discipline first (got {focused.Value.Projects[0].Title})");
+
+        Check.True(focused.Value.Projects.Any(p => p.Title.StartsWith("Service", StringComparison.Ordinal)),
+            "and the other practice is still there - focus changes the order, not the membership");
+
         var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
         Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/p/onise-dev",
@@ -315,5 +366,27 @@ public static class PresentationUseCaseTests
             "search.term_too_short", "a one-character search is refused rather than scanning everything");
         var hits = await search.Handle(new SearchPortfolioQuery("onise-dev", "subtitle", null, null), default);
         Check.True(hits.Value.TotalCount == 1, "search finds the published work item");
+    }
+
+    private static Guid Publish(
+        TestWorld w, Guid portfolioId, string title, string slug,
+        DisciplineId discipline, WorkFacet facet)
+    {
+        var item = WorkItem.Create(
+            new PortfolioId(portfolioId), title, "For the coverage rule.",
+            Slug.Create(slug).Value,
+            DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
+            new[] { discipline }).Value;
+
+        item.SetCover(MediaId.New());
+        item.ReplaceBlocks(new ContentBlock[]
+        {
+            RichTextBlock.Create(0, Markdown.Create("## A page. With words on it.").Value).Value
+        });
+        item.SetFacet(facet);
+        item.Publish(w.Clock);
+
+        w.Work.Items[item.Id] = item;
+        return item.Id.Value;
     }
 }
