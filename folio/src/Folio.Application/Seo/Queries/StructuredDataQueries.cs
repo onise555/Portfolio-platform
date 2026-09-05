@@ -81,6 +81,10 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
             ["url"] = home,
             ["name"] = portfolio.Profile.FullName,
             ["mainEntity"] = new Dictionary<string, object?> { ["@id"] = $"{home}#person" },
+            // Same fact the sitemap's hreflang carries, said in the vocabulary a search engine
+            // reads on the page itself. Two places asserting the language is the point: a crawler
+            // that never fetched the sitemap still learns it, and the two must not disagree.
+            ["inLanguage"] = portfolio.DefaultLocale,
         }));
 
         nodes.Add(new StructuredDataNodeDto("WebSite", new Dictionary<string, object?>
@@ -89,6 +93,7 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
             ["@id"] = $"{home}#website",
             ["url"] = home,
             ["name"] = portfolio.Profile.FullName,
+            ["inLanguage"] = portfolio.DefaultLocale,
         }));
 
         foreach (var item in items)
@@ -152,6 +157,11 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
             ["description"] = item.Summary,
             ["url"] = url,
             ["author"] = new Dictionary<string, object?> { ["@id"] = $"{home}#person" },
+            // schema.org reads inLanguage as the language of the content. For a case study that
+            // is the language it was written in, which the item now knows. It was declared only
+            // for films, and only their spoken language, so a Georgian case study told a crawler
+            // nothing about its language at exactly the moment the crawler was reading it.
+            ["inLanguage"] = item.PrimaryLanguage,
         };
 
         if (item.PublishedAt is { } published)
@@ -164,6 +174,9 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
             if (film.Duration is { } duration) node["duration"] = Iso8601(duration);
             if (film.ExternalUrl is { } external) node["contentUrl"] = external.Value;
             if (film.Poster is { } poster) node["thumbnailUrl"] = $"{home}/media/{poster.Value}";
+            // Overwrites the item's written language on purpose. This node is the video, and the
+            // language of a video is the one spoken in it - a Georgian write-up of an
+            // English-language film is still an English-language film.
             if (film.SpokenLanguage is { } language) node["inLanguage"] = language;
 
             node["uploadDate"] = item.PublishedAt?.ToString("yyyy-MM-dd");

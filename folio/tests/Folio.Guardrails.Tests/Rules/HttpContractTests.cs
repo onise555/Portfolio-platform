@@ -227,6 +227,33 @@ public static class HttpContractTests
             foreach (var required in new[] { "Person", "ProfilePage", "WebSite" })
                 Check.True(types.Contains(required),
                     $"the graph declares a {required} node (got: {string.Join(", ", types)})");
+
+            // schema.org reads inLanguage as the language of the content, and it was declared only
+            // on films, and only their spoken language. So the page a crawler was actually reading
+            // said nothing about what language it was in - the same omission the sitemap's
+            // hreflang used to make, one layer up, where a crawler that never fetched the sitemap
+            // would have hit it first.
+            // Asserted as the rule rather than as a count: every node that IS content declares a
+            // language, and the one node that is not - a Person - does not. A count would have
+            // passed or failed on how many work items the fixture happened to have published.
+            var silent = root.GetProperty("@graph").EnumerateArray()
+                .Where(n => n.TryGetProperty("@type", out var t) && t.GetString() != "Person")
+                .Where(n => !n.TryGetProperty("inLanguage", out var l)
+                            || string.IsNullOrWhiteSpace(l.GetString()))
+                .Select(n => n.GetProperty("@type").GetString())
+                .ToList();
+
+            Check.True(silent.Count == 0,
+                silent.Count == 0
+                    ? "every content node declares what language it is in"
+                    : $"these nodes do not say what language they are in: {string.Join(", ", silent)}");
+
+            // And a person is not content. schema.org has no reading of inLanguage on a Person
+            // that means anything, so declaring one would be noise dressed as metadata.
+            Check.True(root.GetProperty("@graph").EnumerateArray()
+                    .Where(n => n.TryGetProperty("@type", out var t) && t.GetString() == "Person")
+                    .All(n => !n.TryGetProperty("inLanguage", out _)),
+                "while the Person node does not, because a person is not written in a language");
         }
 
         var videoMap = await client.GetAsync("/api/v1/public/portfolios/system-probe/video-sitemap.xml");
