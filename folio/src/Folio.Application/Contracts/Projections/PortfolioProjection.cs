@@ -60,7 +60,8 @@ public static class PortfolioProjection
             p.Education
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
                 .ToList(),
-            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription));
+            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription),
+            p.DefaultLocale);
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,

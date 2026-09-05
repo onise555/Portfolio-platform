@@ -47,9 +47,12 @@ public sealed class CreateWorkItemHandler : ICommandHandler<CreateWorkItemComman
         var period = DateRange.Create(command.Start, command.End);
         if (period.IsFailure) return Result<Guid>.Fail(period.Error);
 
+        // The new item starts in the language the site is written in. The portfolio is already
+        // loaded for the ownership check, so this is the whole cost of not assuming English.
         var created = WorkItem.Create(
             portfolio.Value.Id, command.Title, command.Summary, slug.Value, period.Value,
-            command.DisciplineIds.Select(id => new DisciplineId(id)).ToList());
+            command.DisciplineIds.Select(id => new DisciplineId(id)).ToList(),
+            portfolio.Value.DefaultLocale);
         if (created.IsFailure) return Result<Guid>.Fail(created.Error);
 
         _work.Add(created.Value);

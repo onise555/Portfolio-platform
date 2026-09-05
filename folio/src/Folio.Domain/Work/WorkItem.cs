@@ -34,7 +34,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
 
     private WorkItem(
         WorkItemId id, PortfolioId portfolioId,
-        string title, string summary, Slug slug, DateRange period) : base(id)
+        string title, string summary, Slug slug, DateRange period, string primaryLanguage) : base(id)
     {
         PortfolioId = portfolioId;
         Title = title;
@@ -43,6 +43,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         Period = period;
         State = PublicationState.Draft;
         Seo = SeoMetadata.Empty;
+        PrimaryLanguage = primaryLanguage;
     }
 
     public PortfolioId PortfolioId { get; private set; }
@@ -52,6 +53,23 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     public DateRange Period { get; private set; }
     public MediaId? CoverImage { get; private set; }
     public PublicationState State { get; private set; }
+
+    /// <summary>
+    /// The language <see cref="Title"/> and <see cref="Summary"/> are actually written in, copied
+    /// from the portfolio's default when the item is created.
+    ///
+    /// <para>It used to be the constant "en", asserted in three places: the sitemap declared it
+    /// as the hreflang of every page, <see cref="SetTranslation"/> refused a translation into it
+    /// on the grounds that it was already the item's own text, and <see cref="InLanguage"/>
+    /// returned it as the code of the fallback. For a Georgian case study all three were false,
+    /// and the first was the damaging one - an hreflang naming the wrong language is worse for a
+    /// crawler than no hreflang at all.</para>
+    ///
+    /// <para>Per item rather than read from the portfolio, so one English case study on an
+    /// otherwise Georgian site is an ordinary thing to have rather than a contradiction, and so
+    /// nothing here needs to load another aggregate to know what language it is in.</para>
+    /// </summary>
+    public string PrimaryLanguage { get; private set; } = Translation.Default;
     public DateTimeOffset? PublishedAt { get; private set; }
     public SeoMetadata Seo { get; private set; }
     public LayoutSpec? CustomLayout { get; private set; }
@@ -95,8 +113,8 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
 
     /// <summary>
     /// Other-language versions of this item's title and summary. Empty is the normal case:
-    /// SPEC 19 makes the Georgian version optional and per item, so a page without one falls
-    /// back to the English it was written in rather than showing a gap.
+    /// SPEC 19 makes the second version optional and per item, so a page without one falls back
+    /// to <see cref="PrimaryLanguage"/> - the language it was written in - rather than a gap.
     /// </summary>
     public IReadOnlyList<Translation> Translations => _translations;
 
@@ -107,10 +125,10 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     public Result SetTranslation(Translation translation)
     {
         // The primary language is the item's own Title and Summary. A translation into it would
-        // be a second English title that nothing knows how to choose between.
-        if (string.Equals(translation.Language, "en", StringComparison.Ordinal))
+        // be a second title in the same language that nothing knows how to choose between.
+        if (string.Equals(translation.Language, PrimaryLanguage, StringComparison.Ordinal))
             return Result.Fail(new Error("translation.primary",
-                "English is the primary language and is written on the item itself."));
+                $"{PrimaryLanguage} is this item's own language and is written on the item itself."));
 
         _translations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
         _translations.Add(translation);
@@ -139,7 +157,9 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         var match = _translations.FirstOrDefault(
             t => string.Equals(t.Language, code, StringComparison.Ordinal));
 
-        return match is null ? (Title, Summary, "en") : (match.Title, match.Summary, match.Language);
+        return match is null
+            ? (Title, Summary, PrimaryLanguage)
+            : (match.Title, match.Summary, match.Language);
     }
 
     public Result ReplaceDisciplines(IReadOnlyList<DisciplineId> disciplines)
@@ -217,14 +237,24 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     /// is filed under. Facets, blocks, tags and a cover are added afterwards, because an item is
     /// written before it is finished and the alternative is a factory with forty parameters.
     /// </summary>
+    /// <summary>
+    /// <paramref name="primaryLanguage"/> is the portfolio's default locale. It is optional here
+    /// and falls back to <see cref="Translation.Default"/> so a fixture that does not care can
+    /// leave it out; the one caller that matters - creating an item under a real portfolio -
+    /// passes the portfolio's own.
+    /// </summary>
     public static Result<WorkItem> Create(
         PortfolioId portfolioId, string title, string summary, Slug slug, DateRange period,
-        IReadOnlyList<DisciplineId> disciplines)
+        IReadOnlyList<DisciplineId> disciplines, string? primaryLanguage = null)
     {
         var basics = ValidateBasics(title, summary);
         if (basics.IsFailure) return Result<WorkItem>.Fail(basics.Error);
 
-        var item = new WorkItem(WorkItemId.New(), portfolioId, title.Trim(), summary.Trim(), slug, period);
+        var language = Translation.Normalise(primaryLanguage);
+        if (!Translation.IsSupported(language)) language = Translation.Default;
+
+        var item = new WorkItem(
+            WorkItemId.New(), portfolioId, title.Trim(), summary.Trim(), slug, period, language);
 
         var filed = item.ReplaceDisciplines(disciplines);
         if (filed.IsFailure) return Result<WorkItem>.Fail(filed.Error);

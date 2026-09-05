@@ -56,7 +56,8 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
                 // when there is more than one, because an hreflang set of one says nothing.
                 w.Translations.Count == 0
                     ? null
-                    : new[] { "en" }.Concat(w.Translations.Select(t => t.Language)).ToList())));
+                    : new[] { w.PrimaryLanguage }.Concat(w.Translations.Select(t => t.Language)).ToList(),
+                w.PrimaryLanguage)));
 
         return Result<SiteMapDto>.Ok(new SiteMapDto(entries));
     }

@@ -49,7 +49,8 @@ public static class SeoEndpoints
                     e.Languages?.Select(lang => new XElement(xhtml + "link",
                         new XAttribute("rel", "alternate"),
                         new XAttribute("hreflang", lang),
-                        new XAttribute("href", $"{origin}{e.Path}{(lang == "en" ? string.Empty : $"?lang={lang}")}")))))));
+                        new XAttribute("href",
+                            $"{origin}{e.Path}{(lang == e.PrimaryLanguage ? string.Empty : $"?lang={lang}")}")))))));
 
             return Results.Text(doc.ToString(), "application/xml", Encoding.UTF8);
         }).WithName("SiteMap");

@@ -33,6 +33,7 @@ public sealed record SkillsRequest(IReadOnlyList<SkillDto> Entries);
 public sealed record FeedbackPolicyRequest(
     bool AcceptsFeedback, bool RequiresApproval, bool AllowsAnonymous, bool RequiresRating);
 public sealed record SetThemeRequest(Guid? ThemeId);
+public sealed record SetLocaleRequest(string Locale);
 
 // Work items
 public sealed record UpdateWorkBasicsRequest(string Title, string Summary, DateOnly Start, DateOnly? End);

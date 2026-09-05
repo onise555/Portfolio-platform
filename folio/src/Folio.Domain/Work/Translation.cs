@@ -28,9 +28,29 @@ public sealed record Translation(string Language, string Title, string Summary)
     /// </summary>
     public static readonly string[] Supported = ["ka", "en"];
 
+    /// <summary>
+    /// What a portfolio is written in when nobody says otherwise. English, because the audience
+    /// SPEC 19 names is recruiters including international ones - but a default, not a law: an
+    /// owner writing in Georgian says so on the portfolio and the whole site follows.
+    /// </summary>
+    public const string Default = "en";
+
+    /// <summary>
+    /// Whether a code names a language this platform accepts, in the one place that list lives.
+    /// A portfolio's default locale and a work item's primary language are held to the same
+    /// closed set as a translation, because a page written in a language nothing else in the
+    /// system will admit is a page with no alternates and a wrong hreflang.
+    /// </summary>
+    public static bool IsSupported(string? language) =>
+        Supported.Contains(Normalise(language), StringComparer.Ordinal);
+
+    /// <summary>Lower-cased and trimmed, which is the only form any comparison here uses.</summary>
+    public static string Normalise(string? language) =>
+        (language ?? string.Empty).Trim().ToLowerInvariant();
+
     public static Result<Translation> Create(string? language, string? title, string? summary)
     {
-        var code = (language ?? string.Empty).Trim().ToLowerInvariant();
+        var code = Normalise(language);
 
         if (!Supported.Contains(code, StringComparer.Ordinal))
             return Result<Translation>.Fail(new Error("translation.language",

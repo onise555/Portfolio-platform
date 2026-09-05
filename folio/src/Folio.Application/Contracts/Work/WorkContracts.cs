@@ -32,6 +32,9 @@ public sealed record WorkItemDto(
     IReadOnlyList<Guid> DisciplineIds,
     IReadOnlyList<FacetDto> Facets,
     IReadOnlyList<AwardDto> Awards,
+    // The language Title and Summary are written in, which decides the item's hreflang and which
+    // language it will refuse a translation into.
+    string PrimaryLanguage,
     // Set by SchedulePublish, stored, and acted on by ScheduledPublisher - and readable by
     // nobody, so an owner who scheduled a publication could not see that they had. Always null
     // on a published item: Publish clears it, by hand or on schedule.

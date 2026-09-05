@@ -16,6 +16,10 @@ public sealed class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         b.HasIndex(x => x.Slug).IsUnique();
         b.HasIndex(x => x.OwnerId);
 
+        // A language code, not free text: the domain holds it to Translation.Supported, and the
+        // column is sized so a wider list later is a migration rather than a truncation.
+        b.Property(x => x.DefaultLocale).HasMaxLength(8);
+
         b.Property(x => x.Profile).HasConversion(Persist.Profile).HasColumnName("ProfileJson");
         b.Property(x => x.Contact).HasConversion(Persist.Contact).HasColumnName("ContactJson");
         b.Property(x => x.Seo).HasConversion(Persist.Seo).HasColumnName("SeoJson");

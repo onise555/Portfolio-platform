@@ -353,6 +353,47 @@ public static class PresentationUseCaseTests
                 .Handle(new GetSiteMapQuery("does-not-exist"), default),
             "portfolio.not_found", "sitemap for an unknown portfolio answers not_found");
 
+        // hreflang told a crawler every page was English, because the alternates were built from
+        // the literal "en". An hreflang naming the wrong language is worse than none: it invites
+        // the wrong audience and suppresses the page for the right one. The item below is written
+        // in Georgian and translated into English, which is the exact case that was wrong.
+        var georgianItem = w.Work.Items.Values.First(x => x.State == PublicationState.Published);
+        var georgian = WorkItem.Create(
+            georgianItem.PortfolioId, "ქართული ნამუშევარი", "ქართულად დაწერილი აღწერა.",
+            Slug.Create("qartuli-namusevari").Value,
+            DateRange.Create(new DateOnly(2026, 3, 1), null).Value,
+            new[] { DisciplineId.New() }, "ka").Value;
+
+        georgian.SetCover(MediaId.New());
+        georgian.ReplaceBlocks(new ContentBlock[]
+        {
+            RichTextBlock.Create(0, Markdown.Create("## გვერდი").Value).Value
+        });
+        georgian.SetFacet(CodeFacet.Create(new[] { TechnologyId.New() }).Value);
+        Check.Ok(georgian.Publish(w.Clock), "a Georgian work item publishes");
+        Check.Ok(georgian.SetTranslation(
+                Translation.Create("en", "Georgian work", "Written in Georgian.").Value),
+            "and takes an English translation, which the old rule refused outright");
+
+        w.Work.Items[georgian.Id] = georgian;
+
+        var localized = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+            .Handle(new GetSiteMapQuery("onise-dev"), default);
+
+        var georgianEntry = localized.Value.Entries.First(e => e.Path.EndsWith("qartuli-namusevari", StringComparison.Ordinal));
+
+        Check.True(georgianEntry.PrimaryLanguage == "ka",
+            $"the sitemap names the language the page is in (got {georgianEntry.PrimaryLanguage})");
+        Check.True(georgianEntry.Languages is not null && georgianEntry.Languages[0] == "ka"
+                   && georgianEntry.Languages.Contains("en"),
+            "and lists it first among its alternates, with the translation beside it");
+
+        // The entries that were already there must not have moved. Only new work follows the
+        // portfolio's locale; relabelling finished English prose as Georgian would be the same
+        // bug pointing the other way.
+        Check.True(localized.Value.Entries.First(e => e.Path == itemEntry.Path).PrimaryLanguage == "en",
+            "while the English items keep saying English");
+
         var llms = await new GetLlmsTxtHandler(w.Portfolios, w.Work, w.Technologies)
             .Handle(new GetLlmsTxtQuery("onise-dev"), default);
         Check.True(llms.Value.Content.Contains("# Onise") && llms.Value.Content.Contains("## Work"),

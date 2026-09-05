@@ -17,6 +17,7 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         b.Property(x => x.Title).HasMaxLength(120);
         b.Property(x => x.Summary).HasMaxLength(500);
         b.Property(x => x.Slug).HasConversion(Persist.Slug).HasMaxLength(80);
+        b.Property(x => x.PrimaryLanguage).HasMaxLength(8);
         b.HasIndex("PortfolioId", "Slug").IsUnique();
 
         // Covers the list query exactly: filter by portfolio and state, order by publication date.

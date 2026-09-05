@@ -499,6 +499,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("DefaultLocale")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
                     b.Property<string>("FeedbackPolicy")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -1201,6 +1206,11 @@ namespace Folio.Migrations.SqlServer.Migrations
 
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PrimaryLanguage")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");

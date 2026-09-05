@@ -1323,6 +1323,59 @@ public static class HttpContractTests
         Check.True(afterThemeDelete!.ThemeId is null,
             "and the portfolio stops pointing at it rather than pointing at nothing");
 
+        Check.Section("HTTP / the site says what language it is in");
+
+        // The whole system used to assume English. Not as a default - as a constant, in the
+        // sitemap's hreflang, in the fallback language a reader is told they are getting, and in
+        // the rule that refused a translation into "en". For the Georgian owner this platform was
+        // built for, all three were wrong, and the hreflang one was actively harmful.
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/locale",
+            new { locale = "ka" })).StatusCode == HttpStatusCode.NoContent,
+            "a portfolio can say it is written in Georgian");
+
+        var badLocale = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/locale",
+            new { locale = "klingon" });
+        Check.True(badLocale.StatusCode == HttpStatusCode.BadRequest,
+            $"and not in a language nothing here can render ({(int)badLocale.StatusCode})");
+
+        var inheriting = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "ქართული ნამუშევარი",
+                summary = "ქართულად დაწერილი აღწერა, რომელიც თარგმანი არაა.",
+                slug = "qartuli-namusevari",
+                start = "2026-03-01",
+                disciplineIds = new[] { disciplineId },
+            });
+        Check.True(inheriting.StatusCode == HttpStatusCode.Created,
+            $"a work item is created under it ({(int)inheriting.StatusCode})");
+        var inheritingId = await inheriting.Content.ReadFromJsonAsync<Guid>();
+
+        var inheritingRow = await client.GetFromJsonAsync<PrimaryLanguageRow>($"/api/v1/work/{inheritingId}");
+        Check.True(inheritingRow!.PrimaryLanguage == "ka",
+            $"and starts in the portfolio's language rather than in English (got {inheritingRow.PrimaryLanguage})");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/work/{inheritingId}/translations/en",
+            new { title = "Georgian work", summary = "Written in Georgian." })).StatusCode
+            == HttpStatusCode.NoContent,
+            "English is an ordinary translation of it - the request the old rule refused");
+
+        var intoItself = await client.PutAsJsonAsync($"/api/v1/work/{inheritingId}/translations/ka",
+            new { title = "სხვა", summary = "სხვა." });
+        Check.True(intoItself.StatusCode == HttpStatusCode.BadRequest,
+            $"and Georgian is now the one it will not translate into ({(int)intoItself.StatusCode})");
+
+        // Put it back. The earlier work in this portfolio was written in English and keeps saying
+        // so; leaving the site set to Georgian would only mean later fixtures inherit a language
+        // their text is not in, which is the bug rather than the fix.
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/locale",
+            new { locale = "en" })).StatusCode == HttpStatusCode.NoContent,
+            "and the site can say it is written in English again");
+
+        var stillGeorgian = await client.GetFromJsonAsync<PrimaryLanguageRow>($"/api/v1/work/{inheritingId}");
+        Check.True(stillGeorgian!.PrimaryLanguage == "ka",
+            "while the Georgian item keeps its own language - changing the default is not a translation");
+
         Check.Section("HTTP / a media library that can be organised");
 
         var collection = await client.PostAsJsonAsync("/api/v1/media/collections",
@@ -2898,6 +2951,8 @@ public static class HttpContractTests
     private sealed record ThemeRow(Guid Id, Guid PortfolioId, string Name);
 
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
+
+    private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
 
     private sealed record ConversationRow(Guid Id, string PortfolioSlug);
 

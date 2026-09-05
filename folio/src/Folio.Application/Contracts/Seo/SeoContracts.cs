@@ -4,9 +4,15 @@ namespace Folio.Application.Contracts;
 /// <paramref name="Languages"/> drives the hreflang alternates SPEC 19 asks for. Empty means the
 /// page exists only in the primary language, which is the normal case and not a gap.
 /// </summary>
+/// <summary>
+/// <paramref name="PrimaryLanguage"/> is the one alternate that is served at the bare path; every
+/// other language is the same page with a <c>?lang=</c> on it. The renderer used to decide that
+/// by comparing against the literal "en", so a Georgian page would have been advertised at
+/// <c>?lang=ka</c> while the bare URL claimed to be the English one that does not exist.
+/// </summary>
 public sealed record SiteMapEntryDto(
     string Path, DateTimeOffset? LastModified, string ChangeFrequency, string Priority,
-    IReadOnlyList<string>? Languages = null);
+    IReadOnlyList<string>? Languages = null, string PrimaryLanguage = "en");
 
 public sealed record SiteMapDto(IReadOnlyList<SiteMapEntryDto> Entries);
 

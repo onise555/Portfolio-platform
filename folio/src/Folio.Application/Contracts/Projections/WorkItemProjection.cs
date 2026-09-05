@@ -51,5 +51,6 @@ public static class WorkItemProjection
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Facets.Select(f => FacetMapper.FromDomain(f, asOwner, summarise)).ToList(),
             w.Awards.Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value)).ToList(),
+            w.PrimaryLanguage,
             w.ScheduledPublishAt);
 }

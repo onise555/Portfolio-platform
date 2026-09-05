@@ -260,6 +260,40 @@ public static class ManagementTests
             "translation.primary",
             "English cannot be a translation - it is written on the item itself");
 
+        // The same rule from the other side. Every line above holds for an English item, which is
+        // what this platform used to assume every item was: the primary language was the literal
+        // "en" in three places, so a Georgian case study was told its own language was a
+        // translation of itself, and refused the English one it actually needed.
+        var inGeorgian = WorkItem.Create(
+            PortfolioId.New(), "სუბტიტრების მთარგმნელი", "ქართული სუბტიტრები იშვიათია.",
+            Slug.Create("qartuli").Value,
+            DateRange.Create(new DateOnly(2025, 1, 1), null).Value,
+            new[] { DisciplineId.New() }, "ka").Value;
+
+        Check.True(inGeorgian.PrimaryLanguage == "ka", "an item can be written in Georgian");
+
+        Check.Fails(inGeorgian.SetTranslation(Translation.Create("ka", "სხვა", "სხვა").Value),
+            "translation.primary",
+            "and then Georgian is the language it will not accept a translation into");
+
+        Check.Ok(inGeorgian.SetTranslation(Translation.Create("en", "Subtitle translator",
+                "Georgian subtitles are rare.").Value),
+            "while English becomes an ordinary translation of it");
+
+        Check.True(inGeorgian.InLanguage("de").Language == "ka",
+            "the fallback names the language the item is really in, not the one it used to assume");
+
+        // An unsupported code is not an error here: WorkItem.Create takes whatever the portfolio
+        // holds, and a portfolio cannot hold an unsupported one. Falling back beats throwing on a
+        // value the caller could not have chosen.
+        var odd = WorkItem.Create(
+            PortfolioId.New(), "Anything", "Anything at all.", Slug.Create("anything").Value,
+            DateRange.Create(new DateOnly(2025, 1, 1), null).Value,
+            new[] { DisciplineId.New() }, "klingon").Value;
+
+        Check.True(odd.PrimaryLanguage == "en",
+            $"a language nothing supports falls back to the default (got {odd.PrimaryLanguage})");
+
         Check.Fails(translated.RemoveTranslation("de"),
             "translation.not_found", "removing a language that is not there is refused");
         Check.Ok(translated.RemoveTranslation("KA"), "removing one is allowed, case-insensitively");

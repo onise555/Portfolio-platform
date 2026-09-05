@@ -155,6 +155,7 @@ PUT /api/v1/portfolios/{id}/education -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/experience -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/feedback-policy -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/languages -> 400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/locale -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/profile -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/sections -> 400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/seo -> 400,401,403,404,409,500

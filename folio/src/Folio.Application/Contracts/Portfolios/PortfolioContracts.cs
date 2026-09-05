@@ -65,7 +65,11 @@ public sealed record PortfolioPublicDto(
     IReadOnlyList<CertificateDto> Certificates,
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
-    SeoDto Seo);
+    SeoDto Seo,
+    // The language the portfolio is written in, so a renderer can set <html lang> to what is
+    // actually on the page. It was "en" by assumption everywhere, which for a Georgian owner
+    // was a claim, not a default.
+    string DefaultLocale);
 
 /// <summary>The owner's view: adds state, ownership and the feedback policy.</summary>
 public sealed record PortfolioAdminDto(

@@ -130,6 +130,12 @@ public static class PortfolioEndpoints
             .WithName("SetPortfolioTheme")
             .WithSummary("null clears the theme and the built-in default takes over.");
 
+        group.MapPut("/{id:guid}/locale", (Guid id, SetLocaleRequest r, ICurrentUser user,
+                ICommandHandler<SetPortfolioLocaleCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetPortfolioLocaleCommand(actor, id, r.Locale), ct)))
+            .WithName("SetPortfolioLocale")
+            .WithSummary("The language the portfolio is written in. Existing work keeps its own.");
+
         group.MapPost("/{id:guid}/publish", (Guid id, ICurrentUser user,
                 ICommandHandler<PublishPortfolioCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new PublishPortfolioCommand(actor, id), ct)))

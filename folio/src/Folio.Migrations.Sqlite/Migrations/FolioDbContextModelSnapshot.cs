@@ -494,6 +494,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<long>("CreatedAtUtc")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DefaultLocale")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FeedbackPolicy")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1195,6 +1200,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnName("PeriodJson");
 
                     b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrimaryLanguage")
+                        .IsRequired()
+                        .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
                     b.Property<long?>("PublishedAt")

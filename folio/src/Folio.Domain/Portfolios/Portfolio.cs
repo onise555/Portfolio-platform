@@ -30,6 +30,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         State = PublicationState.Draft;
         FeedbackPolicy = FeedbackPolicy.Default;
         Seo = SeoMetadata.Empty;
+        DefaultLocale = Translation.Default;
     }
 
     public UserId OwnerId { get; private set; }
@@ -40,6 +41,24 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public DateTimeOffset? PublishedAt { get; private set; }
     public FeedbackPolicy FeedbackPolicy { get; private set; }
     public PresentationProfileId? ThemeId { get; private set; }
+
+    /// <summary>
+    /// The language this portfolio's own prose is written in, and the language new work items
+    /// start out in.
+    ///
+    /// <para>English was not a default before this existed, it was an assumption: the sitemap
+    /// declared <c>hreflang="en"</c> on every page, and a work item refused a translation into
+    /// English on the grounds that English was already the title. For an owner writing in
+    /// Georgian - which is most of the people this platform was designed around - both were
+    /// simply wrong. The sitemap told a crawler the wrong language, which is worse than telling
+    /// it nothing, and the one translation such an owner most wants to add was the one the domain
+    /// refused.</para>
+    ///
+    /// <para>It lives here rather than on the work item because it is a property of the site:
+    /// each item carries its own <c>PrimaryLanguage</c>, copied from this when it is created, so
+    /// an owner who writes one case study in the other language is not fighting the model.</para>
+    /// </summary>
+    public string DefaultLocale { get; private set; } = Translation.Default;
 
     /// <summary>
     /// What a search engine and a shared link show for this portfolio.
@@ -108,6 +127,22 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     {
         FeedbackPolicy = policy;
         Raise(new PortfolioContentChanged(Id, "FeedbackPolicy", clock.UtcNow));
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Changes the language the portfolio speaks. Existing work items keep the language they were
+    /// written in - this is not a translation, and silently relabelling finished prose would put
+    /// the wrong hreflang on every one of them, which is the exact bug this field exists to fix.
+    /// </summary>
+    public Result SetDefaultLocale(string? locale, IDateTimeProvider clock)
+    {
+        if (!Translation.IsSupported(locale))
+            return Result.Fail(new Error("portfolio.locale",
+                $"Supported languages are {string.Join(", ", Translation.Supported)}."));
+
+        DefaultLocale = Translation.Normalise(locale);
+        Raise(new PortfolioContentChanged(Id, "DefaultLocale", clock.UtcNow));
         return Result.Ok();
     }
 
