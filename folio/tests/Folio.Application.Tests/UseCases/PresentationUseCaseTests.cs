@@ -394,6 +394,48 @@ public static class PresentationUseCaseTests
         Check.True(localized.Value.Entries.First(e => e.Path == itemEntry.Path).PrimaryLanguage == "en",
             "while the English items keep saying English");
 
+        // The same fact in the vocabulary a crawler reads on the page. This was asserted over
+        // HTTP first, and that assertion could not fail: at the point the fixture fetched
+        // structured-data.json its portfolio had published nothing, so the graph was three nodes
+        // and no work item node was ever examined. Here the Georgian item exists, so the rule has
+        // something to be wrong about.
+        var jsonld = await new GetStructuredDataHandler(w.Portfolios, w.Work, w.Cache)
+            .Handle(new GetStructuredDataQuery("onise-dev", "https://folio.test"), default);
+
+        Check.Ok(jsonld, "the structured data graph builds");
+
+        string? LanguageOf(StructuredDataNodeDto node) =>
+            node.Properties.TryGetValue("inLanguage", out var value) ? value as string : null;
+
+        var georgianNode = jsonld.Value.Nodes.First(
+            n => n.Properties.TryGetValue("@id", out var id)
+                 && id is string url && url.EndsWith("qartuli-namusevari", StringComparison.Ordinal));
+
+        Check.True(LanguageOf(georgianNode) == "ka",
+            $"a Georgian case study declares itself Georgian (got {LanguageOf(georgianNode) ?? "nothing"})");
+
+        // Content declares a language; navigation and people do not. The first version of this
+        // rule said "everything that is not a Person", which would have failed against correct
+        // code the moment a BreadcrumbList appeared - a breadcrumb is a path, not prose, and
+        // schema.org has no reading of inLanguage on it that means anything.
+        var contentTypes = new[] { "ProfilePage", "WebSite", "CreativeWork", "SoftwareSourceCode", "VideoObject" };
+
+        var silent = jsonld.Value.Nodes
+            .Where(n => contentTypes.Contains(n.Type, StringComparer.Ordinal))
+            .Where(n => string.IsNullOrWhiteSpace(LanguageOf(n)))
+            .Select(n => n.Type)
+            .ToList();
+
+        Check.True(silent.Count == 0,
+            silent.Count == 0
+                ? "and every content node in the graph says what language it is in"
+                : $"these content nodes say nothing: {string.Join(", ", silent)}");
+
+        Check.True(jsonld.Value.Nodes
+                .Where(n => n.Type is "Person" or "BreadcrumbList")
+                .All(n => LanguageOf(n) is null),
+            "while a person and a breadcrumb do not, because neither is written in a language");
+
         var llms = await new GetLlmsTxtHandler(w.Portfolios, w.Work, w.Technologies)
             .Handle(new GetLlmsTxtQuery("onise-dev"), default);
         Check.True(llms.Value.Content.Contains("# Onise") && llms.Value.Content.Contains("## Work"),

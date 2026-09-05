@@ -136,7 +136,12 @@ try
     builder.Services.AddOutputCache(options =>
         options.AddPolicy(PublishedContentPolicy, policy => policy
             .Expire(TimeSpan.FromMinutes(10))
-            .SetVaryByQuery("lens")
+            // Every query key any cached route reads. SetVaryByQuery REPLACES the default "*",
+            // so a key missing here is a key absent from the cache key: /cv also takes ?focus=,
+            // and with only "lens" listed two readers asking for different disciplines shared one
+            // body for ten minutes - the focus feature was invisible over HTTP while passing
+            // every handler-level test.
+            .SetVaryByQuery("lens", "focus")
             .Tag(PublishedContentCacheEviction.PublicContentTag)));
 
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();

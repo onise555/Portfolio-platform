@@ -2,6 +2,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Media;
+using Microsoft.Extensions.Logging;
 
 namespace Folio.Application.Media;
 
@@ -77,13 +78,19 @@ public sealed class DeleteMediaAssetHandler : ICommandHandler<DeleteMediaAssetCo
 {
     private readonly IMediaAssetRepository _media;
     private readonly IReferenceGuard _guard;
+    private readonly IMediaStorage _storage;
     private readonly IUnitOfWork _uow;
+    private readonly ILogger<DeleteMediaAssetHandler> _logger;
 
-    public DeleteMediaAssetHandler(IMediaAssetRepository media, IReferenceGuard guard, IUnitOfWork uow)
+    public DeleteMediaAssetHandler(
+        IMediaAssetRepository media, IReferenceGuard guard, IMediaStorage storage,
+        IUnitOfWork uow, ILogger<DeleteMediaAssetHandler> logger)
     {
         _media = media;
         _guard = guard;
+        _storage = storage;
         _uow = uow;
+        _logger = logger;
     }
 
     public async Task<Result<bool>> Handle(DeleteMediaAssetCommand c, CancellationToken ct)
@@ -96,8 +103,40 @@ public sealed class DeleteMediaAssetHandler : ICommandHandler<DeleteMediaAssetCo
         var usages = await _guard.CountUsages(ReferencedResource.Media, c.MediaId, ct);
         if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("media", usages));
 
+        // Keys read before the row goes, because afterwards there is nothing left to read them
+        // from. The original plus every derived variant: the variants are separate files with
+        // their own keys, so deleting only the original would leave four resized copies of the
+        // picture being served.
+        var keys = new List<string> { asset.Value.StorageKey };
+        keys.AddRange(asset.Value.Variants.Select(v => v.StorageKey));
+
         _media.Remove(asset.Value);
         await _uow.SaveChangesAsync(ct);
+
+        // Only the row was ever deleted. /media/{**storageKey} answers from storage without
+        // consulting the database at all, and sets a year of immutable caching, so a deleted
+        // asset stayed downloadable forever by anyone who had once seen the URL. IMediaStorage
+        // has had a Delete since it was written; its one caller was the rollback path of a
+        // failed upload.
+        //
+        // After the commit, not before: the reference guard above has already proved nothing
+        // renders these bytes, so a file left behind is a leak that can be swept, while bytes
+        // deleted before a failed save would be a page pointing at a picture that no longer
+        // exists. Per key, so one locked file does not strand the rest.
+        foreach (var key in keys)
+        {
+            try
+            {
+                await _storage.Delete(key, ct);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex,
+                    "Media asset {MediaId} was deleted but its file {StorageKey} could not be "
+                    + "removed. The bytes are still on disk and still served.", c.MediaId, key);
+            }
+        }
+
         return Result<bool>.Ok(true);
     }
 }

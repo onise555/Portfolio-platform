@@ -514,6 +514,32 @@ public sealed class FakeMediaStorage : IMediaStorage
     }
 }
 
+/// <summary>
+/// Remembers what it was asked to remember, and forgets on Evict. Real enough to catch a handler
+/// that caches under a key it does not vary by - which is the bug this fake exists to make
+/// findable, since GetStructuredDataHandler had no test of any kind before it was written.
+/// </summary>
+public sealed class FakeCache : IFolioCache
+{
+    public readonly Dictionary<string, object> Entries = new(StringComparer.Ordinal);
+
+    public async Task<T?> GetOrCreate<T>(string key, Func<CancellationToken, Task<T>> factory, CancellationToken ct)
+        where T : class
+    {
+        if (Entries.TryGetValue(key, out var hit)) return (T)hit;
+
+        var made = await factory(ct);
+        if (made is not null) Entries[key] = made;
+        return made;
+    }
+
+    public Task Evict(string key, CancellationToken ct)
+    {
+        Entries.Remove(key);
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Usage counts are set explicitly, so a test states the situation it means to check.</summary>
 public sealed class FakeReferenceGuard : IReferenceGuard
 {

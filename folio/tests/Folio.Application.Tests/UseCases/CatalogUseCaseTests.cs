@@ -3,7 +3,10 @@ using Folio.Application.Auth;
 using Folio.Application.Media;
 using Folio.Application.Taxonomy;
 using Folio.Application.Users;
+using Folio.Domain.Common;
+using Folio.Domain.Media;
 using Folio.Domain.Users;
+using Microsoft.Extensions.Logging.Abstractions;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -115,14 +118,40 @@ public static class CatalogUseCaseTests
         var all = await list.Handle(new ListMediaAssetsQuery(owner, null, null, null), default);
         Check.True(all.Value.TotalCount == 2, "unfiltered list returns every asset");
 
+        // The bytes this asset is actually served from, plus the derived sizes the variant worker
+        // writes beside it. Put into storage by hand because the fixture creates the row directly
+        // rather than through an upload.
+        var stored = await w.Media.GetById(new MediaId(cover.Value), default);
+        w.Storage.Files[stored!.StorageKey] = new byte[] { 1 };
+        var derived = new[] { "test/cover-400.webp", "test/cover-800.webp" };
+        foreach (var key in derived) w.Storage.Files[key] = new byte[] { 2 };
+        stored.ReplaceVariants(derived
+            .Select((key, i) => MediaVariant.Create(MediaVariantFormat.WebP, 400 * (i + 1), key, 900).Value)
+            .ToList());
+
+        DeleteMediaAssetHandler Deleter() => new(
+            w.Media, w.Guard, w.Storage, w.Uow, NullLogger<DeleteMediaAssetHandler>.Instance);
+
         w.Guard.Usages[(ReferencedResource.Media, cover.Value)] = 1;
-        Check.Fails(await new DeleteMediaAssetHandler(w.Media, w.Guard, w.Uow)
-                .Handle(new DeleteMediaAssetCommand(owner, cover.Value), default),
+        Check.Fails(await Deleter().Handle(new DeleteMediaAssetCommand(owner, cover.Value), default),
             "media.in_use", "a cover image in use cannot be deleted out from under a work item");
 
+        Check.True(w.Storage.Files.ContainsKey(stored.StorageKey),
+            "and a refused delete leaves the file exactly where it was");
+
         w.Guard.Usages[(ReferencedResource.Media, cover.Value)] = 0;
-        Check.Ok(await new DeleteMediaAssetHandler(w.Media, w.Guard, w.Uow)
-            .Handle(new DeleteMediaAssetCommand(owner, cover.Value), default), "media asset deleted once unused");
+        Check.Ok(await Deleter().Handle(new DeleteMediaAssetCommand(owner, cover.Value), default),
+            "media asset deleted once unused");
+
+        // Only the row used to go. /media/{**storageKey} answers straight from storage without
+        // reading the database and sets a year of immutable caching, so a deleted asset stayed
+        // downloadable forever by anyone who had once seen the URL - which is what "delete" is
+        // supposed to prevent.
+        Check.True(!w.Storage.Files.ContainsKey(stored.StorageKey),
+            "and the bytes go with it, not just the row");
+
+        Check.True(derived.All(key => !w.Storage.Files.ContainsKey(key)),
+            $"including every derived variant ({w.Storage.Files.Count} file(s) left)");
 
         Check.Section("Users");
 

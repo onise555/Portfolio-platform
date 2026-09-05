@@ -199,6 +199,7 @@ public static class HttpContractTests
         Check.True((await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Astronaut")).StatusCode
                    == HttpStatusCode.BadRequest, "an unknown lens is refused, not silently defaulted");
 
+
         Check.Section("HTTP / structured data");
 
         var jsonLd = await client.GetAsync("/api/v1/public/portfolios/system-probe/structured-data.json");
@@ -233,27 +234,23 @@ public static class HttpContractTests
             // said nothing about what language it was in - the same omission the sitemap's
             // hreflang used to make, one layer up, where a crawler that never fetched the sitemap
             // would have hit it first.
-            // Asserted as the rule rather than as a count: every node that IS content declares a
-            // language, and the one node that is not - a Person - does not. A count would have
-            // passed or failed on how many work items the fixture happened to have published.
-            var silent = root.GetProperty("@graph").EnumerateArray()
-                .Where(n => n.TryGetProperty("@type", out var t) && t.GetString() != "Person")
-                .Where(n => !n.TryGetProperty("inLanguage", out var l)
-                            || string.IsNullOrWhiteSpace(l.GetString()))
-                .Select(n => n.GetProperty("@type").GetString())
-                .ToList();
+            // The page-level nodes say what language the site is written in. Deliberately narrow:
+            // at this point in the walkthrough the probe portfolio has published no work, so the
+            // graph is these two plus a Person and nothing else. An earlier version of this check
+            // claimed the rule for every non-Person node, which could not fail here - there was no
+            // content node to examine - and which would have failed later against correct code,
+            // because a BreadcrumbList carries no language and should not. The rule with something
+            // at stake lives in PresentationUseCaseTests, where a Georgian item actually exists.
+            foreach (var node in new[] { "ProfilePage", "WebSite" })
+            {
+                var found = root.GetProperty("@graph").EnumerateArray()
+                    .FirstOrDefault(n => n.TryGetProperty("@type", out var t) && t.GetString() == node);
 
-            Check.True(silent.Count == 0,
-                silent.Count == 0
-                    ? "every content node declares what language it is in"
-                    : $"these nodes do not say what language they are in: {string.Join(", ", silent)}");
-
-            // And a person is not content. schema.org has no reading of inLanguage on a Person
-            // that means anything, so declaring one would be noise dressed as metadata.
-            Check.True(root.GetProperty("@graph").EnumerateArray()
-                    .Where(n => n.TryGetProperty("@type", out var t) && t.GetString() == "Person")
-                    .All(n => !n.TryGetProperty("inLanguage", out _)),
-                "while the Person node does not, because a person is not written in a language");
+                Check.True(found.ValueKind == JsonValueKind.Object
+                           && found.TryGetProperty("inLanguage", out var lang)
+                           && !string.IsNullOrWhiteSpace(lang.GetString()),
+                    $"the {node} node says what language the site is in");
+            }
         }
 
         var videoMap = await client.GetAsync("/api/v1/public/portfolios/system-probe/video-sitemap.xml");
@@ -1530,6 +1527,42 @@ public static class HttpContractTests
         Check.True((await client.PostAsync($"/api/v1/work/{otherItemId}/publish", null)).StatusCode
                    == HttpStatusCode.NoContent, "a second case study is published, so paging has two rows");
 
+        // ---- the CV's focus, over the wire ----
+        //
+        // Every focus assertion in this repository calls the handler directly, and the handler is
+        // correct. The bug lived in the one layer none of them touch: the output cache narrowed
+        // its key with SetVaryByQuery("lens"), which REPLACES the default of every query key
+        // rather than adding to it, so ?focus= was absent from the cache key and two readers
+        // asking for different disciplines shared one body for ten minutes.
+        //
+        // It needs two published items in two different practices to be visible at all, which is
+        // why it is asserted here rather than beside the other CV checks.
+        var gamesPractice = await client.PostAsJsonAsync("/api/v1/disciplines",
+            new { name = "Games", slug = "games-practice", order = 1 });
+
+        var gamesId = gamesPractice.StatusCode == HttpStatusCode.Created
+            ? await gamesPractice.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        Check.True(gamesId != Guid.Empty, "a second practice exists, so a focus has something to lean toward");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/work/{otherItemId}/disciplines",
+            new { disciplineIds = new[] { gamesId } })).StatusCode == HttpStatusCode.NoContent,
+            "and the second case study is filed under it");
+
+        var focusedOnCode = await visitor.GetFromJsonAsync<CvRow>(
+            $"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter&focus={disciplineId}");
+
+        var focusedOnGames = await visitor.GetFromJsonAsync<CvRow>(
+            $"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter&focus={gamesId}");
+
+        Check.True(focusedOnCode!.Projects.Count > 1 && focusedOnGames!.Projects.Count > 1,
+            $"the CV carries both practices ({focusedOnCode.Projects.Count} projects)");
+
+        Check.True(focusedOnCode.Projects[0].Title != focusedOnGames!.Projects[0].Title,
+            $"and each focus leads with its own practice - not with whichever was asked for first "
+            + $"(got \"{focusedOnCode.Projects[0].Title}\" both times)");
+
         // Answering 200 proves nothing about paging. What matters is that walking the cursor
         // returns every row exactly once: the whole reason this endpoint exists instead of offset
         // paging is that offsets repeat or skip a row when the list changes underneath a reader.
@@ -1716,8 +1749,12 @@ public static class HttpContractTests
                 new { acceptsFeedback = true, requiresApproval = true, allowsAnonymous = false, requiresRating = false },
                 "the feedback policy"),
 
+            // Both items, because they are now filed under two different practices and
+            // ARCHITECTURE 02 refuses a single-discipline showcase. This used to pass with one id
+            // only because every published item shared one discipline, so the rule had nothing to
+            // object to - the assertion was green without ever reaching the rule it names.
             ($"/api/v1/portfolios/{portfolioId}/showcase",
-                new { workItemIds = new[] { caseStudyId } },
+                new { workItemIds = new[] { caseStudyId, otherItemId } },
                 "the showcase"),
         };
 
@@ -2980,6 +3017,10 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record CvProjectRow(string Title);
+
+    private sealed record CvRow(IReadOnlyList<CvProjectRow> Projects);
 
     private sealed record ConversationRow(Guid Id, string PortfolioSlug);
 

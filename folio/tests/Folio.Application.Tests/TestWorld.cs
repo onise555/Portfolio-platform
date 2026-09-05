@@ -23,6 +23,7 @@ public sealed class TestWorld
     public FakeSearchIndex Search { get; } = new();
     public FakePasswordHasher Hasher { get; } = new();
     public FakeMediaStorage Storage { get; } = new();
+    public FakeCache Cache { get; } = new();
     public FakeReferenceGuard Guard { get; } = new();
     public FakeSlugRedirectStore Redirects { get; } = new();
 
