@@ -60,10 +60,15 @@ public sealed class EmailSender : INotificationSender
     {
         var options = _options.Value;
 
+        // Not a failure the outbox should retry, for the same reason a suppressed address is not:
+        // nothing that happens between attempts will set an SMTP host. It refused, the refusal was
+        // thrown, and every notification on a deployment whose Email:* settings were not filled in
+        // yet retried five times and parked - permanently, because parking is terminal, so
+        // configuring SMTP afterwards did not release a single one of them.
         if (!options.IsConfigured)
         {
             _logger.LogWarning("Email is not configured; {Subject} was not sent.", subject);
-            return Result.Fail(new Error("email.not_configured", "No SMTP host is set."));
+            return Result.Ok();
         }
 
         if (string.IsNullOrWhiteSpace(address))

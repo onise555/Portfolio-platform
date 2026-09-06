@@ -85,12 +85,22 @@ public abstract class NotificationHandler : IOutboxMessageHandler
                 Channel.Telegram => settings.TelegramChatId ?? string.Empty,
                 Channel.Email => recipient.Email,
 
-                // Sms and WebPush have senders and no address to give them. Left empty on purpose
-                // rather than quietly skipped: each refuses, and a refusal that parks in the
-                // outbox is visible, where a silent skip would not be. Neither has anywhere to
-                // read an address from yet - that is a field on the settings, and a decision.
+                // Sms and WebPush have senders and nowhere to read an address from. That is a
+                // field on the settings and a decision, not something to paper over here.
                 _ => string.Empty,
             };
+
+            // A channel with no address cannot deliver, and no number of retries will give it
+            // one: parking the message would fill the outbox with work that a deploy, not a
+            // retry, is needed to fix. Skipped and logged, exactly as a channel with no sender
+            // registered is skipped one branch above - the outbox is for what might yet succeed.
+            if (address.Length == 0)
+            {
+                Logger.LogWarning(
+                    "{Channel} has no address for portfolio {PortfolioId}; {Subject} was not sent.",
+                    channel, notice.PortfolioId.Value, subject);
+                continue;
+            }
             var sent = await sender.Send(address, subject, body, ct);
 
             // Thrown so the outbox retries with backoff and eventually parks. Swallowing it here

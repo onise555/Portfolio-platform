@@ -60,6 +60,12 @@ public sealed class SqlSearchIndex : ISearchIndex
             // ORDER BY a boolean, and spelling out the CASE WHEN removes the guesswork.
             .OrderByDescending(w => EF.Functions.Like(w.Title, pattern, Escaper) ? 1 : 0)
             .ThenByDescending(w => w.PublishedAt)
+            // The tiebreaker, and it is not cosmetic. Both keys above can tie - a scheduled
+            // publisher can put two items live in the same instant, and neither has to match in
+            // the title - and Skip/Take over an order that is not total is free to return the
+            // same row on two pages and no row for another. Id is unique by construction, so
+            // adding it makes the order total and the paging repeatable.
+            .ThenBy(w => w.Id)
             .Skip(page.Skip)
             .Take(page.Size)
             // Joined rather than fetched first. The portfolio row was being loaded on its own

@@ -99,7 +99,6 @@ public static class ErrorCatalogue
         new("education.fields", "Institution and program are required (max 120 chars each)."),
         new("email.invalid", "Email address is invalid."),
         new("email.no_address", "No email address to send to."),
-        new("email.not_configured", "No SMTP host is set."),
         new("email.send_failed", "The mail server refused the message."),
         new("email.unreachable", "The mail server could not be reached."),
         new("evidence.note", "Note is required (max {value} chars)."),

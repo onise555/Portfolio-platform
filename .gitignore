@@ -45,3 +45,6 @@ ehthumbs.db
 Desktop.ini
 .DS_Store
 *.swp
+
+# Test-generated media. Every run writes more; none of it is source.
+folio/media/

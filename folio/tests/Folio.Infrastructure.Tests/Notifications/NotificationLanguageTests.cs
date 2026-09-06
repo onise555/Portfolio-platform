@@ -54,11 +54,23 @@ public static class NotificationLanguageTests
         Check.True(toEnglish is not null, "the English owner is notified too");
         Check.True(toEnglish!.Value.Subject == "New feedback",
             $"and still reads English (got \"{toEnglish.Value.Subject}\")");
+
+        // A channel with nowhere to deliver must be skipped rather than parked. Parking is
+        // terminal: on a deployment whose Email settings were not filled in yet, every
+        // notification would have retried five times and died there, and configuring SMTP
+        // afterwards would not have released one of them. Asserted by routing to a channel that
+        // has no address anywhere in the system.
+        var silent = await Seed(harness, clock, "en", "sms-owner", Channel.Sms);
+        var nothing = await Deliver(harness, silent);
+
+        Check.True(nothing is null,
+            "a channel with no address delivers nothing, and does not throw its way into the outbox");
     }
 
     /// <summary>A portfolio whose owner asked to be written to in one language.</summary>
     private static async Task<PortfolioId> Seed(
-        SqliteHarness harness, FixedClock clock, string locale, string slug)
+        SqliteHarness harness, FixedClock clock, string locale, string slug,
+        Channel channel = Channel.Email)
     {
         await using var db = harness.NewContext();
 
@@ -76,8 +88,8 @@ public static class NotificationLanguageTests
 
         // Email, every urgency, no quiet hours - so routing cannot be the reason nothing arrives.
         Check.Ok(settings.Set(NotificationPreference.Create(
-                NotificationKind.NewFeedback, new[] { Channel.Email }, null, Urgency.Low).Value),
-            "and routes feedback to email at any hour");
+                NotificationKind.NewFeedback, new[] { channel }, null, Urgency.Low).Value),
+            $"and routes feedback to {channel} at any hour");
 
         db.Users.Add(owner);
         db.Portfolios.Add(portfolio);

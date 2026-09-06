@@ -119,6 +119,42 @@ public static class SearchTests
             Check.True(literal.Items.Any(h => h.Title == "100% coverage"),
                 "while a title that really contains a percent sign is found by typing it");
 
+            // Paging over an order that is not total. Every summary here is a sentence, so a full
+            // stop matches all of them; every item was published by the same FixedClock, so they
+            // share a PublishedAt to the tick; and no title contains one, so the title-match key
+            // is zero for every row. Both sort keys therefore tie across the whole set, which is
+            // the situation a real portfolio reaches the moment the scheduled publisher puts two
+            // items live together. Skip/Take over a tie is free to hand the same row to two pages
+            // and no page the rest, and nothing here would have noticed.
+            //
+            // Said plainly, because it would be easy to mistake this for proof of the ThenBy(Id)
+            // that was added to make the order total: IT IS NOT. Removing that tiebreaker and
+            // running this again still passes, because SQLite happens to return these six rows in
+            // a stable order anyway. The tiebreaker is there because an ORDER BY that is not total
+            // makes Skip/Take undefined by the standard rather than wrong on one provider, and no
+            // fixture on this harness can be made to demonstrate that reliably. What the walk
+            // below does assert is the paging contract itself - no repeats, no skips - which is
+            // worth having whether or not it can catch this particular cause.
+            var all = await index.Search(portfolioId, ".", PageRequest.Default, default);
+
+            var oneByOne = new List<Guid>();
+            for (var number = 1; number <= all.TotalCount; number++)
+            {
+                var single = await index.Search(
+                    portfolioId, ".", PageRequest.Of(number, 1), default);
+                oneByOne.AddRange(single.Items.Select(h => h.Id));
+            }
+
+            Check.True(all.TotalCount > 1,
+                $"several published items tie on both sort keys ({all.TotalCount})");
+
+            Check.True(oneByOne.Count == oneByOne.Distinct().Count(),
+                $"walking them one page at a time repeats none ({oneByOne.Count} rows, "
+                + $"{oneByOne.Distinct().Count()} distinct)");
+
+            Check.True(oneByOne.Count == all.TotalCount,
+                $"and skips none ({oneByOne.Count} of {all.TotalCount})");
+
             // A name that belongs to no work item, no technology, no tool and no tag. Widening a
             // predicate with three OR-ed EXISTS clauses is exactly the change that starts
             // matching everything, and nothing above would notice.
