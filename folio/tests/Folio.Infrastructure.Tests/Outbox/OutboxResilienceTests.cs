@@ -187,6 +187,96 @@ public static class OutboxResilienceTests
         await dispatcher.Dispatch(options, default);
     }
 
+    /// <summary>
+    /// A row another instance is working on is left alone, and a lease that expired is not.
+    ///
+    /// <para>The dispatcher guarded itself with a <c>static SemaphoreSlim</c>: a promise about one
+    /// process that says nothing about two. A second replica read the same unprocessed rows and
+    /// delivered every one of them twice. The Inbox catches that on the consuming side, keyed on
+    /// message and handler - but an outbound effect, an email sent or a Telegram note posted, has
+    /// already left by the time the Inbox is consulted.</para>
+    ///
+    /// <para>Asserted by holding a claim rather than by racing two dispatchers: a race would pass
+    /// most of the time on a fast machine whether the claim worked or not.</para>
+    ///
+    /// <para>What this proves, stated precisely, because it was checked: the claim is enforced in
+    /// two places - the candidate filter and the condition on the UPDATE - and either one alone is
+    /// enough to keep this test green. Removing one and re-running still passes. It fails when
+    /// both are gone, which is what "the claim mechanism is absent" means. The redundancy is
+    /// deliberate: the filter is what makes the common case cheap, and the UPDATE condition is
+    /// what makes it correct when two instances arrive between the two statements.</para>
+    /// </summary>
+    public static async Task Leases(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Outbox / a claimed message belongs to whoever claimed it");
+
+        long sequence;
+
+        await using (var db = harness.NewContext())
+        {
+            var message = new OutboxMessage
+            {
+                Type = "LeaseProbe",
+                Payload = "{}",
+                OccurredAt = clock.UtcNow,
+            };
+
+            db.Outbox.Add(message);
+            await db.SaveChangesAsync();
+            sequence = message.Sequence;
+        }
+
+        var options = new OutboxOptions { MaxAttempts = 3 };
+        var counter = new CountingHandler("LeaseProbe");
+
+        // Another instance took it thirty seconds ago and holds it for another ninety.
+        await using (var db = harness.NewContext())
+        {
+            var message = await db.Outbox.FirstAsync(m => m.Sequence == sequence);
+            message.ClaimedBy = "another-instance";
+            message.ClaimedUntil = clock.UtcNow.AddMinutes(1.5);
+            await db.SaveChangesAsync();
+        }
+
+        await DispatchWith(harness, clock, options, counter);
+
+        Check.True(counter.Calls == 0,
+            $"a message another instance holds is not delivered again ({counter.Calls} call(s))");
+
+        // And the other half, which matters as much: a process that died holding a claim must not
+        // hold it forever. The lease expires and the row comes back on its own.
+        clock.Advance(TimeSpan.FromMinutes(2));
+        await DispatchWith(harness, clock, options, counter);
+
+        Check.True(counter.Calls == 1,
+            $"and is delivered once the claim expires, not stranded ({counter.Calls} call(s))");
+
+        await using (var db = harness.NewContext())
+        {
+            var message = await db.Outbox.FirstAsync(m => m.Sequence == sequence);
+
+            Check.True(message.ProcessedAt is not null, "the message is marked delivered");
+            Check.True(message.ClaimedBy is null && message.ClaimedUntil is null,
+                "and the claim is handed back, because nobody is working on it any more");
+        }
+    }
+
+    /// <summary>Counts deliveries, so "exactly once" is a number rather than an impression.</summary>
+    private sealed class CountingHandler : IOutboxMessageHandler
+    {
+        public CountingHandler(string eventType) => EventType = eventType;
+
+        public string EventType { get; }
+
+        public int Calls { get; private set; }
+
+        public Task Handle(OutboxMessage message, CancellationToken ct)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
     public static async Task Run(SqliteHarness harness, FixedClock clock)
     {
         Check.Section("Outbox / what happens when delivery fails");

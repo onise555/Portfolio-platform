@@ -1370,6 +1370,13 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ClaimedBy")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ClaimedUntil")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("LastError")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
@@ -1404,6 +1411,8 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProcessedAt", "Sequence");
+
+                    b.HasIndex("ProcessedAt", "ParkedAt", "NextAttemptAt", "ClaimedUntil");
 
                     b.ToTable("Outbox", (string)null);
                 });

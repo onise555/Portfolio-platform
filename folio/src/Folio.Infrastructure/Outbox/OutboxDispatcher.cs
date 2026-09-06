@@ -96,6 +96,17 @@ public sealed class OutboxDispatcher : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Hands a message back. Called on every terminal outcome - delivered, parked, or scheduled
+    /// for another attempt - because a claim describes who is working on a row now, and after any
+    /// of those three nobody is.
+    /// </summary>
+    private static void Release(OutboxMessage message)
+    {
+        message.ClaimedBy = null;
+        message.ClaimedUntil = null;
+    }
+
     internal async Task Dispatch(OutboxOptions options, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -105,11 +116,39 @@ public sealed class OutboxDispatcher : BackgroundService
 
         var now = clock.UtcNow;
 
-        var pending = await db.Outbox
+        // Claimed before it is read, not after. The semaphore above is a promise about one
+        // process; a second replica reading the same rows would deliver every one of them twice,
+        // and the Inbox only catches that on the consuming side - an email already sent has
+        // already been sent. A conditional UPDATE is what makes the claim atomic, on both
+        // providers, without a lock hint only one of them understands: two instances issue the
+        // same statement, the database serialises them, and the second one's WHERE no longer
+        // matches the rows the first took.
+        var lease = Guid.NewGuid().ToString("N");
+        var until = now.Add(options.LeaseDuration);
+
+        var candidates = await db.Outbox
             .Where(m => m.ProcessedAt == null && m.ParkedAt == null
-                        && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
+                        && (m.NextAttemptAt == null || m.NextAttemptAt <= now)
+                        && (m.ClaimedUntil == null || m.ClaimedUntil <= now))
             .OrderBy(m => m.Sequence)
             .Take(options.BatchSize)
+            .Select(m => m.Sequence)
+            .ToListAsync(ct);
+
+        if (candidates.Count > 0)
+            await db.Outbox
+                .Where(m => candidates.Contains(m.Sequence)
+                            && (m.ClaimedUntil == null || m.ClaimedUntil <= now))
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(m => m.ClaimedBy, lease)
+                              .SetProperty(m => m.ClaimedUntil, until),
+                    ct);
+
+        // Only what this instance actually won. A row another replica claimed between the two
+        // statements above simply is not here, which is the whole point.
+        var pending = await db.Outbox
+            .Where(m => m.ClaimedBy == lease)
+            .OrderBy(m => m.Sequence)
             .ToListAsync(ct);
 
         // The lag, taken from the batch already in hand rather than by a second query. Ordered by
@@ -157,6 +196,7 @@ public sealed class OutboxDispatcher : BackgroundService
                 }
 
                 message.ProcessedAt = now;
+                Release(message);
                 message.LastError = null;
                 message.NextAttemptAt = null;
 
@@ -172,6 +212,7 @@ public sealed class OutboxDispatcher : BackgroundService
                 if (message.Attempts >= options.MaxAttempts)
                 {
                     message.ParkedAt = now;
+                    Release(message);
 
                     // Counted as well as logged. A log line is where a parked message goes to be
                     // read by nobody; a counter is what an alert can watch, and this one should
@@ -190,6 +231,11 @@ public sealed class OutboxDispatcher : BackgroundService
                     if (delay > options.MaxRetryBackoff) delay = options.MaxRetryBackoff;
 
                     message.NextAttemptAt = now.Add(delay);
+
+                    // Released, or the lease would outlast the backoff and hold the retry until
+                    // it expired. The backoff is the schedule; the lease is only about who is
+                    // working on it right now, and nobody is.
+                    Release(message);
 
                     _logger.LogWarning(ex,
                         "Outbox {EventType} {MessageId} failed on attempt {Attempt} of {MaxAttempts}; "

@@ -1379,6 +1379,13 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("int");
 
+                    b.Property<string>("ClaimedBy")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset?>("ClaimedUntil")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("LastError")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -1413,6 +1420,8 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProcessedAt", "Sequence");
+
+                    b.HasIndex("ProcessedAt", "ParkedAt", "NextAttemptAt", "ClaimedUntil");
 
                     b.ToTable("Outbox", (string)null);
                 });

@@ -24,6 +24,25 @@ public sealed class OutboxMessage
 
     public DateTimeOffset? ProcessedAt { get; set; }
 
+    /// <summary>
+    /// Which process is working on this row, and until when.
+    ///
+    /// <para>The dispatcher guarded itself with a <c>static SemaphoreSlim</c>, which is a promise
+    /// about one process and says nothing about two. A second replica read the same unprocessed
+    /// rows and delivered every one of them twice. The Inbox catches that on the consuming side -
+    /// <c>ProcessedMessages</c> is keyed on message and handler - but an outbound effect, an email
+    /// sent or a Telegram note posted, has already left by then.</para>
+    ///
+    /// <para><see cref="ClaimedUntil"/> rather than a boolean, because a process that dies holding
+    /// a claim must not hold it forever: the lease simply expires and the row becomes available
+    /// again. That is also why the claim is taken by a conditional UPDATE rather than by reading
+    /// and then writing - the condition is what makes it atomic, on every provider, without a
+    /// lock hint that only one of them understands.</para>
+    /// </summary>
+    public string? ClaimedBy { get; set; }
+
+    public DateTimeOffset? ClaimedUntil { get; set; }
+
     /// <summary>Failed delivery attempts. Parked once it reaches the configured maximum.</summary>
     public int Attempts { get; set; }
 

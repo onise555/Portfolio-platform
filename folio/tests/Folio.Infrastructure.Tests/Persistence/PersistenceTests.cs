@@ -21,6 +21,7 @@ public static class PersistenceTests
         await OutboxResilienceTests.Run(harness, clock);
         await OutboxResilienceTests.Inbox(harness, clock);
         await OutboxResilienceTests.ClearedOnlyOnCommit(harness, clock);
+        await OutboxResilienceTests.Leases(harness, clock);
         await IdempotencySweepTests.Run(harness, clock);
         await IdempotencySweepTests.Outbox(harness, clock);
 
