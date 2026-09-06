@@ -128,6 +128,12 @@ public sealed class DeleteWorkItemHandler : ICommandHandler<DeleteWorkItemComman
             if (trimmed.IsFailure) return Result<bool>.Fail(trimmed.Error);
         }
 
+        // The showcase is trimmed here because it is the one reference this handler can reach
+        // without loading anything else. The other two - the evidence behind a skill emphasis and
+        // a share link's highlights - are cleaned by the outbox handler this event starts, after
+        // the delete has committed.
+        loaded.Value.MarkDeleted(_clock);
+
         _work.Remove(loaded.Value);
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);

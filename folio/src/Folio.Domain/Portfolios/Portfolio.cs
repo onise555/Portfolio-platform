@@ -201,6 +201,49 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Forgets a work item cited as evidence behind any skill, because that item no longer exists.
+    ///
+    /// <para>Evidence is the strongest thing this model claims - a skill is not a self-assessment,
+    /// it names the work that proves it - which is exactly why a citation pointing at nothing is
+    /// worse here than an ordinary broken link. It lived in <c>SkillsJson</c>, where no foreign
+    /// key and no reference guard could see it, and nothing removed it when the work went.</para>
+    ///
+    /// <para>Rebuilt through the factory rather than mutated, because a SkillEmphasis is a value:
+    /// and returned as a bool rather than a Result, because a cleanup that can be refused is not
+    /// a cleanup. The factory cannot fail here - dropping an id from a list breaks no rule it
+    /// enforces - and if a future rule made it fail, that skill is left exactly as it was rather
+    /// than the whole portfolio being abandoned half-cleaned.</para>
+    /// </summary>
+    public bool DropEvidence(WorkItemId workItemId, IDateTimeProvider clock)
+    {
+        var touched = false;
+        var rebuilt = new List<SkillEmphasis>(_skills.Count);
+
+        foreach (var skill in _skills)
+        {
+            if (!skill.Evidence.Contains(workItemId))
+            {
+                rebuilt.Add(skill);
+                continue;
+            }
+
+            var kept = skill.Evidence.Where(e => e != workItemId).ToList();
+            var replacement = SkillEmphasis.Create(
+                skill.Technology, skill.Tier, skill.Note, skill.Level, skill.Disciplines, kept);
+
+            rebuilt.Add(replacement.IsSuccess ? replacement.Value : skill);
+            touched |= replacement.IsSuccess;
+        }
+
+        if (!touched) return false;
+
+        _skills.Clear();
+        _skills.AddRange(rebuilt);
+        Raise(new PortfolioContentChanged(Id, "Skills", clock.UtcNow));
+        return true;
+    }
+
     public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 20)

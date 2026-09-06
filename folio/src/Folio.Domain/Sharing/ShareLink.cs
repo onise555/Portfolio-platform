@@ -171,6 +171,17 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
     public bool IsActive(IDateTimeProvider clock) => RevokedAt is null && ExpiresAt > clock.UtcNow;
 
+    /// <summary>
+    /// Forgets a work item this link used to highlight, because that item no longer exists.
+    ///
+    /// <para>Deliberately not <see cref="Update"/>. That method refuses a revoked link and demands
+    /// an expiry in the future, which are the right rules for an owner editing a link and exactly
+    /// the wrong ones for a cleanup: an expired link still holds the dangling id, and a cleanup
+    /// that can be refused is a cleanup that leaves corruption behind. Returns whether anything
+    /// changed, so a caller can avoid writing a row it did not touch.</para>
+    /// </summary>
+    public bool DropHighlight(WorkItemId workItemId) => _highlighted.Remove(workItemId);
+
     public Result Revoke(IDateTimeProvider clock)
     {
         if (RevokedAt is not null)

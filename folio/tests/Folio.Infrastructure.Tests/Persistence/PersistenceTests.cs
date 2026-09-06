@@ -38,6 +38,7 @@ public static class PersistenceTests
         await AuditContentTests.Run(harness);
         await SearchTests.Run(harness, clock, portfolioId);
         await NotificationLanguageTests.Run(harness, clock);
+        await ReferenceCleanupTests.Run(harness, clock);
 
         // Genuinely last, because "every work item agrees with its own JSON" is only worth
         // asserting once every stage has finished writing work items. It used to run thirteen

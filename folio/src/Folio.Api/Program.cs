@@ -165,6 +165,7 @@ try
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemUnpublishedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemArchivedCacheEviction>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioContentChangedCacheEviction>();
+    builder.Services.AddScoped<IOutboxMessageHandler, Folio.Infrastructure.Content.WorkItemDeletedReferenceCleanup>();
 
     // BUILD-PLAN U6. A sitemap says what exists; this says what just changed.
     builder.Services.AddScoped<IOutboxMessageHandler, Folio.Infrastructure.Seo.PublishedContentAnnouncer>();

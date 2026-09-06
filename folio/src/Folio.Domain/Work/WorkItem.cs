@@ -280,6 +280,16 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Says that this item is being deleted, so anything holding its id can let go.
+    ///
+    /// <para>On the aggregate rather than in the handler because the handler is not the only way
+    /// an item can leave - a portfolio cascade removes them too - and an event raised by the
+    /// thing it happened to cannot be forgotten by a second caller.</para>
+    /// </summary>
+    public void MarkDeleted(IDateTimeProvider clock) =>
+        Raise(new WorkItemDeleted(Id, PortfolioId, clock.UtcNow));
+
     public void SetCover(MediaId media) => CoverImage = media;
 
     public Result UpdatePeriod(DateRange period)
