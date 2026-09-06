@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Folio.Infrastructure.Tests;
 
 /// <summary>
-/// An owner is written to in the language they asked for.
+/// An owner is written to, at their own address, in the language they asked for.
 ///
 /// <para><c>User.Locale</c> was settable from the day it was written and nothing ever read it.
 /// An owner could put the whole site into Georgian, set their own preference to Georgian, and
@@ -34,6 +34,14 @@ public static class NotificationLanguageTests
 
         var toGeorgian = await Deliver(harness, georgian);
         Check.True(toGeorgian is not null, "the Georgian owner is notified at all");
+
+        // Every channel but Telegram was handed an empty address, so EmailSender refused, the
+        // refusal was thrown, and the outbox retried it five times and parked it. Not one email
+        // notification could ever have arrived - and the log read like a broken SMTP server
+        // rather than a missing lookup. Asserted before the language, because language does not
+        // matter in a message nobody receives.
+        Check.True(toGeorgian!.Value.Address == "ka-owner@example.com",
+            $"and it is addressed to them (got \"{toGeorgian.Value.Address}\")");
         Check.True(toGeorgian!.Value.Subject == "ახალი გამოხმაურება",
             $"and the subject is Georgian (got \"{toGeorgian.Value.Subject}\")");
         Check.True(toGeorgian.Value.Body.Contains("მოდერაცია", StringComparison.Ordinal),
@@ -80,7 +88,7 @@ public static class NotificationLanguageTests
     }
 
     /// <summary>Drives the real handler the way the dispatcher would, and records what went out.</summary>
-    private static async Task<(string Subject, string Body)?> Deliver(
+    private static async Task<(string Address, string Subject, string Body)?> Deliver(
         SqliteHarness harness, PortfolioId portfolioId)
     {
         await using var db = harness.NewContext();
@@ -107,13 +115,13 @@ public static class NotificationLanguageTests
 
     private sealed class Recorder : INotificationSender
     {
-        public (string Subject, string Body)? Sent { get; private set; }
+        public (string Address, string Subject, string Body)? Sent { get; private set; }
 
         public Channel Channel => Channel.Email;
 
         public Task<Result> Send(string address, string subject, string body, CancellationToken ct)
         {
-            Sent = (subject, body);
+            Sent = (address, subject, body);
             return Task.FromResult(Result.Ok());
         }
     }

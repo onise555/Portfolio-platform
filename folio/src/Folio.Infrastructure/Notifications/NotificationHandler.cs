@@ -57,10 +57,10 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         if (channels.Count == 0) return;
 
         // Resolved once for the message rather than per channel: the same person is on the other
-        // end of the email and the Telegram note, and they read one language.
-        var locale = await RecipientLocale(notice.PortfolioId, ct);
-        var subject = notice.Subject.For(locale);
-        var body = notice.Body.For(locale);
+        // end of the email and the Telegram note. They read one language and have one address.
+        var recipient = await Recipient(notice.PortfolioId, ct);
+        var subject = notice.Subject.For(recipient.Locale);
+        var body = notice.Body.For(recipient.Locale);
 
         foreach (var channel in channels)
         {
@@ -74,7 +74,23 @@ public abstract class NotificationHandler : IOutboxMessageHandler
                 continue;
             }
 
-            var address = channel == Channel.Telegram ? settings.TelegramChatId ?? string.Empty : string.Empty;
+            // Every channel except Telegram was handed an empty address. EmailSender refuses one,
+            // the refusal is thrown below, the outbox retries it five times and parks it - so an
+            // email notification never arrived once, and the log read like a broken SMTP server
+            // rather than a missing line. Everything else was built: the SMTP client, StartTLS,
+            // the suppression list, the options, the registration, the routing, the quiet hours.
+            // Only the recipient was never looked up.
+            var address = channel switch
+            {
+                Channel.Telegram => settings.TelegramChatId ?? string.Empty,
+                Channel.Email => recipient.Email,
+
+                // Sms and WebPush have senders and no address to give them. Left empty on purpose
+                // rather than quietly skipped: each refuses, and a refusal that parks in the
+                // outbox is visible, where a silent skip would not be. Neither has anywhere to
+                // read an address from yet - that is a field on the settings, and a decision.
+                _ => string.Empty,
+            };
             var sent = await sender.Send(address, subject, body, ct);
 
             // Thrown so the outbox retries with backoff and eventually parks. Swallowing it here
@@ -127,7 +143,7 @@ public abstract class NotificationHandler : IOutboxMessageHandler
     }
 
     /// <summary>
-    /// The language the owner of this portfolio asked to be written to in.
+    /// Who to write to, and in which language.
     ///
     /// <para><c>User.Locale</c> was settable from the day it was written and nothing ever read it:
     /// an owner could put the whole site into Georgian, set their own preference to Georgian, and
@@ -138,14 +154,19 @@ public abstract class NotificationHandler : IOutboxMessageHandler
     /// <para>Joined rather than loaded: the owner is a different aggregate and there is no foreign
     /// key to follow, which is ARCHITECTURE 05 working as intended.</para>
     /// </summary>
-    private async Task<string> RecipientLocale(PortfolioId portfolioId, CancellationToken ct)
+    private async Task<(string Email, string Locale)> Recipient(PortfolioId portfolioId, CancellationToken ct)
     {
-        var locale = await Db.Portfolios.AsNoTracking()
+        var owner = await Db.Portfolios.AsNoTracking()
             .Where(p => p.Id == portfolioId)
-            .Join(Db.Users.AsNoTracking(), p => p.OwnerId, u => u.Id, (p, u) => u.Locale)
+            .Join(Db.Users.AsNoTracking(), p => p.OwnerId, u => u.Id,
+                (p, u) => new { u.Email, u.Locale })
             .FirstOrDefaultAsync(ct);
 
-        return Translation.IsSupported(locale) ? Translation.Normalise(locale) : Translation.Default;
+        var locale = Translation.IsSupported(owner?.Locale)
+            ? Translation.Normalise(owner!.Locale)
+            : Translation.Default;
+
+        return (owner?.Email.Value ?? string.Empty, locale);
     }
 
     /// <summary>One thing worth telling somebody, and who it concerns.</summary>
