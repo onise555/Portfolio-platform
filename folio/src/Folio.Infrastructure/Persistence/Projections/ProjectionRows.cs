@@ -52,7 +52,13 @@ public sealed class WorkItemToolRow
 }
 
 /// <summary>Which aggregate a media reference was found in.</summary>
-public enum MediaOwnerKind { WorkItem, Portfolio, MediaCollection, SiteSettings, User }
+/// <summary>
+/// Which aggregate a media reference was found in.
+///
+/// <para><c>Page</c> joined the list when SeoMetadata gained an OpenGraph image: a page had no
+/// media before, and now the picture a shared link shows can live on one.</para>
+/// </summary>
+public enum MediaOwnerKind { WorkItem, Portfolio, MediaCollection, SiteSettings, User, Page }
 
 /// <summary>
 /// One aggregate's use of one image, with how many times it uses it.

@@ -142,7 +142,7 @@ public static class WorkEndpoints
 
         item.MapPut("/seo", (Guid workItemId, SeoRequest r, ICurrentUser user,
                 ICommandHandler<UpdateWorkItemSeoCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateWorkItemSeoCommand(actor, workItemId, r.MetaTitle, r.MetaDescription), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateWorkItemSeoCommand(actor, workItemId, r.MetaTitle, r.MetaDescription, r.OgImageId), ct)))
             .WithName("UpdateWorkItemSeo");
 
         item.MapPut("/cover", (Guid workItemId, SetCoverRequest r, ICurrentUser user,

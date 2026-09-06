@@ -150,12 +150,13 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
                 () => MediaOf(entry.Entity));
 
         // Only when something that can carry a media id actually changed. A portfolio's media
-        // comes from two places and two only - the profile's avatar and the certificate images -
+        // comes from three places - the profile's avatar, the certificate images, and now the
+        // OpenGraph picture, which is checked by value rather than by modification -
         // so a write that touches neither has nothing to reconcile, and reading the rows to find
         // that out costs a query on every single portfolio write. Editing the SEO description
         // was paying for a MediaReferences lookup that could not possibly return anything new.
         foreach (var entry in context.ChangeTracker.Entries<Portfolio>().ToList())
-            if (Touches(entry, PortfolioMediaSources))
+            if (Touches(entry, PortfolioMediaSources) || SeoImageChanged(entry))
                 Apply(context, MediaOwnerKind.Portfolio, entry.Entity.Id.Value, entry.State,
                     () => MediaOf(entry.Entity));
 
@@ -171,10 +172,38 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
         foreach (var entry in context.ChangeTracker.Entries<Domain.Users.User>().ToList())
             Apply(context, MediaOwnerKind.User, entry.Entity.Id.Value, entry.State,
                 () => entry.Entity.Avatar is { } a ? new[] { a } : Array.Empty<MediaId>());
+
+        // A page holds exactly one media reference and only since SeoMetadata gained one: the
+        // picture a shared link shows. Without this the guard would count an og:image on a work
+        // item and a portfolio and miss the same field on a page.
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Pages.Page>().ToList())
+            Apply(context, MediaOwnerKind.Page, entry.Entity.Id.Value, entry.State,
+                () => entry.Entity.Seo.OgImage is { } og ? new[] { og } : Array.Empty<MediaId>());
     }
 
     /// <summary>The properties a portfolio's media ids are read out of.</summary>
     private static readonly string[] PortfolioMediaSources = ["Profile", "_certificates"];
+
+    /// <summary>
+    /// Properties that hold media inside a larger value, so being modified is not enough.
+    ///
+    /// <para>Seo is the case this exists for. It holds an OpenGraph image now, so it genuinely is
+    /// a media source - but it also holds the meta title and description, and those are edited far
+    /// more often. Treating the whole property as touched would put a MediaReferences round trip
+    /// on every SEO description edit, which is precisely the cost the exclusion above was written
+    /// to avoid. Compared by value instead: the write pays only when the picture actually
+    /// changes.</para>
+    /// </summary>
+    private static bool SeoImageChanged(EntityEntry entry)
+    {
+        if (entry.Metadata.FindProperty("Seo") is null) return false;
+
+        var property = entry.Property("Seo");
+        if (!property.IsModified) return false;
+
+        return (property.OriginalValue as SeoMetadata)?.OgImage
+            != (property.CurrentValue as SeoMetadata)?.OgImage;
+    }
 
     /// <summary>
     /// Whether this write could have changed the entity's media at all.
@@ -247,6 +276,7 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
     private static IEnumerable<MediaId> MediaOf(WorkItem item)
     {
         if (item.CoverImage is { } cover) yield return cover;
+        if (item.Seo.OgImage is { } og) yield return og;
 
         foreach (var block in item.Blocks)
         {
@@ -290,6 +320,7 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
     private static IEnumerable<MediaId> MediaOf(Portfolio portfolio)
     {
         if (portfolio.Profile.Avatar is { } avatar) yield return avatar;
+        if (portfolio.Seo.OgImage is { } og) yield return og;
 
         foreach (var certificate in portfolio.Certificates)
             if (certificate.Image is { } image) yield return image;

@@ -1,6 +1,10 @@
 namespace Folio.Application.Contracts;
 
-public sealed record SeoDto(string? MetaTitle, string? MetaDescription);
+/// <summary>
+/// <paramref name="OgImageId"/> is the picture a shared link shows. Null means the page named
+/// none and the site default applies - which is the reader's decision to make, not this DTO's.
+/// </summary>
+public sealed record SeoDto(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 
 /// <summary>
 /// A card in a list. <c>Kind</c> became <c>Facets</c> and <c>Disciplines</c>: a card now says what

@@ -2137,7 +2137,26 @@ public static class HttpContractTests
         }
 
         await Edit("its SEO", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/seo",
-            new { metaTitle = "Subtitle translator", metaDescription = "How a cut becomes a subtitle track." });
+            new
+            {
+                metaTitle = "Subtitle translator",
+                metaDescription = "How a cut becomes a subtitle track.",
+                ogImageId = asset.Id,
+            });
+
+        // The picture a shared link shows, read back from the surface a visitor gets. SeoMetadata
+        // carried a title and a description and nothing else, so a link pasted into LinkedIn or a
+        // message rendered as a grey box: og:image is what those readers look for, and no public
+        // response could answer. SiteSettings.DefaultOgImage existed, was settable and was stored
+        // - behind an owner-only endpoint, so no visitor could reach that either.
+        var shared = await visitor.GetFromJsonAsync<SeoCarrierRow>(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
+
+        Check.True(shared!.Seo.OgImageId == asset.Id,
+            $"a shared link's picture reaches the public page (got {shared.Seo.OgImageId})");
+
+        Check.True(shared.Seo.MetaTitle == "Subtitle translator",
+            "beside the title it always carried");
 
         await Edit("its disciplines", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/disciplines",
             new { disciplineIds = new[] { disciplineId } });
@@ -3238,6 +3257,10 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record SeoRow(string? MetaTitle, string? MetaDescription, Guid? OgImageId);
+
+    private sealed record SeoCarrierRow(Guid Id, SeoRow Seo);
 
     private sealed record CardRow(Guid Id, string Title, string Slug, string PrimaryLanguage);
 

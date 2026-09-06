@@ -37,7 +37,7 @@ public sealed record SetLocaleRequest(string Locale);
 
 // Work items
 public sealed record UpdateWorkBasicsRequest(string Title, string Summary, DateOnly Start, DateOnly? End);
-public sealed record SeoRequest(string? MetaTitle, string? MetaDescription);
+public sealed record SeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 public sealed record CreateWorkItemRequest(
     string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
     IReadOnlyList<Guid>? DisciplineIds);
@@ -104,7 +104,7 @@ public sealed record TwoFactorRequest(string Secret);
 
 public sealed record LabelRequest(string? Label);
 
-public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription);
+public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 
 public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.AwardDto>? Awards);
 

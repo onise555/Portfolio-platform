@@ -20,7 +20,7 @@ public sealed record CreatePageCommand(
 
 public sealed record UpdatePageCommand(
     Guid ActorId, Guid PageId, string Title, string Slug, int Order, bool ShowInFooter,
-    string? MetaTitle, string? MetaDescription) : ICommand<bool>;
+    string? MetaTitle, string? MetaDescription, Guid? OgImageId = null) : ICommand<bool>;
 
 public sealed record ReplacePageBlocksCommand(
     Guid ActorId, Guid PageId, IReadOnlyList<BlockDto> Blocks) : ICommand<int>;
@@ -148,7 +148,8 @@ public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
         var moved = page.Value.ChangeSlug(slug.Value);
         if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
 
-        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription);
+        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription,
+            c.OgImageId is { } og ? new MediaId(og) : null);
         if (seo.IsFailure) return Result<bool>.Fail(seo.Error);
 
         var applied = page.Value.UpdateSeo(seo.Value);

@@ -30,7 +30,8 @@ public sealed class UpdateWorkItemBasicsHandler : WorkItemCommandHandler<UpdateW
 }
 
 public sealed record UpdateWorkItemSeoCommand(
-    Guid ActorId, Guid WorkItemId, string? MetaTitle, string? MetaDescription) : ICommand<bool>;
+    Guid ActorId, Guid WorkItemId, string? MetaTitle, string? MetaDescription,
+    Guid? OgImageId = null) : ICommand<bool>;
 
 public sealed class UpdateWorkItemSeoHandler : WorkItemCommandHandler<UpdateWorkItemSeoCommand>
 {
@@ -42,7 +43,8 @@ public sealed class UpdateWorkItemSeoHandler : WorkItemCommandHandler<UpdateWork
 
     protected override Result Apply(WorkItem item, UpdateWorkItemSeoCommand c)
     {
-        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription);
+        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription,
+            c.OgImageId is { } og ? new MediaId(og) : null);
         return seo.IsFailure ? seo : item.UpdateSeo(seo.Value);
     }
 }

@@ -43,6 +43,7 @@ public static class ReferenceGuardTests
         var filmPoster = MediaId.New();
         var systemClip = MediaId.New();
         var galleryImage = MediaId.New();
+        var socialCard = MediaId.New();
         var panelImage = MediaId.New();
         var deliveredShot = MediaId.New();
         var stepReference = MediaId.New();
@@ -66,7 +67,7 @@ public static class ReferenceGuardTests
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
                 galleryImage, panelImage, deliveredShot, stepReference, stepOutput,
-                avatar, certificate, codeTech, skillTech, filmTool, designTool,
+                avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
                 sectionDiscipline, skillDiscipline, threadDiscipline));
 
@@ -76,6 +77,12 @@ public static class ReferenceGuardTests
         await Counts(guard, ReferencedResource.Media, new (string, MediaId)[]
         {
             ("WorkItem.CoverImage", cover),
+
+            // The picture a shared link shows. It is the newest site and the one that arrived
+            // with a trap: Seo also holds the meta title and description, so treating the whole
+            // property as a media source would have put a MediaReferences round trip on every
+            // description edit. Counted here, and paid for only when the image itself changes.
+            ("SeoMetadata.OgImage", socialCard),
             ("MediaBlock.Media", inMediaBlock),
             ("ComparisonBlock.Before", before),
             ("ComparisonBlock.After", after),
@@ -144,7 +151,7 @@ public static class ReferenceGuardTests
         MediaId Cover, MediaId InMediaBlock, MediaId Before, MediaId After,
         MediaId FilmVideo, MediaId FilmPoster, MediaId SystemClip, MediaId GalleryImage,
         MediaId PanelImage, MediaId DeliveredShot, MediaId StepReference, MediaId StepOutput,
-        MediaId Avatar, MediaId Certificate,
+        MediaId Avatar, MediaId Certificate, MediaId SocialCard,
         TechnologyId CodeTech, TechnologyId SkillTech,
         ToolId FilmTool, ToolId DesignTool,
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
@@ -185,6 +192,7 @@ public static class ReferenceGuardTests
             new[] { id.ItemDiscipline }).Value;
 
         project.SetCover(id.Cover);
+        project.UpdateSeo(SeoMetadata.Create("Carrier", "One of everything.", id.SocialCard).Value);
         project.ReplaceTags(new[] { id.Tag });
         project.ReplaceBlocks(new ContentBlock[]
         {

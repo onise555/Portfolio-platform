@@ -52,7 +52,7 @@ public static class WorkItemProjection
         bool asOwner, AudienceLens? lens, bool summarise) =>
         new(w.Id.Value, w.PortfolioId.Value, text.Title, text.Summary, w.Slug.Value,
             w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
-            new SeoDto(w.Seo.MetaTitle, w.Seo.MetaDescription),
+            new SeoDto(w.Seo.MetaTitle, w.Seo.MetaDescription, w.Seo.OgImage?.Value),
             CompositionMapper.FromDomain(w.CustomLayout),
             // Blocks carry the same lens as sections, and for the same reason: a decision log
             // that speaks to an engineer is noise to a recruiter reading for two minutes.

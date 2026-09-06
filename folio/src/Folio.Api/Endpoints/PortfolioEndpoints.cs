@@ -109,7 +109,7 @@ public static class PortfolioEndpoints
         group.MapPut("/{id:guid}/seo", (Guid id, PortfolioSeoRequest r, ICurrentUser user,
                 ICommandHandler<UpdatePortfolioSeoCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
-                new UpdatePortfolioSeoCommand(actor, id, r.MetaTitle, r.MetaDescription), ct)))
+                new UpdatePortfolioSeoCommand(actor, id, r.MetaTitle, r.MetaDescription, r.OgImageId), ct)))
             .WithName("UpdatePortfolioSeo")
             .WithSummary("Without this the title a search engine shows is whatever the renderer guessed.");
 

@@ -18,7 +18,12 @@ public sealed record BlockSnap(
     string? Title = null, string? Context = null, string? Choice = null, string? Tradeoff = null,
     IReadOnlyList<MetricSnap>? Metrics = null,
     string? Url = null, EmbedProvider? Provider = null);
-public sealed record SeoSnap(string? MetaTitle, string? MetaDescription);
+/// <summary>
+/// <paramref name="OgImage"/> is optional on the record so every row written before it existed
+/// still reads back: an older JSON document simply has no such property and deserialises to null,
+/// which is the same as "no page-specific picture, use the site default".
+/// </summary>
+public sealed record SeoSnap(string? MetaTitle, string? MetaDescription, Guid? OgImage = null);
 public sealed record DateRangeSnap(DateOnly Start, DateOnly? End);
 
 public static class ContentMap
@@ -66,8 +71,10 @@ public static class ContentMap
         };
     }
 
-    public static SeoSnap From(SeoMetadata s) => new(s.MetaTitle, s.MetaDescription);
-    public static SeoMetadata To(SeoSnap s) => SeoMetadata.Create(s.MetaTitle, s.MetaDescription).Value;
+    public static SeoSnap From(SeoMetadata s) => new(s.MetaTitle, s.MetaDescription, s.OgImage?.Value);
+    public static SeoMetadata To(SeoSnap s) => SeoMetadata.Create(
+        s.MetaTitle, s.MetaDescription,
+        s.OgImage is { } og ? new MediaId(og) : null).Value;
 
     public static DateRangeSnap From(DateRange r) => new(r.Start, r.End);
     public static DateRange To(DateRangeSnap s) => DateRange.Create(s.Start, s.End).Value;

@@ -13,7 +13,8 @@ namespace Folio.Application.Portfolios;
 /// so the title a search engine showed was whatever the renderer guessed.</para>
 /// </summary>
 public sealed record UpdatePortfolioSeoCommand(
-    Guid ActorId, Guid PortfolioId, string? MetaTitle, string? MetaDescription) : ICommand<bool>;
+    Guid ActorId, Guid PortfolioId, string? MetaTitle, string? MetaDescription,
+    Guid? OgImageId = null) : ICommand<bool>;
 
 public sealed class UpdatePortfolioSeoHandler : PortfolioCommandHandler<UpdatePortfolioSeoCommand>
 {
@@ -27,7 +28,8 @@ public sealed class UpdatePortfolioSeoHandler : PortfolioCommandHandler<UpdatePo
 
     protected override Result Apply(Portfolio portfolio, UpdatePortfolioSeoCommand c)
     {
-        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription);
+        var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription,
+            c.OgImageId is { } og ? new MediaId(og) : null);
         return seo.IsFailure ? seo : portfolio.UpdateSeo(seo.Value, _clock);
     }
 }

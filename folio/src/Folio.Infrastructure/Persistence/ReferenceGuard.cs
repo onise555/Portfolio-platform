@@ -49,6 +49,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "Profile.Avatar",
         "CertificateEntry.Image",
         "MediaCollectionItem.Media",
+        "SeoMetadata.OgImage",
         "SiteSettings.DefaultOgImage",
         "SiteSettings.Favicon",
         "User.Avatar",
