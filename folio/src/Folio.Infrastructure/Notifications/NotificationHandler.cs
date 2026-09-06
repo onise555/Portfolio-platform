@@ -1,6 +1,7 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Notifications;
+using Folio.Domain.Work;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,12 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
         if (channels.Count == 0) return;
 
+        // Resolved once for the message rather than per channel: the same person is on the other
+        // end of the email and the Telegram note, and they read one language.
+        var locale = await RecipientLocale(notice.PortfolioId, ct);
+        var subject = notice.Subject.For(locale);
+        var body = notice.Body.For(locale);
+
         foreach (var channel in channels)
         {
             var sender = Senders.FirstOrDefault(s => s.Channel == channel);
@@ -68,7 +75,7 @@ public abstract class NotificationHandler : IOutboxMessageHandler
             }
 
             var address = channel == Channel.Telegram ? settings.TelegramChatId ?? string.Empty : string.Empty;
-            var sent = await sender.Send(address, notice.Subject, notice.Body, ct);
+            var sent = await sender.Send(address, subject, body, ct);
 
             // Thrown so the outbox retries with backoff and eventually parks. Swallowing it here
             // would mark the message delivered and nobody would learn it never arrived.
@@ -105,7 +112,43 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         }
     }
 
+    /// <summary>
+    /// One line of a notification, in every language this platform will write.
+    ///
+    /// <para>Two languages and two messages, so a resource framework would be more machinery than
+    /// subject. What matters is the shape: the text is chosen when the recipient is known, not
+    /// when the message is composed, so adding a language is a compiler error at each call site
+    /// rather than a string that silently stays English.</para>
+    /// </summary>
+    protected sealed record Text(string En, string Ka)
+    {
+        public string For(string locale) =>
+            string.Equals(locale, "ka", StringComparison.Ordinal) ? Ka : En;
+    }
+
+    /// <summary>
+    /// The language the owner of this portfolio asked to be written to in.
+    ///
+    /// <para><c>User.Locale</c> was settable from the day it was written and nothing ever read it:
+    /// an owner could put the whole site into Georgian, set their own preference to Georgian, and
+    /// still be emailed in English about their own work. Resolved the same way and in the same
+    /// place as the time zone above, because it is the same kind of fact - something about the
+    /// recipient that has to be known before anything is sent.</para>
+    ///
+    /// <para>Joined rather than loaded: the owner is a different aggregate and there is no foreign
+    /// key to follow, which is ARCHITECTURE 05 working as intended.</para>
+    /// </summary>
+    private async Task<string> RecipientLocale(PortfolioId portfolioId, CancellationToken ct)
+    {
+        var locale = await Db.Portfolios.AsNoTracking()
+            .Where(p => p.Id == portfolioId)
+            .Join(Db.Users.AsNoTracking(), p => p.OwnerId, u => u.Id, (p, u) => u.Locale)
+            .FirstOrDefaultAsync(ct);
+
+        return Translation.IsSupported(locale) ? Translation.Normalise(locale) : Translation.Default;
+    }
+
     /// <summary>One thing worth telling somebody, and who it concerns.</summary>
     protected sealed record Notice(
-        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, string Subject, string Body);
+        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body);
 }

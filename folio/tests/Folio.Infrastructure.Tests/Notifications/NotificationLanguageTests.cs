@@ -1,0 +1,120 @@
+using Folio.Application.Abstractions;
+using Folio.Domain.Common;
+using Folio.Domain.Composition;
+using Folio.Domain.Notifications;
+using Folio.Domain.Portfolios;
+using Folio.Domain.Users;
+using Folio.Infrastructure.Notifications;
+using Folio.Infrastructure.Outbox;
+using Folio.Infrastructure.Persistence;
+using Folio.TestKit;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Folio.Infrastructure.Tests;
+
+/// <summary>
+/// An owner is written to in the language they asked for.
+///
+/// <para><c>User.Locale</c> was settable from the day it was written and nothing ever read it.
+/// An owner could put the whole site into Georgian, set their own preference to Georgian, and
+/// still be emailed in English about their own work - the twelfth instance in this codebase of a
+/// field that persists correctly and is never joined to the one call that would use it.</para>
+///
+/// <para>Driven through the real handler rather than by calling the text helper, because the
+/// helper was never the part that was missing.</para>
+/// </summary>
+public static class NotificationLanguageTests
+{
+    public static async Task Run(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Notifications / written in the owner's language");
+
+        var georgian = await Seed(harness, clock, "ka", "ka-owner");
+        var english = await Seed(harness, clock, "en", "en-owner");
+
+        var toGeorgian = await Deliver(harness, georgian);
+        Check.True(toGeorgian is not null, "the Georgian owner is notified at all");
+        Check.True(toGeorgian!.Value.Subject == "ახალი გამოხმაურება",
+            $"and the subject is Georgian (got \"{toGeorgian.Value.Subject}\")");
+        Check.True(toGeorgian.Value.Body.Contains("მოდერაცია", StringComparison.Ordinal),
+            $"as is the body (got \"{toGeorgian.Value.Body}\")");
+
+        // The other half of the rule, and the half a one-sided test would have missed: setting a
+        // locale must change the language, not merely be read. An implementation that returned
+        // Georgian to everybody would pass every assertion above.
+        var toEnglish = await Deliver(harness, english);
+        Check.True(toEnglish is not null, "the English owner is notified too");
+        Check.True(toEnglish!.Value.Subject == "New feedback",
+            $"and still reads English (got \"{toEnglish.Value.Subject}\")");
+    }
+
+    /// <summary>A portfolio whose owner asked to be written to in one language.</summary>
+    private static async Task<PortfolioId> Seed(
+        SqliteHarness harness, FixedClock clock, string locale, string slug)
+    {
+        await using var db = harness.NewContext();
+
+        var owner = User.Register(
+            EmailAddress.Create($"{slug}@example.com").Value, "Owner", UserRole.Owner, clock).Value;
+
+        Check.Ok(owner.SetPreferences("UTC", locale, null), $"the owner asks for {locale}");
+
+        var portfolio = Portfolio.Create(
+            owner.Id, Slug.Create(slug).Value,
+            Profile.Create("Owner", "Developer").Value,
+            ContactInfo.Create(EmailAddress.Create($"{slug}@example.com").Value).Value).Value;
+
+        var settings = NotificationSettings.Create(portfolio.Id).Value;
+
+        // Email, every urgency, no quiet hours - so routing cannot be the reason nothing arrives.
+        Check.Ok(settings.Set(NotificationPreference.Create(
+                NotificationKind.NewFeedback, new[] { Channel.Email }, null, Urgency.Low).Value),
+            "and routes feedback to email at any hour");
+
+        db.Users.Add(owner);
+        db.Portfolios.Add(portfolio);
+        db.NotificationSettings.Add(settings);
+        await db.SaveChangesAsync();
+
+        return portfolio.Id;
+    }
+
+    /// <summary>Drives the real handler the way the dispatcher would, and records what went out.</summary>
+    private static async Task<(string Subject, string Body)?> Deliver(
+        SqliteHarness harness, PortfolioId portfolioId)
+    {
+        await using var db = harness.NewContext();
+        var recorder = new Recorder();
+
+        var handler = new FeedbackNotificationHandler(
+            db, new INotificationSender[] { recorder },
+            NullLogger<FeedbackNotificationHandler>.Instance);
+
+        // No feedback row behind the id, which is the "waiting for moderation" branch. That is
+        // deliberate: it is the message this system writes entirely by itself, so nothing a
+        // visitor typed can be mistaken for a translation.
+        await handler.Handle(new OutboxMessage
+        {
+            MessageId = Guid.NewGuid(),
+            Type = nameof(Domain.Feedbacks.FeedbackSubmitted),
+            Payload = JsonStore.WriteObject(
+                new Domain.Feedbacks.FeedbackSubmitted(
+                    new FeedbackId(Guid.NewGuid()), portfolioId, DateTimeOffset.UtcNow)),
+        }, CancellationToken.None);
+
+        return recorder.Sent;
+    }
+
+    private sealed class Recorder : INotificationSender
+    {
+        public (string Subject, string Body)? Sent { get; private set; }
+
+        public Channel Channel => Channel.Email;
+
+        public Task<Result> Send(string address, string subject, string body, CancellationToken ct)
+        {
+            Sent = (subject, body);
+            return Task.FromResult(Result.Ok());
+        }
+    }
+}

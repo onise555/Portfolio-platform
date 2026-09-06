@@ -38,15 +38,21 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
         var feedback = await Db.Feedbacks.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == payload.FeedbackId, ct);
 
+        // The feedback itself is never translated - it is what somebody wrote, and rewriting it
+        // would be putting words in their mouth. Only what this system says around it changes.
         var body = feedback is null
-            ? "A new piece of feedback is waiting for moderation."
-            : $"{feedback.Author.DisplayName} wrote:\n\n{feedback.Body.Value}";
+            ? new Text(
+                "A new piece of feedback is waiting for moderation.",
+                "ახალი გამოხმაურება მოდერაციას ელოდება.")
+            : new Text(
+                $"{feedback.Author.DisplayName} wrote:\n\n{feedback.Body.Value}",
+                $"{feedback.Author.DisplayName} წერს:\n\n{feedback.Body.Value}");
 
         return new Notice(
             payload.PortfolioId,
             NotificationKind.NewFeedback,
             Urgency.Normal,
-            "New feedback",
+            new Text("New feedback", "ახალი გამოხმაურება"),
             body);
     }
 }

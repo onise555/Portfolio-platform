@@ -49,15 +49,21 @@ public sealed class ShareLinkOpenedNotificationHandler : NotificationHandler
 
         // The label is the whole value of the message: the owner wrote it to remember who the link
         // was for, so "Studio X — Unity Gameplay Programmer" is the notification.
+        // The label stays as the owner wrote it, in both languages. It is their own note about who
+        // the link was for, so translating it would be translating their handwriting.
         var body = link.ViewCount <= 1
-            ? $"\"{link.Label}\" was opened for the first time."
-            : $"\"{link.Label}\" was opened again — {link.ViewCount} times now.";
+            ? new Text(
+                $"\"{link.Label}\" was opened for the first time.",
+                $"„{link.Label}“ პირველად გაიხსნა.")
+            : new Text(
+                $"\"{link.Label}\" was opened again — {link.ViewCount} times now.",
+                $"„{link.Label}“ კვლავ გაიხსნა — სულ {link.ViewCount}-ჯერ.");
 
         return new Notice(
             payload.PortfolioId,
             NotificationKind.ShareLinkOpened,
             Urgency.Low,
-            "Somebody opened your link",
+            new Text("Somebody opened your link", "ვიღაცამ თქვენი ბმული გახსნა"),
             body);
     }
 }
