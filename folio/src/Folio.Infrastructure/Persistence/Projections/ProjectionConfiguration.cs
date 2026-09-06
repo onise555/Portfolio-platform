@@ -42,6 +42,18 @@ public sealed class WorkItemDisciplineRowConfiguration : IEntityTypeConfiguratio
     }
 }
 
+public sealed class WorkItemBlockRowConfiguration : IEntityTypeConfiguration<WorkItemBlockRow>
+{
+    public void Configure(EntityTypeBuilder<WorkItemBlockRow> b)
+    {
+        b.ToTable("WorkItemBlocks");
+        b.HasKey(x => new { x.WorkItemId, x.Order });
+        b.HasOne<WorkItem>().WithMany()
+            .HasForeignKey(x => x.WorkItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class WorkItemTagRowConfiguration : IEntityTypeConfiguration<WorkItemTagRow>
 {
     public void Configure(EntityTypeBuilder<WorkItemTagRow> b)

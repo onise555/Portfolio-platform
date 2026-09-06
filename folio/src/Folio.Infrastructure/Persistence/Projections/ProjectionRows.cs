@@ -33,6 +33,29 @@ public sealed class WorkItemDisciplineRow
     public DisciplineId DisciplineId { get; set; }
 }
 
+/// <summary>
+/// The words in one content block, so a case study can be found by what it says.
+///
+/// <para>Search reached the title, the summary and the taxonomy, and never the writing. The
+/// bodies live in <c>BlocksJson</c>, and a JSON column is one opaque string to a SQL LIKE - so
+/// the deepest thing in the portfolio, the part somebody spent a week on, was the one part
+/// nobody could search. This is the sixth projection and it exists for exactly the reason the
+/// other five do: what has to be filtered in SQL cannot stay inside a document.</para>
+///
+/// <para>One row per block rather than one per item, because that is what the block list already
+/// is - and because a hit can later say which block it was found in without this table changing
+/// shape.</para>
+/// </summary>
+public sealed class WorkItemBlockRow
+{
+    public WorkItemId WorkItemId { get; set; }
+
+    public int Order { get; set; }
+
+    /// <summary>Everything readable in the block, flattened. Never null; empty when a block carries no words.</summary>
+    public string Text { get; set; } = string.Empty;
+}
+
 public sealed class WorkItemTagRow
 {
     public WorkItemId WorkItemId { get; set; }

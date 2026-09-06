@@ -64,7 +64,12 @@ public sealed class SqlSearchIndex : ISearchIndex
                                     && EF.Functions.Like(t.Name, pattern, Escaper)))
                             || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Tags.Any(t => t.Id == r.TagId
-                                    && EF.Functions.Like(t.Name, pattern, Escaper)))));
+                                    && EF.Functions.Like(t.Name, pattern, Escaper)))
+                            // And the writing itself, which is the part somebody spent a week on
+                            // and the only part that was never searchable: the bodies live in
+                            // BlocksJson, and a JSON column is one opaque string to a LIKE.
+                            || _db.Set<WorkItemBlockRow>().Any(r => r.WorkItemId == w.Id
+                                && EF.Functions.Like(r.Text, pattern, Escaper))));
 
         foreach (var word in words.Skip(1))
         {
@@ -79,7 +84,9 @@ public sealed class SqlSearchIndex : ISearchIndex
                                              && EF.Functions.Like(t.Name, extra, Escaper)))
                                      || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                          && _db.Tags.Any(t => t.Id == r.TagId
-                                             && EF.Functions.Like(t.Name, extra, Escaper))));
+                                             && EF.Functions.Like(t.Name, extra, Escaper)))
+                                     || _db.Set<WorkItemBlockRow>().Any(r => r.WorkItemId == w.Id
+                                         && EF.Functions.Like(r.Text, extra, Escaper)));
         }
 
         var total = await query.CountAsync(ct);

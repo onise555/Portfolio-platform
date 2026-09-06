@@ -168,6 +168,17 @@ public static class SearchTests
             Check.True(onlyOne.TotalCount == 0,
                 $"while an item missing one of them is not a hit ({onlyOne.TotalCount} hits)");
 
+            // The writing itself. Every fixture item's block says "A page with words on it", and
+            // that sentence is in no title, no summary and no taxonomy - so before the blocks were
+            // projected it was unfindable, which was true of every case study body in the system.
+            var inTheWriting = await index.Search(portfolioId, "words on it", PageRequest.Default, default);
+
+            Check.True(inTheWriting.TotalCount > 0,
+                $"a phrase that exists only in a content block is found ({inTheWriting.TotalCount} hits)");
+
+            Check.True(inTheWriting.Items.Any(h => h.Title == "Ability Forge"),
+                "and the item it belongs to is the one returned");
+
             // A name that belongs to no work item, no technology, no tool and no tag. Widening a
             // predicate with three OR-ed EXISTS clauses is exactly the change that starts
             // matching everything, and nothing above would notice.

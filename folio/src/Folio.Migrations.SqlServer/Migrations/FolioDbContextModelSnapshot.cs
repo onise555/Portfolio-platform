@@ -1498,6 +1498,23 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.ToTable("MediaReferences", (string)null);
                 });
 
+            modelBuilder.Entity("Folio.Infrastructure.Persistence.Projections.WorkItemBlockRow", b =>
+                {
+                    b.Property<Guid>("WorkItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("WorkItemId", "Order");
+
+                    b.ToTable("WorkItemBlocks", (string)null);
+                });
+
             modelBuilder.Entity("Folio.Infrastructure.Persistence.Projections.WorkItemDisciplineRow", b =>
                 {
                     b.Property<Guid>("WorkItemId")
@@ -1610,6 +1627,15 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.ToTable("SlugRedirects", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Infrastructure.Persistence.Projections.WorkItemBlockRow", b =>
+                {
+                    b.HasOne("Folio.Domain.Work.WorkItem", null)
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Folio.Infrastructure.Persistence.Projections.WorkItemDisciplineRow", b =>

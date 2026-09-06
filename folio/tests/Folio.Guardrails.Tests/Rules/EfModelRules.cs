@@ -97,7 +97,7 @@ public static class EfModelRules
         var projectionOwners = new[]
         {
             "WorkItemFacetRow", "WorkItemDisciplineRow", "WorkItemTagRow",
-            "WorkItemTechnologyRow", "WorkItemToolRow",
+            "WorkItemTechnologyRow", "WorkItemToolRow", "WorkItemBlockRow",
         };
 
         var keys = model.GetEntityTypes()

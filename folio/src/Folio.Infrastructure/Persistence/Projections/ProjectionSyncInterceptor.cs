@@ -91,8 +91,59 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
                 isNew ? new() : context.Set<WorkItemToolRow>().Where(r => r.WorkItemId == id).ToList(),
                 ToolsOf(item),
                 r => r.ToolId, t => new WorkItemToolRow { WorkItemId = id, ToolId = t });
+
+            // Blocks are replaced rather than reconciled. The others are sets keyed by their own
+            // value, so a row either belongs or does not; a block's key is its position and its
+            // text changes underneath that position, which a set reconcile cannot see. Blocks are
+            // also written as a whole - ReplaceBlocks is the only way they change - and a case
+            // study has a handful, so removing and re-adding is both simpler and truthful.
+            if (!isNew)
+                context.Set<WorkItemBlockRow>().RemoveRange(
+                    context.Set<WorkItemBlockRow>().Where(r => r.WorkItemId == id).ToList());
+
+            foreach (var block in item.Blocks)
+                context.Set<WorkItemBlockRow>().Add(new WorkItemBlockRow
+                {
+                    WorkItemId = id,
+                    Order = block.Order,
+                    Text = TextOf(block),
+                });
         }
     }
+
+    /// <summary>
+    /// Everything readable in a block, flattened into one string.
+    ///
+    /// <para>Every branch is named rather than defaulted, so a ninth block type is a compiler
+    /// warning here instead of a case study that quietly stops being findable. What is deliberately
+    /// left out is as considered as what is in: a media id, a URL and a highlight range are
+    /// identifiers, and a search that matched them would return a case study because somebody
+    /// typed a guid.</para>
+    /// </summary>
+    private static string TextOf(ContentBlock block) => block switch
+    {
+        RichTextBlock r => r.Body.Value,
+
+        // The code and the language both: "which of these used Rust" is a real question, and the
+        // code itself is what a reader of an engineering portfolio came to look at.
+        CodeBlock c => $"{c.Language} {c.Code}",
+
+        DecisionBlock d => $"{d.Title} {d.Context} {d.Choice} {d.Tradeoff}",
+
+        MetricsBlock m => string.Join(' ', m.Metrics.Select(x => $"{x.Label} {x.Value} {x.Unit}")),
+
+        // The diagram source is written by a person and reads as words; the steps are its captions.
+        DiagramBlock g => $"{g.Source} {string.Join(' ', g.Steps)}",
+
+        MediaBlock media => media.Caption ?? string.Empty,
+
+        // A comparison is two pictures and a mode, and an embed is a URL and a provider. Neither
+        // holds a sentence anybody wrote.
+        ComparisonBlock => string.Empty,
+        EmbedBlock => string.Empty,
+
+        _ => string.Empty,
+    };
 
     /// <summary>
     /// Technologies reachable from an item. Only the code facet carries them today; the method
