@@ -276,6 +276,26 @@ public static class HttpContractTests
         // ARCHITECTURE 06 sets these and then says the thing that makes them real: a budget is
         // only a budget when it is a test. An N+1 that only a profiler can find is one that
         // reaches production first.
+        //
+        // Cleared first, because the walkthrough has already read the sitemap and the CV further
+        // up and the output cache was still holding both. Those two budgets were being measured
+        // against a cached response: they reported zero queries and passed, and would have gone
+        // on passing with any N+1 at all behind them. Driven through the real eviction handler
+        // rather than by waiting for the dispatcher, which is switched off in this harness.
+        using (var cold = app.Services.CreateScope())
+        {
+            var eviction = cold.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.EventType == nameof(Folio.Domain.Portfolios.PortfolioContentChanged));
+
+            await eviction.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Portfolios.PortfolioContentChanged),
+                Payload = "{}",
+            }, CancellationToken.None);
+        }
+
         foreach (var (route, budget, description) in new[]
         {
             ($"/api/v1/public/portfolios/system-probe", 2, "the public home, cold"),
@@ -298,7 +318,15 @@ public static class HttpContractTests
             var counted = response.Headers.TryGetValues(QueryBudget.HeaderName, out var counts)
                           && int.TryParse(counts.FirstOrDefault(), out var n) ? n : -1;
 
-            Check.True(counted >= 0, $"{description} reports its query count");
+            // Greater than zero, not merely reported. A budget measured against a cached response
+            // is not a measurement: zero passes every budget there is, so an assertion that
+            // accepts zero cannot fail no matter what the handler does.
+            Check.True(counted > 0,
+                counted > 0
+                    ? $"{description} was measured cold ({counted} quer(ies))"
+                    : $"{description} reported 0 queries - it is being served from cache, so this "
+                      + "budget is not measuring anything");
+
             Check.True(counted <= budget,
                 counted <= budget
                     ? $"{description} ran {counted} quer(ies), within its budget of {budget}"
@@ -323,11 +351,10 @@ public static class HttpContractTests
 
         // Search, and a write. The write budget is the one that catches a handler loading an
         // aggregate it does not need in order to check something it could have checked in SQL.
-        var search = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/search?q=probe");
-        Check.True(search.IsSuccessStatusCode, $"search answers ({(int)search.StatusCode})");
-        Check.True(QueriesOf(search) is >= 0 and <= 2,
-            $"search ran {QueriesOf(search)} quer(ies), within its budget of 2");
-
+        // The search budget moved: it lives further down, after work has been published. Measured
+        // here it ran against an empty portfolio, and SqlSearchIndex returns an empty page the
+        // moment its count is zero - so the budget never covered the query that reads rows, which
+        // is the only one an N+1 could hide in.
         Check.Section("HTTP / the cache is dropped when the content changes");
 
         // Never tested until now, and the reason it was never missed is that it never mattered:
@@ -1685,6 +1712,33 @@ public static class HttpContractTests
         Check.True(focusedOnCode.Projects[0].Title != focusedOnGames!.Projects[0].Title,
             $"and each focus leads with its own practice - not with whichever was asked for first "
             + $"(got \"{focusedOnCode.Projects[0].Title}\" both times)");
+
+        // A term that matches, which "probe" did not. SqlSearchIndex returns an empty page the
+        // moment the count is zero, so the budget was being measured on a path that never runs
+        // the second query - the one the technology join was added to, and the only one an N+1
+        // could hide in. Asserted on the hits as well, so a fixture change that stops matching
+        // turns this back into a measurement of nothing loudly rather than quietly.
+        var search = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/search?q=subtitle");
+
+        Check.True(search.IsSuccessStatusCode, $"search answers ({(int)search.StatusCode})");
+
+        var hits = await search.Content.ReadFromJsonAsync<PageRow<SearchHitRow>>();
+        Check.True(hits!.Items.Count > 0,
+            $"and finds something, so the budget covers the path that reads rows ({hits.Items.Count} hits)");
+
+        // Three, each named, in the same way llms.txt is budgeted at three rather than two.
+        //
+        // This is not a budget being loosened to make a test pass: the number two was never a
+        // measurement of this path. It was set while the probe searched a portfolio with nothing
+        // published, and SqlSearchIndex returns an empty page the moment its count is zero - so
+        // the assertion only ever saw the portfolio lookup, and passed. The three queries are the
+        // portfolio (which decides 404 versus an empty page, and cannot be folded into the search
+        // without making an unknown portfolio indistinguishable from a portfolio with no
+        // matches), the count that Page needs to report totals, and the page of rows itself.
+        Check.True(QueriesOf(search) is > 0 and <= 3,
+            $"search ran {QueriesOf(search)} quer(ies), within its budget of 3 - "
+            + "the portfolio, the count, and the rows");
 
         // Answering 200 proves nothing about paging. What matters is that walking the cursor
         // returns every row exactly once: the whole reason this endpoint exists instead of offset
@@ -3169,6 +3223,8 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record SearchHitRow(string Kind, Guid Id, string Title, string Snippet, string Url);
 
     private sealed record TranslatedRow(string Title, string Summary, string PrimaryLanguage);
 

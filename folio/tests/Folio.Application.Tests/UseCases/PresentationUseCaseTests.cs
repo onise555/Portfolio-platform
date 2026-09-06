@@ -317,7 +317,7 @@ public static class PresentationUseCaseTests
         Check.True(focused.Value.Projects.Any(p => p.Title.StartsWith("Service", StringComparison.Ordinal)),
             "and the other practice is still there - focus changes the order, not the membership");
 
-        var sitemap = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+        var sitemap = await new GetSiteMapHandler(w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
         Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/p/onise-dev",
             "sitemap lists the portfolio and its published work");
@@ -331,7 +331,7 @@ public static class PresentationUseCaseTests
         var edited = w.Clock.UtcNow.AddDays(30);
         foreach (var touched in w.Work.Items.Values) w.Timestamps.Items[touched.Id] = edited;
 
-        var afterEdit = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+        var afterEdit = await new GetSiteMapHandler(w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
 
         var movedEntry = afterEdit.Value.Entries.First(e => e.Path == itemEntry.Path);
@@ -344,12 +344,12 @@ public static class PresentationUseCaseTests
         foreach (var touched in w.Work.Items.Values)
             w.Timestamps.Items[touched.Id] = w.Clock.UtcNow.AddYears(-5);
 
-        var beforePublish = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+        var beforePublish = await new GetSiteMapHandler(w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
 
         Check.True(beforePublish.Value.Entries.First(e => e.Path == itemEntry.Path).LastModified == publishedAt,
             "while a timestamp older than publication is ignored - publication is the floor");
-        Check.Fails(await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+        Check.Fails(await new GetSiteMapHandler(w.Timestamps)
                 .Handle(new GetSiteMapQuery("does-not-exist"), default),
             "portfolio.not_found", "sitemap for an unknown portfolio answers not_found");
 
@@ -377,7 +377,7 @@ public static class PresentationUseCaseTests
 
         w.Work.Items[georgian.Id] = georgian;
 
-        var localized = await new GetSiteMapHandler(w.Portfolios, w.Work, w.Timestamps)
+        var localized = await new GetSiteMapHandler(w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
 
         var georgianEntry = localized.Value.Entries.First(e => e.Path.EndsWith("qartuli-namusevari", StringComparison.Ordinal));

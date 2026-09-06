@@ -562,15 +562,42 @@ public sealed class FakeSlugRedirectStore : ISlugRedirectStore
 }
 
 /// <summary>
-/// Shadow timestamps, faked. The real one reads columns EF owns; a test world has no columns, so
-/// it answers with what it was told and nothing by default - which is also the honest default,
-/// because an item nobody has edited has no edit date to report.
+/// The sitemap's own read, faked over the in-memory portfolios and work items.
+///
+/// <para>Shadow timestamps are columns EF owns and a test world has no columns, so
+/// <see cref="PortfolioChangedAt"/> and <see cref="Items"/> stand in for them: a test says what
+/// it means to have happened. An item nobody has edited reports its publication date, which is
+/// the honest default and the one the real source produces too.</para>
 /// </summary>
-public sealed class FakeContentTimestamps : IContentTimestamps
+public sealed class FakeSiteMapSource : ISiteMapSource
 {
+    private readonly FakePortfolioRepository _portfolios;
+    private readonly FakeWorkItemRepository _work;
+
+    public FakeSiteMapSource(FakePortfolioRepository portfolios, FakeWorkItemRepository work)
+    {
+        _portfolios = portfolios;
+        _work = work;
+    }
+
     public DateTimeOffset PortfolioChangedAt { get; set; }
     public Dictionary<WorkItemId, DateTimeOffset> Items { get; } = new();
 
-    public Task<LastModified> ForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
-        Task.FromResult(new LastModified(PortfolioChangedAt, Items));
+    public async Task<SiteMapPage?> ForSlug(string portfolioSlug, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(portfolioSlug, ct);
+        if (portfolio is null || portfolio.State != PublicationState.Published) return null;
+
+        var items = _work.Items.Values
+            .Where(w => w.PortfolioId == portfolio.Id && w.State == PublicationState.Published)
+            .Select(w => new SiteMapItem(
+                w.Slug.Value,
+                w.PublishedAt,
+                Items.TryGetValue(w.Id, out var at) ? at : w.PublishedAt ?? PortfolioChangedAt,
+                w.PrimaryLanguage,
+                w.Translations.Select(t => t.Language).ToList()))
+            .ToList();
+
+        return new SiteMapPage(portfolio.Slug.Value, portfolio.PublishedAt, PortfolioChangedAt, items);
+    }
 }

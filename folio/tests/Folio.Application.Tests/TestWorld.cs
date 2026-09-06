@@ -16,7 +16,7 @@ public sealed class TestWorld
     public FakeMediaAssetRepository Media { get; } = new();
     public FakeTechnologyRepository Technologies { get; } = new();
     public FakeDisciplineRepository Disciplines { get; } = new();
-    public FakeContentTimestamps Timestamps { get; } = new();
+
     public FakeThreadRepository Threads { get; } = new();
     public FakeToolRepository Tools { get; } = new();
     public FakeTagRepository Tags { get; } = new();
@@ -24,6 +24,11 @@ public sealed class TestWorld
     public FakePasswordHasher Hasher { get; } = new();
     public FakeMediaStorage Storage { get; } = new();
     public FakeCache Cache { get; } = new();
+
+    /// <summary>Built from the two repositories it reads, the way the real source is.</summary>
+    public FakeSiteMapSource Timestamps => _sitemap ??= new FakeSiteMapSource(Portfolios, Work);
+
+    private FakeSiteMapSource? _sitemap;
     public FakeReferenceGuard Guard { get; } = new();
     public FakeSlugRedirectStore Redirects { get; } = new();
 

@@ -11,52 +11,38 @@ public sealed record GetSiteMapQuery(string PortfolioSlug) : IQuery<SiteMapDto>;
 
 public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDto>
 {
-    private readonly IPortfolioRepository _portfolios;
-    private readonly IWorkItemRepository _work;
-    private readonly IContentTimestamps _timestamps;
+    private readonly ISiteMapSource _source;
 
-    public GetSiteMapHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work, IContentTimestamps timestamps)
-    {
-        _portfolios = portfolios;
-        _work = work;
-        _timestamps = timestamps;
-    }
+    public GetSiteMapHandler(ISiteMapSource source) => _source = source;
 
     public async Task<Result<SiteMapDto>> Handle(GetSiteMapQuery q, CancellationToken ct)
     {
-        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
-        if (portfolio is null || portfolio.State != PublicationState.Published)
-            return Result<SiteMapDto>.Fail(ApplicationErrors.PortfolioNotFound);
-
-        var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
+        var page = await _source.ForSlug(q.PortfolioSlug, ct);
+        if (page is null) return Result<SiteMapDto>.Fail(ApplicationErrors.PortfolioNotFound);
 
         // lastmod is when the page last changed, not when it first went up. SCHEMA warned about
         // this exactly: a case study edited after publication kept its original date, so a crawler
         // was told nothing had changed and the edit waited for a recrawl with no reason to come.
         // PublishedAt is the floor, because an item edited only before it went live should not
         // advertise a date earlier than its own publication.
-        var changed = await _timestamps.ForPortfolio(portfolio.Id, ct);
-
-        DateTimeOffset Modified(WorkItem w) =>
-            changed.Items.TryGetValue(w.Id, out var at) && at > w.PublishedAt
-                ? at
-                : w.PublishedAt ?? changed.Portfolio;
+        static DateTimeOffset Modified(DateTimeOffset updated, DateTimeOffset? published, DateTimeOffset floor) =>
+            updated > published ? updated : published ?? floor;
 
         var entries = new List<SiteMapEntryDto>
         {
-            new($"/p/{portfolio.Slug.Value}",
-                changed.Portfolio > portfolio.PublishedAt ? changed.Portfolio : portfolio.PublishedAt,
+            new($"/p/{page.Slug}",
+                Modified(page.UpdatedAt, page.PublishedAt, page.UpdatedAt),
                 "weekly", "1.0")
         };
 
-        entries.AddRange(items.Select(w =>
-            new SiteMapEntryDto($"/p/{portfolio.Slug.Value}/{w.Slug.Value}", Modified(w), "monthly", "0.8",
+        entries.AddRange(page.Items.Select(w =>
+            new SiteMapEntryDto($"/p/{page.Slug}/{w.Slug}",
+                Modified(w.UpdatedAt, w.PublishedAt, page.UpdatedAt), "monthly", "0.8",
                 // The primary language plus whatever this item was translated into. Listed only
                 // when there is more than one, because an hreflang set of one says nothing.
                 w.Translations.Count == 0
                     ? null
-                    : new[] { w.PrimaryLanguage }.Concat(w.Translations.Select(t => t.Language)).ToList(),
+                    : new[] { w.PrimaryLanguage }.Concat(w.Translations).ToList(),
                 w.PrimaryLanguage)));
 
         return Result<SiteMapDto>.Ok(new SiteMapDto(entries));
