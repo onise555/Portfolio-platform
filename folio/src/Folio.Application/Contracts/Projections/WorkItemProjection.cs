@@ -11,13 +11,14 @@ public static class WorkItemProjection
     public static WorkItemSummaryDto ToSummary(WorkItemListRow r) =>
         new(r.Id, r.Facets.Select(f => f.ToString()).ToList(), r.Disciplines,
             r.Title, r.Summary, r.Slug,
-            r.CoverImageId, r.State.ToString(), r.PublishedAt, r.Start, r.End);
+            r.CoverImageId, r.State.ToString(), r.PublishedAt, r.Start, r.End, r.PrimaryLanguage);
 
     public static WorkItemSummaryDto ToSummary(WorkItem w) =>
         new(w.Id.Value, w.Facets.Select(f => f.Kind.ToString()).ToList(),
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Title, w.Summary, w.Slug.Value,
-            w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End);
+            w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
+            w.PrimaryLanguage);
 
     /// <summary>
     /// The whole item. What used to be a switch over three subtypes, grafting a different set of

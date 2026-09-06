@@ -197,7 +197,8 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
                 w.Facets.Select(f => f.Kind).ToList(),
                 w.Disciplines.Select(d => d.Value).ToList(),
                 w.Title, w.Summary, w.Slug.Value,
-                w.CoverImage?.Value, w.State, w.PublishedAt, w.Period.Start, w.Period.End))
+                w.CoverImage?.Value, w.State, w.PublishedAt, w.Period.Start, w.Period.End,
+                w.PrimaryLanguage))
             .ToList();
 
         return Task.FromResult(new Page<WorkItemListRow>(rows, all.Count, page.Number, page.Size));

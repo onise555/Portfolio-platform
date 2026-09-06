@@ -1475,6 +1475,21 @@ public static class HttpContractTests
         Check.True(untranslated!.Title == "ქართული ნამუშევარი",
             "a language it was never translated into falls back to the one it was written in");
 
+        // And the cards say it too. A list that mixes languages is the normal case for an owner
+        // with Georgian and English work, and every card claimed the same language as the page
+        // around it - so a screen reader read Georgian titles in an English voice, and a renderer
+        // had nothing to put a per-card lang attribute from.
+        var cards = await visitor.GetFromJsonAsync<PageRow<CardRow>>(
+            "/api/v1/public/portfolios/system-probe/work?size=100");
+
+        var georgianCard = cards!.Items.FirstOrDefault(c => c.Slug == "qartuli-namusevari");
+        Check.True(georgianCard is not null, "the Georgian item appears in the public list");
+        Check.True(georgianCard!.PrimaryLanguage == "ka",
+            $"and its card says which language it is in (got \"{georgianCard.PrimaryLanguage}\")");
+
+        Check.True(cards.Items.Any(c => c.PrimaryLanguage == "en"),
+            "while the English ones say English - the list carries both, per card");
+
         Check.Section("HTTP / a second owner is a stranger too");
 
         // Every "stranger" probe in this walkthrough is ANONYMOUS, and the authorization guardrail
@@ -3223,6 +3238,8 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record CardRow(Guid Id, string Title, string Slug, string PrimaryLanguage);
 
     private sealed record SearchHitRow(string Kind, Guid Id, string Title, string Snippet, string Url);
 

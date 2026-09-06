@@ -57,4 +57,8 @@ public sealed record WorkItemListRow(
     Guid Id, IReadOnlyList<FacetKind> Facets, IReadOnlyList<Guid> Disciplines,
     string Title, string Summary, string Slug,
     Guid? CoverImageId, PublicationState State, DateTimeOffset? PublishedAt,
-    DateOnly Start, DateOnly? End);
+    DateOnly Start, DateOnly? End,
+    // What language this card's title and summary are in. A list that mixes languages - which is
+    // the normal case for a Georgian owner with English case studies - could not be rendered with
+    // a correct lang attribute per card, so a screen reader read Georgian with an English voice.
+    string PrimaryLanguage);

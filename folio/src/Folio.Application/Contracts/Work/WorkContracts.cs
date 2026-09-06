@@ -10,7 +10,8 @@ public sealed record WorkItemSummaryDto(
     Guid Id, IReadOnlyList<string> Facets, IReadOnlyList<Guid> DisciplineIds,
     string Title, string Summary, string Slug,
     Guid? CoverImageId, string State, DateTimeOffset? PublishedAt,
-    DateOnly Start, DateOnly? End);
+    DateOnly Start, DateOnly? End,
+    string PrimaryLanguage);
 
 /// <summary>
 /// One work item in full.

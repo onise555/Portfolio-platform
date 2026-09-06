@@ -61,7 +61,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.CoverImage,
                 w.State,
                 w.PublishedAt,
-                w.Period
+                w.Period,
+                w.PrimaryLanguage
             })
             .ToListAsync(ct);
 
@@ -89,7 +90,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 facets.TryGetValue(r.Id, out var f) ? f : Array.Empty<FacetKind>(),
                 disciplines.TryGetValue(r.Id, out var d) ? d : Array.Empty<Guid>(),
                 r.Title, r.Summary, r.Slug.Value,
-                r.CoverImage?.Value, r.State, r.PublishedAt, r.Period.Start, r.Period.End))
+                r.CoverImage?.Value, r.State, r.PublishedAt, r.Period.Start, r.Period.End,
+                r.PrimaryLanguage))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);
