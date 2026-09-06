@@ -1440,6 +1440,81 @@ public static class HttpContractTests
         Check.True(untranslated!.Title == "ქართული ნამუშევარი",
             "a language it was never translated into falls back to the one it was written in");
 
+        Check.Section("HTTP / a second owner is a stranger too");
+
+        // Every "stranger" probe in this walkthrough is ANONYMOUS, and the authorization guardrail
+        // only proves that an owner-scoped route carries an authorization requirement. Neither
+        // asks the question that matters once more than one account exists: can a signed-in owner
+        // reach somebody else's portfolio? Nothing answered it, and CreatePortfolioHandler is not
+        // even examined by the ownership guardrail - its command names the parameter OwnerId
+        // rather than ActorId, and the regex that finds handlers to check looks for ActorId.
+        var secondAccount = await client.PostAsJsonAsync("/api/v1/users",
+            new
+            {
+                email = "intruder@example.com",
+                displayName = "Second Owner",
+                password = "another-correct-horse",
+                role = "Owner",
+            });
+
+        Check.True(secondAccount.StatusCode == HttpStatusCode.Created,
+            $"an administrator can create a second owner ({(int)secondAccount.StatusCode})");
+
+        var intruder = app.CreateDefaultClient(new DoubleSubmitHandler());
+
+        Check.True((await intruder.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "intruder@example.com", password = "another-correct-horse" }))
+            .IsSuccessStatusCode, "and that owner signs in");
+
+        // A safe call first, to be issued the antiforgery cookie the double-submit check wants.
+        // Without it every write below answers 403 for the wrong reason - CSRF rather than
+        // ownership - and the whole section would have passed while proving nothing about who
+        // may touch what.
+        Check.True((await intruder.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "and carries a session of their own");
+
+        // The positive case first, and it is not decoration: without it every refusal below would
+        // also pass for an account that simply does not work, which is the shape of a test that
+        // cannot fail.
+        var ownPortfolio = await intruder.PostAsJsonAsync("/api/v1/portfolios",
+            new { slug = "second-owner", fullName = "Second Owner", headline = "Also here", email = "intruder@example.com" });
+
+        Check.True(ownPortfolio.StatusCode == HttpStatusCode.Created,
+            $"they can create a portfolio of their own ({(int)ownPortfolio.StatusCode})");
+
+        // And now the refusals. Not-found rather than forbidden throughout, which is this
+        // codebase's idiom: whether an id exists is not a stranger's business either.
+        var reachesAnother = await intruder.GetAsync($"/api/v1/portfolios/{portfolioId}");
+        Check.True(reachesAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"but not read somebody else's ({(int)reachesAnother.StatusCode})");
+
+        var rewritesAnother = await intruder.PutAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/profile",
+            new { fullName = "Taken over", headline = "Mine now", bio = (string?)null, location = (string?)null,
+                  availability = "OpenToBoth", availabilityNote = (string?)null, avatarId = (Guid?)null });
+
+        Check.True(rewritesAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"nor rewrite its profile ({(int)rewritesAnother.StatusCode})");
+
+        var relabelsAnother = await intruder.PutAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/locale", new { locale = "ka" });
+
+        Check.True(relabelsAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"nor change the language it says it is written in ({(int)relabelsAnother.StatusCode})");
+
+        var takesAnothersWork = await intruder.DeleteAsync($"/api/v1/work/{caseStudyId}");
+        Check.True(takesAnothersWork.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"nor delete its work ({(int)takesAnothersWork.StatusCode})");
+
+        var publishesAnother = await intruder.PostAsync($"/api/v1/portfolios/{portfolioId}/unpublish", null);
+        Check.True(publishesAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"nor take it off the internet ({(int)publishesAnother.StatusCode})");
+
+        // The one the owner would notice least and mind most.
+        var readsAnothersMedia = await intruder.GetAsync($"/api/v1/media/{asset.Id}");
+        Check.True(readsAnothersMedia.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
+            $"and cannot read the media library either ({(int)readsAnothersMedia.StatusCode})");
+
         Check.Section("HTTP / a media library that can be organised");
 
         var collection = await client.PostAsJsonAsync("/api/v1/media/collections",
