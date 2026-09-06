@@ -40,6 +40,24 @@ public sealed class GroundedResponder : IAssistantResponder
         var hits = await _search.Search(
             conversation.PortfolioId, term, Folio.Application.Common.PageRequest.Of(1, MaxHits), ct);
 
+        // Every word of the term has to match, and the noise list above is English - so a question
+        // asked in Georgian keeps all of its words, including the ones that mean "what" and
+        // "do you have", and requires the work to contain them too. Rather than write a stopword
+        // list per language, which is a lexicon this system has no business owning, a term that
+        // found nothing is tried again on its longest word: the one most likely to be a name, and
+        // in "რა ნამუშევრები გაქვს Unity-ზე" that is what a reader was asking about anyway.
+        if (hits.TotalCount == 0 && term.Contains(' ', StringComparison.Ordinal))
+        {
+            var longest = term
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .OrderByDescending(w => w.Length)
+                .First();
+
+            hits = await _search.Search(
+                conversation.PortfolioId, longest,
+                Folio.Application.Common.PageRequest.Of(1, MaxHits), ct);
+        }
+
         if (hits.Items.Count == 0)
             return Result<AssistantReply>.Ok(new AssistantReply(
                 $"Nothing in this portfolio matches \"{term}\". "
@@ -64,6 +82,10 @@ public sealed class GroundedResponder : IAssistantResponder
     /// <summary>
     /// The question reduced to something an index can match. Question words are dropped because
     /// "what" and "did" appear in every question and match nothing useful in any of them.
+    ///
+    /// <para>The list is English only, and deliberately: a stopword lexicon per language is a
+    /// dictionary, and a portfolio has no business maintaining one. A question in any other
+    /// language keeps all of its words and is caught by the retry in <c>Respond</c>.</para>
     /// </summary>
     private static string Term(string message)
     {

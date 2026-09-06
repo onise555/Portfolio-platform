@@ -24,9 +24,6 @@ public static class PersistenceTests
         await IdempotencySweepTests.Run(harness, clock);
         await IdempotencySweepTests.Outbox(harness, clock);
 
-        // Last of the SQLite stages: every work item every earlier stage created is now in
-        // the database, so this is the point where "all of them agree" means something.
-        await ProjectionParityTests.Run(harness);
         await EngagementPersistenceTests.Run(harness, clock, portfolioId, projectId);
         await ReferenceGuardTests.Run(harness, clock);
         await ReferenceGuardTests.Budget(harness);
@@ -41,5 +38,12 @@ public static class PersistenceTests
         await AuditContentTests.Run(harness);
         await SearchTests.Run(harness, clock, portfolioId);
         await NotificationLanguageTests.Run(harness, clock);
+
+        // Genuinely last, because "every work item agrees with its own JSON" is only worth
+        // asserting once every stage has finished writing work items. It used to run thirteen
+        // stages earlier, which meant it checked two of them and never saw the items that
+        // SearchTests, AuditContentTests or SlugRedirectTests create - including the ones whose
+        // facets and disciplines the search change depends on.
+        await ProjectionParityTests.Run(harness);
     }
 }

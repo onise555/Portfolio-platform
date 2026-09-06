@@ -23,7 +23,24 @@ public sealed class SqlSearchIndex : ISearchIndex
     public async Task<Page<SearchHitDto>> Search(
         PortfolioId portfolioId, string term, PageRequest page, CancellationToken ct)
     {
-        var pattern = $"%{Escape(term.Trim())}%";
+        // Every word has to match something, rather than the whole phrase having to appear
+        // verbatim. Two words went in as one LIKE pattern, so "unity shader" found only an item
+        // whose text contained those eleven characters in that order - which is essentially never.
+        // The assistant made this obvious: it reduces a question to its content words and joins
+        // them, so every question of more than one word searched for a phrase nobody had written.
+        //
+        // Bounded, because each word is another set of five comparisons and the term is a public
+        // input. Beyond the limit the extra words are dropped rather than the request refused: a
+        // long question should search badly, not fail.
+        var words = term.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(MaxWords)
+            .Select(w => $"%{Escape(w)}%")
+            .ToList();
+
+        if (words.Count == 0) return Page<SearchHitDto>.Empty(page);
+
+        // The first word decides the ranking below, so it is the one the caller led with.
+        var pattern = words[0];
 
         // Title and summary are prose the owner happened to write; the taxonomy is what the work
         // actually is. Searching only the prose meant "C#" found a project only if those two
@@ -48,6 +65,22 @@ public sealed class SqlSearchIndex : ISearchIndex
                             || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Tags.Any(t => t.Id == r.TagId
                                     && EF.Functions.Like(t.Name, pattern, Escaper)))));
+
+        foreach (var word in words.Skip(1))
+        {
+            var extra = word;
+            query = query.Where(w => EF.Functions.Like(w.Title, extra, Escaper)
+                                     || EF.Functions.Like(w.Summary, extra, Escaper)
+                                     || _db.Set<WorkItemTechnologyRow>().Any(r => r.WorkItemId == w.Id
+                                         && _db.Technologies.Any(t => t.Id == r.TechnologyId
+                                             && EF.Functions.Like(t.Name, extra, Escaper)))
+                                     || _db.Set<WorkItemToolRow>().Any(r => r.WorkItemId == w.Id
+                                         && _db.Tools.Any(t => t.Id == r.ToolId
+                                             && EF.Functions.Like(t.Name, extra, Escaper)))
+                                     || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
+                                         && _db.Tags.Any(t => t.Id == r.TagId
+                                             && EF.Functions.Like(t.Name, extra, Escaper))));
+        }
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<SearchHitDto>.Empty(page);
@@ -87,6 +120,12 @@ public sealed class SqlSearchIndex : ISearchIndex
 
         return new Page<SearchHitDto>(hits, total, page.Number, page.Size);
     }
+
+    /// <summary>
+    /// How many words of a term are searched. Each one is another five comparisons per row, and
+    /// the term comes from a query string, so the count is bounded rather than trusted.
+    /// </summary>
+    private const int MaxWords = 6;
 
     private const string Escaper = "\\";
 

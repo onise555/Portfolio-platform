@@ -155,6 +155,19 @@ public static class SearchTests
             Check.True(oneByOne.Count == all.TotalCount,
                 $"and skips none ({oneByOne.Count} of {all.TotalCount})");
 
+            // Two words, matched separately rather than as a phrase. "twin-stick" and "registry"
+            // are both in one summary but nowhere near each other, so a single LIKE over the
+            // joined term finds nothing - which is what every multi-word question asked of the
+            // assistant used to do.
+            var bothWords = await index.Search(portfolioId, "twin-stick registry", PageRequest.Default, default);
+            Check.True(bothWords.Items.Any(h => h.Title == "Ability Forge"),
+                $"two words match an item that contains both ({bothWords.TotalCount} hits)");
+
+            // And every word has to match, or the second word would be decoration.
+            var onlyOne = await index.Search(portfolioId, "twin-stick lighthouse", PageRequest.Default, default);
+            Check.True(onlyOne.TotalCount == 0,
+                $"while an item missing one of them is not a hit ({onlyOne.TotalCount} hits)");
+
             // A name that belongs to no work item, no technology, no tool and no tag. Widening a
             // predicate with three OR-ed EXISTS clauses is exactly the change that starts
             // matching everything, and nothing above would notice.
