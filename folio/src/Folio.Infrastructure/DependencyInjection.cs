@@ -138,6 +138,7 @@ public static class DependencyInjection
         services.AddScoped<IPortfolioContentRestorer, Content.PortfolioContentRestorer>();
         services.AddScoped<IThemeContentRestorer, Content.ThemeContentRestorer>();
         services.AddScoped<ISiteMapSource, Persistence.SiteMapSource>();
+        services.AddScoped<IBinnedWorkItems, Persistence.Repositories.BinnedWorkItems>();
         services.AddScoped<IToolRepository, ToolRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();

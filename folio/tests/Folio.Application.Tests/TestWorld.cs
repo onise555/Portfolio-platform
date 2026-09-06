@@ -25,6 +25,11 @@ public sealed class TestWorld
     public FakeMediaStorage Storage { get; } = new();
     public FakeCache Cache { get; } = new();
 
+    /// <summary>Built from the repository it reads, the way the real one is.</summary>
+    public FakeBinnedWorkItems Binned => _binned ??= new FakeBinnedWorkItems(Work);
+
+    private FakeBinnedWorkItems? _binned;
+
     /// <summary>Built from the two repositories it reads, the way the real source is.</summary>
     public FakeSiteMapSource Timestamps => _sitemap ??= new FakeSiteMapSource(Portfolios, Work);
 

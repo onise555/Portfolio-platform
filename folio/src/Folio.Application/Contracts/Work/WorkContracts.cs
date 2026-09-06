@@ -15,7 +15,11 @@ public sealed record WorkItemSummaryDto(
     string Title, string Summary, string Slug,
     Guid? CoverImageId, string State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End,
-    string PrimaryLanguage);
+    string PrimaryLanguage,
+    // When it went to the bin, and null while it is live. The bin listing is the only place this
+    // is ever not null, and it is the whole reason that listing is usable: "which of these did I
+    // delete yesterday" is the question somebody restoring is actually asking.
+    DateTimeOffset? DeletedAt = null);
 
 /// <summary>
 /// One work item in full.

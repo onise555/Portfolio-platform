@@ -1199,6 +1199,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("CustomLayoutJson");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Period")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -1275,6 +1278,8 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnName("TranslationsJson");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
 
                     b.HasIndex("ScheduledPublishAt");
 

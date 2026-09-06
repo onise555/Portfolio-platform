@@ -360,9 +360,20 @@ public static class EngagementUseCaseTests
             .Handle(new ReplaceWorkItemTagsCommand(owner, projectId, new[] { Guid.NewGuid() }), default),
             "tags replaced");
 
-        var deleteWork = new DeleteWorkItemHandler(w.Work, w.Portfolios, w.Uow, w.Clock);
+        var deleteWork = new DeleteWorkItemHandler(w.Work, w.Portfolios, w.Binned, w.Uow, w.Clock);
+
+        // Twice, because deleting is now two acts: the first bins it and the second destroys it.
+        // Every delete in this system used to be irreversible, on a button beside the one that
+        // edits, and a work item is months of writing with a revision history that is worthless
+        // once the item is gone.
         Check.Ok(await deleteWork.Handle(new DeleteWorkItemCommand(owner, designId), default),
-            "design work deleted");
+            "design work goes to the bin");
+
+        Check.True(w.Work.Items[new WorkItemId(designId)].DeletedAt is not null,
+            "and is marked as binned rather than removed");
+
+        Check.Ok(await deleteWork.Handle(new DeleteWorkItemCommand(owner, designId), default),
+            "and a second delete destroys it");
         var portfolio = await w.Portfolios.GetById(new PortfolioId(portfolioId), default);
         Check.True(portfolio is not null && !portfolio.Showcase.Contains(new WorkItemId(designId)),
             "deleting a work item removes it from the showcase");

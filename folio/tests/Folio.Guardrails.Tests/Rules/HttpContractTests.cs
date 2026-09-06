@@ -2711,9 +2711,44 @@ public static class HttpContractTests
                 ? "everything that could be reached without an authenticator was reached"
                 : "these were refused - " + string.Join("; ", leftovers));
 
-        // The work item goes last of all, because the sections above read it.
+        // ---- the bin ----
+        //
+        // Every delete in this system was irreversible, on a button that sits beside the one that
+        // edits, and a work item is months of writing whose revision history is worthless once the
+        // item is gone. Deleting is now two acts: the first bins it, the second destroys it.
         Check.True((await client.DeleteAsync($"/api/v1/work/{otherItemId}")).StatusCode
-                   == HttpStatusCode.NoContent, "and a work item can be deleted");
+                   == HttpStatusCode.NoContent, "a work item goes to the bin");
+
+        var gone = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/a-different-project");
+        Check.True(gone.StatusCode == HttpStatusCode.NotFound,
+            $"and disappears from the public surface at once ({(int)gone.StatusCode})");
+
+        var bin = await client.GetFromJsonAsync<List<BinnedRow>>(
+            $"/api/v1/portfolios/{portfolioId}/work/bin");
+
+        Check.True(bin!.Any(b => b.Id == otherItemId),
+            $"while the owner can still find it in the bin ({bin.Count} item(s))");
+
+        Check.True(bin.First(b => b.Id == otherItemId).DeletedAt is not null,
+            "with the date it went in, which is what somebody restoring is actually looking for");
+
+        Check.True((await client.PostAsync($"/api/v1/work/{otherItemId}/restore", null)).StatusCode
+                   == HttpStatusCode.NoContent, "and can take it back out");
+
+        Check.True((await client.GetFromJsonAsync<List<BinnedRow>>(
+            $"/api/v1/portfolios/{portfolioId}/work/bin"))!.All(b => b.Id != otherItemId),
+            "after which the bin no longer holds it");
+
+        // And then, deliberately, twice - which is the only way to destroy anything here.
+        Check.True((await client.DeleteAsync($"/api/v1/work/{otherItemId}")).StatusCode
+                   == HttpStatusCode.NoContent, "binned again");
+        Check.True((await client.DeleteAsync($"/api/v1/work/{otherItemId}")).StatusCode
+                   == HttpStatusCode.NoContent, "and a second delete destroys it");
+
+        Check.True((await client.GetFromJsonAsync<List<BinnedRow>>(
+            $"/api/v1/portfolios/{portfolioId}/work/bin"))!.All(b => b.Id != otherItemId),
+            "so it is gone from the bin as well as from everywhere else");
 
         Check.Section("HTTP / publishing on Monday morning");
 
@@ -3257,6 +3292,8 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record BinnedRow(Guid Id, string Title, DateTimeOffset? DeletedAt);
 
     private sealed record SeoRow(string? MetaTitle, string? MetaDescription, Guid? OgImageId);
 

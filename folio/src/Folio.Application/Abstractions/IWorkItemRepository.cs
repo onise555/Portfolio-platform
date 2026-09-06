@@ -53,6 +53,19 @@ public interface IWorkItemRepository
 /// item contains and whose work it is rather than which of three boxes it fell into. Both come
 /// from the projection tables, so the list still costs one query and never touches the JSON.</para>
 /// </summary>
+/// <summary>
+/// Reaching into the bin. Separate from <c>GetById</c> rather than a flag on it, so every caller
+/// that wants a binned item has said so in the name of the method it called - which is the only
+/// way a global query filter stays a safety net instead of becoming a thing people work around.
+/// </summary>
+public interface IBinnedWorkItems
+{
+    Task<Folio.Domain.Work.WorkItem?> GetById(Folio.Domain.Common.WorkItemId id, CancellationToken ct);
+
+    Task<IReadOnlyList<Folio.Domain.Work.WorkItem>> ListForPortfolio(
+        Folio.Domain.Common.PortfolioId portfolioId, CancellationToken ct);
+}
+
 public sealed record WorkItemListRow(
     Guid Id, IReadOnlyList<FacetKind> Facets, IReadOnlyList<Guid> Disciplines,
     string Title, string Summary, string Slug,

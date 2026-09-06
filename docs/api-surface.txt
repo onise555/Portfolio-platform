@@ -49,6 +49,7 @@ GET /api/v1/portfolios/{portfolioId}/share-links -> 400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/site -> 400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/themes -> 400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/work -> 400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/work/bin -> 400,401,403,404,409,500
 GET /api/v1/public/architecture -> 400,404,409,500
 GET /api/v1/public/portfolios/{portfolioSlug}/feedback -> 200
 GET /api/v1/public/portfolios/{portfolioSlug}/pages -> 400,404,409,500
@@ -138,6 +139,7 @@ POST /api/v1/users/{userId}/unlock -> 400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/archive -> 400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/blocks -> 400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/publish -> 400,401,403,404,409,500
+POST /api/v1/work/{workItemId}/restore -> 400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/unpublish -> 400,401,403,404,409,500
 PUT /api/v1/disciplines/{disciplineId} -> 400,401,403,404,409,500

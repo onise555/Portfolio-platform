@@ -103,39 +103,139 @@ public sealed class DeleteWorkItemHandler : ICommandHandler<DeleteWorkItemComman
 {
     private readonly IWorkItemRepository _work;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IBinnedWorkItems _binned;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public DeleteWorkItemHandler(
-        IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
+        IWorkItemRepository work, IPortfolioRepository portfolios, IBinnedWorkItems binned,
+        IUnitOfWork uow, IDateTimeProvider clock)
     {
         _work = work;
         _portfolios = portfolios;
+        _binned = binned;
         _uow = uow;
         _clock = clock;
     }
 
+    /// <summary>
+    /// Deleting a live item bins it; deleting a binned one destroys it.
+    ///
+    /// <para>Two acts on one verb, which is how a bin behaves and why it needs no new route. It
+    /// also means the destructive step is something a person asks for twice - and every delete in
+    /// this system used to be irreversible, on a button that sits next to the one that edits.</para>
+    /// </summary>
     public async Task<Result<bool>> Handle(DeleteWorkItemCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
-        if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
+        // Past the query filter, because the second delete is aimed at something the ordinary
+        // reads can no longer see.
+        var item = await _binned.GetById(new WorkItemId(c.WorkItemId), ct);
+        if (item is null) return Result<bool>.Fail(ApplicationErrors.WorkNotFound);
 
-        // Drop it from the showcase first: a dangling id would render an empty card.
-        var portfolio = await _portfolios.GetById(loaded.Value.PortfolioId, ct);
-        if (portfolio is not null && portfolio.Showcase.Contains(loaded.Value.Id))
+        var owned = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        if (item.DeletedAt is null && owned.IsFailure) return Result<bool>.Fail(owned.Error);
+
+        // Ownership of a binned item is checked through its portfolio, because the item itself is
+        // invisible to the read the access helper makes.
+        if (item.DeletedAt is not null)
         {
-            var trimmed = portfolio.SetShowcase(portfolio.Showcase.Where(id => id != loaded.Value.Id).ToList(), _clock);
-            if (trimmed.IsFailure) return Result<bool>.Fail(trimmed.Error);
+            var owner = await PortfolioAccess.ForOwner(_portfolios, item.PortfolioId.Value, c.ActorId, ct);
+            if (owner.IsFailure) return Result<bool>.Fail(owner.Error);
         }
 
-        // The showcase is trimmed here because it is the one reference this handler can reach
-        // without loading anything else. The other two - the evidence behind a skill emphasis and
-        // a share link's highlights - are cleaned by the outbox handler this event starts, after
-        // the delete has committed.
-        loaded.Value.MarkDeleted(_clock);
+        var portfolio = await _portfolios.GetById(item.PortfolioId, ct);
 
-        _work.Remove(loaded.Value);
+        if (item.DeletedAt is null)
+        {
+            // Binned. References are left exactly as they are - a binned item is restorable, and
+            // releasing the skill that cites it would make the restore give back a page with its
+            // context stripped off. The showcase is the one exception: it is the front page, and
+            // a card there that renders nothing is a visible fault rather than a stale pointer.
+            if (portfolio is not null && portfolio.Showcase.Contains(item.Id))
+            {
+                var trimmed = portfolio.SetShowcase(
+                    portfolio.Showcase.Where(id => id != item.Id).ToList(), _clock);
+                if (trimmed.IsFailure) return Result<bool>.Fail(trimmed.Error);
+            }
+
+            var binned = item.Bin(_clock);
+            if (binned.IsFailure) return Result<bool>.Fail(binned.Error);
+
+            await _uow.SaveChangesAsync(ct);
+            return Result<bool>.Ok(true);
+        }
+
+        // Destroyed. Now the references go, through the outbox handler this event starts, after
+        // the delete has committed - and only now, because until this moment the item could have
+        // come back.
+        item.MarkDeleted(_clock);
+
+        _work.Remove(item);
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>Takes a work item back out of the bin, in whatever state it went in.</summary>
+public sealed record RestoreWorkItemCommand(Guid ActorId, Guid WorkItemId) : ICommand<bool>;
+
+public sealed class RestoreWorkItemHandler : ICommandHandler<RestoreWorkItemCommand, bool>
+{
+    private readonly IBinnedWorkItems _binned;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public RestoreWorkItemHandler(
+        IBinnedWorkItems binned, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _binned = binned;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RestoreWorkItemCommand c, CancellationToken ct)
+    {
+        var item = await _binned.GetById(new WorkItemId(c.WorkItemId), ct);
+        if (item is null) return Result<bool>.Fail(ApplicationErrors.WorkNotFound);
+
+        var owner = await PortfolioAccess.ForOwner(_portfolios, item.PortfolioId.Value, c.ActorId, ct);
+        if (owner.IsFailure) return Result<bool>.Fail(owner.Error);
+
+        var restored = item.Restore();
+        if (restored.IsFailure) return Result<bool>.Fail(restored.Error);
+
+        // Nothing to put back: binning released nothing except the showcase place, which is the
+        // owner's arrangement to make again rather than one this restores over the top of them.
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>What is in the bin, so an owner can find what to bring back.</summary>
+public sealed record ListBinnedWorkQuery(Guid ActorId, Guid PortfolioId)
+    : IQuery<IReadOnlyList<WorkItemSummaryDto>>;
+
+public sealed class ListBinnedWorkHandler
+    : IQueryHandler<ListBinnedWorkQuery, IReadOnlyList<WorkItemSummaryDto>>
+{
+    private readonly IBinnedWorkItems _binned;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListBinnedWorkHandler(IBinnedWorkItems binned, IPortfolioRepository portfolios)
+    {
+        _binned = binned;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<WorkItemSummaryDto>>> Handle(
+        ListBinnedWorkQuery q, CancellationToken ct)
+    {
+        var owner = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        if (owner.IsFailure) return Result<IReadOnlyList<WorkItemSummaryDto>>.Fail(owner.Error);
+
+        var items = await _binned.ListForPortfolio(owner.Value.Id, ct);
+
+        return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
+            items.Select(WorkItemProjection.ToSummary).ToList());
     }
 }

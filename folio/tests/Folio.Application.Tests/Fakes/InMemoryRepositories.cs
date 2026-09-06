@@ -520,6 +520,27 @@ public sealed class FakeMediaStorage : IMediaStorage
 /// that caches under a key it does not vary by - which is the bug this fake exists to make
 /// findable, since GetStructuredDataHandler had no test of any kind before it was written.
 /// </summary>
+/// <summary>
+/// The bin, in memory. There is no query filter here to see past, so this reads the same
+/// dictionary the ordinary repository does - which is exactly right: the filter is a database
+/// concern, and what these tests check is the decision to look in the bin at all.
+/// </summary>
+public sealed class FakeBinnedWorkItems : IBinnedWorkItems
+{
+    private readonly FakeWorkItemRepository _work;
+
+    public FakeBinnedWorkItems(FakeWorkItemRepository work) => _work = work;
+
+    public Task<WorkItem?> GetById(WorkItemId id, CancellationToken ct) =>
+        Task.FromResult(_work.Items.TryGetValue(id, out var item) ? item : null);
+
+    public Task<IReadOnlyList<WorkItem>> ListForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<WorkItem>>(_work.Items.Values
+            .Where(w => w.PortfolioId == portfolioId && w.DeletedAt != null)
+            .OrderByDescending(w => w.DeletedAt)
+            .ToList());
+}
+
 public sealed class FakeCache : IFolioCache
 {
     public readonly Dictionary<string, object> Entries = new(StringComparer.Ordinal);

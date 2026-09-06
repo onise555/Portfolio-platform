@@ -1194,6 +1194,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("CustomLayoutJson");
 
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Period")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1270,6 +1273,8 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnName("TranslationsJson");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
 
                     b.HasIndex("ScheduledPublishAt");
 

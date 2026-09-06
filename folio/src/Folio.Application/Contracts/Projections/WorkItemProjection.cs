@@ -18,7 +18,7 @@ public static class WorkItemProjection
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Title, w.Summary, w.Slug.Value,
             w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
-            w.PrimaryLanguage);
+            w.PrimaryLanguage, w.DeletedAt);
 
     /// <summary>
     /// The whole item. What used to be a switch over three subtypes, grafting a different set of

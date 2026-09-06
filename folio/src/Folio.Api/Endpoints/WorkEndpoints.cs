@@ -101,6 +101,14 @@ public static class WorkEndpoints
 
         var scoped = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/work").WithTags("Work").WithFolioProblems();
 
+        scoped.MapGet("/bin", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListBinnedWorkQuery, IReadOnlyList<WorkItemSummaryDto>> h,
+                CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListBinnedWorkQuery(actor, portfolioId), ct)))
+            .WithName("ListBinnedWork")
+            .WithSummary("What is in the bin, newest first. Without this a restore is a route "
+                         + "nobody can find the id for.");
+
         scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
                 int? page, int? size, ICurrentUser user,
                 IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
@@ -256,7 +264,16 @@ public static class WorkEndpoints
         item.MapDelete("/", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<DeleteWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteWorkItemCommand(actor, workItemId), ct)))
-            .WithName("DeleteWorkItem");
+            .WithName("DeleteWorkItem")
+            .WithSummary("The first call bins it: hidden everywhere, restorable, references kept. "
+                         + "The second destroys it and releases them.");
+
+        item.MapPost("/restore", (Guid workItemId, ICurrentUser user,
+                ICommandHandler<RestoreWorkItemCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RestoreWorkItemCommand(actor, workItemId), ct)))
+            .WithName("RestoreWorkItem")
+            .WithSummary("Out of the bin, in whatever publication state it went in. Its showcase "
+                         + "place is not restored - that is the owner's arrangement to make again.");
 
         return app;
     }

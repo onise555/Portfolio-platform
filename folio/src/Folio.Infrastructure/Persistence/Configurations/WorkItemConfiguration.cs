@@ -18,6 +18,13 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         b.Property(x => x.Summary).HasMaxLength(500);
         b.Property(x => x.Slug).HasConversion(Persist.Slug).HasMaxLength(80);
         b.Property(x => x.PrimaryLanguage).HasMaxLength(8);
+
+        // A binned item disappears from every read at once, rather than from each read that
+        // remembered to ask. The places that must still see one - the bin itself, the restore, the
+        // purge, and the projection parity check - say IgnoreQueryFilters, and each of those is a
+        // decision written down rather than a query that happened not to be updated.
+        b.HasQueryFilter(x => x.DeletedAt == null);
+        b.HasIndex(x => x.DeletedAt);
         b.HasIndex("PortfolioId", "Slug").IsUnique();
 
         // Covers the list query exactly: filter by portfolio and state, order by publication date.

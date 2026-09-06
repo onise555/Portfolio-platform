@@ -55,6 +55,49 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     public PublicationState State { get; private set; }
 
     /// <summary>
+    /// When this item was moved to the bin, or null while it is live.
+    ///
+    /// <para>Every delete in this system was irreversible, and a work item is the one thing worth
+    /// making reversible: it is months of writing, it has a revision history that is useless once
+    /// the item it belongs to is gone, and the button that destroys it sits next to the button
+    /// that edits it. A mis-click cost everything and there was no undo, not even a slow one.</para>
+    ///
+    /// <para>Two acts rather than a flag on one: deleting a live item bins it, and deleting a
+    /// binned item destroys it. That is how a bin behaves, it needs no new verb in the API, and it
+    /// keeps the destructive step something a person has to ask for twice.</para>
+    ///
+    /// <para>A binned item is hidden by a global query filter, so every read - the public page,
+    /// the list, the search, the sitemap - stops seeing it without any of them being changed. The
+    /// places that must still see it say so with <c>IgnoreQueryFilters</c>, and each of those is
+    /// a decision rather than an oversight.</para>
+    /// </summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    /// <summary>
+    /// Moves the item to the bin. Its references are left exactly as they are: a binned item is
+    /// restorable, and releasing the skill that cites it or the link that highlights it would make
+    /// the restore give back a page with its context stripped off.
+    /// </summary>
+    public Result Bin(IDateTimeProvider clock)
+    {
+        if (DeletedAt is not null)
+            return Result.Fail(new Error("work.already_deleted", "This work item is already in the bin."));
+
+        DeletedAt = clock.UtcNow;
+        return Result.Ok();
+    }
+
+    /// <summary>Takes it back out, in whatever publication state it was in when it went in.</summary>
+    public Result Restore()
+    {
+        if (DeletedAt is null)
+            return Result.Fail(new Error("work.not_deleted", "This work item is not in the bin."));
+
+        DeletedAt = null;
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// The language <see cref="Title"/> and <see cref="Summary"/> are actually written in, copied
     /// from the portfolio's default when the item is created.
     ///
