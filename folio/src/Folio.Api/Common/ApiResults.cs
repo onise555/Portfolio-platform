@@ -23,14 +23,38 @@ public static class ApiResults
             title: "Authentication required.",
             detail: "This endpoint requires an authenticated owner.",
             statusCode: StatusCodes.Status401Unauthorized,
-            extensions: new Dictionary<string, object?> { ["code"] = "auth.required" });
+            extensions: Extensions("auth.required"));
 
     public static IResult Problem(Error error) =>
         Results.Problem(
             title: TitleFor(error.Code),
             detail: error.Message,
             statusCode: StatusFor(error.Code),
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+            extensions: Extensions(error.Code));
+
+    /// <summary>
+    /// The error code, and the trace it happened on.
+    ///
+    /// <para>A trace id was already being emitted, and it was the wrong one. The framework's
+    /// default fills the field from <c>HttpContext.TraceIdentifier</c> - a thirteen-character
+    /// connection-scoped string that appears in the console log and nowhere else. The exporter
+    /// files traces under the W3C trace id, so the value a caller could quote was not the value
+    /// anybody could look up, which is worse than an absent field: it looks like the answer.</para>
+    ///
+    /// <para>Taken from <see cref="System.Diagnostics.Activity.Current"/> instead, which is the
+    /// same id OpenTelemetry sends. Absent rather than empty when there is no activity, because a
+    /// key that is always present and sometimes meaningless is the problem being fixed.</para>
+    /// </summary>
+    private static Dictionary<string, object?> Extensions(string code)
+    {
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+
+        if (System.Diagnostics.Activity.Current is { } activity
+            && activity.TraceId != default)
+            extensions["traceId"] = activity.TraceId.ToString();
+
+        return extensions;
+    }
 
     private static int StatusFor(string code) => code switch
     {

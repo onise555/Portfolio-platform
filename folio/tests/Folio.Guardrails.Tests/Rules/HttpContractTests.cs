@@ -118,6 +118,14 @@ public static class HttpContractTests
         Check.True(await CodeOf(badLogin) == "auth.invalid_credentials",
             "with a code that reveals nothing about which part was wrong");
 
+        // Thirty-two characters, because that is a W3C trace id and the framework default is not:
+        // it fills this field from HttpContext.TraceIdentifier, a thirteen-character
+        // connection-scoped string the exporter knows nothing about. A caller could always quote
+        // an id; it was not the id anybody could look the trace up by, which is worse than none
+        // because it looks like the answer.
+        Check.True(await TraceOf(badLogin) is { Length: 32 },
+            $"and a trace id to quote when reporting it (got {await TraceOf(badLogin) ?? "nothing"})");
+
         var login = await client.PostAsJsonAsync("/api/v1/auth/login",
             new { email = "owner@example.com", password = "correct-horse-battery" });
         Check.True(login.IsSuccessStatusCode, $"the owner signs in ({(int)login.StatusCode})");
@@ -3101,6 +3109,16 @@ public static class HttpContractTests
 
         using var document = JsonDocument.Parse(body);
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+    }
+
+    /// <summary>The trace a problem response happened on, or null when it carries none.</summary>
+    private static async Task<string?> TraceOf(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        if (string.IsNullOrWhiteSpace(body)) return null;
+
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.TryGetProperty("traceId", out var trace) ? trace.GetString() : null;
     }
 
     private sealed record ShareLinkCreatedRow(Guid ShareLinkId, string Token, string Url);
