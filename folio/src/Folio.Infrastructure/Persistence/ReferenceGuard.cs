@@ -71,7 +71,19 @@ public sealed class ReferenceGuard : IReferenceGuard
         "WorkFilter.Disciplines",
         "SkillEmphasis.Disciplines",
         "ThreadEvidence.Discipline",
-        "ShareLink.Focus"
+        "ShareLink.Focus",
+
+        // Work item. WorkItemId was not in the walked set at all, so none of these was ever
+        // looked for - and five of the eight were also never cleaned when the item was deleted.
+        // Three of them live inside JSON columns, where a foreign key sees one opaque string.
+        "Portfolio.Showcase",
+        "SkillEmphasis.Evidence",
+        "ShareLink.Highlighted",
+        "ShareLink.ScopedTo",
+        "ContentSnapshot.WorkItem",
+        "MediaCollection.WorkItem",
+        "FeedbackTarget.WorkItemId",
+        "ThreadEvidence.Work"
     };
 
     private readonly FolioDbContext _db;
@@ -99,7 +111,8 @@ public sealed class ReferenceGuard : IReferenceGuard
         // now, and a tool is never named in a section filter or a skill - reading the row for
         // those was work with no answer in it.
         var needsPortfolio = resource is ReferencedResource.Technology
-            or ReferencedResource.Tag or ReferencedResource.Discipline;
+            or ReferencedResource.Tag or ReferencedResource.Discipline
+            or ReferencedResource.WorkItem;
 
         var portfolios = needsPortfolio
             ? await _db.Portfolios.AsNoTracking().ToListAsync(ct)
@@ -110,9 +123,22 @@ public sealed class ReferenceGuard : IReferenceGuard
         // wrote, and a portfolio has a handful. If that ever stops being true the answer is a
         // ThreadEvidence projection, not a cleverer query - and the query-count guardrail is
         // what would notice.
-        var threads = resource == ReferencedResource.Discipline
+        var threads = resource is ReferencedResource.Discipline or ReferencedResource.WorkItem
             ? await _db.Threads.AsNoTracking().ToListAsync(ct)
             : new List<Domain.Threads.Thread>();
+
+        // A share link's highlights and a feedback's target are JSON, so neither can be a COUNT.
+        // Loaded only for the one resource that needs them, and bounded the same way the portfolio
+        // read is: one owner's own links and one owner's own feedback. If either stops being a
+        // handful the answer is a projection table, and the query-count budget below is what
+        // would say so.
+        var links = resource == ReferencedResource.WorkItem
+            ? await _db.ShareLinks.AsNoTracking().ToListAsync(ct)
+            : new List<Domain.Sharing.ShareLink>();
+
+        var feedbacks = resource == ReferencedResource.WorkItem
+            ? await _db.Feedbacks.AsNoTracking().ToListAsync(ct)
+            : new List<Domain.Feedbacks.Feedback>();
 
         return resource switch
         {
@@ -143,6 +169,21 @@ public sealed class ReferenceGuard : IReferenceGuard
                     .CountAsync(l => l.Focus == new DisciplineId(id), ct)
                 + portfolios.Sum(p => p.Sections.Count(sec => sec.Filter.Disciplines.Contains(new DisciplineId(id))))
                 + portfolios.Sum(p => p.Skills.Count(sk => sk.Disciplines.Contains(new DisciplineId(id)))),
+
+            // Eight sites, three of them SQL columns and five inside JSON. The JSON ones are read
+            // per portfolio rather than per row: a share link's highlights, a skill's evidence, a
+            // feedback target and a thread's citations are all bounded by one owner's own work.
+            ReferencedResource.WorkItem =>
+                await _db.ContentSnapshots.AsNoTracking()
+                    .CountAsync(sn => sn.WorkItem == new WorkItemId(id), ct)
+                + await _db.MediaCollections.AsNoTracking()
+                    .CountAsync(c => c.WorkItem == new WorkItemId(id), ct)
+                + links.Count(l => l.ScopedTo == new WorkItemId(id))
+                + links.Sum(l => l.Highlighted.Count(w => w == new WorkItemId(id)))
+                + feedbacks.Count(f => f.Target.WorkItemId == new WorkItemId(id))
+                + threads.Sum(t => t.Evidence.Count(e => e.Work == new WorkItemId(id)))
+                + portfolios.Sum(p => p.Showcase.Count(w => w == new WorkItemId(id)))
+                + portfolios.Sum(p => p.Skills.Sum(sk => sk.Evidence.Count(e => e == new WorkItemId(id)))),
 
             _ => 0,
         };

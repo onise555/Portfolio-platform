@@ -27,6 +27,7 @@ public static class PersistenceTests
         await EngagementPersistenceTests.Run(harness, clock, portfolioId, projectId);
         await ReferenceGuardTests.Run(harness, clock);
         await ReferenceGuardTests.Budget(harness);
+        await ReferenceGuardTests.WorkItemSites(harness, clock);
         await ContentSnapshotTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Portfolio(harness, clock, portfolioId);
         await ContentSnapshotTests.ThemeRollback(harness, clock, portfolioId);

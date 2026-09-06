@@ -85,6 +85,16 @@ public sealed class Thread : AggregateRoot<ThreadId>
     /// </summary>
     public IReadOnlyList<ThreadEvidence> Evidence => _evidence;
 
+    /// <summary>
+    /// Forgets a piece of work this thread cited, because that work no longer exists.
+    ///
+    /// <para>The thread is kept: a throughline is an argument somebody made, and it survives one
+    /// of its citations going away exactly as an essay survives a dead link. ThreadEvidence
+    /// requires a work item, so the citation is removed rather than emptied.</para>
+    /// </summary>
+    public bool DropEvidence(WorkItemId workItemId) =>
+        _evidence.RemoveAll(e => e.Work == workItemId) > 0;
+
     public static Result<Thread> Create(
         PortfolioId portfolioId, Slug slug, string title, string claim, int order,
         IReadOnlyList<ThreadEvidence> evidence)

@@ -54,7 +54,81 @@ public sealed class WorkItemDeletedReferenceCleanup : IOutboxMessageHandler
             .ToListAsync(ct);
 
         foreach (var link in links)
+        {
             if (link.DropHighlight(payload.WorkItemId)) touched++;
+
+            // A link scoped to one work item exists to show that item. With the item gone it
+            // shows nothing, so it is revoked rather than left to open on an empty page: the
+            // recipient is told the link is no longer active, which is true, instead of being
+            // shown a portfolio that looks broken.
+            if (link.ScopedTo == payload.WorkItemId && link.RevokedAt is null
+                && link.Revoke(_clock).IsSuccess) touched++;
+        }
+
+        // The item's own revision history. Nothing can be restored into a work item that no
+        // longer exists, so these are the item's rows and go with it.
+        var snapshots = await _db.ContentSnapshots
+            .Where(s => s.WorkItem == payload.WorkItemId)
+            .ToListAsync(ct);
+
+        if (snapshots.Count > 0)
+        {
+            _db.ContentSnapshots.RemoveRange(snapshots);
+            touched += snapshots.Count;
+        }
+
+        // Only a Board can name a work item, and a Board must have one - "a board belongs to a
+        // work item; name which one". So there is no unscoping to do here: a board without its
+        // item is not a board with a missing field, it is an aggregate that cannot legally exist.
+        // The board goes; the media in it does not, because MediaCollectionItem points at assets
+        // that are the owner's and survive on their own.
+        var boards = await _db.MediaCollections
+            .Where(c => c.WorkItem == payload.WorkItemId)
+            .ToListAsync(ct);
+
+        if (boards.Count > 0)
+        {
+            _db.MediaCollections.RemoveRange(boards);
+            touched += boards.Count;
+        }
+
+        // Feedback keeps its words and stops pointing at a page that will not load. The target is
+        // inside a JSON column, so this is filtered in memory over one portfolio's rows rather
+        // than in SQL - bounded, and the only way to read it at all.
+        var feedbacks = await _db.Feedbacks
+            .Where(f => f.PortfolioId == payload.PortfolioId)
+            .ToListAsync(ct);
+
+        foreach (var feedback in feedbacks)
+            if (feedback.Target.WorkItemId == payload.WorkItemId && feedback.Detach()) touched++;
+
+        // A throughline survives one of its citations going away, exactly as an essay survives a
+        // dead link. Also a JSON column, also read per portfolio.
+        var threads = await _db.Threads
+            .Where(t => t.PortfolioId == payload.PortfolioId)
+            .ToListAsync(ct);
+
+        foreach (var thread in threads)
+        {
+            if (!thread.DropEvidence(payload.WorkItemId)) continue;
+
+            touched++;
+
+            // A throughline carries at least two pieces, because one piece is not an argument -
+            // it is a link, and the portfolio already has links. Losing a citation is survivable;
+            // falling below the minimum is not, and leaving the thread there would leave an
+            // aggregate the domain would refuse to construct. So it goes, and it is logged,
+            // because deleting somebody's argument is not a quiet consequence.
+            if (thread.Evidence.Count >= Domain.Threads.Thread.MinEvidence) continue;
+
+            _db.Threads.Remove(thread);
+
+            _logger.LogInformation(
+                "Throughline {Slug} was removed: deleting work item {WorkItemId} left it with "
+                + "{Count} piece(s) of evidence, below the {Minimum} a throughline needs.",
+                thread.Slug.Value, payload.WorkItemId.Value,
+                thread.Evidence.Count, Domain.Threads.Thread.MinEvidence);
+        }
 
         if (touched == 0) return;
 

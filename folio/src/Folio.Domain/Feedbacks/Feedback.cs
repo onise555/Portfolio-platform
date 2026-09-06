@@ -138,6 +138,22 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     /// <para>Recorded once. A second call would move the timestamp to the moment of the call, and
     /// a consent date that can be rewritten later is not evidence of anything.</para>
     /// </summary>
+    /// <summary>
+    /// Re-aims feedback at the portfolio because the work item it was about is gone.
+    ///
+    /// <para>The feedback itself is kept. Somebody wrote it, and deleting their words because the
+    /// owner deleted a page would be answering one person's decision by discarding another's.
+    /// What cannot stay is the pointer: <c>TargetKind.WorkItem</c> with an id behind nothing
+    /// renders as feedback about a page that will not load.</para>
+    /// </summary>
+    public bool Detach()
+    {
+        if (Target.Kind != TargetKind.WorkItem) return false;
+
+        Target = FeedbackTarget.ForPortfolio();
+        return true;
+    }
+
     public Result RecordConsent(IDateTimeProvider clock, string? consentText = null)
     {
         if (ConsentedAt is not null)

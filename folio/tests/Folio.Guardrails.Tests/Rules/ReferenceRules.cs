@@ -29,7 +29,13 @@ public static class ReferenceRules
     private static readonly HashSet<Type> Referenced = new()
     {
         typeof(MediaId), typeof(TechnologyId), typeof(ToolId),
-        typeof(TagId), typeof(DisciplineId)
+        typeof(TagId), typeof(DisciplineId),
+
+        // WorkItemId was missing from this list, so the walk never looked for the places a work
+        // item is pointed at - and three of them existed. Two were inside JSON columns where
+        // neither a foreign key nor the guard could see them, and one of those was the evidence
+        // behind a skill, which is the strongest claim this model makes.
+        typeof(WorkItemId)
     };
 
     public static void Run()
@@ -63,6 +69,13 @@ public static class ReferenceRules
     private static HashSet<string> Sites(Assembly domain) =>
         domain.GetTypes()
             .Where(t => t.IsPublic && !t.IsEnum && !t.IsInterface)
+            // Domain events are excluded, and this is the one exclusion worth arguing for. An
+            // event is a message about something that happened, not state that holds a reference:
+            // its payload sits in the Outbox as JSON, and a payload naming an id that has since
+            // been deleted is correct rather than dangling - that is what a record of the past
+            // is. Counting them would mean no work item could ever be deleted, because deleting
+            // one raises an event that mentions it.
+            .Where(t => !typeof(IDomainEvent).IsAssignableFrom(t))
             .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.DeclaringType == t)
                 .Where(p => Holds(p.PropertyType))

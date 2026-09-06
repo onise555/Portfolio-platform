@@ -19,5 +19,13 @@ public enum ReferencedResource
     Technology,
     Tool,
     Discipline,
-    Tag
+    Tag,
+
+    /// <summary>
+    /// A work item, pointed at from eight places - the showcase, a skill's evidence, a share
+    /// link's highlights and its scope, a content snapshot, a media collection, a feedback target
+    /// and a thread's citation. It was absent from this enum and from the walked id types, so
+    /// none of them was ever counted.
+    /// </summary>
+    WorkItem
 }

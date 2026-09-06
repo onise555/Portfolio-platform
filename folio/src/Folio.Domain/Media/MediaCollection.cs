@@ -48,6 +48,7 @@ public sealed class MediaCollection : AggregateRoot<MediaCollectionId>
     /// <summary>Set only for a board, which belongs to the item it was drawn for.</summary>
     public WorkItemId? WorkItem { get; private set; }
 
+
     public IReadOnlyList<MediaCollectionItem> Items => _items;
 
     public static Result<MediaCollection> Create(

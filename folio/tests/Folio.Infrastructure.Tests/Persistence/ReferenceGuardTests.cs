@@ -1,7 +1,12 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
+using Folio.Domain.Content;
+using Folio.Domain.Feedbacks;
 using Folio.Domain.Portfolios;
+using Folio.Domain.Sharing;
+using Folio.Domain.Threads;
+using Folio.Domain.Users;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Folio.Infrastructure.Persistence;
@@ -257,6 +262,9 @@ public static class ReferenceGuardTests
             (ReferencedResource.Technology, 2),   // the projection, plus the single portfolio row
             (ReferencedResource.Tag, 2),
             (ReferencedResource.Discipline, 5),   // projection, links, threads, portfolio
+            // Eight sites across six tables: two are real columns and count in SQL, and four are
+            // JSON that has to be read - the portfolio, the threads, the links and the feedback.
+            (ReferencedResource.WorkItem, 6),
         })
         {
             var counter = QueryCountingInterceptor.Begin();
@@ -278,4 +286,121 @@ public static class ReferenceGuardTests
         }
     }
 
+    /// <summary>
+    /// The eight places a work item is pointed at, each counted once.
+    ///
+    /// <para><c>WorkItemId</c> was not among the id types the guardrail walked for, so none of
+    /// these sites was ever looked for and none was ever counted. Five of them were also never
+    /// released when the item was deleted. Declaring them without exercising the counting would
+    /// be the same omission wearing a different hat, so each site gets its own id here and must
+    /// come back with exactly one usage - a site counted under the wrong branch shows up as a
+    /// zero and a two rather than as a passing test.</para>
+    /// </summary>
+    public static async Task WorkItemSites(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Reference guard / a work item is counted everywhere it is pointed at");
+
+        var inShowcase = WorkItemId.New();
+        var asEvidence = WorkItemId.New();
+        var highlighted = WorkItemId.New();
+        var scopedTo = WorkItemId.New();
+        var snapshotted = WorkItemId.New();
+        var collected = WorkItemId.New();
+        var reviewed = WorkItemId.New();
+        var cited = WorkItemId.New();
+
+        PortfolioId portfolioId;
+
+        await using (var db = harness.NewContext())
+        {
+            var owner = User.Register(
+                EmailAddress.Create("sites@example.com").Value, "Owner", UserRole.Owner, clock).Value;
+
+            var portfolio = Portfolio.Create(
+                owner.Id, Slug.Create("sites").Value,
+                Profile.Create("Owner", "Developer").Value,
+                ContactInfo.Create(EmailAddress.Create("sites@example.com").Value).Value).Value;
+
+            Check.Ok(portfolio.SetShowcase(new[] { inShowcase }, clock), "one item is in the showcase");
+            Check.Ok(portfolio.ReplaceSkillEmphases(new[]
+            {
+                SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary,
+                    evidence: new[] { asEvidence }).Value,
+            }, clock), "another is a skill's evidence");
+
+            var link = ShareLink.Create(
+                portfolio.Id, "Highlights", clock.UtcNow.AddDays(1), clock,
+                highlighted: new[] { highlighted }).Value.Link;
+
+            var scoped = ShareLink.Create(
+                portfolio.Id, "One piece only", clock.UtcNow.AddDays(1), clock,
+                scopedTo: scopedTo).Value.Link;
+
+            var snapshot = ContentSnapshot.ForWorkItem(
+                snapshotted, 1, "{}", owner.Id, clock).Value;
+
+            // A Board, because it is the only kind that may name a work item - and the only kind
+            // that must. That invariant is why the cleanup deletes the board rather than clearing
+            // the field: this fixture is what caught the first attempt doing the latter.
+            var collection = Domain.Media.MediaCollection.Create(
+                owner.Id, "Shot board", Domain.Media.MediaCollectionKind.Board, collected).Value;
+
+            var feedback = Feedback.Import(
+                portfolio.Id, FeedbackTarget.ForWorkItem(reviewed), FeedbackKind.Testimonial,
+                Author.Create("A reader", null, null).Value, null,
+                FeedbackBody.Create("It reads well and it loads fast.").Value, clock).Value;
+
+            var thread = Domain.Threads.Thread.Create(
+                portfolio.Id, Slug.Create("a-throughline").Value, "A throughline",
+                "These pieces argue one thing.", 0,
+                new[]
+                {
+                    ThreadEvidence.Create(cited, DisciplineId.New(), "It carries the claim.").Value,
+                    // Two, because a throughline carries at least two - one piece is a link, not
+                    // an argument. The counting below is per id, so the second one changes nothing
+                    // except making the thread legal.
+                    ThreadEvidence.Create(WorkItemId.New(), DisciplineId.New(), "So does this.").Value,
+                }).Value;
+
+            db.Users.Add(owner);
+            db.Portfolios.Add(portfolio);
+            db.ShareLinks.AddRange(link, scoped);
+            db.ContentSnapshots.Add(snapshot);
+            db.MediaCollections.Add(collection);
+            db.Feedbacks.Add(feedback);
+            db.Threads.Add(thread);
+            await db.SaveChangesAsync();
+
+            portfolioId = portfolio.Id;
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var guard = new ReferenceGuard(db);
+
+            foreach (var (id, site) in new[]
+            {
+                (inShowcase, "Portfolio.Showcase"),
+                (asEvidence, "SkillEmphasis.Evidence"),
+                (highlighted, "ShareLink.Highlighted"),
+                (scopedTo, "ShareLink.ScopedTo"),
+                (snapshotted, "ContentSnapshot.WorkItem"),
+                (collected, "MediaCollection.WorkItem"),
+                (reviewed, "FeedbackTarget.WorkItemId"),
+                (cited, "ThreadEvidence.Work"),
+            })
+            {
+                var count = await guard.CountUsages(ReferencedResource.WorkItem, id.Value, default);
+                Check.True(count == 1, $"{site} counts exactly once (got {count})");
+            }
+
+            var unreferenced = await guard.CountUsages(
+                ReferencedResource.WorkItem, Guid.NewGuid(), default);
+
+            Check.True(unreferenced == 0,
+                $"and an item nothing points at counts zero (got {unreferenced})");
+
+            _ = portfolioId;
+        }
+    }
 }
