@@ -1400,6 +1400,46 @@ public static class HttpContractTests
         Check.True(stillGeorgian!.PrimaryLanguage == "ka",
             "while the Georgian item keeps its own language - changing the default is not a translation");
 
+        // ---- and now a visitor can actually read the translation ----
+        //
+        // Translations round-tripped through the API and the database from the day they were
+        // written and nothing could read one back: WorkItem.InLanguage had no caller anywhere in
+        // the system, and no route bound a language. The sitemap meanwhile advertised ?lang=
+        // alternates for every translated item, so a crawler was sent to an address that answered
+        // with the other language - two URLs, one body, and an hreflang insisting they differed.
+        await client.PutAsJsonAsync($"/api/v1/work/{inheritingId}/cover", new { mediaId = asset.Id });
+        await client.PostAsJsonAsync($"/api/v1/work/{inheritingId}/blocks",
+            new { block = new { type = "RichText", markdown = "ქართული ტექსტი, გვერდისთვის." } });
+        await client.PutAsJsonAsync($"/api/v1/work/{inheritingId}/facets",
+            new { type = "game", game = new { engine = "Godot", platforms = new[] { "Linux" }, status = "Prototype" } });
+
+        Check.True((await client.PostAsync($"/api/v1/work/{inheritingId}/publish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "the Georgian item is published, so a visitor can reach it");
+
+        var asWritten = await visitor.GetFromJsonAsync<TranslatedRow>(
+            "/api/v1/public/portfolios/system-probe/work/qartuli-namusevari");
+
+        Check.True(asWritten!.Title == "ქართული ნამუშევარი",
+            $"without a language it reads as written (got \"{asWritten.Title}\")");
+
+        var asTranslated = await visitor.GetFromJsonAsync<TranslatedRow>(
+            "/api/v1/public/portfolios/system-probe/work/qartuli-namusevari?lang=en");
+
+        Check.True(asTranslated!.Title == "Georgian work",
+            $"and ?lang=en returns the translation - the address the sitemap promises (got \"{asTranslated.Title}\")");
+
+        Check.True(asTranslated.PrimaryLanguage == "ka",
+            "while still saying which language the piece was written in, so a reader knows it is a translation");
+
+        // A language the item does not have falls back rather than failing or 404ing. InLanguage
+        // owns that, and it returns the pair together so a half-translated item cannot show one
+        // language's title above another's summary.
+        var untranslated = await visitor.GetFromJsonAsync<TranslatedRow>(
+            "/api/v1/public/portfolios/system-probe/work/qartuli-namusevari?lang=de");
+
+        Check.True(untranslated!.Title == "ქართული ნამუშევარი",
+            "a language it was never translated into falls back to the one it was written in");
+
         Check.Section("HTTP / a media library that can be organised");
 
         var collection = await client.PostAsJsonAsync("/api/v1/media/collections",
@@ -1566,20 +1606,39 @@ public static class HttpContractTests
         // Answering 200 proves nothing about paging. What matters is that walking the cursor
         // returns every row exactly once: the whole reason this endpoint exists instead of offset
         // paging is that offsets repeat or skip a row when the list changes underneath a reader.
-        var firstPage = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(
-            "/api/v1/public/portfolios/system-probe/work/cursor?size=1");
-        Check.True(firstPage!.Items.Count == 1, $"the first page holds one row (got {firstPage.Items.Count})");
-        Check.True(firstPage.NextCursor is not null, "and hands back a cursor, because there is more");
+        // Walked to exhaustion rather than for a fixed two pages. The first version checked that
+        // two pages of one row covered two named slugs, which was true only while the fixture had
+        // exactly two published items - publishing a third made it fail against a cursor that was
+        // working correctly. The rule the comment above states is "every row exactly once", and
+        // that is what is asserted now, whatever the fixture happens to hold.
+        var everyPublished = (await visitor.GetFromJsonAsync<PageRow<WorkSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/work?size=100"))!.Items.Select(w => w.Slug).ToList();
 
-        var secondPage = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(
-            $"/api/v1/public/portfolios/system-probe/work/cursor?size=1&cursor={Uri.EscapeDataString(firstPage.NextCursor!)}");
-        Check.True(secondPage!.Items.Count == 1, $"the second page holds the other row (got {secondPage.Items.Count})");
-        Check.True(secondPage.Items[0].Slug != firstPage.Items[0].Slug,
-            "which is a different row - a cursor that repeated one would be the bug this replaces");
+        Check.True(everyPublished.Count >= 2,
+            $"the portfolio has several published items to walk ({everyPublished.Count})");
 
-        var walked = firstPage.Items.Concat(secondPage.Items).Select(w => w.Slug).ToList();
-        Check.True(walked.Contains("subtitle-translator") && walked.Contains("a-different-project"),
-            "and between them the two pages cover everything published, with nothing skipped");
+        var walked = new List<string>();
+        string? cursor = null;
+        var pages = 0;
+
+        do
+        {
+            var url = "/api/v1/public/portfolios/system-probe/work/cursor?size=1"
+                      + (cursor is null ? string.Empty : $"&cursor={Uri.EscapeDataString(cursor)}");
+
+            var pageRow = await visitor.GetFromJsonAsync<CursorPageRow<WorkSummaryRow>>(url);
+            walked.AddRange(pageRow!.Items.Select(w => w.Slug));
+            cursor = pageRow.NextCursor;
+            pages++;
+        }
+        while (cursor is not null && pages <= everyPublished.Count + 2);
+
+        Check.True(walked.Count == walked.Distinct(StringComparer.Ordinal).Count(),
+            $"the walk returns no row twice ({walked.Count} rows, {walked.Distinct(StringComparer.Ordinal).Count()} distinct)");
+
+        Check.True(everyPublished.All(slug => walked.Contains(slug, StringComparer.Ordinal)),
+            "and skips none: every published item appears exactly once across the whole walk - "
+            + $"missing {string.Join(", ", everyPublished.Except(walked, StringComparer.Ordinal))}");
 
         // A cursor from a stale bookmark is "start again", not an error. The type says so and
         // nothing had ever asked it.
@@ -3017,6 +3076,8 @@ public static class HttpContractTests
     private sealed record PortfolioThemeRow(Guid Id, string Slug, Guid? ThemeId);
 
     private sealed record PrimaryLanguageRow(Guid Id, string PrimaryLanguage);
+
+    private sealed record TranslatedRow(string Title, string Summary, string PrimaryLanguage);
 
     private sealed record CvProjectRow(string Title);
 

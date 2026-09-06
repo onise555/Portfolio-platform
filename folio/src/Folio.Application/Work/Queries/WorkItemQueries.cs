@@ -31,7 +31,18 @@ public sealed class GetWorkItemByIdHandler : IQueryHandler<GetWorkItemByIdQuery,
 /// <summary>What the visitor asked for, or the address it moved to.</summary>
 public sealed record PublicWorkItemResult(WorkItemDto? Item, string? MovedToSlug);
 
-public sealed record GetPublishedWorkItemQuery(string PortfolioSlug, string WorkSlug)
+/// <summary>
+/// <paramref name="Language"/> is the language the reader asked for, and null means the language
+/// the item was written in.
+///
+/// <para>Translations round-tripped through the API and the database from the day they were
+/// written, and nothing could ever read one back: <c>WorkItem.InLanguage</c> had no caller
+/// anywhere in the system, and no route bound a language at all. The sitemap meanwhile advertised
+/// <c>?lang=ka</c> alternates for every item that had a translation, so a crawler was being sent
+/// to a URL that answered with the primary language - two addresses, one body, and an hreflang
+/// insisting they differed.</para>
+/// </summary>
+public sealed record GetPublishedWorkItemQuery(string PortfolioSlug, string WorkSlug, string? Language = null)
     : IQuery<PublicWorkItemResult>;
 
 public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWorkItemQuery, PublicWorkItemResult>
@@ -61,7 +72,8 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
             // summarise: the case study page. BUILD-PLAN U8 - the board and the system notes move
             // to their own routes, and this read carries their size instead of their contents.
             return Result<PublicWorkItemResult>.Ok(
-                new PublicWorkItemResult(WorkItemProjection.ToDto(item, summarise: true), null));
+                new PublicWorkItemResult(
+                    WorkItemProjection.ToDto(item, summarise: true, language: q.Language), null));
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable under it.
         //

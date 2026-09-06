@@ -23,10 +23,11 @@ public static class WorkEndpoints
             .WithName("ListPublishedWork")
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
-        pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, HttpContext http,
+        pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, string? lang,
+            HttpContext http,
             IQueryHandler<GetPublishedWorkItemQuery, PublicWorkItemResult> h, CancellationToken ct) =>
         {
-            var result = await h.Handle(new GetPublishedWorkItemQuery(portfolioSlug, workSlug), ct);
+            var result = await h.Handle(new GetPublishedWorkItemQuery(portfolioSlug, workSlug, lang), ct);
             if (result.IsFailure) return ApiResults.Problem(result.Error);
 
             // A renamed case study answers 301, not 404 - the same rule the portfolio read has
@@ -37,7 +38,9 @@ public static class WorkEndpoints
                 : CachedResults.Public(http, Folio.Domain.Common.Result<WorkItemDto>.Ok(result.Value.Item!));
         })
             .WithName("GetPublishedWorkItem")
-            .WithSummary("Drafts answer 404; renamed slugs answer 301.");
+            .WithSummary("Drafts answer 404; renamed slugs answer 301. ?lang=ka returns the "
+                         + "translation if the item has one, and the language it was written in "
+                         + "if it does not - which is the address the sitemap's hreflang names.");
 
         // BUILD-PLAN A12. Stable where the page/size list is not: publishing while somebody is
         // reading cannot make the next page repeat or skip an item.

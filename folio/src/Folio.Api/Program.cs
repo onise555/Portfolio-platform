@@ -141,7 +141,7 @@ try
             // and with only "lens" listed two readers asking for different disciplines shared one
             // body for ten minutes - the focus feature was invisible over HTTP while passing
             // every handler-level test.
-            .SetVaryByQuery("lens", "focus")
+            .SetVaryByQuery("lens", "focus", "lang")
             .Tag(PublishedContentCacheEviction.PublicContentTag)));
 
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();

@@ -35,9 +35,21 @@ public static class WorkItemProjection
     /// private arrives without its prompt, negative prompt, seed or notes. A read path that
     /// forgets to say who is asking therefore under-discloses rather than leaking.
     /// </summary>
+    /// <summary>
+    /// <paramref name="language"/> picks which version of the title and summary to return. Null,
+    /// and anything the item has no translation for, gives the language it was written in -
+    /// <c>InLanguage</c> owns that fallback and returns the pair together, so a half-translated
+    /// item can never show a Georgian title above an English summary.
+    /// </summary>
     public static WorkItemDto ToDto(
-        WorkItem w, bool asOwner = false, AudienceLens? lens = null, bool summarise = false) =>
-        new(w.Id.Value, w.PortfolioId.Value, w.Title, w.Summary, w.Slug.Value,
+        WorkItem w, bool asOwner = false, AudienceLens? lens = null, bool summarise = false,
+        string? language = null) =>
+        Build(w, w.InLanguage(language), asOwner, lens, summarise);
+
+    private static WorkItemDto Build(
+        WorkItem w, (string Title, string Summary, string Language) text,
+        bool asOwner, AudienceLens? lens, bool summarise) =>
+        new(w.Id.Value, w.PortfolioId.Value, text.Title, text.Summary, w.Slug.Value,
             w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
             new SeoDto(w.Seo.MetaTitle, w.Seo.MetaDescription),
             CompositionMapper.FromDomain(w.CustomLayout),
