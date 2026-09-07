@@ -105,9 +105,26 @@ public sealed class PreviewPortfolioHandler
         // the two rules live in one place and cannot disagree.
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
 
+        var filter = link.Value.Filter;
+
         var visible = all
             .Where(w => link.Value.ScopedTo is not { } scoped || scoped == w.Id)
             .Where(w => w.State == PublicationState.Published || link.Value.IncludesDrafts)
+            // Which practices this link is about. Empty means all of them, which is what every
+            // link created before the field existed still means.
+            //
+            // This is where the public page's invariant deliberately does not apply. There, every
+            // practice keeps a representative, because the portfolio is a claim about who somebody
+            // is and hiding a discipline by omission is a lie. A private link is a proposal for
+            // one job. Tailoring a proposal is not concealment - and the system already allowed
+            // ScopedTo, which shows exactly one item and hides everything else, so it permitted
+            // total narrowing while forbidding selective narrowing. That was the wrong way round.
+            .Where(w => filter.Disciplines.Count == 0
+                        || w.Disciplines.Any(d => filter.Disciplines.Contains(d)))
+            .Where(w => filter.Facets.Count == 0
+                        || w.Facets.Any(f => filter.Facets.Contains(f.Kind)))
+            .Where(w => filter.Tags.Count == 0
+                        || w.Tags.Any(t => filter.Tags.Contains(t)))
             .ToList();
 
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(

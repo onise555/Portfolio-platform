@@ -22,7 +22,12 @@ public sealed record CreateShareLinkCommand(
     Guid ActorId, Guid PortfolioId, string Label, DateTimeOffset ExpiresAt,
     IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens,
     bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null,
-    string? PrivateNote = null)
+    string? PrivateNote = null,
+    // Which practices this link is about. Empty means all of them, which is what every link
+    // created before this field existed meant and still means.
+    IReadOnlyList<Guid>? Disciplines = null,
+    IReadOnlyList<string>? Facets = null,
+    IReadOnlyList<Guid>? Tags = null)
     : ICommand<ShareLinkCreatedDto>;
 
 public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto>
@@ -57,10 +62,28 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
         if (c.Focus is { } wanted && await _disciplines.GetById(new DisciplineId(wanted), ct) is null)
             return Result<ShareLinkCreatedDto>.Fail(ApplicationErrors.DisciplineNotFound);
 
+        // Built through the same factory a section's filter goes through, so a link cannot hold a
+        // filter a section would have refused - a duplicated term, or more than twelve.
+        var facets = new List<Domain.Work.Facets.FacetKind>();
+        foreach (var name in c.Facets ?? Array.Empty<string>())
+        {
+            var kind = Mapping.ToEnum<Domain.Work.Facets.FacetKind>(name, "sharelink.facet");
+            if (kind.IsFailure) return Result<ShareLinkCreatedDto>.Fail(kind.Error);
+            facets.Add(kind.Value);
+        }
+
+        var filter = Domain.Work.WorkFilter.Create(
+            facets,
+            (c.Disciplines ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(),
+            (c.Tags ?? Array.Empty<Guid>()).Select(t => new TagId(t)).ToList());
+
+        if (filter.IsFailure) return Result<ShareLinkCreatedDto>.Fail(filter.Error);
+
         var link = ShareLink.Create(portfolio.Value.Id, c.Label, c.ExpiresAt, _clock,
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value,
             c.IncludesDrafts, c.ScopedTo is { } scoped ? new WorkItemId(scoped) : null,
             c.Focus is { } lean ? new DisciplineId(lean) : null,
+            filter.Value,
             // The author is taken from the actor rather than asked for. It is the one field here
             // the caller cannot get wrong, and a link is always created by whoever is signed in.
             new UserId(c.ActorId), c.PrivateNote);

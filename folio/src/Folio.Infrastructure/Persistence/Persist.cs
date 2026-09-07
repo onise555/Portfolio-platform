@@ -83,6 +83,11 @@ public static class Persist
             v => JsonStore.Write(ContentMap.From(v)),
             v => ContentMap.To(JsonStore.Read<SeoSnap>(v)));
 
+    public static readonly ValueConverter<Domain.Work.WorkFilter, string> Filter =
+        new ValueConverter<Domain.Work.WorkFilter, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<WorkFilterSnap>(v)));
+
     public static readonly ValueConverter<DateRange, string> Period =
         new ValueConverter<DateRange, string>(
             v => JsonStore.Write(ContentMap.From(v)),

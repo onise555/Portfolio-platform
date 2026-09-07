@@ -674,6 +674,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Filter")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("FilterJson");
+
                     b.Property<Guid?>("Focus")
                         .HasColumnType("uniqueidentifier");
 

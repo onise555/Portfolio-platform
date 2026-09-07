@@ -68,7 +68,10 @@ public sealed record CreateShareLinkRequest(
     string Label, DateTimeOffset ExpiresAt, IReadOnlyList<Guid>? HighlightedWorkItems,
     string? IntroMessage, string Lens = "None",
     bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null,
-    string? PrivateNote = null);
+    string? PrivateNote = null,
+    IReadOnlyList<Guid>? Disciplines = null,
+    IReadOnlyList<string>? Facets = null,
+    IReadOnlyList<Guid>? Tags = null);
 
 // Media
 public sealed record CreateMediaRequest(

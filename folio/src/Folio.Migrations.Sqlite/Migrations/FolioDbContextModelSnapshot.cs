@@ -669,6 +669,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<long>("ExpiresAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Filter")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("FilterJson");
+
                     b.Property<Guid?>("Focus")
                         .HasColumnType("TEXT");
 

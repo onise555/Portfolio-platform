@@ -83,6 +83,22 @@ public static class PortfolioMap
             s.Phone is null ? null : PhoneNumber.Create(s.Phone).Value,
             s.BookingUrl is null ? null : WebUrl.Create(s.BookingUrl).Value).Value;
 
+    /// <summary>
+    /// A filter on its own, for the one place that holds a filter outside a section: a share link.
+    /// The snapshot type is shared rather than duplicated, so a filter written by a section and a
+    /// filter written by a link are the same document.
+    /// </summary>
+    public static WorkFilterSnap From(Domain.Work.WorkFilter f) =>
+        new(f.Facets.ToList(),
+            f.Disciplines.Select(d => d.Value).ToList(),
+            f.Tags.Select(t => t.Value).ToList());
+
+    public static Domain.Work.WorkFilter To(WorkFilterSnap f) =>
+        Domain.Work.WorkFilter.Create(
+            f.Facets,
+            f.Disciplines.Select(d => new Domain.Common.DisciplineId(d)).ToList(),
+            f.Tags.Select(t => new Domain.Common.TagId(t)).ToList()).Value;
+
     public static SectionSnap From(PortfolioSection s) =>
         new(s.Kind, s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,
             new WorkFilterSnap(

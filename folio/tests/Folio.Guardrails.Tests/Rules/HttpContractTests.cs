@@ -1755,6 +1755,47 @@ public static class HttpContractTests
             $"search ran {QueriesOf(search)} quer(ies), within its budget of 3 - "
             + "the portfolio, the count, and the rows");
 
+        // ---- a link that is about one practice ----
+        //
+        // Focus leans the order and hides nothing, which is the right rule for the public page and
+        // too weak for a private one: sending a portfolio to a game studio meant choosing between
+        // showing everything - film included - or ScopedTo, which shows exactly one item. The
+        // system permitted total narrowing and forbade selective narrowing, which is the wrong way
+        // round. A private link is a proposal for one job, and tailoring a proposal is not
+        // concealment.
+        var tailored = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a games studio",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                introMessage = "Two pieces that are about the same problem.",
+                lens = "Engineer",
+                disciplines = new[] { gamesId },
+            });
+
+        Check.True(tailored.StatusCode == HttpStatusCode.Created,
+            $"a link can be made about one practice ({(int)tailored.StatusCode})");
+
+        var tailoredLink = await tailored.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        var throughLink = await visitor.GetFromJsonAsync<List<CardRow>>(
+            $"/s/{tailoredLink!.Token}/work");
+
+        Check.True(throughLink!.Any(w => w.Slug == "a-different-project"),
+            $"the practice it is about is there ({throughLink.Count} item(s))");
+
+        Check.True(throughLink.All(w => w.Slug != "subtitle-translator"),
+            "and the one it is not about is absent - which the public page would never do");
+
+        // The same portfolio, read the ordinary way, still shows everything. The invariant belongs
+        // to the page that is a claim about who somebody is, not to a link written for one reader.
+        var stillWhole = await visitor.GetFromJsonAsync<PageRow<CardRow>>(
+            "/api/v1/public/portfolios/system-probe/work?size=100");
+
+        Check.True(stillWhole!.Items.Any(w => w.Slug == "subtitle-translator")
+                   && stillWhole.Items.Any(w => w.Slug == "a-different-project"),
+            "while the public page still carries both practices");
+
         // Answering 200 proves nothing about paging. What matters is that walking the cursor
         // returns every row exactly once: the whole reason this endpoint exists instead of offset
         // paging is that offsets repeat or skip a row when the list changes underneath a reader.

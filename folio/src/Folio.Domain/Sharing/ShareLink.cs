@@ -1,4 +1,5 @@
 using Folio.Domain.Common;
+using Folio.Domain.Work;
 
 namespace Folio.Domain.Sharing;
 
@@ -15,7 +16,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     private ShareLink(
         ShareLinkId id, PortfolioId portfolioId, ShareToken token, string label,
         DateTimeOffset expiresAt, string? introMessage, AudienceLens lens, bool includesDrafts,
-        WorkItemId? scopedTo, DisciplineId? focus, UserId? createdBy, string? privateNote,
+        WorkItemId? scopedTo, DisciplineId? focus, WorkFilter filter,
+        UserId? createdBy, string? privateNote,
         DateTimeOffset createdAt) : base(id)
     {
         PortfolioId = portfolioId;
@@ -24,6 +26,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         ExpiresAt = expiresAt;
         IntroMessage = introMessage;
         Focus = focus;
+        Filter = filter;
         CreatedBy = createdBy;
         PrivateNote = privateNote;
         Lens = lens;
@@ -31,6 +34,26 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         ScopedTo = scopedTo;
         CreatedAt = createdAt;
     }
+
+    /// <summary>
+    /// Which practices this link is about. Empty means all of them.
+    ///
+    /// <para><c>Focus</c> leans the order and hides nothing, which is the right rule for the
+    /// public page and too weak for a private one. Sending a portfolio to a game studio meant
+    /// choosing between showing everything - film included - or <c>ScopedTo</c>, which shows
+    /// exactly one item. The system allowed total narrowing and forbade selective narrowing,
+    /// which is the wrong way round.</para>
+    ///
+    /// <para>A <c>WorkFilter</c> rather than a list of disciplines, because that type already
+    /// exists, already carries facets and tags as well, is already what a portfolio section
+    /// filters by, and is already translated into SQL against the projection tables. Nothing new
+    /// is built here; a mechanism that was reachable from one place is now reachable from two.</para>
+    ///
+    /// <para>The public page keeps its invariant - every practice keeps a representative, because
+    /// a portfolio is a claim about who somebody is. A private link is a proposal for one job,
+    /// and tailoring a proposal is not concealment.</para>
+    /// </summary>
+    public WorkFilter Filter { get; private set; } = WorkFilter.All;
 
     public PortfolioId PortfolioId { get; private set; }
     public ShareToken Token { get; private set; }
@@ -94,7 +117,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         IReadOnlyList<WorkItemId>? highlighted = null, string? introMessage = null,
         AudienceLens lens = AudienceLens.None, bool includesDrafts = false,
         WorkItemId? scopedTo = null,
-        DisciplineId? focus = null, UserId? createdBy = null, string? privateNote = null)
+        DisciplineId? focus = null, WorkFilter? filter = null,
+        UserId? createdBy = null, string? privateNote = null)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Trim().Length > 80)
             return Result<IssuedShareLink>.Fail(new Error("sharelink.label", "Label is required (max 80 chars)."));
@@ -115,7 +139,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
         var link = new ShareLink(ShareLinkId.New(), portfolioId, stored,
             label.Trim(), expiresAt, introMessage?.Trim(), lens, includesDrafts, scopedTo,
-            focus, createdBy,
+            focus, filter ?? WorkFilter.All, createdBy,
             string.IsNullOrWhiteSpace(privateNote) ? null : privateNote.Trim(),
             clock.UtcNow);
         link._highlighted.AddRange(items);

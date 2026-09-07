@@ -1,0 +1,309 @@
+<title>How Folio Adapts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<style>
+:root{
+  --canvas:#FAF9F7;--surface:#FFFFFF;--sunken:#F2F0EC;
+  --ink:#111014;--ink-2:#3A3841;--muted:#6B6873;
+  --rule:#DFDCD6;--rule-2:#EAE7E1;
+  --accent:#A03A20;--accent-wash:#F3E5E0;
+  --new:#2F6B4F;--new-bg:#E2EDE7;
+  --keep:#4A5C6A;--keep-bg:#E7ECEF;
+  --gone:#8C2A17;--gone-bg:#F5E0DB;
+  --serif:"Source Serif 4",ui-serif,Georgia,serif;
+  --sans:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:32px;--s6:48px;--s7:72px;--s8:104px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}}
+:root[data-theme="dark"]{
+  --canvas:#121115;--surface:#1A181E;--sunken:#201E26;
+  --ink:#F2EFEA;--ink-2:#D3CFC8;--muted:#9A96A1;
+  --rule:#33303A;--rule-2:#26242C;
+  --accent:#E2714F;--accent-wash:#38241D;
+  --new:#7FB894;--new-bg:#1D2A22;
+  --keep:#9FB4C2;--keep-bg:#1D242A;
+  --gone:#E08A72;--gone-bg:#33201B;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--serif);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);max-width:1180px;margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
+@media (min-width:1080px){.wrap{grid-template-columns:190px minmax(0,1fr);gap:var(--s7);align-items:start}}
+.mast{grid-column:1/-1;border-bottom:1px solid var(--rule);padding-bottom:var(--s5)}
+.eyebrow{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 var(--s3)}
+h1{font-size:clamp(2.2rem,5vw,3.1rem);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 var(--s3);max-inline-size:16ch;text-wrap:balance}
+.stand{font-size:1.15rem;color:var(--ink-2);max-inline-size:64ch;margin:0}
+nav{font-family:var(--sans);font-size:13px}
+@media (min-width:1080px){nav{position:sticky;top:var(--s4)}}
+nav h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--rule)}
+nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--ink-2);text-decoration:none;display:grid;grid-template-columns:1.6em 1fr;gap:var(--s2);padding:3px 0}
+nav a:hover,nav a:hover span{color:var(--accent)}
+nav a span{color:var(--muted);font-family:var(--mono)}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--s7)}
+section{scroll-margin-top:var(--s4)}
+h2.h{font-size:2rem;line-height:1.12;letter-spacing:-.015em;font-weight:700;margin:0 0 var(--s3);display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline;text-wrap:balance}
+h2.h .n{font-family:var(--mono);font-size:1.05rem;color:var(--accent);font-weight:500}
+h3{font-size:1.28rem;font-weight:600;letter-spacing:-.01em;margin:var(--s6) 0 var(--s3);text-wrap:balance}
+h3:first-of-type{margin-top:var(--s5)}
+p{margin:0 0 var(--s3);max-inline-size:68ch}
+.lede{font-size:1.1rem;color:var(--ink-2);max-inline-size:64ch}
+ul{margin:0 0 var(--s3);padding-left:1.15em;max-inline-size:68ch}
+li{margin-bottom:6px}li::marker{color:var(--accent)}
+code{font-family:var(--mono);font-size:.85em;background:var(--sunken);border:1px solid var(--rule-2);border-radius:3px;padding:.1em .34em}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:3px;margin:0 0 var(--s4)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--rule-2);vertical-align:top}
+th{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunken);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+.t{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid}
+.t.n{color:var(--new);background:var(--new-bg);border-color:var(--new)}
+.t.k{color:var(--keep);background:var(--keep-bg);border-color:var(--keep)}
+.t.g{color:var(--gone);background:var(--gone-bg);border-color:var(--gone)}
+.t.a{color:var(--accent);background:var(--accent-wash);border-color:var(--accent)}
+.dia{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s4);margin:0 0 var(--s4);overflow-x:auto}
+.dia pre.mermaid{margin:0;background:none;border:none;padding:0}
+.cap{font-family:var(--sans);font-size:12px;color:var(--muted);margin:0 0 var(--s4);max-inline-size:70ch}
+.note{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:0 3px 3px 0;padding:var(--s4);background:var(--surface);margin:0 0 var(--s4)}
+.note.warn{border-left-color:var(--gone)}
+.note .lb{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:var(--s2)}
+.note.warn .lb{color:var(--gone)}
+.note p:last-child{margin-bottom:0}
+footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);font-family:var(--sans);font-size:13px;color:var(--muted);max-inline-size:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.levers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--s3);margin:0 0 var(--s4)}
+.lever{border:1px solid var(--rule);border-radius:4px;background:var(--surface);padding:var(--s3);border-top:3px solid var(--new)}
+.lever.off{border-top-color:var(--gone)}
+.lever h4{margin:0 0 var(--s1);font-size:1rem;font-weight:600;font-family:var(--mono)}
+.lever .st{font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--new);margin-bottom:var(--s2)}
+.lever.off .st{color:var(--gone)}
+.lever p{font-size:14px;margin:0;max-inline-size:none}
+</style>
+
+<div class="wrap">
+
+<header class="mast">
+  <p class="eyebrow">Folio · როგორ ეწყობა</p>
+  <h1>How Folio Adapts</h1>
+  <p class="stand">
+    რა ხდება მაშინ, როცა ერთ პორტფოლიოს ორ სხვადასხვა ადამიანს უგზავნი — და
+    სად ეწყობა ის მართლა, სად კი ჯერ არა.
+  </p>
+</header>
+
+<nav aria-label="სარჩევი">
+  <h2>რუკა</h2>
+  <ol>
+    <li><a href="#a"><span>1</span> პასუხი</a></li>
+    <li><a href="#b"><span>2</span> ფენები</a></li>
+    <li><a href="#c"><span>3</span> გაზიარება</a></li>
+    <li><a href="#d"><span>4</span> ოთხი ბერკეტი</a></li>
+    <li><a href="#e"><span>5</span> სად წყდება</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="a">
+  <h2 class="h"><span class="n">1</span> მოკლე პასუხი</h2>
+
+  <p class="lede">
+    გეიმ-სტუდიას რომ გაუგზავნო: <strong>ნამუშევრები გადაეწყობა. გვერდი არა.</strong>
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>აირჩევა ბმულზე?</th><th>როგორ</th></tr></thead>
+    <tbody>
+      <tr><td>რომელი პროექტები ჩანს</td><td><span class="t n">კი</span></td>
+        <td><code>ScopedTo</code> — მხოლოდ ერთი; <code>IncludesDrafts</code> — გამოუქვეყნებელიც</td></tr>
+      <tr><td>რომელი გამოიყოფა</td><td><span class="t n">კი</span></td>
+        <td><code>Highlighted[]</code></td></tr>
+      <tr><td>რა თანმიმდევრობით</td><td><span class="t n">კი</span></td>
+        <td><code>Focus</code> — დისციპლინაზე დახრა</td></tr>
+      <tr><td>ქეისის რომელი ბლოკები</td><td><span class="t n">კი</span></td>
+        <td><code>Lens</code> — გადაწყვეტილებების ჟურნალი ინჟინერს, არა კლიენტს</td></tr>
+      <tr><td>მისალმება</td><td><span class="t n">კი</span></td>
+        <td><code>IntroMessage</code></td></tr>
+      <tr><td><b>რომელი უნარები ჩანს</b></td><td><span class="t g">არა</span></td>
+        <td>უნარები პორტფოლიოს დონეზეა და ყველასთვის ერთნაირი</td></tr>
+      <tr><td><b>გვერდის სექციები</b></td><td><span class="t g">არა</span></td>
+        <td>სექციას <code>Lens</code> აქვს — და მას არაფერი კითხულობს</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note warn">
+    <span class="lb">შესწორება</span>
+    <p>
+      ადრე ვთქვი „ლინზა სექციებზეც მუშაობს". <strong>ეს არასწორი იყო.</strong>
+      <code>PortfolioSection.Lens</code> არსებობს, ვალიდირდება და ინახება; პროექციას
+      <em>შეუძლია</em> მისით გაფილტვრა — მაგრამ ერთადერთი გამომძახებელი,
+      <code>GetPublicPortfolio</code>, ლინზას <strong>არ გადასცემს</strong>.
+    </p>
+    <p>
+      ანუ ეს იმავე ჯიშის მე-16 შემთხვევაა: ველი დაწერილია, ინახება, და ის ერთი
+      გამოძახება, რომელიც მას გამოიყენებდა, არასდროს დაწერილა. უნარებს კი
+      ბმულზე ველიც არ აქვს.
+    </p>
+  </div>
+</section>
+
+<section id="b">
+  <h2 class="h"><span class="n">2</span> რა რას აკეთებს</h2>
+
+  <div class="dia"><pre class="mermaid">
+flowchart TB
+  subgraph api[Folio.Api · 198 endpoint]
+    pub[საჯარო წაკითხვა<br/>პორტფოლიო, ნამუშევრები, CV, ძებნა]
+    own[მფლობელის ჩაწერა<br/>რედაქტირება, გამოქვეყნება, ბმულები]
+    sh[/s/token<br/>გაზიარებული ხედი/]
+  end
+
+  subgraph app[Folio.Application · 192 use case]
+    q[60 მოთხოვნა]
+    c[132 ბრძანება]
+  end
+
+  subgraph dom[Folio.Domain · 21 აგრეგატი]
+    rules[წესები და ინვარიანტები<br/>Publish, Lens, Focus, Facet]
+  end
+
+  subgraph inf[Folio.Infrastructure]
+    ef[EF Core · 34 ცხრილი<br/>6 საპროექციო]
+    ob[Outbox · 4 მუშაკი]
+  end
+
+  pub --> q
+  sh --> q
+  own --> c
+  q --> rules
+  c --> rules
+  q --> ef
+  c --> ef
+  c --> ob
+  ob --> ef
+  </pre></div>
+
+  <p class="cap">
+    დომენს გარე დამოკიდებულება არ აქვს, და ეს ყოველ გაშვებაზე ტესტით მოწმდება.
+  </p>
+</section>
+
+<section id="c">
+  <h2 class="h"><span class="n">3</span> რა ხდება, როცა აგზავნი</h2>
+
+  <div class="dia"><pre class="mermaid">
+sequenceDiagram
+  participant O as შენ
+  participant A as Folio
+  participant S as სტუდია
+
+  O->>A: ბმულის შექმნა<br/>label, lens, focus, highlighted, expiry
+  A-->>O: ერთჯერადი ტოკენი
+  O->>S: ბმულის გაგზავნა
+
+  S->>A: GET /s/{token}
+  A->>A: ვადა და გაუქმება მოწმდება
+  A->>A: ViewCount++, LastViewedAt
+  A-->>S: intro, lens, highlighted<br/>X-Robots-Tag: noindex
+  A--)O: „Studio X — Unity" გაიხსნა
+
+  S->>A: GET /s/{token}/work
+  A-->>S: ნამუშევრები, focus-ით დახრილი<br/>ყოველი დისციპლინიდან მინიმუმ ერთი
+
+  S->>A: GET /s/{token}/work/{slug}
+  A-->>S: ქეისი, ბლოკები lens-ით გაფილტრული
+  </pre></div>
+
+  <p class="cap">
+    სამივე მარშრუტი <code>noindex, nofollow</code>-ს აბრუნებს, ანუ პირადი ბმული
+    ძიების შედეგებში არ მოხვდება.
+  </p>
+
+  <div class="note">
+    <span class="lb">წესი, რომელიც კოდშია და არა კეთილ განზრახვაში</span>
+    <p>
+      ფოკუსირებული ბმული ძლიერ წონას იღებს — <em>და მაინც</em> ყოველი სხვა
+      დისციპლინის მინიმუმ ერთი წარმომადგენელი გადარჩება. ის, ვინც არ
+      დაასქროლავს, მაინც დაინახავს, რომ სხვა პრაქტიკებიც არსებობს.
+    </p>
+    <p>
+      ეს არის მთელი პროდუქტის არგუმენტი: დისციპლინის დამალვა გამოტოვებით
+      ტყუილია.
+    </p>
+  </div>
+</section>
+
+<section id="d">
+  <h2 class="h"><span class="n">4</span> ოთხი ბერკეტი</h2>
+
+  <div class="levers">
+    <div class="lever"><h4>Focus</h4><div class="st">მუშაობს</div>
+      <p>დისციპლინაზე დახრა. თანმიმდევრობას ცვლის, წევრობას — არა.</p></div>
+    <div class="lever"><h4>Lens</h4><div class="st">მუშაობს — ბლოკებზე</div>
+      <p>ქეისის შიგნით რომელი ბლოკები ჩანს. სამი აუდიტორია, ერთი ტექსტი.</p></div>
+    <div class="lever"><h4>Facets</h4><div class="st">მუშაობს</div>
+      <p>ერთი Unity პროექტი ერთდროულად კოდიცაა და თამაშიც — ორჯერ არ ინახება.</p></div>
+    <div class="lever off"><h4>Section.Lens</h4><div class="st">დაწერილი, გამოუყენებელი</div>
+      <p>სექციას ლინზა აქვს და საჯარო წაკითხვა მას არ გადასცემს.</p></div>
+  </div>
+
+  <p>
+    CV-ს დამოუკიდებელი ლინზები აქვს — <code>Recruiter</code>, <code>Engineer</code>,
+    <code>Client</code> — და ისინი <strong>მუშაობს</strong>: ერთი მონაცემი, სამი სიღრმე,
+    პლუს <code>?focus=</code> დისციპლინაზე. ჭრა ისეა აწყობილი, რომ არცერთი
+    დისციპლინა ნულამდე არ ჩამოდის.
+  </p>
+</section>
+
+<section id="e">
+  <h2 class="h"><span class="n">5</span> სად წყდება</h2>
+
+  <p class="lede">
+    ორი კონკრეტული რამ აკლია იმისთვის, რომ „სრულად გადაეწყოს" სიმართლე იყოს.
+  </p>
+
+  <div class="tw"><table>
+    <thead><tr><th>რა</th><th>ღირებულება</th><th>ზომა</th></tr></thead>
+    <tbody>
+      <tr><td><b>სექციის ლინზა გაყვანა</b><br/>საჯარო წაკითხვას ლინზა გადაეცეს</td>
+        <td>გვერდის შემადგენლობა აუდიტორიაზე მოირგება — რაც დღეს <em>თითქმის</em> გაკეთებულია</td>
+        <td><span class="t n">მცირე</span></td></tr>
+      <tr><td><b>უნარები ბმულზე</b><br/><code>ShareLink.Skills[]</code> ან ფილტრი დისციპლინით</td>
+        <td>გეიმ-სტუდია ხედავს Unity-ს და C#-ს, არა Figma-ს</td>
+        <td><span class="t k">საშუალო</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note">
+    <span class="lb">ჩემი რჩევა</span>
+    <p>
+      პირველი ღირს — ის ერთი პარამეტრია და უკვე აშენებულ მექანიზმს რთავს.
+      მეორეზე დაფიქრდი: <code>SkillEmphasis</code>-ს უკვე აქვს
+      <code>Disciplines[]</code>, ანუ ბმულის <code>Focus</code>-ით უნარების
+      გაფილტვრა ახალი ველის გარეშეც შესაძლებელია — და ეს უფრო სუფთაა, ვიდრე
+      ბმულზე მეორე სია.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  ყოველი მტკიცება ამ გვერდზე კოდიდან არის გადამოწმებული, არა მეხსიერებიდან.
+  სადაც ადრე თქმული არასწორი აღმოჩნდა, ის შესწორებულია და შესწორება
+  დასახელებულია.
+</footer>
+
+</div>

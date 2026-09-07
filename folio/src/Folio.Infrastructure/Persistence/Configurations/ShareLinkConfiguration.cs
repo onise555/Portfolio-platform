@@ -26,6 +26,10 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
         b.Ignore(x => x.Highlighted);
         b.Property(x => x.PrivateNote).HasMaxLength(500);
 
+        // Which practices the link is about. A JSON column like a section's, because it is the
+        // same value: a filter is read whole and never queried into.
+        b.Property(x => x.Filter).HasConversion(Persist.Filter).HasColumnName("FilterJson");
+
         b.Ignore(x => x.DomainEvents);
     }
 }

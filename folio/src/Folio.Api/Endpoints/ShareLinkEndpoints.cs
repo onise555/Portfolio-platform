@@ -23,11 +23,15 @@ public static class ShareLinkEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             var result = await h.Handle(new CreateShareLinkCommand(actor, portfolioId, r.Label, r.ExpiresAt,
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
-                r.IncludesDrafts, r.ScopedTo, r.Focus, r.PrivateNote), ct);
+                r.IncludesDrafts, r.ScopedTo, r.Focus, r.PrivateNote,
+                r.Disciplines, r.Facets, r.Tags), ct);
             return ApiResults.Created(result, dto => dto.Url);
         })
             .WithName("CreateShareLink")
-            .WithSummary("IncludesDrafts turns this into a preview link; ScopedTo narrows it to one "
+            .WithSummary("Disciplines/Facets/Tags choose which practices the link is about - empty "
+                         + "means all of them, and unlike the public page a link may leave one out "
+                         + "entirely. Focus then leans the order within what is left. "
+                         + "IncludesDrafts turns this into a preview link; ScopedTo narrows it to one "
                          + "item; Focus names the discipline the listing leans toward, while still "
                          + "keeping one piece from each of the others.");
 
