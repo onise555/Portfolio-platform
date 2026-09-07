@@ -2651,6 +2651,9 @@ public static class HttpContractTests
                 ? "the remainder of the surface answered"
                 : "these were refused - " + string.Join("; ", remainder));
 
+        await SharedPortfolioIsTailored(client, visitor, portfolioId, disciplineId, gamesId,
+            caseStudyId, otherItemId);
+
         Check.Section("HTTP / what was left");
 
         var leftovers = new List<string>();
@@ -3263,8 +3266,216 @@ public static class HttpContractTests
         return document.RootElement.GetArrayLength();
     }
 
+    /// <summary>
+    /// The page a share link presents, as opposed to the page everybody gets.
+    ///
+    /// <para>Opening a link handed back a portfolio slug and nothing else, so a recipient's next
+    /// stop was <c>/api/v1/public/portfolios/{slug}</c> - where none of the link's choices apply.
+    /// Every tailoring the owner made survived only as far as the work listing: the sections came
+    /// back in their public order whatever the lens said, the skills came back whole whatever the
+    /// filter said, and the showcase pointed at items the link's own work endpoint answers 404
+    /// for. A link built for one job showed a stranger the same page as everyone else, above the
+    /// fold, before they had scrolled.</para>
+    ///
+    /// <para>Two links over one portfolio, because a single link cannot show that anything was
+    /// chosen. Each assertion below has a live counterpart in the other link or on the public
+    /// page: a section that is absent here is present there, a skill withheld from one is served
+    /// to the other. Without that pairing every one of these would also pass against a handler
+    /// that returned an empty page.</para>
+    /// </summary>
+    private static async Task SharedPortfolioIsTailored(
+        HttpClient client, HttpClient visitor, Guid portfolioId,
+        Guid codeDiscipline, Guid gamesDiscipline, Guid codeItem, Guid gamesItem)
+    {
+        Check.Section("HTTP / a share link presents its own page");
+
+        // Two sections: one for everybody, one written for engineers. Until LensSpecDto existed
+        // the second could not be expressed at all - LensSpec.Create was reachable only from the
+        // code that reads a value back out of the database, which nothing had ever put there, so
+        // PortfolioProjection's lens filter was unconditionally true on every section that has
+        // ever existed.
+        var withLens = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections",
+            new
+            {
+                sections = new object[]
+                {
+                    new { kind = "Work", key = "work", order = 0, isVisible = true, title = "Selected work" },
+                    new
+                    {
+                        kind = "About", key = "decisions", order = 1, isVisible = true,
+                        title = "How it was built",
+                        lens = new { visibleTo = new[] { "Engineer" } },
+                    },
+                },
+            });
+
+        Check.True(withLens.StatusCode == HttpStatusCode.NoContent,
+            $"a section can be written for one audience ({(int)withLens.StatusCode})");
+
+        // Read back before anything else. A field the API accepts and never returns is worse than
+        // one it refuses: the owner sets a lens, reloads the editor, sees nothing, and their next
+        // save carries the null back over their own choice.
+        var reloaded = await client.GetFromJsonAsync<PortfolioAdminRow>(
+            $"/api/v1/portfolios/{portfolioId}");
+
+        var storedLens = reloaded!.Content.Sections
+            .FirstOrDefault(s => s.Key == "decisions")?.Lens;
+
+        Check.True(storedLens?.VisibleTo is { Count: 1 } only && only[0] == "Engineer",
+            storedLens?.VisibleTo is { Count: 1 } && storedLens.VisibleTo[0] == "Engineer"
+                ? "and it survives the round trip, so the editor can load what it saved"
+                : "the lens was accepted and not returned - it is a write-only field, and the "
+                  + $"next save will carry the null over it (got {storedLens?.VisibleTo?.Count ?? -1} lens(es))");
+
+        var unknownLens = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections",
+            new
+            {
+                sections = new object[]
+                {
+                    new
+                    {
+                        kind = "Work", key = "work", order = 0, isVisible = true, title = "Selected work",
+                        lens = new { visibleTo = new[] { "Astronaut" } },
+                    },
+                },
+            });
+
+        Check.True(unknownLens.StatusCode == HttpStatusCode.BadRequest,
+            $"an audience nobody defined is refused rather than stored ({(int)unknownLens.StatusCode})");
+
+        // ---- the link a games studio gets ----
+        //
+        // Both links below include drafts, so the only difference between them is the audience and
+        // the practice. By this point in the walkthrough one of the two case studies has been
+        // unpublished, and a link that refused drafts would exclude it for that reason instead of
+        // the one under test - the assertions would still be green and would be measuring the
+        // publication rule a second time rather than the filter at all.
+        var toStudio = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a games studio",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Client",
+                includesDrafts = true,
+                disciplines = new[] { gamesDiscipline },
+            });
+
+        var studioLink = await toStudio.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        // ---- and the one an engineer gets ----
+        var toEngineer = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For an engineering lead",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Engineer",
+                includesDrafts = true,
+                disciplines = new[] { codeDiscipline },
+            });
+
+        var engineerLink = await toEngineer.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        var studioResponse = await visitor.GetAsync($"/s/{studioLink!.Token}/portfolio");
+        var studioPage = await studioResponse.Content.ReadFromJsonAsync<PortfolioPublicRow>();
+
+        // Four, each named, and stated here rather than beside the public budgets because those
+        // are measured before any share link exists. The link, the portfolio, the technology
+        // names behind the skills, and the work this link may reach - which is one query and
+        // pays for two things, the showcase and the evidence under each skill. It is not a
+        // cached route and must not become one: the body is unpublished work behind an expiry.
+        Check.True(QueriesOf(studioResponse) is > 0 and <= 4,
+            $"the shared page ran {QueriesOf(studioResponse)} quer(ies), within its budget of 4 - "
+            + "the link, the portfolio, the technology names, and the reachable work");
+
+        Check.True(studioResponse.Headers.CacheControl?.NoStore == true,
+            "and is never stored, because a cached copy would outlive the link's own expiry");
+
+        var engineerPage = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            $"/s/{engineerLink!.Token}/portfolio");
+
+        var openPage = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            "/api/v1/public/portfolios/system-probe");
+
+        // The same person, three times, so nothing below can be explained by an empty response.
+        Check.True(studioPage!.FullName == openPage!.FullName
+                   && engineerPage!.FullName == openPage.FullName,
+            "all three reads answer for the same person");
+
+        // ---- sections ----
+        Check.True(engineerPage!.Sections.Any(s => s.Key == "decisions"),
+            "the engineer's link carries the section written for engineers");
+
+        Check.True(studioPage.Sections.All(s => s.Key != "decisions"),
+            "the studio's link does not - which is the claim both specifications lead with");
+
+        Check.True(openPage.Sections.Any(s => s.Key == "decisions"),
+            "and the open page carries it, because a reader nobody identified is shown "
+            + "everything rather than nothing");
+
+        Check.True(studioPage.Sections.Any(s => s.Key == "work"),
+            "an unrestricted section is on every one of them");
+
+        // ---- skills ----
+        //
+        // The fixture's one skill is attributed to the code practice, so it belongs on one of
+        // these links and not the other. A skill states where it was proved and nothing read it:
+        // "C#" is one entry and it is the Unity game as much as the API, so a link about backend
+        // that lists every skill lists the film tools beside them.
+        Check.True(engineerPage.Skills.Count > 0,
+            $"the skill proved in that practice is on its link ({engineerPage.Skills.Count})");
+
+        Check.True(studioPage.Skills.Count == 0,
+            $"and is absent from a link about another one ({studioPage.Skills.Count} skill(s))");
+
+        Check.True(openPage.Skills.Count > 0,
+            $"while the public page still lists it ({openPage.Skills.Count})");
+
+        // ---- showcase ----
+        //
+        // Four ids the owner chose for the front of the public page, answered unchanged before
+        // this. On a filtered link that meant the first thing a recipient saw could be an item
+        // the link's own work endpoint answers 404 for: a broken pointer at best, and the name
+        // of a practice the owner left out of this link at worst.
+        Check.True(openPage.Showcase.Contains(codeItem) && openPage.Showcase.Contains(gamesItem),
+            $"the public showcase holds both practices ({openPage.Showcase.Count} items)");
+
+        Check.True(studioPage.Showcase.Contains(gamesItem) && !studioPage.Showcase.Contains(codeItem),
+            "the studio's link shows only the piece its filter admits");
+
+        Check.True(engineerPage.Showcase.Contains(codeItem) && !engineerPage.Showcase.Contains(gamesItem),
+            "and the engineer's link the other one - each pointing only at work its own "
+            + "link can open");
+
+        // Every id still on the page resolves through the same link, which is the property the
+        // trimming exists for and the one a count cannot show.
+        foreach (var id in studioPage.Showcase.Concat(engineerPage.Showcase))
+        {
+            var token = studioPage.Showcase.Contains(id) ? studioLink.Token : engineerLink.Token;
+            var reachable = await visitor.GetFromJsonAsync<List<CardRow>>($"/s/{token}/work");
+
+            Check.True(reachable!.Any(w => w.Id == id),
+                reachable.Any(w => w.Id == id)
+                    ? "a showcased id is reachable through the link that showed it"
+                    : $"the showcase names {id}, which that link's own work endpoint will not serve");
+        }
+    }
+
     /// <summary>Just enough of a discipline to find one that already exists.</summary>
     private sealed record DisciplineRow(Guid Id, string Name, string Slug);
+
+    private sealed record PortfolioPublicRow(
+        Guid Id, string Slug, string FullName,
+        IReadOnlyList<SectionRow> Sections,
+        IReadOnlyList<Guid> Showcase,
+        IReadOnlyList<SkillRow> Skills);
+
+    private sealed record SectionRow(string Kind, string Key, int Order, bool IsVisible, LensRow? Lens);
+
+    private sealed record LensRow(IReadOnlyList<string>? VisibleTo, string? Emphasis);
+
+    private sealed record SkillRow(Guid TechnologyId, IReadOnlyList<Guid>? DisciplineIds, IReadOnlyList<Guid>? Evidence);
+
+    private sealed record PortfolioAdminRow(PortfolioPublicRow Content, string State);
 
     private static async Task<string?> CodeOf(HttpResponseMessage response)
     {

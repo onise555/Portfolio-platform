@@ -25,10 +25,17 @@ public sealed record WorkFilterDto(
 /// <c>Key</c> is what allows three Work sections on one page - Engineering, Games, Film - each
 /// with its own filter and title. Kind alone allowed exactly one of each, which is the shape a
 /// single-discipline portfolio has.
+///
+/// <para><c>Lens</c> is who that section is for. Null, or an empty <c>VisibleTo</c>, is everyone -
+/// which is what almost every section is, and what every section unavoidably was, because until
+/// this field existed no request the API accepted could put a lens on one. <c>IsVisible</c> is the
+/// neighbouring switch and means something else: the owner turning a section off for everybody,
+/// rather than choosing who it is on for.</para>
 /// </summary>
 public sealed record SectionDto(
     string Kind, string Key, int Order, bool IsVisible, string? Title, WorkFilterDto? Filter = null,
-    LayoutSpecDto? Layout = null, MotionSpecDto? Motion = null, StyleSpecDto? Style = null);
+    LayoutSpecDto? Layout = null, MotionSpecDto? Motion = null, StyleSpecDto? Style = null,
+    LensSpecDto? Lens = null);
 
 /// <summary>
 /// A skill, and the practices it was proved in. Without the attribution "C#" appears once and

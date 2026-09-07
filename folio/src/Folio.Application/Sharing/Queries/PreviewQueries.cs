@@ -23,6 +23,21 @@ public sealed record PreviewWorkItemQuery(string Token, string WorkSlug) : IQuer
 
 public sealed record PreviewPortfolioQuery(string Token) : IQuery<IReadOnlyList<WorkItemSummaryDto>>;
 
+/// <summary>
+/// The person, as this link presents them.
+///
+/// <para>Opening a share link handed back a portfolio <em>slug</em>, so the recipient's next stop
+/// was the public page - where nothing the link says applies. Every choice the owner made when
+/// they created it survived only as far as the work listing: the sections came back in their
+/// public order regardless of the lens, the skills came back whole regardless of the filter, and
+/// the showcase pointed at items the link itself refuses to open. A link built for one job showed
+/// a stranger the same page as everybody else, above the fold, before they scrolled.</para>
+///
+/// <para>So the tailoring has somewhere to land. This is the one read where a reader is known,
+/// and it is the read the recipient actually opens on.</para>
+/// </summary>
+public sealed record PreviewProfileQuery(string Token) : IQuery<PortfolioPublicDto>;
+
 public sealed class PreviewWorkItemHandler : IQueryHandler<PreviewWorkItemQuery, WorkItemDto>
 {
     private readonly IShareLinkRepository _links;
@@ -104,28 +119,7 @@ public sealed class PreviewPortfolioHandler
         // Everything, then filtered by what this link may reach - rather than two queries, so
         // the two rules live in one place and cannot disagree.
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
-
-        var filter = link.Value.Filter;
-
-        var visible = all
-            .Where(w => link.Value.ScopedTo is not { } scoped || scoped == w.Id)
-            .Where(w => w.State == PublicationState.Published || link.Value.IncludesDrafts)
-            // Which practices this link is about. Empty means all of them, which is what every
-            // link created before the field existed still means.
-            //
-            // This is where the public page's invariant deliberately does not apply. There, every
-            // practice keeps a representative, because the portfolio is a claim about who somebody
-            // is and hiding a discipline by omission is a lie. A private link is a proposal for
-            // one job. Tailoring a proposal is not concealment - and the system already allowed
-            // ScopedTo, which shows exactly one item and hides everything else, so it permitted
-            // total narrowing while forbidding selective narrowing. That was the wrong way round.
-            .Where(w => filter.Disciplines.Count == 0
-                        || w.Disciplines.Any(d => filter.Disciplines.Contains(d)))
-            .Where(w => filter.Facets.Count == 0
-                        || w.Facets.Any(f => filter.Facets.Contains(f.Kind)))
-            .Where(w => filter.Tags.Count == 0
-                        || w.Tags.Any(t => filter.Tags.Contains(t)))
-            .ToList();
+        var visible = ShareVisibility.Reachable(all, link.Value).ToList();
 
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
             Weighted(visible, link.Value.Focus)
@@ -173,6 +167,113 @@ public sealed class PreviewPortfolioHandler
 
         return focused.Concat(representatives).Concat(remainder);
     }
+}
+
+public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, PortfolioPublicDto>
+{
+    private readonly IShareLinkRepository _links;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
+    private readonly ITechnologyRepository _technologies;
+    private readonly IDateTimeProvider _clock;
+
+    public PreviewProfileHandler(
+        IShareLinkRepository links, IPortfolioRepository portfolios, IWorkItemRepository work,
+        ITechnologyRepository technologies, IDateTimeProvider clock)
+    {
+        _links = links;
+        _portfolios = portfolios;
+        _work = work;
+        _technologies = technologies;
+        _clock = clock;
+    }
+
+    public async Task<Result<PortfolioPublicDto>> Handle(PreviewProfileQuery q, CancellationToken ct)
+    {
+        var link = await PreviewAccess.Open(_links, q.Token, _clock, ct);
+        if (link.IsFailure) return Result<PortfolioPublicDto>.Fail(link.Error);
+
+        var portfolio = await _portfolios.GetById(link.Value.PortfolioId, ct);
+        if (portfolio is null) return Result<PortfolioPublicDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var names = await TechnologyNames.For(_technologies, portfolio, ct);
+
+        // The link's lens, which is the one place a reader identifies themselves. ToPublic has
+        // accepted a lens since sections learned to carry one, and the only caller in the codebase
+        // omitted it - so a section marked for engineers was shown to everybody, and the claim
+        // both documents lead with had data behind it and no behaviour. AudienceLens.None is a
+        // link that names no audience, and a reader nobody identified is shown everything.
+        var lens = link.Value.Lens == AudienceLens.None ? (AudienceLens?)null : link.Value.Lens;
+        var dto = PortfolioProjection.ToPublic(portfolio, names, lens);
+
+        var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
+        var reachable = ShareVisibility.Reachable(all, link.Value).Select(w => w.Id.Value).ToHashSet();
+
+        return Result<PortfolioPublicDto>.Ok(dto with
+        {
+            // The showcase is four ids the owner chose for the front of the public page, and it
+            // was answered here unchanged. On a filtered link that meant the first thing the
+            // recipient saw could be an item the link's own work endpoint answers 404 for: a
+            // broken pointer if the reader is lucky, and the name of a practice the owner left
+            // out of this link if they are not.
+            Showcase = dto.Showcase.Where(reachable.Contains).ToList(),
+
+            Skills = dto.Skills
+                // A skill states the disciplines it was practised in, and until now nothing read
+                // them. "C#" is the case the domain calls out: it is one entry, and it is the
+                // Unity game as much as the API - so a link about backend that lists every skill
+                // is listing the film tools next to them.
+                //
+                // A skill that names no discipline is dropped by a filtered link, not kept. The
+                // domain is explicit that empty means unattributed rather than universal, so an
+                // unattributed skill is not evidence for this link's claim - and keeping it would
+                // reopen exactly the leak the filter exists to close, since an unlabelled skill
+                // is precisely how a practice the owner meant to withhold gets through. The cost
+                // is that an owner who never attributed anything sees a short list on a filtered
+                // link. That is visible, and the fix is in their hands; a leak is neither.
+                .Where(s => link.Value.Filter.Disciplines.Count == 0
+                            || (s.DisciplineIds ?? Array.Empty<Guid>())
+                                .Any(d => link.Value.Filter.Disciplines.Any(f => f.Value == d)))
+                // And the proof under each skill is trimmed to work this link can open, for the
+                // same reason the showcase is.
+                .Select(s => s with
+                {
+                    Evidence = (s.Evidence ?? Array.Empty<Guid>()).Where(reachable.Contains).ToList(),
+                })
+                .ToList(),
+        });
+    }
+}
+
+/// <summary>
+/// Which of a portfolio's work a link may reach.
+///
+/// <para>Stated once because it is asked in three places - the listing, the profile's showcase,
+/// and the evidence under each skill - and three copies of a visibility rule is three chances for
+/// one of them to be laxer than the others. A leak here is not a wrong number on a page; it is a
+/// practice the owner deliberately left out of this link showing up anyway.</para>
+/// </summary>
+internal static class ShareVisibility
+{
+    public static IEnumerable<WorkItem> Reachable(IEnumerable<WorkItem> all, ShareLink link) =>
+        all
+            .Where(w => link.ScopedTo is not { } scoped || scoped == w.Id)
+            .Where(w => w.State == PublicationState.Published || link.IncludesDrafts)
+            // Which practices this link is about. Empty means all of them, which is what every
+            // link created before the field existed still means.
+            //
+            // This is where the public page's invariant deliberately does not apply. There, every
+            // practice keeps a representative, because the portfolio is a claim about who somebody
+            // is and hiding a discipline by omission is a lie. A private link is a proposal for
+            // one job. Tailoring a proposal is not concealment - and the system already allowed
+            // ScopedTo, which shows exactly one item and hides everything else, so it permitted
+            // total narrowing while forbidding selective narrowing. That was the wrong way round.
+            //
+            // Through WorkFilter.Matches rather than three Where clauses of its own: the domain
+            // states "within a dimension the terms are alternatives; across dimensions they
+            // narrow" in exactly one method, and a second transcription of it here would be free
+            // to drift from the sentence it is meant to implement.
+            .Where(link.Filter.Matches);
 }
 
 internal static class PreviewAccess

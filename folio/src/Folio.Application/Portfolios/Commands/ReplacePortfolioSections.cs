@@ -64,9 +64,20 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
                 style = mapped.Value;
             }
 
+            // Carried over like the design when it is omitted, and for the same reason: a reorder
+            // that sends no lens must not quietly turn a section written for engineers into one
+            // everybody sees. Sending an empty VisibleTo is how a lens is deliberately lifted.
+            var lens = previous?.Lens;
+            if (dto.Lens is not null)
+            {
+                var mapped = CompositionMapper.ToDomain(dto.Lens);
+                if (mapped.IsFailure) return Result<PortfolioSection>.Fail(mapped.Error);
+                lens = mapped.Value;
+            }
+
             return Result<PortfolioSection>.Ok(new PortfolioSection(
                 kind.Value, key.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value,
-                layout, motion, style));
+                layout, motion, style, lens));
         });
         if (sections.IsFailure) return sections;
 

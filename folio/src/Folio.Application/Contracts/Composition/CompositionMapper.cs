@@ -178,6 +178,26 @@ public static class CompositionMapper
             d.PaddingStep, d.MarginStep, d.RadiusStep, d.ShadowStep, d.MaxWidthPx, align.Value);
     }
 
+    /// <summary>
+    /// The audience a section is for. Every lens name goes through the same enum mapping as the
+    /// rest of the wire format, so an unknown one is a stated error rather than a section that
+    /// silently addresses nobody - and <c>LensSpec.Create</c> refuses <c>None</c> in the list,
+    /// because "visible only to a reader who chose nothing" is a state to fall back from, not an
+    /// audience to target.
+    /// </summary>
+    public static Result<LensSpec> ToDomain(LensSpecDto d)
+    {
+        var lenses = Mapping.All(
+            d.VisibleTo ?? Array.Empty<string>(),
+            name => Mapping.ToEnum<Domain.Sharing.AudienceLens>(name, "lens.audience"));
+        if (lenses.IsFailure) return Result<LensSpec>.Fail(lenses.Error);
+
+        var emphasis = Mapping.ToOptionalEnum<Emphasis>(d.Emphasis, "lens.emphasis");
+        if (emphasis.IsFailure) return Result<LensSpec>.Fail(emphasis.Error);
+
+        return LensSpec.Create(lenses.Value, emphasis.Value);
+    }
+
     // ---- domain -> wire, so the editor can load what it previously saved ----
 
     public static EasingDto FromDomain(Easing e) =>
@@ -210,4 +230,7 @@ public static class CompositionMapper
     public static StyleSpecDto? FromDomain(StyleSpec? s) => s is null ? null
         : new StyleSpecDto(s.Tag.ToString(), s.FontStep, s.TextRole?.ToString(), s.BackgroundRole?.ToString(),
             s.PaddingStep, s.MarginStep, s.RadiusStep, s.ShadowStep, s.MaxWidthPx, s.Align?.ToString());
+
+    public static LensSpecDto? FromDomain(LensSpec? l) => l is null ? null
+        : new LensSpecDto(l.VisibleTo.Select(v => v.ToString()).ToList(), l.Emphasis?.ToString());
 }

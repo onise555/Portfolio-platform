@@ -86,6 +86,20 @@ public static class ShareLinkEndpoints
             .WithName("PreviewWork")
             .WithSummary("What this link may reach - drafts included only when it says so.");
 
+        app.MapGet("/s/{token}/portfolio", async (string token, HttpContext http,
+            IQueryHandler<PreviewProfileQuery, PortfolioPublicDto> h, CancellationToken ct) =>
+        {
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            http.Response.Headers.CacheControl = "no-store";
+            return ApiResults.Ok(await h.Handle(new PreviewProfileQuery(token), ct));
+        })
+            .WithTags("Sharing")
+            .WithName("PreviewProfile")
+            .WithSummary("The page this link presents: sections its lens admits, skills and "
+                         + "showcase narrowed to the practices it is about. The public portfolio "
+                         + "route answers the same person with none of that applied, which is "
+                         + "where a recipient landed before this existed.");
+
         app.MapGet("/s/{token}/work/{workSlug}", async (string token, string workSlug, HttpContext http,
             IQueryHandler<PreviewWorkItemQuery, WorkItemDto> h, CancellationToken ct) =>
         {

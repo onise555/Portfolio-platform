@@ -86,6 +86,7 @@ GET /api/v1/users/{userId} -> 400,401,403,404,409,500
 GET /api/v1/work/{workItemId} -> 400,401,403,404,409,500
 GET /api/v1/work/{workItemId}/revisions -> 400,401,403,404,409,500
 GET /s/{token} -> 200
+GET /s/{token}/portfolio -> 200
 GET /s/{token}/work -> 200
 GET /s/{token}/work/{workSlug} -> 200
 POST /api/v1/assistant/conversations -> 400,404,409,500

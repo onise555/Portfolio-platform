@@ -38,7 +38,12 @@ public static class PortfolioProjection
                     WorkFilterMapper.FromDomain(s.Filter),
                     CompositionMapper.FromDomain(s.Layout),
                     CompositionMapper.FromDomain(s.Motion),
-                    CompositionMapper.FromDomain(s.Style)))
+                    CompositionMapper.FromDomain(s.Style),
+                    // Read back, or the field is write-only: the owner sets a lens, reloads the
+                    // editor, sees nothing there, and their next save carries the null over the
+                    // choice they made. Every other spec on this section is returned for exactly
+                    // that reason and this one was not, because it was returned by nothing.
+                    CompositionMapper.FromDomain(s.Lens)))
                 .ToList(),
             p.Showcase.Select(id => id.Value).ToList(),
             p.Skills

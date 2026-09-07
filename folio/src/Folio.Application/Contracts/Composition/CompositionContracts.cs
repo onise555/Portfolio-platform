@@ -44,6 +44,26 @@ public sealed record LayoutSpecDto(
     StickySpecDto? Sticky = null,
     IReadOnlyList<ResponsiveOverrideDto>? Responsive = null);
 
+/// <summary>
+/// Who a section is for, on the wire.
+///
+/// <para>The domain has carried <c>LensSpec</c> on sections and blocks since the composition
+/// system was written, the JSON column stores it, and <c>PortfolioProjection</c> filters on it -
+/// but no DTO carried it and no command constructed one, so on every section that has ever
+/// existed the field was null. <c>LensSpec.Create</c> was reachable from exactly one place: the
+/// code that reads a value back out of the database, which nothing had ever put there. Both
+/// filters were therefore unconditionally true, and the claim both specifications lead with -
+/// that sections appear and disappear between Engineer and Client - could not be made to happen
+/// by any request the API accepted.
+/// </para>
+///
+/// <para>An absent or empty <c>VisibleTo</c> means everyone, matching the domain: a lens that hid
+/// content by default would make adding one a way to empty a page.</para>
+/// </summary>
+public sealed record LensSpecDto(
+    IReadOnlyList<string>? VisibleTo = null,
+    string? Emphasis = null);
+
 public sealed record StyleSpecDto(
     string Tag = "Div",
     int? FontStep = null,
