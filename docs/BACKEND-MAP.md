@@ -199,6 +199,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Concern | Detail |
 |---|---|
 | Errors | 448 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
 | Caching | ETag on public reads, output cache 10 min on SEO and CV, evicted by domain events |
