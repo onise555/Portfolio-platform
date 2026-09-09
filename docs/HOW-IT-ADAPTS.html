@@ -120,8 +120,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
   <h2 class="h"><span class="n">1</span> მოკლე პასუხი</h2>
 
   <p class="lede">
-    გეიმ-სტუდიას რომ გაუგზავნო: <strong>გვერდი გადაეწყობა — პროექტები, უნარები,
-    სექციები და ვიტრინა.</strong> ბიო და headline ჯერ არა.
+    გეიმ-სტუდიას რომ გაუგზავნო: <strong>გვერდი მთლიანად გადაეწყობა — headline, ბიო,
+    პროექტები, უნარები, სექციები და ვიტრინა.</strong>
   </p>
 
   <div class="tw"><table>
@@ -138,6 +138,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
         ანუ დაყენება შეუძლებელია</td></tr>
       <tr><td>მისალმება</td><td><span class="t n">კი</span></td>
         <td><code>IntroMessage</code></td></tr>
+      <tr><td><b>headline და ბიო</b></td><td><span class="t n">კი</span></td>
+        <td><code>Pitch</code> — თითოეული ცალკე ბრუნდება პორტფოლიოს საკუთარზე</td></tr>
       <tr><td><b>რომელი უნარები ჩანს</b></td><td><span class="t n">კი</span></td>
         <td>ბმულის ფილტრი <code>SkillEmphasis.Disciplines[]</code>-ს კითხულობს</td></tr>
       <tr><td><b>გვერდის სექციები</b></td><td><span class="t n">კი</span></td>
@@ -286,17 +288,13 @@ sequenceDiagram
   <h2 class="h"><span class="n">5</span> სად წყდება</h2>
 
   <p class="lede">
-    ის ორი, რაც აქ ეწერა — <b>სექციის ლინზა</b> და <b>უნარები ბმულზე</b> —
-    გაკეთდა. რჩება სამი.
+    სამი, რაც აქ ეწერა — <b>სექციის ლინზა</b>, <b>უნარები ბმულზე</b> და
+    <b>ბიო/headline</b> — გაკეთდა. რჩება ორი.
   </p>
 
   <div class="tw"><table>
     <thead><tr><th>რა</th><th>ღირებულება</th><th>ზომა</th></tr></thead>
     <tbody>
-      <tr><td><b>ბიო და headline ბმულზე</b><br/>სამი ტექსტი, ბმულზე არჩევადი</td>
-        <td>„ვინ ვარ" სამივე პროფესიაზე სხვადასხვაა — ეს ის ბოლო ნაწილია, სადაც
-        „სამი საიტი ერთ მისამართზე" ბოლომდე მართალი ხდება</td>
-        <td><span class="t k">საშუალო</span> ~2სთ</td></tr>
       <tr><td><b>ბლოკის ლინზა</b><br/><code>BlockDto</code>-ს სტილი არ აქვს</td>
         <td>ქეისის შიგნით სიღრმე აუდიტორიაზე — ინჟინერს გადაწყვეტილებების ჟურნალი,
         კლიენტს შედეგი</td>
