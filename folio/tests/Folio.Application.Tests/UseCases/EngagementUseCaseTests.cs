@@ -16,7 +16,7 @@ public static class EngagementUseCaseTests
     {
         Check.Section("Feedback policy and moderation");
 
-        var policy = new UpdateFeedbackPolicyHandler(w.Portfolios, w.Uow, w.Clock);
+        var policy = new UpdateFeedbackPolicyHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
         Check.Ok(await policy.Handle(new UpdateFeedbackPolicyCommand(
                 owner, portfolioId, false, true, true, false), default), "feedback closed by policy");
 

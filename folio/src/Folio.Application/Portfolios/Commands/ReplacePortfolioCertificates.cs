@@ -13,8 +13,8 @@ public sealed class ReplacePortfolioCertificatesHandler : PortfolioCommandHandle
 {
     private readonly IDateTimeProvider _clock;
 
-    public ReplacePortfolioCertificatesHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public ReplacePortfolioCertificatesHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioCertificatesCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioCertificatesCommand c) => c.PortfolioId;

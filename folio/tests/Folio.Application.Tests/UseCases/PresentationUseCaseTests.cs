@@ -65,7 +65,7 @@ public static class PresentationUseCaseTests
             "while its owner reads it");
 
         // Published, and now the tokens are as public as the page they draw.
-        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock)
+        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock)
                 .Handle(new PublishPortfolioCommand(owner, draft.Value), default),
             "the portfolio is published");
         Check.Ok(await readTheme.Handle(new GetThemeQuery(null, hidden.Value), default),
@@ -93,7 +93,7 @@ public static class PresentationUseCaseTests
 
         Check.Section("Composition");
 
-        var sections = new ReplacePortfolioSectionsHandler(w.Portfolios, w.Uow, w.Clock);
+        var sections = new ReplacePortfolioSectionsHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
 
         var hover = new MotionSpecDto("OnHover",
             new[] { new MotionTrackDto("Opacity", new[] { new KeyframeDto(0m, 0m), new KeyframeDto(1m, 1m) }, 240) });
@@ -280,7 +280,7 @@ public static class PresentationUseCaseTests
             new CreatePortfolioCommand(owner, "mixed", "Mixed", "Two practices", "mixed@example.com"),
             default);
 
-        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock)
+        Check.Ok(await new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock)
             .Handle(new PublishPortfolioCommand(owner, mixed.Value), default), "a second portfolio publishes");
 
         var code = Discipline.Create("Backend", Slug.Create("backend").Value, 3).Value;

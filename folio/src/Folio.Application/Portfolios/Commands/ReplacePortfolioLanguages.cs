@@ -13,8 +13,8 @@ public sealed class ReplacePortfolioLanguagesHandler : PortfolioCommandHandler<R
 {
     private readonly IDateTimeProvider _clock;
 
-    public ReplacePortfolioLanguagesHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public ReplacePortfolioLanguagesHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioLanguagesCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioLanguagesCommand c) => c.PortfolioId;

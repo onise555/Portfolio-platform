@@ -13,8 +13,8 @@ public sealed class ReplacePortfolioSkillsHandler : PortfolioCommandHandler<Repl
 {
     private readonly IDateTimeProvider _clock;
 
-    public ReplacePortfolioSkillsHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public ReplacePortfolioSkillsHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(ReplacePortfolioSkillsCommand c) => c.ActorId;
     protected override Guid PortfolioOf(ReplacePortfolioSkillsCommand c) => c.PortfolioId;

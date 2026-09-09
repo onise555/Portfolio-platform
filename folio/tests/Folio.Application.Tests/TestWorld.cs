@@ -6,6 +6,16 @@ namespace Folio.Application.Tests;
 public sealed class TestWorld
 {
     public FixedClock Clock { get; } = new();
+
+    /// <summary>
+    /// No caller here names a version, so every conditional check passes and these suites stay
+    /// about the use case. The conditional write itself is proved over HTTP, where a real ETag
+    /// can be read and a stale one presented.
+    /// </summary>
+    public NoPreconditions Preconditions { get; } = new();
+
+    public FakeEntityVersions Versions { get; } = new();
+
     public FakeUnitOfWork Uow { get; } = new();
     public FakeUserRepository Users { get; } = new();
     public FakePortfolioRepository Portfolios { get; } = new();

@@ -81,6 +81,7 @@ public static class ReachabilityRules
                 : $"these allowances outlived their methods - {string.Join(", ", stale)}");
 
         EveryCommandFieldIsUsed(root);
+        PortfolioWritesAreConditional(root);
         ApiDoesNotRevalidate(root);
         TheVisitorIsNotIdentified(root);
         TestsRunTheSameSystem(root);
@@ -750,6 +751,98 @@ public static class ReachabilityRules
             if (name.Success && declaration.Contains(' ', StringComparison.Ordinal))
                 yield return name.Groups[1].Value;
         }
+    }
+
+
+    /// <summary>
+    /// Every command that writes a portfolio goes through the base handler, or says why not.
+    ///
+    /// <para><c>PortfolioCommandHandler</c> is where the conditional write is checked - it has the
+    /// aggregate loaded, so comparing the caller's <c>If-Match</c> against the stamp costs nothing,
+    /// which is the only reason the check fits inside ARCHITECTURE 06's write budget at all. A
+    /// handler that writes a portfolio without that base skips the check silently: it compiles,
+    /// it passes, and two tabs quietly overwrite each other on whichever form it serves.</para>
+    ///
+    /// <para>Four already stand outside it, each for its own reason, and they are named rather
+    /// than counted so that a fifth is a decision somebody makes on purpose.</para>
+    /// </summary>
+    private static void PortfolioWritesAreConditional(string root)
+    {
+        Check.Section("Reachability / a portfolio write is checked against the version it names");
+
+        var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["CreatePortfolioHandler"] =
+                "Creates. There is no prior version for a caller to have read.",
+            ["ChangePortfolioSlugHandler"] =
+                "Writes a slug redirect as well as the portfolio, so it owns its own transaction "
+                + "rather than the base's. Worth bringing across; not free.",
+            ["SetPortfolioLocaleHandler"] =
+                "One enum on the aggregate and nothing else. Left out when the base was written "
+                + "and never revisited.",
+            ["SetPortfolioThemeHandler"] =
+                "Resolves a theme in another aggregate before it writes, which the base's shape "
+                + "does not accommodate.",
+            ["SetPortfolioShowcaseHandler"] =
+                "Its own check reads the work items to see whether the showcase covers two "
+                + "disciplines, which is async, and the base's Apply is synchronous. That is a "
+                + "reason it stands outside the base, not a reason the showcase should be "
+                + "unconditional - this one is a gap, and the cheapest close is a shared "
+                + "precondition helper both can call.",
+            ["DeletePortfolioHandler"] =
+                "Deletes, and cascades to every row the portfolio owns. A conditional delete is a "
+                + "sensible thing to want and a different conversation from a conditional edit.",
+        };
+
+        var commands = Path.Combine(root, "folio", "src", "Folio.Application", "Portfolios", "Commands");
+
+        if (!Directory.Exists(commands))
+        {
+            Check.True(false, "the portfolio commands are on disk to be read");
+            return;
+        }
+
+        var handlers = new List<string>();
+        var conditional = new List<string>();
+
+        foreach (var file in Directory.EnumerateFiles(commands, "*.cs"))
+        {
+            var text = File.ReadAllText(file);
+
+            foreach (Match m in Regex.Matches(text, @"public sealed class (\w+Handler)\s*:\s*([^\r\n{]+)"))
+            {
+                handlers.Add(m.Groups[1].Value);
+                if (m.Groups[2].Value.Contains("PortfolioCommandHandler<", StringComparison.Ordinal))
+                    conditional.Add(m.Groups[1].Value);
+            }
+        }
+
+        Check.True(handlers.Count > 10,
+            $"{handlers.Count} portfolio command handler(s) were read, {conditional.Count} of them "
+            + "on the base that checks the version");
+
+        var unchecked_ = handlers
+            .Where(h => !conditional.Contains(h) && !allowed.ContainsKey(h))
+            .OrderBy(h => h, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(unchecked_.Count == 0,
+            unchecked_.Count == 0
+                ? "every portfolio write is conditional, or is named as an exception with a reason"
+                : "these write a portfolio without going through the base that checks If-Match, so "
+                  + "two tabs overwrite each other on the forms they serve - "
+                  + string.Join(", ", unchecked_));
+
+        var stale = allowed.Keys
+            .Where(h => conditional.Contains(h) || !handlers.Contains(h))
+            .OrderBy(h => h, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? $"and the {allowed.Count} exception(s) still describe handlers that exist and "
+                  + "still stand outside it"
+                : "these exceptions no longer describe the code - " + string.Join(", ", stale));
     }
 
 }

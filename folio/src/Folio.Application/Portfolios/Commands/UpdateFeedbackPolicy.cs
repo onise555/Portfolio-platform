@@ -14,8 +14,8 @@ public sealed class UpdateFeedbackPolicyHandler : PortfolioCommandHandler<Update
 {
     private readonly IDateTimeProvider _clock;
 
-    public UpdateFeedbackPolicyHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public UpdateFeedbackPolicyHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(UpdateFeedbackPolicyCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdateFeedbackPolicyCommand c) => c.PortfolioId;

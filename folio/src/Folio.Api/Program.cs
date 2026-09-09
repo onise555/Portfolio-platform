@@ -98,6 +98,7 @@ try
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+    builder.Services.AddScoped<IRequestPreconditions, HttpRequestPreconditions>();
 
     builder.Services.ConfigureHttpJsonOptions(options =>
     {

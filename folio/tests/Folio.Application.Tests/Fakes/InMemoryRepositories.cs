@@ -623,3 +623,27 @@ public sealed class FakeSiteMapSource : ISiteMapSource
         return new SiteMapPage(portfolio.Slug.Value, portfolio.PublishedAt, PortfolioChangedAt, items);
     }
 }
+
+/// <summary>A request that named no version, which is every request these suites make.</summary>
+public sealed class NoPreconditions : IRequestPreconditions
+{
+    public string? ExpectedVersion { get; set; }
+}
+
+/// <summary>
+/// Versions for the in-memory world.
+///
+/// <para><c>Of</c> answers a fixed value rather than null: null means "cannot report a version",
+/// which the handler refuses on purpose, and a fake that returned it would turn every conditional
+/// write in these suites into a refusal for a reason that has nothing to do with the use case.
+/// </para>
+/// </summary>
+public sealed class FakeEntityVersions : IEntityVersions
+{
+    public const string Version = "\"in-memory\"";
+
+    public Task<string?> Current(EntityKind kind, Guid id, CancellationToken ct) =>
+        Task.FromResult<string?>(Version);
+
+    public string? Of(object aggregate) => Version;
+}

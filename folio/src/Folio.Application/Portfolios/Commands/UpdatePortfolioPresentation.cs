@@ -20,8 +20,8 @@ public sealed class UpdatePortfolioSeoHandler : PortfolioCommandHandler<UpdatePo
 {
     private readonly IDateTimeProvider _clock;
 
-    public UpdatePortfolioSeoHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public UpdatePortfolioSeoHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(UpdatePortfolioSeoCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdatePortfolioSeoCommand c) => c.PortfolioId;

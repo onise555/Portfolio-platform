@@ -71,6 +71,12 @@ public static class ApiResults
             var r when r.EndsWith("forbidden", StringComparison.Ordinal) => StatusCodes.Status403Forbidden,
             var r when r.EndsWith("inactive", StringComparison.Ordinal) => StatusCodes.Status410Gone,
 
+            // A conditional write whose version had moved. 412 rather than the 409 the conflicts
+            // below get, because the client sent a precondition and it failed - which is what 412
+            // is for, and what IfMatchFilter answers for the routes that check this at the edge.
+            // Two paths to the same refusal must not answer with two different codes.
+            var r when r == "version_mismatch" => StatusCodes.Status412PreconditionFailed,
+
             // State-transition conflicts: the request is well formed, the resource simply is
             // not in a state that allows it. 409 tells a client to re-read, not to re-edit.
             var r when r.EndsWith("_taken", StringComparison.Ordinal)

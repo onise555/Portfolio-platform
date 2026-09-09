@@ -36,6 +36,29 @@ public sealed class EfEntityVersions : IEntityVersions
         return stamp is { } value ? $"\"{value:N}\"" : null;
     }
 
+    /// <summary>
+    /// The version of something the change tracker is already holding. No query: the stamp came
+    /// back with the row, so this is a lookup in memory.
+    /// </summary>
+    public string? Of(object aggregate)
+    {
+        var entry = _db.Entry(aggregate);
+
+        if (entry.State == EntityState.Detached) return null;
+        if (entry.Metadata.FindProperty(ConcurrencyStampInterceptor.PropertyName) is null) return null;
+
+        // OriginalValue, and the two are the same here today: the interceptor stamps a fresh value
+        // in SavingChanges, which runs after a handler has asked this, so nothing has replaced it
+        // yet. Swapping this for CurrentValue passes every test, which is exactly why the choice
+        // is worth stating rather than assuming - OriginalValue is by definition the value the row
+        // was loaded with, which is the thing a caller can have read, and it stays correct if the
+        // stamping ever moves earlier. CurrentValue would then silently become the version this
+        // write is about to write, and every conditional write would pass.
+        var stamp = entry.Property(ConcurrencyStampInterceptor.PropertyName).OriginalValue;
+
+        return stamp is Guid value ? $"\"{value:N}\"" : null;
+    }
+
     private static async Task<Guid?> Stamp<T>(IQueryable<T> query, CancellationToken ct) where T : class
     {
         var found = await query.AsNoTracking()

@@ -32,14 +32,14 @@ public static class ReachabilityUseCaseTests
             owner, "reachability", "Onise", "Fullstack Developer", "onise@example.com"), default);
         Check.Ok(portfolio, "a portfolio of its own to work on");
 
-        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow, w.Clock);
+        var profile = new UpdatePortfolioProfileHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
         await profile.Handle(new UpdatePortfolioProfileCommand(owner, portfolio.Value,
             "Onise", "Fullstack Developer", "Backend, games and film.", null, "Tbilisi",
             "OpenToWork", null), default);
 
         // Published, because the assertions below read the public projection - which is the only
         // place a missing field actually shows.
-        var publish = new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Clock);
+        var publish = new PublishPortfolioHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
         Check.Ok(await publish.Handle(new PublishPortfolioCommand(owner, portfolio.Value), default),
             "published, so the public projection can be read");
 
@@ -51,7 +51,7 @@ public static class ReachabilityUseCaseTests
 
     private static async Task PortfolioSeo(TestWorld w, Guid owner, Guid portfolioId)
     {
-        var seo = new UpdatePortfolioSeoHandler(w.Portfolios, w.Uow, w.Clock);
+        var seo = new UpdatePortfolioSeoHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
 
         Check.Ok(await seo.Handle(new UpdatePortfolioSeoCommand(owner, portfolioId,
                 "Onise Tsotsonava", "Backend, games and film."), default),

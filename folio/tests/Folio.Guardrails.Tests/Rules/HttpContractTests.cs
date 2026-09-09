@@ -2652,6 +2652,7 @@ public static class HttpContractTests
                 : "these were refused - " + string.Join("; ", remainder));
 
         await TwoTabsCannotOverwriteEachOther(client, caseStudyId);
+        await ThePortfolioIsConditionalToo(client, portfolioId);
 
         await SharedPortfolioIsTailored(client, visitor, portfolioId, disciplineId, gamesId,
             caseStudyId, otherItemId);
@@ -3948,6 +3949,96 @@ public static class HttpContractTests
         Check.True(after!.Title == "Backend, games and film",
             $"so the edit that was saved is the one that is there (\"{after.Title}\")");
 
+    }
+
+
+    /// <summary>
+    /// The portfolio honours a version too, and it costs nothing.
+    ///
+    /// <para>Fourteen commands write to a portfolio and all of them share one aggregate and one
+    /// stamp, so two tabs on two different forms overwrite each other. The obvious fix - hang
+    /// <c>IfMatchFilter</c> on all fourteen routes - was tried and reverted: the filter runs before
+    /// the load and has to fetch the version itself, which took the portfolio write from five
+    /// queries to six against ARCHITECTURE 06's budget of five, and this project had already
+    /// refused to raise that same budget rather than accept an extra read.</para>
+    ///
+    /// <para>So the check moved to where the aggregate is already in memory.
+    /// <c>PortfolioCommandHandler</c> compares the caller's <c>If-Match</c> against the stamp the
+    /// load brought back, which is free - and the budget assertion further up this file is what
+    /// proves it stayed free.</para>
+    ///
+    /// <para>A request that names no version is still allowed through. Demanding one on every
+    /// portfolio write is a separate decision that breaks every existing caller; this is the check
+    /// for callers that did say, and for them it is exact.</para>
+    /// </summary>
+    private static async Task ThePortfolioIsConditionalToo(HttpClient client, Guid portfolioId)
+    {
+        Check.Section("HTTP / a portfolio write honours the version it was written against");
+
+        // The profile form, because it goes through PortfolioCommandHandler. Four portfolio
+        // writes do not - ChangePortfolioSlug, SetPortfolioLocale, SetPortfolioTheme and
+        // DeletePortfolio each have their own handler - so those four are not conditional, and
+        // the rule below this one is what stops that list growing by accident.
+        async Task<HttpResponseMessage> SetHeadline(string? ifMatch, string headline)
+        {
+            var request = new HttpRequestMessage(
+                HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/profile")
+            {
+                Content = JsonContent.Create(new
+                {
+                    fullName = "Onise Tsotsonava",
+                    headline,
+                    bio = (string?)null,
+                    avatarId = (Guid?)null,
+                    location = (string?)null,
+                    availability = "OpenToWork",
+                    availabilityNote = (string?)null,
+                }),
+            };
+
+            if (ifMatch is not null) request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            return await client.SendAsync(request);
+        }
+
+        var read = await client.GetAsync($"/api/v1/portfolios/{portfolioId}");
+
+        var version = read.Headers.ETag?.Tag
+                      ?? (read.Headers.TryGetValues("ETag", out var tags) ? tags.FirstOrDefault() : null);
+
+        Check.True(!string.IsNullOrWhiteSpace(version),
+            $"the owner's read of a portfolio hands back a version ({version})");
+
+        if (string.IsNullOrWhiteSpace(version)) return;
+
+        // No header at all: allowed, because requiring one everywhere is a different decision.
+        var unconditional = await SetHeadline(null, "Written without naming a version");
+        Check.True(unconditional.IsSuccessStatusCode,
+            $"a write that names no version is still accepted ({(int)unconditional.StatusCode})");
+
+        // That write moved the stamp, so the version read above is now stale - which is exactly
+        // the second tab's situation.
+        var stale = await SetHeadline(version, "Written against a version that has moved");
+
+        Check.True(stale.StatusCode == HttpStatusCode.PreconditionFailed,
+            stale.StatusCode == HttpStatusCode.PreconditionFailed
+                ? "and one that names a version the portfolio has moved past is refused with 412"
+                : $"a stale version was accepted ({(int)stale.StatusCode}) - the fourteen forms "
+                  + "that share this aggregate can still overwrite each other silently");
+
+        Check.True(await CodeOf(stale) == "concurrency.version_mismatch",
+            $"with the code that says to re-read ({await CodeOf(stale)})");
+
+        // And the current version is accepted, so this refuses the stale rather than everything.
+        var fresh = await client.GetAsync($"/api/v1/portfolios/{portfolioId}");
+        var now = fresh.Headers.ETag?.Tag;
+
+        var accepted = await SetHeadline(now, "Backend, games and film");
+
+        Check.True(accepted.IsSuccessStatusCode,
+            accepted.IsSuccessStatusCode
+                ? "while the version it actually has is accepted"
+                : $"a current version was refused ({(int)accepted.StatusCode}) - the check refuses "
+                  + "everything, which passes the assertion above for the wrong reason");
     }
 
 }

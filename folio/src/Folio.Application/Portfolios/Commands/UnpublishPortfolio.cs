@@ -11,8 +11,8 @@ public sealed class UnpublishPortfolioHandler : PortfolioCommandHandler<Unpublis
 {
     private readonly IDateTimeProvider _clock;
 
-    public UnpublishPortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public UnpublishPortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(UnpublishPortfolioCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UnpublishPortfolioCommand c) => c.PortfolioId;

@@ -14,8 +14,8 @@ public sealed class UpdatePortfolioContactHandler : PortfolioCommandHandler<Upda
 {
     private readonly IDateTimeProvider _clock;
 
-    public UpdatePortfolioContactHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-        : base(portfolios, uow) => _clock = clock;
+    public UpdatePortfolioContactHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
     protected override Guid ActorOf(UpdatePortfolioContactCommand c) => c.ActorId;
     protected override Guid PortfolioOf(UpdatePortfolioContactCommand c) => c.PortfolioId;
