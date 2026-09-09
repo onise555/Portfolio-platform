@@ -1336,6 +1336,26 @@ public static class HttpContractTests
         Check.True((await CodeOf(lowContrast))?.StartsWith("palette.", StringComparison.Ordinal) == true,
             $"naming the colour that failed (got {await CodeOf(lowContrast)})");
 
+        // A body in the wrong shape, which is what a first integration actually sends. ThemePayload
+        // is declared non-nullable and System.Text.Json does not enforce that: a request that omits
+        // "theme" - or nests it differently - arrives at the handler as null, and the next
+        // dereference was a NullReferenceException the caller saw as a 500 with a trace id.
+        //
+        // Found by driving the running server rather than by reading the code: a hand-written
+        // theme payload used the wrong property names and the API answered "Unexpected error".
+        // A request in the wrong shape is a mistake worth naming, not an outage worth reporting.
+        var shapeless = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
+            new { name = "No theme in the body" });
+
+        Check.True(shapeless.StatusCode == HttpStatusCode.BadRequest,
+            shapeless.StatusCode == HttpStatusCode.BadRequest
+                ? $"a theme request carrying no theme is refused ({(int)shapeless.StatusCode})"
+                : $"a malformed theme request answered {(int)shapeless.StatusCode} - a caller's "
+                  + "shape mistake reads as the server falling over");
+
+        Check.True(await CodeOf(shapeless) == "theme.incomplete",
+            $"with a code that says what was missing ({await CodeOf(shapeless)})");
+
         var themeCreated = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
             ThemeBody("Readable", "#1A1A1A"));
         Check.True(themeCreated.StatusCode == HttpStatusCode.Created,

@@ -31,8 +31,31 @@ public sealed record DeleteThemeCommand(Guid ActorId, Guid ThemeId) : ICommand<b
 /// </summary>
 public static class ThemeBuilder
 {
-    public static Result<ThemePalette> Palette(PaletteDto d)
+    /// <summary>
+    /// The error a missing piece of a theme answers with.
+    ///
+    /// <para>These DTOs are positional records whose members are declared non-nullable, and
+    /// System.Text.Json does not enforce that: a body naming the properties differently - or
+    /// omitting a nested object entirely - deserialises to a record full of nulls, and the first
+    /// dereference is a NullReferenceException the handler turns into a 500. The contract says
+    /// the field is required and the runtime does not, which is the same gap as any other field
+    /// that reads as finished and is not.</para>
+    ///
+    /// <para>A caller who sends the wrong shape has made a mistake, and a mistake in a request is
+    /// a 400 that names the part that was missing - not an unhandled exception and a trace id.</para>
+    /// </summary>
+    private static Error Missing(string part) =>
+        new Error("theme.incomplete", $"The theme is missing its {part}.");
+
+    /// <summary>No theme in the body at all - the commonest shape mistake, and the one that used
+    /// to answer 500.</summary>
+    public static readonly Error MissingTheme =
+        new Error("theme.incomplete", "The request carries no theme.");
+
+    public static Result<ThemePalette> Palette(PaletteDto? d)
     {
+        if (d is null) return Result<ThemePalette>.Fail(Missing("palette"));
+
         var colors = new[] { d.Background, d.Surface, d.Text, d.MutedText, d.Accent, d.Border };
         var parsed = new Color[colors.Length];
 
@@ -46,16 +69,20 @@ public static class ThemeBuilder
         return ThemePalette.Create(parsed[0], parsed[1], parsed[2], parsed[3], parsed[4], parsed[5]);
     }
 
-    public static Result<FontFamily> Font(FontDto d)
+    public static Result<FontFamily> Font(FontDto? d)
     {
+        if (d is null) return Result<FontFamily>.Fail(Missing("typeface"));
+
         var fallback = Mapping.ToEnum<FontFallback>(d.Fallback, "font.fallback");
         return fallback.IsFailure
             ? Result<FontFamily>.Fail(fallback.Error)
             : FontFamily.Create(d.Name, fallback.Value);
     }
 
-    public static Result<MotionTokens> Motion(MotionTokensDto d)
+    public static Result<MotionTokens> Motion(MotionTokensDto? d)
     {
+        if (d is null) return Result<MotionTokens>.Fail(Missing("motion tokens"));
+
         var small = Duration.Create(d.SmallMs);
         if (small.IsFailure) return Result<MotionTokens>.Fail(small.Error);
 
@@ -97,6 +124,13 @@ public sealed class CreateThemeHandler : ICommandHandler<CreateThemeCommand, Gui
     {
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
         if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
+
+        // The payload itself, before anything inside it. ThemePayload is declared non-nullable on
+        // the request and System.Text.Json does not enforce that: a body that omits "theme", or
+        // spells it differently, arrives here as null and the next line is a
+        // NullReferenceException the caller sees as a 500 with a trace id. A request in the wrong
+        // shape is a mistake worth naming, not an outage worth reporting.
+        if (c.Theme is null) return Result<Guid>.Fail(ThemeBuilder.MissingTheme);
 
         var light = ThemeBuilder.Palette(c.Theme.Light);
         if (light.IsFailure) return Result<Guid>.Fail(light.Error);
@@ -156,7 +190,9 @@ public sealed class UpdateThemeHandler : ICommandHandler<UpdateThemeCommand, boo
 
     public async Task<Result<bool>> Handle(UpdateThemeCommand c, CancellationToken ct)
     {
-        var theme = await _themes.GetById(new PresentationProfileId(c.ThemeId), ct);
+                if (c.Theme is null) return Result<bool>.Fail(ThemeBuilder.MissingTheme);
+
+var theme = await _themes.GetById(new PresentationProfileId(c.ThemeId), ct);
         if (theme is null) return Result<bool>.Fail(ApplicationErrors.ThemeNotFound);
 
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, theme.PortfolioId.Value, c.ActorId, ct);

@@ -325,6 +325,7 @@ public static class ErrorCatalogue
             "This resource has changed since it was read. Read it again and re-apply the edit."),
         new("concurrency.version_unavailable",
             "This resource cannot report a version, so a conditional write cannot be checked."),
+        new("theme.incomplete", "The theme is missing one of its required parts."),
         new("pitch.headline", "Headline exceeds 120 characters."),
         new("pitch.bio", "Bio exceeds 2000 characters."),
         new("sharelink.label", "Label is required (max 80 chars)."),
