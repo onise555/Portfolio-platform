@@ -15,10 +15,10 @@ public sealed class LinkCheckConfiguration : IEntityTypeConfiguration<LinkCheck>
         // would each count failures separately, so neither would reach the threshold and the
         // owner would never be told about a link that has been dead for a month.
         //
-        // Keyed on the hash rather than the address: SQL Server refuses a non-clustered index key
-        // wider than 900 bytes, and a uniqueidentifier plus nvarchar(2048) is four thousand. The
-        // first version of this indexed the URL itself, applied cleanly on SQLite, and would have
-        // failed on the provider that actually deploys - which no test here could have seen.
+        // Keyed on the hash rather than the address. SQL Server caps a non-clustered index key at
+        // 1,700 bytes and a uniqueidentifier plus nvarchar(2048) is 4,112 - but it creates the
+        // index anyway with a warning, so the migration applies and the failure arrives later, at
+        // the INSERT of the first URL long enough to exceed the limit.
         b.HasIndex(x => new { x.PortfolioId, x.UrlHash }).IsUnique();
 
         // No foreign key to Portfolios: ARCHITECTURE 05 keeps references across aggregate

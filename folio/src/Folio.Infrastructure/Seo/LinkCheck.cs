@@ -34,12 +34,14 @@ public sealed class LinkCheck
     /// <summary>
     /// The address, hashed, because the unique index has to be on something narrow.
     ///
-    /// <para>SQL Server caps a non-clustered index key at 900 bytes. A portfolio id is sixteen of
-    /// those and <c>nvarchar(2048)</c> is four thousand more, so a unique index over
-    /// (PortfolioId, Url) is refused by the server outright - the migration fails, and no test in
-    /// this repository could see it, because SQLite has no such limit and the whole suite runs on
-    /// SQLite. It would have appeared on the first deploy as a migration that would not apply,
-    /// which is precisely the difference ADR-19 exists about.</para>
+    /// <para>SQL Server caps a non-clustered index key at 1,700 bytes. A portfolio id is sixteen
+    /// of those and <c>nvarchar(2048)</c> is four thousand more, so a unique index over
+    /// (PortfolioId, Url) is 4,112 - and the failure is not where it looks. SQL Server creates
+    /// such an index with a warning nobody reads, so the migration applies and the deploy is
+    /// green; it then refuses the individual INSERT whose key actually exceeds the limit, with
+    /// error 1946. The table would have worked for short addresses and failed for any URL past
+    /// about 842 characters, which is the length a store listing or an embed reaches, months
+    /// after the deploy that looked fine.</para>
     ///
     /// <para>Lower-cased before hashing, so the index agrees with the case-insensitive comparison
     /// the checker uses when it matches a stored row to a cited link. If they disagreed, the same

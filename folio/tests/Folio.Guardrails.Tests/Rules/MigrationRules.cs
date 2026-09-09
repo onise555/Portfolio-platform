@@ -46,25 +46,34 @@ public static class MigrationRules
     }
 
     /// <summary>
-    /// No index key is wider than SQL Server will accept.
+    /// No index key is wider than the rows that will go into it.
     ///
-    /// <para>SQL Server refuses a non-clustered index key over 900 bytes, and refuses it at
-    /// creation rather than at insert - so the migration itself will not apply. SQLite has no such
-    /// limit, the entire suite runs on SQLite, and the schema every other test sees is built from
-    /// the model rather than from a migration. A unique index over a portfolio id and an
-    /// <c>nvarchar(2048)</c> URL is 4,112 bytes: it applied cleanly here and would have stopped the
-    /// first deploy dead, with nothing in two and a half thousand checks having an opinion. That
-    /// gap is the whole subject of ADR-19.</para>
+    /// <para><b>The failure is at insert, not at create.</b> That is the whole reason this check
+    /// has to exist, and it is the opposite of what it looks like. SQL Server accepts an oversized
+    /// index with a warning nobody reads - <c>CREATE INDEX</c> succeeds, the migration applies, the
+    /// deploy is green - and then refuses the individual INSERT whose key actually exceeds the
+    /// limit, with error 1946. So the table works for short values and fails for long ones, months
+    /// later, for the rows most likely to be interesting.</para>
     ///
-    /// <para>Measured from the model rather than by reading the migration text, so an index that is
-    /// too wide fails the moment it is configured rather than the moment somebody remembers to
-    /// scaffold a migration from it.</para>
+    /// <para>Both numbers below are measured against a real LocalDB rather than remembered:
+    /// <c>1700</c> bytes for a non-clustered index and <c>900</c> for a clustered one, which is the
+    /// primary key. The often-quoted 900 applies only to the clustered case; using it for both
+    /// would fail perfectly valid indexes.</para>
+    ///
+    /// <para>Nothing else here can see this. <c>SqlServerTests</c> applies every migration to a real
+    /// server and would stay green, because creating the index is not what fails - and the SQLite
+    /// harness has no key limit at all. A unique index over a portfolio id and an
+    /// <c>nvarchar(2048)</c> URL is 4,112 bytes: it applies, and then rejects any URL beyond about
+    /// 842 characters, which is exactly the length a store listing or an embed reaches.</para>
     /// </summary>
     private static void IndexKeysFitSqlServer()
     {
-        Check.Section("Migrations / every index key fits the provider that deploys");
+        Check.Section("Migrations / every index key fits the rows that go in it");
 
-        const int limit = 900;
+        // Measured, not remembered: LocalDB reports 1700 for a non-clustered index and 900 for a
+        // clustered one, and warns at creation before failing at insert with error 1946.
+        const int nonClustered = 1700;
+        const int clustered = 900;
 
         var previous = Environment.GetEnvironmentVariable("FOLIO_PROVIDER");
         Environment.SetEnvironmentVariable("FOLIO_PROVIDER", "SqlServer");
@@ -78,28 +87,45 @@ public static class MigrationRules
 
             foreach (var entity in context.GetService<IDesignTimeModel>().Model.GetEntityTypes())
             {
+                // The primary key is the clustered index unless something says otherwise, and it
+                // gets the tighter limit.
+                if (entity.FindPrimaryKey() is { } key)
+                {
+                    measured++;
+                    var keyWidth = key.Properties.Sum(Width);
+
+                    if (keyWidth > clustered)
+                        oversized.Add($"{entity.GetTableName()} primary key "
+                                      + string.Join("+", key.Properties.Select(p => p.Name))
+                                      + $" is {keyWidth} bytes, over the clustered limit of {clustered}");
+                }
+
                 foreach (var index in entity.GetIndexes())
                 {
                     measured++;
 
                     var width = index.Properties.Sum(Width);
 
-                    if (width > limit)
+                    if (width > nonClustered)
                         oversized.Add($"{entity.GetTableName()}."
                                       + string.Join("+", index.Properties.Select(p => p.Name))
-                                      + $" is {width} bytes"
+                                      + $" is {width} bytes, over the non-clustered limit of "
+                                      + $"{nonClustered}"
                                       + (index.IsUnique ? " (unique)" : string.Empty));
                 }
             }
 
-            Check.True(measured > 10, $"{measured} index(es) were measured against SQL Server's limit");
+            Check.True(measured > 10, $"{measured} index(es) and key(s) were measured");
 
             Check.True(oversized.Count == 0,
                 oversized.Count == 0
-                    ? $"every index key is within SQL Server's {limit}-byte limit"
-                    : $"these index keys exceed SQL Server's {limit} bytes, so the migration that "
-                      + "creates them will not apply - and nothing else here can see it, because "
-                      + "the suite runs on SQLite: " + string.Join("; ", oversized));
+                    ? $"every index key fits SQL Server ({nonClustered} bytes non-clustered, "
+                      + $"{clustered} clustered)"
+                    : "these keys are wider than SQL Server allows. It creates them anyway, with "
+                      + "a warning, and then refuses the individual INSERT whose values are long "
+                      + "enough to exceed the limit - so the migration applies, the deploy is "
+                      + "green, and the table fails months later on the longest values: "
+                      + string.Join("; ", oversized));
         }
         finally
         {
