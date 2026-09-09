@@ -65,14 +65,22 @@ public sealed record WithdrawFeedbackRequest(string Reason);
 public sealed record ReplyRequest(string Text);
 
 // Sharing
+/// <summary>
+/// <c>DisciplineIds</c> and <c>TagIds</c>, spelled the way every other request and every DTO in
+/// this API spells them. They were <c>Disciplines</c> and <c>Tags</c> here alone, and the cost of
+/// that was specific: a client following the convention it had learned everywhere else sent
+/// <c>disciplineIds</c>, System.Text.Json ignored the member it did not know, and the API answered
+/// 201 with an <b>unfiltered</b> link. On the one endpoint whose entire job is narrowing what a
+/// stranger is shown, the failure was silent and in the direction of showing more.
+/// </summary>
 public sealed record CreateShareLinkRequest(
     string Label, DateTimeOffset ExpiresAt, IReadOnlyList<Guid>? HighlightedWorkItems,
     string? IntroMessage, string Lens = "None",
     bool IncludesDrafts = false, Guid? ScopedTo = null, Guid? Focus = null,
     string? PrivateNote = null,
-    IReadOnlyList<Guid>? Disciplines = null,
+    IReadOnlyList<Guid>? DisciplineIds = null,
     IReadOnlyList<string>? Facets = null,
-    IReadOnlyList<Guid>? Tags = null,
+    IReadOnlyList<Guid>? TagIds = null,
     string? Headline = null,
     string? Bio = null);
 

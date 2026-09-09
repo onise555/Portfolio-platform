@@ -24,7 +24,7 @@ public static class ShareLinkEndpoints
             var result = await h.Handle(new CreateShareLinkCommand(actor, portfolioId, r.Label, r.ExpiresAt,
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
                 r.IncludesDrafts, r.ScopedTo, r.Focus, r.PrivateNote,
-                r.Disciplines, r.Facets, r.Tags, r.Headline, r.Bio), ct);
+                r.DisciplineIds, r.Facets, r.TagIds, r.Headline, r.Bio), ct);
             return ApiResults.Created(result, dto => dto.Url);
         })
             .WithName("CreateShareLink")

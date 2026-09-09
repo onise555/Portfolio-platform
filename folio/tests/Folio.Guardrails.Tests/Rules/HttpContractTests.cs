@@ -1771,7 +1771,7 @@ public static class HttpContractTests
                 expiresAt = DateTimeOffset.UtcNow.AddDays(7),
                 introMessage = "Two pieces that are about the same problem.",
                 lens = "Engineer",
-                disciplines = new[] { gamesId },
+                disciplineIds = new[] { gamesId },
             });
 
         Check.True(tailored.StatusCode == HttpStatusCode.Created,
@@ -1929,8 +1929,19 @@ public static class HttpContractTests
                 },
                 "the profile"),
 
+            // "links" was the member name here for as long as this walkthrough has existed, and
+            // the record has always called them Socials - so the list was dropped on every run and
+            // the write was asserted with nothing in it. Refusing unknown members is what surfaced
+            // that; sending a real one is what keeps it surfaced.
             ($"/api/v1/portfolios/{portfolioId}/contact",
-                new { email = "owner@example.com", links = Array.Empty<object>() },
+                new
+                {
+                    email = "owner@example.com",
+                    socials = new[]
+                    {
+                        new { kind = "GitHub", label = "Source", url = "https://github.com/onise" },
+                    },
+                },
                 "the contact details"),
 
             ($"/api/v1/portfolios/{portfolioId}/experience",
@@ -2024,6 +2035,14 @@ public static class HttpContractTests
             rejected.Count == 0
                 ? $"all {contentWrites.Length} of the owner's content writes were accepted"
                 : "these writes were refused - " + string.Join(", ", rejected));
+
+        // Accepted is not the same as stored. A nested list that never arrives is accepted every
+        // time - which is exactly what the contact's socials did for as long as this walkthrough
+        // has run - so one of them is read back rather than assumed.
+        var contactBack = await client.GetFromJsonAsync<OwnerPortfolioRow>(
+            $"/api/v1/portfolios/{portfolioId}");
+        Check.True(contactBack?.Content.Contact?.Socials?.Any(x => x.Kind == "GitHub") == true,
+            "and the social link written with them came back, rather than being quietly dropped");
 
         // And the consequence that was missing until today: each of those raised an event, so the
         // caches were told. Counted rather than named, because what matters is that the writes
@@ -3260,6 +3279,11 @@ public static class HttpContractTests
     /// </summary>
 
 
+    private sealed record OwnerPortfolioRow(OwnerContentRow Content);
+    private sealed record OwnerContentRow(ContactRow? Contact);
+    private sealed record ContactRow(string Email, IReadOnlyList<SocialRow>? Socials);
+    private sealed record SocialRow(string Kind, string? Label, string Url);
+
     private static object Palette(string text) => new
     {
         background = "#FFFFFF",
@@ -3402,7 +3426,7 @@ public static class HttpContractTests
                 expiresAt = DateTimeOffset.UtcNow.AddDays(7),
                 lens = "Client",
                 includesDrafts = true,
-                disciplines = new[] { gamesDiscipline },
+                disciplineIds = new[] { gamesDiscipline },
                 // Who the owner is, for this reader. The filter could already leave a whole
                 // practice out of a link while the headline above it went on naming that
                 // practice to everybody - choosing the work and not the sentence introducing
@@ -3422,7 +3446,7 @@ public static class HttpContractTests
                 expiresAt = DateTimeOffset.UtcNow.AddDays(7),
                 lens = "Engineer",
                 includesDrafts = true,
-                disciplines = new[] { codeDiscipline },
+                disciplineIds = new[] { codeDiscipline },
             });
 
         var engineerLink = await toEngineer.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
@@ -3676,7 +3700,7 @@ public static class HttpContractTests
                 label = "For a festival",
                 expiresAt = DateTimeOffset.UtcNow.AddDays(7),
                 lens = "Client",
-                disciplines = new[] { unattributed },
+                disciplineIds = new[] { unattributed },
             });
 
         var warned = await filmOnly.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
@@ -3698,7 +3722,7 @@ public static class HttpContractTests
                 label = "For an engineering lead, again",
                 expiresAt = DateTimeOffset.UtcNow.AddDays(7),
                 lens = "Engineer",
-                disciplines = new[] { codeDiscipline },
+                disciplineIds = new[] { codeDiscipline },
             });
 
         var unwarned = await quiet.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();

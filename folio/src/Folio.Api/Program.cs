@@ -104,6 +104,19 @@ try
     {
         options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+
+        // A member this API does not know is a mistake, and silence is the worst answer to it.
+        // The case that made this a rule: CreateShareLinkRequest called its filter Disciplines
+        // while every other request and DTO called it DisciplineIds, so a client that had learned
+        // the convention sent disciplineIds, the member was dropped, and the API answered 201 with
+        // an unfiltered link. On the endpoint whose whole job is narrowing what a stranger sees,
+        // the failure was silent and in the direction of showing more.
+        //
+        // Refusing is worth the strictness here because nothing is deployed against this contract
+        // yet, and because the alternative is a class of bug with no symptom: the request looks
+        // accepted, the field is simply gone, and the wrongness shows up in what somebody else
+        // sees. A typo answers 400 now, on the first call, naming the member.
+        options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
     });
 
     // A JSON API has no reason to accept megabytes: cap the body before model binding runs.
