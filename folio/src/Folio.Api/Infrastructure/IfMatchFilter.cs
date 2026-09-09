@@ -88,4 +88,62 @@ public static class IfMatchExtensions
             .AddEndpointFilter(new IfMatchFilter(kind, routeParameter))
             .Produces(StatusCodes.Status412PreconditionFailed)
             .Produces(StatusCodes.Status428PreconditionRequired);
+
+    /// <summary>
+    /// Puts the resource's current version on the read, so a client has something to echo.
+    ///
+    /// <para>Without this the conditional write is impossible to satisfy honestly. The 428 says
+    /// "read the resource first and echo its ETag", and no owner-facing read has ever sent one:
+    /// <c>CachedResults</c> sets an ETag on the public pages and it is a hash of the payload
+    /// rather than the concurrency stamp, and the only other place is <c>IfMatchFilter</c> itself,
+    /// echoing the version back <em>after</em> a write that already had to name it. A caller could
+    /// obtain a version only by first making the write that requires one.</para>
+    ///
+    /// <para>So the two routes that required a conditional write could not be called correctly by
+    /// anybody, and the suite passed because it sent <c>If-Match: *</c> - the wildcard opt-out,
+    /// which is the one value that skips the check the test exists to prove. The mechanism was
+    /// written, wired, tested, and unusable.</para>
+    /// </summary>
+    public static RouteHandlerBuilder EmitsVersion(
+        this RouteHandlerBuilder builder, EntityKind kind, string routeParameter) =>
+        builder.AddEndpointFilter(new VersionHeaderFilter(kind, routeParameter));
+}
+
+/// <summary>
+/// Sets <c>ETag</c> on a successful read to the resource's concurrency stamp - the same value
+/// <see cref="IfMatchFilter"/> compares against, so what a client reads is what it can send back.
+/// </summary>
+public sealed class VersionHeaderFilter : IEndpointFilter
+{
+    private readonly EntityKind _kind;
+    private readonly string _routeParameter;
+
+    public VersionHeaderFilter(EntityKind kind, string routeParameter)
+    {
+        _kind = kind;
+        _routeParameter = routeParameter;
+    }
+
+    public async ValueTask<object?> InvokeAsync(
+        EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var result = await next(context);
+
+        var http = context.HttpContext;
+
+        // Only on a read that succeeded. A 404 or a 403 has no version to report, and putting one
+        // on a refusal would say the resource exists.
+        if (http.Response.StatusCode is < 200 or >= 300) return result;
+
+        if (http.Request.RouteValues[_routeParameter]?.ToString() is not { } raw
+            || !Guid.TryParse(raw, out var id))
+            return result;
+
+        var versions = http.RequestServices.GetRequiredService<IEntityVersions>();
+        var current = await versions.Current(_kind, id, http.RequestAborted);
+
+        if (current is not null) http.Response.Headers.ETag = current;
+
+        return result;
+    }
 }

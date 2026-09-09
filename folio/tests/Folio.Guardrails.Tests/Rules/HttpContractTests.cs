@@ -2651,6 +2651,8 @@ public static class HttpContractTests
                 ? "the remainder of the surface answered"
                 : "these were refused - " + string.Join("; ", remainder));
 
+        await TwoTabsCannotOverwriteEachOther(client, caseStudyId);
+
         await SharedPortfolioIsTailored(client, visitor, portfolioId, disciplineId, gamesId,
             caseStudyId, otherItemId);
 
@@ -3847,4 +3849,105 @@ public static class HttpContractTests
     private sealed record PlayRow(string Status, string? PlayableUrl, List<string> Platforms);
 
     private sealed record ErrorEntryRow(string Code, string Module, string Reason, int Status, string Title, string Message);
+
+    /// <summary>
+    /// The second tab is refused rather than allowed to overwrite the first.
+    ///
+    /// <para>EF has checked a concurrency stamp on every save since the interceptor was written,
+    /// which closes the window inside one request and does nothing about the one that matters: two
+    /// tabs open on the same portfolio, both loaded before either saved. Each request loads fresh,
+    /// so the second sees the first's data, applies whatever was on the person's screen, and saves
+    /// happily. The edit that was lost is never mentioned to anybody.</para>
+    ///
+    /// <para><c>IfMatchFilter</c> was written for exactly this and applied to two routes - a work
+    /// item and a page. <c>EntityKind</c> lists four kinds and <c>EfEntityVersions</c> implements
+    /// all four; <c>Portfolio</c> and <c>PresentationProfile</c> were never passed to it. So the
+    /// fourteen forms that edit a portfolio - profile, contact, sections, skills, the history,
+    /// every one of them - had the outside half of the protection built, implemented, and wired to
+    /// nothing.</para>
+    ///
+    /// <para>One stamp covers the whole aggregate, so an edit to the skills form can be refused
+    /// because somebody edited the experience form. That is coarse and it is the accepted trade:
+    /// being told to re-read costs a person ten seconds, and silently losing what they wrote costs
+    /// them the work and never tells them it happened.</para>
+    /// </summary>
+    private static async Task TwoTabsCannotOverwriteEachOther(HttpClient client, Guid workItemId)
+    {
+        Check.Section("HTTP / two tabs cannot silently overwrite each other");
+
+        async Task<HttpResponseMessage> Edit(string? ifMatch, string headline)
+        {
+            var request = new HttpRequestMessage(
+                HttpMethod.Put, $"/api/v1/work/{workItemId}")
+            {
+                Content = JsonContent.Create(new
+                {
+                    title = headline,
+                    summary = "Edited by one of two tabs that both read the same version.",
+                    start = "2025-01-01",
+                    end = (string?)null,
+                }),
+            };
+
+            if (ifMatch is not null) request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+
+            return await client.SendAsync(request);
+        }
+
+        var withoutHeader = await Edit(null, "No version named");
+
+        Check.True(withoutHeader.StatusCode == HttpStatusCode.PreconditionRequired,
+            $"a write that names no version is refused with 428 ({(int)withoutHeader.StatusCode}) - "
+            + "the client cannot say what it was editing, which is a bug in the client");
+
+        Check.True(await CodeOf(withoutHeader) == "concurrency.if_match_required",
+            $"with the code that says what to send ({await CodeOf(withoutHeader)})");
+
+        // What both tabs read.
+        var read = await client.GetAsync($"/api/v1/work/{workItemId}");
+
+        // Read without throwing when it is absent, because absent is the failure this is for and
+        // a guardrail that crashes reports nothing: the 428 above tells a client to "read the
+        // resource first and echo its ETag", and until EmitsVersion existed no owner-facing read
+        // ever sent one. The only other ETag in the system is a hash of a public payload, and the
+        // only other place the version appears is the write filter echoing it back after a write
+        // that already had to name it. A caller could obtain a version only by first making the
+        // write that requires one.
+        var version = read.Headers.ETag?.Tag
+                      ?? (read.Headers.TryGetValues("ETag", out var tags) ? tags.FirstOrDefault() : null);
+
+        Check.True(!string.IsNullOrWhiteSpace(version),
+            !string.IsNullOrWhiteSpace(version)
+                ? $"the read hands back a version to echo ({version})"
+                : "the read sends no ETag, so the conditional write it guards cannot be satisfied "
+                  + "by any client except with the wildcard - which skips the check entirely");
+
+        if (string.IsNullOrWhiteSpace(version)) return;
+
+        // The first tab saves.
+        var first = await Edit(version, "Backend, games and film");
+
+        Check.True(first.IsSuccessStatusCode,
+            $"the first tab saves against the version it read ({(int)first.StatusCode})");
+
+        // The second tab saves the same version it read a moment ago - which is now stale.
+        var second = await Edit(version, "Something the first tab never saw");
+
+        Check.True(second.StatusCode == HttpStatusCode.PreconditionFailed,
+            second.StatusCode == HttpStatusCode.PreconditionFailed
+                ? $"and the second is refused with 412 rather than overwriting it"
+                : $"the second tab overwrote the first silently ({(int)second.StatusCode}) - "
+                  + "the edit that was lost is never mentioned to anybody");
+
+        Check.True(await CodeOf(second) == "concurrency.version_mismatch",
+            $"with the code that says to re-read ({await CodeOf(second)})");
+
+        // And the first tab's edit is what survived, which is the property all of this is for.
+        var after = await client.GetFromJsonAsync<WorkTitleRow>($"/api/v1/work/{workItemId}");
+
+        Check.True(after!.Title == "Backend, games and film",
+            $"so the edit that was saved is the one that is there (\"{after.Title}\")");
+
+    }
+
 }

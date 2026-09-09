@@ -133,7 +133,8 @@ public static class WorkEndpoints
         item.MapGet("/", (Guid workItemId, ICurrentUser user,
                 IQueryHandler<GetWorkItemByIdQuery, WorkItemDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetWorkItemByIdQuery(actor, workItemId), ct)))
-            .WithName("GetWorkItem");
+            .WithName("GetWorkItem")
+            .EmitsVersion(EntityKind.WorkItem, "workItemId");
 
         item.MapPut("/", (Guid workItemId, UpdateWorkBasicsRequest r, ICurrentUser user,
                 ICommandHandler<UpdateWorkItemBasicsCommand, bool> h, CancellationToken ct) =>

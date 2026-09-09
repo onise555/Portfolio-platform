@@ -1,3 +1,4 @@
+using Folio.Api.Infrastructure;
 using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
@@ -48,7 +49,8 @@ public static class PortfolioEndpoints
         group.MapGet("/{id:guid}", (Guid id, ICurrentUser user,
                 IQueryHandler<GetPortfolioByIdQuery, PortfolioAdminDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetPortfolioByIdQuery(actor, id), ct)))
-            .WithName("GetPortfolio");
+            .WithName("GetPortfolio")
+            .EmitsVersion(EntityKind.Portfolio, "id");
 
         group.MapPost("/", async (CreatePortfolioRequest r, ICurrentUser user,
             ICommandHandler<CreatePortfolioCommand, Guid> h, CancellationToken ct) =>
