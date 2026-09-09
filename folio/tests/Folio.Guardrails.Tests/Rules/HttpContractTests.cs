@@ -2671,6 +2671,7 @@ public static class HttpContractTests
                 ? "the remainder of the surface answered"
                 : "these were refused - " + string.Join("; ", remainder));
 
+        await AnEmptyEntryIsRefused(client, portfolioId, caseStudyId);
         await TwoTabsCannotOverwriteEachOther(client, caseStudyId);
         await ThePortfolioIsConditionalToo(client, portfolioId);
 
@@ -4118,6 +4119,69 @@ public static class HttpContractTests
                 ? "while the version it actually has is accepted"
                 : $"a current version was refused ({(int)accepted.StatusCode}) - the check refuses "
                   + "everything, which passes the assertion above for the wrong reason");
+    }
+
+
+    /// <summary>
+    /// A list holding nothing is a bad request, not a crashed server.
+    ///
+    /// <para>Every collection on these requests is declared with non-nullable elements, and
+    /// System.Text.Json does not enforce that: <c>{"entries":[null]}</c> deserialises to a list
+    /// holding one null, the factory dereferences it, and the caller gets 500 and a trace id.
+    /// Nine endpoints did this - every list the API accepts - and it is the shape a half-written
+    /// client sends: an editor that renders an empty row and posts it before anybody has typed.</para>
+    ///
+    /// <para>Found by driving the running server after one 500 turned up by accident, then asking
+    /// the same question of every list rather than only the one that failed. Fixed in
+    /// <c>Mapping.All</c>, which all nine pass through, plus the append-block path that maps a
+    /// single object without it - so this checks all of them, because one guard covering nine
+    /// callers is exactly the thing that can be moved and quietly stop covering eight.</para>
+    /// </summary>
+    private static async Task AnEmptyEntryIsRefused(
+        HttpClient client, Guid portfolioId, Guid workItemId)
+    {
+        Check.Section("HTTP / an empty entry in a list is refused, not thrown on");
+
+        var lists = new (string What, HttpMethod Method, string Path, object Body)[]
+        {
+            ("sections", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/sections",
+                new { sections = new object?[] { null } }),
+            ("skills", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/skills",
+                new { entries = new object?[] { null } }),
+            ("experience", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/experience",
+                new { entries = new object?[] { null } }),
+            ("education", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/education",
+                new { entries = new object?[] { null } }),
+            ("certificates", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/certificates",
+                new { entries = new object?[] { null } }),
+            ("languages", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/languages",
+                new { entries = new object?[] { null } }),
+            ("blocks", HttpMethod.Put, $"/api/v1/work/{workItemId}/blocks",
+                new { blocks = new object?[] { null } }),
+            ("awards", HttpMethod.Put, $"/api/v1/work/{workItemId}/awards",
+                new { awards = new object?[] { null } }),
+            ("one appended block", HttpMethod.Post, $"/api/v1/work/{workItemId}/blocks",
+                new { block = (object?)null }),
+        };
+
+        var crashed = new List<string>();
+
+        foreach (var (what, method, path, body) in lists)
+        {
+            var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+            var response = await client.SendAsync(request);
+
+            if (response.StatusCode != HttpStatusCode.BadRequest)
+                crashed.Add($"{what} -> {(int)response.StatusCode} {await CodeOf(response)}");
+        }
+
+        Check.True(crashed.Count == 0,
+            crashed.Count == 0
+                ? $"all {lists.Length} list endpoints refuse an empty entry with 400"
+                : "these answered something other than 400 for a list holding nothing - a caller's "
+                  + "shape mistake reading as the server falling over: " + string.Join("; ", crashed));
     }
 
 }

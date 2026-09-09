@@ -35,10 +35,15 @@ public sealed class ReplaceWorkItemBlocksHandler : ICommandHandler<ReplaceWorkIt
         var blocks = new List<ContentBlock>(c.Blocks.Count);
         for (var i = 0; i < c.Blocks.Count; i++)
         {
-            var existing = c.Blocks[i].Id is { } known && previous.TryGetValue(known, out var kept)
+            // Read after the null check, not before it. The carry-over lookup dereferenced the
+            // entry to find its id, so a list holding nothing threw here rather than being
+            // refused by the mapper a line later.
+            var entry = c.Blocks[i];
+
+            var existing = entry?.Id is { } known && previous.TryGetValue(known, out var kept)
                 ? kept : null;
 
-            var mapped = BlockMapper.ToDomain(i, c.Blocks[i], existing);
+            var mapped = BlockMapper.ToDomain(i, entry, existing);
             if (mapped.IsFailure) return Result<int>.Fail(mapped.Error);
             blocks.Add(mapped.Value);
         }

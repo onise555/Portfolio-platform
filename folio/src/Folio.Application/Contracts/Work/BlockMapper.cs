@@ -16,8 +16,16 @@ public static class BlockMapper
     /// in the response.</para>
     /// </summary>
     public static Result<ContentBlock> ToDomain(
-        int order, BlockDto dto, Domain.Work.BlockStyle? existing = null)
+        int order, BlockDto? dto, Domain.Work.BlockStyle? existing = null)
     {
+        // The append path hands one block straight here without going through Mapping.All, so the
+        // null guard that covers every list has to be repeated for the one. BlockDto is declared
+        // non-nullable on the request and System.Text.Json does not enforce it: {"block":null}
+        // reached the switch below and threw, which the caller saw as a 500.
+        if (dto is null)
+            return Result<ContentBlock>.Fail(new Error("block.missing",
+                "The request carries no block."));
+
         // Carried through, so replacing the whole list keeps each block's identity. Without it
         // every save re-minted every id, and a thread anchored to one pointed at nothing - the
         // domain factories all take this parameter for exactly that reason.

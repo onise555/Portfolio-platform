@@ -8,14 +8,34 @@ public static class Mapping
     /// Projects a request collection through a domain factory, stopping at the first failure
     /// so the caller sees the actual invariant that was violated rather than a generic message.
     /// </summary>
+    /// <summary>
+    /// Maps a list of payload objects, stopping at the first one the domain refuses.
+    ///
+    /// <para>A null entry is refused here rather than handed to the factory. Every collection on
+    /// these requests is declared with non-nullable elements and System.Text.Json does not enforce
+    /// that: <c>{"entries":[null]}</c> deserialises to a list holding one null, the factory
+    /// dereferences it, and the caller gets a 500 with a trace id. Nine endpoints did this - every
+    /// list the API accepts - because they all pass through here, which is also why one guard
+    /// fixes all nine.</para>
+    ///
+    /// <para>A body in the wrong shape is a mistake worth naming. It is also the shape a
+    /// half-written client sends: an editor that renders an empty row and posts it before the
+    /// person has typed anything.</para>
+    /// </summary>
     public static Result<List<TDomain>> All<TDto, TDomain>(
         IReadOnlyList<TDto>? items, Func<TDto, Result<TDomain>> factory)
     {
         var source = items ?? Array.Empty<TDto>();
         var mapped = new List<TDomain>(source.Count);
 
-        foreach (var item in source)
+        for (var i = 0; i < source.Count; i++)
         {
+            var item = source[i];
+
+            if (item is null)
+                return Result<List<TDomain>>.Fail(new Error("request.null_entry",
+                    $"Entry {i + 1} of the list is empty. Every entry must be an object."));
+
             var result = factory(item);
             if (result.IsFailure) return Result<List<TDomain>>.Fail(result.Error);
             mapped.Add(result.Value);
