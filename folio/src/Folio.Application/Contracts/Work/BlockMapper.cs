@@ -42,6 +42,15 @@ public static class BlockMapper
             style = mapped.Value;
         }
 
+        // Present but hollow: {"block":{}} deserialises into a BlockDto whose Type is null,
+        // because the record declares it non-nullable and System.Text.Json does not enforce that.
+        // The switch below then dereferenced it and the caller saw a 500. Naming the kinds is the
+        // difference between a message a client can act on and a trace id.
+        if (string.IsNullOrWhiteSpace(dto.Type))
+            return Result<ContentBlock>.Fail(new Error("block.type_required",
+                "The block does not say what kind it is. One of: RichText, Media, Code, Diagram, "
+                + "Comparison, Decision, Metrics, Embed."));
+
         switch (dto.Type.Trim().ToLowerInvariant())
         {
             case "richtext":

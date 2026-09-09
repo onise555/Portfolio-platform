@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using System.Text.RegularExpressions;
@@ -2675,7 +2676,6 @@ public static class HttpContractTests
                 : "these were refused - " + string.Join("; ", remainder));
 
         await AnEmptyEntryIsRefused(client, portfolioId, caseStudyId);
-        await NoWriteFallsOverOnRubbish(client, app);
         await TwoTabsCannotOverwriteEachOther(client, caseStudyId);
         await ThePortfolioIsConditionalToo(client, portfolioId);
 
@@ -3261,6 +3261,11 @@ public static class HttpContractTests
                 ? "and every row that belonged to it went with it"
                 : "these rows outlived the portfolio that owned them, and nothing can reach them "
                   + "to delete them now - " + string.Join(", ", orphans));
+
+        // Last, and on its own fixture. It sends hundreds of refused requests, which spends the
+        // rate limiters the public routes share: run earlier, it left a later step's genuine
+        // submission answering 429, and that step skipped itself quietly rather than failing.
+        await NoWriteFallsOverOnRubbish(client, app);
     }
 
     /// <summary>
@@ -4242,6 +4247,11 @@ public static class HttpContractTests
             $"a portfolio of its own to send rubbish at ({(int)made.StatusCode})");
         var portfolioId = await made.Content.ReadFromJsonAsync<Guid>();
 
+        // A work item is filed under at least one discipline, so the probe borrows one that the
+        // walkthrough has already created rather than inventing a second taxonomy.
+        var disciplines = await client.GetFromJsonAsync<List<DisciplineRow>>("/api/v1/disciplines");
+        Check.True(disciplines is { Count: > 0 }, "a discipline to file the probe's work under");
+
         var madeWork = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
             new
             {
@@ -4249,10 +4259,15 @@ public static class HttpContractTests
                 summary = "Exists so the work routes have something real to be sent rubbish about.",
                 slug = "rubbish-probe-item",
                 start = "2025-01-01",
+                disciplineIds = new[] { disciplines![0].Id },
             });
-        var workItemId = madeWork.StatusCode == HttpStatusCode.Created
-            ? await madeWork.Content.ReadFromJsonAsync<Guid>()
-            : Guid.Empty;
+        // Checked rather than defaulted. A work item that failed to be created leaves every work
+        // route answering 404 before the body is looked at, and the sweep would report a clean
+        // surface having proved nothing about half of it.
+        Check.True(madeWork.StatusCode == HttpStatusCode.Created,
+            $"and a work item under it, so the work routes have something real to refuse "
+            + $"({(int)madeWork.StatusCode})");
+        var workItemId = await madeWork.Content.ReadFromJsonAsync<Guid>();
 
         var substitutions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -4316,7 +4331,20 @@ public static class HttpContractTests
 
             if (unresolved) continue;
 
-            foreach (var (what, body) in bodies)
+            // The two flat bodies say nothing about what lives one level down. A request whose
+            // member is another object - a block, a theme - deserialises that member from an
+            // empty JSON object into a record full of nulls, and the first dereference inside it
+            // is the same 500 by a different route. So a third body is derived from the type the
+            // endpoint actually accepts: every nested object present, and empty.
+            var accepted = endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType;
+            var shapes = accepted is null
+                ? bodies
+                : bodies
+                    .Append(("its nested object present and empty", Hollow(accepted, 1)))
+                    .Append(("nested three deep and empty at every level", Hollow(accepted, 3)))
+                    .ToArray();
+
+            foreach (var (what, body) in shapes)
             {
                 var request = new HttpRequestMessage(method, "/" + concrete.TrimStart('/'))
                 {
@@ -4343,6 +4371,52 @@ public static class HttpContractTests
                   + string.Join("; ", crashed));
 
         await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}");
+    }
+
+    /// <summary>
+    /// A body for <paramref name="request"/> in which every nested object is present and empty.
+    ///
+    /// <para>Built from the type the endpoint declares rather than from a list of member names,
+    /// so it reaches whatever a request record nests today. Scalars are left out: their absence
+    /// is what the empty-object body already asks about. What this adds is the object that is
+    /// there but carries none of its own required members - the shape that turns a non-nullable
+    /// <c>string Type</c> into a null the switch statement dereferences.</para>
+    ///
+    /// <para><paramref name="remaining"/> is how many levels down to keep going, and it is sent
+    /// at more than one setting on purpose. Filling every level can trip a validation nearer the
+    /// surface - a hollow style is refused before the hollow block underneath it is ever read -
+    /// and the check would then pass while the bug it was written for was still there. One level
+    /// asks the narrow question; three ask the deep one.</para>
+    /// </summary>
+    private static Dictionary<string, object?> Hollow(Type request, int remaining)
+    {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        var constructor = request.GetConstructors()
+            .OrderByDescending(c => c.GetParameters().Length)
+            .FirstOrDefault();
+        if (constructor is null || remaining <= 0) return body;
+
+        foreach (var parameter in constructor.GetParameters())
+        {
+            var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
+            var name = char.ToLowerInvariant(parameter.Name![0]) + parameter.Name[1..];
+
+            var element = type.IsGenericType && typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
+                ? type.GetGenericArguments().FirstOrDefault()
+                : null;
+
+            if (element is not null && Nested(element))
+                body[name] = new[] { Hollow(element, remaining - 1) };
+            else if (Nested(type))
+                body[name] = Hollow(type, remaining - 1);
+        }
+
+        return body;
+
+        // A record of our own, as opposed to a string, a Guid, a number or an enum.
+        static bool Nested(Type t) =>
+            t.IsClass && t != typeof(string) && t.Namespace?.StartsWith("Folio.", StringComparison.Ordinal) == true;
     }
 
 }

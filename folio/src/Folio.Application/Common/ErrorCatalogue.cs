@@ -50,6 +50,7 @@ public static class ErrorCatalogue
         new("block.same_media", "Before and after must differ."),
         new("block.steps_empty", "Diagram steps cannot be blank."),
         new("block.style_trigger", "Block-level motion cannot use hover/press triggers."),
+        new("block.type_required", "The block does not say what kind it is."),
         new("block.unknown_type", "Unknown block type '{value}'."),
         new("card.enter_trigger", "Enter motion must use OnLoad, OnInView or OnScrollEnter."),
         new("card.font_step", "Card title font step must be 0..{value}."),
