@@ -40,6 +40,22 @@ what the workload is: a single portfolio, read far more often than written, with
 one person. Anything that scales horizontally would be scaling the wrong axis - the expensive
 part is image bytes, and those are answered by the output cache and the proxy.
 
+**One process is a requirement, not only a preference.** Three background services guard
+themselves with an in-process semaphore, which is a promise about one process and says nothing
+about two:
+
+| Service | What a second instance does |
+|---|---|
+| `LinkRotChecker` | Sweeps the same links, so the owner is told twice about one dead link - and both instances insert the same `LinkChecks` row, where the unique index fails one of them and takes that sweep down with it |
+| `ScheduledPublisher` | Loads the same due items and both try to publish them |
+| `MediaVariantWorker` | Generates the same variants twice |
+
+Only `OutboxDispatcher` is safe against a second instance, because duplicate *delivery* is the
+worst failure in this system and it earns a database-level claim to prevent it - the pattern the
+other three would need before this can run anywhere that keeps two copies alive at once. That
+includes a rolling deploy: the procedure below is deliberately stop-then-start for this reason,
+and swapping it for an overlapping one is a change to this constraint, not to the deploy script.
+
 ```
                     ┌────────────────────────────┐
    internet ────────▶  reverse proxy (TLS, gzip) │

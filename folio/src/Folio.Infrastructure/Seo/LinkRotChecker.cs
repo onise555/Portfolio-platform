@@ -21,8 +21,6 @@ public sealed class LinkRotOptions
     /// turn into a burst of outbound traffic.</summary>
     public TimeSpan StartDelay { get; set; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>Portfolios per sweep.</summary>
-    public int BatchSize { get; set; } = 20;
 
     /// <summary>Between one link and the next, so a portfolio citing forty pages on one host does
     /// not arrive there as a burst.</summary>
@@ -131,10 +129,27 @@ public sealed class LinkRotChecker : BackgroundService
         var probe = scope.ServiceProvider.GetRequiredService<ILinkProbe>();
         var clock = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>();
 
+        // Every published portfolio, every sweep. There is no batch here, and two attempts at one
+        // are why.
+        //
+        // Taking the first N by id looked like the outbox and the scheduled publisher, and it is
+        // not the same thing: their batches drain. A message is marked processed, a due item is
+        // published, so the next pass sees different rows. Nothing here drains - a portfolio is
+        // checked and stays exactly as eligible as it was - so "the first twenty" meant the same
+        // twenty forever and the twenty-first was never checked at all.
+        //
+        // Ordering by the oldest check instead did not fix it either, and failed in a way worth
+        // recording: a portfolio that cites no links never gets a LinkChecks row, so its minimum
+        // stays null, so it sorts first on every sweep and starves everything behind it. The
+        // ordering key only exists for portfolios the work has already been done for.
+        //
+        // So the bound is the rate rather than the count. Pause sits between links, the sweep runs
+        // daily, and a thousand portfolios of twenty links each at 400ms is a little over two
+        // hours - inside the interval, and polite to the hosts on the other end. Cancellation is
+        // what stops it, not arithmetic.
         var portfolios = await db.Portfolios
             .Where(p => p.State == PublicationState.Published)
             .OrderBy(p => p.Id)
-            .Take(options.BatchSize)
             .ToListAsync(ct);
 
         foreach (var portfolio in portfolios)
