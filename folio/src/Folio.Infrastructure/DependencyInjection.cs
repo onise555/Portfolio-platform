@@ -76,6 +76,11 @@ public static class DependencyInjection
         // most informative thing that happens on this site - and until now the event was raised,
         // written to the outbox, and dispatched to nobody.
         services.AddScoped<IOutboxMessageHandler, Notifications.ShareLinkOpenedNotificationHandler>();
+
+        // Not routed through the notification preferences like the two above: a password reset is
+        // addressed to the account holder, and nobody opts out of being able to get back into
+        // their own account.
+        services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.

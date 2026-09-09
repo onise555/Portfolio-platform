@@ -384,6 +384,121 @@ public static class OutboxResilienceTests
         await dispatcher.Dispatch(options, default);
     }
 
+    /// <summary>
+    /// A message whose handler declared its payload a secret is cleared once it can do no more
+    /// work - and one that did not is kept.
+    ///
+    /// <para>Outbox rows are marked processed, never deleted, which is what makes the outbox
+    /// auditable and is right for every message except one carrying a credential.
+    /// <c>PasswordResetRequested</c> holds a plaintext reset token, and <c>User</c> stores only
+    /// its digest precisely so that reading the database does not let somebody mint a reset for
+    /// any account. The outbox handed them one anyway, and kept handing it over, because nothing
+    /// ever removes a row.</para>
+    ///
+    /// <para>Both directions, and both terminal states. A redaction that fired on everything
+    /// would destroy the audit trail this table exists to be; one that fired only on delivery
+    /// would leave the token behind on exactly the messages that failed.</para>
+    /// </summary>
+    public static async Task Redaction(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Outbox / a credential does not outlive its message");
+
+        // A batch large enough to reach these rows. Everything above this in the suite has been
+        // writing to the same outbox, so by now there are dozens of pending messages ahead of
+        // them and the default batch of twenty never gets this far - the first version of this
+        // check dispatched, touched nothing at all, and reported that the payload had not been
+        // cleared. That reads exactly like the bug it was written to catch.
+        //
+        // Safe because this runs last: the older rows are swept, and nothing after this looks at
+        // them.
+        var options = new OutboxOptions
+        {
+            MaxAttempts = 1,
+            BatchSize = 1000,
+            RetryBackoff = TimeSpan.FromMinutes(1),
+            MaxRetryBackoff = TimeSpan.FromMinutes(4),
+        };
+
+        // ---- delivered ----
+        var secret = await Enqueue(harness, clock, "SecretEvent", "{\"token\":\"plaintext-abc\"}");
+        var ordinary = await Enqueue(harness, clock, "OrdinaryEvent", "{\"slug\":\"a-page\"}");
+
+        await DispatchWith(harness, clock, options,
+            new Sensitive("SecretEvent"), new Harmless("OrdinaryEvent"));
+
+        var cleared = await Read(harness, secret);
+        var kept = await Read(harness, ordinary);
+
+        Check.True(cleared.ProcessedAt is not null && kept.ProcessedAt is not null,
+            $"both messages were delivered (secret: processed={cleared.ProcessedAt}, "
+            + $"parked={cleared.ParkedAt}, attempts={cleared.Attempts}, err={cleared.LastError}; "
+            + $"ordinary: processed={kept.ProcessedAt}, attempts={kept.Attempts})");
+
+        Check.True(cleared.Payload.Length == 0,
+            cleared.Payload.Length == 0
+                ? "the secret payload is cleared once it has been delivered"
+                : $"the plaintext token is still in the outbox after delivery: {cleared.Payload}");
+
+        Check.True(kept.Payload.Contains("a-page", StringComparison.Ordinal),
+            kept.Payload.Contains("a-page", StringComparison.Ordinal)
+                ? "while an ordinary message keeps its body, so the outbox stays auditable"
+                : "an ordinary payload was destroyed too - the audit trail is the point of "
+                  + "keeping these rows");
+
+        // ---- parked ----
+        //
+        // The half that is easy to miss. Parked is terminal: this message will never be
+        // delivered, so a credential nobody is going to use must not stay readable for it.
+        var doomed = await Enqueue(harness, clock, "SecretEvent", "{\"token\":\"plaintext-xyz\"}");
+
+        await DispatchWith(harness, clock, options, new Sensitive("SecretEvent", throws: true));
+
+        var parked = await Read(harness, doomed);
+
+        Check.True(parked.ParkedAt is not null,
+            $"a failing secret message parks after {options.MaxAttempts} attempt(s)");
+
+        Check.True(parked.Payload.Length == 0,
+            parked.Payload.Length == 0
+                ? "and its payload is cleared too, because parked is as terminal as delivered"
+                : $"a parked message kept its token forever: {parked.Payload}");
+    }
+
+    private static async Task<Guid> Enqueue(
+        SqliteHarness harness, FixedClock clock, string type, string payload)
+    {
+        await using var db = harness.NewContext();
+        var message = new OutboxMessage { Type = type, Payload = payload, OccurredAt = clock.UtcNow };
+        db.Outbox.Add(message);
+        await db.SaveChangesAsync();
+        return message.MessageId;
+    }
+
+    private sealed class Sensitive : IOutboxMessageHandler, IRedactAfterHandling
+    {
+        private readonly bool _throws;
+
+        public Sensitive(string eventType, bool throws = false)
+        {
+            EventType = eventType;
+            _throws = throws;
+        }
+
+        public string EventType { get; }
+
+        public Task Handle(OutboxMessage message, CancellationToken ct) =>
+            _throws ? Task.FromException(new InvalidOperationException("no")) : Task.CompletedTask;
+    }
+
+    private sealed class Harmless : IOutboxMessageHandler
+    {
+        public Harmless(string eventType) => EventType = eventType;
+
+        public string EventType { get; }
+
+        public Task Handle(OutboxMessage message, CancellationToken ct) => Task.CompletedTask;
+    }
+
     private static async Task<OutboxMessage> Read(SqliteHarness harness, Guid id)
     {
         await using var db = harness.NewContext();

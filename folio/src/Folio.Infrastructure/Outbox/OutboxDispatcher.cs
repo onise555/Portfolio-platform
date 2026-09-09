@@ -107,6 +107,27 @@ public sealed class OutboxDispatcher : BackgroundService
         message.ClaimedUntil = null;
     }
 
+    /// <summary>
+    /// Clears the body of a message whose handler declared it a secret, once the message can do
+    /// no more work.
+    ///
+    /// <para>Outbox rows are kept rather than deleted, which is what makes the outbox auditable
+    /// and is right for every message except one carrying a credential. The password reset event
+    /// holds a plaintext token, and <c>User</c> stores only its digest precisely so that reading
+    /// the database does not let somebody mint a reset - which this table handed them anyway, and
+    /// kept handing them, because nothing ever removes a row.</para>
+    ///
+    /// <para>The row survives: type, timestamps, attempts and the fact that it happened are the
+    /// audit trail, and none of them is the secret. Only the payload goes.</para>
+    /// </summary>
+    private static void Redact(OutboxMessage message, IReadOnlyList<IOutboxMessageHandler> matching)
+    {
+        if (message.Payload.Length == 0) return;
+        if (!matching.Any(h => h is IRedactAfterHandling)) return;
+
+        message.Payload = string.Empty;
+    }
+
     internal async Task Dispatch(OutboxOptions options, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -199,6 +220,7 @@ public sealed class OutboxDispatcher : BackgroundService
                 Release(message);
                 message.LastError = null;
                 message.NextAttemptAt = null;
+                Redact(message, matching);
 
                 _logger.LogInformation(
                     "Outbox {EventType} {MessageId} dispatched to {HandlerCount} handler(s).",
@@ -213,6 +235,10 @@ public sealed class OutboxDispatcher : BackgroundService
                 {
                     message.ParkedAt = now;
                     Release(message);
+
+                    // Parked is terminal, so this message will never be delivered - and a
+                    // credential nobody is going to use must not stay readable for it.
+                    Redact(message, matching);
 
                     // Counted as well as logged. A log line is where a parked message goes to be
                     // read by nobody; a counter is what an alert can watch, and this one should

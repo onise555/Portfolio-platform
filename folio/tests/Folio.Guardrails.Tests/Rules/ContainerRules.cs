@@ -63,9 +63,6 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unheard = new(StringComparer.Ordinal)
     {
-        ["PasswordResetRequested"] =
-            "Carries the plaintext token to whatever will deliver it. Mail delivery is deliberately "
-            + "outside v1, and the token is returned to the caller in the meantime.",
         ["UserRegistered"] =
             "A welcome message has no sender until mail exists. Raised now so the history is "
             + "complete rather than starting on the day someone writes the handler.",
