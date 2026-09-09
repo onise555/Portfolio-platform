@@ -26,6 +26,22 @@ public static class PrimitivesTests
         Check.Ok(EmailAddress.Create("onise@example.com"), "valid email accepted");
         Check.Fails(EmailAddress.Create("not-an-email"), "email.invalid", "invalid email rejected");
 
+        // An email is the login identity here, and the query that finds a user is a plain equality
+        // - so without this, which case somebody typed decides whether they can sign in, and the
+        // answer differs by provider. Measured: LocalDB's default collation is CI_AS and treats
+        // these two as one account, refusing the second registration; SQLite compares TEXT
+        // case-sensitively and treats them as two people, so the lookup misses, sign-in fails, and
+        // a second account registers over the first one's address. The domain settles it rather
+        // than the database, exactly as Slug already does.
+        var typedLoudly = EmailAddress.Create("Onise@Example.COM");
+        Check.Ok(typedLoudly, "an address typed in mixed case is accepted");
+
+        Check.True(typedLoudly.Value.Value == "onise@example.com",
+            $"and is stored lower-cased ({typedLoudly.Value.Value})");
+
+        Check.True(typedLoudly.Value == EmailAddress.Create("onise@example.com").Value,
+            "so the same address typed two ways is one identity on every provider");
+
         Check.Ok(WebUrl.Create("https://github.com/onise"), "https url accepted");
         Check.Fails(WebUrl.Create("ftp://x.dev"), "url.invalid", "non-http scheme rejected");
 
