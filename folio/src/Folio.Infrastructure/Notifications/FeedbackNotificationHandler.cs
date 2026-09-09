@@ -31,6 +31,8 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
 
     public override string EventType => nameof(FeedbackSubmitted);
 
+    public override NotificationKind Produces => NotificationKind.NewFeedback;
+
     protected override async Task<Notice?> Read(OutboxMessage message, CancellationToken ct)
     {
         var payload = JsonStore.Read<FeedbackSubmitted>(message.Payload);

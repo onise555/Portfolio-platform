@@ -35,6 +35,8 @@ public sealed class ShareLinkOpenedNotificationHandler : NotificationHandler
 
     public override string EventType => nameof(ShareLinkOpened);
 
+    public override NotificationKind Produces => NotificationKind.ShareLinkOpened;
+
     protected override async Task<Notice?> Read(OutboxMessage message, CancellationToken ct)
     {
         var payload = JsonStore.Read<ShareLinkOpened>(message.Payload);

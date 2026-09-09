@@ -54,6 +54,7 @@ public static class ContainerRules
             $"handlers are wrapped in the logging decorator (got {sample.GetType().Name})");
 
         EveryEventIsHeard(services);
+        EveryNotificationKindCanHappen(services);
     }
 
     /// <summary>
@@ -83,6 +84,79 @@ public static class ContainerRules
     /// nothing, so every cache went on serving it. A check on raised-but-unheard events would not
     /// have caught that - but it is the same blind spot, and this is the half a test can see.</para>
     /// </summary>
+    /// <summary>
+    /// Notification kinds nothing can raise yet, and why. Same contract as <see cref="Unheard"/>:
+    /// the gap is allowed, the silence about it is not.
+    /// </summary>
+    private static readonly Dictionary<string, string> Unraisable = new(StringComparer.Ordinal)
+    {
+        ["HighIntentVisitor"] =
+            "Needs a definition of intent - repeat visits, time on a case study, a CV download - "
+            + "and there is no analytics pipeline to compute one from. The kind is kept because "
+            + "SPEC 5 names it and the routing already works; nothing raises it.",
+        ["CvRequested"] =
+            "The CV is a public GET, so raising this on every fetch would notify the owner about "
+            + "crawlers. It needs the same intent signal HighIntentVisitor needs.",
+        ["ChatHandoff"] =
+            "The assistant can record a pending action, but nothing yet decides that a "
+            + "conversation should reach a person.",
+        ["BuildFailed"] =
+            "About the deployment pipeline rather than the portfolio, and this application is not "
+            + "the thing that knows a build failed.",
+        ["LinkRotted"] =
+            "Needs a job that walks the external URLs a portfolio cites and checks them. Worth "
+            + "having and not written.",
+    };
+
+    /// <summary>
+    /// Every notification kind either has a handler that can produce it, or a stated reason it
+    /// cannot happen yet.
+    ///
+    /// <para>Five of the seven kinds could never be raised by anything in this system, and the
+    /// owner could still set channels, quiet hours and an urgency floor for all seven. Those are
+    /// preferences over an event that does not exist: configured carefully, saved correctly, and
+    /// permanently inert. Nothing failed, nothing logged, and the settings page looked complete -
+    /// which is the same shape as a field nothing reads, wearing different clothes.</para>
+    ///
+    /// <para>The allowance list is the deliverable here as much as the check. Five entries with
+    /// reasons is a decision somebody signed; five switches that do nothing is an accident.</para>
+    /// </summary>
+    private static void EveryNotificationKindCanHappen(IServiceProvider services)
+    {
+        Check.Section("Composition root / every notification kind can actually happen");
+
+        var kinds = Enum.GetNames<Folio.Domain.Notifications.NotificationKind>().ToHashSet(StringComparer.Ordinal);
+
+        Check.True(kinds.Count > 0, $"the domain declares {kinds.Count} notification kind(s)");
+
+        var produced = services.GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+            .OfType<Folio.Infrastructure.Notifications.NotificationHandler>()
+            .Select(h => h.Produces.ToString())
+            .ToHashSet(StringComparer.Ordinal);
+
+        Check.True(produced.Count > 0,
+            $"the container reports {produced.Count} kind(s) something can raise");
+
+        var inert = kinds.Where(k => !produced.Contains(k) && !Unraisable.ContainsKey(k))
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(inert.Count == 0,
+            inert.Count == 0
+                ? "every notification kind is either raised by a handler or says why it cannot be"
+                : "the owner can configure these kinds and nothing will ever raise one - "
+                  + string.Join(", ", inert));
+
+        var stale = Unraisable.Keys.Where(k => produced.Contains(k) || !kinds.Contains(k))
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToList();
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? $"and the {Unraisable.Count} allowance(s) still describe kinds nothing raises"
+                : "these allowances no longer describe the system - " + string.Join(", ", stale));
+    }
+
     private static void EveryEventIsHeard(IServiceProvider services)
     {
         Check.Section("Composition root / every event is heard");

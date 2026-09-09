@@ -38,6 +38,21 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
     public abstract string EventType { get; }
 
+    /// <summary>
+    /// The kind of notification this handler can produce.
+    ///
+    /// <para>Declared rather than inferred, because <see cref="NotificationKind"/> has seven values
+    /// and only two of them could ever be raised. The owner can set channels, quiet hours and an
+    /// urgency floor for all seven, so five of those switches were preferences over an event that
+    /// nothing in the system emits - configured carefully, saved, and permanently inert.</para>
+    ///
+    /// <para>Stating it here rather than reading it out of <see cref="Read"/> makes the set a
+    /// compile-time fact, which is what <c>ContainerRules</c> checks against the enum: adding an
+    /// eighth kind with nothing to raise it is then a failing test rather than a sixth dead
+    /// switch.</para>
+    /// </summary>
+    public abstract NotificationKind Produces { get; }
+
     /// <summary>What this handler is about, and what it has to say. Null means say nothing.</summary>
     protected abstract Task<Notice?> Read(OutboxMessage message, CancellationToken ct);
 
