@@ -1308,32 +1308,6 @@ public static class HttpContractTests
         // data: a palette below WCAG AA is refused. It is checked in the domain and has never been
         // reached through a request, which is where a caller actually meets it.
 
-        object Palette(string text) => new
-        {
-            background = "#FFFFFF",
-            surface = "#F6F6F6",
-            text,
-            mutedText = "#5A5A5A",
-            accent = "#1D4ED8",
-            border = "#D8D8D8",
-        };
-
-        object ThemeBody(string name, string text) => new
-        {
-            name,
-            theme = new
-            {
-                light = Palette(text),
-                dark = (object?)null,
-                heading = new { name = "Inter", fallback = "Sans" },
-                body = new { name = "Inter", fallback = "Sans" },
-                typeScale = new[] { 12, 14, 16, 20, 24, 32, 48 },
-                spacing = new[] { 4, 8, 12, 16, 24, 32, 48 },
-                radius = new[] { 0, 4, 8, 16 },
-                motion = new { smallMs = 120, mediumMs = 240, largeMs = 400, easing = "Standard", intensity = "Standard" },
-            },
-        };
-
         // #999999 on white is about 2.8:1 - readable to the person who chose it on a good screen,
         // and not to everybody else. This is the refusal that matters.
         var lowContrast = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/themes",
@@ -3286,6 +3260,32 @@ public static class HttpContractTests
     /// </summary>
 
 
+    private static object Palette(string text) => new
+    {
+        background = "#FFFFFF",
+        surface = "#F6F6F6",
+        text,
+        mutedText = "#5A5A5A",
+        accent = "#1D4ED8",
+        border = "#D8D8D8",
+    };
+
+    private static object ThemeBody(string name, string text) => new
+    {
+        name,
+        theme = new
+        {
+            light = Palette(text),
+            dark = (object?)null,
+            heading = new { name = "Inter", fallback = "Sans" },
+            body = new { name = "Inter", fallback = "Sans" },
+            typeScale = new[] { 12, 14, 16, 20, 24, 32, 48 },
+            spacing = new[] { 4, 8, 12, 16, 24, 32, 48 },
+            radius = new[] { 0, 4, 8, 16 },
+            motion = new { smallMs = 120, mediumMs = 240, largeMs = 400, easing = "Standard", intensity = "Standard" },
+        },
+    };
+
     private static int QueriesOf(HttpResponseMessage response) =>
         response.Headers.TryGetValues(QueryBudget.HeaderName, out var values)
         && int.TryParse(values.FirstOrDefault(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
@@ -4288,7 +4288,196 @@ public static class HttpContractTests
             ["workItemId"] = workItemId.ToString(),
             ["slug"] = "rubbish-probe",
             ["portfolioSlug"] = "rubbish-probe",
+            ["language"] = "ka",
+            ["kind"] = "NewFeedback",
         };
+
+        // Everything else the write surface is addressed by. Without these the sweep skips two
+        // routes in five - and a skipped route is one it proved nothing about, which is the shape
+        // that let the work routes read as clean while answering 404 to every body.
+        await Borrow("mediaId", "/api/v1/media");
+        await Borrow("collectionId", "/api/v1/media/collections");
+        await Borrow("tagId", "/api/v1/tags");
+        await Borrow("technologyId", "/api/v1/technologies");
+        await Borrow("toolId", "/api/v1/tools");
+        await Borrow("disciplineId", "/api/v1/disciplines");
+        await Borrow("userId", "/api/v1/auth/me");
+
+        await Make("shareLinkId", $"/api/v1/portfolios/{portfolioId}/share-links", new
+        {
+            label = "Rubbish probe",
+            expiresAt = DateTimeOffset.UtcNow.AddDays(2),
+            highlightedWorkItems = Array.Empty<Guid>(),
+            introMessage = (string?)null,
+            lens = "Recruiter",
+            includesDrafts = false,
+        });
+
+        await Make("pageId", $"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "probe-page", title = "Probe", showInFooter = false, order = 0 });
+
+        await Make("redirectId", $"/api/v1/portfolios/{portfolioId}/redirects",
+            new { fromPath = "/probe-old", toPath = "/probe-page", statusCode = 301 });
+
+        await Make("presetId", $"/api/v1/portfolios/{portfolioId}/presets",
+            new { name = "Probe preset", kind = "Layout", spec = "{}" });
+
+        await Make("themeId", $"/api/v1/portfolios/{portfolioId}/themes",
+            ThemeBody("Probe theme", "#1A1A1A"));
+
+        await Make("tagId", "/api/v1/tags", new { name = "Probe tag", slug = "probe-tag" });
+        await Borrow("tagId", "/api/v1/tags");
+
+        await Make("collectionId", "/api/v1/media/collections",
+            new { name = "Probe collection", kind = "Gallery" });
+        await Borrow("collectionId", "/api/v1/media/collections");
+
+        await Borrow("shareLinkId", $"/api/v1/portfolios/{portfolioId}/share-links");
+
+        await client.PostAsJsonAsync($"/api/v1/public/portfolios/{portfolioId}/feedback", new
+        {
+            kind = "Testimonial",
+            authorName = "Probe",
+            authorEmail = "probe-author@example.com",
+            authorContext = "Client",
+            rating = 5,
+            body = "Left here so the feedback routes have something real to refuse a body about.",
+            consentsToPublication = true,
+        });
+        await Borrow("feedbackId", $"/api/v1/portfolios/{portfolioId}/feedback");
+
+        // A throughline has to be proved in at least two disciplines, and one work item may be
+        // cited once - so the probe needs a second of each. Without them the create is refused and
+        // PUT /threads/{id} answers 404 to every body it is sent.
+        var secondWork = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Rubbish probe, second practice",
+                summary = "The second piece of evidence a throughline needs to be one at all.",
+                slug = "rubbish-probe-second",
+                start = "2025-02-01",
+                disciplineIds = new[] { disciplines[^1].Id },
+            });
+
+        if (disciplines.Count > 1 && secondWork.StatusCode == HttpStatusCode.Created)
+        {
+            var secondWorkId = await secondWork.Content.ReadFromJsonAsync<Guid>();
+
+            await Make("threadId", $"/api/v1/portfolios/{portfolioId}/threads", new
+            {
+                slug = "probe-thread",
+                title = "Probe thread",
+                claim = "One claim, proved twice, which is what makes it a throughline.",
+                order = 0,
+                evidence = new[]
+                {
+                    new
+                    {
+                        workItemId,
+                        disciplineId = disciplines[0].Id,
+                        note = "The probe's first work item.",
+                        anchorBlockId = (Guid?)null,
+                    },
+                    new
+                    {
+                        workItemId = secondWorkId,
+                        disciplineId = disciplines[^1].Id,
+                        note = "And its second, in another practice.",
+                        anchorBlockId = (Guid?)null,
+                    },
+                },
+            });
+        }
+
+        // A revision is what publishing leaves behind - written by an outbox handler, and the
+        // dispatcher is off in this harness so it cannot race the assertions. Invoking the real
+        // writer is what the dispatcher would do, and without it the revision routes answer 404
+        // to every body and prove nothing about any of them.
+        await client.PostAsync($"/api/v1/work/{workItemId}/publish", null);
+        await client.PostAsync($"/api/v1/portfolios/{portfolioId}/publish", null);
+
+        using (var snapshotScope = app.Services.CreateScope())
+        {
+            var handlers = snapshotScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .ToList();
+
+            await handlers
+                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.WorkItemSnapshotWriter))
+                .Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+                {
+                    MessageId = Guid.NewGuid(),
+                    Type = nameof(Folio.Domain.Work.WorkItemPublished),
+                    Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                        new Folio.Domain.Work.WorkItemPublished(
+                            new Folio.Domain.Common.WorkItemId(workItemId),
+                            new Folio.Domain.Common.PortfolioId(portfolioId),
+                            "rubbish-probe-item",
+                            DateTimeOffset.UtcNow)),
+                }, CancellationToken.None);
+
+            await handlers
+                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.PortfolioSnapshotWriter))
+                .Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+                {
+                    MessageId = Guid.NewGuid(),
+                    Type = nameof(Folio.Domain.Portfolios.PortfolioPublished),
+                    Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                        new Folio.Domain.Portfolios.PortfolioPublished(
+                            new Folio.Domain.Common.PortfolioId(portfolioId),
+                            "rubbish-probe",
+                            DateTimeOffset.UtcNow)),
+                }, CancellationToken.None);
+        }
+
+        await Borrow("snapshotId", $"/api/v1/work/{workItemId}/revisions");
+
+        // The first id in a list, or nothing - and nothing is reported at the end rather than
+        // passed off as a clean result.
+        async Task Borrow(string key, string path)
+        {
+            var response = await client.GetAsync(path);
+            if (!response.IsSuccessStatusCode) return;
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("items", out var items))
+                root = items;
+
+            var first = root.ValueKind == JsonValueKind.Array
+                ? root.GetArrayLength() > 0 ? root[0] : default
+                : root;
+
+            if (first.ValueKind != JsonValueKind.Object) return;
+
+            // A moderation queue wraps the row it is about; everything else carries its own id.
+            if (first.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Object)
+                first = content;
+
+            // Most rows carry "id"; /auth/me names the thing it is about.
+            if (first.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                substitutions[key] = id.GetString()!;
+            else if (first.TryGetProperty(key, out var named) && named.ValueKind == JsonValueKind.String)
+                substitutions[key] = named.GetString()!;
+        }
+
+        // Some creates answer a bare id and some answer the row they made - a share link returns
+        // its token alongside its id. Read either.
+        async Task Make(string key, string path, object body)
+        {
+            var response = await client.PostAsJsonAsync(path, body);
+            if (response.StatusCode != HttpStatusCode.Created) return;
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+
+            if (root.ValueKind == JsonValueKind.String)
+                substitutions[key] = root.GetString()!;
+            else if (root.ValueKind == JsonValueKind.Object
+                     && root.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                substitutions[key] = id.GetString()!;
+        }
 
         // What a half-written client sends: nothing at all, and the right sort of keys carrying
         // the wrong sort of values.
@@ -4315,6 +4504,7 @@ public static class HttpContractTests
         };
 
         var crashed = new List<string>();
+        var skipped = new List<string>();
         var swept = 0;
 
         foreach (var endpoint in app.Services.GetRequiredService<EndpointDataSource>()
@@ -4341,7 +4531,7 @@ public static class HttpContractTests
                 concrete = concrete.Replace(token.Value, value, StringComparison.Ordinal);
             }
 
-            if (unresolved) continue;
+            if (unresolved) { skipped.Add($"{method.Method} {route}"); continue; }
 
             // The two flat bodies say nothing about what lives one level down. A request whose
             // member is another object - a block, a theme - deserialises that member from an
@@ -4353,8 +4543,11 @@ public static class HttpContractTests
                 ? bodies
                 : bodies
                     .Append(("its nested object present and empty", Hollow(accepted, 1)))
+                    .Append(("nested two deep and empty at every level", Hollow(accepted, 2)))
                     .Append(("nested three deep and empty at every level", Hollow(accepted, 3)))
                     .ToArray();
+
+            var reached = false;
 
             foreach (var (what, body) in shapes)
             {
@@ -4367,14 +4560,32 @@ public static class HttpContractTests
                 var response = await client.SendAsync(request);
                 swept++;
 
+                // 404 means the id was addressable but pointed at nothing, so the body was never
+                // looked at. A route that answers only that has been counted, not tested.
+                if (response.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed))
+                    reached = true;
+
                 if ((int)response.StatusCode >= 500)
                     crashed.Add($"{method.Method} /{concrete.TrimStart('/')} ({what}) -> "
                                 + (int)response.StatusCode);
             }
+
+            if (!reached) skipped.Add($"{method.Method} {route} (nothing behind the id)");
         }
 
         Check.True(swept >= 30,
             $"{swept} deliberately wrong bodies were sent across the write surface");
+
+        // Named rather than counted. A route this cannot address is a route it proved nothing
+        // about, and a silent skip is how the work routes once read as clean while answering 404
+        // to every one of these.
+        // Zero, not a tolerance. A write this cannot reach is a write nothing here has an opinion
+        // about, and the day to notice that is the day it is added.
+        Check.True(skipped.Count == 0,
+            skipped.Count == 0
+                ? "and no write was out of its reach"
+                : $"{skipped.Count} write(s) it could not address, so these are unproven - "
+                  + string.Join("; ", skipped));
 
         Check.True(crashed.Count == 0,
             crashed.Count == 0
