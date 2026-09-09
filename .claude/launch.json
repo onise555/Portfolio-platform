@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "folio-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "folio/src/Folio.Api",
+        "--no-launch-profile"
+      ],
+      "port": 5133,
+      "url": "http://localhost:5133"
+    }
+  ]
+}

@@ -274,6 +274,34 @@ try
         // quietly become the reason a future model change destroys data.
         if (database.GetMigrations().Any())
         {
+            // A development database left over from a migration lineage that no longer exists.
+            // Regenerating the migration set - squashing it, or rebuilding it against a changed
+            // model - gives every migration a new id, so EF sees none of the current set as
+            // applied and tries to create the schema from scratch against tables that are already
+            // there. What it says is 'table "AuditLog" already exists', which names neither the
+            // cause nor the fix, and it is thrown before anything is served: the API does not
+            // start at all, so Swagger is not missing, it was never reached.
+            //
+            // Caught here because the answer is easy and the message is not. In Development the
+            // database holds nothing worth keeping; moving it aside is the whole fix.
+            var applied = database.GetAppliedMigrations().ToList();
+            var orphaned = applied.Except(database.GetMigrations(), StringComparer.Ordinal).ToList();
+
+            if (orphaned.Count > 0)
+            {
+                Log.Fatal(
+                    "This database was built by {Count} migration(s) that no longer exist "
+                    + "({Orphaned}). The migration set has been regenerated since, so EF cannot "
+                    + "tell what is applied and will try to create tables that already exist. "
+                    + "Move the development database aside; the next run rebuilds it.",
+                    orphaned.Count, string.Join(", ", orphaned));
+
+                throw new InvalidOperationException(
+                    "The database was built by migrations that no longer exist: "
+                    + string.Join(", ", orphaned)
+                    + ". Move it aside and let the next run rebuild it.");
+            }
+
             database.Migrate();
             Log.Information("Database schema is up to date ({Count} migrations applied).",
                 database.GetAppliedMigrations().Count());

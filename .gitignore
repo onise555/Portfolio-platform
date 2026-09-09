@@ -48,3 +48,4 @@ Desktop.ini
 
 # Test-generated media. Every run writes more; none of it is source.
 folio/media/
+folio/src/Folio.Api/*.superseded-lineage
