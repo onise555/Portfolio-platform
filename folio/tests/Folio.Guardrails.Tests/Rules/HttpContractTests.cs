@@ -3557,6 +3557,55 @@ public static class HttpContractTests
         Check.True(studioHistory.Education.Count == 0 && studioHistory.Certificates.Count == 0,
             "and an unattributed one is not evidence for a filtered link's claim, so it is left out");
 
+        // A read, then a write of what was read. These entries have no identity - a job is not
+        // addressable the way a section is by key or a block by id - so a whole-list replace
+        // cannot carry anything over from the row it is replacing, which means the attributions
+        // survive only if the read hands them back and the write sends them on.
+        //
+        // That makes the round trip the safety, and worth asserting rather than assuming: if the
+        // projection stopped returning DisciplineIds, every ordinary edit to a job title would
+        // silently strip the attributions - and a film credit would quietly reappear on a backend
+        // link, which is the exact leak the field exists to prevent.
+        var owned = await client.GetFromJsonAsync<PortfolioAdminRow>(
+            $"/api/v1/portfolios/{portfolioId}");
+
+        var readBack = owned!.Content.Experience
+            .FirstOrDefault(e => e.Role == "Gameplay programmer");
+
+        Check.True(readBack?.DisciplineIds is { Count: 1 },
+            readBack?.DisciplineIds is { Count: 1 }
+                ? "the owner's read hands the attributions back"
+                : "the read does not return DisciplineIds, so any client that edits a job by "
+                  + "reading and writing it back will silently clear them");
+
+        var rewritten = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/experience",
+            new
+            {
+                entries = owned.Content.Experience.Select(e => new
+                {
+                    role = e.Role == "Gameplay programmer" ? "Senior gameplay programmer" : e.Role,
+                    company = e.Company,
+                    start = "2021-01-01",
+                    end = (string?)null,
+                    summary = (string?)null,
+                    type = "FullTime",
+                    highlights = Array.Empty<string>(),
+                    companyUrl = (string?)null,
+                    disciplineIds = e.DisciplineIds,
+                }).ToList(),
+            });
+
+        Check.True(rewritten.IsSuccessStatusCode,
+            $"and a job can be edited by writing back what was read ({(int)rewritten.StatusCode})");
+
+        var afterEdit = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            $"/s/{studioLink.Token}/portfolio");
+
+        Check.True(afterEdit!.Experience.Count == 1
+                   && afterEdit.Experience[0].Role == "Senior gameplay programmer",
+            "with the attribution intact afterwards, so the edit did not widen who sees it - "
+            + $"({string.Join(", ", afterEdit.Experience.Select(e => e.Role))})");
+
         // ---- and inside a case study, which blocks ----
         //
         // BlockStyle has existed since the composition system was written and appeared nowhere
