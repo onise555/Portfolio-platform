@@ -429,6 +429,7 @@ public static class HttpContractTests
             $"the write ran {QueriesOf(write)} quer(ies), within its budget of 5 - "
             + "load, audit, outbox, update, security stamp");
 
+
         Check.Section("HTTP / conditional writes");
 
         // A work item to edit, which needs a discipline first - the aggregate refuses to exist
@@ -3714,6 +3715,84 @@ public static class HttpContractTests
 
         Check.True(warned?.Warnings?.Any(w => w.Contains("skills", StringComparison.Ordinal)) == true,
             "and names the skills list, which is the one that empties most often");
+
+        // The listing was left out of this warning on the grounds that an owner looks at it before
+        // sending. That was an assumption, and the first real link proved it wrong: a film link
+        // filtered to film, with the only film piece still a draft, opened with nothing on it and
+        // said nothing about that. An empty listing is the loudest version of this failure.
+        Check.True(warned?.Warnings?.Any(w => w.Contains("listing", StringComparison.Ordinal)) == true,
+            warned?.Warnings?.Any(w => w.Contains("listing", StringComparison.Ordinal)) == true
+                ? "and the empty listing too, which is the loudest version of it"
+                : "a link that opens with no work at all was created without a word about it - "
+                  + $"({string.Join(" | ", warned?.Warnings ?? Array.Empty<string>())})");
+
+        // A draft under that practice, and a link that includes drafts. The listing is no longer
+        // empty, so that warning must go while the skills one stays - which is what separates a
+        // check on the work listing from one that fires whenever the filter is narrow.
+        var draftUnder = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Unreleased, under that practice",
+                summary = "A draft, so a link that excludes drafts still opens with nothing.",
+                slug = "unreleased-sound-piece",
+                start = "2025-03-01",
+                disciplineIds = new[] { unattributed },
+            });
+
+        Check.True(draftUnder.StatusCode == HttpStatusCode.Created,
+            $"a draft is filed under that practice ({(int)draftUnder.StatusCode})");
+
+        var stillEmpty = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a festival, published only",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Client",
+                disciplineIds = new[] { unattributed },
+                includesDrafts = false,
+            });
+
+        var stillWarned = await stillEmpty.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+        Check.True(stillWarned?.Warnings?.Any(w => w.Contains("listing", StringComparison.Ordinal)) == true,
+            "a draft does not make the listing non-empty for a link that excludes drafts");
+
+        var withDrafts = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a festival, drafts included",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Client",
+                disciplineIds = new[] { unattributed },
+                includesDrafts = true,
+            });
+
+        var draftsWarned = await withDrafts.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        Check.True(draftsWarned?.Warnings?.Any(w => w.Contains("listing", StringComparison.Ordinal)) != true,
+            "and letting the link include drafts is enough to make it stop warning about the listing");
+
+        Check.True(draftsWarned?.Warnings?.Any(w => w.Contains("skills", StringComparison.Ordinal)) == true,
+            "while the skills warning stays, because that is still true");
+
+        // And what all of that costs. This budget had measured one PUT since it was written, so a
+        // query added to any other write went unmeasured - which is exactly what happened here
+        // when the create began asking whether the link would open with an empty listing. The
+        // filtered create is the path that got more expensive, so it is the one counted.
+        var budgeted = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "Budget probe",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(3),
+                lens = "None",
+                disciplineIds = new[] { unattributed },
+            });
+
+        Check.True(budgeted.StatusCode == HttpStatusCode.Created,
+            $"a filtered share link is created ({(int)budgeted.StatusCode})");
+
+        Check.True(QueriesOf(budgeted) is >= 0 and <= 5,
+            $"and cost {QueriesOf(budgeted)} quer(ies), within the write budget of 5 - the "
+            + "listing check is the fifth, and a sixth still fails");
 
         // And a link that is fine says nothing, so the warning means something when it appears.
         var quiet = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",

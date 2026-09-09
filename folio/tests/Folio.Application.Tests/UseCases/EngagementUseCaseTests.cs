@@ -170,7 +170,7 @@ public static class EngagementUseCaseTests
 
         Check.Section("Share links");
 
-        var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Disciplines, w.Uow, w.Clock);
+        var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Disciplines, w.Work, w.Uow, w.Clock);
         Check.Fails(await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Bad lens",
                 w.Clock.UtcNow.AddDays(3), Array.Empty<Guid>(), null, "Astronaut"), default),
             "sharelink.lens", "unknown audience lens rejected");

@@ -38,16 +38,19 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
     private readonly IPortfolioRepository _portfolios;
     private readonly IShareLinkRepository _links;
     private readonly IDisciplineRepository _disciplines;
+    private readonly IWorkItemRepository _work;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public CreateShareLinkHandler(
         IPortfolioRepository portfolios, IShareLinkRepository links,
-        IDisciplineRepository disciplines, IUnitOfWork uow, IDateTimeProvider clock)
+        IDisciplineRepository disciplines, IWorkItemRepository work,
+        IUnitOfWork uow, IDateTimeProvider clock)
     {
         _portfolios = portfolios;
         _links = links;
         _disciplines = disciplines;
+        _work = work;
         _uow = uow;
         _clock = clock;
     }
@@ -100,7 +103,7 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
 
         return Result<ShareLinkCreatedDto>.Ok(new ShareLinkCreatedDto(
             link.Value.Link.Id.Value, link.Value.Plaintext, $"/s/{link.Value.Plaintext}",
-            EmptySections(portfolio.Value, filter.Value)));
+            await EmptySections(portfolio.Value, filter.Value, c.IncludesDrafts, ct)));
     }
 
     /// <summary>
@@ -115,9 +118,15 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
     /// <para>Told at the moment the link is made, which is the only moment the owner can act on
     /// it. The alternative is finding out from the person they sent it to.</para>
     ///
-    /// <para>Read off the portfolio already in hand, so this costs no query. Work items are left
-    /// out for that reason - checking them needs one, and the listing behind a link is the part an
-    /// owner does look at before sending.</para>
+    /// <para>Skills and history are read off the portfolio already in hand, so those cost no
+    /// query. The work listing is asked for, and it is worth the one it costs: a link that opens
+    /// with no work at all is the loudest version of this failure, not a lesser one, and the
+    /// reason it was left out - that an owner looks at the listing before sending - was an
+    /// assumption. It was wrong on the first real case. A film link filtered to film, with the
+    /// only film piece still a draft, opened with an empty page and said nothing.</para>
+    ///
+    /// <para>Asking costs exactly one query in the case that warns: the repository counts first
+    /// and returns without a second round trip when the count is zero.</para>
     ///
     /// <para><b>Skills and history only.</b> The first version also warned about education and
     /// certificates, and a test caught what that costs: those are credentials that mostly are not
@@ -126,8 +135,9 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
     /// one nobody reads, and then the one that mattered is missed with it. These two are the ones
     /// an owner does attribute and a reader does judge.</para>
     /// </summary>
-    private static IReadOnlyList<string>? EmptySections(
-        Domain.Portfolios.Portfolio portfolio, Domain.Work.WorkFilter filter)
+    private async Task<IReadOnlyList<string>?> EmptySections(
+        Domain.Portfolios.Portfolio portfolio, Domain.Work.WorkFilter filter,
+        bool includesDrafts, CancellationToken ct)
     {
         if (filter.Disciplines.Count == 0) return null;
 
@@ -143,6 +153,18 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
 
         if (portfolio.Experience.Count > 0 && !portfolio.Experience.Any(e => Admits(e.Disciplines)))
             empty.Add("No job is attributed to those practices, so the history is empty.");
+
+        // One page of one, because the question is whether there is anything at all.
+        var listing = await _work.ListByPortfolio(
+            portfolio.Id, filter, publishedOnly: !includesDrafts, PageRequest.Of(1, 1), ct);
+
+        if (listing.TotalCount == 0)
+            empty.Add(includesDrafts
+                ? "No work item is attributed to the practices this link is about, so it opens "
+                  + "with an empty listing."
+                : "No published work item is attributed to the practices this link is about, so "
+                  + "it opens with an empty listing. Publish the relevant work, let the link "
+                  + "include drafts, or leave it unfiltered.");
 
         return empty.Count == 0 ? null : empty;
     }
