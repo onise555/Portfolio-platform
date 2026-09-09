@@ -1,5 +1,21 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Folio.Infrastructure.Persistence;
 using Folio.TestKit;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Internal;
+using Folio.Api.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Folio.Infrastructure.Caching;
+using Folio.Infrastructure.Media;
+using Folio.Infrastructure.Notifications;
+using Folio.Infrastructure.Passkeys;
 
 namespace Folio.Guardrails;
 
@@ -21,6 +37,193 @@ namespace Folio.Guardrails;
 public static class MigrationRules
 {
     public static void Run()
+    {
+        Backfills();
+        UpToDate();
+        Preflight();
+    }
+
+    /// <summary>
+    /// Whether the migrations describe the model as it is now, for both providers.
+    ///
+    /// <para>This is <c>dotnet ef migrations has-pending-model-changes</c>, run automatically.
+    /// Without it, adding a column to the model and forgetting the migration leaves every test in
+    /// this repository green - the SQLite harness builds its schema from the model, so the new
+    /// column is simply there - and the deploy meets a database that does not have it.</para>
+    ///
+    /// <para>Both providers, because a model change needs two migrations and it is the second one
+    /// that gets forgotten. The SQL Server model is built without connecting to anything: EF
+    /// builds a model from the provider's conventions, and only executing against it needs a
+    /// server.</para>
+    /// </summary>
+    private static void UpToDate()
+    {
+        Check.Section("Migrations / the migrations describe the model that exists");
+
+        foreach (var (provider, migrationsAssembly) in new[]
+        {
+            ("Sqlite", FolioDbContextFactory.SqliteMigrations),
+            ("SqlServer", FolioDbContextFactory.SqlServerMigrations),
+        })
+        {
+            var previous = Environment.GetEnvironmentVariable("FOLIO_PROVIDER");
+            Environment.SetEnvironmentVariable("FOLIO_PROVIDER", provider);
+
+            try
+            {
+                // Through the design-time factory the tooling itself uses, rather than a second
+                // description of the same options - two ways of building the context is two things
+                // to keep in step, and the one that drifts is the one nothing runs.
+                using var context = new FolioDbContextFactory().CreateDbContext(Array.Empty<string>());
+
+                var snapshotType = Assembly.Load(migrationsAssembly).GetTypes()
+                    .FirstOrDefault(t => typeof(ModelSnapshot).IsAssignableFrom(t) && !t.IsAbstract);
+
+                if (snapshotType is null)
+                {
+                    Check.True(false, $"{migrationsAssembly} contains a model snapshot");
+                    continue;
+                }
+
+                var snapshot = (ModelSnapshot)Activator.CreateInstance(snapshotType)!;
+
+                var snapshotModel = snapshot.Model;
+                if (snapshotModel is IMutableModel mutable) snapshotModel = mutable.FinalizeModel();
+                snapshotModel = context.GetService<IModelRuntimeInitializer>()
+                    .Initialize(snapshotModel, designTime: true, validationLogger: null);
+
+                var differ = context.GetService<IMigrationsModelDiffer>();
+
+                var differences = differ.HasDifferences(
+                    snapshotModel.GetRelationalModel(),
+                    context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+
+                Check.True(!differences,
+                    !differences
+                        ? $"{provider}: the migrations are up to date with the model"
+                        : $"{provider}: the model has changed since the last migration in "
+                          + $"{migrationsAssembly}. Every suite here still passes, because the "
+                          + "harness builds its schema from the model - the deploy is where this "
+                          + $"is discovered. Run: FOLIO_PROVIDER={provider} dotnet ef migrations "
+                          + $"add <Name> --project src/{migrationsAssembly} "
+                          + "--startup-project src/Folio.Api");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("FOLIO_PROVIDER", previous);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The startup preflight, run against configuration shaped like a first deploy.
+    ///
+    /// <para>Every settings class in this application binds silently, and several defaults are
+    /// correct on a laptop and wrong on a server without producing an error - a passkey bound to
+    /// <c>localhost</c>, a CORS policy that allows a developer's laptop and refuses the deployed
+    /// frontend, forwarded headers ignored so the whole internet shares one rate-limit bucket.
+    /// None of those raises anything. They are discovered by a person who cannot sign in.</para>
+    ///
+    /// <para>Asserted in both directions, because a check that only ever sees a good configuration
+    /// is a check that would pass if it did nothing: the defaults must be refused, and a filled-in
+    /// configuration must be accepted.</para>
+    /// </summary>
+    private static void Preflight()
+    {
+        Check.Section("Startup / the defaults that are wrong on a server are refused");
+
+        var refused = Fails(new Dictionary<string, string?>());
+
+        Check.True(refused is not null,
+            refused is not null
+                ? "an unconfigured production start is refused rather than served"
+                : "the defaults were accepted - a passkey bound to localhost, CORS allowing a "
+                  + "laptop, and forwarded headers ignored, all without an error");
+
+        foreach (var expected in new[]
+        {
+            "Passkeys:ServerDomain", "Passkeys:Origins", "Cors:Origins",
+            "ForwardedHeaders:KnownProxies",
+        })
+        {
+            Check.True(refused?.Contains(expected, StringComparison.Ordinal) == true,
+                refused?.Contains(expected, StringComparison.Ordinal) == true
+                    ? $"and it names {expected}"
+                    : $"{expected} was not reported, so that one still deploys silently");
+        }
+
+        // Every fault at once. Reporting the first would cost one deploy per mistake, and these
+        // are exactly the settings somebody fills in for the first time under time pressure.
+        Check.True(refused?.Contains("4 configuration fault(s)", StringComparison.Ordinal) == true,
+            refused?.Contains("4 configuration fault(s)", StringComparison.Ordinal) == true
+                ? "reporting all of them in one refusal rather than one per restart"
+                : $"the refusal did not report every fault together: {refused}");
+
+        // And the other direction. Without this the check above would pass against a preflight
+        // that refused every configuration there is.
+        var accepted = Fails(new Dictionary<string, string?>
+        {
+            ["Passkeys:ServerDomain"] = "folio.example",
+            ["Passkeys:Origins:0"] = "https://folio.example",
+            ["Cors:Origins:0"] = "https://folio.example",
+            ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.1",
+        });
+
+        Check.True(accepted is null,
+            accepted is null
+                ? "while a configuration that answers all four starts"
+                : $"a filled-in configuration was refused anyway: {accepted}");
+
+        // The diagnostics header is a separate fault: it is off by default, so it can only be
+        // turned on deliberately - and it reports internal query counts to anyone asking for a page.
+        var leaky = Fails(new Dictionary<string, string?>
+        {
+            ["Passkeys:ServerDomain"] = "folio.example",
+            ["Passkeys:Origins:0"] = "https://folio.example",
+            ["Cors:Origins:0"] = "https://folio.example",
+            ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.1",
+            ["Diagnostics:ExposeQueryCount"] = "true",
+        });
+
+        Check.True(leaky?.Contains("ExposeQueryCount", StringComparison.Ordinal) == true,
+            leaky?.Contains("ExposeQueryCount", StringComparison.Ordinal) == true
+                ? "and the query-count header cannot be left on in production"
+                : "the diagnostics header was allowed in production");
+    }
+
+    /// <summary>
+    /// Runs the preflight against one configuration in a Production environment and returns the
+    /// refusal, or null when it started. The whole application is built, so this exercises the
+    /// same options binding a deploy does rather than a copy of it.
+    /// </summary>
+    private static string? Fails(Dictionary<string, string?> settings)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+        });
+
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.Configure<PasskeyOptions>(builder.Configuration.GetSection("Passkeys"));
+        builder.Services.Configure<MediaStorageOptions>(builder.Configuration.GetSection("Media"));
+        builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+        builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+        builder.Services.Configure<CacheOptions>(builder.Configuration.GetSection("Cache"));
+
+        using var app = builder.Build();
+
+        try
+        {
+            StartupPreflight.Verify(app);
+            return null;
+        }
+        catch (InvalidOperationException e)
+        {
+            return e.Message;
+        }
+    }
+
+    private static void Backfills()
     {
         Check.Section("Migrations / a backfill is a value the reader can read");
 

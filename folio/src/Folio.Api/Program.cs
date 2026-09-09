@@ -209,6 +209,11 @@ try
 
     var app = builder.Build();
 
+    // Before anything is served. Configuration binds silently by design, and several defaults
+    // here are correct on a laptop and wrong on a server without producing an error - so the
+    // process refuses to start rather than serving a site whose sign-in cannot work.
+    StartupPreflight.Verify(app);
+
     // ---- Pipeline -----------------------------------------------------------
     // First, and it has to be: everything after this reads the client address or scheme, and
     // reading them before the forwarded headers are applied reads the proxy instead of the caller.

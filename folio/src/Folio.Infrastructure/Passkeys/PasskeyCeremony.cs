@@ -23,8 +23,16 @@ public sealed class PasskeyOptions
     /// <summary>
     /// Every origin the browser may send. Must be exact, including scheme and port: this is the
     /// value the assertion is checked against, and a wildcard here would undo the binding.
+    ///
+    /// <para>Empty by default, and it has to be. The default was <c>http://localhost:5000</c>, and
+    /// the options binder <em>appends</em> to a collection rather than replacing it - so an
+    /// operator setting this in production got their own origin <em>plus</em> localhost, with no
+    /// way to remove it from configuration at all. A list the comment above calls exact was
+    /// permanently inexact, and the one value nobody could take out was the one that does not
+    /// belong on a server. The development origin now lives in appsettings.Development.json,
+    /// where a development value belongs, and production must say what it is.</para>
     /// </summary>
-    public string[] Origins { get; set; } = ["http://localhost:5000"];
+    public string[] Origins { get; set; } = [];
 
     /// <summary>Long enough for a person to find their key, short enough not to be a replay window.</summary>
     public TimeSpan ChallengeLifetime { get; set; } = TimeSpan.FromMinutes(5);
