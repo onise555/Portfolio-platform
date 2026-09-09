@@ -25,7 +25,7 @@ public sealed record UpdateContactRequest(
     string Email, string? Phone, string? BookingUrl, IReadOnlyList<SocialLinkDto>? Socials);
 public sealed record ChangeSlugRequest(string Slug);
 public sealed record SectionsRequest(IReadOnlyList<SectionDto> Sections);
-public sealed record ShowcaseRequest(IReadOnlyList<Guid> WorkItemIds);
+public sealed record ShowcaseRequest(IReadOnlyList<Guid>? WorkItemIds);
 public sealed record ExperienceRequest(IReadOnlyList<ExperienceDto> Entries);
 public sealed record EducationRequest(IReadOnlyList<EducationDto> Entries);
 public sealed record CertificatesRequest(IReadOnlyList<CertificateDto> Entries);
@@ -46,8 +46,8 @@ public sealed record CreateWorkItemRequest(
 public sealed record SetDisciplinesRequest(IReadOnlyList<Guid>? DisciplineIds);
 
 public sealed record SetCoverRequest(Guid MediaId);
-public sealed record ReplaceBlocksRequest(IReadOnlyList<BlockDto> Blocks);
-public sealed record TagsRequest(IReadOnlyList<Guid> TagIds);
+public sealed record ReplaceBlocksRequest(IReadOnlyList<BlockDto>? Blocks);
+public sealed record TagsRequest(IReadOnlyList<Guid>? TagIds);
 public sealed record AppendBlockRequest(BlockDto Block);
 public sealed record SetLayoutRequest(LayoutSpecDto? Layout);
 public sealed record ScheduleRequest(DateTimeOffset At);
@@ -127,7 +127,7 @@ public sealed record ThreadRequest(
     string Slug, string Title, string Claim, int Order,
     IReadOnlyList<Folio.Application.Contracts.ThreadEvidenceDto>? Evidence);
 
-public sealed record TaxonomyRequest(string Name, string Slug, string Category);
+public sealed record TaxonomyRequest(string? Name, string? Slug, string? Category);
 public sealed record TagRequest(string Name, string? Slug);
 
 // Themes

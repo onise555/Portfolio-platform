@@ -36,7 +36,7 @@ public sealed class CreateTechnologyHandler : ICommandHandler<CreateTechnologyCo
         var admin = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
         if (admin.IsFailure) return Result<Guid>.Fail(admin.Error);
 
-        if (await _repo.NameExists(c.Name.Trim(), ct))
+        if (await _repo.NameExists(c.Name?.Trim() ?? string.Empty, ct))
             return Result<Guid>.Fail(ApplicationErrors.TaxonomyNameTaken);
 
         var category = Mapping.ToEnum<TechCategory>(c.Category, "taxonomy.category");
@@ -147,7 +147,7 @@ public sealed class CreateToolHandler : ICommandHandler<CreateToolCommand, Guid>
         var admin = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
         if (admin.IsFailure) return Result<Guid>.Fail(admin.Error);
 
-        if (await _repo.NameExists(c.Name.Trim(), ct))
+        if (await _repo.NameExists(c.Name?.Trim() ?? string.Empty, ct))
             return Result<Guid>.Fail(ApplicationErrors.TaxonomyNameTaken);
 
         var category = Mapping.ToEnum<ToolCategory>(c.Category, "taxonomy.category");

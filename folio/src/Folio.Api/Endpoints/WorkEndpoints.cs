@@ -161,7 +161,7 @@ public static class WorkEndpoints
 
         item.MapPut("/blocks", (Guid workItemId, ReplaceBlocksRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemBlocksCommand, int> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Send(new ReplaceWorkItemBlocksCommand(actor, workItemId, r.Blocks), ct)))
+            user.Guarded(actor => h.Send(new ReplaceWorkItemBlocksCommand(actor, workItemId, r.Blocks ?? Array.Empty<BlockDto>()), ct)))
             .WithName("ReplaceWorkItemBlocks")
             .WithSummary("Order comes from array position, so reordering is just a re-send.");
 
@@ -185,7 +185,7 @@ public static class WorkEndpoints
 
         item.MapPut("/tags", (Guid workItemId, TagsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemTagsCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new ReplaceWorkItemTagsCommand(actor, workItemId, r.TagIds), ct)))
+            user.Guarded(actor => h.SendNoContent(new ReplaceWorkItemTagsCommand(actor, workItemId, r.TagIds ?? Array.Empty<Guid>()), ct)))
             .WithName("ReplaceWorkItemTags");
 
         // One route for every facet, because the facet names itself. Three kind-shaped routes

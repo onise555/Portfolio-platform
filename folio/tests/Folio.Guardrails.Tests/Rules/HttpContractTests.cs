@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using System.Text.RegularExpressions;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
@@ -2672,6 +2675,7 @@ public static class HttpContractTests
                 : "these were refused - " + string.Join("; ", remainder));
 
         await AnEmptyEntryIsRefused(client, portfolioId, caseStudyId);
+        await NoWriteFallsOverOnRubbish(client, app);
         await TwoTabsCannotOverwriteEachOther(client, caseStudyId);
         await ThePortfolioIsConditionalToo(client, portfolioId);
 
@@ -4182,6 +4186,163 @@ public static class HttpContractTests
                 ? $"all {lists.Length} list endpoints refuse an empty entry with 400"
                 : "these answered something other than 400 for a list holding nothing - a caller's "
                   + "shape mistake reading as the server falling over: " + string.Join("; ", crashed));
+    }
+
+
+    /// <summary>
+    /// No write answers 5xx for a body it does not like.
+    ///
+    /// <para>A 400 says the caller got it wrong and names what. A 500 says the server reached code
+    /// that assumed something the C# type system promised and System.Text.Json does not enforce -
+    /// a non-nullable string or collection that simply is not in the body. On .NET 8 there is no
+    /// framework setting that closes this: <c>RespectRequiredConstructorParameters</c> arrived
+    /// later, so every request record has to say what the wire can really send, and every endpoint
+    /// has to coalesce.</para>
+    ///
+    /// <para>Which is exactly the kind of rule that holds on the endpoints somebody remembered.
+    /// The empty object found five that nobody had: the showcase, blocks, tags, technologies and
+    /// tools, each declaring a collection or a name as non-nullable and dereferencing it. So the
+    /// check is behavioural and swept over the whole surface rather than written per route - it
+    /// asks the question of every write the contract declares, including the ones added
+    /// tomorrow.</para>
+    /// </summary>
+    /// <summary>
+    /// No write answers 5xx for a body it does not like.
+    ///
+    /// <para>A 400 says the caller got it wrong and names what. A 500 says the request reached
+    /// code that trusted something the C# type system promised and System.Text.Json does not
+    /// enforce - a non-nullable string or collection that simply is not in the body. On net8.0 no
+    /// framework setting closes that gap: <c>RespectRequiredConstructorParameters</c> arrived
+    /// afterwards, so every request record has to admit what the wire can really send, and every
+    /// endpoint has to coalesce.</para>
+    ///
+    /// <para>Which is exactly the kind of rule that holds on the endpoints somebody remembered.
+    /// An empty object found five nobody had: the showcase, blocks, tags, technologies and tools,
+    /// each declaring a collection or a name as non-nullable and then dereferencing it. So this
+    /// asks the question of every write the router knows about, including the ones added
+    /// tomorrow, rather than of a hand-kept list.</para>
+    ///
+    /// <para>It runs against a portfolio of its own. Some of these bodies are legitimately
+    /// accepted - an all-optional body means what it says - and an accepted write would edit the
+    /// fixture the rest of this file is still asserting against.</para>
+    /// </summary>
+    private static async Task NoWriteFallsOverOnRubbish(HttpClient client, FolioAppFactory app)
+    {
+        Check.Section("HTTP / no write falls over on a body it dislikes");
+
+        var made = await client.PostAsJsonAsync("/api/v1/portfolios",
+            new
+            {
+                slug = "rubbish-probe",
+                fullName = "Rubbish Probe",
+                headline = "Sent every wrong body on purpose",
+                email = "probe@example.com",
+            });
+        Check.True(made.StatusCode == HttpStatusCode.Created,
+            $"a portfolio of its own to send rubbish at ({(int)made.StatusCode})");
+        var portfolioId = await made.Content.ReadFromJsonAsync<Guid>();
+
+        var madeWork = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work",
+            new
+            {
+                title = "Rubbish probe",
+                summary = "Exists so the work routes have something real to be sent rubbish about.",
+                slug = "rubbish-probe-item",
+                start = "2025-01-01",
+            });
+        var workItemId = madeWork.StatusCode == HttpStatusCode.Created
+            ? await madeWork.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        var substitutions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["portfolioId"] = portfolioId.ToString(),
+            ["id"] = portfolioId.ToString(),
+            ["workItemId"] = workItemId.ToString(),
+            ["slug"] = "rubbish-probe",
+            ["portfolioSlug"] = "rubbish-probe",
+        };
+
+        // What a half-written client sends: nothing at all, and the right sort of keys carrying
+        // the wrong sort of values.
+        var bodies = new (string What, object Body)[]
+        {
+            ("an empty object", new { }),
+            ("wrong types", new
+            {
+                name = 1,
+                slug = new[] { "no" },
+                title = new { },
+                order = "x",
+                entries = "no",
+                items = 3,
+            }),
+        };
+
+        // Signing out would end the walkthrough; the credential routes are somebody else's suite
+        // and rate-limited besides.
+        var leaveAlone = new[]
+        {
+            "logout", "login", "register", "password", "passkey", "session", "account",
+            "assistant", "webhook",
+        };
+
+        var crashed = new List<string>();
+        var swept = 0;
+
+        foreach (var endpoint in app.Services.GetRequiredService<EndpointDataSource>()
+                     .Endpoints.OfType<RouteEndpoint>())
+        {
+            var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods
+                          ?? Array.Empty<string>();
+
+            var method = methods.Contains("PUT") ? HttpMethod.Put
+                : methods.Contains("POST") ? HttpMethod.Post
+                : null;
+            if (method is null) continue;
+
+            var route = endpoint.RoutePattern.RawText ?? string.Empty;
+            if (leaveAlone.Any(x => route.Contains(x, StringComparison.OrdinalIgnoreCase))) continue;
+
+            var concrete = route;
+            var unresolved = false;
+
+            foreach (Match token in Regex.Matches(route, @"\{([^}]+)\}"))
+            {
+                var name = token.Groups[1].Value.Split(':')[0];
+                if (!substitutions.TryGetValue(name, out var value)) { unresolved = true; break; }
+                concrete = concrete.Replace(token.Value, value, StringComparison.Ordinal);
+            }
+
+            if (unresolved) continue;
+
+            foreach (var (what, body) in bodies)
+            {
+                var request = new HttpRequestMessage(method, "/" + concrete.TrimStart('/'))
+                {
+                    Content = JsonContent.Create(body),
+                };
+                request.Headers.TryAddWithoutValidation("If-Match", "*");
+
+                var response = await client.SendAsync(request);
+                swept++;
+
+                if ((int)response.StatusCode >= 500)
+                    crashed.Add($"{method.Method} /{concrete.TrimStart('/')} ({what}) -> "
+                                + (int)response.StatusCode);
+            }
+        }
+
+        Check.True(swept >= 30,
+            $"{swept} deliberately wrong bodies were sent across the write surface");
+
+        Check.True(crashed.Count == 0,
+            crashed.Count == 0
+                ? "and not one of them read as the server falling over"
+                : "these answered 5xx, so a caller's mistake reads as a server fault - "
+                  + string.Join("; ", crashed));
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}");
     }
 
 }

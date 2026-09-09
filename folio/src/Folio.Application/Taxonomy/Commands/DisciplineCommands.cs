@@ -38,7 +38,7 @@ public sealed class CreateDisciplineHandler : ICommandHandler<CreateDisciplineCo
         var slug = Slug.Create(c.Slug);
         if (slug.IsFailure) return Result<Guid>.Fail(slug.Error);
 
-        if (await _repo.NameExists(c.Name.Trim(), ct))
+        if (await _repo.NameExists(c.Name?.Trim() ?? string.Empty, ct))
             return Result<Guid>.Fail(ApplicationErrors.TaxonomyNameTaken);
 
         // A slug addresses a filter and a URL, so a collision is a routing bug rather than a

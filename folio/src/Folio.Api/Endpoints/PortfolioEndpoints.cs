@@ -84,7 +84,7 @@ public static class PortfolioEndpoints
 
         group.MapPut("/{id:guid}/showcase", (Guid id, ShowcaseRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioShowcaseCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new SetPortfolioShowcaseCommand(actor, id, r.WorkItemIds), ct)))
+            user.Guarded(actor => h.SendNoContent(new SetPortfolioShowcaseCommand(actor, id, r.WorkItemIds ?? Array.Empty<Guid>()), ct)))
             .WithName("SetShowcase")
             .WithSummary("At most four items: a homepage that features everything features nothing.");
 
