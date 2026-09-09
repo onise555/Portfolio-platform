@@ -80,6 +80,7 @@ public static class ReachabilityRules
                 ? "no allowance is kept for a method the domain no longer has"
                 : $"these allowances outlived their methods - {string.Join(", ", stale)}");
 
+        EveryCommandFieldIsUsed(root);
         ApiDoesNotRevalidate(root);
         TheVisitorIsNotIdentified(root);
         TestsRunTheSameSystem(root);
@@ -630,5 +631,125 @@ public static class ReachabilityRules
     }
 
 
+
+
+    /// <summary>
+    /// Every property of every command and query is read by the handler that receives it.
+    ///
+    /// <para>This is the shape that has cost the most in this repository and the one no compiler
+    /// notices. A field is added to a command, the request maps it, the endpoint passes it - and
+    /// the handler never reads it. Everything compiles, every existing test passes, the API
+    /// accepts the value over the wire and answers success, and the value goes nowhere. The
+    /// caller has no way to tell: the response is the same one a working request produces.</para>
+    ///
+    /// <para>Caught mechanically rather than by review, because review is exactly what missed it
+    /// each time. The check is deliberately crude - it looks for the property being read off the
+    /// command inside the file that declares it, which is where every handler here lives - and
+    /// crude is affordable while the count is zero. A handler that legitimately splits across
+    /// files goes in the allowance list with its reason, like every other allowance here.</para>
+    /// </summary>
+    private static void EveryCommandFieldIsUsed(string root)
+    {
+        Check.Section("Reachability / a command's fields reach its handler");
+
+        // Properties a handler is not expected to read off the command itself, and why.
+        var allowed = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var application = Path.Combine(root, "folio", "src", "Folio.Application");
+
+        if (!Directory.Exists(application))
+        {
+            Check.True(false, "the application layer was located");
+            return;
+        }
+
+        var declaration = new Regex(
+            @"public sealed record (\w+(?:Command|Query))\s*\(([^)]*)\)\s*:",
+            RegexOptions.Singleline | RegexOptions.Compiled);
+
+        var records = 0;
+        var fields = 0;
+        var ignored = new List<string>();
+
+        foreach (var file in Directory.EnumerateFiles(application, "*.cs", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+
+            foreach (Match m in declaration.Matches(text))
+            {
+                records++;
+
+                foreach (var name in Parameters(m.Groups[2].Value))
+                {
+                    fields++;
+
+                    if (allowed.ContainsKey($"{m.Groups[1].Value}.{name}")) continue;
+
+                    // Read off whatever the handler calls its parameter. Every handler in this
+                    // layer names it c, q, command or query.
+                    if (Regex.IsMatch(text, @"(?:\bc|\bq|\bcommand|\bquery)\." + Regex.Escape(name) + @"\b"))
+                        continue;
+
+                    ignored.Add($"{m.Groups[1].Value}.{name}");
+                }
+            }
+        }
+
+        Check.True(records > 50 && fields > 100,
+            $"the application layer declares {records} command(s)/quer(ies) carrying {fields} field(s)");
+
+        Check.True(ignored.Count == 0,
+            ignored.Count == 0
+                ? $"every one of those {fields} fields is read by its handler"
+                : "these are accepted over the wire and never read, so the API answers success "
+                  + "and does nothing with them - " + string.Join(", ", ignored));
+    }
+
+    /// <summary>
+    /// The names of a record's positional parameters.
+    ///
+    /// <para>Split rather than matched with a single regex. The obvious pattern - anchor each
+    /// parameter on the comma before it - cannot match two adjacent parameters, because the comma
+    /// it consumes is the same comma the next match has to start at. The first version of this
+    /// check did exactly that and silently examined every other field: it reported 357 of them
+    /// and had looked at roughly half, then passed. That is the shape of a guardrail that is
+    /// green because it is not looking, which is the one kind of test worse than none.</para>
+    ///
+    /// <para>Comments are stripped first - they sit inside these signatures here and carry commas
+    /// of their own - and the split respects brackets, so a <c>Dictionary&lt;string, int&gt;</c>
+    /// stays one parameter rather than becoming two.</para>
+    /// </summary>
+    private static IEnumerable<string> Parameters(string signature)
+    {
+        var clean = Regex.Replace(signature, "//[^\n]*", string.Empty);
+
+        var parts = new List<string>();
+        var depth = 0;
+        var start = 0;
+
+        for (var i = 0; i < clean.Length; i++)
+        {
+            if (clean[i] is '<' or '[' or '(') depth++;
+            else if (clean[i] is '>' or ']' or ')') depth--;
+            else if (clean[i] == ',' && depth == 0)
+            {
+                parts.Add(clean[start..i]);
+                start = i + 1;
+            }
+        }
+
+        parts.Add(clean[start..]);
+
+        foreach (var part in parts)
+        {
+            // "Type Name", or "Type Name = default": the name is the last identifier before any
+            // default value, and a fragment with no space is not a parameter at all.
+            var declaration = part.Split('=')[0].Trim();
+            var name = Regex.Match(declaration, @"(\w+)\s*$");
+
+            if (name.Success && declaration.Contains(' ', StringComparison.Ordinal))
+                yield return name.Groups[1].Value;
+        }
+    }
 
 }
