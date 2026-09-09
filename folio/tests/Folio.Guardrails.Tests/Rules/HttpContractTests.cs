@@ -3609,6 +3609,64 @@ public static class HttpContractTests
             "with the attribution intact afterwards, so the edit did not widen who sees it - "
             + $"({string.Join(", ", afterEdit.Experience.Select(e => e.Role))})");
 
+        // ---- and the owner is told before they send it ----
+        //
+        // A filtered link only shows what is attributed to its practices, and attribution is
+        // per-entry and easy to leave off - so a link about film opens with an empty skills list
+        // because every skill happens to be attributed to backend or games. The filter is doing
+        // exactly what it was built for and the page still reads as broken to whoever received it.
+        // Found by driving the real API with real content rather than by reading the code: the
+        // film link came back with no skills at all, which no test had ever shown.
+        // A practice nothing is attributed to, made here so it is true by construction rather than
+        // by whatever the walkthrough happened to attribute earlier.
+        var spare = await client.PostAsJsonAsync("/api/v1/disciplines",
+            new { name = "Sound design", slug = "sound-design", order = 9 });
+
+        var unattributed = spare.StatusCode == HttpStatusCode.Created
+            ? await spare.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        Check.True(unattributed != Guid.Empty, "a practice exists that nothing is filed under");
+
+        var filmOnly = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a festival",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Client",
+                disciplines = new[] { unattributed },
+            });
+
+        var warned = await filmOnly.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        Check.True(warned?.Warnings is { Count: > 0 },
+            warned?.Warnings is { Count: > 0 }
+                ? $"a link that would open empty says so when it is made ({warned.Warnings.Count} "
+                  + "warning(s))"
+                : "a link filtered to a practice nothing is attributed to was created without a "
+                  + "word - the owner finds out from the person they sent it to");
+
+        Check.True(warned?.Warnings?.Any(w => w.Contains("skills", StringComparison.Ordinal)) == true,
+            "and names the skills list, which is the one that empties most often");
+
+        // And a link that is fine says nothing, so the warning means something when it appears.
+        var quiet = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For an engineering lead, again",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Engineer",
+                disciplines = new[] { codeDiscipline },
+            });
+
+        var unwarned = await quiet.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        Check.True(unwarned?.Warnings is null or { Count: 0 },
+            unwarned?.Warnings is null or { Count: 0 }
+                ? "while a link whose practices are attributed is created without one"
+                : $"every link is warned about, so the warning says nothing - "
+                  + string.Join("; ", unwarned!.Warnings!));
+
         // ---- and inside a case study, which blocks ----
         //
         // BlockStyle has existed since the composition system was written and appeared nowhere
@@ -3761,7 +3819,8 @@ public static class HttpContractTests
         return document.RootElement.TryGetProperty("traceId", out var trace) ? trace.GetString() : null;
     }
 
-    private sealed record ShareLinkCreatedRow(Guid ShareLinkId, string Token, string Url);
+    private sealed record ShareLinkCreatedRow(
+        Guid ShareLinkId, string Token, string Url, IReadOnlyList<string>? Warnings);
 
     private sealed record ShareLinkRow(
         Guid Id, string Label, string Lens, string? IntroMessage,

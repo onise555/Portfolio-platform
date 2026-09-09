@@ -5,7 +5,21 @@ namespace Folio.Application.Contracts;
 /// and its view count, and no way to open it: the stored form is a hash, so there is nothing left
 /// to show. Losing this means issuing a new link.
 /// </summary>
-public sealed record ShareLinkCreatedDto(Guid ShareLinkId, string Token, string Url);
+/// <summary>
+/// The link, and anything the owner should know before they send it.
+///
+/// <para><paramref name="Warnings"/> is the difference between finding out now and finding out
+/// from a recruiter. A link filtered to a practice nothing is attributed to opens with an empty
+/// skills list, an empty history, or both - the filter is working exactly as designed, and the
+/// page still looks broken to whoever it was sent to. Attribution is per-entry and easy to leave
+/// off, so this is not a rare mistake; it is the ordinary one.</para>
+///
+/// <para>Read off the portfolio the handler already loaded, so it costs nothing. Work items are
+/// not checked here for that reason - they would need their own query, and the listing behind the
+/// link is the one thing an owner does look at before sending it.</para>
+/// </summary>
+public sealed record ShareLinkCreatedDto(
+    Guid ShareLinkId, string Token, string Url, IReadOnlyList<string>? Warnings = null);
 
 public sealed record ShareLinkDto(
     Guid Id, string Label, string Lens, string? IntroMessage,

@@ -99,7 +99,52 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
         await _uow.SaveChangesAsync(ct);
 
         return Result<ShareLinkCreatedDto>.Ok(new ShareLinkCreatedDto(
-            link.Value.Link.Id.Value, link.Value.Plaintext, $"/s/{link.Value.Plaintext}"));
+            link.Value.Link.Id.Value, link.Value.Plaintext, $"/s/{link.Value.Plaintext}",
+            EmptySections(portfolio.Value, filter.Value)));
+    }
+
+    /// <summary>
+    /// The sections this link would open with nothing in them.
+    ///
+    /// <para>A filtered link only shows entries attributed to one of its practices, and
+    /// attribution is per-entry and easy to leave off - so a link about film, sent to a festival,
+    /// opens with an empty skills list because every skill happens to be attributed to backend or
+    /// games. The filter is doing exactly what it was built to do and the page still reads as
+    /// broken to whoever received it.</para>
+    ///
+    /// <para>Told at the moment the link is made, which is the only moment the owner can act on
+    /// it. The alternative is finding out from the person they sent it to.</para>
+    ///
+    /// <para>Read off the portfolio already in hand, so this costs no query. Work items are left
+    /// out for that reason - checking them needs one, and the listing behind a link is the part an
+    /// owner does look at before sending.</para>
+    ///
+    /// <para><b>Skills and history only.</b> The first version also warned about education and
+    /// certificates, and a test caught what that costs: those are credentials that mostly are not
+    /// practice-specific, almost nobody attributes them, so every filtered link came back with
+    /// three warnings and the warning stopped meaning anything. A notice that always appears is
+    /// one nobody reads, and then the one that mattered is missed with it. These two are the ones
+    /// an owner does attribute and a reader does judge.</para>
+    /// </summary>
+    private static IReadOnlyList<string>? EmptySections(
+        Domain.Portfolios.Portfolio portfolio, Domain.Work.WorkFilter filter)
+    {
+        if (filter.Disciplines.Count == 0) return null;
+
+        bool Admits(IReadOnlyList<DisciplineId> attributed) =>
+            attributed.Any(filter.Disciplines.Contains);
+
+        var empty = new List<string>();
+
+        if (portfolio.Skills.Count > 0 && !portfolio.Skills.Any(s => Admits(s.Disciplines)))
+            empty.Add("No skill is attributed to the practices this link is about, so it opens "
+                      + "with an empty skills list. Attribute the relevant skills, or leave the "
+                      + "link unfiltered.");
+
+        if (portfolio.Experience.Count > 0 && !portfolio.Experience.Any(e => Admits(e.Disciplines)))
+            empty.Add("No job is attributed to those practices, so the history is empty.");
+
+        return empty.Count == 0 ? null : empty;
     }
 }
 
