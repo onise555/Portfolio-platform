@@ -453,6 +453,9 @@ public static class HttpContractTests
                 disciplineIds = new[] { disciplineId },
             });
 
+        Check.True(workCreated.StatusCode == HttpStatusCode.Created,
+            $"a work item to edit from two tabs at once ({(int)workCreated.StatusCode})");
+
         if (workCreated.StatusCode == HttpStatusCode.Created)
         {
             var workId = await workCreated.Content.ReadFromJsonAsync<Guid>();
@@ -2479,6 +2482,9 @@ public static class HttpContractTests
         var pending = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
             new { portfolioSlug = "system-probe", sessionKey = "action-session" });
 
+        Check.True(pending.IsSuccessStatusCode,
+            $"a second conversation, to confirm an action nobody proposed ({(int)pending.StatusCode})");
+
         if (pending.IsSuccessStatusCode)
         {
             var conv = await pending.Content.ReadFromJsonAsync<ConversationRow>();
@@ -2718,6 +2724,12 @@ public static class HttpContractTests
                 body = "Consented later, by email, which is how this usually happens.",
                 consentsToPublication = false,
             });
+
+        // Checked rather than skipped. When this started answering 429 the block below stopped
+        // running, and the only calls two endpoints had went with it - which the coverage rule
+        // reported and this line would have reported first.
+        Check.True(late.StatusCode == HttpStatusCode.Created,
+            $"a testimonial whose author consented later ({(int)late.StatusCode})");
 
         if (late.StatusCode == HttpStatusCode.Created)
         {
