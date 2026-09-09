@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -58,7 +59,15 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Title = "The request could not be read.",
             // The framework's own message names the parameter it wanted, which is the one thing
             // the caller needs and cannot guess. It describes the request, never the system.
-            Detail = exception.Message,
+            //
+            // The inner one is added when there is one, because the framework's stops at "could
+            // not be read as JSON" and the reason sits underneath it. Since this API refuses a
+            // member it does not know, that reason is usually the name of the member - and
+            // without it the caller is told their body is wrong and not which part. That is the
+            // difference between a fixable error and a puzzle.
+            Detail = exception.InnerException is JsonException inner
+                ? $"{exception.Message} {inner.Message}"
+                : exception.Message,
             Status = exception.StatusCode,
             Extensions = { ["code"] = "request.malformed", ["traceId"] = traceId }
         };

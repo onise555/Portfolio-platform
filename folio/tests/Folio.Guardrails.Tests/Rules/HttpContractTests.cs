@@ -182,6 +182,32 @@ public static class HttpContractTests
             $"a domain invariant surfaces as 400 ({(int)invalid.StatusCode})");
         Check.True(await CodeOf(invalid) == "slug.too_short", "with the exact invariant that failed");
 
+        // A member this API does not know. It used to be dropped: the request was accepted, the
+        // field was gone, and the wrongness turned up in what somebody else saw - which is how a
+        // share link filtered to one practice came back showing every practice. It is refused
+        // now, and the refusal has to name the member, or the caller is told their body is wrong
+        // and not which part of it.
+        var mistyped = await client.PostAsJsonAsync("/api/v1/portfolios",
+            new
+            {
+                slug = "mistyped-probe",
+                fullName = "Onise",
+                headline = "Dev",
+                email = "owner@example.com",
+                bio = "A field this request does not have, of the kind a client guesses at.",
+            });
+
+        Check.True(mistyped.StatusCode == HttpStatusCode.BadRequest,
+            $"a body carrying a member this API does not know is refused ({(int)mistyped.StatusCode})");
+        Check.True(await CodeOf(mistyped) == "request.malformed",
+            "with a code a client can branch on");
+
+        var mistypedDetail = await DetailOf(mistyped);
+        Check.True(mistypedDetail?.Contains("'bio'", StringComparison.Ordinal) == true,
+            mistypedDetail?.Contains("'bio'", StringComparison.Ordinal) == true
+                ? "and names the member that was not recognised"
+                : $"and says only that the body could not be read - ({mistypedDetail})");
+
         var robots = await client.GetAsync("/robots.txt");
         var robotsBody = await robots.Content.ReadAsStringAsync();
         Check.True(robots.IsSuccessStatusCode && robotsBody.Contains("ClaudeBot") && robotsBody.Contains("Disallow: /s/"),
@@ -3944,6 +3970,20 @@ public static class HttpContractTests
     private sealed record SkillRow(Guid TechnologyId, IReadOnlyList<Guid>? DisciplineIds, IReadOnlyList<Guid>? Evidence);
 
     private sealed record PortfolioAdminRow(PortfolioPublicRow Content, string State);
+
+    /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>
+    private static async Task<string?> DetailOf(HttpResponseMessage response)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return doc.RootElement.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static async Task<string?> CodeOf(HttpResponseMessage response)
     {
