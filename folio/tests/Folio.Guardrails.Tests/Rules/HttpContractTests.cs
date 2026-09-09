@@ -3471,6 +3471,99 @@ public static class HttpContractTests
             "and the engineer's link the other one - each pointing only at work its own "
             + "link can open");
 
+        // ---- and inside a case study, which blocks ----
+        //
+        // BlockStyle has existed since the composition system was written and appeared nowhere
+        // outside Infrastructure/Persistence: every domain factory takes one, every caller had to
+        // default it, because BlockDto carried no style at all. So every block that has ever
+        // existed is BlockStyle.Default - and WorkItemProjection's lens filter, which reads
+        // b.Style.Lens, was unconditionally true on all of them.
+        var codeSlug = (await client.GetFromJsonAsync<WorkTitleRow>($"/api/v1/work/{codeItem}"))!.Slug;
+
+        var composed = await client.PutAsJsonAsync($"/api/v1/work/{codeItem}/blocks",
+            new
+            {
+                blocks = new object[]
+                {
+                    new { type = "richText", markdown = "What it does, for anyone reading." },
+                    new
+                    {
+                        type = "richText",
+                        markdown = "Why the queue is at-least-once and the handler idempotent.",
+                        style = new
+                        {
+                            variant = "Inset",
+                            emphasis = "Strong",
+                            lens = new { visibleTo = new[] { "Engineer" } },
+                        },
+                    },
+                },
+            });
+
+        Check.True(composed.IsSuccessStatusCode,
+            $"a block can be written for one audience ({(int)composed.StatusCode})");
+
+        var reread = await client.GetFromJsonAsync<WorkBlocksRow>($"/api/v1/work/{codeItem}");
+        var lensed = reread!.Blocks.LastOrDefault();
+
+        Check.True(lensed?.Style?.Lens?.VisibleTo is { Count: 1 } seen && seen[0] == "Engineer",
+            lensed?.Style?.Lens?.VisibleTo is { Count: 1 }
+                ? "and the style comes back, so the editor can load what it saved"
+                : "the block style was accepted and not returned - write-only, and the next save "
+                  + "carries the null over it");
+
+        Check.True(lensed?.Style?.Variant == "Inset" && lensed.Style.Emphasis == "Strong",
+            $"with the rest of the style intact ({lensed?.Style?.Variant}/{lensed?.Style?.Emphasis}) "
+            + "- the lens is one of five things no request could set before");
+
+        // A link with no filter, so the only thing separating it from the engineer's link is who
+        // it says is reading. Without that, a block missing from one of them would be explained
+        // by the discipline filter and this would measure nothing.
+        var toClient = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
+            new
+            {
+                label = "For a client",
+                expiresAt = DateTimeOffset.UtcNow.AddDays(7),
+                lens = "Client",
+                includesDrafts = true,
+            });
+
+        var clientLink = await toClient.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
+
+        var forEngineer = await visitor.GetFromJsonAsync<WorkBlocksRow>(
+            $"/s/{engineerLink.Token}/work/{codeSlug}");
+
+        var forClient = await visitor.GetFromJsonAsync<WorkBlocksRow>(
+            $"/s/{clientLink!.Token}/work/{codeSlug}");
+
+        Check.True(forEngineer!.Blocks.Count == 2,
+            $"the engineer's link carries the block written for engineers ({forEngineer.Blocks.Count} blocks)");
+
+        Check.True(forClient!.Blocks.Count == 1,
+            $"the client's link does not ({forClient.Blocks.Count} block) - one case study, two depths");
+
+        // Re-sent with no style at all, which is what an editor fixing a typo sends. The design
+        // must survive it: a payload that omits the style is not a request to strip the page.
+        var retyped = await client.PutAsJsonAsync($"/api/v1/work/{codeItem}/blocks",
+            new
+            {
+                blocks = reread.Blocks.Select(b => new
+                {
+                    id = b.Id,
+                    type = b.Type,
+                    markdown = "Edited, without carrying the design back.",
+                }).ToList(),
+            });
+
+        Check.True(retyped.IsSuccessStatusCode,
+            $"the blocks can be re-sent without their styles ({(int)retyped.StatusCode})");
+
+        var survived = (await visitor.GetFromJsonAsync<WorkBlocksRow>(
+            $"/s/{clientLink.Token}/work/{codeSlug}"))!;
+
+        Check.True(survived.Blocks.Count == 1,
+            $"and the lens survives, so the client still sees one block ({survived.Blocks.Count})");
+
         // Every id still on the page resolves through the same link, which is the property the
         // trimming exists for and the one a count cannot show.
         foreach (var id in studioPage.Showcase.Concat(engineerPage.Showcase))
@@ -3594,7 +3687,9 @@ public static class HttpContractTests
 
     private sealed record WorkBlocksRow(Guid Id, IReadOnlyList<BlockIdRow> Blocks);
 
-    private sealed record BlockIdRow(Guid Id, string Type);
+    private sealed record BlockIdRow(Guid Id, string Type, BlockStyleRow? Style);
+
+    private sealed record BlockStyleRow(string Variant, string Emphasis, bool FullBleed, LensRow? Lens);
 
     private sealed record AltTextRow(string? Text);
 

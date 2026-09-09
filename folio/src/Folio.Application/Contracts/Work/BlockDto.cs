@@ -30,4 +30,19 @@ public sealed record BlockDto(
     /// <para>Optional, because a caller appending a block has no id to offer. Last in the
     /// list rather than first, so no existing positional construction moves.</para>
     /// </summary>
-    Guid? Id = null);
+    Guid? Id = null,
+
+    /// <summary>
+    /// How the block looks, and who it is for.
+    ///
+    /// <para>Absent everywhere until now, in both directions, and that absence was the whole of
+    /// the block composition system: every domain factory takes a <c>BlockStyle</c> and every
+    /// caller had to default it, because there was nothing on the wire to build one from. The
+    /// variant, the emphasis, full bleed, per-block motion, style overrides and the audience lens
+    /// were all written, all stored, and all unreachable.</para>
+    ///
+    /// <para>Null means the block keeps the style it already has, rather than being reset to the
+    /// default - a payload that edits a caption must not silently strip the design off the block
+    /// it is editing. Sending an explicit default is how a style is deliberately cleared.</para>
+    /// </summary>
+    BlockStyleDto? Style = null);

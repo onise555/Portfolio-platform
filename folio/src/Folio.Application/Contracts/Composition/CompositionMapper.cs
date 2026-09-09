@@ -198,6 +198,47 @@ public static class CompositionMapper
         return LensSpec.Create(lenses.Value, emphasis.Value);
     }
 
+    /// <summary>
+    /// A block's presentation. Motion goes through the same factory a section's does, so a block
+    /// cannot carry an animation a section would have been refused - and <c>BlockStyle.Create</c>
+    /// then refuses hover and press triggers on top of that, because a block is not a control.
+    /// </summary>
+    public static Result<Domain.Work.BlockStyle> ToDomain(BlockStyleDto d)
+    {
+        var variant = Mapping.ToEnum<BlockVariant>(d.Variant, "block.variant");
+        if (variant.IsFailure) return Result<Domain.Work.BlockStyle>.Fail(variant.Error);
+
+        var emphasis = Mapping.ToEnum<Emphasis>(d.Emphasis, "block.emphasis");
+        if (emphasis.IsFailure) return Result<Domain.Work.BlockStyle>.Fail(emphasis.Error);
+
+        MotionSpec? motion = null;
+        if (d.Motion is not null)
+        {
+            var mapped = ToDomain(d.Motion);
+            if (mapped.IsFailure) return Result<Domain.Work.BlockStyle>.Fail(mapped.Error);
+            motion = mapped.Value;
+        }
+
+        StyleSpec? overrides = null;
+        if (d.Overrides is not null)
+        {
+            var mapped = ToDomain(d.Overrides);
+            if (mapped.IsFailure) return Result<Domain.Work.BlockStyle>.Fail(mapped.Error);
+            overrides = mapped.Value;
+        }
+
+        LensSpec? lens = null;
+        if (d.Lens is not null)
+        {
+            var mapped = ToDomain(d.Lens);
+            if (mapped.IsFailure) return Result<Domain.Work.BlockStyle>.Fail(mapped.Error);
+            lens = mapped.Value;
+        }
+
+        return Domain.Work.BlockStyle.Create(
+            variant.Value, motion, emphasis.Value, d.FullBleed, overrides, lens);
+    }
+
     // ---- domain -> wire, so the editor can load what it previously saved ----
 
     public static EasingDto FromDomain(Easing e) =>
@@ -233,4 +274,8 @@ public static class CompositionMapper
 
     public static LensSpecDto? FromDomain(LensSpec? l) => l is null ? null
         : new LensSpecDto(l.VisibleTo.Select(v => v.ToString()).ToList(), l.Emphasis?.ToString());
+
+    public static BlockStyleDto FromDomain(Domain.Work.BlockStyle s) =>
+        new(s.Variant.ToString(), s.Emphasis.ToString(), s.FullBleed,
+            FromDomain(s.Motion), FromDomain(s.Overrides), FromDomain(s.Lens));
 }

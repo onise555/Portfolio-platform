@@ -27,10 +27,18 @@ public sealed class ReplaceWorkItemBlocksHandler : ICommandHandler<ReplaceWorkIt
         var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<int>.Fail(loaded.Error);
 
+        // By id, so a payload that re-sends the list without styles keeps the design each block
+        // already had - the same carry-over a section's layout and motion get, and for the same
+        // reason: an edit to a caption is not a request to strip the page.
+        var previous = loaded.Value.Blocks.ToDictionary(b => b.Id.Value, b => b.Style);
+
         var blocks = new List<ContentBlock>(c.Blocks.Count);
         for (var i = 0; i < c.Blocks.Count; i++)
         {
-            var mapped = BlockMapper.ToDomain(i, c.Blocks[i]);
+            var existing = c.Blocks[i].Id is { } known && previous.TryGetValue(known, out var kept)
+                ? kept : null;
+
+            var mapped = BlockMapper.ToDomain(i, c.Blocks[i], existing);
             if (mapped.IsFailure) return Result<int>.Fail(mapped.Error);
             blocks.Add(mapped.Value);
         }

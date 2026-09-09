@@ -5,12 +5,34 @@ namespace Folio.Application.Contracts;
 
 public static class BlockMapper
 {
-    public static Result<ContentBlock> ToDomain(int order, BlockDto dto)
+    /// <summary>
+    /// One block, from the wire.
+    ///
+    /// <para><paramref name="existing"/> is the style the block already had, when this is a
+    /// whole-list replace of blocks that already exist. It is carried over whenever the payload
+    /// sends no style of its own, exactly as a section's layout and motion are: an editor that
+    /// re-sends the list to fix a caption has no reason to carry the design with it, and losing
+    /// the design to an omission is the failure that would be discovered on the page rather than
+    /// in the response.</para>
+    /// </summary>
+    public static Result<ContentBlock> ToDomain(
+        int order, BlockDto dto, Domain.Work.BlockStyle? existing = null)
     {
         // Carried through, so replacing the whole list keeps each block's identity. Without it
         // every save re-minted every id, and a thread anchored to one pointed at nothing - the
         // domain factories all take this parameter for exactly that reason.
         BlockId? id = dto.Id is { } given ? new BlockId(given) : null;
+
+        // The same shape, and the same reason: every one of those factories also takes a style
+        // and every caller had to default it, because BlockDto carried none. So a block could be
+        // given a variant, an emphasis, a motion or an audience only by a domain test.
+        var style = existing;
+        if (dto.Style is not null)
+        {
+            var mapped = CompositionMapper.ToDomain(dto.Style);
+            if (mapped.IsFailure) return Result<ContentBlock>.Fail(mapped.Error);
+            style = mapped.Value;
+        }
 
         switch (dto.Type.Trim().ToLowerInvariant())
         {
@@ -18,7 +40,7 @@ public static class BlockMapper
                 {
                     var md = Domain.Common.Markdown.Create(dto.Markdown);
                     if (md.IsFailure) return Result<ContentBlock>.Fail(md.Error);
-                    return Widen(RichTextBlock.Create(order, md.Value, id: id));
+                    return Widen(RichTextBlock.Create(order, md.Value, style: style, id: id));
                 }
             case "media":
                 {
@@ -26,13 +48,13 @@ public static class BlockMapper
                         return Result<ContentBlock>.Fail(new Error("block.media_required", "Media id is required."));
                     var layout = ParseEnum<MediaLayout>(dto.MediaLayout ?? "Inline", "block.media_layout");
                     if (layout.IsFailure) return Result<ContentBlock>.Fail(layout.Error);
-                    return Widen(MediaBlock.Create(order, new MediaId(dto.MediaId.Value), layout.Value, dto.Caption, id: id));
+                    return Widen(MediaBlock.Create(order, new MediaId(dto.MediaId.Value), layout.Value, dto.Caption, style: style, id: id));
                 }
             case "code":
                 return Widen(CodeBlock.Create(order, dto.Language ?? string.Empty, dto.Code ?? string.Empty,
-                    dto.HighlightRange, dto.ScrollReveal, id: id));
+                    dto.HighlightRange, dto.ScrollReveal, style: style, id: id));
             case "diagram":
-                return Widen(DiagramBlock.Create(order, dto.DiagramSource ?? string.Empty, dto.Interactive, dto.Steps, id: id));
+                return Widen(DiagramBlock.Create(order, dto.DiagramSource ?? string.Empty, dto.Interactive, dto.Steps, style: style, id: id));
             case "comparison":
                 {
                     if (dto.BeforeMediaId is null || dto.AfterMediaId is null)
@@ -41,16 +63,17 @@ public static class BlockMapper
                     var mode = ParseEnum<ComparisonMode>(dto.ComparisonMode ?? "Slider", "block.comparison_mode");
                     if (mode.IsFailure) return Result<ContentBlock>.Fail(mode.Error);
                     return Widen(ComparisonBlock.Create(order,
-                        new MediaId(dto.BeforeMediaId.Value), new MediaId(dto.AfterMediaId.Value), mode.Value, id: id));
+                        new MediaId(dto.BeforeMediaId.Value), new MediaId(dto.AfterMediaId.Value), mode.Value,
+                        style: style, id: id));
                 }
             case "decision":
                 return Widen(DecisionBlock.Create(order, dto.Title ?? string.Empty, dto.Context ?? string.Empty,
-                    dto.Choice ?? string.Empty, dto.Tradeoff ?? string.Empty, id: id));
+                    dto.Choice ?? string.Empty, dto.Tradeoff ?? string.Empty, style: style, id: id));
             case "metrics":
                 {
                     var metrics = (dto.Metrics ?? Array.Empty<MetricDto>())
                         .Select(m => new Metric(m.Label, m.Value, m.Unit)).ToList();
-                    return Widen(MetricsBlock.Create(order, metrics, id: id));
+                    return Widen(MetricsBlock.Create(order, metrics, style: style, id: id));
                 }
             case "embed":
                 {
@@ -58,7 +81,7 @@ public static class BlockMapper
                     if (url.IsFailure) return Result<ContentBlock>.Fail(url.Error);
                     var provider = ParseEnum<EmbedProvider>(dto.EmbedProvider ?? "Other", "block.embed_provider");
                     if (provider.IsFailure) return Result<ContentBlock>.Fail(provider.Error);
-                    return Widen(EmbedBlock.Create(order, url.Value, provider.Value, id: id));
+                    return Widen(EmbedBlock.Create(order, url.Value, provider.Value, style: style, id: id));
                 }
             default:
                 return Result<ContentBlock>.Fail(new Error("block.unknown_type", $"Unknown block type '{dto.Type}'."));
@@ -67,22 +90,22 @@ public static class BlockMapper
 
     public static BlockDto FromDomain(ContentBlock block) => block switch
     {
-        RichTextBlock b => new BlockDto("richText", Markdown: b.Body.Value, Id: b.Id.Value),
+        RichTextBlock b => new BlockDto("richText", Markdown: b.Body.Value, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         MediaBlock b => new BlockDto("media", MediaId: b.Media.Value,
-            MediaLayout: b.Layout.ToString(), Caption: b.Caption, Id: b.Id.Value),
+            MediaLayout: b.Layout.ToString(), Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         CodeBlock b => new BlockDto("code", Language: b.Language, Code: b.Code,
-            HighlightRange: b.HighlightRange, ScrollReveal: b.ScrollReveal, Id: b.Id.Value),
+            HighlightRange: b.HighlightRange, ScrollReveal: b.ScrollReveal, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         DiagramBlock b => new BlockDto("diagram", DiagramSource: b.Source,
-            Interactive: b.Interactive, Steps: b.Steps, Id: b.Id.Value),
+            Interactive: b.Interactive, Steps: b.Steps, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         ComparisonBlock b => new BlockDto("comparison", BeforeMediaId: b.Before.Value,
-            AfterMediaId: b.After.Value, ComparisonMode: b.Mode.ToString(), Id: b.Id.Value),
+            AfterMediaId: b.After.Value, ComparisonMode: b.Mode.ToString(), Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         DecisionBlock b => new BlockDto("decision", Title: b.Title, Context: b.Context,
-            Choice: b.Choice, Tradeoff: b.Tradeoff, Id: b.Id.Value),
+            Choice: b.Choice, Tradeoff: b.Tradeoff, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         MetricsBlock b => new BlockDto("metrics",
             Metrics: b.Metrics.Select(m => new MetricDto(m.Label, m.Value, m.Unit)).ToList(),
-            Id: b.Id.Value),
+            Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         EmbedBlock b => new BlockDto("embed", Url: b.Url.Value, EmbedProvider: b.Provider.ToString(),
-            Id: b.Id.Value),
+            Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         _ => new BlockDto("unknown")
     };
 

@@ -64,6 +64,29 @@ public sealed record LensSpecDto(
     IReadOnlyList<string>? VisibleTo = null,
     string? Emphasis = null);
 
+/// <summary>
+/// How one block of a case study is presented, and who it is presented to.
+///
+/// <para>Every block factory in the domain has taken a <c>BlockStyle</c> since the composition
+/// system was written, and every one of them defaulted it - because <c>BlockDto</c> carried no
+/// style at all, so no caller in Application or Api could pass one. <c>BlockStyle</c> appeared
+/// nowhere outside <c>Infrastructure/Persistence</c>: the whole type was written, stored, read
+/// back, and never once constructed from a request. Every block that has ever existed is
+/// <c>BlockStyle.Default</c>.</para>
+///
+/// <para>So this is not a lens being added. It is five capabilities becoming reachable at once -
+/// the variant, the emphasis, full bleed, per-block motion, style overrides - and the lens among
+/// them, which is the one that makes "an engineer sees the decision log and a client does not"
+/// something a request can express rather than a sentence in a specification.</para>
+/// </summary>
+public sealed record BlockStyleDto(
+    string Variant = "Default",
+    string Emphasis = "Normal",
+    bool FullBleed = false,
+    MotionSpecDto? Motion = null,
+    StyleSpecDto? Overrides = null,
+    LensSpecDto? Lens = null);
+
 public sealed record StyleSpecDto(
     string Tag = "Div",
     int? FontStep = null,
