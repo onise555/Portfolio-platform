@@ -71,6 +71,9 @@ public sealed class ReferenceGuard : IReferenceGuard
         "DesignFacet.Discipline",
         "WorkFilter.Disciplines",
         "SkillEmphasis.Disciplines",
+        "ExperienceEntry.Disciplines",
+        "EducationEntry.Disciplines",
+        "CertificateEntry.Disciplines",
         "ThreadEvidence.Discipline",
         "ShareLink.Focus",
 
@@ -169,7 +172,13 @@ public sealed class ReferenceGuard : IReferenceGuard
                 + await _db.ShareLinks.AsNoTracking()
                     .CountAsync(l => l.Focus == new DisciplineId(id), ct)
                 + portfolios.Sum(p => p.Sections.Count(sec => sec.Filter.Disciplines.Contains(new DisciplineId(id))))
-                + portfolios.Sum(p => p.Skills.Count(sk => sk.Disciplines.Contains(new DisciplineId(id)))),
+                + portfolios.Sum(p => p.Skills.Count(sk => sk.Disciplines.Contains(new DisciplineId(id))))
+                // The history, on the same portfolio rows already loaded above - so naming a
+                // practice on a job or a degree costs no extra query, and deleting that practice
+                // is refused for the same reason it is refused when a skill names it.
+                + portfolios.Sum(p => p.Experience.Count(e => e.Disciplines.Contains(new DisciplineId(id))))
+                + portfolios.Sum(p => p.Education.Count(e => e.Disciplines.Contains(new DisciplineId(id))))
+                + portfolios.Sum(p => p.Certificates.Count(c => c.Disciplines.Contains(new DisciplineId(id)))),
 
             // Eight sites, three of them SQL columns and five inside JSON. The JSON ones are read
             // per portfolio rather than per row: a share link's highlights, a skill's evidence, a

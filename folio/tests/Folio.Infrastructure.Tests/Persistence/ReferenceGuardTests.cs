@@ -63,13 +63,17 @@ public static class ReferenceGuardTests
         var sectionDiscipline = DisciplineId.New();
         var skillDiscipline = DisciplineId.New();
         var threadDiscipline = DisciplineId.New();
+        var jobDiscipline = DisciplineId.New();
+        var degreeDiscipline = DisciplineId.New();
+        var certificateDiscipline = DisciplineId.New();
 
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
                 galleryImage, panelImage, deliveredShot, stepReference, stepOutput,
                 avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
-                sectionDiscipline, skillDiscipline, threadDiscipline));
+                sectionDiscipline, skillDiscipline, threadDiscipline,
+                jobDiscipline, degreeDiscipline, certificateDiscipline));
 
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
@@ -121,7 +125,13 @@ public static class ReferenceGuardTests
             ("DesignFacet.Discipline", facetDiscipline.Value),
             ("WorkFilter.Disciplines", sectionDiscipline.Value),
             ("SkillEmphasis.Disciplines", skillDiscipline.Value),
-            ("ThreadEvidence.Discipline", threadDiscipline.Value)
+            ("ThreadEvidence.Discipline", threadDiscipline.Value),
+            // The history. A job, a degree and a certificate can each name a practice now, which
+            // is how a filtered link narrows the CV underneath the work - and each is therefore a
+            // reason a practice cannot simply be deleted.
+            ("ExperienceEntry.Disciplines", jobDiscipline.Value),
+            ("EducationEntry.Disciplines", degreeDiscipline.Value),
+            ("CertificateEntry.Disciplines", certificateDiscipline.Value)
         });
 
         // Nothing points at a fresh id, so a delete of it is allowed. Without this the whole
@@ -155,7 +165,8 @@ public static class ReferenceGuardTests
         TechnologyId CodeTech, TechnologyId SkillTech,
         ToolId FilmTool, ToolId DesignTool,
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
-        DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline);
+        DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline,
+        DisciplineId JobDiscipline, DisciplineId DegreeDiscipline, DisciplineId CertificateDiscipline);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
     {
@@ -167,7 +178,22 @@ public static class ReferenceGuardTests
 
         portfolio.ReplaceCertificates(new[]
         {
-            CertificateEntry.Create("Certified", "Issuer", new DateOnly(2026, 1, 1), image: id.Certificate).Value
+            CertificateEntry.Create("Certified", "Issuer", new DateOnly(2026, 1, 1), image: id.Certificate,
+                disciplines: new[] { id.CertificateDiscipline }).Value
+        }, clock);
+
+        var employment = DateRange.Create(new DateOnly(2024, 1, 1), null).Value;
+
+        portfolio.ReplaceExperience(new[]
+        {
+            ExperienceEntry.Create("Engineer", "Somewhere", employment,
+                disciplines: new[] { id.JobDiscipline }).Value
+        }, clock);
+
+        portfolio.ReplaceEducation(new[]
+        {
+            EducationEntry.Create("An institution", "A program", employment,
+                disciplines: new[] { id.DegreeDiscipline }).Value
         }, clock);
         portfolio.ReplaceSkillEmphases(new[]
         {

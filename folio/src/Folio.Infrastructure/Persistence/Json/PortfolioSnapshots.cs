@@ -21,10 +21,19 @@ public sealed record PitchSnap(string? Headline, string? Bio);
 public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool IsVisible,
     string? CustomTitle, WorkFilterSnap Filter,
     LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style, LensSnap? Lens = null);
+/// <summary>
+/// <paramref name="Disciplines"/> is optional on all three of these records for the reason
+/// <c>SeoSnap</c> states: a document written before the property existed simply has no such
+/// field, deserialises to null, and reads back as unattributed - which is exactly what it was.
+/// No migration, because these live inside the portfolio's own JSON columns.
+/// </summary>
 public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap Period, string? Summary,
-    EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl);
-public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description);
-public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl, Guid? Image);
+    EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl,
+    IReadOnlyList<Guid>? Disciplines = null);
+public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description,
+    IReadOnlyList<Guid>? Disciplines = null);
+public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl,
+    Guid? Image, IReadOnlyList<Guid>? Disciplines = null);
 public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
 public sealed record ThreadEvidenceSnap(Guid Work, Guid Discipline, string Note, Guid? Anchor);
 
@@ -126,25 +135,36 @@ public static class PortfolioMap
             CompositionMap.To(s.Lens));
 
     public static ExperienceSnap From(ExperienceEntry e) =>
-        new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value);
+        new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value,
+            e.Disciplines.Select(d => d.Value).ToList());
 
     public static ExperienceEntry To(ExperienceSnap s) =>
         ExperienceEntry.Create(s.Role, s.Company, ContentMap.To(s.Period), s.Summary, s.Type, s.Highlights,
-            s.CompanyUrl is null ? null : WebUrl.Create(s.CompanyUrl).Value).Value;
+            s.CompanyUrl is null ? null : WebUrl.Create(s.CompanyUrl).Value,
+            Fields(s.Disciplines)).Value;
 
     public static EducationSnap From(EducationEntry e) =>
-        new(e.Institution, e.Program, ContentMap.From(e.Period), e.Description);
+        new(e.Institution, e.Program, ContentMap.From(e.Period), e.Description,
+            e.Disciplines.Select(d => d.Value).ToList());
 
     public static EducationEntry To(EducationSnap s) =>
-        EducationEntry.Create(s.Institution, s.Program, ContentMap.To(s.Period), s.Description).Value;
+        EducationEntry.Create(s.Institution, s.Program, ContentMap.To(s.Period), s.Description,
+            Fields(s.Disciplines)).Value;
 
     public static CertificateSnap From(CertificateEntry c) =>
-        new(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value);
+        new(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value,
+            c.Disciplines.Select(d => d.Value).ToList());
 
     public static CertificateEntry To(CertificateSnap s) =>
         CertificateEntry.Create(s.Title, s.Issuer, s.IssuedOn,
             s.CredentialUrl is null ? null : WebUrl.Create(s.CredentialUrl).Value,
-            s.Image is null ? null : new MediaId(s.Image.Value)).Value;
+            s.Image is null ? null : new MediaId(s.Image.Value),
+            Fields(s.Disciplines)).Value;
+
+    /// <summary>A stored discipline list, absent on every document written before the field
+    /// existed.</summary>
+    private static IReadOnlyList<Domain.Common.DisciplineId> Fields(IReadOnlyList<Guid>? ids) =>
+        (ids ?? Array.Empty<Guid>()).Select(d => new Domain.Common.DisciplineId(d)).ToList();
 
     public static LanguageSnap From(LanguageSkill l) => new(l.Name, l.Proficiency);
     public static LanguageSkill To(LanguageSnap s) => LanguageSkill.Create(s.Name, s.Proficiency).Value;

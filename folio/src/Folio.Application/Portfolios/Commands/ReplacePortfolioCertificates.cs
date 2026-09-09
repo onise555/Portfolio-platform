@@ -27,10 +27,16 @@ public sealed class ReplacePortfolioCertificatesHandler : PortfolioCommandHandle
             if (url.IsFailure) return Result<CertificateEntry>.Fail(url.Error);
 
             return CertificateEntry.Create(dto.Title, dto.Issuer, dto.IssuedOn, url.Value,
-                dto.ImageId is null ? null : new MediaId(dto.ImageId.Value));
+                dto.ImageId is null ? null : new MediaId(dto.ImageId.Value),
+                Fields(dto.DisciplineIds));
         });
         if (entries.IsFailure) return entries;
 
         return portfolio.ReplaceCertificates(entries.Value, _clock);
     }
+
+    /// <summary>The practices an entry is filed under, as ids. Absent is unattributed.</summary>
+    private static IReadOnlyList<DisciplineId> Fields(IReadOnlyList<Guid>? ids) =>
+        (ids ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList();
+
 }

@@ -26,10 +26,16 @@ public sealed class ReplacePortfolioEducationHandler : PortfolioCommandHandler<R
             var period = DateRange.Create(dto.Start, dto.End);
             return period.IsFailure
                 ? Result<EducationEntry>.Fail(period.Error)
-                : EducationEntry.Create(dto.Institution, dto.Program, period.Value, dto.Description);
+                : EducationEntry.Create(dto.Institution, dto.Program, period.Value, dto.Description,
+                    Fields(dto.DisciplineIds));
         });
         if (entries.IsFailure) return entries;
 
         return portfolio.ReplaceEducation(entries.Value, _clock);
     }
+
+    /// <summary>The practices an entry is filed under, as ids. Absent is unattributed.</summary>
+    private static IReadOnlyList<DisciplineId> Fields(IReadOnlyList<Guid>? ids) =>
+        (ids ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList();
+
 }

@@ -242,9 +242,7 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
                 // is precisely how a practice the owner meant to withhold gets through. The cost
                 // is that an owner who never attributed anything sees a short list on a filtered
                 // link. That is visible, and the fix is in their hands; a leak is neither.
-                .Where(s => link.Value.Filter.Disciplines.Count == 0
-                            || (s.DisciplineIds ?? Array.Empty<Guid>())
-                                .Any(d => link.Value.Filter.Disciplines.Any(f => f.Value == d)))
+                .Where(s => Admits(s.DisciplineIds))
                 // And the proof under each skill is trimmed to work this link can open, for the
                 // same reason the showcase is.
                 .Select(s => s with
@@ -252,7 +250,22 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
                     Evidence = (s.Evidence ?? Array.Empty<Guid>()).Where(reachable.Contains).ToList(),
                 })
                 .ToList(),
+
+            // And the history underneath them, by the same rule. Narrowing the work, the skills
+            // and the sections and then printing the whole CV below is worse than not narrowing
+            // at all: the owner believes the film work is hidden and the experience section names
+            // it anyway. An entry that states no practice is dropped by a filtered link for the
+            // reason an unattributed skill is - it is not evidence for this link's claim, and an
+            // unlabelled row is exactly how a withheld practice gets through.
+            Experience = dto.Experience.Where(e => Admits(e.DisciplineIds)).ToList(),
+            Education = dto.Education.Where(e => Admits(e.DisciplineIds)).ToList(),
+            Certificates = dto.Certificates.Where(c => Admits(c.DisciplineIds)).ToList(),
         });
+
+        bool Admits(IReadOnlyList<Guid>? disciplines) =>
+            link.Value.Filter.Disciplines.Count == 0
+            || (disciplines ?? Array.Empty<Guid>())
+                .Any(d => link.Value.Filter.Disciplines.Any(f => f.Value == d));
     }
 }
 

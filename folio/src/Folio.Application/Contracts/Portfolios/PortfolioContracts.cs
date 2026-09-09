@@ -50,13 +50,21 @@ public sealed record AwardDto(string Title, string Issuer, DateOnly ReceivedOn, 
 
 public sealed record LanguageDto(string Name, string Proficiency);
 
-public sealed record CertificateDto(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl, Guid? ImageId);
+/// <summary>
+/// <c>DisciplineIds</c> on these three is what lets a private link narrow the history the way it
+/// already narrowed the work and the skills. Empty means unattributed, not universal - the same
+/// reading a skill carries, so a reader meeting several lists on one page holds one rule.
+/// </summary>
+public sealed record CertificateDto(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl,
+    Guid? ImageId, IReadOnlyList<Guid>? DisciplineIds = null);
 
 public sealed record ExperienceDto(
     string Role, string Company, DateOnly Start, DateOnly? End, string Type,
-    string? Summary, IReadOnlyList<string> Highlights, string? CompanyUrl);
+    string? Summary, IReadOnlyList<string> Highlights, string? CompanyUrl,
+    IReadOnlyList<Guid>? DisciplineIds = null);
 
-public sealed record EducationDto(string Institution, string Program, DateOnly Start, DateOnly? End, string? Description);
+public sealed record EducationDto(string Institution, string Program, DateOnly Start, DateOnly? End,
+    string? Description, IReadOnlyList<Guid>? DisciplineIds = null);
 
 public sealed record FeedbackPolicyDto(bool AcceptsFeedback, bool RequiresApproval, bool AllowsAnonymous, bool RequiresRating);
 

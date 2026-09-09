@@ -3471,6 +3471,92 @@ public static class HttpContractTests
             "and the engineer's link the other one - each pointing only at work its own "
             + "link can open");
 
+        // ---- and the history underneath all of it ----
+        //
+        // Narrowing the work, the skills and the sections and then printing the whole CV below is
+        // worse than not narrowing at all: the owner believes the film work is hidden, and the
+        // experience section names it anyway. No migration was needed for this - these three live
+        // inside the portfolio's own JSON columns, so an absent property reads back as
+        // unattributed, which is exactly what every existing entry was.
+        var history = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/experience",
+            new
+            {
+                entries = new[]
+                {
+                    new
+                    {
+                        role = "Backend engineer", company = "Acme",
+                        start = "2023-01-01", end = (string?)null,
+                        summary = "Built the pipeline this portfolio is mostly about.",
+                        type = "FullTime", highlights = Array.Empty<string>(),
+                        companyUrl = (string?)null,
+                        disciplineIds = new[] { codeDiscipline },
+                    },
+                    new
+                    {
+                        role = "Gameplay programmer", company = "A studio",
+                        start = "2021-01-01", end = "2022-12-01",
+                        summary = "Systems work on a shipped title.",
+                        type = "Contract", highlights = Array.Empty<string>(),
+                        companyUrl = (string?)null,
+                        disciplineIds = new[] { gamesDiscipline },
+                    },
+                },
+            });
+
+        Check.True(history.IsSuccessStatusCode,
+            $"a job can say which practice it belongs to ({(int)history.StatusCode})");
+
+        var tooMany = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/experience",
+            new
+            {
+                entries = new[]
+                {
+                    new
+                    {
+                        role = "Backend engineer", company = "Acme",
+                        start = "2023-01-01", end = (string?)null, summary = (string?)null,
+                        type = "FullTime", highlights = Array.Empty<string>(),
+                        companyUrl = (string?)null,
+                        disciplineIds = new[] { codeDiscipline, codeDiscipline },
+                    },
+                },
+            });
+
+        Check.True(tooMany.StatusCode == HttpStatusCode.BadRequest,
+            $"and cannot name the same one twice ({(int)tooMany.StatusCode})");
+
+        var studioHistory = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            $"/s/{studioLink.Token}/portfolio");
+        var engineerHistory = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            $"/s/{engineerLink.Token}/portfolio");
+        var openHistory = await visitor.GetFromJsonAsync<PortfolioPublicRow>(
+            "/api/v1/public/portfolios/system-probe");
+
+        Check.True(openHistory!.Experience.Count == 2,
+            $"the public page carries the whole history ({openHistory.Experience.Count} jobs)");
+
+        Check.True(studioHistory!.Experience.Count == 1
+                   && studioHistory.Experience[0].Role == "Gameplay programmer",
+            $"the studio's link carries only the job in its practice "
+            + $"({string.Join(", ", studioHistory.Experience.Select(e => e.Role))})");
+
+        Check.True(engineerHistory!.Experience.Count == 1
+                   && engineerHistory.Experience[0].Role == "Backend engineer",
+            $"and the engineer's link the other one "
+            + $"({string.Join(", ", engineerHistory.Experience.Select(e => e.Role))})");
+
+        // The fixture's degree and certificate name no practice, so a filtered link drops them -
+        // the same rule an unattributed skill gets, because an unlabelled row is exactly how a
+        // withheld practice gets through. Asserted against the public page, which still has them,
+        // so this cannot pass by the lists being empty everywhere.
+        Check.True(openHistory.Education.Count > 0 && openHistory.Certificates.Count > 0,
+            $"the public page has a degree and a certificate to lose "
+            + $"({openHistory.Education.Count}/{openHistory.Certificates.Count})");
+
+        Check.True(studioHistory.Education.Count == 0 && studioHistory.Certificates.Count == 0,
+            "and an unattributed one is not evidence for a filtered link's claim, so it is left out");
+
         // ---- and inside a case study, which blocks ----
         //
         // BlockStyle has existed since the composition system was written and appeared nowhere
@@ -3585,7 +3671,16 @@ public static class HttpContractTests
         Guid Id, string Slug, string FullName, string? Headline, string? Bio,
         IReadOnlyList<SectionRow> Sections,
         IReadOnlyList<Guid> Showcase,
-        IReadOnlyList<SkillRow> Skills);
+        IReadOnlyList<SkillRow> Skills,
+        IReadOnlyList<ExperienceRow> Experience,
+        IReadOnlyList<EducationRow> Education,
+        IReadOnlyList<CertificateRow> Certificates);
+
+    private sealed record ExperienceRow(string Role, string Company, IReadOnlyList<Guid>? DisciplineIds);
+
+    private sealed record EducationRow(string Institution, string Program);
+
+    private sealed record CertificateRow(string Title, string Issuer);
 
     private sealed record SectionRow(string Kind, string Key, int Order, bool IsVisible, LensRow? Lens);
 

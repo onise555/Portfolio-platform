@@ -4,12 +4,16 @@ namespace Folio.Domain.Portfolios;
 
 public sealed record EducationEntry
 {
-    private EducationEntry(string institution, string program, DateRange period, string? description)
+    public const int MaxDisciplines = 5;
+
+    private EducationEntry(string institution, string program, DateRange period, string? description,
+        IReadOnlyList<DisciplineId> disciplines)
     {
         Institution = institution;
         Program = program;
         Period = period;
         Description = description;
+        Disciplines = disciplines;
     }
 
     public string Institution { get; }
@@ -17,7 +21,12 @@ public sealed record EducationEntry
     public DateRange Period { get; }
     public string? Description { get; }
 
-    public static Result<EducationEntry> Create(string institution, string program, DateRange period, string? description = null)
+    /// <summary>The practices this qualifies. Empty means unattributed, not universal -
+    /// the same reading a skill's and a job's carry.</summary>
+    public IReadOnlyList<DisciplineId> Disciplines { get; }
+
+    public static Result<EducationEntry> Create(string institution, string program, DateRange period, string? description = null,
+        IReadOnlyList<DisciplineId>? disciplines = null)
     {
         if (string.IsNullOrWhiteSpace(institution) || institution.Trim().Length > 120 ||
             string.IsNullOrWhiteSpace(program) || program.Trim().Length > 120)
@@ -25,7 +34,15 @@ public sealed record EducationEntry
                 "Institution and program are required (max 120 chars each)."));
         if (description is { Length: > 300 })
             return Result<EducationEntry>.Fail(new Error("education.description", "Description exceeds 300 characters."));
+        var fields = disciplines ?? Array.Empty<DisciplineId>();
+        if (fields.Count > MaxDisciplines)
+            return Result<EducationEntry>.Fail(new Error("education.disciplines_limit",
+                $"At most {MaxDisciplines} disciplines can be named."));
+        if (fields.Distinct().Count() != fields.Count)
+            return Result<EducationEntry>.Fail(new Error("education.disciplines_duplicate",
+                "Disciplines must be unique."));
+
         return Result<EducationEntry>.Ok(new EducationEntry(
-            institution.Trim(), program.Trim(), period, description?.Trim()));
+            institution.Trim(), program.Trim(), period, description?.Trim(), fields.ToList()));
     }
 }

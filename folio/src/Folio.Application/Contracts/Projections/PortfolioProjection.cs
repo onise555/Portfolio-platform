@@ -56,14 +56,17 @@ public static class PortfolioProjection
                 .ToList(),
             p.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
             p.Certificates
-                .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
+                .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value,
+                    c.Image?.Value, c.Disciplines.Select(d => d.Value).ToList()))
                 .ToList(),
             p.Experience
                 .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
-                    e.Type.ToString(), e.Summary, e.Highlights, e.CompanyUrl?.Value))
+                    e.Type.ToString(), e.Summary, e.Highlights, e.CompanyUrl?.Value,
+                    e.Disciplines.Select(d => d.Value).ToList()))
                 .ToList(),
             p.Education
-                .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
+                .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End,
+                    e.Description, e.Disciplines.Select(d => d.Value).ToList()))
                 .ToList(),
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             p.DefaultLocale);

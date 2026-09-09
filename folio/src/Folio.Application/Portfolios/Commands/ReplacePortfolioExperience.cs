@@ -33,10 +33,15 @@ public sealed class ReplacePortfolioExperienceHandler : PortfolioCommandHandler<
             if (companyUrl.IsFailure) return Result<ExperienceEntry>.Fail(companyUrl.Error);
 
             return ExperienceEntry.Create(dto.Role, dto.Company, period.Value, dto.Summary,
-                type.Value, dto.Highlights, companyUrl.Value);
+                type.Value, dto.Highlights, companyUrl.Value, Fields(dto.DisciplineIds));
         });
         if (entries.IsFailure) return entries;
 
         return portfolio.ReplaceExperience(entries.Value, _clock);
     }
+
+    /// <summary>The practices an entry is filed under, as ids. Absent is unattributed.</summary>
+    private static IReadOnlyList<DisciplineId> Fields(IReadOnlyList<Guid>? ids) =>
+        (ids ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList();
+
 }
