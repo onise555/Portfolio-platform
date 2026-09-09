@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Folio.Infrastructure.Persistence;
@@ -40,7 +41,108 @@ public static class MigrationRules
     {
         Backfills();
         UpToDate();
+        IndexKeysFitSqlServer();
         Preflight();
+    }
+
+    /// <summary>
+    /// No index key is wider than SQL Server will accept.
+    ///
+    /// <para>SQL Server refuses a non-clustered index key over 900 bytes, and refuses it at
+    /// creation rather than at insert - so the migration itself will not apply. SQLite has no such
+    /// limit, the entire suite runs on SQLite, and the schema every other test sees is built from
+    /// the model rather than from a migration. A unique index over a portfolio id and an
+    /// <c>nvarchar(2048)</c> URL is 4,112 bytes: it applied cleanly here and would have stopped the
+    /// first deploy dead, with nothing in two and a half thousand checks having an opinion. That
+    /// gap is the whole subject of ADR-19.</para>
+    ///
+    /// <para>Measured from the model rather than by reading the migration text, so an index that is
+    /// too wide fails the moment it is configured rather than the moment somebody remembers to
+    /// scaffold a migration from it.</para>
+    /// </summary>
+    private static void IndexKeysFitSqlServer()
+    {
+        Check.Section("Migrations / every index key fits the provider that deploys");
+
+        const int limit = 900;
+
+        var previous = Environment.GetEnvironmentVariable("FOLIO_PROVIDER");
+        Environment.SetEnvironmentVariable("FOLIO_PROVIDER", "SqlServer");
+
+        try
+        {
+            using var context = new FolioDbContextFactory().CreateDbContext(Array.Empty<string>());
+
+            var oversized = new List<string>();
+            var measured = 0;
+
+            foreach (var entity in context.GetService<IDesignTimeModel>().Model.GetEntityTypes())
+            {
+                foreach (var index in entity.GetIndexes())
+                {
+                    measured++;
+
+                    var width = index.Properties.Sum(Width);
+
+                    if (width > limit)
+                        oversized.Add($"{entity.GetTableName()}."
+                                      + string.Join("+", index.Properties.Select(p => p.Name))
+                                      + $" is {width} bytes"
+                                      + (index.IsUnique ? " (unique)" : string.Empty));
+                }
+            }
+
+            Check.True(measured > 10, $"{measured} index(es) were measured against SQL Server's limit");
+
+            Check.True(oversized.Count == 0,
+                oversized.Count == 0
+                    ? $"every index key is within SQL Server's {limit}-byte limit"
+                    : $"these index keys exceed SQL Server's {limit} bytes, so the migration that "
+                      + "creates them will not apply - and nothing else here can see it, because "
+                      + "the suite runs on SQLite: " + string.Join("; ", oversized));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FOLIO_PROVIDER", previous);
+        }
+    }
+
+    /// <summary>
+    /// How many bytes one column contributes to an index key, read off the store type the provider
+    /// chose. Anything unrecognised counts as over the limit rather than as zero: a silent zero is
+    /// how a check like this stops seeing the column that breaks it.
+    /// </summary>
+    private static int Width(IProperty property)
+    {
+        var type = property.GetColumnType()?.ToLowerInvariant() ?? string.Empty;
+
+        if (type.Contains("(max)", StringComparison.Ordinal)) return int.MaxValue / 2;
+
+        var size = Regex.Match(type, @"\((\d+)\)");
+        var n = size.Success ? int.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+
+        if (type.StartsWith("nvarchar", StringComparison.Ordinal)
+            || type.StartsWith("nchar", StringComparison.Ordinal)) return n * 2;
+
+        if (type.StartsWith("varchar", StringComparison.Ordinal)
+            || type.StartsWith("char", StringComparison.Ordinal)
+            || type.StartsWith("varbinary", StringComparison.Ordinal)
+            || type.StartsWith("binary", StringComparison.Ordinal)) return n;
+
+        return type switch
+        {
+            "uniqueidentifier" => 16,
+            "bit" or "tinyint" => 1,
+            "smallint" => 2,
+            "int" or "real" => 4,
+            "bigint" or "float" or "datetime" or "money" => 8,
+            "date" => 3,
+            "time" => 5,
+            "datetime2" => 8,
+            "datetimeoffset" => 10,
+            "decimal" or "numeric" => 17,
+            _ => int.MaxValue / 2,
+        };
     }
 
     /// <summary>

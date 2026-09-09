@@ -81,10 +81,15 @@ public static class DependencyInjection
         // addressed to the account holder, and nobody opts out of being able to get back into
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
         services.AddHttpClient<ISearchEnginePing, Seo.IndexNowPing>().AddFolioResilience();
+
+        // The only outbound request this system makes to an address a user typed, which is why it
+        // is one implementation with one guard rather than a call from wherever it is needed.
+        services.AddHttpClient<ILinkProbe, Seo.HttpLinkProbe>().AddFolioResilience();
 
         // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
         // second key: there is one model for this deployment or there is none.
@@ -164,6 +169,7 @@ public static class DependencyInjection
             services.Configure<OutboxOptions>(configuration.GetSection("Outbox"));
             services.Configure<Publishing.ScheduledPublishingOptions>(configuration.GetSection("ScheduledPublishing"));
             services.Configure<Seo.IndexNowOptions>(configuration.GetSection("IndexNow"));
+            services.Configure<Seo.LinkRotOptions>(configuration.GetSection("LinkCheck"));
             services.Configure<MediaStorageOptions>(configuration.GetSection("Media"));
             services.Configure<IdempotencyOptions>(configuration.GetSection("Idempotency"));
             services.Configure<Notifications.TelegramOptions>(configuration.GetSection("Telegram"));
@@ -183,6 +189,7 @@ public static class DependencyInjection
             services.Configure<OutboxOptions>(_ => { });
             services.Configure<Publishing.ScheduledPublishingOptions>(_ => { });
             services.Configure<Seo.IndexNowOptions>(_ => { });
+            services.Configure<Seo.LinkRotOptions>(_ => { });
             services.Configure<MediaStorageOptions>(_ => { });
             services.Configure<IdempotencyOptions>(_ => { });
             services.Configure<Notifications.TelegramOptions>(_ => { });
@@ -197,6 +204,7 @@ public static class DependencyInjection
         services.AddHostedService<OutboxDispatcher>();
         services.AddHostedService<IdempotencySweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
+        services.AddHostedService<Seo.LinkRotChecker>();
 
         // The resizer and the worker that feeds it. The queue is the database: an image asset
         // with no variants is the work item, so nothing is lost to a crash and nothing needs an

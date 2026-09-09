@@ -53,6 +53,7 @@ public sealed class FolioDbContext : DbContext
     public DbSet<EmailSuppression> EmailSuppressions => Set<EmailSuppression>();
     public DbSet<Projections.MediaReferenceRow> MediaReferences => Set<Projections.MediaReferenceRow>();
     public DbSet<Passkeys.WebAuthnChallenge> WebAuthnChallenges => Set<Passkeys.WebAuthnChallenge>();
+    public DbSet<Seo.LinkCheck> LinkChecks => Set<Seo.LinkCheck>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -42,6 +42,7 @@ public static class PersistenceTests
         await NotificationLanguageTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
         await OutboxResilienceTests.Redaction(harness, clock);
+        await LinkRotTests.Run(harness, clock, portfolioId);
         await ReferenceCleanupTests.Run(harness, clock);
 
         // Genuinely last, because "every work item agrees with its own JSON" is only worth

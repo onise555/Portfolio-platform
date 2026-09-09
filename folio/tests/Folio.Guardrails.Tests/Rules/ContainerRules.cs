@@ -103,9 +103,6 @@ public static class ContainerRules
         ["BuildFailed"] =
             "About the deployment pipeline rather than the portfolio, and this application is not "
             + "the thing that knows a build failed.",
-        ["LinkRotted"] =
-            "Needs a job that walks the external URLs a portfolio cites and checks them. Worth "
-            + "having and not written.",
     };
 
     /// <summary>

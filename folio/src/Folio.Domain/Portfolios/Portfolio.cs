@@ -244,6 +244,22 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return true;
     }
 
+    /// <summary>
+    /// Says that a link this portfolio cites has stopped answering.
+    ///
+    /// <para>The portfolio is not changed by it. A dead link is a fact about the world rather than
+    /// about the page, and removing the citation stays the owner's decision - a repository made
+    /// private for a week should not quietly disappear from their own record of what they built.
+    /// So this raises the event and touches nothing else.</para>
+    ///
+    /// <para>It goes through the aggregate rather than being written by the checker directly, for
+    /// the reason every other notification does: the outbox, the routing, the quiet hours and the
+    /// urgency floor all hang off a raised event, and a second path to the owner would honour none
+    /// of them.</para>
+    /// </summary>
+    public void ReportRottedLink(string url, int status, string where, IDateTimeProvider clock) =>
+        Raise(new LinkRotted(Id, url, status, where, clock.UtcNow));
+
     public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 20)
