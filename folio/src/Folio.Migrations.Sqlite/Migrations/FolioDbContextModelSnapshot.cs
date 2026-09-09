@@ -695,6 +695,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<int>("Lens")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Pitch")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("PitchJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("TEXT");
 

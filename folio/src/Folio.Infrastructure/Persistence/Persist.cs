@@ -88,6 +88,11 @@ public static class Persist
             v => JsonStore.Write(PortfolioMap.From(v)),
             v => PortfolioMap.To(JsonStore.Read<WorkFilterSnap>(v)));
 
+    public static readonly ValueConverter<Domain.Sharing.Pitch, string> Pitch =
+        new ValueConverter<Domain.Sharing.Pitch, string>(
+            v => JsonStore.Write(PortfolioMap.From(v)),
+            v => PortfolioMap.To(JsonStore.Read<PitchSnap>(v)));
+
     public static readonly ValueConverter<DateRange, string> Period =
         new ValueConverter<DateRange, string>(
             v => JsonStore.Write(ContentMap.From(v)),

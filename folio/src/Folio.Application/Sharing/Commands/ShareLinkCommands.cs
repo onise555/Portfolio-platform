@@ -27,7 +27,10 @@ public sealed record CreateShareLinkCommand(
     // created before this field existed meant and still means.
     IReadOnlyList<Guid>? Disciplines = null,
     IReadOnlyList<string>? Facets = null,
-    IReadOnlyList<Guid>? Tags = null)
+    IReadOnlyList<Guid>? Tags = null,
+    // Who the owner is, for this reader. Both absent leaves the portfolio's own words standing.
+    string? Headline = null,
+    string? Bio = null)
     : ICommand<ShareLinkCreatedDto>;
 
 public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto>
@@ -79,11 +82,14 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
 
         if (filter.IsFailure) return Result<ShareLinkCreatedDto>.Fail(filter.Error);
 
+        var pitch = Pitch.Create(c.Headline, c.Bio);
+        if (pitch.IsFailure) return Result<ShareLinkCreatedDto>.Fail(pitch.Error);
+
         var link = ShareLink.Create(portfolio.Value.Id, c.Label, c.ExpiresAt, _clock,
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(), c.IntroMessage, lens.Value,
             c.IncludesDrafts, c.ScopedTo is { } scoped ? new WorkItemId(scoped) : null,
             c.Focus is { } lean ? new DisciplineId(lean) : null,
-            filter.Value,
+            filter.Value, pitch.Value,
             // The author is taken from the actor rather than asked for. It is the one field here
             // the caller cannot get wrong, and a link is always created by whoever is signed in.
             new UserId(c.ActorId), c.PrivateNote);

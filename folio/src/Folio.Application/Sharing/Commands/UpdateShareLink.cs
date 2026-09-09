@@ -7,7 +7,11 @@ namespace Folio.Application.Sharing;
 
 public sealed record UpdateShareLinkCommand(
     Guid ActorId, Guid ShareLinkId, string Label, DateTimeOffset ExpiresAt,
-    IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens) : ICommand<bool>;
+    IReadOnlyList<Guid> HighlightedWorkItems, string? IntroMessage, string Lens,
+    // Null leaves the pitch as it is, rather than clearing it - an editor changing an expiry
+    // has no reason to carry the owner's own words, and losing them to an omission would be
+    // worse than being unable to blank them in one call.
+    string? Headline = null, string? Bio = null) : ICommand<bool>;
 
 /// <summary>
 /// Completes the share-link lifecycle. Editing keeps the token, so a link already sent can be
@@ -30,8 +34,16 @@ public sealed class UpdateShareLinkHandler : ShareLinkCommandHandler<UpdateShare
         var lens = Mapping.ToEnum<AudienceLens>(c.Lens, "sharelink.lens");
         if (lens.IsFailure) return lens;
 
+        Pitch? pitch = null;
+        if (c.Headline is not null || c.Bio is not null)
+        {
+            var built = Pitch.Create(c.Headline, c.Bio);
+            if (built.IsFailure) return built;
+            pitch = built.Value;
+        }
+
         return link.Update(c.Label, c.ExpiresAt, _clock,
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(),
-            c.IntroMessage, lens.Value);
+            c.IntroMessage, lens.Value, pitch);
     }
 }

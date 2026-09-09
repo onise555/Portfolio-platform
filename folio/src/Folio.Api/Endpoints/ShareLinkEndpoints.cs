@@ -24,7 +24,7 @@ public static class ShareLinkEndpoints
             var result = await h.Handle(new CreateShareLinkCommand(actor, portfolioId, r.Label, r.ExpiresAt,
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
                 r.IncludesDrafts, r.ScopedTo, r.Focus, r.PrivateNote,
-                r.Disciplines, r.Facets, r.Tags), ct);
+                r.Disciplines, r.Facets, r.Tags, r.Headline, r.Bio), ct);
             return ApiResults.Created(result, dto => dto.Url);
         })
             .WithName("CreateShareLink")
@@ -33,7 +33,9 @@ public static class ShareLinkEndpoints
                          + "entirely. Focus then leans the order within what is left. "
                          + "IncludesDrafts turns this into a preview link; ScopedTo narrows it to one "
                          + "item; Focus names the discipline the listing leans toward, while still "
-                         + "keeping one piece from each of the others.");
+                         + "keeping one piece from each of the others. Headline/Bio re-say who "
+                         + "the owner is for this reader; omit either and the portfolio's own "
+                         + "words stand.");
 
         var single = app.MapGroup("/api/v1/share-links/{shareLinkId:guid}").WithTags("Sharing").WithFolioProblems();
 
@@ -46,7 +48,8 @@ public static class ShareLinkEndpoints
                 ICommandHandler<UpdateShareLinkCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateShareLinkCommand(
                 actor, shareLinkId, r.Label, r.ExpiresAt,
-                r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens), ct)))
+                r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
+                r.Headline, r.Bio), ct)))
             .WithName("UpdateShareLink")
             .WithSummary("Keeps the token, so a URL already sent keeps working.");
 

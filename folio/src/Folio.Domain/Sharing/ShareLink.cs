@@ -16,7 +16,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     private ShareLink(
         ShareLinkId id, PortfolioId portfolioId, ShareToken token, string label,
         DateTimeOffset expiresAt, string? introMessage, AudienceLens lens, bool includesDrafts,
-        WorkItemId? scopedTo, DisciplineId? focus, WorkFilter filter,
+        WorkItemId? scopedTo, DisciplineId? focus, WorkFilter filter, Pitch pitch,
         UserId? createdBy, string? privateNote,
         DateTimeOffset createdAt) : base(id)
     {
@@ -27,6 +27,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         IntroMessage = introMessage;
         Focus = focus;
         Filter = filter;
+        Pitch = pitch;
         CreatedBy = createdBy;
         PrivateNote = privateNote;
         Lens = lens;
@@ -54,6 +55,17 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     /// and tailoring a proposal is not concealment.</para>
     /// </summary>
     public WorkFilter Filter { get; private set; } = WorkFilter.All;
+
+    /// <summary>
+    /// Who the owner is, for this reader. Silent by default, and then the portfolio's own
+    /// headline and bio stand - which is what every link written before this field existed
+    /// still means.
+    ///
+    /// <para>The filter could already leave a whole practice out of a link while the headline
+    /// above it went on naming that practice to everybody. Choosing the work and not the sentence
+    /// introducing it is half a tailoring, and it is the visible half that was missing.</para>
+    /// </summary>
+    public Pitch Pitch { get; private set; } = Pitch.None;
 
     public PortfolioId PortfolioId { get; private set; }
     public ShareToken Token { get; private set; }
@@ -117,7 +129,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         IReadOnlyList<WorkItemId>? highlighted = null, string? introMessage = null,
         AudienceLens lens = AudienceLens.None, bool includesDrafts = false,
         WorkItemId? scopedTo = null,
-        DisciplineId? focus = null, WorkFilter? filter = null,
+        DisciplineId? focus = null, WorkFilter? filter = null, Pitch? pitch = null,
         UserId? createdBy = null, string? privateNote = null)
     {
         if (string.IsNullOrWhiteSpace(label) || label.Trim().Length > 80)
@@ -139,7 +151,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
 
         var link = new ShareLink(ShareLinkId.New(), portfolioId, stored,
             label.Trim(), expiresAt, introMessage?.Trim(), lens, includesDrafts, scopedTo,
-            focus, filter ?? WorkFilter.All, createdBy,
+            focus, filter ?? WorkFilter.All, pitch ?? Pitch.None, createdBy,
             string.IsNullOrWhiteSpace(privateNote) ? null : privateNote.Trim(),
             clock.UtcNow);
         link._highlighted.AddRange(items);
@@ -160,7 +172,8 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     /// </summary>
     public Result Update(
         string label, DateTimeOffset expiresAt, IDateTimeProvider clock,
-        IReadOnlyList<WorkItemId> highlighted, string? introMessage, AudienceLens lens)
+        IReadOnlyList<WorkItemId> highlighted, string? introMessage, AudienceLens lens,
+        Pitch? pitch = null)
     {
         if (RevokedAt is not null)
             return Result.Fail(new Error("sharelink.revoked", "A revoked link cannot be edited."));
@@ -187,6 +200,12 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         ExpiresAt = expiresAt;
         IntroMessage = introMessage?.Trim();
         Lens = lens;
+        // Null is "leave it alone", not "clear it". Every other field here is replaced outright,
+        // and this one cannot be: an editor that re-sends a link to change its expiry has no
+        // reason to carry the pitch, and losing the owner's own words to a payload that simply
+        // omitted them is a worse failure than being unable to blank it in one call. Pitch.None
+        // is how it is deliberately silenced.
+        if (pitch is not null) Pitch = pitch;
         _highlighted.Clear();
         _highlighted.AddRange(copy);
 

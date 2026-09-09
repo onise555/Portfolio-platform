@@ -15,6 +15,9 @@ public sealed record WorkFilterSnap(
     IReadOnlyList<Guid> Disciplines,
     IReadOnlyList<Guid> Tags);
 
+/// <summary>A stored pitch: the headline and bio one link presents, either or both absent.</summary>
+public sealed record PitchSnap(string? Headline, string? Bio);
+
 public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool IsVisible,
     string? CustomTitle, WorkFilterSnap Filter,
     LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style, LensSnap? Lens = null);
@@ -98,6 +101,11 @@ public static class PortfolioMap
             f.Facets,
             f.Disciplines.Select(d => new Domain.Common.DisciplineId(d)).ToList(),
             f.Tags.Select(t => new Domain.Common.TagId(t)).ToList()).Value;
+
+    public static PitchSnap From(Domain.Sharing.Pitch p) => new(p.Headline, p.Bio);
+
+    public static Domain.Sharing.Pitch To(PitchSnap p) =>
+        Domain.Sharing.Pitch.Create(p.Headline, p.Bio).Value;
 
     public static SectionSnap From(PortfolioSection s) =>
         new(s.Kind, s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,

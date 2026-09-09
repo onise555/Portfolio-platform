@@ -29,6 +29,7 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
         // Which practices the link is about. A JSON column like a section's, because it is the
         // same value: a filter is read whole and never queried into.
         b.Property(x => x.Filter).HasConversion(Persist.Filter).HasColumnName("FilterJson");
+        b.Property(x => x.Pitch).HasConversion(Persist.Pitch).HasColumnName("PitchJson");
 
         b.Ignore(x => x.DomainEvents);
     }

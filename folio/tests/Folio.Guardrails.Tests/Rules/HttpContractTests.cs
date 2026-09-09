@@ -3358,6 +3358,13 @@ public static class HttpContractTests
                 lens = "Client",
                 includesDrafts = true,
                 disciplines = new[] { gamesDiscipline },
+                // Who the owner is, for this reader. The filter could already leave a whole
+                // practice out of a link while the headline above it went on naming that
+                // practice to everybody - choosing the work and not the sentence introducing
+                // it is half a tailoring, and it is the visible half.
+                headline = "Gameplay systems in Unity",
+                // Bio deliberately omitted, because each field falls back on its own and the
+                // common case is re-saying the headline over the same bio.
             });
 
         var studioLink = await toStudio.Content.ReadFromJsonAsync<ShareLinkCreatedRow>();
@@ -3415,6 +3422,24 @@ public static class HttpContractTests
         Check.True(studioPage.Sections.Any(s => s.Key == "work"),
             "an unrestricted section is on every one of them");
 
+        // ---- who the owner is, for this reader ----
+        Check.True(studioPage.Headline == "Gameplay systems in Unity",
+            $"the studio's link says who the owner is for them (\"{studioPage.Headline}\")");
+
+        Check.True(engineerPage.Headline == openPage.Headline,
+            $"a link that re-says nothing leaves the portfolio's own headline standing "
+            + $"(\"{engineerPage.Headline}\")");
+
+        Check.True(openPage.Headline != "Gameplay systems in Unity",
+            "and the public page is untouched by either - the pitch belongs to the link, "
+            + "not to the portfolio");
+
+        // The half that was not re-said falls back on its own. Asserted separately because a
+        // handler that replaced the whole profile when either field was present would pass every
+        // check above and silently blank a two-thousand-character bio.
+        Check.True(studioPage.Bio == openPage.Bio,
+            "while the bio it did not re-say is still the owner's own");
+
         // ---- skills ----
         //
         // The fixture's one skill is attributed to the code practice, so it belongs on one of
@@ -3464,7 +3489,7 @@ public static class HttpContractTests
     private sealed record DisciplineRow(Guid Id, string Name, string Slug);
 
     private sealed record PortfolioPublicRow(
-        Guid Id, string Slug, string FullName,
+        Guid Id, string Slug, string FullName, string? Headline, string? Bio,
         IReadOnlyList<SectionRow> Sections,
         IReadOnlyList<Guid> Showcase,
         IReadOnlyList<SkillRow> Skills);

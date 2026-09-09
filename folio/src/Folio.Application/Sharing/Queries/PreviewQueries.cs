@@ -209,8 +209,19 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
         var reachable = ShareVisibility.Reachable(all, link.Value).Select(w => w.Id.Value).ToHashSet();
 
+        var pitch = link.Value.Pitch;
+
         return Result<PortfolioPublicDto>.Ok(dto with
         {
+            // Who the owner is, for this reader. The link could already choose the work, the
+            // order, the sections and the skills, and then answered with one headline for
+            // everybody - so a link that filtered the film work out still carried a headline
+            // saying the person makes films. Each field falls back on its own: re-saying the
+            // headline and leaving the bio is the common case, and the common case should not
+            // require retyping two thousand characters to keep them.
+            Headline = pitch.Headline ?? dto.Headline,
+            Bio = pitch.Bio ?? dto.Bio,
+
             // The showcase is four ids the owner chose for the front of the public page, and it
             // was answered here unchanged. On a filtered link that meant the first thing the
             // recipient saw could be an item the link's own work endpoint answers 404 for: a

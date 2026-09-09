@@ -11,7 +11,8 @@ public sealed record ForgotPasswordRequest(string Email);
 public sealed record ResetPasswordRequest(string Email, string Token, string NewPassword);
 public sealed record UpdateShareLinkRequest(
     string Label, DateTimeOffset ExpiresAt, IReadOnlyList<Guid>? HighlightedWorkItems,
-    string? IntroMessage, string Lens = "None");
+    string? IntroMessage, string Lens = "None",
+    string? Headline = null, string? Bio = null);
 public sealed record UpdateUserRequest(string DisplayName, string Role);
 public sealed record SuspendUserRequest(string? Reason);
 
@@ -71,7 +72,9 @@ public sealed record CreateShareLinkRequest(
     string? PrivateNote = null,
     IReadOnlyList<Guid>? Disciplines = null,
     IReadOnlyList<string>? Facets = null,
-    IReadOnlyList<Guid>? Tags = null);
+    IReadOnlyList<Guid>? Tags = null,
+    string? Headline = null,
+    string? Bio = null);
 
 // Media
 public sealed record CreateMediaRequest(

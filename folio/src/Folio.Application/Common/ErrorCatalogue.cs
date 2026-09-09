@@ -315,6 +315,8 @@ public static class ErrorCatalogue
         new("sharelink.highlight_limit", "At most {value} items can be highlighted."),
         new("sharelink.inactive", "This link is expired or revoked."),
         new("sharelink.intro_long", "Intro message exceeds 500 characters."),
+        new("pitch.headline", "Headline exceeds 120 characters."),
+        new("pitch.bio", "Bio exceeds 2000 characters."),
         new("sharelink.label", "Label is required (max 80 chars)."),
         new("sharelink.not_found", "Share link not found."),
         new("sharelink.revoked", "A revoked link cannot be edited."),

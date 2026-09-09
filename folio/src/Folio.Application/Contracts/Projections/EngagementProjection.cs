@@ -23,7 +23,8 @@ public static class EngagementProjection
             l.Highlighted.Select(h => h.Value).ToList(), l.CreatedAt, l.ExpiresAt,
             l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive,
             l.IncludesDrafts, l.ScopedTo?.Value,
-            l.Focus?.Value, l.CreatedBy?.Value, l.PrivateNote);
+            l.Focus?.Value, l.CreatedBy?.Value, l.PrivateNote,
+            l.Pitch.Headline, l.Pitch.Bio);
 
     public static MediaAssetDto ToDto(MediaAsset m) =>
         new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height,

@@ -1,6 +1,6 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 163 domain types, 63 enums, 199 endpoints,
+Extracted from the source, not from memory. 164 domain types, 63 enums, 199 endpoints,
 193 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
@@ -198,7 +198,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 | Concern | Detail |
 |---|---|
-| Errors | 434 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 436 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
 | Caching | ETag on public reads, output cache 10 min on SEO and CV, evicted by domain events |

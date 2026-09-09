@@ -700,6 +700,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<int>("Lens")
                         .HasColumnType("int");
 
+                    b.Property<string>("Pitch")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PitchJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
 
