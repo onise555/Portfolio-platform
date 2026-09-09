@@ -133,9 +133,8 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
         <td><code>Highlighted[]</code></td></tr>
       <tr><td>რა თანმიმდევრობით</td><td><span class="t n">კი</span></td>
         <td><code>Focus</code> — დისციპლინაზე დახრა</td></tr>
-      <tr><td>ქეისის რომელი ბლოკები</td><td><span class="t g">არა</span></td>
-        <td>ბლოკს <code>Lens</code> აქვს — და <code>BlockDto</code>-ს სტილი საერთოდ არ აქვს,
-        ანუ დაყენება შეუძლებელია</td></tr>
+      <tr><td>ქეისის რომელი ბლოკები</td><td><span class="t n">კი</span></td>
+        <td><code>BlockStyle.Lens</code> — ინჟინერს გადაწყვეტილებების ჟურნალი, კლიენტს არა</td></tr>
       <tr><td>მისალმება</td><td><span class="t n">კი</span></td>
         <td><code>IntroMessage</code></td></tr>
       <tr><td><b>headline და ბიო</b></td><td><span class="t n">კი</span></td>
@@ -163,10 +162,11 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:var(--s4);f
       რაც კი ოდესმე არსებულა, და პროექციის ფილტრი უპირობოდ ჭეშმარიტი.
     </p>
     <p>
-      <b>ახლა სექციებზე გაყვანილია ბოლომდე</b> — <code>LensSpecDto</code>, მისი
-      მაპერი, ბრძანება და უკან წაკითხვა. <b>ბლოკებზე — არა:</b>
-      <code>BlockDto</code>-ს სტილის ველი საერთოდ არ აქვს, ანუ იქ ჯაჭვი ორი რგოლით
-      გაწყვეტილია, არა ერთით. ეს დარჩა და ცალკე ღირს.
+      <b>ახლა ორივეზე გაყვანილია ბოლომდე.</b> სექციებზე —
+      <code>LensSpecDto</code>; ბლოკებზე — <code>BlockStyleDto</code>, სადაც ჯაჭვი
+      ორი რგოლით იყო გაწყვეტილი. და იქ ლინზა მარტო არ იყო: <code>BlockStyle</code>
+      მთლიანად მიუწვდომელი იყო, ანუ <b>ხუთი შესაძლებლობა</b> — ვარიანტი, აქცენტი,
+      full-bleed, მოძრაობა და ლინზა — ერთ დაკარგულ ველს ეკიდა.
     </p>
   </div>
 </section>
@@ -239,7 +239,7 @@ sequenceDiagram
   A-->>S: ნამუშევრები, focus-ით დახრილი<br/>ყოველი დისციპლინიდან მინიმუმ ერთი
 
   S->>A: GET /s/{token}/work/{slug}
-  A-->>S: ქეისი (ბლოკის ლინზა ჯერ მიუწვდომელია)
+  A-->>S: ქეისი, ბლოკები ლინზით გაფილტრული
   </pre></div>
 
   <p class="cap">
@@ -271,9 +271,9 @@ sequenceDiagram
       <p>რომელი სექციები ჩანს პირად ბმულზე. სამი აუდიტორია, ერთი გვერდი.</p></div>
     <div class="lever"><h4>Facets</h4><div class="st">მუშაობს</div>
       <p>ერთი Unity პროექტი ერთდროულად კოდიცაა და თამაშიც — ორჯერ არ ინახება.</p></div>
-    <div class="lever off"><h4>Block.Lens</h4><div class="st">დაწერილი, მიუწვდომელი</div>
-      <p>ბლოკს ლინზა აქვს, მაგრამ <code>BlockDto</code>-ს სტილი არ აქვს — დაყენება
-      ვერცერთი მოთხოვნით ვერ ხერხდება.</p></div>
+    <div class="lever"><h4>Block.Style</h4><div class="st">მუშაობს — ხუთივე</div>
+      <p>ვარიანტი, აქცენტი, full-bleed, მოძრაობა და ლინზა. ხუთივე ერთ დაკარგულ
+      ველს ეკიდა.</p></div>
   </div>
 
   <p>
@@ -288,17 +288,13 @@ sequenceDiagram
   <h2 class="h"><span class="n">5</span> სად წყდება</h2>
 
   <p class="lede">
-    სამი, რაც აქ ეწერა — <b>სექციის ლინზა</b>, <b>უნარები ბმულზე</b> და
-    <b>ბიო/headline</b> — გაკეთდა. რჩება ორი.
+    ოთხივე, რაც აქ ეწერა — <b>სექციის ლინზა</b>, <b>უნარები ბმულზე</b>,
+    <b>ბიო/headline</b> და <b>ბლოკის სტილი</b> — გაკეთდა. რჩება ერთი.
   </p>
 
   <div class="tw"><table>
     <thead><tr><th>რა</th><th>ღირებულება</th><th>ზომა</th></tr></thead>
     <tbody>
-      <tr><td><b>ბლოკის ლინზა</b><br/><code>BlockDto</code>-ს სტილი არ აქვს</td>
-        <td>ქეისის შიგნით სიღრმე აუდიტორიაზე — ინჟინერს გადაწყვეტილებების ჟურნალი,
-        კლიენტს შედეგი</td>
-        <td><span class="t k">საშუალო</span></td></tr>
       <tr><td><b>გამოცდილება და განათლება</b><br/><code>Disciplines[]</code> მათაც</td>
         <td>ფილმის სამსახური ბექენდის ბმულზე არ გამოჩნდეს</td>
         <td><span class="t k">საშუალო</span> + მიგრაცია</td></tr>
