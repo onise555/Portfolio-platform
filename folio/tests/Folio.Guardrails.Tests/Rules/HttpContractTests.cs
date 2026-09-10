@@ -141,6 +141,39 @@ public static class HttpContractTests
         Check.True(anonymous.StatusCode is HttpStatusCode.OK or HttpStatusCode.Unauthorized,
             "the identity endpoint answers without redirecting to a login page");
 
+        // Sign in, then act. On a client of its own, and with nothing in between - which is the
+        // detail that matters, because the read on the line above is what hid this for as long as
+        // it existed.
+        //
+        // An antiforgery token is bound to the identity it was minted for. It used to be minted on
+        // the way into the sign-in request, while the caller was still anonymous, so the first
+        // write afterwards answered 403 auth.csrf: "meant for a different claims-based user than
+        // the current user". Any read in between silently reissued the token and everything worked
+        // from then on - so it failed exactly once per session, on the first thing a client does,
+        // and never again. Every test here read something before it wrote.
+        //
+        // Which makes this the first action any real client takes, and it was the one that failed.
+        using (var straightIn = app.CreateDefaultClient(new DoubleSubmitHandler()))
+        {
+            straightIn.BaseAddress = new Uri("http://localhost");
+
+            var signedIn = await straightIn.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "owner@example.com", password = "correct-horse-battery" });
+
+            Check.True(signedIn.IsSuccessStatusCode,
+                $"a fresh client signs in ({(int)signedIn.StatusCode})");
+
+            var firstAction = await straightIn.PutAsJsonAsync("/api/v1/users/me/preferences",
+                new { timeZone = "Asia/Tbilisi", locale = "en", avatarId = (Guid?)null });
+
+            Check.True(firstAction.IsSuccessStatusCode,
+                firstAction.IsSuccessStatusCode
+                    ? "and writes straight away, with no read in between to reissue its token"
+                    : $"the first write after signing in answered {(int)firstAction.StatusCode} "
+                      + $"{await CodeOf(firstAction)} - every client's first action fails, and "
+                      + "then works forever after, which is the hardest kind of bug to be told about");
+        }
+
         Check.Section("HTTP / the owner's happy path");
 
         // The development actor header is gone, so the owner's path is exercised the way a

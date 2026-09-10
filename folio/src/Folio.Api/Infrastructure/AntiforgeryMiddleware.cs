@@ -58,22 +58,38 @@ public static class AntiforgeryMiddleware
             }
 
             // The unsafe-and-anonymous branch is sign-in and registration. They are exempt from
-            // validation but are exactly where a client first needs a token, so it is issued on
-            // the way in - their responses were never cacheable anyway.
+            // validation but are exactly where a client first needs a token - their responses were
+            // never cacheable anyway.
+            //
+            // Issued as the response starts rather than on the way in, and that ordering is the
+            // whole point. An antiforgery token is bound to the identity it was minted for, and
+            // during a sign-in request the caller is still anonymous until the endpoint runs. A
+            // token minted before that is an anonymous one, so the very next write answered
+            // "The provided antiforgery token was meant for a different claims-based user than
+            // the current user." - 403 on the first action any client takes after signing in, and
+            // then working ever after, because any read in between quietly reissued the token.
+            //
+            // OnStarting runs after the endpoint and before the headers go out, which is the one
+            // moment when the caller's identity is settled and a cookie can still be written.
             if (needsToken)
             {
-                var tokens = antiforgery.GetAndStoreTokens(context);
+                context.Response.OnStarting(() =>
+                {
+                    var tokens = antiforgery.GetAndStoreTokens(context);
 
-                if (tokens.RequestToken is { } token)
-                    context.Response.Cookies.Append(CookieName, token, new CookieOptions
-                    {
-                        // Readable by script on purpose: the client has to echo it back in a
-                        // header, which is exactly what a cross-origin attacker cannot do.
-                        HttpOnly = false,
-                        SameSite = SameSiteMode.Strict,
-                        Secure = context.Request.IsHttps,
-                        Path = "/",
-                    });
+                    if (tokens.RequestToken is { } token)
+                        context.Response.Cookies.Append(CookieName, token, new CookieOptions
+                        {
+                            // Readable by script on purpose: the client has to echo it back in a
+                            // header, which is exactly what a cross-origin attacker cannot do.
+                            HttpOnly = false,
+                            SameSite = SameSiteMode.Strict,
+                            Secure = context.Request.IsHttps,
+                            Path = "/",
+                        });
+
+                    return Task.CompletedTask;
+                });
 
                 await next(context);
                 return;
@@ -83,8 +99,17 @@ public static class AntiforgeryMiddleware
             {
                 await antiforgery.ValidateRequestAsync(context);
             }
-            catch (AntiforgeryValidationException)
+            catch (AntiforgeryValidationException failure)
             {
+                // Logged with its reason. Swallowing it left the one line that says *why* the
+                // token was refused - a stale token, a missing one, or one minted for a different
+                // user - visible nowhere, and "403 auth.csrf" is the same message for all three.
+                context.RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Folio.Api.Antiforgery")
+                    .LogWarning("Antiforgery refused {Method} {Path}: {Reason}",
+                        context.Request.Method, context.Request.Path, failure.Message);
+
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 context.Response.ContentType = "application/problem+json";
 

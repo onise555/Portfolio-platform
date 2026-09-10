@@ -1,6 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>Folio.Api</RootNamespace>
+    <UserSecretsId>61ed0a39-83fd-496c-9125-f739d43de195</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Folio.Application\Folio.Application.csproj" />

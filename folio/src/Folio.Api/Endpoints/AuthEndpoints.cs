@@ -35,10 +35,18 @@ public static class AuthEndpoints
                 SecurityStampValidation.For(user.SecurityStamp)
             }, CookieAuthenticationDefaults.AuthenticationScheme);
 
+            var principal = new ClaimsPrincipal(identity);
+
             await http.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
-                new ClaimsPrincipal(identity),
+                principal,
                 new AuthenticationProperties { IsPersistent = r.RememberMe });
+
+            // SignInAsync writes the cookie for the next request; it does not change who this
+            // request is from. Anything later in this one - the antiforgery token among them -
+            // still sees an anonymous caller unless it is told, and a token minted for nobody is
+            // refused by the first write that uses it.
+            http.User = principal;
 
             return Results.Ok(user);
         })
