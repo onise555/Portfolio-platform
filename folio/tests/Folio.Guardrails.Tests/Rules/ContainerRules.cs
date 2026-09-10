@@ -55,6 +55,7 @@ public static class ContainerRules
 
         EveryEventIsHeard(services);
         EveryNotificationKindCanHappen(services);
+        NoMailLeavesTheTestRun(services);
     }
 
     /// <summary>
@@ -206,4 +207,35 @@ public static class ContainerRules
         var line = message.Split('\n')[0];
         return line.Length <= 140 ? line : line[..137] + "...";
     }
+
+    /// <summary>
+    /// A test run sends no mail, whatever the machine it runs on has configured.
+    ///
+    /// <para>The harness boots the real Program in Development, so it reads user-secrets. Setting
+    /// an SMTP host there to try the notifications by hand was enough to make every subsequent run
+    /// of this suite send real messages: the CV rate-limit section posts three requests, each of
+    /// which mints a link and mails it, so twenty-one messages went through a live relay addressed
+    /// to flood0@example.com and friends before anybody noticed. With production credentials in
+    /// those secrets that is quota spent and a sending reputation spent on addresses that hard
+    /// bounce - which is the precise failure <c>DnsEmailDeliverability</c> exists to prevent.</para>
+    ///
+    /// <para>The factory blanks the settings; this is the check that it still does. A default that
+    /// depends on nobody having configured anything is not a default.</para>
+    /// </summary>
+    private static void NoMailLeavesTheTestRun(IServiceProvider services)
+    {
+        Check.Section("Composition root / a test run sends no mail");
+
+        var email = services
+            .GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                Folio.Infrastructure.Notifications.EmailOptions>>().Value;
+
+        Check.True(!email.IsConfigured,
+            !email.IsConfigured
+                ? "the harness reports email as unconfigured, so the sender returns without "
+                  + "opening a connection"
+                : $"this run would send mail through {email.Host} - a suite that posts to the CV "
+                  + "endpoint mails a link for every request it makes");
+    }
+
 }

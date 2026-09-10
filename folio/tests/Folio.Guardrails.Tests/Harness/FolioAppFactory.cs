@@ -33,6 +33,24 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         builder.UseSetting("ConnectionStrings:Folio", _database);
         builder.UseSetting("Database:Provider", "Sqlite");
 
+        // No mail leaves this machine, whatever the developer running it has configured.
+        //
+        // The harness boots the real Program in Development, which means it reads user-secrets -
+        // so the moment an SMTP host was set for local testing, every run of this suite began
+        // sending real mail. The CV rate-limit section alone posts three requests, each of which
+        // mints a link and mails it, so seven runs put twenty-one messages through a live relay
+        // addressed to flood0@example.com and friends. With production credentials in those
+        // secrets that is quota, and it is a sending reputation spent on addresses that hard
+        // bounce.
+        //
+        // Blanked rather than trusted to be absent: EmailSender treats an unset host as "not
+        // configured" and returns without sending, which is exactly the behaviour a test run
+        // wants and is asserted below in its own right.
+        builder.UseSetting("Email:Host", string.Empty);
+        builder.UseSetting("Email:From", string.Empty);
+        builder.UseSetting("Email:User", string.Empty);
+        builder.UseSetting("Email:Password", string.Empty);
+
         // The dispatcher would race the assertions; the outbox itself is covered elsewhere.
         builder.UseSetting("Outbox:Enabled", "false");
 
