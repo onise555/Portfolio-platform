@@ -20,7 +20,23 @@ for suite in tests/Folio.Domain.Tests tests/Folio.Application.Tests \
              tests/Folio.Infrastructure.Tests tests/Folio.Guardrails.Tests; do
   # tee to a file rather than /dev/tty: the run stays visible, and it still works in CI,
   # where there is no controlling terminal to write to.
-  dotnet run --project "$suite" | tee "$log"
+  # The exit status is checked rather than left to `set -e`, so a build that could not write
+  # its output can be told apart from a suite that ran and failed. Those look nothing alike
+  # and read almost the same: three green suites, then a wall of MSBuild text.
+  status=0
+  dotnet run --project "$suite" | tee "$log" || status=$?
+
+  if [ "$status" -ne 0 ]; then
+    if grep -q "MSB302[17]" "$log"; then
+      echo ""
+      echo "The build could not overwrite its own output: a running process is holding it." >&2
+      echo "This is not a test failure. Nothing ran. Stop the application and run again:" >&2
+      echo "" >&2
+      echo "    Get-Process -Name 'Folio.Api' | Stop-Process -Force" >&2
+      echo "" >&2
+    fi
+    exit "$status"
+  fi
 
   passed=$(grep -oE '[0-9]+ passed, [0-9]+ failed' "$log" | tail -1 | cut -d' ' -f1)
   if [ -z "$passed" ]; then

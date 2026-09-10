@@ -22,6 +22,14 @@ foreach ($suite in $suites) {
     dotnet run --project $suite | Tee-Object -Variable output | Out-Host
 
     if ($LASTEXITCODE -ne 0) {
+        # A build that could not write its output is not a test failure, and the two read
+        # almost the same: three green suites, then a wall of MSBuild text.
+        if ($output -match "MSB302[17]") {
+            Write-Host "`nThe build could not overwrite its own output: a running process is holding it." -ForegroundColor Yellow
+            Write-Host "This is not a test failure. Nothing ran. Stop the application and run again:" -ForegroundColor Yellow
+            Write-Host "`n    Get-Process -Name 'Folio.Api' | Stop-Process -Force`n"
+        }
+
         Write-Host "`n$suite FAILED" -ForegroundColor Red
         exit $LASTEXITCODE
     }
