@@ -1984,8 +1984,11 @@ public static class HttpContractTests
                             end = (string?)null,
                             summary = "Built the pipeline that this portfolio is mostly about.",
                             type = "FullTime",
-                            highlights = Array.Empty<string>(),
-                            companyUrl = (string?)null,
+                            // Not empty, and not null. A nested list and an optional string are
+                            // exactly what a mapper drops without anybody noticing, and an empty
+                            // one proves nothing about whether it survived the trip.
+                            highlights = new[] { "Cut the nightly run from six hours to forty minutes." },
+                            companyUrl = "https://acme.example",
                         },
                     },
                 },
@@ -2002,7 +2005,7 @@ public static class HttpContractTests
                             program = "Computer science",
                             start = "2018-09-01",
                             end = "2022-06-01",
-                            description = (string?)null,
+                            description = "Thesis on procedural animation blending.",
                         },
                     },
                 },
@@ -2018,7 +2021,7 @@ public static class HttpContractTests
                             title = "A certificate",
                             issuer = "An issuer",
                             issuedOn = "2024-03-01",
-                            credentialUrl = (string?)null,
+                            credentialUrl = "https://certs.example/abc123",
                             imageId = (Guid?)null,
                         },
                     },
@@ -2063,13 +2066,90 @@ public static class HttpContractTests
                 ? $"all {contentWrites.Length} of the owner's content writes were accepted"
                 : "these writes were refused - " + string.Join(", ", rejected));
 
-        // Accepted is not the same as stored. A nested list that never arrives is accepted every
-        // time - which is exactly what the contact's socials did for as long as this walkthrough
-        // has run - so one of them is read back rather than assumed.
-        var contactBack = await client.GetFromJsonAsync<OwnerPortfolioRow>(
-            $"/api/v1/portfolios/{portfolioId}");
-        Check.True(contactBack?.Content.Contact?.Socials?.Any(x => x.Kind == "GitHub") == true,
-            "and the social link written with them came back, rather than being quietly dropped");
+        // Accepted is not the same as stored, and every one of those writes had only ever been
+        // asserted as accepted. The contact's socials proved what that costs: the member was
+        // dropped on every run and an empty contact was written, and the walkthrough called it a
+        // success because the status code was right.
+        //
+        // So each write is now looked for on the way back, and what is looked for is the nested
+        // or optional part - a list inside an entry, a string that is allowed to be null. Those
+        // are what a mapper drops silently; a required top-level string would have been noticed
+        // long ago.
+        using var stored = JsonDocument.Parse(
+            await (await client.GetAsync($"/api/v1/portfolios/{portfolioId}")).Content.ReadAsStringAsync());
+
+        var content = stored.RootElement.GetProperty("content");
+        var lost = new List<string>();
+
+        void Kept(string what, bool survived)
+        {
+            if (!survived) lost.Add(what);
+        }
+
+        // A path into the document, or nothing. Never throws: a section the write did not create
+        // is a finding, not a crash.
+        static JsonElement? At(JsonElement from, params string[] path)
+        {
+            var here = from;
+            foreach (var step in path)
+            {
+                if (here.ValueKind != JsonValueKind.Object || !here.TryGetProperty(step, out var next))
+                    return null;
+                here = next;
+            }
+            return here;
+        }
+
+        static bool Says(JsonElement? element, string expected) =>
+            element?.ValueKind == JsonValueKind.String
+            && string.Equals(element.Value.GetString(), expected, StringComparison.Ordinal);
+
+        static JsonElement? FirstOf(JsonElement? array) =>
+            array?.ValueKind == JsonValueKind.Array && array.Value.GetArrayLength() > 0
+                ? array.Value[0]
+                : null;
+
+        Kept("the profile's bio", Says(At(content, "bio"), "One engineer, three practices, one argument."));
+        Kept("the profile's location", Says(At(content, "location"), "Tbilisi"));
+        Kept("the availability", Says(At(content, "availability"), "OpenToBoth"));
+
+        Kept("the contact's social link",
+            At(content, "contact", "socials") is { ValueKind: JsonValueKind.Array } socials
+            && socials.EnumerateArray().Any(x => Says(At(x, "kind"), "GitHub")));
+
+        var job = FirstOf(At(content, "experience"));
+        Kept("the job", Says(At(job ?? default, "role"), "Backend engineer"));
+        Kept("its company url", Says(At(job ?? default, "companyUrl"), "https://acme.example"));
+        Kept("its highlights",
+            At(job ?? default, "highlights") is { ValueKind: JsonValueKind.Array } highlights
+            && highlights.EnumerateArray().Any(h => h.GetString()?.Contains("forty minutes",
+                StringComparison.Ordinal) == true));
+
+        var study = FirstOf(At(content, "education"));
+        Kept("the education entry", Says(At(study ?? default, "institution"), "A university"));
+        Kept("its description", Says(At(study ?? default, "description"),
+            "Thesis on procedural animation blending."));
+
+        var certificate = FirstOf(At(content, "certificates"));
+        Kept("the certificate", Says(At(certificate ?? default, "title"), "A certificate"));
+        Kept("its credential url", Says(At(certificate ?? default, "credentialUrl"),
+            "https://certs.example/abc123"));
+
+        Kept("both languages",
+            At(content, "languages") is { ValueKind: JsonValueKind.Array } languages
+            && languages.GetArrayLength() == 2
+            && languages.EnumerateArray().Any(l => Says(At(l, "proficiency"), "Native")));
+
+        Kept("the showcase",
+            At(content, "showcase") is { ValueKind: JsonValueKind.Array } showcase
+            && showcase.GetArrayLength() == 2);
+
+        Check.True(lost.Count == 0,
+            lost.Count == 0
+                ? $"and every one of them came back - {contentWrites.Length} writes read back, "
+                  + "nested lists and optional strings included"
+                : "these were accepted and are not there when the portfolio is read back - "
+                  + string.Join("; ", lost));
 
         // And the consequence that was missing until today: each of those raised an event, so the
         // caches were told. Counted rather than named, because what matters is that the writes
