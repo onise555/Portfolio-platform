@@ -26,23 +26,34 @@ public sealed record SetPortfolioShowcaseCommand(
 /// aggregate cannot see. A showcase holds work item ids and disciplines live on the work items,
 /// which are a different aggregate — ARCHITECTURE 05 puts no foreign key across that boundary, so
 /// the domain would have to be handed the answer in order to check it. This handler can read it.
-/// That is also why this one no longer uses <c>PortfolioCommandHandler</c>: its <c>Apply</c> is
+/// That is also why this one does not use <c>PortfolioCommandHandler</c>: its <c>Apply</c> is
 /// synchronous, which is the right shape for every rule the aggregate can answer alone.</para>
+///
+/// <para>Standing outside that base used to mean standing outside the conditional write with it,
+/// and this handler was named in an allowance saying so - two tabs on the home page could
+/// overwrite each other's showcase, silently, while every other portfolio write refused. The
+/// check does not belong to the base; it needs the aggregate, the version and what the caller
+/// asked for. <see cref="ConditionalWrite"/> is all three, and both callers run the same
+/// comparison now.</para>
 /// </summary>
 public sealed class SetPortfolioShowcaseHandler : ICommandHandler<SetPortfolioShowcaseCommand, bool>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly IUnitOfWork _uow;
+    private readonly IEntityVersions _versions;
+    private readonly IRequestPreconditions _preconditions;
     private readonly IDateTimeProvider _clock;
 
     public SetPortfolioShowcaseHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work,
-        IUnitOfWork uow, IDateTimeProvider clock)
+        IPortfolioRepository portfolios, IWorkItemRepository work, IUnitOfWork uow,
+        IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
     {
         _portfolios = portfolios;
         _work = work;
         _uow = uow;
+        _versions = versions;
+        _preconditions = preconditions;
         _clock = clock;
     }
 
@@ -50,6 +61,11 @@ public sealed class SetPortfolioShowcaseHandler : ICommandHandler<SetPortfolioSh
     {
         var loaded = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
+
+        // Before the work items are read, so a caller editing a stale version is refused without
+        // spending the query that check costs.
+        var precondition = ConditionalWrite.Check(loaded.Value, _versions, _preconditions);
+        if (precondition.IsFailure) return Result<bool>.Fail(precondition.Error);
 
         var chosen = c.WorkItemIds.Select(id => new WorkItemId(id)).ToList();
 

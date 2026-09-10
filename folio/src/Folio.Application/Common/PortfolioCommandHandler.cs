@@ -48,7 +48,7 @@ public abstract class PortfolioCommandHandler<TCommand> : ICommandHandler<TComma
         // filter runs before the load and has to fetch the version itself, which took the
         // portfolio write from five queries to six against the budget ARCHITECTURE 06 sets at
         // five. The aggregate is in memory by this line, so the comparison costs nothing.
-        var precondition = Conditional(loaded.Value);
+        var precondition = ConditionalWrite.Check(loaded.Value, _versions, _preconditions);
         if (precondition.IsFailure) return Result<bool>.Fail(precondition.Error);
 
         var applied = Apply(loaded.Value, command);
@@ -58,37 +58,4 @@ public abstract class PortfolioCommandHandler<TCommand> : ICommandHandler<TComma
         return Result<bool>.Ok(true);
     }
 
-    /// <summary>
-    /// Whether the caller was editing the version that is actually there.
-    ///
-    /// <para>A request that names no version is allowed through. Requiring one on every portfolio
-    /// write would be a second decision - it breaks every existing caller, and the routes that do
-    /// demand it say so at the edge, where a client can be told what to send before anything is
-    /// loaded. This is the check for callers that did say, and for them it is exact.</para>
-    /// </summary>
-    private Result Conditional(Portfolio portfolio)
-    {
-        var expected = _preconditions.ExpectedVersion;
-
-        if (string.IsNullOrWhiteSpace(expected)) return Result.Ok();
-
-        var current = _versions.Of(portfolio);
-
-        // Nothing to compare against. Refusing here would fail every write on a provider or a
-        // test harness that does not track the stamp; passing silently would be a conditional
-        // write that is not conditional. The middle answer is the honest one: the caller asked
-        // for a guarantee this cannot give, so it is refused rather than pretended.
-        if (current is null)
-            return Result.Fail(new Error("concurrency.version_unavailable",
-                "This resource cannot report a version, so a conditional write cannot be checked."));
-
-        var matches = expected
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(tag => tag == "*" || string.Equals(tag, current, StringComparison.Ordinal));
-
-        return matches
-            ? Result.Ok()
-            : Result.Fail(new Error("concurrency.version_mismatch",
-                "This resource has changed since it was read. Read it again and re-apply the edit."));
-    }
 }

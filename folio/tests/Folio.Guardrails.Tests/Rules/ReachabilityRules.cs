@@ -777,18 +777,9 @@ public static class ReachabilityRules
             ["ChangePortfolioSlugHandler"] =
                 "Writes a slug redirect as well as the portfolio, so it owns its own transaction "
                 + "rather than the base's. Worth bringing across; not free.",
-            ["SetPortfolioLocaleHandler"] =
-                "One enum on the aggregate and nothing else. Left out when the base was written "
-                + "and never revisited.",
             ["SetPortfolioThemeHandler"] =
                 "Resolves a theme in another aggregate before it writes, which the base's shape "
                 + "does not accommodate.",
-            ["SetPortfolioShowcaseHandler"] =
-                "Its own check reads the work items to see whether the showcase covers two "
-                + "disciplines, which is async, and the base's Apply is synchronous. That is a "
-                + "reason it stands outside the base, not a reason the showcase should be "
-                + "unconditional - this one is a gap, and the cheapest close is a shared "
-                + "precondition helper both can call.",
             ["DeletePortfolioHandler"] =
                 "Deletes, and cascades to every row the portfolio owns. A conditional delete is a "
                 + "sensible thing to want and a different conversation from a conditional edit.",
@@ -812,7 +803,14 @@ public static class ReachabilityRules
             foreach (Match m in Regex.Matches(text, @"public sealed class (\w+Handler)\s*:\s*([^\r\n{]+)"))
             {
                 handlers.Add(m.Groups[1].Value);
-                if (m.Groups[2].Value.Contains("PortfolioCommandHandler<", StringComparison.Ordinal))
+
+                // On the base, or calling the same check the base calls. The second way exists
+                // because one write cannot sit on the base - the showcase reads work items, which
+                // is async where the base's Apply is not - and "conditional" was being read as
+                // "on the base" until that cost the showcase its check entirely.
+                var body = text[m.Index..];
+                if (m.Groups[2].Value.Contains("PortfolioCommandHandler<", StringComparison.Ordinal)
+                    || body.Contains("ConditionalWrite.Check(", StringComparison.Ordinal))
                     conditional.Add(m.Groups[1].Value);
             }
         }

@@ -1,6 +1,7 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Domain.Common;
+using Folio.Domain.Portfolios;
 
 namespace Folio.Application.Portfolios;
 
@@ -13,29 +14,19 @@ namespace Folio.Application.Portfolios;
 /// </summary>
 public sealed record SetPortfolioLocaleCommand(Guid ActorId, Guid PortfolioId, string Locale) : ICommand<bool>;
 
-public sealed class SetPortfolioLocaleHandler : ICommandHandler<SetPortfolioLocaleCommand, bool>
+public sealed class SetPortfolioLocaleHandler : PortfolioCommandHandler<SetPortfolioLocaleCommand>
 {
-    private readonly IPortfolioRepository _portfolios;
-    private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public SetPortfolioLocaleHandler(
-        IPortfolioRepository portfolios, IUnitOfWork uow, IDateTimeProvider clock)
-    {
-        _portfolios = portfolios;
-        _uow = uow;
-        _clock = clock;
-    }
+        IPortfolioRepository portfolios, IUnitOfWork uow,
+        IEntityVersions versions, IRequestPreconditions preconditions, IDateTimeProvider clock)
+        : base(portfolios, uow, versions, preconditions) => _clock = clock;
 
-    public async Task<Result<bool>> Handle(SetPortfolioLocaleCommand command, CancellationToken ct)
-    {
-        var loaded = await PortfolioAccess.ForOwner(_portfolios, command.PortfolioId, command.ActorId, ct);
-        if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
+    protected override Guid ActorOf(SetPortfolioLocaleCommand c) => c.ActorId;
 
-        var applied = loaded.Value.SetDefaultLocale(command.Locale, _clock);
-        if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
+    protected override Guid PortfolioOf(SetPortfolioLocaleCommand c) => c.PortfolioId;
 
-        await _uow.SaveChangesAsync(ct);
-        return Result<bool>.Ok(true);
-    }
+    protected override Result Apply(Portfolio portfolio, SetPortfolioLocaleCommand c) =>
+        portfolio.SetDefaultLocale(c.Locale, _clock);
 }

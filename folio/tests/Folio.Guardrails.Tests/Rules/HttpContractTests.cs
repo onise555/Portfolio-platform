@@ -4328,10 +4328,13 @@ public static class HttpContractTests
     {
         Check.Section("HTTP / a portfolio write honours the version it was written against");
 
-        // The profile form, because it goes through PortfolioCommandHandler. Four portfolio
-        // writes do not - ChangePortfolioSlug, SetPortfolioLocale, SetPortfolioTheme and
-        // DeletePortfolio each have their own handler - so those four are not conditional, and
-        // the rule below this one is what stops that list growing by accident.
+        // The profile form, because it goes through PortfolioCommandHandler, and the showcase,
+        // because it does not: it reads the work items to check that the home page covers two
+        // disciplines, which is async where the base's Apply is synchronous. That shape is why it
+        // stood outside the base, and standing outside the base had been taken to mean standing
+        // outside the check - so the home page was the one portfolio form where two tabs could
+        // overwrite each other. Both are driven here, so "conditional" is asserted of the
+        // behaviour rather than of the base class.
         async Task<HttpResponseMessage> SetHeadline(string? ifMatch, string headline)
         {
             var request = new HttpRequestMessage(
@@ -4392,6 +4395,94 @@ public static class HttpContractTests
                 ? "while the version it actually has is accepted"
                 : $"a current version was refused ({(int)accepted.StatusCode}) - the check refuses "
                   + "everything, which passes the assertion above for the wrong reason");
+
+        // The showcase, on its own handler - and on a portfolio of its own.
+        //
+        // Not on this one, and the reason is worth writing down: the showcase this walkthrough
+        // holds is a pair the API would refuse today. It was accepted when only one discipline was
+        // published, and a second was published afterwards, so the two-discipline rule now bites a
+        // showcase that predates it. The rule is checked when a showcase is written, not kept true
+        // afterwards - which is a deliberate shape, not a defect - but it does mean this check
+        // cannot empty the showcase and put it back.
+        //
+        // A portfolio with nothing published has no rule to trip: an empty showcase is allowed
+        // outright, so all three writes below are about the version and nothing else.
+        var scratch = await client.PostAsJsonAsync("/api/v1/portfolios",
+            new
+            {
+                slug = "conditional-showcase-probe",
+                fullName = "Conditional showcase probe",
+                headline = "Exists so the showcase's If-Match can be driven both ways",
+                email = "showcase-probe@example.com",
+            });
+
+        Check.True(scratch.StatusCode == HttpStatusCode.Created,
+            $"a portfolio of its own to drive the showcase against ({(int)scratch.StatusCode})");
+
+        var scratchId = await scratch.Content.ReadFromJsonAsync<Guid>();
+
+        // A piece to feature. Writing an empty showcase over an empty one changes nothing, so EF
+        // writes nothing and the stamp does not move - which is correct behaviour and made the
+        // first version of this check pass a stale header that was not stale. Every write below
+        // changes something.
+        var probeDisciplines = await client.GetFromJsonAsync<List<DisciplineRow>>("/api/v1/disciplines");
+
+        var probeWork = await client.PostAsJsonAsync($"/api/v1/portfolios/{scratchId}/work",
+            new
+            {
+                title = "Featured by the probe",
+                summary = "One piece, so the showcase has something to hold and then let go of.",
+                slug = "conditional-showcase-piece",
+                start = "2025-01-01",
+                disciplineIds = new[] { probeDisciplines![0].Id },
+            });
+
+        Check.True(probeWork.StatusCode == HttpStatusCode.Created,
+            $"and a piece for its showcase to hold ({(int)probeWork.StatusCode})");
+
+        var probeWorkId = await probeWork.Content.ReadFromJsonAsync<Guid>();
+
+        async Task<HttpResponseMessage> SetShowcase(string? ifMatch, Guid[] items)
+        {
+            var request = new HttpRequestMessage(
+                HttpMethod.Put, $"/api/v1/portfolios/{scratchId}/showcase")
+            {
+                Content = JsonContent.Create(new { workItemIds = items }),
+            };
+
+            if (ifMatch is not null) request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            return await client.SendAsync(request);
+        }
+
+        var showcaseVersion = (await client.GetAsync($"/api/v1/portfolios/{scratchId}"))
+            .Headers.ETag?.Tag;
+
+        Check.True(!string.IsNullOrWhiteSpace(showcaseVersion),
+            "which reports a version like any other");
+
+        // Moves the stamp, so the version read a moment ago goes stale.
+        Check.True((await SetShowcase(null, new[] { probeWorkId })).IsSuccessStatusCode,
+            "the showcase accepts a write that names no version, like every other form");
+
+        var staleShowcase = await SetShowcase(showcaseVersion, Array.Empty<Guid>());
+
+        Check.True(staleShowcase.StatusCode == HttpStatusCode.PreconditionFailed,
+            staleShowcase.StatusCode == HttpStatusCode.PreconditionFailed
+                ? "and refuses one written against a version it has moved past"
+                : $"the showcase accepted a stale version ({(int)staleShowcase.StatusCode}) - the "
+                  + "home page is the one portfolio form where two tabs overwrite each other");
+
+        Check.True(await CodeOf(staleShowcase) == "concurrency.version_mismatch",
+            $"with the same code the other forms give ({await CodeOf(staleShowcase)})");
+
+        var currentShowcase = (await client.GetAsync($"/api/v1/portfolios/{scratchId}"))
+            .Headers.ETag?.Tag;
+
+        Check.True((await SetShowcase(currentShowcase, Array.Empty<Guid>())).IsSuccessStatusCode,
+            "while the version it actually has is accepted, so the check refuses the stale rather "
+            + "than everything");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{scratchId}");
     }
 
 

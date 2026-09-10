@@ -282,7 +282,8 @@ public static class WorkUseCaseTests
 
         Check.Section("Showcase, sharing, feedback, deletion");
 
-        var showcase = new SetPortfolioShowcaseHandler(w.Portfolios, w.Work, w.Uow, w.Clock);
+        var showcase = new SetPortfolioShowcaseHandler(
+            w.Portfolios, w.Work, w.Uow, w.Versions, w.Preconditions, w.Clock);
         Check.Ok(await showcase.Handle(new SetPortfolioShowcaseCommand(owner, portfolioId,
             new[] { project.Value, art.Value }), default), "showcase set");
 
