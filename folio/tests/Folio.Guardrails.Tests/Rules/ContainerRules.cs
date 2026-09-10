@@ -65,7 +65,9 @@ public static class ContainerRules
     private static readonly Dictionary<string, string> Unheard = new(StringComparer.Ordinal)
     {
         ["UserRegistered"] =
-            "A welcome message has no sender until mail exists. Raised now so the history is "
+            "There is a sender - the password reset goes out by mail - so what is missing is not "
+            + "the means but the message: no specification says what a welcome note should say, "
+            + "and inventing one is not this file's decision. Raised now so the history is "
             + "complete rather than starting on the day someone writes the handler.",
     };
 
@@ -94,9 +96,6 @@ public static class ContainerRules
             "Needs a definition of intent - repeat visits, time on a case study, a CV download - "
             + "and there is no analytics pipeline to compute one from. The kind is kept because "
             + "SPEC 5 names it and the routing already works; nothing raises it.",
-        ["CvRequested"] =
-            "The CV is a public GET, so raising this on every fetch would notify the owner about "
-            + "crawlers. It needs the same intent signal HighIntentVisitor needs.",
         ["ChatHandoff"] =
             "The assistant can record a pending action, but nothing yet decides that a "
             + "conversation should reach a person.",

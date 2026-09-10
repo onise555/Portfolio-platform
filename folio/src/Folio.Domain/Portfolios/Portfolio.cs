@@ -260,6 +260,15 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public void ReportRottedLink(string url, int status, string where, IDateTimeProvider clock) =>
         Raise(new LinkRotted(Id, url, status, where, clock.UtcNow));
 
+    /// <summary>
+    /// Somebody asked for the CV. Raised for the same reason and in the same way as
+    /// <see cref="ReportRottedLink"/>: nothing about the portfolio changes, and routing it through
+    /// the aggregate is what makes the owner's channels, quiet hours and urgency floor apply to it
+    /// like they apply to everything else.
+    /// </summary>
+    public void RecordCvRequest(string email, string? name, string? context, IDateTimeProvider clock) =>
+        Raise(new CvRequested(Id, email, name, context, clock.UtcNow));
+
     public Result ReplaceExperience(IReadOnlyList<ExperienceEntry> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 20)

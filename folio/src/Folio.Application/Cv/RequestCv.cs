@@ -98,6 +98,13 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
         if (link.IsFailure) return Result<bool>.Fail(link.Error);
 
         _links.Add(link.Value.Link);
+
+        // The half of SPEC 20 that had never been built. The visitor gets the link below; this is
+        // what tells the owner somebody asked - raised before the save so the outbox row lands in
+        // the same transaction as the link, which is what makes "a link was issued" and "the owner
+        // was told" impossible to have one of without the other.
+        portfolio.RecordCvRequest(address, c.Name?.Trim(), c.Context?.Trim(), _clock);
+
         await _uow.SaveChangesAsync(ct);
 
         var sender = _senders.FirstOrDefault(s => s.Channel == Channel.Email);

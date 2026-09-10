@@ -76,6 +76,7 @@ public static class DependencyInjection
         // most informative thing that happens on this site - and until now the event was raised,
         // written to the outbox, and dispatched to nobody.
         services.AddScoped<IOutboxMessageHandler, Notifications.ShareLinkOpenedNotificationHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.CvRequestedNotificationHandler>();
 
         // Not routed through the notification preferences like the two above: a password reset is
         // addressed to the account holder, and nobody opts out of being able to get back into

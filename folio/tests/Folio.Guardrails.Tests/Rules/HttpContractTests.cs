@@ -1235,6 +1235,35 @@ public static class HttpContractTests
         Check.True(floodResponses.Any(c => c == 429),
             $"a flood is eventually refused with 429 (saw {string.Join(", ", floodResponses)})");
 
+        // And the ones that got through told the owner. SPEC 20 describes send_cv as two things
+        // happening - the visitor gets a link, the owner gets a notification - and only the first
+        // was ever built: NotificationKind.CvRequested sat in the enum with a signed-off allowance
+        // saying nothing could raise it. The allowance was about the public GET of the CV, where
+        // notifying on every fetch would report crawlers, and it had been carried over onto the
+        // request, where somebody types an address and passes an MX check.
+        //
+        // Read from the outbox rather than from a sender, because what is being checked is that
+        // the raise happens in the same transaction as the link: a request that mints a link and
+        // tells nobody is the failure, and it is invisible from the response, which is 202 either
+        // way.
+        var accepted = floodResponses.Count(c => c == 202);
+
+        using (var cvScope = app.Services.CreateScope())
+        {
+            var db = cvScope.ServiceProvider
+                .GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+
+            var raised = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m =>
+                    m.Type == nameof(Folio.Domain.Portfolios.CvRequested)));
+
+            Check.True(raised == accepted,
+                raised == accepted
+                    ? $"and every one that was accepted told the owner ({raised} for {accepted})"
+                    : $"{accepted} CV link(s) went out and {raised} of them were announced - the "
+                      + "rest reached the visitor and nobody else");
+        }
+
         Check.Section("HTTP / a testimonial, from a stranger to the page");
 
         // Seven endpoints and the one workflow here that a member of the public starts. It is also
