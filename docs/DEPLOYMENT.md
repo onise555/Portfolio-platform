@@ -1,7 +1,10 @@
 # Deployment
 
-Nothing in this repository has ever been deployed. This document is the plan for the first time,
-and the list of what has to be true before it can happen.
+Nothing in this repository has ever been hosted. It has been run the way a host would run it -
+the image in `Dockerfile`, on the volumes in `docker-compose.yml`, in the Production environment,
+against an empty database - and that run is where the readiness check was found answering 200 to
+a schema that did not exist. This document is the plan for the first host, and the list of what
+has to be true before it can happen.
 
 Written after the fact-finding, not before it: every claim below about what the application
 already does was checked against `src/Folio.Api/Program.cs` and `appsettings.json` rather than
@@ -152,9 +155,18 @@ hiccuped, which turns a brief outage into a crash loop.
    SPF, DKIM and DMARC on the sending subdomain, moving `p=quarantine` to `p=reject` once the
    reports are clean. Without them the CV link lands in spam, and the whole `send_cv` path is
    dead however correct the code is.
-4. Apply migrations against the target database, as its own step, from the set that matches the
-   provider. Each provider owns its migrations (ADR-19), because a migration is provider-specific
-   SQL and a shared set produced columns SQL Server refuses to index:
+4. Apply migrations against the target database, as its own step. The image carries a migration
+   bundle - a standalone executable built at image time from the SQLite set - so this needs no SDK
+   on the host and runs inside the container that is about to serve:
+
+   ```
+   docker compose exec api /app/migrate --connection "Data Source=/data/folio.db"
+   ```
+
+   Readiness answers 503 until this has run and 200 once it has, which is what step 7 waits on.
+   Each provider owns its migrations (ADR-19), because a migration is provider-specific SQL and a
+   shared set produced columns SQL Server refuses to index; on SQL Server, run the matching set
+   from a machine with the SDK:
 
    ```
    dotnet ef database update      --project src/Folio.Migrations.SqlServer      --startup-project src/Folio.Api      --connection "<the production connection string>"

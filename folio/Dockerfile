@@ -15,7 +15,9 @@ WORKDIR /src
 
 # Project files first, restored on their own. Docker caches this layer on the manifests alone, so
 # editing a .cs file does not re-download the package graph - which is most of the build time.
-COPY Folio.sln ./
+# The two Directory.*.props files are part of the manifest: the target framework and every
+# package version live there, and a restore without them fails on a TargetFramework of ''.
+COPY Folio.sln Directory.Build.props Directory.Packages.props ./
 COPY src/Folio.Domain/Folio.Domain.csproj                       src/Folio.Domain/
 COPY src/Folio.Application/Folio.Application.csproj             src/Folio.Application/
 COPY src/Folio.Infrastructure/Folio.Infrastructure.csproj       src/Folio.Infrastructure/
@@ -56,11 +58,15 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /app/publish ./
+
+# Owned on the way in, not fixed up afterwards. A separate `chown -R /app` rewrites every file
+# it touches into a new layer, and the first version of this image carried the whole publish
+# output twice - 313MB of application and 313MB of the same bytes with a different owner.
+COPY --from=build --chown=app:app /app/publish ./
 
 # The two directories that are state. Everything else in this container is disposable, which is
 # the property that makes redeploying safe.
-RUN mkdir -p /data /media && chown -R app:app /data /media /app
+RUN mkdir -p /data /media && chown app:app /data /media
 VOLUME ["/data", "/media"]
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
