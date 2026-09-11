@@ -32,6 +32,7 @@ public static class CvRequestEndpoints
             .WithTags("SEO & CV")
             .WithFolioProblems(ownerOnly: false)
             .WithName("RequestCv")
+            .Produces(StatusCodes.Status202Accepted)
             .WithSummary("Sends a signed, expiring link - not an attachment. MX checked, capped daily.")
             .RequireRateLimiting(RateLimitPolicies.CvRequest);
 
@@ -42,19 +43,22 @@ public static class CvRequestEndpoints
                 IQueryHandler<ListSuppressionsQuery, IReadOnlyList<SuppressionDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListSuppressionsQuery(actor), ct)))
             .WithName("ListSuppressions")
+            .Produces<IReadOnlyList<SuppressionDto>>(StatusCodes.Status200OK)
             .WithSummary("Who this system has stopped writing to, and why.");
 
         suppressions.MapPost("/", (SuppressionRequest r, ICurrentUser user,
                 ICommandHandler<SuppressAddressCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new SuppressAddressCommand(actor, r.Address, r.Reason ?? "Manual", r.Detail), ct)))
-            .WithName("SuppressAddress");
+            .WithName("SuppressAddress")
+            .Produces(StatusCodes.Status204NoContent);
 
         suppressions.MapDelete("/{address}", (string address, ICurrentUser user,
                 ICommandHandler<LiftSuppressionCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new LiftSuppressionCommand(actor, Uri.UnescapeDataString(address)), ct)))
             .WithName("LiftSuppression")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("A complaint cannot be lifted - that signal is the one that must stick.");
 
         return app;

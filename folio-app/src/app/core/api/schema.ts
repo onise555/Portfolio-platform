@@ -2541,20 +2541,58 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AltTextSuggestion: {
+            text?: string | null;
+        };
         AppendBlockRequest: {
-            block?: components["schemas"]["BlockDto"];
+            block: components["schemas"]["BlockDto"];
+        };
+        ArchitectureDto: {
+            summary: string;
+            layers: components["schemas"]["LayerDto"][];
+            enforcedRules: components["schemas"]["EnforcedRuleDto"][];
+            verification: components["schemas"]["SuiteResultDto"][];
+            /** Format: int32 */
+            totalChecks: number;
+            /** Format: date-time */
+            lastVerifiedAt?: string | null;
         };
         AspectDto: {
             /** Format: int32 */
-            width?: number;
+            width: number;
             /** Format: int32 */
-            height?: number;
+            height: number;
+        };
+        AuditEntryDto: {
+            /** Format: int64 */
+            sequence: number;
+            /** Format: uuid */
+            actorId?: string | null;
+            action: string;
+            entityType: string;
+            entityId: string;
+            changedProperties?: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        AuditEntryDtoPage: {
+            items: components["schemas"]["AuditEntryDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
         };
         AwardDto: {
-            title?: string | null;
-            issuer?: string | null;
+            title: string;
+            issuer: string;
             /** Format: date */
-            receivedOn?: string;
+            receivedOn: string;
             note?: string | null;
             url?: string | null;
         };
@@ -2562,7 +2600,7 @@ export interface components {
             awards?: components["schemas"]["AwardDto"][] | null;
         };
         BlockDto: {
-            type?: string | null;
+            type: string;
             markdown?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
@@ -2571,9 +2609,9 @@ export interface components {
             language?: string | null;
             code?: string | null;
             highlightRange?: string | null;
-            scrollReveal?: boolean;
+            scrollReveal: boolean;
             diagramSource?: string | null;
-            interactive?: boolean;
+            interactive: boolean;
             steps?: string[] | null;
             /** Format: uuid */
             beforeMediaId?: string | null;
@@ -2589,70 +2627,123 @@ export interface components {
             embedProvider?: string | null;
             /** Format: uuid */
             id?: string | null;
-            style?: components["schemas"]["BlockStyleDto"];
+            style: components["schemas"]["BlockStyleDto"];
         };
         BlockStyleDto: {
-            variant?: string | null;
-            emphasis?: string | null;
-            fullBleed?: boolean;
-            motion?: components["schemas"]["MotionSpecDto"];
-            overrides?: components["schemas"]["StyleSpecDto"];
-            lens?: components["schemas"]["LensSpecDto"];
+            variant: string;
+            emphasis: string;
+            fullBleed: boolean;
+            motion: components["schemas"]["MotionSpecDto"];
+            overrides: components["schemas"]["StyleSpecDto"];
+            lens: components["schemas"]["LensSpecDto"];
         };
         CarouselSpecDto: {
-            axis?: string | null;
-            loop?: boolean;
-            snapAlign?: string | null;
+            axis: string;
+            loop: boolean;
+            snapAlign: string;
             /** Format: int32 */
-            perspectivePx?: number;
+            perspectivePx: number;
             /** Format: double */
-            depth?: number;
+            depth: number;
             /** Format: int32 */
             autoplayMs?: number | null;
             /** Format: double */
-            dragInertia?: number;
+            dragInertia: number;
             /** Format: double */
-            tiltDeg?: number;
+            tiltDeg: number;
+        };
+        CeremonyStartDto: {
+            /** Format: uuid */
+            handle: string;
+            optionsJson: string;
         };
         CertificateDto: {
-            title?: string | null;
-            issuer?: string | null;
+            title: string;
+            issuer: string;
             /** Format: date */
-            issuedOn?: string;
+            issuedOn: string;
             credentialUrl?: string | null;
             /** Format: uuid */
             imageId?: string | null;
             disciplineIds?: string[] | null;
         };
         CertificatesRequest: {
-            entries?: components["schemas"]["CertificateDto"][] | null;
+            entries: components["schemas"]["CertificateDto"][];
         };
         ChangeSlugRequest: {
-            slug?: string | null;
+            slug: string;
         };
         CodeFacetDto: {
-            technologyIds?: string[] | null;
+            technologyIds: string[];
             repositoryUrl?: string | null;
             liveUrl?: string | null;
             packageUrl?: string | null;
             myRole?: string | null;
             /** Format: int32 */
             teamSize?: number | null;
-            stats?: components["schemas"]["RepoStatsDto"];
+            stats: components["schemas"]["RepoStatsDto"];
         };
         CollectionItemsRequest: {
             mediaIds?: string[] | null;
         };
+        ContactDto: {
+            email: string;
+            phone?: string | null;
+            bookingUrl?: string | null;
+            socials: components["schemas"]["SocialLinkDto"][];
+        };
+        ContentSnapshotDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            revision: number;
+            label?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            authorId: string;
+            /** Format: int32 */
+            payloadBytes: number;
+        };
         ConversationActionRequest: {
-            sessionKey?: string | null;
+            sessionKey: string;
+        };
+        ConversationDto: {
+            /** Format: uuid */
+            id: string;
+            face: string;
+            /** Format: date-time */
+            expiresAt: string;
+            turns: components["schemas"]["ConversationTurnDto"][];
+            pending: components["schemas"]["PendingActionDto"];
         };
         ConversationMessageRequest: {
-            sessionKey?: string | null;
-            text?: string | null;
+            sessionKey: string;
+            text: string;
+        };
+        ConversationTurnDto: {
+            /** Format: int32 */
+            order: number;
+            role: string;
+            text: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CoverImageDto: {
+            /** Format: uuid */
+            id: string;
+            storageKey: string;
+            altText?: string | null;
+            /** Format: int32 */
+            width?: number | null;
+            /** Format: int32 */
+            height?: number | null;
+            placeholder?: string | null;
+            readonly url: string;
         };
         CreateMediaRequest: {
-            kind?: string | null;
-            storageKey?: string | null;
+            kind: string;
+            storageKey: string;
             altText?: string | null;
             /** Format: int32 */
             width?: number | null;
@@ -2670,19 +2761,19 @@ export interface components {
             contentType?: string | null;
         };
         CreatePortfolioRequest: {
-            slug?: string | null;
-            fullName?: string | null;
+            slug: string;
+            fullName: string;
             headline?: string | null;
-            email?: string | null;
+            email: string;
         };
         CreateShareLinkRequest: {
-            label?: string | null;
+            label: string;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
             highlightedWorkItems?: string[] | null;
             introMessage?: string | null;
-            lens?: string | null;
-            includesDrafts?: boolean;
+            lens: string;
+            includesDrafts: boolean;
             /** Format: uuid */
             scopedTo?: string | null;
             /** Format: uuid */
@@ -2695,96 +2786,229 @@ export interface components {
             bio?: string | null;
         };
         CreateThemeRequest: {
-            name?: string | null;
-            theme?: components["schemas"]["ThemePayload"];
+            name: string;
+            theme: components["schemas"]["ThemePayload"];
         };
         CreateWorkItemRequest: {
-            title?: string | null;
-            summary?: string | null;
-            slug?: string | null;
+            title: string;
+            summary: string;
+            slug: string;
             /** Format: date */
-            start?: string;
+            start: string;
             /** Format: date */
             end?: string | null;
             disciplineIds?: string[] | null;
         };
         CreditDto: {
-            role?: string | null;
-            name?: string | null;
+            role: string;
+            name: string;
             attribution?: string | null;
             url?: string | null;
         };
-        CvRequestRequest: {
+        CurrentUserDto: {
+            /** Format: uuid */
+            userId: string;
+            displayName?: string | null;
             email?: string | null;
+        };
+        CvDto: {
+            lens: string;
+            fullName: string;
+            headline?: string | null;
+            location?: string | null;
+            availability: string;
+            email: string;
+            phone?: string | null;
+            links: components["schemas"]["SocialLinkDto"][];
+            summary?: string | null;
+            skills: string[];
+            projects: components["schemas"]["CvProjectDto"][];
+            experience: components["schemas"]["ExperienceDto"][];
+            education: components["schemas"]["EducationDto"][];
+            certificates: components["schemas"]["CertificateDto"][];
+            languages: components["schemas"]["LanguageDto"][];
+        };
+        CvProjectDto: {
+            title: string;
+            summary: string;
+            link?: string | null;
+            technologies: string[];
+            period: string;
+            client?: string | null;
+            disciplines?: string[] | null;
+        };
+        CvRequestRequest: {
+            email: string;
             name?: string | null;
             context?: string | null;
         };
         DesignFacetDto: {
             /** Format: uuid */
-            disciplineId?: string;
+            disciplineId: string;
             client?: string | null;
             toolIds?: string[] | null;
             deliverables?: string[] | null;
         };
-        DisciplineRequest: {
-            name?: string | null;
-            slug?: string | null;
+        DisciplineDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
             /** Format: int32 */
-            order?: number;
+            order: number;
+        };
+        DisciplineRequest: {
+            name: string;
+            slug: string;
+            /** Format: int32 */
+            order: number;
         };
         EasingDto: {
-            kind?: string | null;
+            kind: string;
             bezier?: number[] | null;
-            spring?: components["schemas"]["SpringDto"];
+            spring: components["schemas"]["SpringDto"];
         };
         EducationDto: {
-            institution?: string | null;
-            program?: string | null;
+            institution: string;
+            program: string;
             /** Format: date */
-            start?: string;
+            start: string;
             /** Format: date */
             end?: string | null;
             description?: string | null;
             disciplineIds?: string[] | null;
         };
         EducationRequest: {
-            entries?: components["schemas"]["EducationDto"][] | null;
+            entries: components["schemas"]["EducationDto"][];
+        };
+        EnforcedRuleDto: {
+            rule: string;
+            enforcedBy: string;
+        };
+        ErrorCatalogueEntry: {
+            code: string;
+            module: string;
+            reason: string;
+            /** Format: int32 */
+            status: number;
+            title: string;
+            message: string;
         };
         ExperienceDto: {
-            role?: string | null;
-            company?: string | null;
+            role: string;
+            company: string;
             /** Format: date */
-            start?: string;
+            start: string;
             /** Format: date */
             end?: string | null;
-            type?: string | null;
+            type: string;
             summary?: string | null;
-            highlights?: string[] | null;
+            highlights: string[];
             companyUrl?: string | null;
             disciplineIds?: string[] | null;
         };
         ExperienceRequest: {
-            entries?: components["schemas"]["ExperienceDto"][] | null;
+            entries: components["schemas"]["ExperienceDto"][];
         };
         FacetDto: {
-            type?: string | null;
-            code?: components["schemas"]["CodeFacetDto"];
-            game?: components["schemas"]["GameFacetDto"];
-            film?: components["schemas"]["FilmFacetDto"];
-            sequence?: components["schemas"]["SequenceFacetDto"];
-            gallery?: components["schemas"]["GalleryFacetDto"];
-            design?: components["schemas"]["DesignFacetDto"];
-            provenance?: components["schemas"]["ProvenanceFacetDto"];
+            type: string;
+            code: components["schemas"]["CodeFacetDto"];
+            game: components["schemas"]["GameFacetDto"];
+            film: components["schemas"]["FilmFacetDto"];
+            sequence: components["schemas"]["SequenceFacetDto"];
+            gallery: components["schemas"]["GalleryFacetDto"];
+            design: components["schemas"]["DesignFacetDto"];
+            provenance: components["schemas"]["ProvenanceFacetDto"];
+        };
+        FeedbackAdminDto: {
+            content: components["schemas"]["FeedbackPublicDto"];
+            status: string;
+            source: string;
+            authorEmail?: string | null;
+            rejectionReason?: string | null;
+            /** Format: date-time */
+            consentedAt?: string | null;
+            consentText?: string | null;
+        };
+        FeedbackAdminDtoPage: {
+            items: components["schemas"]["FeedbackAdminDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
+        };
+        FeedbackAuthorEntryDto: {
+            /** Format: uuid */
+            feedbackId: string;
+            kind: string;
+            status: string;
+            displayName: string;
+            context?: string | null;
+            /** Format: int32 */
+            rating?: number | null;
+            body: string;
+            reply?: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            consentedAt?: string | null;
+            imported: boolean;
+        };
+        FeedbackAuthorExportDto: {
+            email: string;
+            /** Format: int32 */
+            count: number;
+            entries: components["schemas"]["FeedbackAuthorEntryDto"][];
+        };
+        FeedbackPolicyDto: {
+            acceptsFeedback: boolean;
+            requiresApproval: boolean;
+            allowsAnonymous: boolean;
+            requiresRating: boolean;
         };
         FeedbackPolicyRequest: {
-            acceptsFeedback?: boolean;
-            requiresApproval?: boolean;
-            allowsAnonymous?: boolean;
-            requiresRating?: boolean;
+            acceptsFeedback: boolean;
+            requiresApproval: boolean;
+            allowsAnonymous: boolean;
+            requiresRating: boolean;
+        };
+        FeedbackPublicDto: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            authorName: string;
+            authorContext?: string | null;
+            /** Format: int32 */
+            rating?: number | null;
+            body: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: uuid */
+            workItemId?: string | null;
+            reply: components["schemas"]["OwnerReplyDto"];
+        };
+        FeedbackPublicDtoPage: {
+            items: components["schemas"]["FeedbackPublicDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
         };
         FilmFacetDto: {
-            format?: string | null;
-            role?: string | null;
+            format: string;
+            role: string;
             /** Format: uuid */
             videoId?: string | null;
             /** Format: uuid */
@@ -2793,34 +3017,34 @@ export interface components {
             durationSeconds?: number | null;
             client?: string | null;
             toolIds?: string[] | null;
-            aspect?: components["schemas"]["AspectDto"];
+            aspect: components["schemas"]["AspectDto"];
             spokenLanguage?: string | null;
             subtitles?: string[] | null;
             externalUrl?: string | null;
             credits?: components["schemas"]["CreditDto"][] | null;
         };
         FontDto: {
-            name?: string | null;
-            fallback?: string | null;
+            name: string;
+            fallback: string;
         };
         ForgotPasswordRequest: {
-            email?: string | null;
+            email: string;
         };
         GalleryFacetDto: {
-            items?: components["schemas"]["GalleryItemDto"][] | null;
+            items: components["schemas"]["GalleryItemDto"][];
             layout?: string | null;
         };
         GalleryItemDto: {
             /** Format: int32 */
-            order?: number;
+            order: number;
             /** Format: uuid */
-            mediaId?: string;
+            mediaId: string;
             caption?: string | null;
         };
         GameFacetDto: {
-            engine?: string | null;
-            platforms?: string[] | null;
-            status?: string | null;
+            engine: string;
+            platforms: string[];
+            status: string;
             engineVersion?: string | null;
             renderPipeline?: string | null;
             inputs?: string[] | null;
@@ -2840,9 +3064,9 @@ export interface components {
         };
         GenerationStepDto: {
             /** Format: int32 */
-            order?: number;
-            kind?: string | null;
-            model?: string | null;
+            order: number;
+            kind: string;
+            model: string;
             modelVersion?: string | null;
             prompt?: string | null;
             negativePrompt?: string | null;
@@ -2853,16 +3077,16 @@ export interface components {
             outputId?: string | null;
             /** Format: int32 */
             iterations?: number | null;
-            isPublic?: boolean;
+            isPublic: boolean;
             notes?: string | null;
         };
         GridSpecDto: {
             /** Format: int32 */
-            columns?: number;
+            columns: number;
             /** Format: int32 */
-            gapPx?: number;
-            autoFit?: boolean;
-            flowDense?: boolean;
+            gapPx: number;
+            autoFit: boolean;
+            flowDense: boolean;
         };
         ImportTestimonialRequest: {
             /** Format: uuid */
@@ -2871,42 +3095,91 @@ export interface components {
             authorContext?: string | null;
             /** Format: int32 */
             rating?: number | null;
-            body?: string | null;
+            body: string;
             /** Format: date-time */
             originalDate?: string | null;
         };
         KeyframeDto: {
             /** Format: double */
-            at?: number;
+            at: number;
             /** Format: double */
-            value?: number;
-            easing?: components["schemas"]["EasingDto"];
+            value: number;
+            easing: components["schemas"]["EasingDto"];
         };
         LabelRequest: {
             label?: string | null;
         };
         LanguageDto: {
-            name?: string | null;
-            proficiency?: string | null;
+            name: string;
+            proficiency: string;
         };
         LanguagesRequest: {
-            entries?: components["schemas"]["LanguageDto"][] | null;
+            entries: components["schemas"]["LanguageDto"][];
+        };
+        LayerDto: {
+            name: string;
+            responsibility: string;
+            dependsOn: string[];
         };
         LayoutSpecDto: {
-            primitive?: string | null;
-            grid?: components["schemas"]["GridSpecDto"];
-            carousel?: components["schemas"]["CarouselSpecDto"];
-            scene?: components["schemas"]["Scene3DSpecDto"];
-            sticky?: components["schemas"]["StickySpecDto"];
+            primitive: string;
+            grid: components["schemas"]["GridSpecDto"];
+            carousel: components["schemas"]["CarouselSpecDto"];
+            scene: components["schemas"]["Scene3DSpecDto"];
+            sticky: components["schemas"]["StickySpecDto"];
             responsive?: components["schemas"]["ResponsiveOverrideDto"][] | null;
         };
         LensSpecDto: {
             visibleTo?: string[] | null;
             emphasis?: string | null;
         };
+        MediaAssetDto: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            storageKey: string;
+            altText?: string | null;
+            /** Format: int32 */
+            width?: number | null;
+            /** Format: int32 */
+            height?: number | null;
+            /** Format: double */
+            focalX?: number | null;
+            /** Format: double */
+            focalY?: number | null;
+            /** Format: int32 */
+            durationMs?: number | null;
+            placeholder?: string | null;
+            /** Format: int64 */
+            bytes?: number | null;
+            contentType?: string | null;
+            variants: components["schemas"]["MediaVariantDto"][];
+        };
+        MediaAssetDtoPage: {
+            items: components["schemas"]["MediaAssetDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
+        };
+        MediaCollectionDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            /** Format: uuid */
+            workItemId?: string | null;
+            mediaIds: string[];
+        };
         MediaCollectionRequest: {
-            name?: string | null;
-            kind?: string | null;
+            name: string;
+            kind: string;
             /** Format: uuid */
             workItemId?: string | null;
         };
@@ -2933,46 +3206,53 @@ export interface components {
             variants?: components["schemas"]["MediaVariantDto"][] | null;
         };
         MediaVariantDto: {
-            format?: string | null;
+            format: string;
             /** Format: int32 */
-            width?: number;
-            storageKey?: string | null;
+            width: number;
+            storageKey: string;
             /** Format: int64 */
-            bytes?: number;
+            bytes: number;
         };
         MetricDto: {
-            label?: string | null;
-            value?: string | null;
+            label: string;
+            value: string;
             unit?: string | null;
         };
         ModerateFeedbackRequest: {
-            approve?: boolean;
+            approve: boolean;
             rejectionReason?: string | null;
         };
         MotionSpecDto: {
-            trigger?: string | null;
-            tracks?: components["schemas"]["MotionTrackDto"][] | null;
-            stagger?: components["schemas"]["StaggerDto"];
-            scroll?: components["schemas"]["ScrollBindingDto"];
-            reducedMotionFallback?: components["schemas"]["MotionSpecDto"];
+            trigger: string;
+            tracks: components["schemas"]["MotionTrackDto"][];
+            stagger: components["schemas"]["StaggerDto"];
+            scroll: components["schemas"]["ScrollBindingDto"];
+            reducedMotionFallback: components["schemas"]["MotionSpecDto"];
         };
         MotionTokensDto: {
             /** Format: int32 */
-            smallMs?: number;
+            smallMs: number;
             /** Format: int32 */
-            mediumMs?: number;
+            mediumMs: number;
             /** Format: int32 */
-            largeMs?: number;
-            easing?: string | null;
-            intensity?: string | null;
+            largeMs: number;
+            easing: string;
+            intensity: string;
         };
         MotionTrackDto: {
-            property?: string | null;
-            keyframes?: components["schemas"]["KeyframeDto"][] | null;
+            property: string;
+            keyframes: components["schemas"]["KeyframeDto"][];
             /** Format: int32 */
-            durationMs?: number;
+            durationMs: number;
             /** Format: int32 */
-            delayMs?: number;
+            delayMs: number;
+        };
+        NotificationPreferenceDto: {
+            kind: string;
+            channels: string[];
+            quietFrom?: string | null;
+            quietTo?: string | null;
+            minimumUrgency: string;
         };
         NotificationPreferenceRequest: {
             channels?: string[] | null;
@@ -2980,31 +3260,92 @@ export interface components {
             quietTo?: string | null;
             minimumUrgency?: string | null;
         };
+        NotificationSettingsDto: {
+            telegramChatId?: string | null;
+            preferences: components["schemas"]["NotificationPreferenceDto"][];
+        };
+        OutboxMessageDto: {
+            /** Format: int64 */
+            sequence: number;
+            /** Format: uuid */
+            messageId: string;
+            type: string;
+            payload: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            processedAt?: string | null;
+            /** Format: int32 */
+            attempts: number;
+            lastError?: string | null;
+        };
+        OutboxMessageDtoPage: {
+            items: components["schemas"]["OutboxMessageDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
+        };
+        OwnerReplyDto: {
+            text: string;
+            /** Format: date-time */
+            at: string;
+        };
         PageBlocksRequest: {
             blocks?: components["schemas"]["BlockDto"][] | null;
         };
-        PageRequest: {
-            kind?: string | null;
-            slug?: string | null;
-            title?: string | null;
-            showInFooter?: boolean;
+        PageDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            kind: string;
+            state: string;
+            showInFooter: boolean;
             /** Format: int32 */
-            order?: number;
+            order: number;
+            seo: components["schemas"]["SeoDto"];
+            blocks: components["schemas"]["BlockDto"][];
+        };
+        PageRequest: {
+            kind: string;
+            slug: string;
+            title: string;
+            showInFooter: boolean;
+            /** Format: int32 */
+            order: number;
+        };
+        PageSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            kind: string;
+            state: string;
+            showInFooter: boolean;
+            /** Format: int32 */
+            order: number;
         };
         PaletteDto: {
-            background?: string | null;
-            surface?: string | null;
-            text?: string | null;
-            mutedText?: string | null;
-            accent?: string | null;
-            border?: string | null;
+            background: string;
+            surface: string;
+            text: string;
+            mutedText: string;
+            accent: string;
+            border: string;
         };
         PanelDto: {
             /** Format: int32 */
-            order?: number;
+            order: number;
             /** Format: uuid */
-            imageId?: string;
-            shotNumber?: string | null;
+            imageId: string;
+            shotNumber: string;
             slugline?: string | null;
             action?: string | null;
             dialogue?: string | null;
@@ -3017,22 +3358,101 @@ export interface components {
             /** Format: uuid */
             deliveredShotId?: string | null;
         };
+        PanelDtoPage: {
+            items: components["schemas"]["PanelDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
+        };
         PasskeyAssertionRequest: {
             /** Format: uuid */
-            handle?: string;
-            responseJson?: string | null;
+            handle: string;
+            responseJson: string;
+        };
+        PasskeyDto: {
+            credentialId: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
         };
         PasskeyRegistrationRequest: {
             /** Format: uuid */
-            handle?: string;
-            responseJson?: string | null;
+            handle: string;
+            responseJson: string;
             name?: string | null;
+        };
+        PendingActionDto: {
+            tool: string;
+            arguments: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        PlayableDto: {
+            status: string;
+            playableUrl?: string | null;
+            stores: components["schemas"]["StorePageDto"][];
+            platforms: string[];
+            inputs: string[];
+            /** Format: int32 */
+            buildSizeMb?: number | null;
+            playtime?: string | null;
+        };
+        PortfolioAdminDto: {
+            content: components["schemas"]["PortfolioPublicDto"];
+            /** Format: uuid */
+            ownerId: string;
+            state: string;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            feedbackPolicy: components["schemas"]["FeedbackPolicyDto"];
+        };
+        PortfolioPublicDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            fullName: string;
+            headline?: string | null;
+            bio?: string | null;
+            location?: string | null;
+            /** Format: uuid */
+            avatarId?: string | null;
+            availability: string;
+            availabilityNote?: string | null;
+            /** Format: uuid */
+            themeId?: string | null;
+            contact: components["schemas"]["ContactDto"];
+            sections: components["schemas"]["SectionDto"][];
+            showcase: string[];
+            skills: components["schemas"]["SkillDto"][];
+            languages: components["schemas"]["LanguageDto"][];
+            certificates: components["schemas"]["CertificateDto"][];
+            experience: components["schemas"]["ExperienceDto"][];
+            education: components["schemas"]["EducationDto"][];
+            seo: components["schemas"]["SeoDto"];
+            defaultLocale: string;
         };
         PortfolioSeoRequest: {
             metaTitle?: string | null;
             metaDescription?: string | null;
             /** Format: uuid */
             ogImageId?: string | null;
+        };
+        PortfolioSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            fullName: string;
+            headline?: string | null;
+            state: string;
         };
         PresentationRequest: {
             websiteUrl?: string | null;
@@ -3049,32 +3469,55 @@ export interface components {
             [key: string]: unknown;
         };
         ProvenanceFacetDto: {
-            steps?: components["schemas"]["GenerationStepDto"][] | null;
+            steps: components["schemas"]["GenerationStepDto"][];
             summary?: string | null;
         };
-        RedirectRequest: {
-            fromPath?: string | null;
-            toPath?: string | null;
+        RedirectDto: {
+            /** Format: uuid */
+            id: string;
+            fromPath: string;
+            toPath: string;
             /** Format: int32 */
-            statusCode?: number;
+            statusCode: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            hitCount: number;
+        };
+        RedirectRequest: {
+            fromPath: string;
+            toPath: string;
+            /** Format: int32 */
+            statusCode: number;
         };
         RegisterUserRequest: {
-            email?: string | null;
-            displayName?: string | null;
-            password?: string | null;
-            role?: string | null;
+            email: string;
+            displayName: string;
+            password: string;
+            role: string;
+        };
+        RelatedWorkDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            slug: string;
+            summary: string;
+            isCrossDiscipline: boolean;
+            /** Format: int32 */
+            score: number;
+            reason: string;
         };
         ReplaceBlocksRequest: {
             blocks?: components["schemas"]["BlockDto"][] | null;
         };
         ReplyRequest: {
-            text?: string | null;
+            text: string;
         };
         RepoStatsDto: {
             /** Format: int32 */
-            stars?: number;
+            stars: number;
             /** Format: int32 */
-            forks?: number;
+            forks: number;
             primaryLanguage?: string | null;
             /** Format: date */
             lastCommit?: string | null;
@@ -3084,52 +3527,79 @@ export interface components {
             guardrailCount?: number | null;
         };
         ResetPasswordRequest: {
-            email?: string | null;
-            token?: string | null;
-            newPassword?: string | null;
+            email: string;
+            token: string;
+            newPassword: string;
         };
         ResponsiveOverrideDto: {
-            breakpoint?: string | null;
-            layout?: components["schemas"]["LayoutSpecDto"];
+            breakpoint: string;
+            layout: components["schemas"]["LayoutSpecDto"];
         };
         Scene3DSpecDto: {
             /** Format: int32 */
-            fov?: number;
+            fov: number;
             /** Format: double */
-            parallaxDepth?: number;
+            parallaxDepth: number;
             /** Format: int32 */
-            layerCount?: number;
+            layerCount: number;
             /** Format: double */
-            cameraDistance?: number;
+            cameraDistance: number;
         };
         ScheduleRequest: {
             /** Format: date-time */
-            at?: string;
+            at: string;
         };
         ScrollBindingDto: {
             /** Format: double */
-            start?: number;
+            start: number;
             /** Format: double */
-            end?: number;
-            scrub?: boolean;
-            pin?: boolean;
-            snap?: boolean;
+            end: number;
+            scrub: boolean;
+            pin: boolean;
+            snap: boolean;
+        };
+        SearchHitDto: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            title: string;
+            snippet: string;
+            path: string;
+        };
+        SearchHitDtoPage: {
+            items: components["schemas"]["SearchHitDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
         };
         SectionDto: {
-            kind?: string | null;
-            key?: string | null;
+            kind: string;
+            key: string;
             /** Format: int32 */
-            order?: number;
-            isVisible?: boolean;
+            order: number;
+            isVisible: boolean;
             title?: string | null;
-            filter?: components["schemas"]["WorkFilterDto"];
-            layout?: components["schemas"]["LayoutSpecDto"];
-            motion?: components["schemas"]["MotionSpecDto"];
-            style?: components["schemas"]["StyleSpecDto"];
-            lens?: components["schemas"]["LensSpecDto"];
+            filter: components["schemas"]["WorkFilterDto"];
+            layout: components["schemas"]["LayoutSpecDto"];
+            motion: components["schemas"]["MotionSpecDto"];
+            style: components["schemas"]["StyleSpecDto"];
+            lens: components["schemas"]["LensSpecDto"];
         };
         SectionsRequest: {
-            sections?: components["schemas"]["SectionDto"][] | null;
+            sections: components["schemas"]["SectionDto"][];
+        };
+        SeoDto: {
+            metaTitle?: string | null;
+            metaDescription?: string | null;
+            /** Format: uuid */
+            ogImageId?: string | null;
         };
         SeoRequest: {
             metaTitle?: string | null;
@@ -3138,8 +3608,8 @@ export interface components {
             ogImageId?: string | null;
         };
         SequenceFacetDto: {
-            panels?: components["schemas"]["PanelDto"][] | null;
-            aspect?: components["schemas"]["AspectDto"];
+            panels: components["schemas"]["PanelDto"][];
+            aspect: components["schemas"]["AspectDto"];
             /** Format: int32 */
             frameRate?: number | null;
             boardNote?: string | null;
@@ -3148,19 +3618,19 @@ export interface components {
         };
         SetCoverRequest: {
             /** Format: uuid */
-            mediaId?: string;
+            mediaId: string;
         };
         SetDisciplinesRequest: {
             disciplineIds?: string[] | null;
         };
         SetLayoutRequest: {
-            layout?: components["schemas"]["LayoutSpecDto"];
+            layout: components["schemas"]["LayoutSpecDto"];
         };
         SetLocaleRequest: {
-            locale?: string | null;
+            locale: string;
         };
         SetPasswordRequest: {
-            newPassword?: string | null;
+            newPassword: string;
             currentPassword?: string | null;
             /** Format: uuid */
             userId?: string | null;
@@ -3169,17 +3639,74 @@ export interface components {
             /** Format: uuid */
             themeId?: string | null;
         };
+        ShareLinkCreatedDto: {
+            /** Format: uuid */
+            shareLinkId: string;
+            token: string;
+            url: string;
+            warnings?: string[] | null;
+        };
+        ShareLinkDto: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            lens: string;
+            introMessage?: string | null;
+            highlighted: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            /** Format: int32 */
+            viewCount: number;
+            /** Format: date-time */
+            lastViewedAt?: string | null;
+            isActive: boolean;
+            includesDrafts: boolean;
+            /** Format: uuid */
+            scopedTo?: string | null;
+            /** Format: uuid */
+            focus?: string | null;
+            /** Format: uuid */
+            createdBy?: string | null;
+            privateNote?: string | null;
+            headline?: string | null;
+            bio?: string | null;
+        };
+        ShareLinkOpenedDto: {
+            portfolioSlug: string;
+            lens: string;
+            introMessage?: string | null;
+            highlighted: string[];
+            /** Format: int32 */
+            viewCount: number;
+        };
         ShowcaseRequest: {
             workItemIds?: string[] | null;
         };
         SignInRequest: {
-            email?: string | null;
-            password?: string | null;
-            rememberMe?: boolean;
+            email: string;
+            password: string;
+            rememberMe: boolean;
             code?: string | null;
         };
+        SiteSettingsDto: {
+            siteName: string;
+            defaultMetaTitle?: string | null;
+            defaultMetaDescription?: string | null;
+            /** Format: uuid */
+            defaultOgImageId?: string | null;
+            /** Format: uuid */
+            faviconId?: string | null;
+            robots: string;
+            indexingEnabled: boolean;
+            canonicalHost?: string | null;
+            timeZone: string;
+        };
         SiteSettingsRequest: {
-            siteName?: string | null;
+            siteName: string;
             defaultMetaTitle?: string | null;
             defaultMetaDescription?: string | null;
             /** Format: uuid */
@@ -3187,63 +3714,72 @@ export interface components {
             /** Format: uuid */
             faviconId?: string | null;
             robots?: string | null;
-            indexingEnabled?: boolean;
+            indexingEnabled: boolean;
             canonicalHost?: string | null;
             timeZone?: string | null;
         };
         SkillDto: {
             /** Format: uuid */
-            technologyId?: string;
+            technologyId: string;
             technologyName?: string | null;
-            tier?: string | null;
+            tier: string;
             level?: string | null;
             note?: string | null;
             disciplineIds?: string[] | null;
             evidence?: string[] | null;
         };
         SkillsRequest: {
-            entries?: components["schemas"]["SkillDto"][] | null;
+            entries: components["schemas"]["SkillDto"][];
         };
         SocialLinkDto: {
-            kind?: string | null;
+            kind: string;
             label?: string | null;
-            url?: string | null;
+            url: string;
+        };
+        SpecPresetDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: string;
+            spec: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         SpecPresetRequest: {
-            name?: string | null;
-            kind?: string | null;
-            spec?: string | null;
+            name: string;
+            kind: string;
+            spec: string;
         };
         SpringDto: {
             /** Format: double */
-            mass?: number;
+            mass: number;
             /** Format: double */
-            stiffness?: number;
+            stiffness: number;
             /** Format: double */
-            damping?: number;
+            damping: number;
             /** Format: double */
-            initialVelocity?: number;
+            initialVelocity: number;
         };
         StaggerDto: {
             /** Format: int32 */
-            stepMs?: number;
-            from?: string | null;
-            order?: string | null;
+            stepMs: number;
+            from: string;
+            order: string;
         };
         StartConversationRequest: {
-            portfolioSlug?: string | null;
-            sessionKey?: string | null;
+            portfolioSlug: string;
+            sessionKey: string;
         };
         StickySpecDto: {
             /** Format: int32 */
-            topOffsetPx?: number;
+            topOffsetPx: number;
         };
         StorePageDto: {
-            store?: string | null;
-            url?: string | null;
+            store: string;
+            url: string;
         };
         StyleSpecDto: {
-            tag?: string | null;
+            tag: string;
             /** Format: int32 */
             fontStep?: number | null;
             textRole?: string | null;
@@ -3263,17 +3799,32 @@ export interface components {
         SubmitFeedbackRequest: {
             /** Format: uuid */
             workItemId?: string | null;
-            kind?: string | null;
+            kind: string;
             authorName?: string | null;
             authorEmail?: string | null;
             authorContext?: string | null;
             /** Format: int32 */
             rating?: number | null;
-            body?: string | null;
-            consentsToPublication?: boolean;
+            body: string;
+            consentsToPublication: boolean;
+        };
+        SuiteResultDto: {
+            suite: string;
+            /** Format: int32 */
+            checks: number;
+        };
+        SuppressionDto: {
+            address: string;
+            reason: string;
+            detail?: string | null;
+            /** Format: date-time */
+            suppressedAt: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            isActive: boolean;
         };
         SuppressionRequest: {
-            address?: string | null;
+            address: string;
             reason?: string | null;
             detail?: string | null;
         };
@@ -3282,18 +3833,24 @@ export interface components {
         };
         SystemNoteDto: {
             /** Format: int32 */
-            order?: number;
-            name?: string | null;
-            problem?: string | null;
-            approach?: string | null;
+            order: number;
+            name: string;
+            problem: string;
+            approach: string;
             language?: string | null;
             snippet?: string | null;
             sourceUrl?: string | null;
             /** Format: uuid */
             clipId?: string | null;
         };
+        TagDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
         TagRequest: {
-            name?: string | null;
+            name: string;
             slug?: string | null;
         };
         TagsRequest: {
@@ -3304,45 +3861,82 @@ export interface components {
             slug?: string | null;
             category?: string | null;
         };
+        TechnologyDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+        };
         TelegramRequest: {
-            chatId?: string | null;
+            chatId: string;
+        };
+        ThemeDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolioId: string;
+            name: string;
+            light: components["schemas"]["PaletteDto"];
+            dark: components["schemas"]["PaletteDto"];
+            heading: components["schemas"]["FontDto"];
+            body: components["schemas"]["FontDto"];
+            typeScale: number[];
+            spacing: number[];
+            radius: number[];
+            motion: components["schemas"]["MotionTokensDto"];
         };
         ThemePayload: {
-            light?: components["schemas"]["PaletteDto"];
-            dark?: components["schemas"]["PaletteDto"];
-            heading?: components["schemas"]["FontDto"];
-            body?: components["schemas"]["FontDto"];
-            typeScale?: number[] | null;
-            spacing?: number[] | null;
-            radius?: number[] | null;
-            motion?: components["schemas"]["MotionTokensDto"];
+            light: components["schemas"]["PaletteDto"];
+            dark: components["schemas"]["PaletteDto"];
+            heading: components["schemas"]["FontDto"];
+            body: components["schemas"]["FontDto"];
+            typeScale: number[];
+            spacing: number[];
+            radius: number[];
+            motion: components["schemas"]["MotionTokensDto"];
+        };
+        ThreadDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            claim: string;
+            /** Format: int32 */
+            order: number;
+            evidence: components["schemas"]["ThreadEvidenceDto"][];
         };
         ThreadEvidenceDto: {
             /** Format: uuid */
-            workItemId?: string;
+            workItemId: string;
             /** Format: uuid */
-            disciplineId?: string;
-            note?: string | null;
+            disciplineId: string;
+            note: string;
             /** Format: uuid */
             anchorBlockId?: string | null;
         };
         ThreadRequest: {
-            slug?: string | null;
-            title?: string | null;
-            claim?: string | null;
+            slug: string;
+            title: string;
+            claim: string;
             /** Format: int32 */
-            order?: number;
+            order: number;
             evidence?: components["schemas"]["ThreadEvidenceDto"][] | null;
         };
+        ToolDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+        };
         TranslationRequest: {
-            title?: string | null;
-            summary?: string | null;
+            title: string;
+            summary: string;
         };
         TwoFactorRequest: {
-            secret?: string | null;
+            secret: string;
         };
         UpdateContactRequest: {
-            email?: string | null;
+            email: string;
             phone?: string | null;
             bookingUrl?: string | null;
             socials?: components["schemas"]["SocialLinkDto"][] | null;
@@ -3355,49 +3949,62 @@ export interface components {
             height?: number | null;
         };
         UpdatePageRequest: {
-            title?: string | null;
-            slug?: string | null;
+            title: string;
+            slug: string;
             /** Format: int32 */
-            order?: number;
-            showInFooter?: boolean;
+            order: number;
+            showInFooter: boolean;
             metaTitle?: string | null;
             metaDescription?: string | null;
         };
         UpdateProfileRequest: {
-            fullName?: string | null;
+            fullName: string;
             headline?: string | null;
             bio?: string | null;
             /** Format: uuid */
             avatarId?: string | null;
             location?: string | null;
-            availability?: string | null;
+            availability: string;
             availabilityNote?: string | null;
         };
         UpdateShareLinkRequest: {
-            label?: string | null;
+            label: string;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
             highlightedWorkItems?: string[] | null;
             introMessage?: string | null;
-            lens?: string | null;
+            lens: string;
             headline?: string | null;
             bio?: string | null;
         };
         UpdateThemeRequest: {
-            name?: string | null;
-            theme?: components["schemas"]["ThemePayload"];
+            name: string;
+            theme: components["schemas"]["ThemePayload"];
         };
         UpdateUserRequest: {
-            displayName?: string | null;
-            role?: string | null;
+            displayName: string;
+            role: string;
         };
         UpdateWorkBasicsRequest: {
-            title?: string | null;
-            summary?: string | null;
+            title: string;
+            summary: string;
             /** Format: date */
-            start?: string;
+            start: string;
             /** Format: date */
             end?: string | null;
+        };
+        UserDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            displayName: string;
+            role: string;
+            status: string;
+            /** Format: date-time */
+            registeredAt: string;
+            suspensionReason?: string | null;
+            /** Format: date-time */
+            lastSignInAt?: string | null;
         };
         UserPreferencesRequest: {
             timeZone?: string | null;
@@ -3406,12 +4013,79 @@ export interface components {
             avatarId?: string | null;
         };
         WithdrawFeedbackRequest: {
-            reason?: string | null;
+            reason: string;
         };
         WorkFilterDto: {
             facets?: string[] | null;
             disciplineIds?: string[] | null;
             tagIds?: string[] | null;
+        };
+        WorkItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolioId: string;
+            title: string;
+            summary: string;
+            slug: string;
+            /** Format: uuid */
+            coverImageId?: string | null;
+            state: string;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end?: string | null;
+            seo: components["schemas"]["SeoDto"];
+            customLayout: components["schemas"]["LayoutSpecDto"];
+            blocks: components["schemas"]["BlockDto"][];
+            tagIds: string[];
+            disciplineIds: string[];
+            facets: components["schemas"]["FacetDto"][];
+            awards: components["schemas"]["AwardDto"][];
+            primaryLanguage: string;
+            /** Format: date-time */
+            scheduledPublishAt?: string | null;
+        };
+        WorkItemSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            facets: string[];
+            disciplineIds: string[];
+            title: string;
+            summary: string;
+            slug: string;
+            /** Format: uuid */
+            coverImageId?: string | null;
+            coverImage: components["schemas"]["CoverImageDto"];
+            state: string;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end?: string | null;
+            primaryLanguage: string;
+            /** Format: date-time */
+            deletedAt?: string | null;
+        };
+        WorkItemSummaryDtoCursorPage: {
+            items: components["schemas"]["WorkItemSummaryDto"][];
+            nextCursor?: string | null;
+        };
+        WorkItemSummaryDtoPage: {
+            items: components["schemas"]["WorkItemSummaryDto"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageNumber: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            readonly totalPages: number;
+            readonly hasNext: boolean;
+            readonly hasPrevious: boolean;
         };
     };
     responses: never;
@@ -3436,6 +4110,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3505,6 +4188,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxMessageDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3574,6 +4266,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3625,6 +4326,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3676,6 +4386,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3729,6 +4446,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3782,6 +4508,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingActionDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3835,6 +4570,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3886,6 +4628,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUserDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3933,6 +4684,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CeremonyStartDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -3984,6 +4744,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4031,6 +4798,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CeremonyStartDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4082,6 +4858,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUserDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4129,6 +4914,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4178,6 +4972,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4225,6 +5026,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4272,6 +5080,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUserDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4323,6 +5140,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4374,6 +5198,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4425,6 +5256,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4476,6 +5314,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4523,6 +5368,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4570,6 +5422,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorCatalogueEntry"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4623,6 +5484,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackAdminDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4694,6 +5564,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4762,6 +5641,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackAuthorExportDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4830,6 +5718,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4897,6 +5794,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackAdminDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4964,6 +5870,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5035,6 +5948,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5106,6 +6026,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5173,6 +6100,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5244,6 +6178,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5315,12 +6256,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": string;
+                };
             };
         };
     };
@@ -5343,7 +6286,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FeedbackPublicDtoPage"];
+                };
             };
         };
     };
@@ -5360,6 +6305,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAssetDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5429,6 +6383,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5496,6 +6459,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAssetDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5567,6 +6539,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5634,6 +6613,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5701,6 +6687,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AltTextSuggestion"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5772,6 +6767,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5843,6 +6845,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5914,6 +6923,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -5987,6 +7003,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAssetDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6052,6 +7077,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaCollectionDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6121,6 +7155,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6192,6 +7235,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6259,6 +7309,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6330,6 +7387,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6397,6 +7463,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6469,6 +7544,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6537,6 +7619,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6608,6 +7697,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6675,6 +7771,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6740,6 +7843,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuppressionDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6809,6 +7921,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6876,6 +7995,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -6947,6 +8073,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7018,6 +8153,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7099,6 +8241,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7170,6 +8319,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7237,6 +8395,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7304,6 +8469,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7371,6 +8543,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSummaryDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7421,6 +8602,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7468,6 +8658,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSummaryDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7537,6 +8736,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7604,6 +8812,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAdminDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7671,6 +8888,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7742,6 +8966,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7813,6 +9044,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7884,6 +9122,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -7955,6 +9200,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8026,6 +9278,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8097,6 +9356,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8168,6 +9434,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8239,6 +9512,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8310,6 +9590,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8381,6 +9668,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8452,6 +9746,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8523,6 +9824,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8594,6 +9902,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8665,6 +9980,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8732,6 +10054,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8799,6 +10128,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8866,6 +10202,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioPublicDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8915,6 +10260,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentSnapshotDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -8983,6 +10337,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9055,6 +10416,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9122,6 +10490,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentSnapshotDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9190,6 +10567,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9257,6 +10641,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentSnapshotDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9325,6 +10718,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9397,6 +10797,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9468,6 +10875,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9515,6 +10929,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchitectureDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9573,7 +10996,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SearchHitDtoPage"];
+                };
             };
         };
     };
@@ -9588,6 +11013,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9637,6 +11071,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/ld+json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9686,6 +11129,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9735,6 +11187,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9787,6 +11248,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9841,7 +11311,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOpenedDto"];
+                };
             };
         };
     };
@@ -9861,7 +11333,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WorkItemSummaryDto"][];
+                };
             };
         };
     };
@@ -9881,7 +11355,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PortfolioPublicDto"];
+                };
             };
         };
     };
@@ -9902,7 +11378,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WorkItemDto"];
+                };
             };
         };
     };
@@ -9917,6 +11395,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -9988,6 +11475,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkCreatedDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10055,6 +11551,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10126,6 +11631,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10193,6 +11705,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10260,6 +11779,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10327,6 +11853,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettingsDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10398,6 +11933,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10465,6 +12007,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedirectDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10536,6 +12087,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10607,6 +12167,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10674,6 +12241,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10741,6 +12315,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpecPresetDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10812,6 +12395,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10883,6 +12475,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10950,6 +12549,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11019,6 +12625,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedirectDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11066,6 +12681,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnologyDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11135,6 +12759,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11202,6 +12835,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnologyDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11273,6 +12915,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11340,6 +12989,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11411,6 +13067,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11476,6 +13139,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisciplineDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11545,6 +13217,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11612,6 +13293,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisciplineDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11683,6 +13373,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11750,6 +13447,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11821,6 +13525,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11886,6 +13597,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -11955,6 +13675,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12022,6 +13751,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12093,6 +13831,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12160,6 +13905,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12225,6 +13977,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12294,6 +14055,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12361,6 +14131,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12432,6 +14211,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12499,6 +14285,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12566,6 +14359,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12637,6 +14439,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12704,6 +14515,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12757,6 +14577,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12824,6 +14651,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12895,6 +14729,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -12966,6 +14809,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13033,6 +14883,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13100,6 +14957,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13150,6 +15016,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13201,6 +15076,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13266,6 +15148,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13335,6 +15226,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13402,6 +15302,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13473,6 +15382,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13544,6 +15460,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13611,6 +15534,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13678,6 +15608,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13745,6 +15682,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemSummaryDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13818,6 +15764,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemSummaryDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13889,6 +15844,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -13956,6 +15920,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14027,6 +16000,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14108,6 +16088,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14179,6 +16166,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14250,6 +16244,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14321,6 +16322,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14392,6 +16400,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14463,6 +16480,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14531,6 +16557,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14602,6 +16637,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14673,6 +16715,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14744,6 +16793,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14812,6 +16868,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14884,6 +16947,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -14952,6 +17022,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15023,6 +17100,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15094,6 +17178,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15161,6 +17252,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15232,6 +17330,13 @@ export interface operations {
             };
         };
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15299,6 +17404,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15366,6 +17478,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15433,6 +17552,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15500,6 +17626,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15573,6 +17706,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemSummaryDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15625,6 +17767,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15680,6 +17831,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemSummaryDtoCursorPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15732,6 +17892,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedWorkDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15785,6 +17954,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelDtoPage"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15835,6 +18013,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemNoteDto"][];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -15885,6 +18072,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayableDto"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {

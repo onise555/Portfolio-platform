@@ -49,6 +49,7 @@ public static class ErrorCatalogueEndpoints
         })
             .WithTags("Errors")
             .WithName("GetErrorCatalogue")
+            .Produces<IReadOnlyList<ErrorCatalogueEntry>>(StatusCodes.Status200OK)
             .WithSummary("Every error code the API can answer with, its HTTP status and its "
                          + "meaning. The codes are a contract; this is where it is published.")
             .WithFolioProblems(ownerOnly: false);

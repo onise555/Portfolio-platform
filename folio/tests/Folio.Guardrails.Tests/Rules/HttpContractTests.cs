@@ -138,6 +138,25 @@ public static class HttpContractTests
                    && cookies.Any(c => c.Contains("folio.auth") && c.Contains("httponly", StringComparison.OrdinalIgnoreCase)),
             "and receives an http-only session cookie");
 
+        // What the body says. Sign-in used to answer with the application's SignedInUserDto whole,
+        // and that record carries the security stamp - the value the cookie is validated against,
+        // and the one on the domain's own list of state that never leaves the server, because "a
+        // client that could read it could tell whether a password had just changed". The rule
+        // that keeps that list honest checks projections in the application layer, where the DTO
+        // was legitimately built for the cookie; it could not see the endpoint sending it on.
+        var loginBody = await login.Content.ReadAsStringAsync();
+
+        Check.True(!loginBody.Contains("securityStamp", StringComparison.OrdinalIgnoreCase),
+            !loginBody.Contains("securityStamp", StringComparison.OrdinalIgnoreCase)
+                ? "and the body carries no security stamp - the value the cookie is checked against "
+                  + "stays on the server"
+                : "the sign-in response puts the security stamp on the wire, which the domain's own "
+                  + "list of private state says must never happen");
+
+        Check.True(loginBody.Contains("\"userId\"", StringComparison.Ordinal)
+                   && loginBody.Contains("\"email\"", StringComparison.Ordinal),
+            "while still saying who signed in, in the same shape /auth/me answers with");
+
         var anonymous = await client.GetAsync("/api/v1/auth/me");
         Check.True(anonymous.StatusCode is HttpStatusCode.OK or HttpStatusCode.Unauthorized,
             "the identity endpoint answers without redirecting to a login page");
@@ -1788,6 +1807,30 @@ public static class HttpContractTests
             new { type = "game", game = new { engine = "Godot", platforms = new[] { "Linux" }, status = "Prototype" } });
         Check.True((await client.PostAsync($"/api/v1/work/{otherItemId}/publish", null)).StatusCode
                    == HttpStatusCode.NoContent, "a second case study is published, so paging has two rows");
+
+        // What a card is handed for its picture. The list used to carry the cover's id and nothing
+        // else, and a visitor has no way to turn an id into a file: the media library is the
+        // owner's, and the file route is keyed by storage key and excluded from the contract. So
+        // the public page named its images and could not show one. Found by building the page.
+        var withCovers = await visitor.GetFromJsonAsync<PageRow<WorkSummaryRow>>(
+            "/api/v1/public/portfolios/system-probe/work");
+        var pictured = withCovers!.Items.Where(w => w.CoverImageId is not null).ToList();
+
+        Check.True(pictured.Count > 0, $"the public list has {pictured.Count} item(s) with a cover");
+
+        Check.True(pictured.All(w => w.CoverImage is not null),
+            pictured.All(w => w.CoverImage is not null)
+                ? "and every one of them arrives resolved - key, size and placeholder - so the card "
+                  + "can render an <img> with no second request and nothing shifting"
+                : "a card is handed a cover id it cannot turn into a file - the public page names "
+                  + "its images and cannot show one");
+
+        Check.True(pictured.All(w => w.CoverImage!.Url.StartsWith("/media/", StringComparison.Ordinal)),
+            "with a url on the route the file is actually served from");
+
+        var coverBytes = await visitor.GetAsync(pictured[0].CoverImage!.Url);
+        Check.True(coverBytes.IsSuccessStatusCode,
+            $"and that url answers with the bytes ({(int)coverBytes.StatusCode})");
 
         // ---- the CV's focus, over the wire ----
         //
@@ -4418,7 +4461,10 @@ public static class HttpContractTests
 
     private sealed record ConversationRow(Guid Id, string PortfolioSlug);
 
-    private sealed record WorkSummaryRow(Guid Id, string Title, string Slug, string State);
+    private sealed record WorkSummaryRow(
+        Guid Id, string Title, string Slug, string State, Guid? CoverImageId, CoverImageRow? CoverImage);
+    private sealed record CoverImageRow(
+        Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder, string Url);
 
     private sealed record CursorPageRow<T>(IReadOnlyList<T> Items, string? NextCursor);
 

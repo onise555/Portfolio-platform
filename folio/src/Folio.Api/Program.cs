@@ -227,6 +227,13 @@ try
             Version = "v1",
             Description = "Portfolio platform. Errors are ProblemDetails carrying a stable `code` field."
         });
+
+        // The contract is generated so a client can be generated from it, and a client is only as
+        // good as what the contract says. Without these two lines every property came out
+        // optional and nullable - `fullName?: string | null` for a value the server never omits -
+        // and the C# records, which state the distinction exactly, were the only place it lived.
+        options.SupportNonNullableReferenceTypes();
+        options.SchemaFilter<NonNullableIsRequiredFilter>();
     });
 
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy

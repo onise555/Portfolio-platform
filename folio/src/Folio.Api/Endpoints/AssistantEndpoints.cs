@@ -39,6 +39,7 @@ public static class AssistantEndpoints
             return ApiResults.Created(result, dto => $"/api/v1/assistant/conversations/{dto.Id}");
         })
             .WithName("StartConversation")
+            .Produces<ConversationDto>(StatusCodes.Status201Created)
             .WithSummary("The face is decided by who is asking, never by the caller.");
 
         var one = group.MapGroup("/conversations/{conversationId:guid}");
@@ -50,6 +51,7 @@ public static class AssistantEndpoints
             return ApiResults.Ok(await h.Handle(new GetConversationQuery(conversationId, sessionKey), ct));
         })
             .WithName("GetConversation")
+            .Produces<ConversationDto>(StatusCodes.Status200OK)
             .WithSummary("The session key is the authorization; a wrong one answers not-found.");
 
         one.MapPost("/messages", async (Guid conversationId, ConversationMessageRequest r,
@@ -61,6 +63,7 @@ public static class AssistantEndpoints
                 new SendMessageCommand(conversationId, r.SessionKey, r.Text), ct));
         })
             .WithName("SendAssistantMessage")
+            .Produces<ConversationDto>(StatusCodes.Status200OK)
             .WithSummary("Records the question, the answer, and any action the assistant wants confirmed.");
 
         one.MapPost("/confirm", async (Guid conversationId, ConversationActionRequest r,
@@ -71,6 +74,7 @@ public static class AssistantEndpoints
             return ApiResults.Ok(await h.Handle(new ConfirmActionCommand(conversationId, r.SessionKey), ct));
         })
             .WithName("ConfirmAssistantAction")
+            .Produces<PendingActionDto>(StatusCodes.Status200OK)
             .WithSummary("Hands the action back to be run through the ordinary handler, not a second path.");
 
         one.MapPost("/reject", (Guid conversationId, ConversationActionRequest r, HttpContext http,
@@ -79,7 +83,8 @@ public static class AssistantEndpoints
             NoStore(http);
             return h.SendNoContent(new RejectActionCommand(conversationId, r.SessionKey), ct);
         })
-            .WithName("RejectAssistantAction");
+            .WithName("RejectAssistantAction")
+            .Produces(StatusCodes.Status204NoContent);
 
         one.MapDelete("/", (Guid conversationId, string sessionKey, HttpContext http,
             ICommandHandler<EndConversationCommand, bool> h, CancellationToken ct) =>
@@ -88,6 +93,7 @@ public static class AssistantEndpoints
             return h.SendNoContent(new EndConversationCommand(conversationId, sessionKey), ct);
         })
             .WithName("EndConversation")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Drops the transcript rather than archiving it.");
 
         return app;

@@ -20,6 +20,7 @@ public static class ContentSnapshotEndpoints
                 CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListWorkItemSnapshotsQuery(actor, workItemId), ct)))
             .WithName("ListWorkItemRevisions")
+            .Produces<IReadOnlyList<ContentSnapshotDto>>(StatusCodes.Status200OK)
             .WithSummary("Written on every publish that changed something; twenty kept, labelled ones forever.");
 
         history.MapPost("/{snapshotId:guid}/restore", (Guid workItemId, Guid snapshotId, ICurrentUser user,
@@ -27,6 +28,7 @@ public static class ContentSnapshotEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new RollbackWorkItemCommand(actor, workItemId, snapshotId), ct)))
             .WithName("RestoreWorkItemRevision")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Content only: the slug, the state and the publication date are not undone.");
 
         history.MapPut("/{snapshotId:guid}/label", (Guid workItemId, Guid snapshotId, LabelRequest r,
@@ -35,6 +37,7 @@ public static class ContentSnapshotEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new RelabelContentSnapshotCommand(actor, snapshotId, r.Label), ct)))
             .WithName("LabelWorkItemRevision")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("A label is what keeps a revision past the retention window.");
 
         // BUILD-PLAN L8. A theme's history, because a bad palette changes every page at once and
@@ -46,13 +49,15 @@ public static class ContentSnapshotEndpoints
                 IQueryHandler<ListThemeSnapshotsQuery, IReadOnlyList<ContentSnapshotDto>> h,
                 CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListThemeSnapshotsQuery(actor, themeId), ct)))
-            .WithName("ListThemeRevisions");
+            .WithName("ListThemeRevisions")
+            .Produces<IReadOnlyList<ContentSnapshotDto>>(StatusCodes.Status200OK);
 
         themeHistory.MapPost("/{snapshotId:guid}/restore", (Guid themeId, Guid snapshotId,
                 ICurrentUser user, ICommandHandler<RollbackThemeCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RollbackThemeCommand(actor, themeId, snapshotId), ct)))
             .WithName("RestoreThemeRevision")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Puts a palette, its typography and its scales back. Applied through the "
                          + "theme's own rules, so a restore cannot reinstate a contrast failure.");
 
@@ -63,13 +68,15 @@ public static class ContentSnapshotEndpoints
                 IQueryHandler<ListPortfolioSnapshotsQuery, IReadOnlyList<ContentSnapshotDto>> h,
                 CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListPortfolioSnapshotsQuery(actor, portfolioId), ct)))
-            .WithName("ListPortfolioRevisions");
+            .WithName("ListPortfolioRevisions")
+            .Produces<IReadOnlyList<ContentSnapshotDto>>(StatusCodes.Status200OK);
 
         portfolioHistory.MapPost("/{snapshotId:guid}/restore", (Guid portfolioId, Guid snapshotId,
                 ICurrentUser user, ICommandHandler<RollbackPortfolioCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RollbackPortfolioCommand(actor, portfolioId, snapshotId), ct)))
             .WithName("RestorePortfolioRevision")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Content only: the slug, the publication state and the theme are not undone.");
 
         portfolioHistory.MapPut("/{snapshotId:guid}/label", (Guid portfolioId, Guid snapshotId,
@@ -77,7 +84,8 @@ public static class ContentSnapshotEndpoints
                 ICommandHandler<RelabelContentSnapshotCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RelabelContentSnapshotCommand(actor, snapshotId, r.Label), ct)))
-            .WithName("LabelPortfolioRevision");
+            .WithName("LabelPortfolioRevision")
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }

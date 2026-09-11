@@ -6,7 +6,26 @@ namespace Folio.Application.Contracts;
 /// aggregate, was rotated correctly, and reached no cookie - see <c>SecurityStampValidation</c>.
 /// </summary>
 public sealed record SignedInUserDto(
-    Guid Id, string Email, string DisplayName, string Role, Guid SecurityStamp);
+    Guid Id, string Email, string DisplayName, string Role, Guid SecurityStamp)
+{
+    /// <summary>What a client is told about the account it just signed into. Everything else on
+    /// this record is for the server: the stamp goes into the cookie and the role is re-read from
+    /// the database on every request, so neither has a reason to cross the wire.</summary>
+    public CurrentUserDto AsCurrentUser() => new(Id, DisplayName, Email);
+}
+
+/// <summary>
+/// The signed-in account, as the client sees it - from sign-in and from <c>/auth/me</c> alike,
+/// so a front end has one shape for "who am I" rather than two.
+///
+/// <para>Sign-in used to answer with <see cref="SignedInUserDto"/> whole, which put the security
+/// stamp in the response body. The stamp is on the domain's own list of state that never leaves
+/// the server - "a client that could read it could tell whether a password had just changed" -
+/// and the rule that keeps that list honest checks projections in the application layer, where
+/// the DTO was legitimately built for the cookie. It could not see the endpoint sending it on.
+/// Declaring what each operation returns is what made the question get asked.</para>
+/// </summary>
+public sealed record CurrentUserDto(Guid UserId, string? DisplayName, string? Email);
 
 /// <summary>
 /// The options a browser needs, plus the handle that lets the server recognise the answer. The

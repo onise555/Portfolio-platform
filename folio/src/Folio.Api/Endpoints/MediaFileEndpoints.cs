@@ -41,6 +41,8 @@ public static class MediaFileEndpoints
         })
             .WithTags("Media")
             .WithName("GetMediaFile")
+            // Whatever was uploaded, byte for byte; the type is the stored asset's own.
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .ExcludeFromDescription();
 
         return app;

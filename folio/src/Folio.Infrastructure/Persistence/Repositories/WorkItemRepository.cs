@@ -62,7 +62,23 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.State,
                 w.PublishedAt,
                 w.Period,
-                w.PrimaryLanguage
+                w.PrimaryLanguage,
+
+                // The cover, resolved in the same statement. A card used to carry the cover's id
+                // alone, and a visitor cannot turn an id into a file: the media library is the
+                // owner's and the file route is keyed by storage key. So the public page named its
+                // images and could not show one.
+                //
+                // A correlated subquery rather than a second round trip with Contains, and not
+                // only because it is one query fewer. EF 8 translates Contains on a parameter
+                // list to json_each over a JSON array it serialises itself, and it writes the
+                // Guids in lower case while SQLite stores them upper - so the IN matched nothing,
+                // silently, and the covers came back null. Equality on the column goes through
+                // the type mapping both sides and has no such seam.
+                Cover = _db.MediaAssets
+                    .Where(m => m.Id == w.CoverImage)
+                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .FirstOrDefault()
             })
             .ToListAsync(ct);
 
@@ -90,7 +106,11 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 facets.TryGetValue(r.Id, out var f) ? f : Array.Empty<FacetKind>(),
                 disciplines.TryGetValue(r.Id, out var d) ? d : Array.Empty<Guid>(),
                 r.Title, r.Summary, r.Slug.Value,
-                r.CoverImage?.Value, r.State, r.PublishedAt, r.Period.Start, r.Period.End,
+                r.CoverImage?.Value,
+                r.Cover is { } c
+                    ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder)
+                    : null,
+                r.State, r.PublishedAt, r.Period.Start, r.Period.End,
                 r.PrimaryLanguage))
             .ToList();
 

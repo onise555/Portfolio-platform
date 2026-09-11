@@ -21,6 +21,7 @@ public static class WorkEndpoints
                 await h.Handle(
                     new ListPublishedWorkQuery(portfolioSlug, facets, disciplines, tags, page, size), ct)))
             .WithName("ListPublishedWork")
+            .Produces<Page<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
         pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, string? lang,
@@ -38,6 +39,7 @@ public static class WorkEndpoints
                 : CachedResults.Public(http, Folio.Domain.Common.Result<WorkItemDto>.Ok(result.Value.Item!));
         })
             .WithName("GetPublishedWorkItem")
+            .Produces<WorkItemDto>(StatusCodes.Status200OK)
             .WithSummary("Drafts answer 404; renamed slugs answer 301. ?lang=ka returns the "
                          + "translation if the item has one, and the language it was written in "
                          + "if it does not - which is the address the sitemap's hreflang names.");
@@ -52,6 +54,7 @@ public static class WorkEndpoints
                 new ListPublishedWorkByCursorQuery(
                     portfolioSlug, facets, disciplines, tags, cursor, size), ct)))
             .WithName("ListPublishedWorkByCursor")
+            .Produces<CursorPage<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("nextCursor is null on the last page - no total needed to know when to stop.");
 
         // ARCHITECTURE 02.3. Public and cached: it changes when work is published, not per read.
@@ -62,6 +65,7 @@ public static class WorkEndpoints
             CachedResults.Public(http, await h.Handle(
                 new RelatedWorkQuery(portfolioSlug, workSlug, limit), ct)))
             .WithName("GetRelatedWork")
+            .Produces<IReadOnlyList<RelatedWorkDto>>(StatusCodes.Status200OK)
             .WithSummary("Inverted similarity: a different discipline is rewarded, and at least "
                          + "one result comes from one when any exists.");
 
@@ -77,6 +81,7 @@ public static class WorkEndpoints
             CachedResults.Public(http, await h.Handle(
                 new GetWorkPanelsQuery(portfolioSlug, workSlug, page, size), ct)))
             .WithName("GetWorkPanels")
+            .Produces<Page<PanelDto>>(StatusCodes.Status200OK)
             .WithSummary("A storyboard's panels, 24 to a page. An item with no board answers an "
                          + "empty page: the page exists, there is simply nothing on it.");
 
@@ -87,6 +92,7 @@ public static class WorkEndpoints
             CachedResults.Public(http, await h.Handle(
                 new GetWorkSystemsQuery(portfolioSlug, workSlug), ct)))
             .WithName("GetWorkSystems")
+            .Produces<IReadOnlyList<SystemNoteDto>>(StatusCodes.Status200OK)
             .WithSummary("A game's system notes in full - problem, approach, snippet and clip. "
                          + "The case study carries only their names.");
 
@@ -96,6 +102,7 @@ public static class WorkEndpoints
             CachedResults.Public(http, await h.Handle(
                 new GetWorkPlayQuery(portfolioSlug, workSlug), ct)))
             .WithName("GetWorkPlayable")
+            .Produces<PlayableDto>(StatusCodes.Status200OK)
             .WithSummary("What it takes to play it. Answers not-found for a case study that is "
                          + "not a game, rather than an empty playable that reads as a broken one.");
 
@@ -106,6 +113,7 @@ public static class WorkEndpoints
                 CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListBinnedWorkQuery(actor, portfolioId), ct)))
             .WithName("ListBinnedWork")
+            .Produces<IReadOnlyList<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("What is in the bin, newest first. Without this a restore is a route "
                          + "nobody can find the id for.");
 
@@ -115,6 +123,7 @@ public static class WorkEndpoints
             user.Guarded(actor => h.Ask(
                 new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size), ct)))
             .WithName("ListWorkItems")
+            .Produces<Page<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
         scoped.MapPost("/", async (Guid portfolioId, CreateWorkItemRequest r, ICurrentUser user,
@@ -126,6 +135,7 @@ public static class WorkEndpoints
             return ApiResults.Created(result, id => $"/api/v1/work/{id}");
         })
             .WithName("CreateWorkItem")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Creates the item; facets are attached afterwards, one call each.");
 
         var item = app.MapGroup("/api/v1/work/{workItemId:guid}").WithTags("Work").WithFolioProblems();
@@ -134,12 +144,14 @@ public static class WorkEndpoints
                 IQueryHandler<GetWorkItemByIdQuery, WorkItemDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetWorkItemByIdQuery(actor, workItemId), ct)))
             .WithName("GetWorkItem")
+            .Produces<WorkItemDto>(StatusCodes.Status200OK)
             .EmitsVersion(EntityKind.WorkItem, "workItemId");
 
         item.MapPut("/", (Guid workItemId, UpdateWorkBasicsRequest r, ICurrentUser user,
                 ICommandHandler<UpdateWorkItemBasicsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateWorkItemBasicsCommand(actor, workItemId, r.Title, r.Summary, r.Start, r.End), ct)))
             .WithName("UpdateWorkItemBasics")
+            .Produces(StatusCodes.Status204NoContent)
             // The one edit two admin tabs genuinely collide on: the title and summary of a case
             // study somebody is in the middle of writing.
             .RequiresIfMatch(EntityKind.WorkItem, "workItemId");
@@ -147,46 +159,54 @@ public static class WorkEndpoints
         item.MapPut("/slug", (Guid workItemId, ChangeSlugRequest r, ICurrentUser user,
                 ICommandHandler<ChangeWorkItemSlugCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ChangeWorkItemSlugCommand(actor, workItemId, r.Slug), ct)))
-            .WithName("ChangeWorkItemSlug");
+            .WithName("ChangeWorkItemSlug")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPut("/seo", (Guid workItemId, SeoRequest r, ICurrentUser user,
                 ICommandHandler<UpdateWorkItemSeoCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateWorkItemSeoCommand(actor, workItemId, r.MetaTitle, r.MetaDescription, r.OgImageId), ct)))
-            .WithName("UpdateWorkItemSeo");
+            .WithName("UpdateWorkItemSeo")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPut("/cover", (Guid workItemId, SetCoverRequest r, ICurrentUser user,
                 ICommandHandler<SetWorkItemCoverCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetWorkItemCoverCommand(actor, workItemId, r.MediaId), ct)))
-            .WithName("SetWorkItemCover");
+            .WithName("SetWorkItemCover")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPut("/blocks", (Guid workItemId, ReplaceBlocksRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemBlocksCommand, int> h, CancellationToken ct) =>
             user.Guarded(actor => h.Send(new ReplaceWorkItemBlocksCommand(actor, workItemId, r.Blocks ?? Array.Empty<BlockDto>()), ct)))
             .WithName("ReplaceWorkItemBlocks")
+            .Produces<int>(StatusCodes.Status200OK)
             .WithSummary("Order comes from array position, so reordering is just a re-send.");
 
         item.MapPost("/blocks", (Guid workItemId, AppendBlockRequest r, ICurrentUser user,
                 ICommandHandler<AppendWorkItemBlockCommand, int> h, CancellationToken ct) =>
             user.Guarded(actor => h.Send(new AppendWorkItemBlockCommand(actor, workItemId, r.Block), ct)))
             .WithName("AppendWorkItemBlock")
+            .Produces<int>(StatusCodes.Status200OK)
             .WithSummary("Appends one block; returns the new block count.");
 
         item.MapDelete("/blocks/{blockId:guid}", (Guid workItemId, Guid blockId, ICurrentUser user,
                 ICommandHandler<RemoveWorkItemBlockCommand, int> h, CancellationToken ct) =>
             user.Guarded(actor => h.Send(new RemoveWorkItemBlockCommand(actor, workItemId, blockId), ct)))
             .WithName("RemoveWorkItemBlock")
+            .Produces<int>(StatusCodes.Status200OK)
             .WithSummary("Removes one block and closes the gap; returns the new block count.");
 
         item.MapPut("/layout", (Guid workItemId, SetLayoutRequest r, ICurrentUser user,
                 ICommandHandler<SetWorkItemLayoutCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetWorkItemLayoutCommand(actor, workItemId, r.Layout), ct)))
             .WithName("SetWorkItemLayout")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("null clears the override and the preset takes over.");
 
         item.MapPut("/tags", (Guid workItemId, TagsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemTagsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplaceWorkItemTagsCommand(actor, workItemId, r.TagIds ?? Array.Empty<Guid>()), ct)))
-            .WithName("ReplaceWorkItemTags");
+            .WithName("ReplaceWorkItemTags")
+            .Produces(StatusCodes.Status204NoContent);
 
         // One route for every facet, because the facet names itself. Three kind-shaped routes
         // would have become seven, and an eighth facet an eighth route.
@@ -194,12 +214,14 @@ public static class WorkEndpoints
                 ICommandHandler<SetWorkItemFacetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetWorkItemFacetCommand(actor, workItemId, r), ct)))
             .WithName("SetWorkItemFacet")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Adds or replaces one facet; the payload names which.");
 
         item.MapDelete("/facets/{kind}", (Guid workItemId, string kind, ICurrentUser user,
                 ICommandHandler<RemoveWorkItemFacetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new RemoveWorkItemFacetCommand(actor, workItemId, kind), ct)))
-            .WithName("RemoveWorkItemFacet");
+            .WithName("RemoveWorkItemFacet")
+            .Produces(StatusCodes.Status204NoContent);
 
         // SPEC 19. Per item and optional: a page with no translation falls back to the English
         // it was written in, so adding one is never a prerequisite for publishing.
@@ -209,31 +231,36 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new SetTranslationCommand(actor, workItemId, language, r.Title, r.Summary), ct)))
             .WithName("SetWorkItemTranslation")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Upsert: translating again replaces the previous version rather than adding one.");
 
         item.MapDelete("/translations/{language}", (Guid workItemId, string language, ICurrentUser user,
                 ICommandHandler<RemoveTranslationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RemoveTranslationCommand(actor, workItemId, language), ct)))
-            .WithName("RemoveWorkItemTranslation");
+            .WithName("RemoveWorkItemTranslation")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPut("/awards", (Guid workItemId, AwardsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemAwardsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new ReplaceWorkItemAwardsCommand(actor, workItemId, r.Awards ?? Array.Empty<AwardDto>()), ct)))
             .WithName("ReplaceWorkItemAwards")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("What this work won. Stored newest first, whatever order they arrive in.");
 
         item.MapPut("/disciplines", (Guid workItemId, SetDisciplinesRequest r, ICurrentUser user,
                 ICommandHandler<SetWorkItemDisciplinesCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new SetWorkItemDisciplinesCommand(actor, workItemId, r.DisciplineIds ?? Array.Empty<Guid>()), ct)))
-            .WithName("SetWorkItemDisciplines");
+            .WithName("SetWorkItemDisciplines")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPost("/publish", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<PublishWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new PublishWorkItemCommand(actor, workItemId), ct)))
             .WithName("PublishWorkItem")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Needs a cover image and at least one content block.");
 
         // BUILD-PLAN L3. Finished on a Thursday evening, live on Monday morning, without anybody
@@ -243,6 +270,7 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new SchedulePublicationCommand(actor, workItemId, r.At), ct)))
             .WithName("SchedulePublication")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("A time in the future. The invariants are still checked when it comes due, "
                          + "so an incomplete item is refused then rather than published incomplete.");
 
@@ -250,22 +278,26 @@ public static class WorkEndpoints
                 ICommandHandler<CancelScheduledPublicationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new CancelScheduledPublicationCommand(actor, workItemId), ct)))
-            .WithName("CancelScheduledPublication");
+            .WithName("CancelScheduledPublication")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPost("/unpublish", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<UnpublishWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UnpublishWorkItemCommand(actor, workItemId), ct)))
-            .WithName("UnpublishWorkItem");
+            .WithName("UnpublishWorkItem")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapPost("/archive", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<ArchiveWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ArchiveWorkItemCommand(actor, workItemId), ct)))
-            .WithName("ArchiveWorkItem");
+            .WithName("ArchiveWorkItem")
+            .Produces(StatusCodes.Status204NoContent);
 
         item.MapDelete("/", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<DeleteWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteWorkItemCommand(actor, workItemId), ct)))
             .WithName("DeleteWorkItem")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The first call bins it: hidden everywhere, restorable, references kept. "
                          + "The second destroys it and releases them.");
 
@@ -273,6 +305,7 @@ public static class WorkEndpoints
                 ICommandHandler<RestoreWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new RestoreWorkItemCommand(actor, workItemId), ct)))
             .WithName("RestoreWorkItem")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Out of the bin, in whatever publication state it went in. Its showcase "
                          + "place is not restored - that is the owner's arrangement to make again.");
 

@@ -15,7 +15,8 @@ public static class ThemeEndpoints
         group.MapGet("/", (Guid portfolioId, ICurrentUser user,
                 IQueryHandler<ListThemesQuery, IReadOnlyList<ThemeDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListThemesQuery(actor, portfolioId), ct)))
-            .WithName("ListThemes");
+            .WithName("ListThemes")
+            .Produces<IReadOnlyList<ThemeDto>>(StatusCodes.Status200OK);
 
         group.MapPost("/", async (Guid portfolioId, CreateThemeRequest r, ICurrentUser user,
             ICommandHandler<CreateThemeCommand, Guid> h, CancellationToken ct) =>
@@ -25,6 +26,7 @@ public static class ThemeEndpoints
             return ApiResults.Created(result, id => $"/api/v1/themes/{id}");
         })
             .WithName("CreateTheme")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Rejected unless every palette clears WCAG AA on both background and surface.");
 
         var single = app.MapGroup("/api/v1/themes/{themeId:guid}").WithTags("Themes").WithFolioProblems();
@@ -41,18 +43,21 @@ public static class ThemeEndpoints
                 IQueryHandler<GetThemeQuery, ThemeDto> h, CancellationToken ct) =>
             h.Ask(new GetThemeQuery(user.UserId, themeId), ct))
             .WithName("GetTheme")
+            .Produces<ThemeDto>(StatusCodes.Status200OK)
             .WithSummary("A published portfolio's theme is public, because the page it draws is. "
                          + "A draft's belongs to its owner and answers not-found to anyone else.");
 
         single.MapPut("/", (Guid themeId, UpdateThemeRequest r, ICurrentUser user,
                 ICommandHandler<UpdateThemeCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateThemeCommand(actor, themeId, r.Name, r.Theme), ct)))
-            .WithName("UpdateTheme");
+            .WithName("UpdateTheme")
+            .Produces(StatusCodes.Status204NoContent);
 
         single.MapDelete("/", (Guid themeId, ICurrentUser user,
                 ICommandHandler<DeleteThemeCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteThemeCommand(actor, themeId), ct)))
             .WithName("DeleteTheme")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Detaches itself from the portfolio first, so nothing points at a missing theme.");
 
         return app;

@@ -15,7 +15,8 @@ public static class ShareLinkEndpoints
         group.MapGet("/", (Guid portfolioId, ICurrentUser user,
                 IQueryHandler<ListShareLinksQuery, IReadOnlyList<ShareLinkDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListShareLinksQuery(actor, portfolioId), ct)))
-            .WithName("ListShareLinks");
+            .WithName("ListShareLinks")
+            .Produces<IReadOnlyList<ShareLinkDto>>(StatusCodes.Status200OK);
 
         group.MapPost("/", async (Guid portfolioId, CreateShareLinkRequest r, ICurrentUser user,
             ICommandHandler<CreateShareLinkCommand, ShareLinkCreatedDto> h, CancellationToken ct) =>
@@ -28,6 +29,7 @@ public static class ShareLinkEndpoints
             return ApiResults.Created(result, dto => dto.Url);
         })
             .WithName("CreateShareLink")
+            .Produces<ShareLinkCreatedDto>(StatusCodes.Status201Created)
             .WithSummary("Disciplines/Facets/Tags choose which practices the link is about - empty "
                          + "means all of them, and unlike the public page a link may leave one out "
                          + "entirely. Focus then leans the order within what is left. "
@@ -42,7 +44,8 @@ public static class ShareLinkEndpoints
         single.MapGet("/", (Guid shareLinkId, ICurrentUser user,
                 IQueryHandler<GetShareLinkQuery, ShareLinkDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetShareLinkQuery(actor, shareLinkId), ct)))
-            .WithName("GetShareLink");
+            .WithName("GetShareLink")
+            .Produces<ShareLinkDto>(StatusCodes.Status200OK);
 
         single.MapPut("/", (Guid shareLinkId, UpdateShareLinkRequest r, ICurrentUser user,
                 ICommandHandler<UpdateShareLinkCommand, bool> h, CancellationToken ct) =>
@@ -51,18 +54,21 @@ public static class ShareLinkEndpoints
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
                 r.Headline, r.Bio), ct)))
             .WithName("UpdateShareLink")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Keeps the token, so a URL already sent keeps working.");
 
         single.MapPost("/revoke", (Guid shareLinkId, ICurrentUser user,
                 ICommandHandler<RevokeShareLinkCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new RevokeShareLinkCommand(actor, shareLinkId), ct)))
             .WithName("RevokeShareLink")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Keeps the row and its view history; the link simply stops working.");
 
         single.MapDelete("/", (Guid shareLinkId, ICurrentUser user,
                 ICommandHandler<DeleteShareLinkCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteShareLinkCommand(actor, shareLinkId), ct)))
-            .WithName("DeleteShareLink");
+            .WithName("DeleteShareLink")
+            .Produces(StatusCodes.Status204NoContent);
 
         app.MapGet("/s/{token}", async (string token,
             ICommandHandler<OpenShareLinkCommand, ShareLinkOpenedDto> h, HttpContext http, CancellationToken ct) =>
@@ -73,6 +79,7 @@ public static class ShareLinkEndpoints
         })
             .WithTags("Sharing")
             .WithName("OpenShareLink")
+            .Produces<ShareLinkOpenedDto>(StatusCodes.Status200OK)
             .WithSummary("Records a view. 410 Gone when expired or revoked.");
 
         // Preview. Never cached and never indexed: the content behind these is unpublished, and
@@ -87,6 +94,7 @@ public static class ShareLinkEndpoints
         })
             .WithTags("Sharing")
             .WithName("PreviewWork")
+            .Produces<IReadOnlyList<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("What this link may reach - drafts included only when it says so.");
 
         app.MapGet("/s/{token}/portfolio", async (string token, HttpContext http,
@@ -98,6 +106,7 @@ public static class ShareLinkEndpoints
         })
             .WithTags("Sharing")
             .WithName("PreviewProfile")
+            .Produces<PortfolioPublicDto>(StatusCodes.Status200OK)
             .WithSummary("The page this link presents: sections its lens admits, skills and "
                          + "showcase narrowed to the practices it is about. The public portfolio "
                          + "route answers the same person with none of that applied, which is "
@@ -112,6 +121,7 @@ public static class ShareLinkEndpoints
         })
             .WithTags("Sharing")
             .WithName("PreviewWorkItem")
+            .Produces<WorkItemDto>(StatusCodes.Status200OK)
             .WithSummary("Reads an unpublished case study, which is what a draft state is for.");
 
         return app;

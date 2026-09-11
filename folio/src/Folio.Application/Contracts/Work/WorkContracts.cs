@@ -10,10 +10,24 @@ public sealed record SeoDto(string? MetaTitle, string? MetaDescription, Guid? Og
 /// A card in a list. <c>Kind</c> became <c>Facets</c> and <c>Disciplines</c>: a card now says what
 /// the work contains and whose work it is, which is two answers where there used to be one.
 /// </summary>
+/// <summary>
+/// What an <c>&lt;img&gt;</c> needs, resolved. The list used to hand a card the cover's id and
+/// nothing else, and a visitor cannot turn an id into a file - the media library is the owner's,
+/// and the file route is keyed by storage key. So the public page named its images and could
+/// not show one. Width and height ride along because the design system asks for them on every
+/// image, so nothing shifts when it loads; the placeholder covers the moment before it does.
+/// </summary>
+public sealed record CoverImageDto(
+    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder)
+{
+    /// <summary>Where the bytes are. The file route is outside /api/v1 and keyed by storage key.</summary>
+    public string Url => $"/media/{StorageKey}";
+}
+
 public sealed record WorkItemSummaryDto(
     Guid Id, IReadOnlyList<string> Facets, IReadOnlyList<Guid> DisciplineIds,
     string Title, string Summary, string Slug,
-    Guid? CoverImageId, string State, DateTimeOffset? PublishedAt,
+    Guid? CoverImageId, CoverImageDto? CoverImage, string State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End,
     string PrimaryLanguage,
     // When it went to the bin, and null while it is live. The bin listing is the only place this

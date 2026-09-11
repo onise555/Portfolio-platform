@@ -66,10 +66,18 @@ public interface IBinnedWorkItems
         Folio.Domain.Common.PortfolioId portfolioId, CancellationToken ct);
 }
 
+/// <summary>
+/// A cover, resolved to what an <c>&lt;img&gt;</c> needs. Storage key rather than id, because the
+/// file is served by key; width and height, because the design system asks for them on every
+/// image so nothing shifts when it loads; the placeholder, for the moment before it does.
+/// </summary>
+public sealed record CoverImageRow(
+    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder);
+
 public sealed record WorkItemListRow(
     Guid Id, IReadOnlyList<FacetKind> Facets, IReadOnlyList<Guid> Disciplines,
     string Title, string Summary, string Slug,
-    Guid? CoverImageId, PublicationState State, DateTimeOffset? PublishedAt,
+    Guid? CoverImageId, CoverImageRow? CoverImage, PublicationState State, DateTimeOffset? PublishedAt,
     DateOnly Start, DateOnly? End,
     // What language this card's title and summary are in. A list that mixes languages - which is
     // the normal case for a Georgian owner with English case studies - could not be rendered with

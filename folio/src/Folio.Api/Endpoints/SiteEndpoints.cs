@@ -25,6 +25,7 @@ public static class SiteEndpoints
                 IQueryHandler<GetSiteSettingsQuery, SiteSettingsDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetSiteSettingsQuery(actor, portfolioId), ct)))
             .WithName("GetSiteSettings")
+            .Produces<SiteSettingsDto>(StatusCodes.Status200OK)
             .WithSummary("Answers with defaults before anything has been saved, rather than 404.");
 
         settings.MapPut("/", (Guid portfolioId, SiteSettingsRequest r, ICurrentUser user,
@@ -34,6 +35,7 @@ public static class SiteEndpoints
                 r.DefaultOgImageId, r.FaviconId, r.Robots ?? "Allow", r.IndexingEnabled,
                 r.CanonicalHost, r.TimeZone ?? "UTC"), ct)))
             .WithName("UpdateSiteSettings")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("IndexingEnabled is a kill switch, separate from the robots policy.");
 
         // Pages are read publicly. A privacy notice nobody can read is not a privacy notice.
@@ -43,12 +45,14 @@ public static class SiteEndpoints
         publicPages.MapGet("/", async (string portfolioSlug, HttpContext http,
                 IQueryHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>> h, CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(new ListPagesQuery(portfolioSlug), ct)))
-            .WithName("ListPages");
+            .WithName("ListPages")
+            .Produces<IReadOnlyList<PageSummaryDto>>(StatusCodes.Status200OK);
 
         publicPages.MapGet("/{pageSlug}", async (string portfolioSlug, string pageSlug, HttpContext http,
                 IQueryHandler<GetPageQuery, PageDto> h, CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(new GetPageQuery(portfolioSlug, pageSlug), ct)))
             .WithName("GetPage")
+            .Produces<PageDto>(StatusCodes.Status200OK)
             .WithSummary("A draft page answers not-found: to a visitor it does not exist.");
 
         var pages = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/pages")
@@ -62,7 +66,8 @@ public static class SiteEndpoints
                 await h.Handle(new CreatePageCommand(actor, portfolioId, r.Kind, r.Slug, r.Title,
                     r.ShowInFooter, r.Order), ct),
                 id => $"/api/v1/pages/{id}");
-        }).WithName("CreatePage");
+        }).WithName("CreatePage")
+        .Produces<Guid>(StatusCodes.Status201Created);
 
         var page = app.MapGroup("/api/v1/pages/{pageId:guid}").WithTags("Pages").WithFolioProblems();
 
@@ -72,6 +77,7 @@ public static class SiteEndpoints
                 actor, pageId, r.Title, r.Slug, r.Order, r.ShowInFooter,
                 r.MetaTitle, r.MetaDescription), ct)))
             .WithName("UpdatePage")
+            .Produces(StatusCodes.Status204NoContent)
             .RequiresIfMatch(EntityKind.Page, "pageId");
 
         page.MapPut("/blocks", (Guid pageId, PageBlocksRequest r, ICurrentUser user,
@@ -79,22 +85,26 @@ public static class SiteEndpoints
             user.Guarded(actor => h.Send(new ReplacePageBlocksCommand(
                 actor, pageId, r.Blocks ?? Array.Empty<BlockDto>()), ct)))
             .WithName("ReplacePageBlocks")
+            .Produces<int>(StatusCodes.Status200OK)
             .WithSummary("The same eight block types a case study uses; order comes from position.");
 
         page.MapPost("/publish", (Guid pageId, ICurrentUser user,
                 ICommandHandler<PublishPageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new PublishPageCommand(actor, pageId), ct)))
-            .WithName("PublishPage");
+            .WithName("PublishPage")
+            .Produces(StatusCodes.Status204NoContent);
 
         page.MapPost("/unpublish", (Guid pageId, ICurrentUser user,
                 ICommandHandler<UnpublishPageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UnpublishPageCommand(actor, pageId), ct)))
-            .WithName("UnpublishPage");
+            .WithName("UnpublishPage")
+            .Produces(StatusCodes.Status204NoContent);
 
         page.MapDelete("/", (Guid pageId, ICurrentUser user,
                 ICommandHandler<DeletePageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeletePageCommand(actor, pageId), ct)))
-            .WithName("DeletePage");
+            .WithName("DeletePage")
+            .Produces(StatusCodes.Status204NoContent);
 
         var redirects = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/redirects")
             .WithTags("Site").WithFolioProblems();
@@ -103,6 +113,7 @@ public static class SiteEndpoints
                 IQueryHandler<ListRedirectsQuery, IReadOnlyList<RedirectDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListRedirectsQuery(actor, portfolioId), ct)))
             .WithName("ListRedirects")
+            .Produces<IReadOnlyList<RedirectDto>>(StatusCodes.Status200OK)
             .WithSummary("Least used first: the list exists to be pruned.");
 
         redirects.MapPost("/", async (Guid portfolioId, RedirectRequest r, ICurrentUser user,
@@ -113,7 +124,8 @@ public static class SiteEndpoints
                 await h.Handle(new CreateRedirectCommand(actor, portfolioId, r.FromPath, r.ToPath,
                     r.StatusCode == 0 ? 301 : r.StatusCode), ct),
                 id => $"/api/v1/redirects/{id}");
-        }).WithName("CreateRedirect");
+        }).WithName("CreateRedirect")
+        .Produces<Guid>(StatusCodes.Status201Created);
 
         var redirect = app.MapGroup("/api/v1/redirects/{redirectId:guid}")
             .WithTags("Site").WithFolioProblems();
@@ -123,12 +135,14 @@ public static class SiteEndpoints
             user.Guarded(actor => h.SendNoContent(new UpdateRedirectCommand(
                 actor, redirectId, r.ToPath, r.StatusCode == 0 ? 301 : r.StatusCode), ct)))
             .WithName("UpdateRedirect")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The source path is fixed: changing it is a new redirect, not an edit.");
 
         redirect.MapDelete("/", (Guid redirectId, ICurrentUser user,
                 ICommandHandler<DeleteRedirectCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteRedirectCommand(actor, redirectId), ct)))
-            .WithName("DeleteRedirect");
+            .WithName("DeleteRedirect")
+            .Produces(StatusCodes.Status204NoContent);
 
         // Public, and deliberately not cached: the whole point of the call is that it counts.
         app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/redirects/resolve",
@@ -137,6 +151,7 @@ public static class SiteEndpoints
             h.Ask(new ResolveRedirectQuery(portfolioSlug, from), ct))
             .WithTags("Site (public)").WithFolioProblems(ownerOnly: false)
             .WithName("ResolveRedirect")
+            .Produces<RedirectDto>(StatusCodes.Status200OK)
             .WithSummary("Asked on a miss. Answers where to go, and counts the hit while doing it.");
 
         var presets = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/presets")
@@ -145,7 +160,8 @@ public static class SiteEndpoints
         presets.MapGet("/", (Guid portfolioId, ICurrentUser user,
                 IQueryHandler<ListSpecPresetsQuery, IReadOnlyList<SpecPresetDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListSpecPresetsQuery(actor, portfolioId), ct)))
-            .WithName("ListSpecPresets");
+            .WithName("ListSpecPresets")
+            .Produces<IReadOnlyList<SpecPresetDto>>(StatusCodes.Status200OK);
 
         presets.MapPost("/", async (Guid portfolioId, SpecPresetRequest r, ICurrentUser user,
             ICommandHandler<CreateSpecPresetCommand, Guid> h, CancellationToken ct) =>
@@ -156,6 +172,7 @@ public static class SiteEndpoints
                 id => $"/api/v1/presets/{id}");
         })
             .WithName("CreateSpecPreset")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Applying a preset copies its values, so deleting one cannot break a section.");
 
         var preset = app.MapGroup("/api/v1/presets/{presetId:guid}").WithTags("Site").WithFolioProblems();
@@ -165,13 +182,15 @@ public static class SiteEndpoints
             user.Guarded(actor => h.SendNoContent(new UpdateSpecPresetCommand(
                 actor, presetId, r.Name, r.Spec), ct)))
             .WithName("UpdateSpecPreset")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The kind is fixed: a layout preset that became a motion preset would carry "
                          + "a payload nothing on the other side could read.");
 
         preset.MapDelete("/", (Guid presetId, ICurrentUser user,
                 ICommandHandler<DeleteSpecPresetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteSpecPresetCommand(actor, presetId), ct)))
-            .WithName("DeleteSpecPreset");
+            .WithName("DeleteSpecPreset")
+            .Produces(StatusCodes.Status204NoContent);
 
         var notifications = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/notifications")
             .WithTags("Notifications").WithFolioProblems();
@@ -180,6 +199,7 @@ public static class SiteEndpoints
                 IQueryHandler<GetNotificationSettingsQuery, NotificationSettingsDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetNotificationSettingsQuery(actor, portfolioId), ct)))
             .WithName("GetNotificationSettings")
+            .Produces<NotificationSettingsDto>(StatusCodes.Status200OK)
             .WithSummary("Answers with an empty set before anything is configured, rather than 404.");
 
         notifications.MapPut("/{kind}", (Guid portfolioId, string kind, NotificationPreferenceRequest r,
@@ -189,26 +209,30 @@ public static class SiteEndpoints
                 actor, portfolioId, kind, r.Channels ?? Array.Empty<string>(),
                 r.QuietFrom, r.QuietTo, r.MinimumUrgency ?? "Normal"), ct)))
             .WithName("SetNotificationPreference")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("One rule per kind. High urgency ignores quiet hours by design.");
 
         notifications.MapDelete("/{kind}", (Guid portfolioId, string kind, ICurrentUser user,
                 ICommandHandler<RemoveNotificationPreferenceCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RemoveNotificationPreferenceCommand(actor, portfolioId, kind), ct)))
-            .WithName("RemoveNotificationPreference");
+            .WithName("RemoveNotificationPreference")
+            .Produces(StatusCodes.Status204NoContent);
 
         notifications.MapPut("/telegram", (Guid portfolioId, TelegramRequest r, ICurrentUser user,
                 ICommandHandler<ConnectTelegramCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new ConnectTelegramCommand(actor, portfolioId, r.ChatId), ct)))
             .WithName("ConnectTelegram")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Until this is set, Telegram is dropped from routing rather than attempted.");
 
         notifications.MapDelete("/telegram", (Guid portfolioId, ICurrentUser user,
                 ICommandHandler<DisconnectTelegramCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new DisconnectTelegramCommand(actor, portfolioId), ct)))
-            .WithName("DisconnectTelegram");
+            .WithName("DisconnectTelegram")
+            .Produces(StatusCodes.Status204NoContent);
 
         var collections = app.MapGroup("/api/v1/media/collections").WithTags("Media").WithFolioProblems();
 
@@ -216,7 +240,8 @@ public static class SiteEndpoints
                 IQueryHandler<ListMediaCollectionsQuery, IReadOnlyList<MediaCollectionDto>> h,
                 CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListMediaCollectionsQuery(actor), ct)))
-            .WithName("ListMediaCollections");
+            .WithName("ListMediaCollections")
+            .Produces<IReadOnlyList<MediaCollectionDto>>(StatusCodes.Status200OK);
 
         collections.MapPost("/", async (MediaCollectionRequest r, ICurrentUser user,
             ICommandHandler<CreateMediaCollectionCommand, Guid> h, CancellationToken ct) =>
@@ -227,6 +252,7 @@ public static class SiteEndpoints
                 id => $"/api/v1/media/collections/{id}");
         })
             .WithName("CreateMediaCollection")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("A board names the work item it belongs to; the other kinds do not.");
 
         var collection = app.MapGroup("/api/v1/media/collections/{collectionId:guid}")
@@ -236,13 +262,15 @@ public static class SiteEndpoints
                 ICommandHandler<RenameMediaCollectionCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new RenameMediaCollectionCommand(actor, collectionId, r.Name), ct)))
-            .WithName("RenameMediaCollection");
+            .WithName("RenameMediaCollection")
+            .Produces(StatusCodes.Status204NoContent);
 
         collection.MapPut("/items", (Guid collectionId, CollectionItemsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceCollectionItemsCommand, int> h, CancellationToken ct) =>
             user.Guarded(actor => h.Send(new ReplaceCollectionItemsCommand(
                 actor, collectionId, r.MediaIds ?? Array.Empty<Guid>()), ct)))
             .WithName("ReplaceCollectionItems")
+            .Produces<int>(StatusCodes.Status200OK)
             .WithSummary("Order comes from position, so reordering a board is a re-send of the list.");
 
         collection.MapDelete("/", (Guid collectionId, ICurrentUser user,
@@ -250,6 +278,7 @@ public static class SiteEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new DeleteMediaCollectionCommand(actor, collectionId), ct)))
             .WithName("DeleteMediaCollection")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Deleting the folder does not delete the images.");
 
         return app;

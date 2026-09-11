@@ -20,6 +20,7 @@ public static class UserEndpoints
             user.Guarded(actor => h.SendNoContent(new SetUserPreferencesCommand(
                 actor, r.TimeZone ?? "UTC", r.Locale, r.AvatarId), ct)))
             .WithName("SetUserPreferences")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Time zone drives quiet hours; locale is what the owner is written to in.");
 
         // The only endpoint here that accepts an anonymous caller, and only while no account
@@ -31,40 +32,47 @@ public static class UserEndpoints
                 id => $"/api/v1/users/{id}"))
             .AllowAnonymous()
             .WithName("RegisterUser")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Open only for the first account; owner-only afterwards.");
 
         group.MapGet("/", (ICurrentUser user,
                 IQueryHandler<ListUsersQuery, IReadOnlyList<UserDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListUsersQuery(actor), ct)))
             .WithName("ListUsers")
+            .Produces<IReadOnlyList<UserDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: user records carry email addresses.");
 
         group.MapGet("/{userId:guid}", (Guid userId, ICurrentUser user,
                 IQueryHandler<GetUserQuery, UserDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetUserQuery(actor, userId), ct)))
-            .WithName("GetUser");
+            .WithName("GetUser")
+            .Produces<UserDto>(StatusCodes.Status200OK);
 
         group.MapPut("/{userId:guid}", (Guid userId, UpdateUserRequest r, ICurrentUser user,
                 ICommandHandler<UpdateUserCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateUserCommand(actor, userId, r.DisplayName, r.Role), ct)))
             .WithName("UpdateUser")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Owner-only: this endpoint can grant ownership.");
 
         group.MapPost("/{userId:guid}/suspend", (Guid userId, SuspendUserRequest r, ICurrentUser user,
                 ICommandHandler<SuspendUserCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SuspendUserCommand(actor, userId, r.Reason), ct)))
             .WithName("SuspendUser")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Users are suspended, never deleted: they own published work and audit history.");
 
         group.MapPost("/{userId:guid}/reactivate", (Guid userId, ICurrentUser user,
                 ICommandHandler<ReactivateUserCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReactivateUserCommand(actor, userId), ct)))
-            .WithName("ReactivateUser");
+            .WithName("ReactivateUser")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPost("/{userId:guid}/unlock", (Guid userId, ICurrentUser user,
                 ICommandHandler<UnlockUserCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UnlockUserCommand(actor, userId), ct)))
             .WithName("UnlockUser")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Lifts a sign-in lock early. The sessions of whoever was locked out are left alone.");
 
         return app;

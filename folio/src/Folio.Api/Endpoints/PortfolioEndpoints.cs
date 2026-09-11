@@ -34,6 +34,7 @@ public static class PortfolioEndpoints
                 : CachedResults.Public(http, Result<PortfolioPublicDto>.Ok(result.Value.Portfolio!));
         })
             .WithName("GetPublicPortfolio")
+            .Produces<PortfolioPublicDto>(StatusCodes.Status200OK)
             .WithSummary("Drafts answer 404; renamed slugs answer 301.");
     }
 
@@ -44,12 +45,14 @@ public static class PortfolioEndpoints
         group.MapGet("/", (ICurrentUser user,
                 IQueryHandler<ListPortfoliosQuery, IReadOnlyList<PortfolioSummaryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListPortfoliosQuery(actor), ct)))
-            .WithName("ListPortfolios");
+            .WithName("ListPortfolios")
+            .Produces<IReadOnlyList<PortfolioSummaryDto>>(StatusCodes.Status200OK);
 
         group.MapGet("/{id:guid}", (Guid id, ICurrentUser user,
                 IQueryHandler<GetPortfolioByIdQuery, PortfolioAdminDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetPortfolioByIdQuery(actor, id), ct)))
             .WithName("GetPortfolio")
+            .Produces<PortfolioAdminDto>(StatusCodes.Status200OK)
             .EmitsVersion(EntityKind.Portfolio, "id");
 
         group.MapPost("/", async (CreatePortfolioRequest r, ICurrentUser user,
@@ -59,99 +62,117 @@ public static class PortfolioEndpoints
             var result = await h.Handle(
                 new CreatePortfolioCommand(actor, r.Slug, r.FullName, r.Headline, r.Email), ct);
             return ApiResults.Created(result, id => $"/api/v1/portfolios/{id}");
-        }).WithName("CreatePortfolio");
+        }).WithName("CreatePortfolio")
+        .Produces<Guid>(StatusCodes.Status201Created);
 
         group.MapPut("/{id:guid}/profile", (Guid id, UpdateProfileRequest r, ICurrentUser user,
                 ICommandHandler<UpdatePortfolioProfileCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdatePortfolioProfileCommand(actor, id, r.FullName, r.Headline, r.Bio, r.AvatarId, r.Location, r.Availability, r.AvailabilityNote), ct)))
-            .WithName("UpdateProfile");
+            .WithName("UpdateProfile")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/contact", (Guid id, UpdateContactRequest r, ICurrentUser user,
                 ICommandHandler<UpdatePortfolioContactCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdatePortfolioContactCommand(actor, id, r.Email, r.Phone, r.BookingUrl, r.Socials ?? Array.Empty<SocialLinkDto>()), ct)))
-            .WithName("UpdateContact");
+            .WithName("UpdateContact")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/slug", (Guid id, ChangeSlugRequest r, ICurrentUser user,
                 ICommandHandler<ChangePortfolioSlugCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ChangePortfolioSlugCommand(actor, id, r.Slug), ct)))
             .WithName("ChangePortfolioSlug")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Changing a published slug records a redirect so existing links keep working.");
 
         group.MapPut("/{id:guid}/sections", (Guid id, SectionsRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioSectionsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioSectionsCommand(actor, id, r.Sections), ct)))
-            .WithName("ReplaceSections");
+            .WithName("ReplaceSections")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/showcase", (Guid id, ShowcaseRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioShowcaseCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetPortfolioShowcaseCommand(actor, id, r.WorkItemIds ?? Array.Empty<Guid>()), ct)))
             .WithName("SetShowcase")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("At most four items: a homepage that features everything features nothing.");
 
         group.MapPut("/{id:guid}/experience", (Guid id, ExperienceRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioExperienceCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioExperienceCommand(actor, id, r.Entries), ct)))
-            .WithName("ReplaceExperience");
+            .WithName("ReplaceExperience")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/education", (Guid id, EducationRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioEducationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioEducationCommand(actor, id, r.Entries), ct)))
-            .WithName("ReplaceEducation");
+            .WithName("ReplaceEducation")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/certificates", (Guid id, CertificatesRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioCertificatesCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioCertificatesCommand(actor, id, r.Entries), ct)))
-            .WithName("ReplaceCertificates");
+            .WithName("ReplaceCertificates")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/languages", (Guid id, LanguagesRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioLanguagesCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioLanguagesCommand(actor, id, r.Entries), ct)))
-            .WithName("ReplaceLanguages");
+            .WithName("ReplaceLanguages")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/seo", (Guid id, PortfolioSeoRequest r, ICurrentUser user,
                 ICommandHandler<UpdatePortfolioSeoCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new UpdatePortfolioSeoCommand(actor, id, r.MetaTitle, r.MetaDescription, r.OgImageId), ct)))
             .WithName("UpdatePortfolioSeo")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Without this the title a search engine shows is whatever the renderer guessed.");
 
         group.MapPut("/{id:guid}/skills", (Guid id, SkillsRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioSkillsCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioSkillsCommand(actor, id, r.Entries), ct)))
             .WithName("ReplaceSkills")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Curated emphasis only — evidence comes from the work items themselves.");
 
         group.MapPut("/{id:guid}/feedback-policy", (Guid id, FeedbackPolicyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateFeedbackPolicyCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateFeedbackPolicyCommand(actor, id, r.AcceptsFeedback, r.RequiresApproval, r.AllowsAnonymous, r.RequiresRating), ct)))
-            .WithName("UpdateFeedbackPolicy");
+            .WithName("UpdateFeedbackPolicy")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/theme", (Guid id, SetThemeRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioThemeCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetPortfolioThemeCommand(actor, id, r.ThemeId), ct)))
             .WithName("SetPortfolioTheme")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("null clears the theme and the built-in default takes over.");
 
         group.MapPut("/{id:guid}/locale", (Guid id, SetLocaleRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioLocaleCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetPortfolioLocaleCommand(actor, id, r.Locale), ct)))
             .WithName("SetPortfolioLocale")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The language the portfolio is written in. Existing work keeps its own.");
 
         group.MapPost("/{id:guid}/publish", (Guid id, ICurrentUser user,
                 ICommandHandler<PublishPortfolioCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new PublishPortfolioCommand(actor, id), ct)))
-            .WithName("PublishPortfolio");
+            .WithName("PublishPortfolio")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPost("/{id:guid}/unpublish", (Guid id, ICurrentUser user,
                 ICommandHandler<UnpublishPortfolioCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UnpublishPortfolioCommand(actor, id), ct)))
-            .WithName("UnpublishPortfolio");
+            .WithName("UnpublishPortfolio")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapDelete("/{id:guid}", (Guid id, ICurrentUser user,
                 ICommandHandler<DeletePortfolioCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeletePortfolioCommand(actor, id), ct)))
             .WithName("DeletePortfolio")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Cascades to work items, feedback, share links and themes — delete means gone.");
     }
 }

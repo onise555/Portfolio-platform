@@ -18,12 +18,14 @@ public static class MediaEndpoints
                 IQueryHandler<ListMediaAssetsQuery, Page<MediaAssetDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListMediaAssetsQuery(actor, kind, page, size), ct)))
             .WithName("ListMediaAssets")
+            .Produces<Page<MediaAssetDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");
 
         group.MapGet("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 IQueryHandler<GetMediaAssetQuery, MediaAssetDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetMediaAssetQuery(actor, mediaId), ct)))
             .WithName("GetMediaAsset")
+            .Produces<MediaAssetDto>(StatusCodes.Status200OK)
             .WithSummary("Owner-only, like the rest of this group. The summary here used to say "
                          + "public-by-id, which the group's own RequireAuthorization contradicted: "
                          + "a published page assembles URLs from the storage key and never calls "
@@ -39,13 +41,15 @@ public static class MediaEndpoints
             return ApiResults.Created(result, id => $"/api/v1/media/{id}");
         })
             .WithName("CreateMediaAsset")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Registers an already-uploaded object. Images without alt text are rejected.");
 
         group.MapPut("/{mediaId:guid}", (Guid mediaId, UpdateMediaAssetRequest r, ICurrentUser user,
                 ICommandHandler<UpdateMediaAssetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
                 new UpdateMediaAssetCommand(actor, mediaId, r.AltText, r.Width, r.Height), ct)))
-            .WithName("UpdateMediaAsset");
+            .WithName("UpdateMediaAsset")
+            .Produces(StatusCodes.Status204NoContent);
 
         // ARCHITECTURE 14. A draft, not a value: the owner reads it, edits it, and sends it back
         // through the ordinary update. The invariant exists so a screen reader is told something
@@ -54,6 +58,7 @@ public static class MediaEndpoints
                 IQueryHandler<SuggestAltTextQuery, AltTextSuggestion> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new SuggestAltTextQuery(actor, mediaId), ct)))
             .WithName("SuggestAltText")
+            .Produces<AltTextSuggestion>(StatusCodes.Status200OK)
             .WithSummary("A proposed sentence for the owner to correct. Empty when no model is "
                          + "configured, which is not an error.");
 
@@ -62,6 +67,7 @@ public static class MediaEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new SetMediaFramingCommand(actor, mediaId, r.FocalX, r.FocalY, r.Placeholder), ct)))
             .WithName("SetMediaFraming")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Editorial: where the subject is, so three aspect ratios keep it.");
 
         group.MapPut("/{mediaId:guid}/library", (Guid mediaId, MediaLibraryDetailsRequest r,
@@ -71,6 +77,7 @@ public static class MediaEndpoints
                 actor, mediaId, r.Title, r.OriginalFileName, r.Checksum,
                 r.License, r.Attribution), ct)))
             .WithName("SetMediaLibraryDetails")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Filing, not rendering: what the owner calls it, what it arrived as, and "
                          + "what licence it carries.");
 
@@ -79,6 +86,7 @@ public static class MediaEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new SetMediaRenditionCommand(actor, mediaId, r.Bytes, r.ContentType, r.DurationMs, r.Variants), ct)))
             .WithName("SetMediaRendition")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Machine-produced: what the uploader measured and the resizer emitted.");
 
         group.MapPost("/upload", async (IFormFile file, [FromForm] string? altText, ICurrentUser user,
@@ -91,6 +99,7 @@ public static class MediaEndpoints
             return ApiResults.Created(result, dto => $"/api/v1/media/{dto.Id}");
         })
             .WithName("UploadMediaAsset")
+            .Produces<MediaAssetDto>(StatusCodes.Status201Created)
             .WithSummary("The type is read from the file's own bytes, never from its name or extension.")
             // Cross-site posts are already blocked by the auth cookie's SameSite=Strict policy;
             // a token is the next layer, not the only one.
@@ -99,7 +108,8 @@ public static class MediaEndpoints
         group.MapDelete("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 ICommandHandler<DeleteMediaAssetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteMediaAssetCommand(actor, mediaId), ct)))
-            .WithName("DeleteMediaAsset");
+            .WithName("DeleteMediaAsset")
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }

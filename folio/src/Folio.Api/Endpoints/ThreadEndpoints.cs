@@ -20,12 +20,14 @@ public static class ThreadEndpoints
                 IQueryHandler<ListThreadsQuery, IReadOnlyList<ThreadDto>> h, CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(new ListThreadsQuery(portfolioSlug), ct)))
             .WithName("ListThreads")
+            .Produces<IReadOnlyList<ThreadDto>>(StatusCodes.Status200OK)
             .WithSummary("The throughlines of a published portfolio, in their own order.");
 
         pub.MapGet("/{threadSlug}", async (string portfolioSlug, string threadSlug, HttpContext http,
                 IQueryHandler<GetThreadQuery, ThreadDto> h, CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(new GetThreadQuery(portfolioSlug, threadSlug), ct)))
             .WithName("GetThread")
+            .Produces<ThreadDto>(StatusCodes.Status200OK)
             .WithSummary("One throughline and its evidence — the page a link to an argument opens.");
 
         var owned = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/threads")
@@ -41,6 +43,7 @@ public static class ThreadEndpoints
                 id => $"/api/v1/threads/{id}");
         })
             .WithName("CreateThread")
+            .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Refused as thread.single_discipline unless the evidence spans two practices.");
 
         var one = app.MapGroup("/api/v1/threads/{threadId:guid}").WithTags("Threads").WithFolioProblems();
@@ -51,13 +54,15 @@ public static class ThreadEndpoints
                 new UpdateThreadCommand(actor, threadId, r.Slug, r.Title, r.Claim, r.Order,
                     r.Evidence ?? Array.Empty<ThreadEvidenceDto>()), ct)))
             .WithName("UpdateThread")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The whole thread, evidence included: a partial edit could pass through "
                          + "a one-discipline state the type is not allowed to be in.");
 
         one.MapDelete("/", (Guid threadId, ICurrentUser user,
                 ICommandHandler<DeleteThreadCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteThreadCommand(actor, threadId), ct)))
-            .WithName("DeleteThread");
+            .WithName("DeleteThread")
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }

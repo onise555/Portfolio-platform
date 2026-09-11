@@ -16,6 +16,7 @@ public static class SearchEndpoints
             CachedResults.Public(http, await h.Handle(new SearchPortfolioQuery(slug, q, page, size), ct), 30))
             .WithTags("SEO & CV")
             .WithName("SearchPortfolio")
+            .Produces<Page<SearchHitDto>>(StatusCodes.Status200OK)
             .WithSummary("Full-text search over published work. Title matches outrank summary matches.");
 
         return app;

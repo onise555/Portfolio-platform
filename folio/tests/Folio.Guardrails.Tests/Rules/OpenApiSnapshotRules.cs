@@ -41,8 +41,11 @@ public static class OpenApiSnapshotRules
             return;
         }
 
-        var surface = Surface(await response.Content.ReadAsStringAsync());
+        var document = await response.Content.ReadAsStringAsync();
+        var surface = Surface(document);
         Check.True(surface.Count > 100, $"the document describes {surface.Count} operations");
+
+        EveryOperationSaysWhatItReturns(document);
 
         var root = RepositoryRoot();
         if (root is null)
@@ -220,4 +223,89 @@ public static class OpenApiSnapshotRules
                 ? "and no allowance outlived what it was written for"
                 : $"these allowances are out of date - {string.Join(", ", stale)}");
     }
+
+    /// <summary>
+    /// Operations whose success answer genuinely has no shape to declare, and why.
+    /// </summary>
+    private static readonly Dictionary<string, string> Shapeless = new(StringComparer.Ordinal)
+    {
+    };
+
+    /// <summary>
+    /// Every operation declares what it returns on success.
+    ///
+    /// <para>The document described 197 operations and the success body of none of them. Every
+    /// error shape was there - <c>WithFolioProblems</c> declares ProblemDetails for 400, 404, 409
+    /// and 500 - and every request body, because those are bound from a type. The answers were
+    /// not, because every handler returns <c>IResult</c> and the type is erased on the way out.</para>
+    ///
+    /// <para>What that cost is on the other side of the wire. A client cannot be generated from a
+    /// contract that does not say what comes back, so the front end's models were hand-written -
+    /// and hand-written is how <c>/api/v1</c> went missing from its base path and every request it
+    /// ever made answered 404. The snapshot rule above guards the <em>names</em> of 197 operations
+    /// in a document that describes none of their answers; this is the half it could not see.</para>
+    ///
+    /// <para>Declared is the test. <c>Produces&lt;T&gt;</c> writes a schema; <c>Produces(status)</c>
+    /// writes a body-less entry, which is the whole truth about a 202 or a 204. What the document
+    /// had before was neither - no success entry at all, only the failures.</para>
+    /// </summary>
+    private static void EveryOperationSaysWhatItReturns(string document)
+    {
+        Check.Section("OpenAPI / every operation says what it returns");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(document);
+
+        var silent = new List<string>();
+        var total = 0;
+
+        foreach (var path in doc.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            foreach (var op in path.Value.EnumerateObject())
+            {
+                if (op.Name is not ("get" or "post" or "put" or "delete" or "patch")) continue;
+
+                total++;
+
+                var id = op.Value.TryGetProperty("operationId", out var oid) ? oid.GetString() ?? "" : "";
+                var label = $"{op.Name.ToUpperInvariant()} {path.Name}";
+
+                if (Shapeless.ContainsKey(id)) continue;
+
+                var described = false;
+
+                if (op.Value.TryGetProperty("responses", out var responses))
+                {
+                    foreach (var status in responses.EnumerateObject())
+                    {
+                        if (!status.Name.StartsWith('2')) continue;
+
+                        // A declared success is a described one. Produces<T> puts a schema under
+                        // content; Produces(status) puts nothing there, and nothing is a complete
+                        // description of a body-less 202 or 204. What the document had before was
+                        // neither: no 2xx entry at all, only the ProblemDetails for the failures.
+                        described = true;
+                        break;
+                    }
+                }
+
+                if (!described) silent.Add(label);
+            }
+        }
+
+        Check.True(silent.Count == 0,
+            silent.Count == 0
+                ? $"all {total} operations declare their success response, so a client can be "
+                  + "generated from the contract rather than transcribed from the code"
+                : $"{silent.Count} of {total} operation(s) do not say what they return - a client "
+                  + "has to be written by reading the C#, and that is how /api/v1 went missing: "
+                  + string.Join(", ", silent.Take(8))
+                  + (silent.Count > 8 ? $" (+{silent.Count - 8} more)" : ""));
+
+        var stale = Shapeless.Keys.Where(k => !document.Contains($"\"{k}\"", StringComparison.Ordinal)).ToList();
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? "and no allowance names an operation that no longer exists"
+                : "these allowances name operations that are gone: " + string.Join(", ", stale));
+    }
+
 }

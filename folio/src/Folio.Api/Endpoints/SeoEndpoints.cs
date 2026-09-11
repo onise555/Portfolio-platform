@@ -53,7 +53,8 @@ public static class SeoEndpoints
                             $"{origin}{e.Path}{(lang == e.PrimaryLanguage ? string.Empty : $"?lang={lang}")}")))))));
 
             return Results.Text(doc.ToString(), "application/xml", Encoding.UTF8);
-        }).WithName("SiteMap");
+        }).WithName("SiteMap")
+            .Produces<string>(StatusCodes.Status200OK, "application/xml");
 
         // SPEC 10.2. Served as application/ld+json so the page can embed it verbatim in a
         // <script type="application/ld+json"> block without re-deciding anything.
@@ -77,6 +78,7 @@ public static class SeoEndpoints
                 "application/ld+json", Encoding.UTF8);
         })
             .WithName("StructuredData")
+            .Produces<string>(StatusCodes.Status200OK, "application/ld+json")
             .WithSummary("schema.org: Person, ProfilePage, WebSite, one node per work item, breadcrumbs.");
 
         group.MapGet("/video-sitemap.xml", async (string slug, HttpContext http,
@@ -108,6 +110,7 @@ public static class SeoEndpoints
             return Results.Text(doc.ToString(), "application/xml", Encoding.UTF8);
         })
             .WithName("VideoSiteMap")
+            .Produces<string>(StatusCodes.Status200OK, "application/xml")
             .WithSummary("A separate channel: Google Video indexes from this, not the main sitemap.");
 
         group.MapGet("/llms.txt", async (string slug,
@@ -119,12 +122,14 @@ public static class SeoEndpoints
                 : Results.Text(result.Value.Content, "text/plain", Encoding.UTF8);
         })
             .WithName("LlmsTxt")
+            .Produces<string>(StatusCodes.Status200OK, "text/plain")
             .WithSummary("A quotable plain-text digest for AI crawlers and research agents.");
 
         group.MapGet("/cv", async (string slug, string? lens, Guid? focus,
             IQueryHandler<GetCvQuery, CvDto> h, CancellationToken ct) =>
             ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus), ct)))
             .WithName("GetCv")
+            .Produces<CvDto>(StatusCodes.Status200OK)
             .WithSummary("lens=Recruiter|Engineer|Client - one dataset, three depths. "
                          + "focus=<disciplineId> leans the order toward one practice and never "
                          + "empties another: the cut keeps at least one piece from each.");
@@ -138,6 +143,7 @@ public static class SeoEndpoints
             .WithTags("SEO & CV")
             .WithFolioProblems(ownerOnly: false)
             .WithName("GetArchitecture")
+            .Produces<ArchitectureDto>(StatusCodes.Status200OK)
             .WithSummary("The dependency graph read from the running assemblies, and what the "
                          + "suite last verified. The difference between a claim and evidence.");
 
@@ -167,6 +173,7 @@ public static class SeoEndpoints
         })
             .WithTags("SEO & CV")
             .WithName("Robots")
+            .Produces<string>(StatusCodes.Status200OK, "text/plain")
             .ExcludeFromDescription();
 
         return app;

@@ -17,12 +17,14 @@ public static class AdminEndpoints
 
         group.MapGet("/", (IQueryHandler<ListTagsQuery, IReadOnlyList<TagDto>> h, CancellationToken ct) =>
                 h.Ask(new ListTagsQuery(), ct))
-            .WithName("ListTags");
+            .WithName("ListTags")
+            .Produces<IReadOnlyList<TagDto>>(StatusCodes.Status200OK);
 
         group.MapGet("/{tagId:guid}", (Guid tagId,
                 IQueryHandler<GetTagQuery, TagDto> h, CancellationToken ct) =>
                 h.Ask(new GetTagQuery(tagId), ct))
-            .WithName("GetTag");
+            .WithName("GetTag")
+            .Produces<TagDto>(StatusCodes.Status200OK);
 
         group.MapPost("/", async (TagRequest r, ICurrentUser user,
             ICommandHandler<CreateTagCommand, Guid> h, CancellationToken ct) =>
@@ -30,17 +32,20 @@ public static class AdminEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             return ApiResults.Created(await h.Handle(new CreateTagCommand(actor, r.Name, r.Slug), ct),
                 id => $"/api/v1/tags/{id}");
-        }).WithName("CreateTag");
+        }).WithName("CreateTag")
+        .Produces<Guid>(StatusCodes.Status201Created);
 
         group.MapPut("/{tagId:guid}", (Guid tagId, TagRequest r, ICurrentUser user,
                 ICommandHandler<UpdateTagCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdateTagCommand(actor, tagId, r.Name, r.Slug), ct)))
-            .WithName("UpdateTag");
+            .WithName("UpdateTag")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapDelete("/{tagId:guid}", (Guid tagId, ICurrentUser user,
                 ICommandHandler<DeleteTagCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteTagCommand(actor, tagId), ct)))
-            .WithName("DeleteTag");
+            .WithName("DeleteTag")
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }
@@ -53,6 +58,7 @@ public static class AdminEndpoints
             .WithTags("Admin")
             .WithFolioProblems()
             .WithName("ListAudit")
+            .Produces<Page<AuditEntryDto>>(StatusCodes.Status200OK)
             .WithSummary("Every create, update and delete, recorded automatically from the change tracker.");
 
         return app;
@@ -66,6 +72,7 @@ public static class AdminEndpoints
             .WithTags("Admin")
             .WithFolioProblems()
             .WithName("ListOutbox")
+            .Produces<Page<OutboxMessageDto>>(StatusCodes.Status200OK)
             .WithSummary("What is queued, what failed and why — owner-only, because payloads carry tokens.");
 
         return app;

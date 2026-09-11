@@ -48,9 +48,12 @@ public static class AuthEndpoints
             // refused by the first write that uses it.
             http.User = principal;
 
-            return Results.Ok(user);
+            // The client's shape, not the server's: SignedInUserDto carries the security stamp,
+            // which is on the list of state that never leaves the server.
+            return Results.Ok(user.AsCurrentUser());
         })
             .WithName("SignIn")
+            .Produces<CurrentUserDto>(StatusCodes.Status200OK)
             .WithSummary("One failure code for every reason, so the form cannot be used to enumerate accounts.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
@@ -62,6 +65,7 @@ public static class AuthEndpoints
                 CancellationToken ct) =>
             user.Guarded(actor => h.Send(new BeginPasskeyRegistrationCommand(actor), ct)))
             .WithName("BeginPasskeyRegistration")
+            .Produces<CeremonyStartDto>(StatusCodes.Status200OK)
             .RequireAuthorization()
             .WithSummary("The challenge is kept server-side; the client gets an opaque handle.");
 
@@ -70,6 +74,7 @@ public static class AuthEndpoints
             user.Guarded(actor => h.SendNoContent(new CompletePasskeyRegistrationCommand(
                 actor, r.Handle, r.ResponseJson, r.Name), ct)))
             .WithName("CompletePasskeyRegistration")
+            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
 
         group.MapPost("/passkeys/login/begin", (
@@ -77,6 +82,7 @@ public static class AuthEndpoints
                 CancellationToken ct) =>
             h.Send(new BeginPasskeyAuthenticationCommand(), ct))
             .WithName("BeginPasskeyAuthentication")
+            .Produces<CeremonyStartDto>(StatusCodes.Status200OK)
             .WithSummary("Names no account: the authenticator says who it is, so nobody can probe.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
@@ -105,15 +111,19 @@ public static class AuthEndpoints
                 new ClaimsPrincipal(identity),
                 new AuthenticationProperties { IsPersistent = true });
 
-            return Results.Ok(user);
+            // The client's shape, not the server's: SignedInUserDto carries the security stamp,
+            // which is on the list of state that never leaves the server.
+            return Results.Ok(user.AsCurrentUser());
         })
             .WithName("CompletePasskeyAuthentication")
+            .Produces<CurrentUserDto>(StatusCodes.Status200OK)
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
         group.MapGet("/passkeys", (ICurrentUser user,
                 IQueryHandler<ListPasskeysQuery, IReadOnlyList<PasskeyDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListPasskeysQuery(actor), ct)))
             .WithName("ListPasskeys")
+            .Produces<IReadOnlyList<PasskeyDto>>(StatusCodes.Status200OK)
             .RequireAuthorization()
             .WithSummary("Names and dates only - the key material stays where it is.");
 
@@ -131,6 +141,7 @@ public static class AuthEndpoints
             return Results.NoContent();
         })
             .WithName("RemovePasskey")
+            .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization()
             .WithSummary("Rotates the security stamp, so a lost device is actually signed out - "
                          + "and this session, which is doing the removing, is not.");
@@ -139,23 +150,24 @@ public static class AuthEndpoints
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.NoContent();
-        }).WithName("SignOut");
+        }).WithName("SignOut")
+        .Produces(StatusCodes.Status204NoContent);
 
         group.MapGet("/me", (ICurrentUser user, HttpContext http) =>
             user.UserId is { } id
-                ? Results.Ok(new
-                {
-                    userId = id,
-                    displayName = http.User.FindFirstValue(ClaimTypes.Name),
-                    email = http.User.FindFirstValue(ClaimTypes.Email)
-                })
+                ? Results.Ok(new CurrentUserDto(
+                    id,
+                    http.User.FindFirstValue(ClaimTypes.Name),
+                    http.User.FindFirstValue(ClaimTypes.Email)))
                 : ApiResults.Unauthorized())
-            .WithName("CurrentUser");
+            .WithName("CurrentUser")
+            .Produces<CurrentUserDto>(StatusCodes.Status200OK);
 
         group.MapPost("/forgot-password", (ForgotPasswordRequest r,
                 ICommandHandler<RequestPasswordResetCommand, bool> h, CancellationToken ct) =>
                 h.SendNoContent(new RequestPasswordResetCommand(r.Email), ct))
             .WithName("RequestPasswordReset")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Always answers 204, whether or not the address exists — no enumeration.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
@@ -163,6 +175,7 @@ public static class AuthEndpoints
                 ICommandHandler<CompletePasswordResetCommand, bool> h, CancellationToken ct) =>
                 h.SendNoContent(new CompletePasswordResetCommand(r.Email, r.Token, r.NewPassword), ct))
             .WithName("CompletePasswordReset")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Single use: the token is cleared the moment it succeeds.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
@@ -186,6 +199,7 @@ public static class AuthEndpoints
         })
             .RequireAuthorization()
             .WithName("SetPassword")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Changing your own password requires the current one; an owner can reset "
                          + "anyone's. Every other session ends; this one continues.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
@@ -203,6 +217,7 @@ public static class AuthEndpoints
         })
             .RequireAuthorization()
             .WithName("EnableTwoFactor")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The secret is generated by the caller and shown once, as a QR code. "
                          + "Enrolling ends other sessions and keeps this one.");
 
@@ -218,7 +233,8 @@ public static class AuthEndpoints
             return Results.NoContent();
         })
             .RequireAuthorization()
-            .WithName("DisableTwoFactor");
+            .WithName("DisableTwoFactor")
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }

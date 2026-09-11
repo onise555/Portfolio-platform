@@ -48,13 +48,19 @@ import { AudienceLens } from '../../core/api/models';
 
         <div class="work__grid">
           @for (item of work(); track item.id; let first = $first) {
+            <!--
+              Two things the generated contract caught here. "kind" was a field this model had
+              invented - the API sends facets. And the cover was a bare id on a path that does
+              not exist: the file route is /media/{storageKey}, and a visitor could not resolve an
+              id to a key at all, so the list now arrives with the cover resolved.
+            -->
             <folio-work-card
               [title]="item.title"
               [summary]="item.summary"
-              [kind]="item.kind"
+              [kind]="item.facets.join(' · ')"
               [href]="'/p/' + data.slug + '/' + item.slug"
-              [coverUrl]="item.coverImageId ? '/api/media/' + item.coverImageId : null"
-              [publishedAt]="item.publishedAt"
+              [coverUrl]="item.coverImage?.url ?? null"
+              [publishedAt]="item.publishedAt ?? null"
               [lead]="first" />
           } @empty {
             <p class="work__empty">Nothing published yet.</p>
