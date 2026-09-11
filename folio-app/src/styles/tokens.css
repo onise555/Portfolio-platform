@@ -16,7 +16,7 @@
   --folio-surface: #FFFFFF;
   --folio-text: #16150F;
   --folio-text-muted: #5C594E;
-  --folio-accent: #A6402A;      /* burnt sienna, 6.2:1 on the background */
+  --folio-accent: #A6402A;      /* burnt sienna, 5.9:1 on the background, 6.2:1 on surface */
   --folio-border: #E4E0D6;
 
   /* ---- type: a perfect fourth, so headings and body are related ---------- */
@@ -50,6 +50,25 @@
   /* ---- measure: prose stops where reading gets hard ---------------------- */
   --folio-measure: 68ch;
   --folio-page: 1240px;
+}
+
+/*
+ * Dark is not a toggle. The system preference picks it; a theme from the API that defines its own
+ * dark palette overrides these through the same properties. Every pair here clears WCAG AA on
+ * both grounds - text 16.2:1, muted 7.4:1, accent 5.3:1 on the page - measured, not assumed,
+ * because the domain refuses to store a theme that fails and the built-in default should not be
+ * the one exception. The accent lifts rather than brightens: burnt sienna on dark paper, not
+ * orange on black.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --folio-bg: #141311;
+    --folio-surface: #1D1B18;
+    --folio-text: #F2EFE9;
+    --folio-text-muted: #A8A398;
+    --folio-accent: #D4694F;
+    --folio-border: #2C2925;
+  }
 }
 
 /*

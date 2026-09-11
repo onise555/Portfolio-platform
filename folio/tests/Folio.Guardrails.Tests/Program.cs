@@ -16,6 +16,7 @@ AuthorizationRules.ErrorStatusMapping();
 AuthorizationRules.EveryActorIsUsed();
 DocumentationRules.Run(app);
 DocumentationRules.ScratchRequestsStillResolve(app);
+DocumentationRules.DesignDocumentMatchesTheTokens();
 ReferenceRules.Run();
 ReachabilityRules.Run();
 MigrationRules.Run();

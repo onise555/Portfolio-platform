@@ -1,6 +1,6 @@
 # Folio — design system
 
-Derived from the API, not from a moodboard. 104 endpoints decide what pages exist, what each
+Derived from the API, not from a moodboard. 199 endpoints - twenty-five of them public - decide what pages exist, what each
 one must be able to show, and therefore what components have to exist and in which states.
 
 Generated with `ui-ux-pro-max` (pattern: Portfolio Grid · palette: Portfolio monochrome) and then
@@ -89,24 +89,20 @@ a DNS lookup, a TLS handshake and a round trip before the first glyph, which lan
 
 Monochrome with one accent, and the accent is deliberately rare.
 
-| Token | Value | Contrast on background |
-|---|---|---|
-| `--ink` | `#09090B` | 19.2:1 |
-| `--bg` | `#FAFAFA` | — |
-| `--paper` | `#FFFFFF` | card surface |
-| `--muted` | `#5B5B63` | 7.1:1 |
-| `--faint` | `#8E8E96` | 3.4:1 — decorative only, never body text |
-| `--border` | `#E4E4E7` | hairlines |
-| `--rule` | `#09090B` | 1px section rules |
-| `--accent` | `#B4381F` | 5.9:1 |
+The values live in one place - `FRONTEND-DESIGN.md` §6 - and a guardrail reads that table
+against `tokens.css` on every run. This section used to carry its own table, in token names the
+stylesheet never had (`--ink`, `--bg`) and in a cool grey the browser never rendered
+(`#FAFAFA`, `#09090B`, `#B4381F`). Two designs, and a document that could not have matched the
+code because it did not share its vocabulary. The same document had already caught itself once on
+the typefaces and written the rule down; the palette was the second time. There is one table now.
 
 The accent appears in exactly five places: availability status, hovered index number, the
 Decision label and its choice, code keywords, and the one inline link in a paragraph. In a
 monochrome system a single colour only works while it stays scarce.
 
-Every pair above clears WCAG AA, and this is not a promise — the domain refuses to persist a
-`ThemePalette` that fails contrast against both background and surface, so a palette that broke
-this could not be saved in the first place.
+Every pair clears WCAG AA against both grounds - measured, not asserted. The domain refuses to
+persist a `ThemePalette` that fails contrast, so a runtime theme that broke this could not be
+saved in the first place.
 
 ---
 

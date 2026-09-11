@@ -370,4 +370,88 @@ public static class DocumentationRules
 
     private static string ReadOrEmpty(string path) =>
         File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+
+    /// <summary>
+    /// The design document's palette is the palette the browser renders.
+    ///
+    /// <para>It was not, twice. DESIGN-SYSTEM.md described a cool grey - #FAFAFA, #09090B, an
+    /// accent of #B4381F - under token names the stylesheet never had, while tokens.css rendered
+    /// warm paper and burnt sienna. Two designs, and a document that could never have matched the
+    /// code because it did not even share its vocabulary. The same document had already caught
+    /// itself once on the typefaces and written the rule down: the code is what a browser renders,
+    /// so it is what the document describes. This is that rule, run.</para>
+    ///
+    /// <para>The light column is read from <c>:root</c>, the dark column from the
+    /// <c>prefers-color-scheme: dark</c> block, and each value in the document's table has to be
+    /// the value the stylesheet declares for that token. A design decision that changes the
+    /// colour changes both in one commit, or fails here.</para>
+    /// </summary>
+    public static void DesignDocumentMatchesTheTokens()
+    {
+        Check.Section("Documentation / the design document's palette is the one the browser renders");
+
+        var root = RepositoryRoot();
+        if (root is null)
+        {
+            Check.True(false, "the repository root was located");
+            return;
+        }
+
+        var tokensPath = Path.Combine(root, "folio-app", "src", "styles", "tokens.css");
+        var designPath = Path.Combine(root, "docs", "FRONTEND-DESIGN.md");
+
+        if (!File.Exists(tokensPath) || !File.Exists(designPath))
+        {
+            Check.True(false, "tokens.css and FRONTEND-DESIGN.md are both on disk to be compared");
+            return;
+        }
+
+        var css = File.ReadAllText(tokensPath);
+        var doc = File.ReadAllText(designPath);
+
+        // :root first, then whatever the dark block redefines.
+        static Dictionary<string, string> Declared(string block) =>
+            Regex.Matches(block, @"(--folio-[a-z-]+):\s*(#[0-9A-Fa-f]{6})")
+                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.ToUpperInvariant(),
+                    StringComparer.Ordinal);
+
+        var darkStart = css.IndexOf("prefers-color-scheme: dark", StringComparison.Ordinal);
+        var light = Declared(darkStart < 0 ? css : css[..darkStart]);
+        var dark = darkStart < 0 ? new Dictionary<string, string>() : Declared(css[darkStart..]);
+
+        Check.True(light.Count >= 6, $"tokens.css declares {light.Count} colour tokens for light");
+        Check.True(dark.Count >= 6,
+            dark.Count >= 6
+                ? $"and {dark.Count} for dark"
+                : "and no dark palette - the document describes one the browser cannot render");
+
+        // The document's table: | `--folio-x` | `#LIGHT` ... | `#DARK` | role |
+        var rows = Regex.Matches(doc, @"\|\s*`(--folio-[a-z-]+)`\s*\|\s*`(#[0-9A-Fa-f]{6})`[^|]*\|\s*`(#[0-9A-Fa-f]{6})`");
+
+        Check.True(rows.Count >= 6, $"the design document tabulates {rows.Count} colour tokens");
+
+        var drifted = new List<string>();
+
+        foreach (Match row in rows)
+        {
+            var token = row.Groups[1].Value;
+            var docLight = row.Groups[2].Value.ToUpperInvariant();
+            var docDark = row.Groups[3].Value.ToUpperInvariant();
+
+            if (!light.TryGetValue(token, out var cssLight))
+                drifted.Add($"{token} is in the document and not in tokens.css");
+            else if (cssLight != docLight)
+                drifted.Add($"{token} light: document says {docLight}, the browser renders {cssLight}");
+
+            if (dark.TryGetValue(token, out var cssDark) && cssDark != docDark)
+                drifted.Add($"{token} dark: document says {docDark}, the browser renders {cssDark}");
+        }
+
+        Check.True(drifted.Count == 0,
+            drifted.Count == 0
+                ? "and every value in it is the value the stylesheet declares"
+                : "the design document and the stylesheet disagree - the browser wins, fix the "
+                  + "document: " + string.Join("; ", drifted));
+    }
+
 }

@@ -1,11 +1,21 @@
-# Folio — frontend structure and wireframes
+# Folio — frontend design
 
-Everything the front end will contain, drawn before it is built. Nothing here contradicts the
-roadmap; it fills in the part the roadmap only named.
+Every page, every component, every state, every number — decided before it is built, and derived
+from two sources that cannot drift: the API's contract (`/swagger/v1/swagger.json`, which now
+declares what every operation returns) and the tokens the browser actually renders
+(`folio-app/src/styles/tokens.css`). Where an earlier revision of this document disagreed with
+either, the code was right and the document was stale. That happened twice — the typefaces and
+the palette — and both times the rule was the same: **the code is what a browser renders, so it
+is what this document describes.**
+
+The previous revision was written against 104 endpoints. There are 199, twenty-five of them
+public. It did not know about throughlines, the share link's own page, or the four sub-resources
+a game case study has. This one is derived from the contract, and the field-coverage guardrail
+(§18) is what stops it going stale again.
 
 ---
 
-## The one rule behind every decision
+## 1. The one rule behind every decision
 
 Generated portfolios share a small, recognisable set of tells. Naming them is more useful than
 naming a style, because they are avoidable individually:
@@ -13,271 +23,505 @@ naming a style, because they are avoidable individually:
 | Tell | What is done instead |
 |---|---|
 | Centred hero, gradient headline, two buttons | Name hard against the left edge, one link, no gradient |
-| A grid of identical cards | First card spans two columns and uses a wider ratio |
-| `rounded-2xl` cards, soft shadow, light-grey page | Hairline rules, one border radius token, warm paper |
-| Inter everywhere | A serif display face, split from Georgian by `unicode-range` |
-| Purple-to-blue accent | One accent derived from something — burnt sienna |
-| Emoji headings, bento boxes, glassmorphism | None of them |
+| A grid of identical cards | First card spans seven of twelve columns at 3:2; the rest are rows |
+| `rounded-2xl` cards, soft shadow, light-grey page | Hairline rules, a 2px radius, warm paper |
+| Inter everywhere | Instrument Serif for display, Public Sans for text; Georgian by `unicode-range` |
+| Purple-to-blue accent | One accent, burnt sienna, in five places and nowhere else |
+| Emoji headings, bento boxes, glassmorphism, WebGL backgrounds | None of them — SPEC §12 rejects the last by name |
 | Symmetry everywhere | Deliberate asymmetry in the hero and the work grid |
 | Motion for its own sake | Motion only where it explains something |
+| A hero carousel | Never. Two "sliders" exist and both compare rather than hide |
+| Placeholder copy and stock imagery | Real work, real screenshots, real decisions. Half of what makes a page look built by a person is that a person had something to show |
 
 Anything below that looks unusual is unusual on purpose.
 
 ---
 
-## Folder structure — final shape
+## 2. Pages
 
-```
-folio-app/
-  projects/design/src/
-    lib/
-      components/       work-card, section-heading, prose, metric-row, decision-panel,
-                        comparison-slider, code-block, media-figure, embed-frame, tag-chip,
-                        lens-switch, availability-badge, timeline-entry, skill-list
-      theme/            theme-applier (PresentationProfile -> CSS custom properties)
-      motion/           reveal directive, stagger directive (both honour reduced-motion)
-      a11y/             skip-link, visually-hidden
-    public-api.ts       the only surface; deep imports fail the guardrails
+Derived from the twenty-five public routes. Eight templates, twelve routes.
 
-  src/
-    styles.css          tokens, typography, reset — document-level, so app-level
-    styles/
-      tokens.css        colour, type scale, spacing, radius, motion, measure
-      typography.css    Latin + Georgian, matched by unicode-range
+| Route | Template | Data | Rendered |
+|---|---|---|---|
+| `/` | **Home** | `GET /public/portfolios/{slug}` + `/work` + `/feedback` | SSR, cached 60s |
+| `/work` | **Index** | `/work` (paged) or `/work/cursor` | SSR |
+| `/work/{slug}` | **Case study** | `/work/{slug}` + `/related`; `/panels` `/systems` `/play` when the facet is Game | SSR, View Transition from the card |
+| `/threads` | **Throughlines** | `/threads` | SSR |
+| `/threads/{slug}` | **Throughline** | `/threads/{slug}` | SSR |
+| `/{pageSlug}` | **Page** | `/pages/{slug}` | SSR — owner-authored pages such as `/method`, `/now` |
+| `/cv` | **CV** | `/cv?lens=&focus=` | SSR, print stylesheet, three lenses |
+| `/s/{token}` | **Share** | `/s/{token}/portfolio` + `/s/{token}/work` | SSR, `noindex`, the whole portfolio tailored |
+| `/s/{token}/work/{slug}` | Case study | `/s/{token}/work/{slug}` | Same template, share-scoped data |
+| `/search` | — | `/search?q=` | Not a page: a ⌘K overlay on every route |
+| `/contact` | — | `POST /feedback`, `POST /cv/request` | Not a page: the Contact section of Home, and a modal from the header |
+| `*` | **404** | `/redirects/resolve?from=` first | A moved URL answers 301 before it answers 404 |
 
-    app/
-      core/
-        api/            generated schema, typed client, ApiProblem
-        async/          Remote<T> — loading | ready | error, never two states
-        lens/           the three readings, as data
-        seo/            title, description, Open Graph, JSON-LD
-        i18n/           language switch, Accept-Language (stage G)
-      public/
-        home/
-        work/           list with filters
-        case-study/     the eight block types
-        about/
-        contact/
-        share/          /s/{token}
-      admin/            lazy, behind auth (stage G)
-        auth/ portfolio/ work-editor/ media/ feedback/ sharing/ theme/
+Three depth levels — home, index, item — so no breadcrumbs. A case study carries a persistent
+"← Work" link and a "next in index →" in the footer instead.
 
-  tools/                architecture rules, contract drift check
-  e2e/                  axe, server-rendered output, keyboard
-```
+`sitemap.xml`, `video-sitemap.xml`, `structured-data.json`, `llms.txt` and `/architecture` have
+no UI; the SSR layer emits the first three into `<head>` and the last is a link in the footer.
 
 ---
 
-## Grid and breakpoints
+## 3. Navigation
 
-One 12-column grid, `1240px` maximum, gutters from the spacing scale. Three breakpoints, chosen
-because the layout actually changes there — not because of device names.
+**Header** — sticky, 56px, hairline bottom, `backdrop-filter: blur(8px)` over the paper. Left:
+the name in Instrument Serif at `--step-0`. Right: three links — Work, About, Contact — and the
+lens switch on ≥1024. Below 1024 the lens moves into the hero, because a 375px header cannot
+hold both. Content gets `scroll-margin-top: 72px` so an anchored section is never hidden under
+it. On a share link the header shows the pitch's headline instead of the portfolio's, because the
+recipient was sent a specific person.
 
-| | Columns | What changes |
+**Lens switch** — a segmented control, three options: Recruiter · Engineer · Client. `role="group"`
+with `aria-pressed`, arrow keys move between options. It writes `?lens=` to the URL, so the state
+is shareable and the back button works. What it changes is documented in §7.
+
+**⌘K / Ctrl+K** — opens search from any route. Also a magnifier button in the header for people
+who do not know the shortcut. Two characters minimum (the API refuses one), results grouped by
+kind, arrow keys, Enter navigates, Esc closes, focus returns to where it was.
+
+**Footer** — three columns on ≥768, stacked below. Next in index (title and kind). Email, as text,
+not a form. The socials the contact carries, as their kind's name. A line for `/architecture` and
+`llms.txt`, small, `--faint`. No sitemap, no newsletter.
+
+**Skip link** — first focusable element on every page, visible on focus.
+
+---
+
+## 4. Grid and breakpoints
+
+One 12-column grid. Content max width 1240px. Prose is capped separately at 68ch, because line
+length is a reading constraint and not a layout one.
+
+| Breakpoint | Columns | Gutter | Margin | Index row | Featured card |
+|---|---|---|---|---|---|
+| 375 | 4 | 16px | 20px | stacked, no meta column | full width, 4:3 |
+| 768 | 8 | 20px | 32px | number · title · year | full width, 3:2 |
+| 1024 | 12 | 24px | 40px | full row | 7 of 12 image, 5 text |
+| 1440+ | 12 | 24px | auto | full row | 7 of 12 image, 5 text |
+
+The case study body is two tracks: `minmax(0, 68ch)` for prose and `1fr` for the rail. A media
+block with `Wide` layout spans both tracks; `FullBleed` breaks the page container to the viewport
+edge. That is what lets a screenshot break the measure without breaking the page.
+
+Container queries (`@container`) rather than media queries inside components, so a card is the
+same card in the index, in the share page's showcase, and in the admin preview.
+
+---
+
+## 5. Type
+
+Two families, split by `unicode-range` so the browser picks per glyph: **Instrument Serif** for
+display and **Public Sans** for text cover Latin; **Noto Serif Georgian** and **Noto Sans
+Georgian** cover `U+10A0–10FF`. A Georgian headline is the same size on the same line as an
+English one. All four self-hosted with `font-display: swap`; a third-party font stylesheet is a
+DNS lookup and a handshake before the first glyph, which lands on LCP.
+
+A perfect fourth (1.333), fluid between 375 and 1440 with `clamp()` so nothing steps. These are
+the values in `tokens.css`:
+
+| Token | 375 | 1440 | Used for |
+|---|---|---|---|
+| `--folio-step--1` | 13.3px | 14.2px | Eyebrows, metadata, captions, labels — uppercase, `letter-spacing: 0.08em` |
+| `--folio-step-0` | 16px | 18px | Body. Line-height 1.7 for serif prose, 1.5 for sans; Georgian 1.75 |
+| `--folio-step-1` | 21.3px | 24px | Index row titles, lead paragraphs, card titles |
+| `--folio-step-2` | 28.4px | 32px | Section headings, the Decision title |
+| `--folio-step-3` | 37.9px | 42.6px | Case study title, throughline claim |
+| `--folio-step-4` | 50.5px | 56.8px | Metrics |
+| `--folio-step-5` | 67.3px | 75.7px | The name on Home |
+
+Headings get `text-wrap: balance`. Prose gets `text-wrap: pretty` and `hanging-punctuation`.
+Numbers in columns get `font-variant-numeric: tabular-nums`. Instrument Serif has optical sizes;
+`font-optical-sizing: auto` is on so the display cut is used above `--step-3` and the text cut
+below.
+
+---
+
+## 6. Colour
+
+Monochrome with one accent, and the accent is rare. These are the values the browser renders:
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--folio-bg` | `#FBFAF8` warm paper | `#141311` | The page |
+| `--folio-surface` | `#FFFFFF` | `#1D1B18` | Cards, the header over content |
+| `--folio-text` | `#16150F` | `#F2EFE9` | Ink. 17.5:1 light, 16.2:1 dark |
+| `--folio-text-muted` | `#5C594E` | `#A8A398` | Metadata. 6.7:1 light, 7.4:1 dark |
+| `--folio-accent` | `#A6402A` burnt sienna | `#D4694F` | 5.9:1 light, 5.3:1 dark |
+| `--folio-border` | `#E4E0D6` | `#2C2925` | Hairlines only |
+
+The accent appears in exactly five places: the availability dot and its word, the hovered index
+number, the Decision block's label and its chosen option, code keywords, and the one inline link
+in a paragraph. In a monochrome system a single colour only works while it stays scarce. Buttons
+do not use it (§13).
+
+Every pair clears WCAG AA against both grounds - measured, not asserted, and a guardrail reads
+this table against `tokens.css` so the two cannot disagree again. The domain refuses to persist a
+`ThemePalette` that fails contrast, so a runtime theme that broke this could not be saved.
+
+**Dark** is not a toggle. `prefers-color-scheme` selects the theme's dark palette when it defines
+one; the built-in default above is the fallback. Both palettes cleared AA on construction. Images
+are not dimmed; the paper simply goes dark around them.
+
+**Runtime themes.** A `PresentationProfile` from the API is written onto these same custom
+properties by `ThemeApplier`, so the whole site re-themes with no rebuild — which is why every
+value above is a custom property and why Tailwind is not here.
+
+---
+
+## 7. What the lens changes
+
+The same content, reordered and re-emphasised for whoever is reading. This is the one interaction
+the product is built around, so it is written down exactly.
+
+| | Recruiter | Engineer | Client |
+|---|---|---|---|
+| Hero standfirst | Availability and a one-line summary first | The stack, in one line | What was delivered, for whom |
+| Work order | Most recent, published, with a cover | Most technically dense (Code facet, Decision blocks) first | Most visible outcome (metrics, film, playable) first |
+| Featured card | Latest | The one with the most Decision blocks | The one with a playable or a film |
+| Index row metadata | Year · kind | Stack · year | Outcome · year |
+| Case study rail | Role, dates, links | Stack, decisions, systems | Metrics, media, play |
+| CV | Chronological | Skills first | Outcomes first |
+
+Changing the lens runs the reorder as a **View Transition** on the list, 240ms, with each card
+keyed by its id so a card that moves is seen moving rather than replaced. Under reduced motion it
+is a 1ms cross-fade. The switch is the thesis made visible; this is the one place motion is doing
+the explaining.
+
+---
+
+## 8. Home
+
+Sections are **data**. The portfolio declares which exist, in what order, with what visibility
+and — for Work — a filter. The API's default is `Work · About · Skills · Testimonials · Contact`;
+the domain knows ten kinds. Home is a `<section-host>` that reads `sections` and renders the
+component for each kind in the declared order. Hard-coding the order would make the owner's
+reordering do nothing, which is the same defect the backend was found to have nine times over.
+
+**Hero** (always first, not a section). Left-aligned, seven columns of twelve on ≥1024.
+
+- Eyebrow: the availability dot (8px, accent, `animation: pulse 2.4s` only when `OpenToWork` or
+  `OpenToBoth`, still under reduced motion) and the word beside it. `OpenToWork` → "Open to work",
+  `OpenToFreelance` → "Open to freelance", `OpenToBoth` → "Open to work and freelance",
+  `Unavailable` → nothing rendered. Never the enum name.
+- Name at `--step-5`, Instrument Serif, `text-wrap: balance`.
+- Standfirst: the headline at `--step-1`, Public Sans, `--text-muted`, max 32ch. What it says
+  depends on the lens (§7).
+- Metadata rail below, `--step--1` uppercase: location · default locale · the three social kinds
+  as links. Absent fields are absent, not dashes.
+- On <1024 the lens switch sits here, under the rail.
+- States: loaded; loading (skeleton for name and standfirst, same box height so nothing shifts);
+  error (the message and a retry — never a blank).
+
+**Work** (`SectionKind.Work`). Heading "Selected work" at `--step-2`, hairline above. The section's
+own `filter` (facets, disciplines, tags) is applied to `/work` before the lens reorders it. First
+item is the featured card (§10); the next up to seven are index rows; then "All work →". Empty
+state: "Nothing published yet." in `--text-muted`, and the section is still rendered so the owner
+sees where it will go.
+
+**About** (`SectionKind.About`). Bio as prose at 68ch — Markdown, with the one accent inline link
+allowed. Beside it on ≥1024, in the rail: the avatar at 4:5, greyscale until hover.
+
+**Skills** (`SectionKind.Skills`). Grouped by tier (Primary, then the rest), each a row: technology
+name at `--step-0`, level as a five-segment bar in `--border` with the reached segments in
+`--text` — not the accent — and **evidence**: the work items that prove it, as small links. A
+skill nobody can point at is shown without evidence, quietly. This is the section that separates
+a portfolio from a résumé, and the API carries it.
+
+**Experience** (`SectionKind.Experience`). A timeline: role at `--step-1`, company, dates in
+tabular numerals, the summary at 68ch, highlights as a plain list. Company URL as the name's link.
+`type` (FullTime, Contract, …) as an eyebrow. Disciplines are what a filtered share link uses to
+narrow this; they are not shown.
+
+**Education** (`SectionKind.Education`). Same timeline component, sparser: institution, programme,
+dates, description if present.
+
+**Certificates** (`SectionKind.Certificates`). A quiet list, not a wall of badges: title,
+issuer, month and year, and the credential URL as "Verify →" when present. Image only when the
+owner attached one, at 48px, inline. Absent by default in the section order; the owner turns it
+on.
+
+**Awards**, **Languages** — same list component. Languages as "Georgian — native · English —
+professional", one line.
+
+**Testimonials** (`SectionKind.Testimonials`). From `/feedback` — published only. Each: the body
+as a pull quote at `--step-1` in Instrument Serif, the author's name and context (Client,
+Colleague, …) beneath at `--step--1`, the rating as five small marks in `--text` when present, and
+the owner's reply, indented, when there is one. At most three on Home; "More →" to `/about`.
+
+**Contact** (`SectionKind.Contact`). Two things side by side on ≥768. Left: the email as a large
+link at `--step-2` and the socials. Right: the feedback form, shaped by the policy — the API says
+whether it accepts feedback, needs approval, allows anonymity, requires a rating — so fields
+appear only when the policy asks for them. The CV request is a second, smaller form: email only,
+"Send me the CV". Both post, both show the rate-limit refusal in words, both say what happens
+next ("waiting for approval", "the link is in your inbox").
+
+---
+
+## 9. Case study — the page that matters
+
+`/work/{slug}`. Title at `--step-3`; the facets as eyebrows (`Code · Game`); the period in tabular
+numerals; the summary as a lead at `--step-1`. Then the cover, `Wide`, with its stored width and
+height so it reserves its box. Then the blocks, in order, in the two-track grid.
+
+**The eight blocks**, each a component in `projects/design`:
+
+| Block | Component | Layout |
 |---|---|---|
-| `< 640px` | 4 | Single column. Lead card loses its span. Lens switch scrolls horizontally. |
-| `640–1024px` | 8 | Two columns. Lead card spans both. Sidebar drops below content. |
-| `> 1024px` | 12 | Three columns. Lead spans two. Case study gains its margin column. |
+| RichText | `prose` | 68ch. Markdown → HTML on the server, sanitised. Headings inside a block start at `--step-2`. Code spans in Public Sans Mono |
+| Media | `media-figure` | `Inline` 68ch · `Wide` both tracks · `FullBleed` viewport. Image or video (§11). Caption in `--step--1` |
+| Code | `code-block` | Wide. Language label top-right, `highlightRange` as a marked band, `scrollReveal` reveals lines on scroll when the owner asked for it. Keywords in the accent. Copy button |
+| Diagram | `diagram-step` | Wide. `steps[]` rendered as a stepper: v1 → v2 → final, arrow keys, the current step's source as an SVG/Mermaid render. SPEC §12's "interactive case study" |
+| Comparison | `comparison-slider` | Wide. Before and after. `Slider` is a draggable divider with direct manipulation and no easing; `SideBySide` two figures; `Toggle` a two-option switch. Keyboard: arrow keys move the divider 2% |
+| Decision | `decision-panel` | 68ch. Title, context, the choice — in the accent — and the trade-off. The one block that says why |
+| Metrics | `metric-row` | Wide. One to eight, each value at `--step-4` tabular, label beneath. Counts up on first view, 600ms, once; static under reduced motion |
+| Embed | `embed-frame` | Wide, 16:9 reserved. YouTube, Vimeo, CodePen, Figma. A poster with a play button first; the iframe loads on click. Nothing third-party runs before the reader asks |
 
-Type scales with `clamp()` and never jumps at a breakpoint. Spacing uses the same scale, so
-nothing is a magic number.
+**The rail** (five columns on ≥1024, after the body on mobile): what the lens asks for (§7). For
+a Game facet it also carries the three sub-resources — `/panels` (systems overview cards),
+`/systems` (the architecture list), `/play` (the playable link, as a large button with the
+platform and the engine beneath). For a Film facet: the external link as a poster with a play
+button, the runtime, the role.
 
----
+**Related** — `/related`, three cards at the end, ranked by the API.
 
-## Home
+**Footer of the page** — "← Work" and "next →", the next item in index order.
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  OPEN TO WORK                          ← accent, uppercase   │
-│                                                              │
-│  Onise                                 ← step-5, serif       │
-│  Kobakhidze                            ← max-inline-size 14ch│
-│                                                              │
-│  Fullstack .NET / Angular developer.   ← step-1, muted, 46ch │
-│  I build systems that explain          │
-│  themselves.                           │
-│                                                              │
-│  [ RECRUITER ] [ Engineer ] [ Client ] ← the one interaction │
-├──────────────────────────────────────────────────────────────┤
-│  Selected work                         ← changes with lens   │
-│  Four projects, newest first.          ← intro, also changes │
-│                                                              │
-│  ┌───────────────────────┬───────────┐                       │
-│  │                       │  ┌─────┐  │                       │
-│  │   LEAD CARD  16/10    │  │ 3/2 │  │  ← asymmetry lives   │
-│  │                       │  └─────┘  │     here              │
-│  │  SOFTWARE      2025   │  MEDIA    │                       │
-│  │  Subtitle Translator  │  CEO Ep4  │                       │
-│  └───────────────────────┴───────────┘                       │
-│  ┌───────────┬───────────┬───────────┐                       │
-│  │   3/2     │    3/2    │    3/2    │                       │
-│  └───────────┴───────────┴───────────┘                       │
-│                                                              │
-│  3 more under Engineer.       ← never hides, states instead  │
-├──────────────────────────────────────────────────────────────┤
-│  About  ·  Work  ·  Contact  ·  CV        onise@example.com  │
-└──────────────────────────────────────────────────────────────┘
-```
-
-The hero occupies roughly 70vh on desktop and does not fight for it — no scroll indicator, no
-video background. The first thing below the fold is work, because that is what the visitor came
-for.
+**View Transition** — the card's cover on Home carries `view-transition-name: cover-{id}`; the
+case study's cover carries the same name. Navigating morphs one into the other, 400ms with
+`--folio-ease`. Under reduced motion, a 1ms cross-fade. This is the single most expensive-looking
+thing available for free, and it is the definition of motion that explains: the card *becomes*
+the page.
 
 ---
 
-## Case study — the page that matters
+## 10. Cards, rows and covers
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  ← Work                                                      │
-│                                                              │
-│  SOFTWARE · 2025 · C#, TypeScript, Cloudflare D1              │
-│                                                              │
-│  Subtitle Translator                    ← step-4             │
-│  Real-time Georgian subtitles           ← step-1, muted      │
-│  in the browser.                                             │
-│                                                              │
-│  [ Repository ]  [ Live ]     ← Engineer lens only           │
-├──────────────────────────────────────────────────────────────┤
-│                    ████████████████████                      │
-│                    ██  COVER  16/9  ██                       │
-│                    ████████████████████                      │
-├─────────────┬────────────────────────────────────────────────┤
-│  ON THIS    │  ## The problem                                │
-│  PAGE       │  Prose at 68ch. Never wider — reading breaks    │
-│             │  down past that regardless of screen size.      │
-│  Problem    │                                                │
-│  Decisions  │  ┌──────────────────────────────────────────┐  │
-│  Results    │  │ DECISION                                 │  │
-│             │  │ Why Cloudflare D1                        │  │
-│  ← sticky,  │  │                                          │  │
-│    desktop  │  │ Context   A shared translation memory    │  │
-│    only     │  │           across every user.             │  │
-│             │  │ Choice    D1 over Postgres.              │  │
-│             │  │ Cost      Vendor lock-in; no full-text   │  │
-│             │  │           search.                        │  │
-│             │  └──────────────────────────────────────────┘  │
-│             │   ↑ the one block no template produces —        │
-│             │     accent left rule, surface background,       │
-│             │     three labelled rows                         │
-│             │                                                │
-│             │  ┌────────┬────────┬────────┐                  │
-│             │  │  392   │  19    │  <40ms │  ← metrics,      │
-│             │  │  TESTS │ DEVICES│ LATENCY│    step-3 figures│
-│             │  └────────┴────────┴────────┘                  │
-│             │                                                │
-│             │  ```csharp                                     │
-│             │  // Shiki, highlighted on the server —          │
-│             │  // zero highlighting JS reaches the browser    │
-│             │  ```                                           │
-│             │                                                │
-│             │  [ before ▏after ]   ← comparison slider        │
-└─────────────┴────────────────────────────────────────────────┘
-│  Next: CEO Series →                                          │
-└──────────────────────────────────────────────────────────────┘
-```
+**Featured card** — seven of twelve columns for the image at 3:2, five for text. Hover: image
+scales to 1.03 over 500ms, title gains an underline in `--text`. Focus: identical, via
+`:focus-visible` on the wrapping link. Eyebrow: facets as `CODE · GAME`, then the year.
 
-**The eight block types, and how each is drawn:**
+**Index row** — a full-width row: number (tabular, `--text-muted`, turns accent on hover) · title
+at `--step-1` · kind · year. Hover and focus lift the background to `--surface`. The whole row is
+the link.
 
-| Block | Treatment |
-|---|---|
-| `RichText` | 68ch measure, `text-wrap: pretty`, generous leading |
-| `Media` | Inline, wide or full-bleed; caption in `step--1`, muted |
-| `Code` | Shiki on the server, tokens from the theme, no copy button unless asked |
-| `Diagram` | Mermaid, lazy, only on pages that contain one |
-| `Comparison` | Draggable divider, keyboard-operable, labelled |
-| `Decision` | Accent rule, surface fill, three labelled rows — the signature element |
-| `Metrics` | Figures at `step-3`, labels uppercase at `step--1` |
-| `Embed` | 16/9 frame, lazy, `loading="lazy"`, never autoplay |
+**Compact card** — used in the share page's showcase, in Related, and in the admin preview. Cover
+at 16:9, title, one line of summary. Same component with a container query, not a variant.
+
+**Cover images** — the API resolves every cover to `{url, width, height, altText, placeholder}`.
+The `<img>` gets explicit `width` and `height` so nothing shifts, `loading="lazy"` below the
+fold and `fetchpriority="high"` on the featured one, `decoding="async"`, and the placeholder as a
+`background-image` blur-up under it. `alt` is the stored alt text; an empty alt is `alt=""`, never
+the title repeated.
 
 ---
 
-## Work list
+## 11. Media and video
 
-```
-  All  Software  Media  Design        ← kind filter
-  performance  chrome-extension  ai   ← tag filter, wraps
+`MediaKind` is `Image` or `Video`. Images as above.
 
-  ┌───────────────────────────────────────────────────┐
-  │  2025 · SOFTWARE                                  │
-  │  Subtitle Translator                              │
-  │  Chrome MV3 extension…                    [cover] │
-  └───────────────────────────────────────────────────┘
-  ┌───────────────────────────────────────────────────┐
-```
+**Video** in a media block: `<video>` with `poster` (the placeholder or a first-frame variant),
+`preload="metadata"`, `playsinline`, native controls. Muted autoplay only when the owner marked
+the block for it *and* reduced motion is off; otherwise a poster and a play button. Never audio
+on load. A `Wide` video reserves its box from the stored dimensions.
 
-A list rather than a grid, because a list reads as an index and a grid reads as a gallery. Rows
-are separated by hairlines, not boxes.
+**Film** work: the film itself lives on YouTube or Vimeo (ADR-9) and arrives through the Embed
+block or the Film facet's external link — never as a self-hosted file. Poster first, iframe on
+click.
 
----
+**Game** work: the playable lives on itch.io, reached through `/play`. A large button, not an
+iframe.
 
-## About
-
-Two columns on desktop, one below `1024px`. Left: bio at 68ch, then experience and education as
-a timeline — role and company at `step-1`, dates in the margin, highlights as a tight list.
-Right: skills grouped by tier, languages, certificates.
-
-**Skills carry emphasis and level, never a percentage.** A bar at 80% claims a precision nobody
-has; "Primary · Advanced · 3 projects" is a claim that can be checked.
+**3D** — stage 6. A `Model` media kind does not exist yet; when it does, a `model-viewer`
+component renders a glTF turntable in one WebGL canvas behind the DOM, lazy, client-only, with a
+poster fallback. 3D as content; never as background.
 
 ---
 
-## Contact
+## 12. Motion — where, and only where
 
-The feedback form, and it is honest about what happens: "Messages are reviewed before they
-appear." Rating is optional unless the policy requires it — the form reads the policy rather
-than assuming it.
+Six uses. Everything else is still. Durations and the easing are the theme's own tokens
+(`--folio-duration-small/medium/large` = 150/300/500ms, `--folio-ease: cubic-bezier(0.2, 0, 0, 1)`),
+so a theme with calmer motion calms all of it.
 
----
+| Where | What | Values |
+|---|---|---|
+| Section reveal | Scroll-driven, `animation-timeline: view()`, pure CSS | `opacity 0→1`, `translateY(12px→0)`, over the first 20% of the section entering, once |
+| Card cover hover | Scale | 1 → 1.03, `--duration-large` |
+| Lens change | View Transition on the list | `--duration-medium`; cards keyed by id |
+| Card → case study | View Transition on the cover | `--duration-large`; `view-transition-name: cover-{id}` |
+| Metrics | Count-up on first view | 600ms, `--folio-ease`, once |
+| Comparison slider | Direct manipulation | No easing — the divider is under the finger |
 
-## Share link — `/s/{token}`
+The availability dot pulses (`pulse`: `scale 1 → 1.4`, `opacity 1 → 0`, 2.4s, infinite) only
+when the owner is open to something.
 
-The one page a recruiter is most likely to open first.
+Keyframes are declared once in `styles/motion.css`; components reference them by name. Springs
+are approximated with the single ease above — a real spring library is 20KB for a difference
+nobody on this site would see.
 
-```
-  A note for you
-  "These two match your posting most closely."   ← intro, serif, step-1
-
-  ┌──────────────────┬──────────────────┐
-  │   HIGHLIGHTED    │   HIGHLIGHTED    │        ← only what was chosen
-  └──────────────────┴──────────────────┘
-
-  ─────────────────────────────────────────
-  See everything →
-```
-
-Lens comes from the link, not the switcher. `noindex` is already sent by the API.
-
----
-
-## Motion — where, and only where
-
-Four uses. Everything else is still.
-
-1. Section reveal on scroll: opacity plus 12px rise, 320ms, once, staggered 60ms
-2. Card cover scale on hover: 1.03, 500ms
-3. Lens change: 180ms cross-fade on the list, so the reorder is legible rather than a jump
-4. Comparison slider: direct manipulation, no easing
-
-All four collapse to 1ms under `prefers-reduced-motion` — the domain refuses to store a
-motion-heavy spec without a safe fallback, and this is the other half of that promise.
+**Every one collapses to 1ms under `prefers-reduced-motion`.** The domain refuses to store a
+motion-heavy spec without a safe fallback, and this is the other half of that promise. View
+Transitions honour it through `@media (prefers-reduced-motion) { ::view-transition-group(*) { animation: none } }`.
 
 ---
 
-## Dark mode
+## 13. Buttons, links and forms
 
-Not a toggle. `prefers-color-scheme` picks the dark palette if the theme defines one, and both
-palettes have already cleared WCAG AA on construction. A manual switch is a stage-G addition
-once there is an admin to set it.
+Two buttons, no more.
+
+| | Fill | Text | Border | Hover | Use |
+|---|---|---|---|---|---|
+| Primary | `--text` | `--bg` | none | fill lightens 8% | Send, Play, Request the CV — one per view |
+| Secondary | none | `--text` | 1px `--border` | border → `--text` | Everything else |
+
+Both: `--step-0`, Public Sans 500, `padding: 10px 18px`, `--folio-radius-1` (2px), 44px minimum
+hit target, `:focus-visible` a 2px `--text` ring offset 2px. Never the accent. Never uppercase.
+Disabled is `opacity: .5` with `cursor: not-allowed` and stays focusable so a screen reader can
+say why.
+
+**Links** in prose: underlined, `text-decoration-thickness: 1px`, `text-underline-offset: 3px`,
+`--text`; the single accent link per paragraph is the owner's choice in Markdown. Navigation
+links: no underline until hover.
+
+**Forms**: labels above, always visible; `--step--1` uppercase like eyebrows. Inputs 44px tall,
+hairline border, `--surface` fill, `:focus` border → `--text`. Errors in words beneath the field
+in `--accent`, `aria-describedby`, and the field gets `aria-invalid`. The server's error code is
+the key into the translation table, so `feedback.rate_limited` reads correctly in both languages.
+Submit disables and says "Sending…"; success replaces the form with what happens next.
+
+**Tags / chips** (`tag-chip`): `--step--1`, hairline, 2px radius, never filled. Facets use the
+same chip.
 
 ---
 
-## What is built, and what is not
+## 14. Share link — `/s/{token}`
 
-| | |
-|---|---|
-| Done | tokens, typography, work card, lens (real), three-state loading, SEO, guardrails |
-| Stage B | case study, all eight blocks, motion directives, section heading, prose |
-| Stage C | work list, about, contact, share link, footer, 404 |
-| Stage D | axe over every route, Lighthouse budgets in CI |
-| Stage G | admin, composition editor, language switch |
+The whole portfolio, tailored. `/s/{token}/portfolio` returns the same DTO as Home with the lens
+applied, the filter applied to skills and history, the showcase and evidence trimmed to reachable
+work, and the pitch's headline and bio in place of the portfolio's. So it is the Home template on
+a different data source — one set of components, two routes — and the header shows the pitch's
+headline because the recipient was sent a specific person.
+
+Differences from Home: `noindex`, no lens switch (the owner chose it), the intro message as a
+short letter above the hero in Instrument Serif at `--step-1` when present, and "Sent by Onise
+for {label}" in the footer. Opening it records a view and tells the owner.
+
+A revoked or expired link answers a page, not a 410 body: "This link has been withdrawn." with the
+portfolio's public URL beneath. Being sent somewhere and finding a JSON error is the worst first
+impression a link can make.
+
+---
+
+## 15. Throughlines, pages, CV, 404
+
+**Throughline** (`/threads/{slug}`) — the claim at `--step-3` in Instrument Serif, then the
+evidence: two or more work items, each a compact card with the owner's note beneath and, when an
+`anchorBlockId` is set, a link straight to that block. The design argument of the whole site —
+one thesis proved in two practices — so the page is spare: claim, evidence, nothing else.
+
+**Page** (`/{slug}`) — owner-authored, the same block renderer as a case study, in 68ch. Title
+from the page; `showInFooter` puts it in the footer's line.
+
+**CV** (`/cv`) — one column, 68ch, the lens from `?lens=` and `focus` from `?focus=`. Sections in
+the lens's order (§7). `@media print`: header and footer gone, links show their URL after them,
+page breaks avoided inside entries, `--bg` white. "Download" is the browser's print — a PDF
+pipeline is not needed to produce a PDF.
+
+**404** — the name, "There is nothing at this address.", and the three navigation links. Before
+it renders, the route asks `/redirects/resolve?from=` and follows a 301 if the owner moved the
+page. A `Content-Type` of `text/html`, a real 404 status, no illustration.
+
+---
+
+## 16. Accessibility
+
+Not a stage. Built in.
+
+- Every page has one `<h1>`, landmarks (`header`, `nav`, `main`, `footer`), a skip link.
+- Every interactive element reachable by keyboard in reading order; `:focus-visible` everywhere;
+  nothing traps focus except the search overlay, which returns it.
+- `lang` on `<html>` from the portfolio's default locale, and `lang` per card from
+  `primaryLanguage`, so a screen reader reads Georgian with a Georgian voice.
+- Images: the stored alt or `alt=""`. Video: a poster and native controls. Embeds: a `title`.
+- Colour is never the only signal: the availability has a word, levels have a count, errors have
+  text.
+- Contrast: enforced by the domain on themes; checked by axe on every route in CI.
+- Reduced motion: §12. Reduced transparency: the header blur falls back to an opaque surface.
+- Touch targets 44×44 with 8px between.
+
+---
+
+## 17. Performance budgets — asserted, not hoped
+
+| Metric | Budget | How |
+|---|---|---|
+| LCP | ≤ 2.5s on a 4G profile | SSR, self-hosted fonts, `fetchpriority=high` on the featured cover |
+| CLS | ≤ 0.1 | Every image with width and height; skeletons the same size as content |
+| INP | ≤ 200ms | No layout-thrashing scroll listeners; scroll-driven animation is CSS |
+| Initial JS | ≤ 120KB gzipped | Public zone eager, admin lazy, Three.js behind a click |
+| Fonts | 4 files, ≤ 160KB | Subset to Latin + Georgian ranges |
+
+Lighthouse CI fails the build on any of these. A recruiter gives twenty seconds.
+
+---
+
+## 18. Controls — what makes "nothing missed" structural
+
+The backend's lesson, applied: every defect found was built and never joined. These are the joins,
+asserted.
+
+1. **Field coverage.** Every property the contract declares on a public DTO is rendered by some
+   component, or named in an allowance with a reason. The rule that would have caught `sections`
+   being ignored and `seo` never read.
+2. **Route coverage.** Every public route in the contract is consumed by some page, or named.
+3. **Component states.** Every component renders loading, empty, error and loaded; a Storybook-
+   less story file per component enumerates them and a test renders each.
+4. **Real-browser sequences.** Load, switch the lens, open a case study, back, reload on the case
+   study, resize to 375, JS disabled (SSR alone), reduced-motion on. Playwright, against the real
+   API in a container.
+5. **Design ↔ code.** This document's palette and type tables are read by a test against
+   `tokens.css`. When they disagree, the test fails and the document is what gets fixed.
+6. **Budgets.** §17, in CI.
+7. **axe** on every route.
+
+The generated client (`npm run api:types`) is the eighth: a DTO that changes on the server breaks
+this build, not a page in front of a visitor.
+
+---
+
+## 19. What building this needs
+
+Named so it can be checked against, not assumed.
+
+- **Angular 20** — standalone components, signals and `computed`, the new control flow, `input()`
+  and `output()`, SSR with hydration and `withViewTransitions()`, lazy routes, `@defer`.
+- **CSS** — custom properties as the theme surface, `clamp()` fluid type, container queries,
+  `scroll-snap`, scroll-driven animations (`animation-timeline: view()`), View Transitions,
+  `text-wrap: balance`, `unicode-range` font splitting, `@media (prefers-reduced-motion)`.
+- **Typography** — pairing a display serif with a text sans, optical sizing, a modular scale, the
+  Georgian script's metrics.
+- **Accessibility** — ARIA patterns for a segmented control, a combobox (search), a slider; focus
+  management; screen-reader testing.
+- **Performance** — Core Web Vitals, image sizing and formats, font subsetting, bundle budgets.
+- **TypeScript against a generated contract** — the types are the API's; the application aliases
+  them and never restates them.
+- **Three.js** — one canvas, glTF loading, a turntable, disposal; only when stage 6 arrives.
+- **Playwright** — real-browser sequences against a containerised API.
+
+---
+
+## 20. Order of work
+
+1. Section host + Hero + Work section + field-coverage rule. Home assembles from `sections`.
+2. Case study with all eight blocks and the View Transition from the card. Two pages, one
+   transition — the point at which "amazing or not" is visible.
+3. Share link on the same components. The thesis, visible.
+4. Index, throughlines, pages, CV with print, 404 with redirect resolution.
+5. Search overlay, contact forms shaped by policy.
+6. Playwright sequences, axe, Lighthouse CI.
+7. Stage 6: the glTF turntable, and the `Model` media kind behind it.
+
+Each step in the order the backend proved works: the control first, then the feature, then the
+control broken to show it watches.
