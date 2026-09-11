@@ -1153,10 +1153,14 @@ public static class HttpContractTests
 
         Check.Section("HTTP / losing and regaining an account");
 
-        // The reset flow cannot be completed over HTTP by design: the token leaves in an event
-        // and mail is deliberately outside v1, so nothing here can read it. What can be checked
-        // is the property that matters more than the happy path, and the one a reset endpoint
-        // gets wrong most often.
+        // This used to say the flow could not be completed here: the token leaves in an event,
+        // and mail was outside v1, so nothing could read it. Both halves stopped being true -
+        // there is a handler that mails it now, and the token sits in the outbox, which this file
+        // already reaches into for the snapshot writers and the notification handlers.
+        //
+        // So the path a person who has forgotten their password actually walks had never been
+        // walked. Only its refusals had. A CompletePasswordReset that did not work would have
+        // been found by somebody locked out of their own account.
 
         var knownEmail = await client.PostAsJsonAsync("/api/v1/auth/forgot-password",
             new { email = "owner@example.com" });
@@ -1183,6 +1187,8 @@ public static class HttpContractTests
             $"a made-up token is refused ({(int)badToken.StatusCode})");
         Check.True(await CodeOf(badToken) == "auth.reset_invalid",
             "with one code for every way it can be wrong, so the answer leaks nothing either");
+
+        await AForgottenPasswordCanBeReset(client, app, portfolioId);
 
         Check.Section("HTTP / suspending an account closes the door");
 
@@ -3461,6 +3467,127 @@ public static class HttpContractTests
     /// <para>Found by signing in and out the way somebody uses an account, rather than by calling
     /// each endpoint once. The suite covers endpoints well; this is a sequence.</para>
     /// </summary>
+    /// <summary>
+    /// The whole reset, end to end: ask, read the token out of the outbox the way the mailer
+    /// would, redeem it, and find the account changed.
+    ///
+    /// <para>Only the refusals were driven before - a made-up token, an unknown address. Those are
+    /// the properties an attacker probes, and they were the right things to check first. They are
+    /// not the thing the feature is for. A <c>CompletePasswordReset</c> that did not work would
+    /// have been discovered by somebody locked out of their own account, which is the worst
+    /// possible reporter for this particular bug.</para>
+    ///
+    /// <para>It puts the password back afterwards, because later sections sign in with the one
+    /// this walkthrough opened with.</para>
+    /// </summary>
+    private static async Task AForgottenPasswordCanBeReset(
+        HttpClient client, FolioAppFactory app, Guid portfolioId)
+    {
+        Check.Section("HTTP / a forgotten password can actually be reset");
+
+        const string opened = "correct-horse-battery";
+        const string chosen = "a-password-chosen-after-forgetting";
+
+        // What the mailer would have been handed. The dispatcher is off in this harness, so the
+        // row is still here with its payload intact - which is also why this can read it.
+        static async Task<string?> LatestToken(FolioAppFactory app)
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider
+                .GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+
+            var row = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .FirstOrDefaultAsync(db.Outbox
+                    .Where(m => m.Type == nameof(Folio.Domain.Users.PasswordResetRequested))
+                    .OrderByDescending(m => m.Sequence));
+
+            return row is null
+                ? null
+                : Folio.Infrastructure.Persistence.JsonStore
+                    .Read<Folio.Domain.Users.PasswordResetRequested>(row.Payload).Token;
+        }
+
+        var token = await LatestToken(app);
+
+        Check.True(!string.IsNullOrWhiteSpace(token),
+            "the request put a token where something can deliver it");
+
+        if (string.IsNullOrWhiteSpace(token)) return;
+
+        var reset = await client.PostAsJsonAsync("/api/v1/auth/reset-password",
+            new { email = "owner@example.com", token, newPassword = chosen });
+
+        Check.True(reset.IsSuccessStatusCode,
+            reset.IsSuccessStatusCode
+                ? $"and the token it sent redeems ({(int)reset.StatusCode})"
+                : $"the real token was refused ({(int)reset.StatusCode} {await CodeOf(reset)}) - "
+                  + "nobody who forgets their password can get back in");
+
+        if (!reset.IsSuccessStatusCode) return;
+
+        async Task<HttpStatusCode> SignInWith(string password)
+        {
+            var fresh = app.CreateDefaultClient(new DoubleSubmitHandler());
+            fresh.BaseAddress = new Uri("http://localhost");
+            var response = await fresh.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "owner@example.com", password });
+            return response.StatusCode;
+        }
+
+        Check.True(await SignInWith(chosen) == HttpStatusCode.OK,
+            "the new password signs in");
+
+        Check.True(await SignInWith(opened) != HttpStatusCode.OK,
+            "and the old one no longer does, which is the point of resetting it");
+
+        // Every session that was open is now closed, including this walkthrough's own. That is
+        // the property a reset exists for - somebody resets because they think another person has
+        // their password, and a reset that left that person signed in would be theatre. It is
+        // asserted here rather than worked around, because the first version of this check did
+        // work around it and the assertion below is what the workaround would have hidden.
+        var duringReset = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/seo",
+            new { metaTitle = "Written by a session the reset should have ended", metaDescription = "." });
+
+        Check.True(duringReset.StatusCode == HttpStatusCode.Unauthorized,
+            duringReset.StatusCode == HttpStatusCode.Unauthorized
+                ? "and the session that was already open is closed by it"
+                : $"a session open before the reset still writes ({(int)duringReset.StatusCode}) - "
+                  + "whoever the reset was meant to lock out is still signed in");
+
+        // Single use. A token that still worked would turn one intercepted email into permanent
+        // access, and the window is an hour rather than a moment.
+        var replayed = await client.PostAsJsonAsync("/api/v1/auth/reset-password",
+            new { email = "owner@example.com", token, newPassword = "yet-another-long-password" });
+
+        Check.True(!replayed.IsSuccessStatusCode,
+            !replayed.IsSuccessStatusCode
+                ? $"and the token cannot be used twice ({(int)replayed.StatusCode} {await CodeOf(replayed)})"
+                : "the token redeemed a second time - one intercepted mail is permanent access");
+
+        // Back to the password the rest of this walkthrough signs in with, through the same flow
+        // rather than by a side door: a second cycle is also the check that one reset does not
+        // leave the account unable to ask for another.
+        Check.True((await client.PostAsJsonAsync("/api/v1/auth/forgot-password",
+            new { email = "owner@example.com" })).IsSuccessStatusCode, "a second reset can be asked for");
+
+        var again = await LatestToken(app);
+
+        Check.True(again is not null && again != token,
+            "which issues a different token, so the first one is not merely reusable under a new name");
+
+        var restored = await client.PostAsJsonAsync("/api/v1/auth/reset-password",
+            new { email = "owner@example.com", token = again, newPassword = opened });
+
+        Check.True(restored.IsSuccessStatusCode,
+            $"and it redeems too, putting the account back where the walkthrough expects it "
+            + $"({(int)restored.StatusCode})");
+
+        // And this client signs in again, since the resets above ended its session twice.
+        Check.True((await client.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "owner@example.com", password = opened })).IsSuccessStatusCode,
+            "and the walkthrough signs back in to carry on");
+    }
+
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {
         Check.Section("HTTP / two-factor is asked for, not just stored");
