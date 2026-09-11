@@ -49,3 +49,8 @@ Desktop.ini
 # Test-generated media. Every run writes more; none of it is source.
 folio/media/
 folio/src/Folio.Api/*.superseded-lineage
+
+# Uploaded media is runtime state - a volume in production, never source. The Dockerfile
+# mounts /media for exactly this reason, and a repository that carried uploads would put
+# somebody's files into every clone.
+folio/src/Folio.Api/media/
