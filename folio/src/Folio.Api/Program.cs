@@ -187,8 +187,22 @@ try
     // Tagged so liveness and readiness can be answered separately: a database outage means the
     // instance is not ready to serve, not that the process is broken. Without the split an
     // orchestrator restarts a healthy process because something behind it is down.
+    // The custom query is the whole check. AddDbContextCheck's default is CanConnectAsync, which
+    // on SQLite opens the file - and creates it when it is missing - so it answered healthy
+    // against a database with no tables in it at all. Found on the first Production start this
+    // repository has ever had: the process came up, /healthz/ready said 200, and every background
+    // service was in a crash loop on "no such table: Outbox".
+    //
+    // That is the exact failure DEPLOYMENT.md §1 says this endpoint exists to prevent - it is
+    // what the deploy waits on before sending traffic, on the grounds that a startup "cannot tell
+    // a missing schema from a healthy one". It could not tell either.
+    //
+    // Pending migrations rather than a probe query, because it answers the harder question too: a
+    // database one migration behind the code is not ready, and that is the state a deploy is in
+    // between the image starting and the migration bundle finishing.
     builder.Services.AddHealthChecks()
-        .AddDbContextCheck<FolioDbContext>("database", tags: new[] { "ready" });
+        .AddDbContextCheck<FolioDbContext>("database", tags: new[] { "ready" },
+            customTestQuery: ReadinessProbe.SchemaIsCurrent);
 
     // Behind a reverse proxy every request would otherwise carry the proxy's address, which
     // silently turns the per-IP rate limits into one global bucket — five password attempts per

@@ -1,0 +1,75 @@
+# One service, because DEPLOYMENT.md §2 makes that a constraint rather than a default: three
+# background services guard themselves with an in-process semaphore. `docker compose up --scale`
+# on this is not a way to get more throughput, it is a way to have two LinkRotCheckers race for
+# the same unique index.
+#
+# The reverse proxy is deliberately not here. It terminates TLS, and which one you run is the
+# decision the repository cannot make for itself - Caddy, nginx, or whatever the host already
+# provides. What this file must get right is the half that is not optional: the two volumes, the
+# forwarded-headers address, and a health check that waits for the database before traffic.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: folio-api:local
+    restart: unless-stopped
+
+    # The entire persistent state. Everything else in the container is disposable, which is what
+    # makes redeploying an image swap rather than a migration.
+    volumes:
+      - folio-data:/data
+      - folio-media:/media
+
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+      ConnectionStrings__Folio: "Data Source=/data/folio.db"
+      Database__Provider: Sqlite
+      Media__Root: /media
+
+      # StartupPreflight refuses to start in Production unless these are real. That refusal is the
+      # feature: each one is silent in development and expensive on the day it is wrong.
+      #
+      #   Passkeys__ServerDomain  a passkey is bound to the relying-party id, so on any other host
+      #                           every sign-in fails the origin check
+      #   Passkeys__Origins__0    the assertion is checked against this exact string, scheme and
+      #                           port included
+      #   Cors__Origins__0        the real front end, never localhost
+      #   ForwardedHeaders__KnownProxies__0
+      #                           UseForwardedHeaders runs first in the pipeline and ignores
+      #                           X-Forwarded-* from an address not listed here - so an empty list
+      #                           means one rate-limit bucket for the whole internet and an audit
+      #                           trail with the proxy's address in every row
+      Passkeys__ServerDomain: ${FOLIO_DOMAIN:?set FOLIO_DOMAIN, e.g. folio.example.com}
+      Passkeys__Origins__0: "https://${FOLIO_DOMAIN}"
+      Cors__Origins__0: "https://${FOLIO_DOMAIN}"
+      ForwardedHeaders__KnownProxies__0: ${FOLIO_PROXY_IP:?set FOLIO_PROXY_IP to the reverse proxy address}
+
+      # Optional. Each is checked before use and an unset section disables its feature rather than
+      # breaking the application, so leaving them out is a supported way to run.
+      Email__Host: ${FOLIO_SMTP_HOST:-}
+      Email__Port: ${FOLIO_SMTP_PORT:-587}
+      Email__User: ${FOLIO_SMTP_USER:-}
+      Email__Password: ${FOLIO_SMTP_PASSWORD:-}
+      Email__From: ${FOLIO_SMTP_FROM:-}
+      Telegram__BotToken: ${FOLIO_TELEGRAM_TOKEN:-}
+      Model__ApiKey: ${FOLIO_MODEL_KEY:-}
+
+    ports:
+      # Bound to the loopback on purpose: the proxy reaches it, the internet does not. Publishing
+      # 8080 to 0.0.0.0 would put a process whose cookie policy assumes TLS on a plaintext port.
+      - "127.0.0.1:8080:8080"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz/live"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  folio-data:
+  folio-media:

@@ -1,4 +1,5 @@
 using Folio.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 using Folio.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +57,7 @@ public static class ContainerRules
         EveryEventIsHeard(services);
         EveryNotificationKindCanHappen(services);
         NoMailLeavesTheTestRun(services);
+        ReadinessRefusesAnUnmigratedDatabase();
     }
 
     /// <summary>
@@ -236,6 +238,81 @@ public static class ContainerRules
                   + "opening a connection"
                 : $"this run would send mail through {email.Host} - a suite that posts to the CV "
                   + "endpoint mails a link for every request it makes");
+    }
+
+
+    /// <summary>
+    /// Readiness refuses a database that has not been migrated.
+    ///
+    /// <para>The first Production start this repository ever had came up healthy against a
+    /// database with no tables in it. AddDbContextCheck's default is CanConnectAsync, which on
+    /// SQLite opens the file and creates it when it is missing - so the endpoint a deploy waits on
+    /// before sending traffic would have opened the gate, and the first real request would have
+    /// been what found out.</para>
+    ///
+    /// <para>Run against a database of its own rather than through HTTP, because the harness and
+    /// every developer machine have a migrated schema. The unmigrated case is the one this is
+    /// about, and it cannot be reached by asking the running application.</para>
+    /// </summary>
+    private static void ReadinessRefusesAnUnmigratedDatabase()
+    {
+        Check.Section("Composition root / readiness can tell a missing schema from a healthy one");
+
+        var file = Path.Combine(Path.GetTempPath(), $"folio-readiness-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            // The migrations assembly, named the way Program.cs names it. Without it EF looks for
+            // migrations beside the DbContext, finds none, and reports nothing pending - which is
+            // "ready" for the same wrong reason the old check was ready. The first version of this
+            // test did exactly that and passed an unmigrated database.
+            var options = new DbContextOptionsBuilder<
+                    Folio.Infrastructure.Persistence.FolioDbContext>()
+                .UseSqlite($"Data Source={file}",
+                    o => o.MigrationsAssembly(
+                        Folio.Infrastructure.Persistence.FolioDbContextFactory.SqliteMigrations))
+                .Options;
+
+            // The file has to exist and be empty, which is the state Production was actually in:
+            // something had already opened a connection, so SQLite created it. With no file at all
+            // even CanConnectAsync says no, and a test in that state passes whichever check is
+            // wired - which is what the first version of this did.
+            using (var made = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file}"))
+            {
+                made.Open();
+            }
+
+            using (var empty = new Folio.Infrastructure.Persistence.FolioDbContext(options))
+            {
+                var ready = Folio.Api.Infrastructure.ReadinessProbe
+                    .SchemaIsCurrent(empty, CancellationToken.None).GetAwaiter().GetResult();
+
+                Check.True(!ready,
+                    !ready
+                        ? "a database that has never been migrated is not ready"
+                        : "an unmigrated database reports ready - the deploy gate opens on a "
+                          + "schema that does not exist, and the first request is what finds out");
+            }
+
+            using (var migrated = new Folio.Infrastructure.Persistence.FolioDbContext(options))
+            {
+                migrated.Database.Migrate();
+
+                var ready = Folio.Api.Infrastructure.ReadinessProbe
+                    .SchemaIsCurrent(migrated, CancellationToken.None).GetAwaiter().GetResult();
+
+                // The other half. A check that refused everything would pass the assertion above
+                // for entirely the wrong reason, and no deploy would ever be allowed to proceed.
+                Check.True(ready, "and the same database is ready once the migrations are applied");
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            foreach (var leftover in Directory.EnumerateFiles(
+                         Path.GetDirectoryName(file)!, Path.GetFileName(file) + "*"))
+                try { File.Delete(leftover); } catch (IOException) { /* a temp file is not a finding */ }
+        }
     }
 
 }

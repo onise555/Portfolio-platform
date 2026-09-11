@@ -19,7 +19,10 @@ import { ApiProblem, AudienceLens, Page, PublicPortfolio, WorkItemSummary } from
 @Injectable({ providedIn: 'root' })
 export class PortfolioApi {
   private readonly http = inject(HttpClient);
-  private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/public/portfolios`;
+  // /api/v1, not /api. Every route this file calls is versioned, and the version was missing
+  // here - so the first request the application ever made answered 404, and would have gone on
+  // answering 404 for every page. Found by running it rather than by reading it.
+  private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1/public/portfolios`;
 
   portfolio(slug: string): Observable<PublicPortfolio> {
     return this.http.get<PublicPortfolio>(`${this.base}/${slug}`).pipe(catchError(toProblem));
