@@ -71,6 +71,7 @@ GET /api/v1/public/portfolios/{slug}/search -> 200
 GET /api/v1/public/portfolios/{slug}/sitemap.xml -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/structured-data.json -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/video-sitemap.xml -> 200,400,404,409,500
+GET /api/v1/public/vocabulary -> 200,400,404,409,500
 GET /api/v1/share-links/{shareLinkId} -> 200,400,401,403,404,409,500
 GET /api/v1/suppressions -> 200,400,401,403,404,409,500
 GET /api/v1/tags -> 200,400,401,403,404,409,500

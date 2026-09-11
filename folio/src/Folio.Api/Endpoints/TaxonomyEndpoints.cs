@@ -16,7 +16,7 @@ public static class TaxonomyEndpoints
                 CancellationToken ct) => h.Ask(new ListTechnologiesQuery(), ct))
             .WithName("ListTechnologies")
             .Produces<IReadOnlyList<TechnologyDto>>(StatusCodes.Status200OK)
-            .WithSummary("Public: the skills section resolves ids to names through this list.");
+            .WithSummary("Owner: the section editor picks from this list. A visitor reads names from /public/vocabulary.");
 
         tech.MapGet("/{technologyId:guid}", (Guid technologyId,
                 IQueryHandler<GetTechnologyQuery, TechnologyDto> h, CancellationToken ct) =>
@@ -62,7 +62,7 @@ public static class TaxonomyEndpoints
                 CancellationToken ct) => h.Ask(new ListDisciplinesQuery(), ct))
             .WithName("ListDisciplines")
             .Produces<IReadOnlyList<DisciplineDto>>(StatusCodes.Status200OK)
-            .WithSummary("Public: the work filters and the section editor read the vocabulary from here.");
+            .WithSummary("Owner: the section editor reads the vocabulary from here. A visitor reads it from /public/vocabulary.");
 
         disciplines.MapGet("/{disciplineId:guid}", (Guid disciplineId,
                 IQueryHandler<GetDisciplineQuery, DisciplineDto> h, CancellationToken ct) =>

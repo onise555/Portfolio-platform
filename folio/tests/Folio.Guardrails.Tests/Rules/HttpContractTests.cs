@@ -1138,6 +1138,40 @@ public static class HttpContractTests
             $"a tag is created ({(int)tagCreated.StatusCode})");
         var tagId = await tagCreated.Content.ReadFromJsonAsync<Guid>();
 
+        Check.Section("HTTP / a visitor can read the names behind the ids");
+
+        // Every public DTO refers to its taxonomy by id - disciplineIds on a skill, technologyIds
+        // on a code facet, toolIds on a film, tagIds on a work item - and the four lists above
+        // are the owner's. So until this route a visitor could be sent a case study and never be
+        // told what it was built in, be offered a lens and never see it called "Game". Found by
+        // placing every public field (FIELD-COVERAGE.md), not by reading the endpoint table:
+        // two of those lists even said "Public:" in their summary. Read anonymously, because
+        // that is who it is for.
+        var vocabulary = await app.CreateClient().GetAsync("/api/v1/public/vocabulary");
+        Check.True(vocabulary.IsSuccessStatusCode,
+            $"/api/v1/public/vocabulary answers a visitor ({(int)vocabulary.StatusCode})");
+
+        var techId = await techCreated.Content.ReadFromJsonAsync<Guid>();
+        var toolId = await toolCreated.Content.ReadFromJsonAsync<Guid>();
+
+        using (var doc = JsonDocument.Parse(await vocabulary.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+
+            static bool Names(JsonElement list, Guid id, string name) => list.EnumerateArray()
+                .Any(e => e.GetProperty("id").GetGuid() == id && e.GetProperty("name").GetString() == name);
+
+            Check.True(Names(root.GetProperty("technologies"), techId, "Rust"),
+                "it names the technology the owner just created");
+            Check.True(Names(root.GetProperty("tools"), toolId, "Blender"), "and the tool");
+            Check.True(Names(root.GetProperty("tags"), tagId, "Pipeline"), "and the tag");
+            Check.True(root.GetProperty("disciplines").EnumerateArray()
+                    .Any(e => e.GetProperty("id").GetGuid() == disciplineId),
+                "and the discipline the work item is filed under, so its disciplineIds resolve");
+            Check.True(!root.TryGetProperty("Disciplines", out _),
+                "in camelCase, like every other public route");
+        }
+
         // Unreferenced, it deletes. Asserting this first is what makes the refusal below mean
         // something: without it, a delete that always failed would pass the next check.
         var spareTag = await client.PostAsJsonAsync("/api/v1/tags", new { name = "Spare", slug = "spare" });

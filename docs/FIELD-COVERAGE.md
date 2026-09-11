@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**447 fields** on **70 schemas** from **21 public routes**: 331 shown, 76 spec, 7 head, 33 mechanics.
+**464 fields** on **75 schemas** from **22 public GET routes**: 344 shown, 76 spec, 7 head, 37 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -120,6 +120,15 @@ Four destinations:
 | `SearchHitDto` | `id` | mechanics — identity |
 | `SearchHitDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | ⌘K › `folio-search` |
 | `RedirectDto` | `id`, `fromPath`, `toPath`, `statusCode`, `createdAt`, `hitCount` | mechanics — the 404 route resolves it and issues the redirect |
+| `VocabularyDto` | `disciplines`, `technologies`, `tools`, `tags` | `folio-vocabulary` — loaded once, resolves every id below to its name |
+| `DisciplineDto` | `name`, `slug`, `order` | `folio-lens` and the Work filter chips — the lens is named here; About, CV — every `disciplineIds` becomes a label |
+| `DisciplineDto` | `id` | mechanics — the key every `disciplineIds` points at |
+| `TechnologyDto` | `name`, `category` | `folio-facet-code` — the stack chips behind `technologyIds`; CV |
+| `TechnologyDto` | `id` | mechanics — the key `technologyIds` points at |
+| `ToolDto` | `name`, `category` | `folio-facet-film`, `folio-facet-design` — the tools behind `toolIds` |
+| `ToolDto` | `id` | mechanics — the key `toolIds` points at |
+| `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |
+| `TagDto` | `id` | mechanics — the key `tagIds` points at |
 | `ArchitectureDto` | `summary`, `layers`, `enforcedRules`, `verification`, `totalChecks`, `lastVerifiedAt` | Colophon › `folio-colophon` — the platform's own architecture, linked from the footer |
 | `LayerDto` | `name`, `responsibility`, `dependsOn` | Colophon › `folio-colophon` |
 | `EnforcedRuleDto` | `rule`, `enforcedBy` | Colophon › `folio-colophon` |

@@ -4,6 +4,7 @@ using Folio.Api.Common;
 using Folio.Application.Abstractions;
 using Folio.Application.Architecture;
 using Folio.Application.Contracts;
+using Folio.Application.Taxonomy;
 using Folio.Application.Cv;
 using Folio.Application.Seo;
 
@@ -146,6 +147,21 @@ public static class SeoEndpoints
             .Produces<ArchitectureDto>(StatusCodes.Status200OK)
             .WithSummary("The dependency graph read from the running assemblies, and what the "
                          + "suite last verified. The difference between a claim and evidence.");
+
+        // Public for the same reason the architecture is: names are the contract. Every public DTO
+        // refers to its taxonomy by id, and until this route the lists that resolve an id were
+        // owner-only - a visitor could be sent a work item and never be told what it was built in.
+        app.MapGet("/api/v1/public/vocabulary", async (
+                IQueryHandler<GetVocabularyQuery, VocabularyDto> h, HttpContext http,
+                CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new GetVocabularyQuery(), ct)))
+            .WithTags("Public")
+            .WithFolioProblems(ownerOnly: false)
+            .WithName("GetVocabulary")
+            .Produces<VocabularyDto>(StatusCodes.Status200OK)
+            .WithSummary("Disciplines, technologies, tools and tags, by id, so a visitor can read "
+                         + "the names behind every disciplineIds, technologyIds, toolIds and tagIds "
+                         + "the public routes return.");
 
         app.MapGet("/robots.txt", (HttpContext http) =>
         {
