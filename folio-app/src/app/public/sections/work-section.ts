@@ -41,6 +41,7 @@ import { FACET, WORK_HEADINGS, label } from './labels';
               [coverUrl]="item.coverImage?.url ?? null"
               [coverAlt]="item.coverImage?.altText ?? ''"
               [publishedAt]="item.publishedAt ?? null"
+              [language]="item.primaryLanguage"
               [lead]="first"
               [style.view-transition-name]="'work-' + item.id" />
           } @empty {
@@ -84,7 +85,11 @@ export class WorkSection {
   readonly page = toSignal(
     toObservable(this.section).pipe(
       switchMap(s =>
-        this.api.work(this.site.slug, s.filter ?? {}, 1, 6).pipe(catchError(() => of(null)))
+        this.api.work(this.site.slug, {
+          facets: s.filter?.facets,
+          disciplineIds: s.filter?.disciplineIds,
+          tagIds: s.filter?.tagIds
+        }, 1, 6).pipe(catchError(() => of(null)))
       )
     ),
     { initialValue: null }

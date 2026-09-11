@@ -48,6 +48,7 @@ import { PageState } from './page-state';
             [coverUrl]="item.coverImage?.url ?? null"
             [coverAlt]="item.coverImage?.altText ?? ''"
             [publishedAt]="item.publishedAt ?? null"
+            [language]="item.primaryLanguage"
             [style.view-transition-name]="'work-' + item.id" />
         } @empty {
           <p class="index__empty">Nothing published under that yet.</p>

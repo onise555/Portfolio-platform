@@ -67,11 +67,9 @@ export class SiteStore {
   readonly lens = signal<AudienceLens>('Recruiter');
   readonly lenses: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];
 
-  /** The sections the owner made visible, in the owner's order. Everything on Home and About comes from this. */
+  /** Every section, in the owner's order. The host decides visibility; this decides order. */
   readonly sections = computed(() =>
-    [...(this.portfolio()?.sections ?? [])]
-      .filter(s => s.isVisible)
-      .sort((a, b) => a.order - b.order)
+    [...(this.portfolio()?.sections ?? [])].sort((a, b) => a.order - b.order)
   );
 
   /** Every resolved asset the portfolio mentions, by id. */

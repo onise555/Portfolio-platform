@@ -35,19 +35,23 @@ import { averageColor, toDataUrl } from '../../core/media/blurhash';
         controls
         preload="metadata"
         playsinline
-        [attr.aria-label]="m.altText"></video>
+        [attr.aria-label]="videoLabel()"></video>
     } @else {
-      <img
-        [src]="src()"
-        [attr.srcset]="srcset()"
-        [attr.sizes]="sizes()"
-        [alt]="m.altText ?? ''"
-        [attr.width]="m.width"
-        [attr.height]="m.height"
-        [style.object-position]="focus()"
-        [attr.loading]="priority() ? 'eager' : 'lazy'"
-        [attr.fetchpriority]="priority() ? 'high' : null"
-        decoding="async" />
+      <picture>
+        @for (source of sources(); track source.type) {
+          <source [type]="source.type" [srcset]="source.srcset" [attr.sizes]="sizes()" />
+        }
+        <img
+          [src]="src()"
+          [attr.sizes]="sizes()"
+          [alt]="m.altText ?? ''"
+          [attr.width]="m.width"
+          [attr.height]="m.height"
+          [style.object-position]="focus()"
+          [attr.loading]="priority() ? 'eager' : 'lazy'"
+          [attr.fetchpriority]="priority() ? 'high' : null"
+          decoding="async" />
+      </picture>
     }
   `,
   styles: `
@@ -58,6 +62,7 @@ import { averageColor, toDataUrl } from '../../core/media/blurhash';
       background-size: cover;
       background-position: center;
     }
+    picture { display: contents; }
     img, video {
       inline-size: 100%;
       block-size: 100%;
@@ -83,10 +88,37 @@ export class Media {
   readonly src = computed(() => this.api.mediaUrl(this.ref().url));
   readonly poster = computed(() => (this.posterUrl() ? this.api.mediaUrl(this.posterUrl()!) : null));
 
-  readonly srcset = computed(() => {
+  /**
+   * One `<source>` per encoding the server rendered, best first, each a `srcset` of its widths.
+   * The browser takes the first type it can decode - AVIF, then WebP - and falls to the `<img>`
+   * original when it decodes neither. The format is the field that decides this, which is why
+   * a variant carries one.
+   */
+  readonly sources = computed(() => {
     const variants = this.ref().variants ?? [];
-    if (variants.length === 0) return null;
-    return variants.map(v => `${this.api.mediaUrl(v.url)} ${v.width}w`).join(', ');
+    const order = ['Avif', 'WebP', 'Jpeg'];
+    const types: Record<string, string> = { Avif: 'image/avif', WebP: 'image/webp', Jpeg: 'image/jpeg' };
+    return order
+      .map(format => ({
+        type: types[format],
+        srcset: variants
+          .filter(v => v.format === format)
+          .sort((a, b) => a.width - b.width)
+          .map(v => `${this.api.mediaUrl(v.url)} ${v.width}w`)
+          .join(', ')
+      }))
+      .filter(s => s.srcset.length > 0);
+  });
+
+  /** "The Quiet Hour, 3 min 12 s" - the alt text with the running time a player cannot show before play. */
+  readonly videoLabel = computed(() => {
+    const { altText, durationMs } = this.ref();
+    if (!durationMs) return altText ?? null;
+    const total = Math.round(durationMs / 1000);
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    const time = minutes > 0 ? `${minutes} min ${seconds} s` : `${seconds} s`;
+    return altText ? `${altText}, ${time}` : time;
   });
 
   readonly ratio = computed(() => {

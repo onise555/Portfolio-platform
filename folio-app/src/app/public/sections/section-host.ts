@@ -97,6 +97,7 @@ export class SectionHost {
     const only = this.only();
     const lens = this.site.lens();
     return this.site.sections()
+      .filter(s => s.isVisible)
       .filter(s => only.length === 0 || only.includes(s.kind as SectionKind))
       .filter(s => !s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens));
   });

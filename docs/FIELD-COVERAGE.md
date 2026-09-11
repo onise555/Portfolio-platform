@@ -57,11 +57,11 @@ Four destinations:
 | `ContactDto` | `email`, `phone`, `bookingUrl`, `socials` | Contact › `folio-contact-section`; `folio-footer` |
 | `SocialLinkDto` | `kind`, `label`, `url` | `folio-contact-section`, `folio-footer`, CV — kind picks the icon |
 | `SeoDto` | `metaTitle`, `metaDescription`, `ogImageId` | head — `folio-seo` writes title, description, og:image |
-| `WorkItemSummaryDto` | `title`, `summary`, `slug`, `facets`, `coverImage`, `publishedAt`, `start`, `end`, `primaryLanguage` | Work, Home › `folio-work-card` |
+| `WorkItemSummaryDto` | `title`, `summary`, `slug`, `facets`, `coverImage`, `publishedAt`, `start`, `end`, `primaryLanguage` | Work, Home › `folio-work-index`, `folio-work-section` — each hands the card its title, summary, link, kind, cover, date and `lang` |
 | `WorkItemSummaryDto` | `disciplineIds` | Work › `folio-work-index` — filter chips and the lens |
 | `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt` | mechanics — identity; state is always Published on a public route; deletedAt is never set there |
 | `WorkItemSummaryDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Work › `folio-pager` |
-| `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | Work › `folio-work-index` — infinite continuation |
+| `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
 | `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
 | `CoverImageDto` | `id`, `storageKey` | mechanics — identity; url is derived from storageKey |
 | `WorkItemDto` | `title`, `summary`, `start`, `end`, `publishedAt`, `primaryLanguage`, `tagIds`, `awards` | Case study › `folio-case-study` — title, summary, period, published date, language, tags, awards |
@@ -122,9 +122,10 @@ Four destinations:
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
 | `PageDto` | `media` | `folio-media` — the resolved assets behind the blocks and the og:image |
-| `PageDto` | `showInFooter`, `order` | `folio-footer` — whether and where it is linked |
+| `PageDto` | `showInFooter`, `order` | `folio-site` decides whether and where it is linked; `folio-footer` links it |
 | `PageDto` | `id`, `slug`, `state` | mechanics — routing, identity; state is Published on a public route |
-| `PageSummaryDto` | `title`, `slug`, `showInFooter`, `order` | `folio-footer` — the owner's pages, in order |
+| `PageSummaryDto` | `title`, `slug` | `folio-footer` — the owner's pages, as links |
+| `PageSummaryDto` | `showInFooter`, `order` | `folio-site` — which pages are linked, and in what order |
 | `PageSummaryDto` | `id`, `kind`, `state` | mechanics — identity; kind and state are not shown on a link |
 | `CvDto` | `lens`, `fullName`, `headline`, `location`, `availability`, `email`, `phone`, `links`, `summary`, `skills`, `projects`, `experience`, `education`, `certificates`, `languages` | CV › `folio-cv` |
 | `CvProjectDto` | `title`, `summary`, `link`, `technologies`, `period`, `client`, `disciplines` | CV › `folio-cv` — one project line |
@@ -133,7 +134,9 @@ Four destinations:
 | `SearchHitDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | ⌘K › `folio-search` |
 | `RedirectDto` | `id`, `fromPath`, `toPath`, `statusCode`, `createdAt`, `hitCount` | mechanics — the 404 route resolves it and issues the redirect |
 | `VocabularyDto` | `disciplines`, `technologies`, `tools`, `tags` | `folio-vocabulary` — loaded once, resolves every id below to its name |
-| `DisciplineDto` | `name`, `slug`, `order` | `folio-lens` and the Work filter chips — the lens is named here; About, CV — every `disciplineIds` becomes a label |
+| `DisciplineDto` | `name` | `folio-site` — every `disciplineIds` becomes this label; `folio-work-index` — the filter chips |
+| `DisciplineDto` | `slug` | `folio-work-index` — the chip's address, `?discipline=game` |
+| `DisciplineDto` | `order` | mechanics — the server sorts the list by it |
 | `DisciplineDto` | `id` | mechanics — the key every `disciplineIds` points at |
 | `TechnologyDto` | `name`, `category` | `folio-facet-code` — the stack chips behind `technologyIds`; CV |
 | `TechnologyDto` | `id` | mechanics — the key `technologyIds` points at |

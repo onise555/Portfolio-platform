@@ -502,8 +502,11 @@ asserted.
    component, or named in an allowance with a reason. The rule that would have caught `sections`
    being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 498 fields the 23
    public GET routes return - 374 shown, 76 spec, 7 head, 41 mechanics - and
-   `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions.
-   The mock-up showed twenty-five of those fields; this is why a mock-up is not a plan.
+   `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions,
+   and `FrontendRules.FieldCoverageIsBuilt` holds the code to the map: every component the map
+   names must read every field the map gives it once the component exists, and the ones not yet
+   built are listed, in the map's words, as the remaining work. The mock-up showed twenty-five
+   of those fields; this is why a mock-up is not a plan.
 2. **Route coverage.** Every public route in the contract is consumed by some page, or named.
 3. **Component states.** Every component renders loading, empty, error and loaded; a Storybook-
    less story file per component enumerates them and a test renders each.

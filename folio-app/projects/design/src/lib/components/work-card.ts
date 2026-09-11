@@ -14,7 +14,7 @@ import { DatePipe } from '@angular/common';
   imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <article class="card" [class.card--lead]="lead()">
+    <article class="card" [class.card--lead]="lead()" [attr.lang]="language()">
       <a class="card__link" [attr.href]="href()">
         @if (coverUrl(); as cover) {
           <div class="card__cover">
@@ -90,6 +90,8 @@ export class WorkCard {
   readonly coverUrl = input<string | null>(null);
   readonly coverAlt = input<string>('');
   readonly publishedAt = input<string | null>(null);
+  /** The language the title and summary are written in - `lang` on the card, for the reader's voice. */
+  readonly language = input<string | null>(null);
 
   /** The first card in a list gets more room. Decided by the list, not here. */
   readonly lead = input(false);

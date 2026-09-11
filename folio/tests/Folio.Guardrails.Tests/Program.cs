@@ -17,6 +17,7 @@ AuthorizationRules.EveryActorIsUsed();
 DocumentationRules.Run(app);
 DocumentationRules.ScratchRequestsStillResolve(app);
 DocumentationRules.DesignDocumentMatchesTheTokens();
+FrontendRules.FieldCoverageIsBuilt();
 ReferenceRules.Run();
 ReachabilityRules.Run();
 MigrationRules.Run();
