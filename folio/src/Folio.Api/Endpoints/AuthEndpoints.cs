@@ -19,7 +19,7 @@ public static class AuthEndpoints
         group.MapPost("/login", async (SignInRequest r, HttpContext http,
             ICommandHandler<SignInCommand, SignedInUserDto> h, CancellationToken ct) =>
         {
-            var result = await h.Handle(new SignInCommand(r.Email, r.Password), ct);
+            var result = await h.Handle(new SignInCommand(r.Email, r.Password, r.Code), ct);
             if (result.IsFailure) return ApiResults.Problem(result.Error);
 
             var user = result.Value;

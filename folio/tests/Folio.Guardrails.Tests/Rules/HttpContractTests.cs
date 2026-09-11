@@ -1,3 +1,4 @@
+using Folio.Domain.Users;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -2903,14 +2904,7 @@ public static class HttpContractTests
             await Last("and deleting the record entirely", HttpMethod.Delete, $"/api/v1/feedback/{lateId}");
         }
 
-        // Two-factor and Telegram: both store something the owner supplies, and neither had been
-        // called. A rejected secret is as good an answer as an accepted one - what is being
-        // checked is that the route runs at all.
-        await Last("enabling two-factor", HttpMethod.Post, "/api/v1/auth/two-factor",
-            new { secret = "JBSWY3DPEHPK3PXP" }, HttpStatusCode.BadRequest);
-
-        await Last("disabling it", HttpMethod.Delete, "/api/v1/auth/two-factor",
-            null, HttpStatusCode.BadRequest, HttpStatusCode.Conflict);
+        await TwoFactorActuallyGuardsSignIn(client, app);
 
         await Last("connecting Telegram", HttpMethod.Put,
             $"/api/v1/portfolios/{portfolioId}/notifications/telegram",
@@ -3452,6 +3446,89 @@ public static class HttpContractTests
     private sealed record OwnerContentRow(ContactRow? Contact);
     private sealed record ContactRow(string Email, IReadOnlyList<SocialRow>? Socials);
     private sealed record SocialRow(string Kind, string? Label, string Url);
+
+    /// <summary>
+    /// Turning two-factor on makes signing in need the code.
+    ///
+    /// <para>This endpoint was driven before, and the line that drove it said what was wrong with
+    /// it: <em>a rejected secret is as good an answer as an accepted one - what is being checked
+    /// is that the route runs at all</em>. It ran. The account stored the secret, reported
+    /// <c>TwoFactorEnabled</c>, refused a second enrolment and ended every other session when one
+    /// was added. And <c>SignInHandler</c> never read any of it, so the password alone still got
+    /// in - a security control that was on and did nothing, which is worse than one that is off,
+    /// because the person relying on it does not know.</para>
+    ///
+    /// <para>Found by signing in and out the way somebody uses an account, rather than by calling
+    /// each endpoint once. The suite covers endpoints well; this is a sequence.</para>
+    /// </summary>
+    private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
+    {
+        Check.Section("HTTP / two-factor is asked for, not just stored");
+
+        // The RFC's own secret, so the codes below are the ones its Appendix B publishes.
+        const string secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+        var enabled = await client.PostAsJsonAsync("/api/v1/auth/two-factor", new { secret });
+        Check.True(enabled.IsSuccessStatusCode,
+            $"the owner enrols an authenticator ({(int)enabled.StatusCode})");
+
+        if (!enabled.IsSuccessStatusCode) return;
+
+        // A client of its own each time, because what is being tested is what a new session has
+        // to present - not what an existing one already holds.
+        async Task<HttpResponseMessage> SignIn(string? code)
+        {
+            var fresh = app.CreateDefaultClient(new DoubleSubmitHandler());
+            fresh.BaseAddress = new Uri("http://localhost");
+
+            return await fresh.PostAsJsonAsync("/api/v1/auth/login",
+                // Not the password this walkthrough opened with: an earlier section changes
+                // the owner's own password, and this sequence runs after it.
+                new { email = "owner@example.com", password = "a-longer-password-than-before", code });
+        }
+
+        var passwordOnly = await SignIn(null);
+
+        Check.True(!passwordOnly.IsSuccessStatusCode,
+            !passwordOnly.IsSuccessStatusCode
+                ? $"the password alone no longer signs in ({(int)passwordOnly.StatusCode})"
+                : "the password alone still signs in - the switch is on and guards nothing, and "
+                  + "the account is protected by one thing while its owner believes it is two");
+
+        Check.True(await CodeOf(passwordOnly) == "auth.two_factor_required",
+            $"with the code a client shows the field on ({await CodeOf(passwordOnly)})");
+
+        // And no session came out of it. A refusal that still handed over the cookie would pass
+        // the assertion above and let the caller in anyway.
+        Check.True(!passwordOnly.Headers.TryGetValues("Set-Cookie", out var refused)
+                   || !refused.Any(c => c.Contains("folio.auth", StringComparison.Ordinal)),
+            "and no session cookie came with the refusal");
+
+        var wrongCode = await SignIn("000000");
+        Check.True(!wrongCode.IsSuccessStatusCode
+                   && await CodeOf(wrongCode) is "auth.two_factor_invalid" or "auth.invalid_credentials",
+            $"a wrong code is refused ({(int)wrongCode.StatusCode} {await CodeOf(wrongCode)})");
+
+        // The code the authenticator would be showing at this moment, from the same secret.
+        Totp.TryDecodeBase32(secret, out var key);
+        var now = Totp.Generate(key, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+
+        var withCode = await SignIn(now);
+        Check.True(withCode.IsSuccessStatusCode,
+            withCode.IsSuccessStatusCode
+                ? "and the code the authenticator is showing gets in"
+                : $"the right code was refused ({(int)withCode.StatusCode} {await CodeOf(withCode)}) - "
+                  + "which would lock the owner out of their own account");
+
+        // Put back, so the rest of the suite signs in the way it expects to.
+        var disabled = await client.DeleteAsync("/api/v1/auth/two-factor");
+        Check.True(disabled.IsSuccessStatusCode,
+            $"it can be turned off again ({(int)disabled.StatusCode})");
+
+        var afterwards = await SignIn(null);
+        Check.True(afterwards.IsSuccessStatusCode,
+            $"and then the password alone is enough once more ({(int)afterwards.StatusCode})");
+    }
 
     private static object Palette(string text) => new
     {

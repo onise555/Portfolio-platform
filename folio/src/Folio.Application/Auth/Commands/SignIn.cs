@@ -4,7 +4,8 @@ using Folio.Domain.Common;
 
 namespace Folio.Application.Auth;
 
-public sealed record SignInCommand(string Email, string Password) : ICommand<SignedInUserDto>;
+public sealed record SignInCommand(string Email, string Password, string? TwoFactorCode = null)
+    : ICommand<SignedInUserDto>;
 
 /// <summary>
 /// One failure code for every reason a sign-in can fail. Distinguishing "no such account" from
@@ -16,6 +17,18 @@ public sealed class SignInHandler
 {
     private static readonly Error InvalidCredentials =
         new("auth.invalid_credentials", "Email or password is incorrect.");
+
+    /// <summary>
+    /// Told apart from a wrong password on purpose, and it does say that the password was right.
+    /// That is unavoidable in any second factor - the person has to be asked for the code
+    /// somehow - and it is the whole reason the second factor is worth having: knowing the
+    /// password is no longer enough.
+    /// </summary>
+    private static readonly Error TwoFactorRequired =
+        new("auth.two_factor_required", "This account needs the code from your authenticator.");
+
+    private static readonly Error TwoFactorInvalid =
+        new("auth.two_factor_invalid", "That code is not right, or it has expired.");
 
     private readonly IUserRepository _users;
     private readonly IPasswordHasher _hasher;
@@ -68,6 +81,27 @@ public sealed class SignInHandler
         {
             var upgraded = Domain.Users.PasswordHash.FromHashed(_hasher.Hash(c.Password!));
             if (upgraded.IsSuccess) user.SetPassword(upgraded.Value);
+        }
+
+        // The second factor, which until now nothing asked for. The account could hold a TOTP
+        // secret, report TwoFactorEnabled, refuse a second enrolment and end every other session
+        // when one was added - and sign-in never consulted any of it. Anyone with the password
+        // got in, while the settings said the account was protected by two things.
+        if (user.TwoFactorEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(c.TwoFactorCode))
+                return Result<SignedInUserDto>.Fail(TwoFactorRequired);
+
+            if (!Domain.Users.Totp.IsValid(user.TotpSecret, c.TwoFactorCode, _clock.UtcNow))
+            {
+                // Counted like a wrong password, and for the same reason. Six digits is a million
+                // guesses; an attacker who already has the password would walk through them in an
+                // afternoon against an endpoint that never locked.
+                user.RecordFailedSignIn(_clock);
+                await _uow.SaveChangesAsync(ct);
+
+                return Result<SignedInUserDto>.Fail(TwoFactorInvalid);
+            }
         }
 
         var recorded = user.RecordSignIn(_clock);

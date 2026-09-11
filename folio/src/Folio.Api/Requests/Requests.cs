@@ -5,7 +5,14 @@ namespace Folio.Api.Requests;
 
 // Users
 public sealed record RegisterUserRequest(string Email, string DisplayName, string Password, string Role = "Owner");
-public sealed record SignInRequest(string Email, string Password, bool RememberMe = false);
+/// <summary>
+/// <paramref name="Code"/> is the six digits from the authenticator, sent with the credentials
+/// rather than in a second round trip. An account without two-factor ignores it; one with it
+/// refuses the sign-in as <c>auth.two_factor_required</c> until it arrives, which is the signal
+/// a client shows the field on.
+/// </summary>
+public sealed record SignInRequest(
+    string Email, string Password, bool RememberMe = false, string? Code = null);
 public sealed record SetPasswordRequest(string NewPassword, string? CurrentPassword = null, Guid? UserId = null);
 public sealed record ForgotPasswordRequest(string Email);
 public sealed record ResetPasswordRequest(string Email, string Token, string NewPassword);

@@ -218,7 +218,21 @@ public static class DocumentationRules
         if (!Directory.Exists(sourceRoot)) return Array.Empty<string>();
 
         var inline = new Regex(@"new Error\(\s*""([^""]+)""");
-        var central = new Regex(@"=\s*new\(\s*""([^""]+)""");
+
+        // `Error Something = new("code", ...)`, with the type named on the left. Target-typed new
+        // is the ordinary way to write one of these, and this pattern used to be applied to
+        // ApplicationErrors.cs alone - on the reasoning that elsewhere `= new("...")` builds slugs
+        // and ids rather than errors. That is true, and naming the type settles it without the
+        // file name having to.
+        //
+        // What the narrower version cost: an error declared as a field on a handler was invisible
+        // here, so it was neither checked against the published catalogue nor reported as missing
+        // from it. It passed by being absent from both sides at once - and
+        // auth.invalid_credentials, the answer to every failed sign-in and the most frequently
+        // returned code in the system, was not published at all. Saying so is this check's whole
+        // job.
+        var declared = new Regex(@"\bError\s+\w+\s*=\s*new\(\s*""([^""]+)""");
+
         var codes = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var file in Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories))
@@ -226,10 +240,7 @@ public static class DocumentationRules
             var text = File.ReadAllText(file);
 
             foreach (Match m in inline.Matches(text)) codes.Add(m.Groups[1].Value);
-
-            // Only the declared table: elsewhere `= new("...")` builds slugs and ids, not errors.
-            if (Path.GetFileName(file) == "ApplicationErrors.cs")
-                foreach (Match m in central.Matches(text)) codes.Add(m.Groups[1].Value);
+            foreach (Match m in declared.Matches(text)) codes.Add(m.Groups[1].Value);
         }
 
         return codes;

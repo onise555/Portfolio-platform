@@ -30,6 +30,7 @@ MediaTests.Run();
 FeedbackTests.Run();
 ShareLinkTests.Run();
 UserTests.Run();
+TotpTests.Run();
 ManagementTests.Run();
 MarkdownSafetyTests.Run();
 ConversationTests.Run();
