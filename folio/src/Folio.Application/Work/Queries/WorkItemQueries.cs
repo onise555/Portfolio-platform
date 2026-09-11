@@ -49,15 +49,17 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
-
     private readonly ISlugRedirectStore _redirects;
+    private readonly IMediaAssetRepository _media;
 
     public GetPublishedWorkItemHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work, ISlugRedirectStore redirects)
+        IPortfolioRepository portfolios, IWorkItemRepository work, ISlugRedirectStore redirects,
+        IMediaAssetRepository media)
     {
         _portfolios = portfolios;
         _work = work;
         _redirects = redirects;
+        _media = media;
     }
 
     public async Task<Result<PublicWorkItemResult>> Handle(GetPublishedWorkItemQuery q, CancellationToken ct)
@@ -69,11 +71,14 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
         var item = await _work.GetBySlug(portfolio.Id, q.WorkSlug, ct);
 
         if (item is { State: PublicationState.Published })
+        {
             // summarise: the case study page. BUILD-PLAN U8 - the board and the system notes move
             // to their own routes, and this read carries their size instead of their contents.
+            var media = await MediaRefs.Resolve(_media, item.MediaReferences(), ct);
             return Result<PublicWorkItemResult>.Ok(
                 new PublicWorkItemResult(
-                    WorkItemProjection.ToDto(item, summarise: true, language: q.Language), null));
+                    WorkItemProjection.ToDto(item, summarise: true, language: q.Language, media: media), null));
+        }
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable under it.
         //

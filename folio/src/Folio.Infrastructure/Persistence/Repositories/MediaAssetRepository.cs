@@ -15,6 +15,9 @@ public sealed class MediaAssetRepository : IMediaAssetRepository
     public Task<MediaAsset?> GetById(MediaId id, CancellationToken ct) =>
         _db.MediaAssets.FirstOrDefaultAsync(m => m.Id == id, ct);
 
+    public async Task<IReadOnlyList<MediaAsset>> GetByIds(IReadOnlyList<MediaId> ids, CancellationToken ct) =>
+        await _db.MediaAssets.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
+
     public async Task<Page<MediaAsset>> List(
         UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct)
     {

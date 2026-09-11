@@ -23,7 +23,8 @@ public static class PortfolioProjection
     public static PortfolioPublicDto ToPublic(
         Portfolio p,
         IReadOnlyDictionary<Guid, string>? technologyNames = null,
-        AudienceLens? lens = null) =>
+        AudienceLens? lens = null,
+        IReadOnlyList<MediaRefDto>? media = null) =>
         new(
             p.Id.Value, p.Slug.Value, p.Profile.FullName, p.Profile.Headline, p.Profile.Bio,
             p.Profile.Location, p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
@@ -69,6 +70,7 @@ public static class PortfolioProjection
                     e.Description, e.Disciplines.Select(d => d.Value).ToList()))
                 .ToList(),
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
+            media ?? [],
             p.DefaultLocale);
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>

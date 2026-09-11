@@ -10,6 +10,7 @@ LayoutCardTests.Run();
 StyleTests.Run();
 ThemeTests.Run();
 WorkItemTests.Run();
+MediaReferencesTests.Run();
 BlockTests.Run();
 FacetTests.Run();
 FilmFacetTests.Run();

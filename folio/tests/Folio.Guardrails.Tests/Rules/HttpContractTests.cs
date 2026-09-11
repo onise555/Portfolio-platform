@@ -2099,6 +2099,7 @@ public static class HttpContractTests
                     bio = "One engineer, three practices, one argument.",
                     location = "Tbilisi",
                     availability = "OpenToBoth",
+                    avatarId = asset.Id,
                 },
                 "the profile"),
 
@@ -2168,7 +2169,7 @@ public static class HttpContractTests
                             issuer = "An issuer",
                             issuedOn = "2024-03-01",
                             credentialUrl = "https://certs.example/abc123",
-                            imageId = (Guid?)null,
+                            imageId = asset.Id,
                         },
                     },
                 },
@@ -2313,6 +2314,129 @@ public static class HttpContractTests
                 $"and every one of them announced itself ({announced} events for "
                 + $"{contentWrites.Length} writes) - before today they raised nothing and no cache "
                 + "was ever told");
+        }
+
+        Check.Section("HTTP / a visitor gets the pictures, not just their ids");
+
+        // Every public response referred to media by id - avatarId, a certificate's imageId, a
+        // film's videoId, a block's mediaId, a panel's imageId - and the only route that resolved
+        // an id was the owner's. The cover had been resolved inline because a list was unusable
+        // without it; everything else was a GUID a visitor could do nothing with. Each public
+        // response now carries `media`: one entry per id it mentions, with the address, the size,
+        // the alt text and the placeholder. Read anonymously, because that is who it is for.
+        {
+            // A media block and an og:image first, so the case study mentions ids of both kinds.
+            // Written with If-Match: * like the lifecycle edits below - these are the owner's.
+            foreach (var (path, body, what) in new (string, object, string)[]
+            {
+                ($"/api/v1/work/{caseStudyId}/blocks", new
+                {
+                    blocks = new object[]
+                    {
+                        new { type = "RichText", markdown = "The cut, read." },
+                        new { type = "Media", mediaId = asset.Id, mediaLayout = "Wide", caption = "The first frame." },
+                    },
+                }, "a media block"),
+                ($"/api/v1/work/{caseStudyId}/seo", new
+                {
+                    metaTitle = "Subtitle translator", metaDescription = "How a cut becomes a subtitle track.",
+                    ogImageId = asset.Id,
+                }, "an og:image"),
+            })
+            {
+                var mediaWrite = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(body) };
+                write.Headers.TryAddWithoutValidation("If-Match", "*");
+                var written = await client.SendAsync(mediaWrite);
+                Check.True(written.IsSuccessStatusCode,
+                    $"the owner writes {what} ({(int)written.StatusCode} {(written.IsSuccessStatusCode ? "" : await CodeOf(written))})");
+            }
+
+            var visitorClient = app.CreateClient();
+
+            static HashSet<Guid> MediaIds(JsonElement root) => root.TryGetProperty("media", out var list)
+                ? list.EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).ToHashSet()
+                : new HashSet<Guid>();
+
+            var home = await visitorClient.GetAsync("/api/v1/public/portfolios/system-probe");
+            using (var doc = JsonDocument.Parse(await home.Content.ReadAsStringAsync()))
+            {
+                var root = doc.RootElement;
+                var ids = MediaIds(root);
+                var avatar = root.GetProperty("avatarId").GetGuid();
+                var certificateImage = root.GetProperty("certificates")[0].GetProperty("imageId").GetGuid();
+
+                Check.True(ids.Contains(avatar), "the portfolio resolves its avatar");
+                Check.True(ids.Contains(certificateImage), "and the certificate's image");
+
+                var entry = root.GetProperty("media").EnumerateArray().First(m => m.GetProperty("id").GetGuid() == avatar);
+                var url = entry.GetProperty("url").GetString() ?? "";
+                Check.True(url.StartsWith("/media/", StringComparison.Ordinal) && url.Length > "/media/".Length,
+                    $"to an address a browser can fetch ({url})");
+                Check.True(entry.TryGetProperty("kind", out _) && entry.TryGetProperty("variants", out _),
+                    "with its kind and its encoded sizes");
+
+                var avatarBytes = await visitorClient.GetAsync(url);
+                Check.True(avatarBytes.IsSuccessStatusCode,
+                    $"and that address answers a visitor with the bytes ({(int)avatarBytes.StatusCode})");
+            }
+
+            var studyRead = await visitorClient.GetAsync("/api/v1/public/portfolios/system-probe/work/subtitle-translator");
+            using (var doc = JsonDocument.Parse(await studyRead.Content.ReadAsStringAsync()))
+            {
+                var root = doc.RootElement;
+                var ids = MediaIds(root);
+                var coverId = root.GetProperty("coverImageId").GetGuid();
+                var og = root.GetProperty("seo").GetProperty("ogImageId").GetGuid();
+
+                Check.True(ids.Contains(coverId) && ids.Contains(og),
+                    "the case study resolves its cover and its og:image");
+
+                // Every media id the item's own facets and blocks mention is in the list. Read from
+                // the response rather than from a list typed here, so a facet added later that
+                // forgets to be counted fails this rather than passing it.
+                var mentioned = new HashSet<Guid>();
+                void Collect(JsonElement e)
+                {
+                    switch (e.ValueKind)
+                    {
+                        case JsonValueKind.Object:
+                            foreach (var prop in e.EnumerateObject())
+                            {
+                                if (prop.Name is "mediaId" or "beforeMediaId" or "afterMediaId" or "videoId"
+                                    or "posterId" or "imageId" or "clipId" or "outputId"
+                                    && prop.Value.ValueKind == JsonValueKind.String)
+                                    mentioned.Add(prop.Value.GetGuid());
+                                else if (prop.Name == "referenceIds")
+                                    foreach (var r in prop.Value.EnumerateArray()) mentioned.Add(r.GetGuid());
+                                else Collect(prop.Value);
+                            }
+                            break;
+                        case JsonValueKind.Array:
+                            foreach (var child in e.EnumerateArray()) Collect(child);
+                            break;
+                    }
+                }
+                Collect(root.GetProperty("blocks"));
+                Collect(root.GetProperty("facets"));
+
+                var unresolved = mentioned.Where(id => !ids.Contains(id)).ToList();
+                Check.True(mentioned.Count > 0 && unresolved.Count == 0,
+                    unresolved.Count == 0
+                        ? $"and every one of the {mentioned.Count} media id(s) its blocks and facets mention"
+                        : $"but {unresolved.Count} id(s) its blocks and facets mention are not in media: "
+                          + string.Join(", ", unresolved.Take(5)));
+            }
+
+            var board = await visitorClient.GetAsync(
+                "/api/v1/public/portfolios/system-probe/work/subtitle-translator/panels?page=1&size=2");
+            using (var doc = JsonDocument.Parse(await board.Content.ReadAsStringAsync()))
+            {
+                var items = doc.RootElement.GetProperty("items").EnumerateArray().ToList();
+                Check.True(items.Count == 2 && items.All(p =>
+                        p.TryGetProperty("image", out var img) && img.ValueKind == JsonValueKind.Object
+                        && img.GetProperty("id").GetGuid() == p.GetProperty("imageId").GetGuid()),
+                    "and each panel on a board page arrives with its image resolved beside its id");
+            }
         }
 
         Check.Section("HTTP / created, read, edited, removed");

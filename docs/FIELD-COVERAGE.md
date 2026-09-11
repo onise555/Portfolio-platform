@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**472 fields** on **76 schemas** from **23 public GET routes**: 351 shown, 76 spec, 7 head, 38 mechanics.
+**492 fields** on **78 schemas** from **23 public GET routes**: 370 shown, 76 spec, 7 head, 39 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -32,6 +32,7 @@ Four destinations:
 | `PortfolioPublicDto` | `contact` | Contact › `folio-contact-section`; footer |
 | `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
 | `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
+| `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |
 | `PortfolioPublicDto` | `themeId` | mechanics — the theme loader fetches the palette by id |
 | `PortfolioPublicDto` | `id`, `slug` | mechanics — routing key and identity |
 | `SectionDto` | `kind`, `order`, `isVisible`, `key` | `folio-section-host` — dispatch, order, visibility, anchor |
@@ -64,6 +65,7 @@ Four destinations:
 | `WorkItemDto` | `facets` | Case study › `folio-facet-panel` |
 | `WorkItemDto` | `blocks` | Case study › `folio-block-host` |
 | `WorkItemDto` | `disciplineIds` | Case study — the lens decides which facet leads |
+| `WorkItemDto` | `media` | `folio-media` — the resolved assets behind every media id the item mentions: cover, og:image, blocks, facets |
 | `WorkItemDto` | `seo` | head — `folio-seo` |
 | `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
 | `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
@@ -76,6 +78,7 @@ Four destinations:
 | `GameFacetDto` | `engine`, `engineVersion`, `renderPipeline`, `platforms`, `inputs`, `status`, `genre`, `playableUrl`, `stores`, `teamSize`, `myRole`, `jamName`, `jamPlacement`, `buildSizeMb`, `playtime`, `systemNames` | Case study › `folio-facet-game` |
 | `GameFacetDto` | `systems` | Case study › `folio-systems` — the full list comes from `/systems` |
 | `SystemNoteDto` | `order`, `name`, `problem`, `approach`, `language`, `snippet`, `sourceUrl`, `clipId` | Case study › `folio-systems` |
+| `SystemNoteDto` | `clip` | Case study › `folio-systems` — the clip resolved, on the systems route |
 | `StorePageDto` | `store`, `url` | `folio-facet-game`, `folio-play-panel` |
 | `PlayableDto` | `status`, `playableUrl`, `stores`, `platforms`, `inputs`, `buildSizeMb`, `playtime` | Case study › `folio-play-panel` |
 | `FilmFacetDto` | `format`, `role`, `videoId`, `posterId`, `durationSeconds`, `client`, `toolIds`, `aspect`, `spokenLanguage`, `subtitles`, `externalUrl`, `credits` | Case study › `folio-facet-film` — player, poster, duration, format, role, client, tools, language, subtitles, credits |
@@ -83,6 +86,7 @@ Four destinations:
 | `AspectDto` | `width`, `height` | `folio-facet-film`, `folio-storyboard` — the frame ratio |
 | `SequenceFacetDto` | `panels`, `aspect`, `frameRate`, `boardNote`, `panelCount` | Case study › `folio-storyboard` — panels come from `/panels` |
 | `PanelDto` | `order`, `imageId`, `shotNumber`, `slugline`, `action`, `dialogue`, `cameraNote`, `lensMm`, `durationMs`, `out`, `deliveredShotId` | Case study › `folio-storyboard` — one panel |
+| `PanelDto` | `image`, `deliveredShot` | Case study › `folio-storyboard` — the panel's picture and the shot it became, resolved on the board page |
 | `PanelDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Case study › `folio-pager` |
 | `GalleryFacetDto` | `items`, `layout` | Case study › `folio-facet-gallery` |
 | `GalleryItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-gallery` |
@@ -112,6 +116,7 @@ Four destinations:
 | `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
+| `PageDto` | `media` | `folio-media` — the resolved assets behind the blocks and the og:image |
 | `PageDto` | `showInFooter`, `order` | `folio-footer` — whether and where it is linked |
 | `PageDto` | `id`, `slug`, `state` | mechanics — routing, identity; state is Published on a public route |
 | `PageSummaryDto` | `title`, `slug`, `showInFooter`, `order` | `folio-footer` — the owner's pages, in order |
@@ -131,6 +136,9 @@ Four destinations:
 | `ToolDto` | `id` | mechanics — the key `toolIds` points at |
 | `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |
 | `TagDto` | `id` | mechanics — the key `tagIds` points at |
+| `MediaRefDto` | `url`, `kind`, `altText`, `width`, `height`, `placeholder`, `focalX`, `focalY`, `durationMs`, `variants` | `folio-media` — src, `<img>` vs `<video>`, alt, aspect, blur-up, object-position, srcset |
+| `MediaRefDto` | `id` | mechanics — the key every media id resolves through |
+| `MediaVariantRefDto` | `format`, `width`, `url` | `folio-media` — one `srcset` candidate |
 | `ArchitectureDto` | `summary`, `layers`, `enforcedRules`, `verification`, `totalChecks`, `lastVerifiedAt` | Colophon › `folio-colophon` — the platform's own architecture, linked from the footer |
 | `LayerDto` | `name`, `responsibility`, `dependsOn` | Colophon › `folio-colophon` |
 | `EnforcedRuleDto` | `rule`, `enforcedBy` | Colophon › `folio-colophon` |

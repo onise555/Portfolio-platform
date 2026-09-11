@@ -78,7 +78,7 @@ public static class ManagementUseCaseTests
         var unpublish = new UnpublishPageHandler(w.Pages, w.Portfolios, w.Uow);
         var deletePage = new DeletePageHandler(w.Pages, w.Portfolios, w.Uow);
         var listPages = new ListPagesHandler(w.Pages, w.Portfolios);
-        var getPage = new GetPageHandler(w.Pages, w.Portfolios);
+        var getPage = new GetPageHandler(w.Pages, w.Portfolios, w.Media);
 
         Check.Fails(
             await createPage.Handle(new CreatePageCommand(owner, portfolio, "Manifesto", "x", "X", true, 0), ct),

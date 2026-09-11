@@ -93,6 +93,9 @@ public sealed record PortfolioPublicDto(
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
     SeoDto Seo,
+    // Every asset the ids above point at - the avatar, the certificates' images, the og:image -
+    // resolved once. See MediaRefDto.
+    IReadOnlyList<MediaRefDto> Media,
     // The language the portfolio is written in, so a renderer can set <html lang> to what is
     // actually on the page. It was "en" by assumption everywhere, which for a Georgian owner
     // was a claim, not a default.

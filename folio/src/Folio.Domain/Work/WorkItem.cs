@@ -528,4 +528,67 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
             Raise(new WorkItemSlugChanged(Id, old.Value, newSlug.Value, clock.UtcNow));
         return Result.Ok();
     }
+
+    /// <summary>
+    /// Every media asset this item refers to, by id. The cover, the og:image, the media and
+    /// comparison blocks, and inside the facets: a film's video and poster, a gallery's items, a
+    /// sequence's panel images and delivered shots, a game's system clips, a provenance step's
+    /// references and output.
+    ///
+    /// <para>Written here rather than in a projection because the aggregate is the one thing
+    /// that knows where it keeps its pictures. Every public response carried these as bare ids,
+    /// and the only route that resolved an id was the owner's - so a visitor could be sent a
+    /// case study and draw its cover and nothing else. The public projections resolve this set
+    /// once and ship it beside the ids.</para>
+    /// </summary>
+    public IReadOnlySet<MediaId> MediaReferences()
+    {
+        var ids = new HashSet<MediaId>();
+
+        if (CoverImage is { } cover) ids.Add(cover);
+        if (Seo.OgImage is { } og) ids.Add(og);
+
+        foreach (var block in _blocks)
+        {
+            switch (block)
+            {
+                case MediaBlock m: ids.Add(m.Media); break;
+                case ComparisonBlock c: ids.Add(c.Before); ids.Add(c.After); break;
+            }
+        }
+
+        foreach (var facet in _facets)
+        {
+            switch (facet)
+            {
+                case FilmFacet f:
+                    if (f.Video is { } v) ids.Add(v);
+                    if (f.Poster is { } p) ids.Add(p);
+                    break;
+                case GalleryFacet g:
+                    foreach (var item in g.Items) ids.Add(item.Media);
+                    break;
+                case SequenceFacet s:
+                    foreach (var panel in s.Panels)
+                    {
+                        ids.Add(panel.Image);
+                        if (panel.DeliveredShot is { } shot) ids.Add(shot);
+                    }
+                    break;
+                case GameFacet game:
+                    foreach (var note in game.Systems)
+                        if (note.Clip is { } clip) ids.Add(clip);
+                    break;
+                case ProvenanceFacet prov:
+                    foreach (var step in prov.Steps)
+                    {
+                        foreach (var r in step.References) ids.Add(r);
+                        if (step.Output is { } o) ids.Add(o);
+                    }
+                    break;
+            }
+        }
+
+        return ids;
+    }
 }

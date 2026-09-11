@@ -23,7 +23,9 @@ public sealed record PageSummaryDto(
 
 public sealed record PageDto(
     Guid Id, string Slug, string Title, string Kind, string State,
-    bool ShowInFooter, int Order, SeoDto Seo, IReadOnlyList<BlockDto> Blocks);
+    bool ShowInFooter, int Order, SeoDto Seo, IReadOnlyList<BlockDto> Blocks,
+    // Every asset the blocks and the og:image point at, resolved once. See MediaRefDto.
+    IReadOnlyList<MediaRefDto> Media);
 
 public sealed record MediaCollectionDto(
     Guid Id, string Name, string Kind, Guid? WorkItemId, IReadOnlyList<Guid> MediaIds);

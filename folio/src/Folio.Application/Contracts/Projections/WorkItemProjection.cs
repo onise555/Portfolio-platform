@@ -49,12 +49,12 @@ public static class WorkItemProjection
     /// </summary>
     public static WorkItemDto ToDto(
         WorkItem w, bool asOwner = false, AudienceLens? lens = null, bool summarise = false,
-        string? language = null) =>
-        Build(w, w.InLanguage(language), asOwner, lens, summarise);
+        string? language = null, IReadOnlyList<MediaRefDto>? media = null) =>
+        Build(w, w.InLanguage(language), asOwner, lens, summarise, media ?? []);
 
     private static WorkItemDto Build(
         WorkItem w, (string Title, string Summary, string Language) text,
-        bool asOwner, AudienceLens? lens, bool summarise) =>
+        bool asOwner, AudienceLens? lens, bool summarise, IReadOnlyList<MediaRefDto> media) =>
         new(w.Id.Value, w.PortfolioId.Value, text.Title, text.Summary, w.Slug.Value,
             w.CoverImage?.Value, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
             new SeoDto(w.Seo.MetaTitle, w.Seo.MetaDescription, w.Seo.OgImage?.Value),
@@ -69,6 +69,7 @@ public static class WorkItemProjection
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Facets.Select(f => FacetMapper.FromDomain(f, asOwner, summarise)).ToList(),
             w.Awards.Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value)).ToList(),
+            media,
             w.PrimaryLanguage,
             w.ScheduledPublishAt);
 }

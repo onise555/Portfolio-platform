@@ -375,4 +375,18 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
             Raise(new PortfolioSlugChanged(Id, old.Value, newSlug.Value, clock.UtcNow));
         return Result.Ok();
     }
+
+    /// <summary>
+    /// Every media asset the portfolio itself refers to: the avatar, the og:image, and each
+    /// certificate's image. See <see cref="Work.WorkItem.MediaReferences"/> for why.
+    /// </summary>
+    public IReadOnlySet<MediaId> MediaReferences()
+    {
+        var ids = new HashSet<MediaId>();
+        if (Profile.Avatar is { } avatar) ids.Add(avatar);
+        if (Seo.OgImage is { } og) ids.Add(og);
+        foreach (var c in _certificates)
+            if (c.Image is { } image) ids.Add(image);
+        return ids;
+    }
 }

@@ -34,7 +34,10 @@ public sealed record StorePageDto(string Store, string Url);
 
 public sealed record SystemNoteDto(
     int Order, string Name, string Problem, string Approach,
-    string? Language = null, string? Snippet = null, string? SourceUrl = null, Guid? ClipId = null);
+    string? Language = null, string? Snippet = null, string? SourceUrl = null, Guid? ClipId = null,
+    // ClipId resolved, on the /systems route. Null inside a facet, where the clip is listed
+    // in the item's media instead.
+    MediaRefDto? Clip = null);
 
 public sealed record GameFacetDto(
     string Engine, IReadOnlyList<string> Platforms, string Status,
@@ -70,7 +73,10 @@ public sealed record PanelDto(
     int Order, Guid ImageId, string ShotNumber,
     string? Slugline = null, string? Action = null, string? Dialogue = null,
     string? CameraNote = null, int? LensMm = null, int? DurationMs = null,
-    string? Out = null, Guid? DeliveredShotId = null);
+    string? Out = null, Guid? DeliveredShotId = null,
+    // ImageId and DeliveredShotId resolved, on the /panels route - the board is paged, so
+    // its media rides with each page rather than with the item.
+    MediaRefDto? Image = null, MediaRefDto? DeliveredShot = null);
 
 /// <summary>
 /// A board. <c>PanelCount</c> is what the public case study carries instead of the panels: it is

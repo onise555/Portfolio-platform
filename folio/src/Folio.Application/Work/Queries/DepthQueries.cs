@@ -58,11 +58,21 @@ public abstract class DepthQueryHandler
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
+    private readonly IMediaAssetRepository _media;
 
-    protected DepthQueryHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
+    protected DepthQueryHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IMediaAssetRepository media)
     {
         _portfolios = portfolios;
         _work = work;
+        _media = media;
+    }
+
+    /// <summary>The assets behind the ids, keyed for the page or list being built.</summary>
+    protected async Task<IReadOnlyDictionary<Guid, MediaRefDto>> Media(IEnumerable<MediaId?> ids, CancellationToken ct)
+    {
+        var wanted = ids.OfType<MediaId>().ToHashSet();
+        var refs = await MediaRefs.Resolve(_media, wanted, ct);
+        return refs.ToDictionary(r => r.Id);
     }
 
     protected async Task<WorkItem?> Published(string portfolioSlug, string workSlug, CancellationToken ct)
@@ -78,8 +88,8 @@ public abstract class DepthQueryHandler
 public sealed class GetWorkPanelsHandler
     : DepthQueryHandler, IQueryHandler<GetWorkPanelsQuery, Page<PanelDto>>
 {
-    public GetWorkPanelsHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
-        : base(portfolios, work) { }
+    public GetWorkPanelsHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IMediaAssetRepository media)
+        : base(portfolios, work, media) { }
 
     public async Task<Result<Page<PanelDto>>> Handle(GetWorkPanelsQuery q, CancellationToken ct)
     {
@@ -95,11 +105,19 @@ public sealed class GetWorkPanelsHandler
         var size = q.Size is > 0 and <= 100 ? q.Size.Value : DepthPaging.PanelsPerPage;
         var page = q.Page is > 0 ? q.Page.Value : 1;
 
-        var slice = panels.Skip((page - 1) * size).Take(size)
+        var window = panels.Skip((page - 1) * size).Take(size).ToList();
+
+        // The media rides with the page, not the item: sixty panels is sixty pictures, and the
+        // case study read stopped carrying the panels for exactly that reason.
+        var media = await Media(window.SelectMany(p => new MediaId?[] { p.Image, p.DeliveredShot }), ct);
+
+        var slice = window
             .Select(p => new PanelDto(
                 p.Order, p.Image.Value, p.ShotNumber,
                 p.Slugline, p.Action, p.Dialogue, p.CameraNote,
-                p.LensMm, p.DurationMs, p.Out?.ToString(), p.DeliveredShot?.Value))
+                p.LensMm, p.DurationMs, p.Out?.ToString(), p.DeliveredShot?.Value,
+                media.GetValueOrDefault(p.Image.Value),
+                p.DeliveredShot is { } shot ? media.GetValueOrDefault(shot.Value) : null))
             .ToList();
 
         return Result<Page<PanelDto>>.Ok(new Page<PanelDto>(slice, panels.Count, page, size));
@@ -109,8 +127,8 @@ public sealed class GetWorkPanelsHandler
 public sealed class GetWorkSystemsHandler
     : DepthQueryHandler, IQueryHandler<GetWorkSystemsQuery, IReadOnlyList<SystemNoteDto>>
 {
-    public GetWorkSystemsHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
-        : base(portfolios, work) { }
+    public GetWorkSystemsHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IMediaAssetRepository media)
+        : base(portfolios, work, media) { }
 
     public async Task<Result<IReadOnlyList<SystemNoteDto>>> Handle(
         GetWorkSystemsQuery q, CancellationToken ct)
@@ -119,12 +137,15 @@ public sealed class GetWorkSystemsHandler
         if (item is null) return Result<IReadOnlyList<SystemNoteDto>>.Fail(ApplicationErrors.WorkNotFound);
 
         var game = item.Facets.OfType<GameFacet>().FirstOrDefault();
+        var systems = game?.Systems.OrderBy(n => n.Order).ToList() ?? new List<SystemNote>();
+        var media = await Media(systems.Select(n => n.Clip), ct);
 
-        var notes = game?.Systems.OrderBy(n => n.Order)
+        var notes = systems
             .Select(n => new SystemNoteDto(
                 n.Order, n.Name, n.Problem, n.Approach,
-                n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value))
-            .ToList() ?? new List<SystemNoteDto>();
+                n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value,
+                n.Clip is { } clip ? media.GetValueOrDefault(clip.Value) : null))
+            .ToList();
 
         return Result<IReadOnlyList<SystemNoteDto>>.Ok(notes);
     }
@@ -133,8 +154,8 @@ public sealed class GetWorkSystemsHandler
 public sealed class GetWorkPlayHandler
     : DepthQueryHandler, IQueryHandler<GetWorkPlayQuery, PlayableDto>
 {
-    public GetWorkPlayHandler(IPortfolioRepository portfolios, IWorkItemRepository work)
-        : base(portfolios, work) { }
+    public GetWorkPlayHandler(IPortfolioRepository portfolios, IWorkItemRepository work, IMediaAssetRepository media)
+        : base(portfolios, work, media) { }
 
     public async Task<Result<PlayableDto>> Handle(GetWorkPlayQuery q, CancellationToken ct)
     {

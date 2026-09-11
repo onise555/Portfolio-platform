@@ -131,7 +131,7 @@ public static class WorkUseCaseTests
                     new[] { openStep, heldStep }, "Written, then framed."))), default),
             "a provenance facet with one open and one withheld step is stored");
 
-        var visitorRead = new GetPublishedWorkItemHandler(w.Portfolios, w.Work, w.Redirects);
+        var visitorRead = new GetPublishedWorkItemHandler(w.Portfolios, w.Work, w.Redirects, w.Media);
         var portfolioSlugForWork = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
         var projectSlug = (await w.Work.GetById(new Folio.Domain.Common.WorkItemId(project.Value), default))!.Slug.Value;
 

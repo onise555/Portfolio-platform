@@ -58,11 +58,13 @@ public sealed class GetPageHandler : IQueryHandler<GetPageQuery, PageDto>
 {
     private readonly IPageRepository _pages;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IMediaAssetRepository _media;
 
-    public GetPageHandler(IPageRepository pages, IPortfolioRepository portfolios)
+    public GetPageHandler(IPageRepository pages, IPortfolioRepository portfolios, IMediaAssetRepository media)
     {
         _pages = pages;
         _portfolios = portfolios;
+        _media = media;
     }
 
     public async Task<Result<PageDto>> Handle(GetPageQuery q, CancellationToken ct)
@@ -75,9 +77,11 @@ public sealed class GetPageHandler : IQueryHandler<GetPageQuery, PageDto>
 
         // A draft page answers not-found rather than forbidden: to a visitor it does not exist,
         // and saying "it exists but you cannot see it" leaks what is being worked on.
-        return page is null || page.State != PublicationState.Published
-            ? Result<PageDto>.Fail(ApplicationErrors.PageNotFound)
-            : Result<PageDto>.Ok(PageMapper.ToDto(page));
+        if (page is null || page.State != PublicationState.Published)
+            return Result<PageDto>.Fail(ApplicationErrors.PageNotFound);
+
+        var media = await MediaRefs.Resolve(_media, page.MediaReferences(), ct);
+        return Result<PageDto>.Ok(PageMapper.ToDto(page, media));
     }
 }
 
@@ -295,9 +299,10 @@ public static class PageMapper
         new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
             p.ShowInFooter, p.Order);
 
-    public static PageDto ToDto(Page p) =>
+    public static PageDto ToDto(Page p, IReadOnlyList<MediaRefDto>? media = null) =>
         new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
             p.ShowInFooter, p.Order,
-            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription),
-            p.Blocks.Select(BlockMapper.FromDomain).ToList());
+            new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
+            p.Blocks.Select(BlockMapper.FromDomain).ToList(),
+            media ?? []);
 }

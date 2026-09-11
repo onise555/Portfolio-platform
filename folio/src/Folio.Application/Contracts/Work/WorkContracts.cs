@@ -55,6 +55,10 @@ public sealed record WorkItemDto(
     IReadOnlyList<Guid> DisciplineIds,
     IReadOnlyList<FacetDto> Facets,
     IReadOnlyList<AwardDto> Awards,
+    // Every asset the ids in this item point at - cover, og:image, media and comparison
+    // blocks, a film's video and poster, a gallery, a game's clips, provenance references and
+    // outputs - resolved once. See MediaRefDto.
+    IReadOnlyList<MediaRefDto> Media,
     // The language Title and Summary are written in, which decides the item's hreflang and which
     // language it will refuse a translation into.
     string PrimaryLanguage,

@@ -24,13 +24,16 @@ public sealed class GetPublicPortfolioHandler : IQueryHandler<GetPublicPortfolio
     private readonly IPortfolioRepository _portfolios;
     private readonly ITechnologyRepository _technologies;
     private readonly ISlugRedirectStore _redirects;
+    private readonly IMediaAssetRepository _media;
 
     public GetPublicPortfolioHandler(
-        IPortfolioRepository portfolios, ITechnologyRepository technologies, ISlugRedirectStore redirects)
+        IPortfolioRepository portfolios, ITechnologyRepository technologies, ISlugRedirectStore redirects,
+        IMediaAssetRepository media)
     {
         _portfolios = portfolios;
         _technologies = technologies;
         _redirects = redirects;
+        _media = media;
     }
 
     public async Task<Result<PublicPortfolioResult>> Handle(GetPublicPortfolioQuery q, CancellationToken ct)
@@ -40,8 +43,9 @@ public sealed class GetPublicPortfolioHandler : IQueryHandler<GetPublicPortfolio
         if (portfolio is { State: PublicationState.Published })
         {
             var names = await TechnologyNames.For(_technologies, portfolio, ct);
+            var media = await MediaRefs.Resolve(_media, portfolio.MediaReferences(), ct);
             return Result<PublicPortfolioResult>.Ok(
-                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names), null));
+                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names, media: media), null));
         }
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable.

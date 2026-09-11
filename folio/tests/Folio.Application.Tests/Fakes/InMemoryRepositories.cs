@@ -325,6 +325,9 @@ public sealed class FakeMediaAssetRepository : IMediaAssetRepository
     public Task<MediaAsset?> GetById(MediaId id, CancellationToken ct) =>
         Task.FromResult<MediaAsset?>(Items.TryGetValue(id, out var m) ? m : null);
 
+    public Task<IReadOnlyList<MediaAsset>> GetByIds(IReadOnlyList<MediaId> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MediaAsset>>(ids.Where(Items.ContainsKey).Select(id => Items[id]).ToList());
+
     public Task<Page<MediaAsset>> List(UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct)
     {
         var all = Items.Values

@@ -145,4 +145,23 @@ public sealed class Page : AggregateRoot<PageId>
             return Result.Fail(new Error("page.order", "Order cannot be negative."));
         return Result.Ok();
     }
+
+    /// <summary>
+    /// Every media asset the page's blocks and og:image refer to. See
+    /// <see cref="Work.WorkItem.MediaReferences"/> for why.
+    /// </summary>
+    public IReadOnlySet<MediaId> MediaReferences()
+    {
+        var ids = new HashSet<MediaId>();
+        if (Seo.OgImage is { } og) ids.Add(og);
+        foreach (var block in _blocks)
+        {
+            switch (block)
+            {
+                case Work.MediaBlock m: ids.Add(m.Media); break;
+                case Work.ComparisonBlock c: ids.Add(c.Before); ids.Add(c.After); break;
+            }
+        }
+        return ids;
+    }
 }
