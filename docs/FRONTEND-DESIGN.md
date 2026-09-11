@@ -8,7 +8,7 @@ either, the code was right and the document was stale. That happened twice — t
 the palette — and both times the rule was the same: **the code is what a browser renders, so it
 is what this document describes.**
 
-The previous revision was written against 104 endpoints. There are 200, twenty-six of them
+The previous revision was written against 104 endpoints. There are 201, twenty-seven of them
 public. It did not know about throughlines, the share link's own page, or the four sub-resources
 a game case study has. This one is derived from the contract, and the field-coverage guardrail
 (§18) is what stops it going stale again.
@@ -39,7 +39,7 @@ Anything below that looks unusual is unusual on purpose.
 
 ## 2. Pages
 
-Derived from the twenty-six public routes. Ten templates, fourteen routes.
+Derived from the twenty-seven public routes. Ten templates, fourteen routes.
 
 **Navigation goes to pages, never to anchors.** An earlier mock-up linked Work, About and
 Contact to sections of Home. That makes one long page pretending to be a site, and it makes the
@@ -500,8 +500,8 @@ asserted.
 
 1. **Field coverage.** Every property the contract declares on a public DTO is rendered by some
    component, or named in an allowance with a reason. The rule that would have caught `sections`
-   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 464 fields the 22
-   public GET routes return - 344 shown, 76 spec, 7 head, 37 mechanics - and
+   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 472 fields the 23
+   public GET routes return - 351 shown, 76 spec, 7 head, 38 mechanics - and
    `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions.
    The mock-up showed twenty-five of those fields; this is why a mock-up is not a plan.
 2. **Route coverage.** Every public route in the contract is consumed by some page, or named.

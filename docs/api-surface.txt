@@ -65,6 +65,7 @@ GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/play -> 200,400,40
 GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/related -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/systems -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug} -> 200,400,404,409,500
+GET /api/v1/public/portfolios/{slug}/awards -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/cv -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/llms.txt -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/search -> 200

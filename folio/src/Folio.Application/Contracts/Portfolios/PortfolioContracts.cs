@@ -1,3 +1,5 @@
+using Folio.Domain.Portfolios;
+
 namespace Folio.Application.Contracts;
 
 // A module's DTOs form one contract surface and version together, so they share a file
@@ -47,6 +49,16 @@ public sealed record SkillDto(
     IReadOnlyList<Guid>? DisciplineIds = null, IReadOnlyList<Guid>? Evidence = null);
 
 public sealed record AwardDto(string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url);
+
+/// <summary>
+/// An award with the work it was given for. <see cref="SectionKind.Awards"/> exists so a page has
+/// somewhere to gather them, and until this shape nothing gathered them: awards were on each
+/// <c>WorkItemDto</c> and nowhere else, so a section would have needed every case study loaded to
+/// show one line. The work's title and slug are here so the line can say "for Signal Loss →".
+/// </summary>
+public sealed record PortfolioAwardDto(
+    string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url,
+    Guid WorkItemId, string WorkTitle, string WorkSlug);
 
 public sealed record LanguageDto(string Name, string Proficiency);
 

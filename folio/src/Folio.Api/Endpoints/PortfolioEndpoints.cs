@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Portfolios;
+using Folio.Application.Work;
 using Folio.Domain.Common;
 
 namespace Folio.Api.Endpoints;
@@ -36,6 +37,18 @@ public static class PortfolioEndpoints
             .WithName("GetPublicPortfolio")
             .Produces<PortfolioPublicDto>(StatusCodes.Status200OK)
             .WithSummary("Drafts answer 404; renamed slugs answer 301.");
+
+        // SectionKind.Awards exists so a page has somewhere to gather the awards, and until this
+        // route nothing gathered them: each case study carried its own, and a section would have
+        // needed every case study loaded to show one line. Public and cached like the portfolio.
+        group.MapGet("/{slug}/awards", async (string slug, HttpContext http,
+                IQueryHandler<ListAwardsQuery, IReadOnlyList<PortfolioAwardDto>> h,
+                CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new ListAwardsQuery(slug), ct)))
+            .WithName("ListAwards")
+            .Produces<IReadOnlyList<PortfolioAwardDto>>(StatusCodes.Status200OK)
+            .WithSummary("Every award on every published work item, newest first, each naming "
+                         + "the work it was given for. The Awards section reads this.");
     }
 
     private static void MapOwner(IEndpointRouteBuilder app)

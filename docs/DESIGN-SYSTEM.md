@@ -1,6 +1,6 @@
 # Folio — design system
 
-Derived from the API, not from a moodboard. 200 endpoints - twenty-six of them public - decide what pages exist, what each
+Derived from the API, not from a moodboard. 201 endpoints - twenty-seven of them public - decide what pages exist, what each
 one must be able to show, and therefore what components have to exist and in which states.
 
 Generated with `ui-ux-pro-max` (pattern: Portfolio Grid · palette: Portfolio monochrome) and then

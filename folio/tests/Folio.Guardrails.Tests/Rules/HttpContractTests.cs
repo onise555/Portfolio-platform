@@ -2491,6 +2491,15 @@ public static class HttpContractTests
                 },
             });
 
+        // The section that gathers awards has a route to read, and it names the work each award
+        // was for - without that a visitor would see "Best pipeline" and not know for what.
+        var awardsPage = await app.CreateClient().GetAsync("/api/v1/public/portfolios/system-probe/awards");
+        var awardsBody = awardsPage.IsSuccessStatusCode ? await awardsPage.Content.ReadAsStringAsync() : "";
+        Check.True(awardsPage.IsSuccessStatusCode
+                   && awardsBody.Contains("\"Best pipeline\"", StringComparison.Ordinal)
+                   && awardsBody.Contains("\"workSlug\":\"subtitle-translator\"", StringComparison.Ordinal),
+            $"the award just written is gathered by /awards, naming the work it was for ({(int)awardsPage.StatusCode})");
+
         await Edit("a translation", HttpMethod.Put, $"/api/v1/work/{caseStudyId}/translations/ka",
             new { title = "სუბტიტრების მთარგმნელი", summary = "როგორ იქცევა მონტაჟი სუბტიტრების ტრეკად." });
 

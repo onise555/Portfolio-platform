@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**464 fields** on **75 schemas** from **22 public GET routes**: 344 shown, 76 spec, 7 head, 37 mechanics.
+**472 fields** on **76 schemas** from **23 public GET routes**: 351 shown, 76 spec, 7 head, 38 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -67,7 +67,9 @@ Four destinations:
 | `WorkItemDto` | `seo` | head — `folio-seo` |
 | `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
 | `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
-| `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study`; About › `folio-awards-section` |
+| `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study` — the awards this work received |
+| `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" |
+| `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to |
 | `FacetDto` | `type`, `code`, `game`, `film`, `sequence`, `gallery`, `design`, `provenance` | Case study › `folio-facet-panel` — type picks the panel |
 | `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |
 | `RepoStatsDto` | `stars`, `forks`, `primaryLanguage`, `lastCommit`, `testCount`, `guardrailCount` | Case study › `folio-facet-code` — the stats row |
