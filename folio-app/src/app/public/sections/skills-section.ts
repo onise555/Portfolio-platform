@@ -1,0 +1,120 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { PortfolioSection, Skill } from '../../core/api/models';
+import { SiteStore } from '../../core/site/site';
+import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
+
+/**
+ * `SectionKind.Skills`. Every field of `SkillDto`: the name, the tier, the level, the note,
+ * the evidence as links to the work that proves it, and the disciplines as labels. On Home, the core tier as one line; on
+ * About, both tiers in full.
+ *
+ * §7: the lens decides order and emphasis. An engineer sees the stack sorted by level; a
+ * recruiter and a client see the owner's own order, which is the tier.
+ */
+@Component({
+  selector: 'folio-skills-section',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.section--teaser]': 'teaser()' },
+  styleUrl: './section.css',
+  template: `
+    <h2 class="section__heading" [id]="'section-' + section().key">
+      <small>Skills</small>
+      {{ section().title ?? title }}
+    </h2>
+
+    <div class="section__body">
+      @if (teaser()) {
+        <ul class="chips" aria-label="Core skills">
+          @for (s of primary(); track s.technologyId) {
+            <li class="chip chip--accent">{{ s.technologyName }}</li>
+          } @empty {
+            <li class="section__empty">No skills listed yet.</li>
+          }
+        </ul>
+        @if (skills().length > 0) {
+          <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All skills →</a>
+        }
+      } @else {
+        @for (tier of tiers(); track tier.name) {
+          <h3 class="skills__tier">{{ tier.label }}</h3>
+          <ul class="rows">
+            @for (s of tier.skills; track s.technologyId) {
+              <li class="row skills__row">
+                <p class="row__title">{{ s.technologyName }}</p>
+                <p class="meta">
+                  <span>{{ level(s) }}</span>
+                  @for (d of disciplines(s); track d) {
+                    <span>{{ d }}</span>
+                  }
+                </p>
+                @if (s.note) {
+                  <p class="row__text">{{ s.note }}</p>
+                }
+                @if (s.evidenceWork?.length) {
+                  <p class="skills__evidence">
+                    Proved in
+                    @for (w of s.evidenceWork; track w.id; let last = $last) {
+                      <a [routerLink]="['/work', w.slug]">{{ w.title }}</a>{{ last ? '' : ', ' }}
+                    }
+                  </p>
+                }
+              </li>
+            }
+          </ul>
+        } @empty {
+          <p class="section__empty">No skills listed yet.</p>
+        }
+      }
+    </div>
+  `,
+  styles: `
+    .skills__tier {
+      font-family: var(--folio-font-text);
+      font-size: var(--folio-step--1);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--folio-text-muted);
+      margin: 0 0 var(--folio-space-3);
+    }
+    .skills__tier + .rows { margin-block-end: var(--folio-space-5); }
+    .skills__row { grid-template-columns: minmax(0, 1fr); }
+    .skills__evidence { margin: var(--folio-space-1) 0 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+  `
+})
+export class SkillsSection {
+  private readonly site = inject(SiteStore);
+
+  readonly section = input.required<PortfolioSection>();
+  readonly skills = input.required<readonly Skill[]>();
+  readonly density = input<'teaser' | 'full'>('full');
+
+  readonly title = SECTION_TITLES.Skills;
+  readonly teaser = computed(() => this.density() === 'teaser');
+
+  readonly primary = computed(() => this.ordered().filter(s => s.tier === 'Primary'));
+
+  readonly tiers = computed(() =>
+    (['Primary', 'Secondary'] as const)
+      .map(name => ({ name, label: label(SKILL_TIER, name), skills: this.ordered().filter(s => s.tier === name) }))
+      .filter(t => t.skills.length > 0)
+  );
+
+  private readonly ordered = computed(() => {
+    const skills = [...this.skills()];
+    if (this.site.lens() === 'Engineer') {
+      const rank = ['Expert', 'Advanced', 'Proficient', 'Familiar', 'Learning'];
+      skills.sort((a, b) => rank.indexOf(a.level ?? '') - rank.indexOf(b.level ?? ''));
+    }
+    return skills;
+  });
+
+  level(s: Skill): string {
+    return label(SKILL_LEVEL, s.level);
+  }
+
+  disciplines(s: Skill): string[] {
+    return this.site.disciplineNames(s.disciplineIds);
+  }
+}

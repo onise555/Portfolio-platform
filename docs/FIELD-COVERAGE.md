@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**494 fields** on **78 schemas** from **23 public GET routes**: 372 shown, 76 spec, 7 head, 39 mechanics.
+**498 fields** on **79 schemas** from **23 public GET routes**: 374 shown, 76 spec, 7 head, 41 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -40,7 +40,11 @@ Four destinations:
 | `SectionDto` | `filter` | `folio-work-section` — the query the section runs |
 | `SectionDto` | `layout`, `motion`, `style`, `lens` | spec — applied by `folio-section-host` |
 | `WorkFilterDto` | `facets`, `disciplineIds`, `tagIds` | `folio-work-section` — the facets, disciplines and tags the section asks `/work` for |
-| `SkillDto` | `technologyName`, `tier`, `level`, `note`, `evidence` | About › `folio-skills-section` — name, tier, level, note, evidence lines |
+| `SkillDto` | `technologyName`, `tier`, `level`, `note` | About › `folio-skills-section` — name, tier, level, note |
+| `SkillDto` | `evidence` | mechanics — the work ids the skill cites; `evidenceWork` is their resolved form |
+| `SkillDto` | `evidenceWork` | About › `folio-skills-section` — "Proved in Signal Loss, Folio", as links |
+| `WorkRefDto` | `title`, `slug` | `folio-skills-section` — one evidence link |
+| `WorkRefDto` | `id` | mechanics — identity |
 | `SkillDto` | `disciplineIds` | About › `folio-skills-section` — the lens decides order and emphasis |
 | `SkillDto` | `technologyId` | mechanics — identity |
 | `LanguageDto` | `name`, `proficiency` | About › `folio-languages-section`; CV |

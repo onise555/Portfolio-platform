@@ -2450,6 +2450,10 @@ public static class HttpContractTests
             }
         }
 
+        // With the data at its richest, the contract's promises are checked against what the
+        // public routes actually send (OpenApiSnapshotRules.RequiredMeansPresent).
+        await OpenApiSnapshotRules.RequiredMeansPresent(app);
+
         Check.Section("HTTP / created, read, edited, removed");
 
         // The rest of the owner's surface, one full lifecycle each. Individually these are the
@@ -2782,10 +2786,27 @@ public static class HttpContractTests
                         level = (string?)null,
                         note = (string?)null,
                         disciplineIds = new[] { disciplineId },
-                        evidence = new[] { caseStudyId },
+                        evidence = new[] { caseStudyId, otherItemId },
                     },
                 },
             });
+
+        // A skill's evidence is work ids, and a visitor was shown them as five GUIDs under the
+        // skill. Now each resolves to a link - for published work. The case study is archived by
+        // this point, the other item is not: one link, and it is the right one.
+        {
+            var proofRead = await app.CreateClient().GetAsync("/api/v1/public/portfolios/system-probe");
+            using var proofDoc = JsonDocument.Parse(await proofRead.Content.ReadAsStringAsync());
+            var skill = proofDoc.RootElement.GetProperty("skills").EnumerateArray().First();
+            var cited = skill.GetProperty("evidence").EnumerateArray().Select(e => e.GetGuid()).ToList();
+            var links = skill.TryGetProperty("evidenceWork", out var ew) && ew.ValueKind == JsonValueKind.Array
+                ? ew.EnumerateArray().ToList() : new List<JsonElement>();
+
+            Check.True(cited.Count == 2 && links.Count == 1 && links[0].GetProperty("id").GetGuid() == otherItemId
+                       && (links[0].GetProperty("slug").GetString() ?? "").Length > 0,
+                $"a skill's evidence resolves to links for the published work it cites and not the archived "
+                + $"({cited.Count} cited, {links.Count} linked)");
+        }
 
         await Write("the notification preferences", HttpMethod.Put,
             $"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback",

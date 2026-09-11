@@ -1,0 +1,74 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { EducationEntry, PortfolioSection } from '../../core/api/models';
+import { SiteStore } from '../../core/site/site';
+import { SECTION_TITLES, period } from './labels';
+
+/**
+ * `SectionKind.Education`. Institution, program, the years, the description, the disciplines
+ * as labels. On Home, the latest in one line; on About, all of it.
+ */
+@Component({
+  selector: 'folio-education-section',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.section--teaser]': 'teaser()' },
+  styleUrl: './section.css',
+  template: `
+    <h2 class="section__heading" [id]="'section-' + section().key">
+      <small>Education</small>
+      {{ section().title ?? title }}
+    </h2>
+
+    <div class="section__body">
+      <ol class="rows">
+        @for (e of shown(); track $index) {
+          <li class="row">
+            <p class="meta">
+              <span>{{ years(e) }}</span>
+              @for (d of disciplines(e); track d) {
+                <span>{{ d }}</span>
+              }
+            </p>
+            <p class="row__title">{{ e.program }} <span class="education__at">· {{ e.institution }}</span></p>
+            @if (!teaser() && e.description) {
+              <p class="row__text">{{ e.description }}</p>
+            }
+          </li>
+        } @empty {
+          <li class="section__empty">No education listed yet.</li>
+        }
+      </ol>
+      @if (teaser() && entries().length > shown().length) {
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All education →</a>
+      }
+    </div>
+  `,
+  styles: `
+    .education__at { color: var(--folio-text-muted); }
+  `
+})
+export class EducationSection {
+  private readonly site = inject(SiteStore);
+
+  readonly section = input.required<PortfolioSection>();
+  readonly entries = input.required<readonly EducationEntry[]>();
+  readonly density = input<'teaser' | 'full'>('full');
+
+  readonly title = SECTION_TITLES.Education;
+  readonly teaser = computed(() => this.density() === 'teaser');
+
+  private readonly ordered = computed(() =>
+    [...this.entries()].sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))
+  );
+
+  readonly shown = computed(() => (this.teaser() ? this.ordered().slice(0, 1) : this.ordered()));
+
+  years(e: EducationEntry): string {
+    return period(e.start, e.end);
+  }
+
+  disciplines(e: EducationEntry): string[] {
+    return this.site.disciplineNames(e.disciplineIds);
+  }
+}

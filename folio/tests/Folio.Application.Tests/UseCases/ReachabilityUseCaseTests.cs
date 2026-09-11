@@ -61,7 +61,7 @@ public static class ReachabilityUseCaseTests
                 "Not mine", null), default),
             "portfolio.forbidden", "a stranger cannot rewrite someone else's page title");
 
-        var read = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects, w.Media);
+        var read = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects, w.Media, w.Work);
         var page = await read.Handle(new GetPublicPortfolioQuery("reachability"), default);
         Check.True(page.Value.Portfolio!.Seo.MetaTitle == "Onise Tsotsonava",
             "and the value reaches the wire, which is the half that was missing");

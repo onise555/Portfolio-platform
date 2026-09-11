@@ -500,8 +500,8 @@ asserted.
 
 1. **Field coverage.** Every property the contract declares on a public DTO is rendered by some
    component, or named in an allowance with a reason. The rule that would have caught `sections`
-   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 494 fields the 23
-   public GET routes return - 372 shown, 76 spec, 7 head, 39 mechanics - and
+   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 498 fields the 23
+   public GET routes return - 374 shown, 76 spec, 7 head, 41 mechanics - and
    `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions.
    The mock-up showed twenty-five of those fields; this is why a mock-up is not a plan.
 2. **Route coverage.** Every public route in the contract is consumed by some page, or named.

@@ -1223,6 +1223,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/portfolios/{slug}/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every award on every published work item, newest first, each naming the work it was given for. The Awards section reads this. */
+        get: operations["ListAwards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Disciplines, technologies, tools and tags, by id, so a visitor can read the names behind every disciplineIds, technologyIds, toolIds and tagIds the public routes return. */
+        get: operations["GetVocabulary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work/{workItemId}/revisions": {
         parameters: {
             query?: never;
@@ -1720,7 +1754,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Public: the skills section resolves ids to names through this list. */
+        /** Owner: the section editor picks from this list. A visitor reads names from /public/vocabulary. */
         get: operations["ListTechnologies"];
         put?: never;
         post: operations["CreateTechnology"];
@@ -1771,7 +1805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Public: the work filters and the section editor read the vocabulary from here. */
+        /** Owner: the section editor reads the vocabulary from here. A visitor reads it from /public/vocabulary. */
         get: operations["ListDisciplines"];
         put?: never;
         /** A fifth field of practice is a row here, not a deploy. */
@@ -2627,15 +2661,15 @@ export interface components {
             embedProvider?: string | null;
             /** Format: uuid */
             id?: string | null;
-            style: components["schemas"]["BlockStyleDto"];
+            style?: components["schemas"]["BlockStyleDto"] | null;
         };
         BlockStyleDto: {
             variant: string;
             emphasis: string;
             fullBleed: boolean;
-            motion: components["schemas"]["MotionSpecDto"];
-            overrides: components["schemas"]["StyleSpecDto"];
-            lens: components["schemas"]["LensSpecDto"];
+            motion?: components["schemas"]["MotionSpecDto"] | null;
+            overrides?: components["schemas"]["StyleSpecDto"] | null;
+            lens?: components["schemas"]["LensSpecDto"] | null;
         };
         CarouselSpecDto: {
             axis: string;
@@ -2681,7 +2715,7 @@ export interface components {
             myRole?: string | null;
             /** Format: int32 */
             teamSize?: number | null;
-            stats: components["schemas"]["RepoStatsDto"];
+            stats?: components["schemas"]["RepoStatsDto"] | null;
         };
         CollectionItemsRequest: {
             mediaIds?: string[] | null;
@@ -2715,7 +2749,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             turns: components["schemas"]["ConversationTurnDto"][];
-            pending: components["schemas"]["PendingActionDto"];
+            pending?: components["schemas"]["PendingActionDto"] | null;
         };
         ConversationMessageRequest: {
             sessionKey: string;
@@ -2866,7 +2900,7 @@ export interface components {
         EasingDto: {
             kind: string;
             bezier?: number[] | null;
-            spring: components["schemas"]["SpringDto"];
+            spring?: components["schemas"]["SpringDto"] | null;
         };
         EducationDto: {
             institution: string;
@@ -2912,13 +2946,13 @@ export interface components {
         };
         FacetDto: {
             type: string;
-            code: components["schemas"]["CodeFacetDto"];
-            game: components["schemas"]["GameFacetDto"];
-            film: components["schemas"]["FilmFacetDto"];
-            sequence: components["schemas"]["SequenceFacetDto"];
-            gallery: components["schemas"]["GalleryFacetDto"];
-            design: components["schemas"]["DesignFacetDto"];
-            provenance: components["schemas"]["ProvenanceFacetDto"];
+            code?: components["schemas"]["CodeFacetDto"] | null;
+            game?: components["schemas"]["GameFacetDto"] | null;
+            film?: components["schemas"]["FilmFacetDto"] | null;
+            sequence?: components["schemas"]["SequenceFacetDto"] | null;
+            gallery?: components["schemas"]["GalleryFacetDto"] | null;
+            design?: components["schemas"]["DesignFacetDto"] | null;
+            provenance?: components["schemas"]["ProvenanceFacetDto"] | null;
         };
         FeedbackAdminDto: {
             content: components["schemas"]["FeedbackPublicDto"];
@@ -2991,7 +3025,7 @@ export interface components {
             submittedAt: string;
             /** Format: uuid */
             workItemId?: string | null;
-            reply: components["schemas"]["OwnerReplyDto"];
+            reply?: components["schemas"]["OwnerReplyDto"] | null;
         };
         FeedbackPublicDtoPage: {
             items: components["schemas"]["FeedbackPublicDto"][];
@@ -3017,7 +3051,7 @@ export interface components {
             durationSeconds?: number | null;
             client?: string | null;
             toolIds?: string[] | null;
-            aspect: components["schemas"]["AspectDto"];
+            aspect?: components["schemas"]["AspectDto"] | null;
             spokenLanguage?: string | null;
             subtitles?: string[] | null;
             externalUrl?: string | null;
@@ -3104,7 +3138,7 @@ export interface components {
             at: number;
             /** Format: double */
             value: number;
-            easing: components["schemas"]["EasingDto"];
+            easing?: components["schemas"]["EasingDto"] | null;
         };
         LabelRequest: {
             label?: string | null;
@@ -3123,10 +3157,10 @@ export interface components {
         };
         LayoutSpecDto: {
             primitive: string;
-            grid: components["schemas"]["GridSpecDto"];
-            carousel: components["schemas"]["CarouselSpecDto"];
-            scene: components["schemas"]["Scene3DSpecDto"];
-            sticky: components["schemas"]["StickySpecDto"];
+            grid?: components["schemas"]["GridSpecDto"] | null;
+            carousel?: components["schemas"]["CarouselSpecDto"] | null;
+            scene?: components["schemas"]["Scene3DSpecDto"] | null;
+            sticky?: components["schemas"]["StickySpecDto"] | null;
             responsive?: components["schemas"]["ResponsiveOverrideDto"][] | null;
         };
         LensSpecDto: {
@@ -3197,6 +3231,25 @@ export interface components {
             license?: string | null;
             attribution?: string | null;
         };
+        MediaRefDto: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            url: string;
+            altText?: string | null;
+            /** Format: int32 */
+            width?: number | null;
+            /** Format: int32 */
+            height?: number | null;
+            placeholder?: string | null;
+            /** Format: double */
+            focalX?: number | null;
+            /** Format: double */
+            focalY?: number | null;
+            /** Format: int32 */
+            durationMs?: number | null;
+            variants: components["schemas"]["MediaVariantRefDto"][];
+        };
         MediaRenditionRequest: {
             /** Format: int64 */
             bytes?: number | null;
@@ -3213,6 +3266,12 @@ export interface components {
             /** Format: int64 */
             bytes: number;
         };
+        MediaVariantRefDto: {
+            format: string;
+            /** Format: int32 */
+            width: number;
+            url: string;
+        };
         MetricDto: {
             label: string;
             value: string;
@@ -3225,9 +3284,9 @@ export interface components {
         MotionSpecDto: {
             trigger: string;
             tracks: components["schemas"]["MotionTrackDto"][];
-            stagger: components["schemas"]["StaggerDto"];
-            scroll: components["schemas"]["ScrollBindingDto"];
-            reducedMotionFallback: components["schemas"]["MotionSpecDto"];
+            stagger?: components["schemas"]["StaggerDto"] | null;
+            scroll?: components["schemas"]["ScrollBindingDto"] | null;
+            reducedMotionFallback?: components["schemas"]["MotionSpecDto"] | null;
         };
         MotionTokensDto: {
             /** Format: int32 */
@@ -3312,6 +3371,7 @@ export interface components {
             order: number;
             seo: components["schemas"]["SeoDto"];
             blocks: components["schemas"]["BlockDto"][];
+            media: components["schemas"]["MediaRefDto"][];
         };
         PageRequest: {
             kind: string;
@@ -3357,6 +3417,8 @@ export interface components {
             out?: string | null;
             /** Format: uuid */
             deliveredShotId?: string | null;
+            image?: components["schemas"]["MediaRefDto"] | null;
+            deliveredShot?: components["schemas"]["MediaRefDto"] | null;
         };
         PanelDtoPage: {
             items: components["schemas"]["PanelDto"][];
@@ -3415,6 +3477,18 @@ export interface components {
             publishedAt?: string | null;
             feedbackPolicy: components["schemas"]["FeedbackPolicyDto"];
         };
+        PortfolioAwardDto: {
+            title: string;
+            issuer: string;
+            /** Format: date */
+            receivedOn: string;
+            note?: string | null;
+            url?: string | null;
+            /** Format: uuid */
+            workItemId: string;
+            workTitle: string;
+            workSlug: string;
+        };
         PortfolioPublicDto: {
             /** Format: uuid */
             id: string;
@@ -3438,6 +3512,7 @@ export interface components {
             experience: components["schemas"]["ExperienceDto"][];
             education: components["schemas"]["EducationDto"][];
             seo: components["schemas"]["SeoDto"];
+            media: components["schemas"]["MediaRefDto"][];
             defaultLocale: string;
         };
         PortfolioSeoRequest: {
@@ -3506,6 +3581,7 @@ export interface components {
             /** Format: int32 */
             score: number;
             reason: string;
+            coverImage?: components["schemas"]["CoverImageDto"] | null;
         };
         ReplaceBlocksRequest: {
             blocks?: components["schemas"]["BlockDto"][] | null;
@@ -3586,11 +3662,11 @@ export interface components {
             order: number;
             isVisible: boolean;
             title?: string | null;
-            filter: components["schemas"]["WorkFilterDto"];
-            layout: components["schemas"]["LayoutSpecDto"];
-            motion: components["schemas"]["MotionSpecDto"];
-            style: components["schemas"]["StyleSpecDto"];
-            lens: components["schemas"]["LensSpecDto"];
+            filter?: components["schemas"]["WorkFilterDto"] | null;
+            layout?: components["schemas"]["LayoutSpecDto"] | null;
+            motion?: components["schemas"]["MotionSpecDto"] | null;
+            style?: components["schemas"]["StyleSpecDto"] | null;
+            lens?: components["schemas"]["LensSpecDto"] | null;
         };
         SectionsRequest: {
             sections: components["schemas"]["SectionDto"][];
@@ -3624,7 +3700,7 @@ export interface components {
             disciplineIds?: string[] | null;
         };
         SetLayoutRequest: {
-            layout: components["schemas"]["LayoutSpecDto"];
+            layout?: components["schemas"]["LayoutSpecDto"] | null;
         };
         SetLocaleRequest: {
             locale: string;
@@ -3727,6 +3803,7 @@ export interface components {
             note?: string | null;
             disciplineIds?: string[] | null;
             evidence?: string[] | null;
+            evidenceWork?: components["schemas"]["WorkRefDto"][] | null;
         };
         SkillsRequest: {
             entries: components["schemas"]["SkillDto"][];
@@ -3842,6 +3919,7 @@ export interface components {
             sourceUrl?: string | null;
             /** Format: uuid */
             clipId?: string | null;
+            clip?: components["schemas"]["MediaRefDto"] | null;
         };
         TagDto: {
             /** Format: uuid */
@@ -3877,7 +3955,7 @@ export interface components {
             portfolioId: string;
             name: string;
             light: components["schemas"]["PaletteDto"];
-            dark: components["schemas"]["PaletteDto"];
+            dark?: components["schemas"]["PaletteDto"] | null;
             heading: components["schemas"]["FontDto"];
             body: components["schemas"]["FontDto"];
             typeScale: number[];
@@ -3887,7 +3965,7 @@ export interface components {
         };
         ThemePayload: {
             light: components["schemas"]["PaletteDto"];
-            dark: components["schemas"]["PaletteDto"];
+            dark?: components["schemas"]["PaletteDto"] | null;
             heading: components["schemas"]["FontDto"];
             body: components["schemas"]["FontDto"];
             typeScale: number[];
@@ -3913,6 +3991,7 @@ export interface components {
             note: string;
             /** Format: uuid */
             anchorBlockId?: string | null;
+            work?: components["schemas"]["WorkItemSummaryDto"] | null;
         };
         ThreadRequest: {
             slug: string;
@@ -4012,6 +4091,12 @@ export interface components {
             /** Format: uuid */
             avatarId?: string | null;
         };
+        VocabularyDto: {
+            disciplines: components["schemas"]["DisciplineDto"][];
+            technologies: components["schemas"]["TechnologyDto"][];
+            tools: components["schemas"]["ToolDto"][];
+            tags: components["schemas"]["TagDto"][];
+        };
         WithdrawFeedbackRequest: {
             reason: string;
         };
@@ -4038,12 +4123,13 @@ export interface components {
             /** Format: date */
             end?: string | null;
             seo: components["schemas"]["SeoDto"];
-            customLayout: components["schemas"]["LayoutSpecDto"];
+            customLayout?: components["schemas"]["LayoutSpecDto"] | null;
             blocks: components["schemas"]["BlockDto"][];
             tagIds: string[];
             disciplineIds: string[];
             facets: components["schemas"]["FacetDto"][];
             awards: components["schemas"]["AwardDto"][];
+            media: components["schemas"]["MediaRefDto"][];
             primaryLanguage: string;
             /** Format: date-time */
             scheduledPublishAt?: string | null;
@@ -4058,7 +4144,7 @@ export interface components {
             slug: string;
             /** Format: uuid */
             coverImageId?: string | null;
-            coverImage: components["schemas"]["CoverImageDto"];
+            coverImage?: components["schemas"]["CoverImageDto"] | null;
             state: string;
             /** Format: date-time */
             publishedAt?: string | null;
@@ -4086,6 +4172,12 @@ export interface components {
             readonly totalPages: number;
             readonly hasNext: boolean;
             readonly hasPrevious: boolean;
+        };
+        WorkRefDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            slug: string;
         };
     };
     responses: never;
@@ -10209,6 +10301,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioPublicDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAwards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAwardDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetVocabulary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabularyDto"];
                 };
             };
             /** @description Bad Request */

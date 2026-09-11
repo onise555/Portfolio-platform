@@ -1,0 +1,87 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Contact, PortfolioSection } from '../../core/api/models';
+import { SECTION_TITLES, SOCIAL, label } from './labels';
+
+/**
+ * `SectionKind.Contact`. The email at a size that says it is the point, the phone and the
+ * booking link when they exist, and the socials as their kind's name. On Home the email and a
+ * link; on the Contact page all of it, and the two forms live beside it (FRONTEND-DESIGN §13).
+ */
+@Component({
+  selector: 'folio-contact-section',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
+  styleUrl: './section.css',
+  template: `
+    @if (!bare()) {
+      <h2 class="section__heading" [id]="'section-' + section().key">
+        <small>Contact</small>
+        {{ section().title ?? title }}
+      </h2>
+    }
+
+    <div class="section__body">
+      @if (contact().email; as email) {
+        <a class="contact__email" [href]="'mailto:' + email">{{ email }}</a>
+      } @else {
+        <p class="section__empty">No address published.</p>
+      }
+
+      @if (!teaser()) {
+        <ul class="contact__ways">
+          @if (contact().phone; as phone) {
+            <li><a [href]="'tel:' + phone">{{ phone }}</a></li>
+          }
+          @if (contact().bookingUrl; as booking) {
+            <li><a [href]="booking" rel="noopener">Book a call ↗</a></li>
+          }
+        </ul>
+      }
+
+      @if (contact().socials.length > 0) {
+        <ul class="chips contact__socials" aria-label="Elsewhere">
+          @for (s of contact().socials; track s.url) {
+            <li><a class="chip" [href]="s.url" rel="me noopener">{{ s.label || kind(s.kind) }}</a></li>
+          }
+        </ul>
+      }
+
+      @if (teaser()) {
+        <a class="section__more" routerLink="/contact">Write to me →</a>
+      }
+    </div>
+  `,
+  styles: `
+    .contact__email {
+      display: inline-block;
+      font-family: var(--folio-font-display);
+      font-size: var(--folio-step-2);
+      text-decoration: none;
+      margin-block-end: var(--folio-space-3);
+      overflow-wrap: anywhere;
+    }
+    :host(:not(.section--teaser)) .contact__email { font-size: var(--folio-step-3); }
+    .contact__email:hover { text-decoration: underline; }
+    /* On the Contact page the page's own title is the heading; the section is the body alone. */
+    :host(.section--bare) { grid-template-columns: minmax(0, 1fr); border-block-start: 0; padding-block-start: 0; }
+    .contact__ways { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); padding: 0; margin: 0 0 var(--folio-space-3); list-style: none; }
+    .contact__socials a { text-decoration: none; }
+    .contact__socials a:hover { color: var(--folio-accent); border-color: var(--folio-accent); }
+  `
+})
+export class ContactSection {
+  readonly section = input.required<PortfolioSection>();
+  readonly contact = input.required<Contact>();
+  readonly density = input<'teaser' | 'full'>('full');
+  /** Without its heading and rail - for a page whose own title is the heading. */
+  readonly bare = input(false);
+
+  readonly title = SECTION_TITLES.Contact;
+  readonly teaser = computed(() => this.density() === 'teaser');
+
+  kind(kind: string): string {
+    return label(SOCIAL, kind);
+  }
+}

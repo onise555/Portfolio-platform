@@ -448,4 +448,186 @@ public static class OpenApiSnapshotRules
         Check.True(text.Contains($"**{fields.Count} fields**", StringComparison.Ordinal),
             $"the document's headline count says {fields.Count}");
     }
+
+    /// <summary>
+    /// What the contract calls required, the server sends.
+    ///
+    /// <para>The generated client believes the contract: a property marked required becomes a
+    /// field a component may read without a guard. The first version of the nullability filter
+    /// marked every property whose type was another schema as required, because a bare
+    /// <c>$ref</c> cannot say otherwise - so <c>SectionDto.layout</c>, which the server leaves
+    /// out whenever the owner set no layout, was promised and never sent, and the first
+    /// component to read a section refused to compile. This reads the public routes as a
+    /// visitor and walks each body against its schema: a required property absent from the
+    /// JSON is the contract lying, and it is reported by schema, field and route.</para>
+    ///
+    /// <para>The routes are read against the data the HTTP walkthrough has built, which is why
+    /// it is called from there. The sample is what exists then; a property that only ever
+    /// appears on data nobody wrote is not something a walk can vouch for, and this does not
+    /// claim to.</para>
+    /// </summary>
+    internal static async Task RequiredMeansPresent(FolioAppFactory app)
+    {
+        Check.Section("OpenAPI / what the contract calls required, the server sends");
+
+        // Called from the HTTP walkthrough while its data is at its richest - a published case
+        // study with facets, blocks and an og:image, a profile with certificates and an avatar -
+        // and before that walkthrough deletes the portfolio at its end.
+        var document = await app.CreateClient().GetStringAsync("/swagger/v1/swagger.json");
+        using var doc = JsonDocument.Parse(document);
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+        var paths = doc.RootElement.GetProperty("paths");
+
+        var visitor = app.CreateClient();
+        const string slug = "system-probe";
+
+        // The addresses, discovered from the lists so the sample is whatever the suite created.
+        var routes = new List<string>
+        {
+            $"/api/v1/public/portfolios/{slug}",
+            $"/api/v1/public/portfolios/{slug}/work",
+            $"/api/v1/public/portfolios/{slug}/work/cursor",
+            $"/api/v1/public/portfolios/{slug}/feedback",
+            $"/api/v1/public/portfolios/{slug}/pages",
+            $"/api/v1/public/portfolios/{slug}/threads",
+            $"/api/v1/public/portfolios/{slug}/awards",
+            $"/api/v1/public/portfolios/{slug}/cv",
+            $"/api/v1/public/portfolios/{slug}/search?q=sub",
+            "/api/v1/public/vocabulary",
+            "/api/v1/public/architecture",
+        };
+
+        var refused = new List<string>();
+
+        async Task<JsonElement?> Read(string route)
+        {
+            var response = await visitor.GetAsync(route);
+            if (!response.IsSuccessStatusCode)
+            {
+                refused.Add($"{route.Split('?')[0]} -> {(int)response.StatusCode}");
+                return null;
+            }
+            var body = await response.Content.ReadAsStringAsync();
+            return JsonDocument.Parse(body).RootElement.Clone();
+        }
+
+        var work = await Read($"/api/v1/public/portfolios/{slug}/work");
+        var firstWork = work?.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("slug").GetString()).FirstOrDefault();
+        if (firstWork is not null)
+        {
+            routes.Add($"/api/v1/public/portfolios/{slug}/work/{firstWork}");
+            routes.Add($"/api/v1/public/portfolios/{slug}/work/{firstWork}/related");
+            routes.Add($"/api/v1/public/portfolios/{slug}/work/{firstWork}/panels");
+            routes.Add($"/api/v1/public/portfolios/{slug}/work/{firstWork}/systems");
+            routes.Add($"/api/v1/public/portfolios/{slug}/work/{firstWork}/play");
+        }
+
+        var pages = await Read($"/api/v1/public/portfolios/{slug}/pages");
+        var firstPage = pages?.EnumerateArray().Select(p => p.GetProperty("slug").GetString()).FirstOrDefault();
+        if (firstPage is not null) routes.Add($"/api/v1/public/portfolios/{slug}/pages/{firstPage}");
+
+        var threads = await Read($"/api/v1/public/portfolios/{slug}/threads");
+        var firstThread = threads?.EnumerateArray().Select(t => t.GetProperty("slug").GetString()).FirstOrDefault();
+        if (firstThread is not null) routes.Add($"/api/v1/public/portfolios/{slug}/threads/{firstThread}");
+
+        // The schema for a route: the 200 response's content schema, found by template.
+        // The schema for a route: the 200 response's content schema, found by template. The
+        // most literal template wins, so /work/cursor is the cursor route and not /work/{slug}.
+        JsonElement? SchemaFor(string route)
+        {
+            var segments = route.Split('?')[0].Split('/');
+            JsonElement? best = null;
+            var bestLiterals = -1;
+
+            foreach (var entry in paths.EnumerateObject())
+            {
+                var template = entry.Name.Split('/');
+                if (template.Length != segments.Length) continue;
+
+                var literals = 0;
+                var matches = true;
+                for (var k = 0; k < template.Length && matches; k++)
+                {
+                    if (template[k].StartsWith('{')) continue;
+                    matches = template[k] == segments[k];
+                    literals++;
+                }
+                if (!matches || literals <= bestLiterals) continue;
+
+                if (!entry.Value.TryGetProperty("get", out var get)) continue;
+                if (!get.GetProperty("responses").TryGetProperty("200", out var ok)) continue;
+                if (!ok.TryGetProperty("content", out var content)) continue;
+                foreach (var media in content.EnumerateObject())
+                {
+                    if (!media.Value.TryGetProperty("schema", out var schema)) continue;
+                    best = schema;
+                    bestLiterals = literals;
+                    break;
+                }
+            }
+            return best;
+        }
+
+        var missing = new SortedSet<string>(StringComparer.Ordinal);
+        var walked = 0;
+
+        void Walk(JsonElement schema, JsonElement value, string where, string route)
+        {
+            if (schema.TryGetProperty("$ref", out var r))
+            {
+                var name = r.GetString()!.Split('/')[^1];
+                Walk(schemas.GetProperty(name), value, name, route);
+                return;
+            }
+
+            if (schema.TryGetProperty("allOf", out var all))
+            {
+                foreach (var part in all.EnumerateArray()) Walk(part, value, where, route);
+                return;
+            }
+
+            if (value.ValueKind == JsonValueKind.Null) return;
+
+            if (schema.TryGetProperty("type", out var t) && t.GetString() == "array")
+            {
+                if (value.ValueKind != JsonValueKind.Array) return;
+                var items = schema.GetProperty("items");
+                foreach (var element in value.EnumerateArray()) Walk(items, element, where, route);
+                return;
+            }
+
+            if (value.ValueKind != JsonValueKind.Object || !schema.TryGetProperty("properties", out var props)) return;
+            walked++;
+
+            if (schema.TryGetProperty("required", out var required))
+                foreach (var name in required.EnumerateArray())
+                    if (!value.TryGetProperty(name.GetString()!, out _))
+                        missing.Add($"{where}.{name.GetString()} (absent on {route.Split('?')[0]})");
+
+            foreach (var prop in props.EnumerateObject())
+                if (value.TryGetProperty(prop.Name, out var child))
+                    Walk(prop.Value, child, where, route);
+        }
+
+        var read = 0;
+        foreach (var route in routes)
+        {
+            var body = await Read(route);
+            var schema = SchemaFor(route);
+            if (body is null || schema is null) continue;
+            read++;
+            Walk(schema.Value, body.Value, "?", route);
+        }
+
+        Check.True(read >= 12 && walked >= 40,
+            $"{read} public routes read as a visitor, {walked} objects walked against their schema"
+            + (refused.Count > 0 ? " - refused: " + string.Join(", ", refused.Distinct().Take(8)) : ""));
+
+        Check.True(missing.Count == 0,
+            missing.Count == 0
+                ? "every property the contract calls required was present in what the server sent"
+                : $"{missing.Count} required propert(ies) the server left out - the contract promises "
+                  + "what it does not send, and a generated client reads them without a guard: "
+                  + string.Join("; ", missing.Take(12)) + (missing.Count > 12 ? $" (+{missing.Count - 12} more)" : ""));
+    }
 }

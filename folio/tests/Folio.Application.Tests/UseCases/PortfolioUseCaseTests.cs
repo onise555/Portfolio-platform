@@ -115,7 +115,7 @@ public static class PortfolioUseCaseTests
 
         Check.Section("Publication lifecycle");
 
-        var query = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects, w.Media);
+        var query = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects, w.Media, w.Work);
         Check.Fails(await query.Handle(new GetPublicPortfolioQuery("onise"), default),
             "portfolio.not_found", "draft is invisible publicly");
 

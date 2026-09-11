@@ -24,7 +24,8 @@ public static class PortfolioProjection
         Portfolio p,
         IReadOnlyDictionary<Guid, string>? technologyNames = null,
         AudienceLens? lens = null,
-        IReadOnlyList<MediaRefDto>? media = null) =>
+        IReadOnlyList<MediaRefDto>? media = null,
+        IReadOnlyDictionary<Guid, WorkRefDto>? work = null) =>
         new(
             p.Id.Value, p.Slug.Value, p.Profile.FullName, p.Profile.Headline, p.Profile.Bio,
             p.Profile.Location, p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
@@ -53,7 +54,10 @@ public static class PortfolioProjection
                     technologyNames is not null && technologyNames.TryGetValue(s.Technology.Value, out var name) ? name : null,
                     s.Tier.ToString(), s.Level?.ToString(), s.Note,
                     s.Disciplines.Select(d => d.Value).ToList(),
-                    s.Evidence.Select(e => e.Value).ToList()))
+                    s.Evidence.Select(e => e.Value).ToList(),
+                    work is null
+                        ? null
+                        : s.Evidence.Select(e => work.GetValueOrDefault(e.Value)).OfType<WorkRefDto>().ToList()))
                 .ToList(),
             p.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
             p.Certificates

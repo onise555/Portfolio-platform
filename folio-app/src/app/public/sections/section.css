@@ -1,0 +1,81 @@
+/*
+ * What every section shares, once. Each section component imports this and adds only what is
+ * its own. The rhythm - a hairline above, the heading in the rail, the body in the measure -
+ * is FRONTEND-DESIGN §4: on wide screens the heading sits left in a 3-column rail and the
+ * content takes the other 9; below 1024 they stack.
+ */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--folio-space-3) var(--folio-space-5);
+  padding-block: var(--folio-space-6);
+  border-block-start: 1px solid var(--folio-border);
+}
+
+@media (min-width: 1024px) {
+  :host { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); }
+}
+
+:host(.section--teaser) { padding-block: var(--folio-space-4); }
+:host(.section--teaser) .section__heading { font-size: var(--folio-step-1); }
+:host(.section--teaser) .section__more { margin-block-start: var(--folio-space-3); font-size: var(--folio-step--1); }
+
+.section__heading {
+  font-size: var(--folio-step-2);
+  margin: 0;
+}
+
+.section__heading small {
+  display: block;
+  font-family: var(--folio-font-text);
+  font-size: var(--folio-step--1);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--folio-text-muted);
+  margin-block-end: var(--folio-space-2);
+}
+
+.section__body { min-inline-size: 0; }
+
+.section__more {
+  display: inline-block;
+  margin-block-start: var(--folio-space-4);
+  font-size: var(--folio-step-0);
+}
+
+.section__empty { color: var(--folio-text-muted); margin: 0; }
+
+/* A row of small facts: "2024 – now · Full-time". */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--folio-space-2);
+  font-size: var(--folio-step--1);
+  color: var(--folio-text-muted);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.meta > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); }
+
+/* A chip: a name from the vocabulary. Never a GUID. */
+.chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
+
+.chip {
+  font-size: var(--folio-step--1);
+  padding: var(--folio-space-1) var(--folio-space-2);
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-2);
+  color: var(--folio-text-muted);
+}
+
+.chip--accent { color: var(--folio-accent); border-color: color-mix(in oklab, var(--folio-accent) 40%, transparent); }
+
+/* Rows down a list: same edges, same baselines. */
+.rows { display: grid; gap: var(--folio-space-4); padding: 0; margin: 0; list-style: none; }
+.row { display: grid; gap: var(--folio-space-1); }
+.row__title { font-size: var(--folio-step-1); margin: 0; font-family: var(--folio-font-display); font-weight: 400; }
+.row__title a { text-decoration: none; }
+.row__title a:hover { text-decoration: underline; }
+.row__text { margin: 0; color: var(--folio-text); }
+.row__note { margin: 0; color: var(--folio-text-muted); }

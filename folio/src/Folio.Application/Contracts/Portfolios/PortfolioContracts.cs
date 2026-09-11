@@ -46,7 +46,14 @@ public sealed record SectionDto(
 /// </summary>
 public sealed record SkillDto(
     Guid TechnologyId, string? TechnologyName, string Tier, string? Level, string? Note,
-    IReadOnlyList<Guid>? DisciplineIds = null, IReadOnlyList<Guid>? Evidence = null);
+    IReadOnlyList<Guid>? DisciplineIds = null, IReadOnlyList<Guid>? Evidence = null,
+    // Evidence, resolved: the published work each id names, as a link. Filled on the public read
+    // only; the ids are the write shape and stay. A visitor was shown the evidence as five
+    // GUIDs under a skill, which proves nothing to anyone.
+    IReadOnlyList<WorkRefDto>? EvidenceWork = null);
+
+/// <summary>A piece of work as a link: what a list of work ids resolves to for a visitor.</summary>
+public sealed record WorkRefDto(Guid Id, string Title, string Slug);
 
 public sealed record AwardDto(string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url);
 

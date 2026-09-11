@@ -1,0 +1,64 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { PortfolioAward, PortfolioSection } from '../../core/api/models';
+import { SECTION_TITLES } from './labels';
+
+/**
+ * `SectionKind.Awards` - what the kind was added for: somewhere to gather the awards the work
+ * items carry. Read from `/awards`, newest first, each line saying which work it was for.
+ */
+@Component({
+  selector: 'folio-awards-section',
+  imports: [RouterLink, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.section--teaser]': 'teaser()' },
+  styleUrl: './section.css',
+  template: `
+    <h2 class="section__heading" [id]="'section-' + section().key">
+      <small>Awards</small>
+      {{ section().title ?? title }}
+    </h2>
+
+    <div class="section__body">
+      <ul class="rows">
+        @for (a of shown(); track $index) {
+          <li class="row">
+            <p class="meta">
+              <span><time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'MMM yyyy' }}</time></span>
+              <span>{{ a.issuer }}</span>
+            </p>
+            <p class="row__title">
+              @if (a.url) {
+                <a [href]="a.url" rel="noopener">{{ a.title }} ↗</a>
+              } @else {
+                {{ a.title }}
+              }
+              <span class="awards__for">for <a [routerLink]="['/work', a.workSlug]">{{ a.workTitle }}</a></span>
+            </p>
+            @if (!teaser() && a.note) {
+              <p class="row__note">{{ a.note }}</p>
+            }
+          </li>
+        } @empty {
+          <li class="section__empty">No awards yet.</li>
+        }
+      </ul>
+      @if (teaser() && awards().length > shown().length) {
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All awards →</a>
+      }
+    </div>
+  `,
+  styles: `
+    .awards__for { color: var(--folio-text-muted); font-size: var(--folio-step-0); }
+  `
+})
+export class AwardsSection {
+  readonly section = input.required<PortfolioSection>();
+  readonly awards = input.required<readonly PortfolioAward[]>();
+  readonly density = input<'teaser' | 'full'>('full');
+
+  readonly title = SECTION_TITLES.Awards;
+  readonly teaser = computed(() => this.density() === 'teaser');
+  readonly shown = computed(() => (this.teaser() ? this.awards().slice(0, 2) : this.awards()));
+}

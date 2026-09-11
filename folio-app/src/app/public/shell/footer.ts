@@ -1,0 +1,97 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { PortfolioApi } from '../../core/api/portfolio-api';
+import { SiteStore } from '../../core/site/site';
+import { SOCIAL, label } from '../sections/labels';
+
+/**
+ * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
+ * owner's pages in their order, and a small line for `llms.txt`. No sitemap, no newsletter.
+ */
+@Component({
+  selector: 'folio-footer',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @let p = site.portfolio();
+    <div class="footer__inner">
+      <div class="footer__col">
+        @if (p?.contact?.email; as email) {
+          <a class="footer__email" [href]="'mailto:' + email">{{ email }}</a>
+        }
+        @if (p?.location) {
+          <p class="footer__muted">{{ p!.location }}</p>
+        }
+      </div>
+
+      <ul class="footer__col footer__list" aria-label="Elsewhere">
+        @for (s of p?.contact?.socials ?? []; track s.url) {
+          <li><a [href]="s.url" rel="me noopener">{{ s.label || kind(s.kind) }}</a></li>
+        }
+      </ul>
+
+      <ul class="footer__col footer__list" aria-label="Pages">
+        <li><a routerLink="/work">Work</a></li>
+        <li><a routerLink="/about">About</a></li>
+        <li><a routerLink="/contact">Contact</a></li>
+        <li><a routerLink="/cv">CV</a></li>
+        @for (page of site.linkedPages(); track page.id) {
+          <li><a [routerLink]="['/', page.slug]">{{ page.title }}</a></li>
+        }
+      </ul>
+    </div>
+
+    <p class="footer__colophon">
+      <span>© {{ year }} {{ p?.fullName }}</span>
+      <a [href]="llms" rel="noopener">llms.txt</a>
+    </p>
+  `,
+  styles: `
+    :host {
+      display: block;
+      border-block-start: 1px solid var(--folio-border);
+      margin-block-start: var(--folio-space-7);
+      padding-block: var(--folio-space-6) var(--folio-space-5);
+      font-size: var(--folio-step--1);
+    }
+
+    .footer__inner, .footer__colophon {
+      max-inline-size: var(--folio-page);
+      margin-inline: auto;
+      padding-inline: var(--folio-space-4);
+    }
+
+    .footer__inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--folio-space-5);
+    }
+
+    @media (min-width: 768px) { .footer__inner { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .footer__email { font-family: var(--folio-font-display); font-size: var(--folio-step-1); text-decoration: none; overflow-wrap: anywhere; }
+    .footer__muted { color: var(--folio-text-muted); margin: var(--folio-space-2) 0 0; }
+    .footer__list { display: grid; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
+    .footer__list a { text-decoration: none; color: var(--folio-text-muted); }
+    .footer__list a:hover { color: var(--folio-text); }
+
+    .footer__colophon {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--folio-space-4);
+      margin-block: var(--folio-space-6) 0;
+      color: var(--folio-text-muted);
+    }
+    .footer__colophon a { color: inherit; }
+  `
+})
+export class Footer {
+  readonly site = inject(SiteStore);
+  private readonly api = inject(PortfolioApi);
+  readonly year = new Date().getFullYear();
+  readonly llms = this.api.mediaUrl(`/api/v1/public/portfolios/${this.site.slug}/llms.txt`);
+
+  kind(kind: string): string {
+    return label(SOCIAL, kind);
+  }
+}

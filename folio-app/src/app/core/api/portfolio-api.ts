@@ -2,7 +2,11 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 import { API_ORIGIN } from './api-origin';
-import { ApiProblem, AudienceLens, Page, PublicPortfolio, WorkItemSummary } from './models';
+import {
+  ApiProblem, AudienceLens, Cv, CursorPage, Feedback, OwnerPage, Page, PageSummary, Panel,
+  Playable, PortfolioAward, PublicPortfolio, RelatedWork, SearchHit, SystemNote, Thread,
+  Vocabulary, WorkItem, WorkItemSummary
+} from './models';
 
 /**
  * The only place that knows the API exists.
@@ -15,6 +19,9 @@ import { ApiProblem, AudienceLens, Page, PublicPortfolio, WorkItemSummary } from
  * Errors are normalised into ApiProblem so no component ever inspects an HTTP status. The
  * server's stable `code` is what the UI branches on and what translation files key off, so
  * `portfolio.not_found` reads correctly in both languages without a second mapping.
+ *
+ * One method per public route the pages consume. FRONTEND-DESIGN §18 control 2 (route coverage)
+ * reads this file: a public route with no method here is a route no page can reach.
  */
 @Injectable({ providedIn: 'root' })
 export class PortfolioApi {
@@ -22,25 +29,120 @@ export class PortfolioApi {
   // /api/v1, not /api. Every route this file calls is versioned, and the version was missing
   // here - so the first request the application ever made answered 404, and would have gone on
   // answering 404 for every page. Found by running it rather than by reading it.
-  private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1/public/portfolios`;
+  private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
+  private readonly base = `${this.origin}/api/v1/public/portfolios`;
 
   portfolio(slug: string): Observable<PublicPortfolio> {
-    return this.http.get<PublicPortfolio>(`${this.base}/${slug}`).pipe(catchError(toProblem));
+    return this.get<PublicPortfolio>(`${this.base}/${slug}`);
   }
 
-  work(slug: string, filter = 'All', page = 1, size = 12): Observable<Page<WorkItemSummary>> {
-    const params = new HttpParams().set('filter', filter).set('page', page).set('size', size);
-
-    return this.http
-      .get<Page<WorkItemSummary>>(`${this.base}/${slug}/work`, { params })
-      .pipe(catchError(toProblem));
+  /** Disciplines, technologies, tools and tags by id - the names behind every `*Ids` field. */
+  vocabulary(): Observable<Vocabulary> {
+    return this.get<Vocabulary>(`${this.origin}/api/v1/public/vocabulary`);
   }
 
-  cv(slug: string, lens: AudienceLens): Observable<unknown> {
-    return this.http
-      .get(`${this.base}/${slug}/cv`, { params: new HttpParams().set('lens', lens) })
-      .pipe(catchError(toProblem));
+  /**
+   * The list, filtered the way a section's `filter` or the index's chips ask. Comma-joined ids
+   * and facet names, as the route reads them. The first version of this sent `filter=All`, a
+   * parameter the route does not have; query strings are not refused the way JSON members are,
+   * so it was ignored for as long as it existed.
+   */
+  work(slug: string, filter: WorkQuery = {}, page = 1, size = 12): Observable<Page<WorkItemSummary>> {
+    const params = withFilter(new HttpParams().set('page', page).set('size', size), filter);
+    return this.get<Page<WorkItemSummary>>(`${this.base}/${slug}/work`, params);
   }
+
+  workAfter(slug: string, cursor: string | null, filter: WorkQuery = {}, size = 12): Observable<CursorPage<WorkItemSummary>> {
+    let params = withFilter(new HttpParams().set('size', size), filter);
+    if (cursor) params = params.set('cursor', cursor);
+    return this.get<CursorPage<WorkItemSummary>>(`${this.base}/${slug}/work/cursor`, params);
+  }
+
+  workItem(slug: string, workSlug: string, language?: string): Observable<WorkItem> {
+    const params = language ? new HttpParams().set('lang', language) : undefined;
+    return this.get<WorkItem>(`${this.base}/${slug}/work/${workSlug}`, params);
+  }
+
+  related(slug: string, workSlug: string, limit = 3): Observable<RelatedWork[]> {
+    return this.get<RelatedWork[]>(`${this.base}/${slug}/work/${workSlug}/related`, new HttpParams().set('limit', limit));
+  }
+
+  panels(slug: string, workSlug: string, page = 1, size = 24): Observable<Page<Panel>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.get<Page<Panel>>(`${this.base}/${slug}/work/${workSlug}/panels`, params);
+  }
+
+  systems(slug: string, workSlug: string): Observable<SystemNote[]> {
+    return this.get<SystemNote[]>(`${this.base}/${slug}/work/${workSlug}/systems`);
+  }
+
+  play(slug: string, workSlug: string): Observable<Playable> {
+    return this.get<Playable>(`${this.base}/${slug}/work/${workSlug}/play`);
+  }
+
+  awards(slug: string): Observable<PortfolioAward[]> {
+    return this.get<PortfolioAward[]>(`${this.base}/${slug}/awards`);
+  }
+
+  feedback(slug: string, page = 1, size = 20): Observable<Page<Feedback>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.get<Page<Feedback>>(`${this.base}/${slug}/feedback`, params);
+  }
+
+  pages(slug: string): Observable<PageSummary[]> {
+    return this.get<PageSummary[]>(`${this.base}/${slug}/pages`);
+  }
+
+  page(slug: string, pageSlug: string): Observable<OwnerPage> {
+    return this.get<OwnerPage>(`${this.base}/${slug}/pages/${pageSlug}`);
+  }
+
+  threads(slug: string): Observable<Thread[]> {
+    return this.get<Thread[]>(`${this.base}/${slug}/threads`);
+  }
+
+  thread(slug: string, threadSlug: string): Observable<Thread> {
+    return this.get<Thread>(`${this.base}/${slug}/threads/${threadSlug}`);
+  }
+
+  cv(slug: string, lens: AudienceLens, focus?: string): Observable<Cv> {
+    let params = new HttpParams().set('lens', lens);
+    if (focus) params = params.set('focus', focus);
+    return this.get<Cv>(`${this.base}/${slug}/cv`, params);
+  }
+
+  search(slug: string, query: string, page = 1, size = 10): Observable<Page<SearchHit>> {
+    const params = new HttpParams().set('q', query).set('page', page).set('size', size);
+    return this.get<Page<SearchHit>>(`${this.base}/${slug}/search`, params);
+  }
+
+  /**
+   * An address a browser can fetch. Always relative: the bytes are fetched by the visitor's
+   * browser, never by the render, and the API sends Cross-Origin-Resource-Policy: same-origin -
+   * so the first version, which prefixed the server's origin during SSR, produced HTML whose
+   * every picture the browser refused to load.
+   */
+  mediaUrl(path: string): string {
+    return path;
+  }
+
+  private get<T>(url: string, params?: HttpParams): Observable<T> {
+    return this.http.get<T>(url, { params }).pipe(catchError(toProblem));
+  }
+}
+
+/** What `/work` can be narrowed by. Mirrors `WorkFilterDto` on a section. */
+export interface WorkQuery {
+  facets?: readonly string[] | null;
+  disciplineIds?: readonly string[] | null;
+  tagIds?: readonly string[] | null;
+}
+
+function withFilter(params: HttpParams, filter: WorkQuery): HttpParams {
+  if (filter.facets?.length) params = params.set('facets', filter.facets.join(','));
+  if (filter.disciplineIds?.length) params = params.set('disciplines', filter.disciplineIds.join(','));
+  if (filter.tagIds?.length) params = params.set('tags', filter.tagIds.join(','));
+  return params;
 }
 
 function toProblem(error: HttpErrorResponse) {

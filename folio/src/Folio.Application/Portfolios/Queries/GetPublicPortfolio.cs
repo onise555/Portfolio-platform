@@ -25,15 +25,17 @@ public sealed class GetPublicPortfolioHandler : IQueryHandler<GetPublicPortfolio
     private readonly ITechnologyRepository _technologies;
     private readonly ISlugRedirectStore _redirects;
     private readonly IMediaAssetRepository _media;
+    private readonly IWorkItemRepository _work;
 
     public GetPublicPortfolioHandler(
         IPortfolioRepository portfolios, ITechnologyRepository technologies, ISlugRedirectStore redirects,
-        IMediaAssetRepository media)
+        IMediaAssetRepository media, IWorkItemRepository work)
     {
         _portfolios = portfolios;
         _technologies = technologies;
         _redirects = redirects;
         _media = media;
+        _work = work;
     }
 
     public async Task<Result<PublicPortfolioResult>> Handle(GetPublicPortfolioQuery q, CancellationToken ct)
@@ -44,8 +46,18 @@ public sealed class GetPublicPortfolioHandler : IQueryHandler<GetPublicPortfolio
         {
             var names = await TechnologyNames.For(_technologies, portfolio, ct);
             var media = await MediaRefs.Resolve(_media, portfolio.MediaReferences(), ct);
+
+            // The work a skill cites as evidence, as links. Published only: a draft cited as
+            // proof is a link to a 404, and a visitor is told nothing about it.
+            var cited = portfolio.Skills.SelectMany(s => s.Evidence).ToHashSet();
+            var work = cited.Count == 0
+                ? new Dictionary<Guid, WorkRefDto>()
+                : (await _work.ListAll(portfolio.Id, publishedOnly: true, ct))
+                    .Where(w => cited.Contains(w.Id))
+                    .ToDictionary(w => w.Id.Value, w => new WorkRefDto(w.Id.Value, w.Title, w.Slug.Value));
+
             return Result<PublicPortfolioResult>.Ok(
-                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names, media: media), null));
+                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names, media: media, work: work), null));
         }
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable.
