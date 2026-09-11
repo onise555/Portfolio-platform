@@ -27,13 +27,24 @@ import { PageState } from './page-state';
       }
     </header>
 
+    <!-- Two rows, because "Game" is both a kind of piece and a practice: a game's case study
+         and the discipline it was filed under. Labelled so the two chips never read as one. -->
     <nav class="index__chips" aria-label="Narrow by">
-      <a class="chip" [class.chip--on]="!facet() && !discipline()" routerLink="/work">All</a>
-      @for (f of facets; track f) {
-        <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f, discipline: discipline() || null }">{{ facetLabel(f) }}</a>
-      }
-      @for (d of site.vocabulary()?.disciplines ?? []; track d.id) {
-        <a class="chip" [class.chip--on]="discipline() === d.slug" routerLink="/work" [queryParams]="{ discipline: d.slug, facet: facet() || null }">{{ d.name }}</a>
+      <p class="index__row">
+        <span class="index__label">Kind</span>
+        <a class="chip" [class.chip--on]="!facet()" routerLink="/work" [queryParams]="{ discipline: discipline() || null }">All</a>
+        @for (f of facets; track f) {
+          <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f, discipline: discipline() || null }">{{ facetLabel(f) }}</a>
+        }
+      </p>
+      @if (site.vocabulary()?.disciplines?.length) {
+        <p class="index__row">
+          <span class="index__label">Practice</span>
+          <a class="chip" [class.chip--on]="!discipline()" routerLink="/work" [queryParams]="{ facet: facet() || null }">All</a>
+          @for (d of site.vocabulary()!.disciplines; track d.id) {
+            <a class="chip" [class.chip--on]="discipline() === d.slug" routerLink="/work" [queryParams]="{ discipline: d.slug, facet: facet() || null }">{{ d.name }}</a>
+          }
+        </p>
       }
     </nav>
 
@@ -75,7 +86,9 @@ import { PageState } from './page-state';
     .index__head { display: flex; align-items: baseline; gap: var(--folio-space-4); padding-block: var(--folio-space-6) var(--folio-space-4); }
     .index__title { font-size: var(--folio-step-4); }
     .index__count { color: var(--folio-text-muted); margin: 0; }
-    .index__chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin-block-end: var(--folio-space-5); }
+    .index__chips { display: grid; gap: var(--folio-space-2); margin-block-end: var(--folio-space-5); }
+    .index__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2); margin: 0; max-inline-size: none; }
+    .index__label { font-size: var(--folio-step--1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--folio-text-muted); min-inline-size: 5.5rem; }
     .chip {
       font-size: var(--folio-step--1);
       letter-spacing: 0.04em;

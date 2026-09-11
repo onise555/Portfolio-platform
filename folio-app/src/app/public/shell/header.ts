@@ -47,24 +47,34 @@ import { LensSwitch } from './lens-switch';
       block-size: 56px;
       display: flex;
       align-items: center;
-      gap: var(--folio-space-5);
+      gap: var(--folio-space-3);
     }
 
+    @media (min-width: 768px) { .header__inner { gap: var(--folio-space-5); } }
+
+    /* The name gives way before the links do: on a 375px screen "Onise Tsotsonava" trims to
+       what fits and Work · About · Contact stay whole, because they are the way onward. */
     .header__name {
       font-family: var(--folio-font-display);
       font-size: var(--folio-step-0);
       text-decoration: none;
       white-space: nowrap;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .header__nav {
       display: flex;
-      gap: var(--folio-space-4);
+      flex-shrink: 0;
+      gap: var(--folio-space-3);
       margin-inline-start: auto;
       font-size: var(--folio-step--1);
       letter-spacing: 0.06em;
       text-transform: uppercase;
     }
+
+    @media (min-width: 768px) { .header__nav { gap: var(--folio-space-4); } }
 
     .header__nav a { text-decoration: none; color: var(--folio-text-muted); padding-block: var(--folio-space-2); }
     .header__nav a:hover, .header__link--active { color: var(--folio-text); }

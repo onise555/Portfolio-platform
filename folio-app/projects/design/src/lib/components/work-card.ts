@@ -13,6 +13,9 @@ import { DatePipe } from '@angular/common';
   selector: 'folio-work-card',
   imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The grid item is this element, not the article inside it - so the span the lead card
+  // takes has to be on the host, or the grid never sees it.
+  host: { '[class.lead]': 'lead()' },
   template: `
     <article class="card" [class.card--lead]="lead()" [attr.lang]="language()">
       <a class="card__link" [attr.href]="href()">
@@ -45,7 +48,9 @@ import { DatePipe } from '@angular/common';
 
     /* The lead card is wider and taller. The asymmetry is the point: a grid where every cell
        is identical is the single strongest tell of a generated portfolio. */
-    .card--lead { --cover-ratio: 16 / 10; grid-column: span 2; }
+    :host { display: block; min-inline-size: 0; }
+    :host(.lead) { grid-column: span 2; }
+    .card--lead { --cover-ratio: 16 / 10; }
     .card--lead .card__title { font-size: var(--folio-step-3); }
 
     .card__link { display: block; text-decoration: none; }
