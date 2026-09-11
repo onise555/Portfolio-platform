@@ -2018,6 +2018,17 @@ public static class HttpContractTests
             "/api/v1/public/portfolios/system-probe/work/subtitle-translator/related");
         Check.True(related.IsSuccessStatusCode, $"related work answers ({(int)related.StatusCode})");
 
+        // The rail is cards. A related item arrived as title, slug, summary and a reason - and
+        // no cover, so the one row on the page that is meant to look like the index could not.
+        using (var doc = JsonDocument.Parse(await related.Content.ReadAsStringAsync()))
+        {
+            var rail = doc.RootElement.EnumerateArray().ToList();
+            Check.True(rail.Count > 0 && rail.All(r =>
+                    r.TryGetProperty("coverImage", out var c) && c.ValueKind == JsonValueKind.Object
+                    && (c.GetProperty("url").GetString() ?? "").StartsWith("/media/", StringComparison.Ordinal)),
+                $"and each of its {rail.Count} card(s) carries its cover, resolved");
+        }
+
         var publicThreads = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/threads");
         Check.True(publicThreads.IsSuccessStatusCode,
             $"the throughlines list answers ({(int)publicThreads.StatusCode})");
@@ -2989,6 +3000,32 @@ public static class HttpContractTests
         // Read by name, not by id: a throughline is addressed the way a link addresses it.
         await Reach("reading it", HttpMethod.Get,
             "/api/v1/public/portfolios/system-probe/threads/pipelines");
+
+        // A throughline is a row of cards with a note under each. The evidence arrived as four
+        // GUIDs and a note; the card - title, slug, cover, facets - rides with it now, for the
+        // published work it points at.
+        var threadRead = await app.CreateClient().GetAsync("/api/v1/public/portfolios/system-probe/threads/pipelines");
+        using (var doc = JsonDocument.Parse(await threadRead.Content.ReadAsStringAsync()))
+        {
+            var evidence = doc.RootElement.GetProperty("evidence").EnumerateArray().ToList();
+
+            static bool IsCard(JsonElement e) =>
+                e.TryGetProperty("work", out var w) && w.ValueKind == JsonValueKind.Object
+                && w.GetProperty("id").GetGuid() == e.GetProperty("workItemId").GetGuid()
+                && (w.GetProperty("slug").GetString() ?? "").Length > 0
+                && w.TryGetProperty("coverImage", out var c) && c.ValueKind == JsonValueKind.Object;
+
+            // The case study was archived by the lifecycle above; the other item is published.
+            // So exactly one of the two arrives as a card, and it is the published one - the
+            // archived piece stays an id and a note, which is what keeps a draft invisible.
+            var archived = evidence.Single(e => e.GetProperty("workItemId").GetGuid() == caseStudyId);
+            var liveEvidence = evidence.Single(e => e.GetProperty("workItemId").GetGuid() == otherItemId);
+
+            Check.True(IsCard(liveEvidence),
+                "evidence pointing at published work arrives as a card - the work's title, slug and cover beside its id");
+            Check.True(!archived.TryGetProperty("work", out var archivedWork) || archivedWork.ValueKind == JsonValueKind.Null,
+                "and evidence pointing at archived work stays an id and a note, so nothing unpublished leaks");
+        }
 
         await Reach("editing it", HttpMethod.Put, $"/api/v1/threads/{threadId}",
             new

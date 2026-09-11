@@ -123,7 +123,7 @@ public sealed class PreviewPortfolioHandler
 
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
             Weighted(visible, link.Value.Focus)
-                .Select(WorkItemProjection.ToSummary)
+                .Select(w => WorkItemProjection.ToSummary(w))
                 .ToList());
     }
 

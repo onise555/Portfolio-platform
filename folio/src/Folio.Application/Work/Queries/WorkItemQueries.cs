@@ -277,6 +277,6 @@ public sealed class ListPublishedWorkByCursorHandler
             : null;
 
         return Result<CursorPage<WorkItemSummaryDto>>.Ok(new CursorPage<WorkItemSummaryDto>(
-            items.Select(WorkItemProjection.ToSummary).ToList(), next));
+            items.Select(w => WorkItemProjection.ToSummary(w)).ToList(), next));
     }
 }

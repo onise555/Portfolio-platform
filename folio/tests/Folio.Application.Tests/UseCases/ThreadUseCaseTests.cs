@@ -121,7 +121,7 @@ public static class ThreadUseCaseTests
         // route for the wrong slug would answer not-found for a reason that is not the one here.
         var portfolioSlug = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
 
-        var read = new GetThreadHandler(w.Threads, w.Portfolios);
+        var read = new GetThreadHandler(w.Threads, w.Portfolios, w.Work, w.Media);
         var fetched = await read.Handle(new GetThreadQuery(portfolioSlug, "iteration"), default);
         Check.Ok(fetched, "one throughline is readable by name");
         Check.True(fetched.Value.Slug == "iteration" && fetched.Value.Evidence.Count == 2,

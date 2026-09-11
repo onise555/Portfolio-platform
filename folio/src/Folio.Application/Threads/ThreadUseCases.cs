@@ -174,11 +174,17 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
 {
     private readonly IThreadRepository _threads;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
+    private readonly IMediaAssetRepository _media;
 
-    public GetThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios)
+    public GetThreadHandler(
+        IThreadRepository threads, IPortfolioRepository portfolios,
+        IWorkItemRepository work, IMediaAssetRepository media)
     {
         _threads = threads;
         _portfolios = portfolios;
+        _work = work;
+        _media = media;
     }
 
     public async Task<Result<ThreadDto>> Handle(GetThreadQuery q, CancellationToken ct)
@@ -192,7 +198,30 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
         var thread = await _threads.GetBySlug(portfolio.Id, q.ThreadSlug, ct);
         if (thread is null) return Result<ThreadDto>.Fail(ApplicationErrors.ThreadNotFound);
 
-        return Result<ThreadDto>.Ok(ThreadMapper.FromDomain(thread));
+        // The evidence as cards. Published work only: a piece of evidence pointing at a draft
+        // is an id and a note to a visitor, never a card, so the draft stays invisible.
+        var wanted = thread.Evidence.Select(e => e.Work).ToHashSet();
+        var published = (await _work.ListAll(portfolio.Id, publishedOnly: true, ct))
+            .Where(w => wanted.Contains(w.Id))
+            .ToList();
+        var covers = (await MediaRefs.Resolve(_media,
+                published.Where(w => w.CoverImage is not null).Select(w => w.CoverImage!.Value).ToHashSet(), ct))
+            .ToDictionary(r => r.Id);
+
+        var cards = published.ToDictionary(
+            w => w.Id.Value,
+            w => WorkItemProjection.ToSummary(w,
+                w.CoverImage is { } c && covers.TryGetValue(c.Value, out var cover)
+                    ? new CoverImageDto(cover.Id, cover.Url["/media/".Length..], cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                    : null));
+
+        var dto = ThreadMapper.FromDomain(thread);
+        return Result<ThreadDto>.Ok(dto with
+        {
+            Evidence = dto.Evidence
+                .Select(e => e with { Work = cards.GetValueOrDefault(e.WorkItemId) })
+                .ToList(),
+        });
     }
 }
 

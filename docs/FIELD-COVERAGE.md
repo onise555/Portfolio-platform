@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**492 fields** on **78 schemas** from **23 public GET routes**: 370 shown, 76 spec, 7 head, 39 mechanics.
+**494 fields** on **78 schemas** from **23 public GET routes**: 372 shown, 76 spec, 7 head, 39 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -104,7 +104,7 @@ Four destinations:
 | `BlockDto` | `url`, `embedProvider` | `folio-block-embed` |
 | `BlockDto` | `style` | spec — applied by `folio-block-host` |
 | `MetricDto` | `label`, `value`, `unit` | `folio-block-metrics` |
-| `RelatedWorkDto` | `title`, `slug`, `summary`, `isCrossDiscipline`, `reason` | Case study › `folio-related` — title, summary, the reason, a cross-discipline mark |
+| `RelatedWorkDto` | `title`, `slug`, `summary`, `isCrossDiscipline`, `reason`, `coverImage` | Case study › `folio-related` — a card: cover, title, summary, the reason, a cross-discipline mark |
 | `RelatedWorkDto` | `id`, `score` | mechanics — identity; score is the server's sort order |
 | `FeedbackPublicDto` | `kind`, `authorName`, `authorContext`, `rating`, `body`, `submittedAt`, `reply` | About › `folio-testimonials-section`; Case study — those with a workItemId |
 | `FeedbackPublicDto` | `workItemId` | `folio-testimonials-section` — links the quote to its case study |
@@ -114,6 +114,7 @@ Four destinations:
 | `ThreadDto` | `title`, `claim`, `evidence`, `order` | Throughline › `folio-thread` — title, claim, evidence; the list is ordered by order |
 | `ThreadDto` | `id`, `slug` | mechanics — routing, identity |
 | `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
+| `ThreadEvidenceDto` | `work` | Throughline › `folio-thread` — the card itself, a `folio-work-card` from the summary; null when the work is not published |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
 | `PageDto` | `media` | `folio-media` — the resolved assets behind the blocks and the og:image |

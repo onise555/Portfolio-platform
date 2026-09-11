@@ -237,7 +237,15 @@ public sealed class WorkItemRepository : IWorkItemRepository
             .Where(w => w.PortfolioId == portfolioId
                         && w.Id != sourceId
                         && w.State == PublicationState.Published)
-            .Select(w => new { w.Id, w.Title, Slug = w.Slug.Value, w.Summary, w.PublishedAt })
+            .Select(w => new
+            {
+                w.Id, w.Title, Slug = w.Slug.Value, w.Summary, w.PublishedAt,
+                // The same correlated lookup the list uses, for the same reason: see ListByPortfolio.
+                Cover = _db.MediaAssets
+                    .Where(m => m.Id == w.CoverImage)
+                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .FirstOrDefault()
+            })
             .ToListAsync(ct);
 
         if (candidates.Count == 0) return Array.Empty<RelatedCandidate>();
@@ -280,7 +288,10 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 sharedThreads.GetValueOrDefault(c.Id),
                 sharedTechnologies.GetValueOrDefault(c.Id),
                 sharedTags.GetValueOrDefault(c.Id),
-                c.PublishedAt))
+                c.PublishedAt,
+                c.Cover is { } cover
+                    ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                    : null))
             .ToList();
     }
 

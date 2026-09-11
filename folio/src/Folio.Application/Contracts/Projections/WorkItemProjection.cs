@@ -18,11 +18,11 @@ public static class WorkItemProjection
     // From the aggregate, which holds the cover's id and not the asset: the media library is a
     // different aggregate, and ARCHITECTURE 05 puts no reference across that boundary. The
     // listing above is the path a visitor's page takes, and it resolves the cover in SQL.
-    public static WorkItemSummaryDto ToSummary(WorkItem w) =>
+    public static WorkItemSummaryDto ToSummary(WorkItem w, CoverImageDto? cover = null) =>
         new(w.Id.Value, w.Facets.Select(f => f.Kind.ToString()).ToList(),
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Title, w.Summary, w.Slug.Value,
-            w.CoverImage?.Value, null, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
+            w.CoverImage?.Value, cover, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
             w.PrimaryLanguage, w.DeletedAt);
 
     /// <summary>

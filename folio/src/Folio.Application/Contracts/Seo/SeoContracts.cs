@@ -87,7 +87,8 @@ public sealed record RelatedCandidate(
     Folio.Domain.Common.WorkItemId WorkItemId, string Title, string Slug, string Summary,
     IReadOnlyList<Folio.Domain.Common.DisciplineId> Disciplines,
     int SharedThreads, int SharedTechnologies, int SharedTags,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    Abstractions.CoverImageRow? Cover = null);
 
 /// <summary>
 /// <paramref name="Reason"/> is part of the contract, not decoration: ARCHITECTURE 02.3 asks for
@@ -95,7 +96,10 @@ public sealed record RelatedCandidate(
 /// </summary>
 public sealed record RelatedWorkDto(
     Guid Id, string Title, string Slug, string Summary,
-    bool IsCrossDiscipline, int Score, string Reason);
+    bool IsCrossDiscipline, int Score, string Reason,
+    // The rail at the foot of a case study is cards, and a card without a cover is a link. Null
+    // only when the item has no cover, which a published item cannot lack.
+    CoverImageDto? CoverImage = null);
 
 /// <summary>
 /// A page that names where it ended rather than how far in it was.

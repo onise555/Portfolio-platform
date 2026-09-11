@@ -249,6 +249,6 @@ public sealed class ListBinnedWorkHandler
         var items = await _binned.ListForPortfolio(owner.Value.Id, ct);
 
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
-            items.Select(WorkItemProjection.ToSummary).ToList());
+            items.Select(w => WorkItemProjection.ToSummary(w)).ToList());
     }
 }

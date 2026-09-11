@@ -139,6 +139,9 @@ public sealed class RelatedWorkHandler : IQueryHandler<RelatedWorkQuery, IReadOn
             c.WorkItemId.Value, c.Title, c.Slug, c.Summary,
             IsCrossDiscipline(c, sourceDisciplines),
             score,
-            reasons.Count > 0 ? string.Join(", ", reasons) : "recently published");
+            reasons.Count > 0 ? string.Join(", ", reasons) : "recently published",
+            c.Cover is { } cover
+                ? new CoverImageDto(cover.Id, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                : null);
     }
 }
