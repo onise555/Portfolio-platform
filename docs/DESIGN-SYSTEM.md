@@ -11,7 +11,7 @@ built. `typography.css` loads Instrument Serif and Public Sans, and the code is 
 renders, so it is what this document now describes. The generated names survived here long enough
 to become a second answer to a question that already had one.
 
-One rejection worth recording: the tool's default palette for this query was violet `#7C3AED`
+One rejection worth recording: the tool's default palette for this query was a saturated violet
 with a green CTA. That is the exact SaaS-template look the project is trying not to have, so the
 monochrome Portfolio/Personal palette from the same database was used instead.
 
@@ -91,9 +91,9 @@ Monochrome with one accent, and the accent is deliberately rare.
 
 The values live in one place - `FRONTEND-DESIGN.md` §6 - and a guardrail reads that table
 against `tokens.css` on every run. This section used to carry its own table, in token names the
-stylesheet never had (`--ink`, `--bg`) and in a cool grey the browser never rendered
-(`#FAFAFA`, `#09090B`, `#B4381F`). Two designs, and a document that could not have matched the
-code because it did not share its vocabulary. The same document had already caught itself once on
+stylesheet never had (`--ink`, `--bg`) and in a cool grey the browser never rendered. Two
+designs, and a document that could not have matched the code because it did not share its
+vocabulary. The same document had already caught itself once on
 the typefaces and written the rule down; the palette was the second time. There is one table now.
 
 The accent appears in exactly five places: availability status, hovered index number, the
