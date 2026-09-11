@@ -39,24 +39,30 @@ Anything below that looks unusual is unusual on purpose.
 
 ## 2. Pages
 
-Derived from the twenty-five public routes. Eight templates, twelve routes.
+Derived from the twenty-five public routes. Ten templates, fourteen routes.
+
+**Navigation goes to pages, never to anchors.** An earlier mock-up linked Work, About and
+Contact to sections of Home. That makes one long page pretending to be a site, and it makes the
+header say three things that are all "scroll down". Each is a page of its own; Home opens the
+subject in a line or two and the header is how a reader gets to the rest.
 
 | Route | Template | Data | Rendered |
 |---|---|---|---|
-| `/` | **Home** | `GET /public/portfolios/{slug}` + `/work` + `/feedback` | SSR, cached 60s |
+| `/` | **Home** | `GET /public/portfolios/{slug}` + `/work` | SSR, cached 60s. A hub of about a screen and a half: hero, a work teaser, three lines of About |
 | `/work` | **Index** | `/work` (paged) or `/work/cursor` | SSR |
+| `/about` | **About** | `/public/portfolios/{slug}` + `/feedback` | SSR. The whole person: bio, experience, education, certificates, languages, awards, every skill with evidence, testimonials |
+| `/contact` | **Contact** | the policy from the portfolio; `POST /feedback`, `POST /cv/request` | SSR. Email, socials, the two forms |
 | `/work/{slug}` | **Case study** | `/work/{slug}` + `/related`; `/panels` `/systems` `/play` when the facet is Game | SSR, View Transition from the card |
 | `/threads` | **Throughlines** | `/threads` | SSR |
 | `/threads/{slug}` | **Throughline** | `/threads/{slug}` | SSR |
 | `/{pageSlug}` | **Page** | `/pages/{slug}` | SSR — owner-authored pages such as `/method`, `/now` |
-| `/cv` | **CV** | `/cv?lens=&focus=` | SSR, print stylesheet, three lenses |
+| `/cv` | **CV** | `/cv?lens=&focus=` | SSR, print stylesheet. The About page's history, reordered by the lens and formatted to print — "Print CV →" from About |
 | `/s/{token}` | **Share** | `/s/{token}/portfolio` + `/s/{token}/work` | SSR, `noindex`, the whole portfolio tailored |
 | `/s/{token}/work/{slug}` | Case study | `/s/{token}/work/{slug}` | Same template, share-scoped data |
 | `/search` | — | `/search?q=` | Not a page: a ⌘K overlay on every route |
-| `/contact` | — | `POST /feedback`, `POST /cv/request` | Not a page: the Contact section of Home, and a modal from the header |
 | `*` | **404** | `/redirects/resolve?from=` first | A moved URL answers 301 before it answers 404 |
 
-Three depth levels — home, index, item — so no breadcrumbs. A case study carries a persistent
+Three depth levels — home, page or index, item — so no breadcrumbs. A case study carries a persistent
 "← Work" link and a "next in index →" in the footer instead.
 
 `sitemap.xml`, `video-sitemap.xml`, `structured-data.json`, `llms.txt` and `/architecture` have
@@ -67,8 +73,10 @@ no UI; the SSR layer emits the first three into `<head>` and the last is a link 
 ## 3. Navigation
 
 **Header** — sticky, 56px, hairline bottom, `backdrop-filter: blur(8px)` over the paper. Left:
-the name in Instrument Serif at `--step-0`. Right: three links — Work, About, Contact — and the
-lens switch on ≥1024. Below 1024 the lens moves into the hero, because a 375px header cannot
+the name in Instrument Serif at `--step-0`. Right: the links — Work, About, Contact, then any
+owner page flagged `showInHeader` — and the lens switch on ≥1024. Every link is a route. The
+three fixed ones are the site's shape; the owner pages after them are the owner's, in the order
+the owner set, so the header is data the same way Home's sections are. Below 1024 the lens moves into the hero, because a 375px header cannot
 hold both. Content gets `scroll-margin-top: 72px` so an anchored section is never hidden under
 it. On a share link the header shows the pitch's headline instead of the portfolio's, because the
 recipient was sent a specific person.
@@ -245,7 +253,14 @@ on.
 **Awards**, **Languages** — same list component. Languages as "Georgian — native · English —
 professional", one line.
 
-**Testimonials** (`SectionKind.Testimonials`). From `/feedback` — published only. Each: the body
+**Where the rest went.** Experience, Education, Certificates, Awards, Languages, the full
+Skills list and the Testimonials are the About page (§15), rendered by the same section
+components from the same `sections[]` order. On Home a section of those kinds renders as its
+one-line teaser and a link; on About it renders in full. One component per kind, two densities,
+decided by a `density` input rather than by a second component.
+
+**Testimonials** (`SectionKind.Testimonials`). From `/feedback` — published only. On Home, a
+teaser of one pull quote; on About, all of them. Each: the body
 as a pull quote at `--step-1` in Instrument Serif, the author's name and context (Client,
 Colleague, …) beneath at `--step--1`, the rating as five small marks in `--text` when present, and
 the owner's reply, indented, when there is one. At most three on Home; "More →" to `/about`.
@@ -416,6 +431,17 @@ impression a link can make.
 
 ## 15. Throughlines, pages, CV, 404
 
+**About** (`/about`) — the whole person, in the section order the owner set: the bio at 68ch with
+the avatar in the rail, then Experience and Education as timelines, Certificates and Awards as
+quiet lists, Languages as one line, every Skill by tier with its evidence, and every published
+Testimonial with the owner's replies. "Print CV →" at the top right goes to `/cv`. This is the
+page allowed to be long, because somebody who came here wants all of it.
+
+**Contact** (`/contact`) — the email at `--step-2`, the socials, and the two forms shaped by the
+portfolio's policy: leave a note (fields appear only as the policy asks), and "Send me the CV"
+(email only). Each says what happens next. The same forms open as a modal from the header on
+every other page, so nobody has to leave a case study to write.
+
 **Throughline** (`/threads/{slug}`) — the claim at `--step-3` in Instrument Serif, then the
 evidence: two or more work items, each a compact card with the owner's note beneath and, when an
 `anchorBlockId` is set, a link straight to that block. The design argument of the whole site —
@@ -474,7 +500,10 @@ asserted.
 
 1. **Field coverage.** Every property the contract declares on a public DTO is rendered by some
    component, or named in an allowance with a reason. The rule that would have caught `sections`
-   being ignored and `seo` never read.
+   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 447 fields the 21
+   public routes return - 331 shown, 76 spec, 7 head, 33 mechanics - and
+   `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions.
+   The mock-up showed twenty-five of those fields; this is why a mock-up is not a plan.
 2. **Route coverage.** Every public route in the contract is consumed by some page, or named.
 3. **Component states.** Every component renders loading, empty, error and loaded; a Storybook-
    less story file per component enumerates them and a test renders each.

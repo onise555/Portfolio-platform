@@ -1,0 +1,142 @@
+# Field coverage — where every public field is shown
+
+Every property the contract exposes on a public `GET` route, and the component that renders it.
+Generated once from the OpenAPI document; kept by hand; held to the contract by the guardrail
+`OpenApiSnapshotRules.EveryPublicFieldHasAHome`, which fails when a field appears in the contract
+and not here, or here and not in the contract.
+
+This is FRONTEND-DESIGN §18 control 1 made concrete. The mock-up that preceded it showed about
+twenty-five of these fields; the number below is what a visitor can actually be shown.
+
+Four destinations:
+
+- **a page › a component** — the field is rendered as content, there.
+- **spec** — a rendering instruction (layout, motion, style, lens). Honoured by the host that
+  applies it; never displayed as text.
+- **head** — written into `<head>` by `folio-seo`, not into the page.
+- **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
+
+**447 fields** on **70 schemas** from **21 public routes**: 331 shown, 76 spec, 7 head, 33 mechanics.
+
+| Schema | Fields | Where |
+|---|---|---|
+| `PortfolioPublicDto` | `fullName`, `headline`, `location`, `availability`, `availabilityNote`, `avatarId` | Home › `folio-hero` |
+| `PortfolioPublicDto` | `bio` | About › `folio-about-section` (Home shows the first paragraph) |
+| `PortfolioPublicDto` | `sections` | Home, About › `folio-section-host` — the order and visibility of every section |
+| `PortfolioPublicDto` | `showcase` | Home › `folio-work-section` — which items the teaser shows |
+| `PortfolioPublicDto` | `skills` | About › `folio-skills-section` (Home teases the top tier) |
+| `PortfolioPublicDto` | `languages` | About › `folio-languages-section` |
+| `PortfolioPublicDto` | `certificates` | About › `folio-certificates-section` |
+| `PortfolioPublicDto` | `experience` | About › `folio-experience-section` |
+| `PortfolioPublicDto` | `education` | About › `folio-education-section` |
+| `PortfolioPublicDto` | `contact` | Contact › `folio-contact-section`; footer |
+| `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
+| `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
+| `PortfolioPublicDto` | `themeId` | mechanics — the theme loader fetches the palette by id |
+| `PortfolioPublicDto` | `id`, `slug` | mechanics — routing key and identity |
+| `SectionDto` | `kind`, `order`, `isVisible`, `key` | `folio-section-host` — dispatch, order, visibility, anchor |
+| `SectionDto` | `title` | every section component — the heading |
+| `SectionDto` | `filter` | `folio-work-section` — the query the section runs |
+| `SectionDto` | `layout`, `motion`, `style`, `lens` | spec — applied by `folio-section-host` |
+| `WorkFilterDto` | `facets`, `disciplineIds`, `tagIds` | `folio-work-section` — the facets, disciplines and tags the section asks `/work` for |
+| `SkillDto` | `technologyName`, `tier`, `level`, `note`, `evidence` | About › `folio-skills-section` — name, tier, level, note, evidence lines |
+| `SkillDto` | `disciplineIds` | About › `folio-skills-section` — the lens decides order and emphasis |
+| `SkillDto` | `technologyId` | mechanics — identity |
+| `LanguageDto` | `name`, `proficiency` | About › `folio-languages-section`; CV |
+| `CertificateDto` | `title`, `issuer`, `issuedOn`, `credentialUrl`, `imageId` | About › `folio-certificates-section` — title, issuer, date, the credential link, the thumbnail |
+| `CertificateDto` | `disciplineIds` | About › `folio-certificates-section` — the lens decides order |
+| `ExperienceDto` | `role`, `company`, `start`, `end`, `type`, `summary`, `highlights`, `companyUrl` | About › `folio-experience-section` — timeline rows |
+| `ExperienceDto` | `disciplineIds` | About › `folio-experience-section` — the lens decides order |
+| `EducationDto` | `institution`, `program`, `start`, `end`, `description` | About › `folio-education-section` |
+| `EducationDto` | `disciplineIds` | About › `folio-education-section` — the lens decides order |
+| `ContactDto` | `email`, `phone`, `bookingUrl`, `socials` | Contact › `folio-contact-section`; `folio-footer` |
+| `SocialLinkDto` | `kind`, `label`, `url` | `folio-contact-section`, `folio-footer`, CV — kind picks the icon |
+| `SeoDto` | `metaTitle`, `metaDescription`, `ogImageId` | head — `folio-seo` writes title, description, og:image |
+| `WorkItemSummaryDto` | `title`, `summary`, `slug`, `facets`, `coverImage`, `publishedAt`, `start`, `end`, `primaryLanguage` | Work, Home › `folio-work-card` |
+| `WorkItemSummaryDto` | `disciplineIds` | Work › `folio-work-index` — filter chips and the lens |
+| `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt` | mechanics — identity; state is always Published on a public route; deletedAt is never set there |
+| `WorkItemSummaryDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Work › `folio-pager` |
+| `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | Work › `folio-work-index` — infinite continuation |
+| `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
+| `CoverImageDto` | `id`, `storageKey` | mechanics — identity; url is derived from storageKey |
+| `WorkItemDto` | `title`, `summary`, `start`, `end`, `publishedAt`, `primaryLanguage`, `tagIds`, `awards` | Case study › `folio-case-study` — title, summary, period, published date, language, tags, awards |
+| `WorkItemDto` | `coverImageId` | Case study › `folio-case-study` — the cover as the opening image |
+| `WorkItemDto` | `facets` | Case study › `folio-facet-panel` |
+| `WorkItemDto` | `blocks` | Case study › `folio-block-host` |
+| `WorkItemDto` | `disciplineIds` | Case study — the lens decides which facet leads |
+| `WorkItemDto` | `seo` | head — `folio-seo` |
+| `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
+| `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
+| `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study`; About › `folio-awards-section` |
+| `FacetDto` | `type`, `code`, `game`, `film`, `sequence`, `gallery`, `design`, `provenance` | Case study › `folio-facet-panel` — type picks the panel |
+| `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |
+| `RepoStatsDto` | `stars`, `forks`, `primaryLanguage`, `lastCommit`, `testCount`, `guardrailCount` | Case study › `folio-facet-code` — the stats row |
+| `GameFacetDto` | `engine`, `engineVersion`, `renderPipeline`, `platforms`, `inputs`, `status`, `genre`, `playableUrl`, `stores`, `teamSize`, `myRole`, `jamName`, `jamPlacement`, `buildSizeMb`, `playtime`, `systemNames` | Case study › `folio-facet-game` |
+| `GameFacetDto` | `systems` | Case study › `folio-systems` — the full list comes from `/systems` |
+| `SystemNoteDto` | `order`, `name`, `problem`, `approach`, `language`, `snippet`, `sourceUrl`, `clipId` | Case study › `folio-systems` |
+| `StorePageDto` | `store`, `url` | `folio-facet-game`, `folio-play-panel` |
+| `PlayableDto` | `status`, `playableUrl`, `stores`, `platforms`, `inputs`, `buildSizeMb`, `playtime` | Case study › `folio-play-panel` |
+| `FilmFacetDto` | `format`, `role`, `videoId`, `posterId`, `durationSeconds`, `client`, `toolIds`, `aspect`, `spokenLanguage`, `subtitles`, `externalUrl`, `credits` | Case study › `folio-facet-film` — player, poster, duration, format, role, client, tools, language, subtitles, credits |
+| `CreditDto` | `role`, `name`, `attribution`, `url` | Case study › `folio-facet-film` — the credits list |
+| `AspectDto` | `width`, `height` | `folio-facet-film`, `folio-storyboard` — the frame ratio |
+| `SequenceFacetDto` | `panels`, `aspect`, `frameRate`, `boardNote`, `panelCount` | Case study › `folio-storyboard` — panels come from `/panels` |
+| `PanelDto` | `order`, `imageId`, `shotNumber`, `slugline`, `action`, `dialogue`, `cameraNote`, `lensMm`, `durationMs`, `out`, `deliveredShotId` | Case study › `folio-storyboard` — one panel |
+| `PanelDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Case study › `folio-pager` |
+| `GalleryFacetDto` | `items`, `layout` | Case study › `folio-facet-gallery` |
+| `GalleryItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-gallery` |
+| `DesignFacetDto` | `disciplineId`, `client`, `toolIds`, `deliverables` | Case study › `folio-facet-design` |
+| `ProvenanceFacetDto` | `summary`, `steps` | Case study › `folio-facet-provenance` |
+| `GenerationStepDto` | `order`, `kind`, `model`, `modelVersion`, `prompt`, `negativePrompt`, `seed`, `referenceIds`, `outputId`, `iterations`, `isPublic`, `notes` | Case study › `folio-facet-provenance` — one step; isPublic gates the prompt |
+| `BlockDto` | `type`, `id` | `folio-block-host` — type picks the block; id is the anchor |
+| `BlockDto` | `markdown` | `folio-block-text` |
+| `BlockDto` | `mediaId`, `mediaLayout`, `caption` | `folio-block-media` |
+| `BlockDto` | `language`, `code`, `highlightRange`, `scrollReveal` | `folio-block-code` |
+| `BlockDto` | `diagramSource`, `interactive`, `steps` | `folio-block-diagram` |
+| `BlockDto` | `beforeMediaId`, `afterMediaId`, `comparisonMode` | `folio-block-compare` |
+| `BlockDto` | `title`, `context`, `choice`, `tradeoff` | `folio-block-decision` |
+| `BlockDto` | `metrics` | `folio-block-metrics` |
+| `BlockDto` | `url`, `embedProvider` | `folio-block-embed` |
+| `BlockDto` | `style` | spec — applied by `folio-block-host` |
+| `MetricDto` | `label`, `value`, `unit` | `folio-block-metrics` |
+| `RelatedWorkDto` | `title`, `slug`, `summary`, `isCrossDiscipline`, `reason` | Case study › `folio-related` — title, summary, the reason, a cross-discipline mark |
+| `RelatedWorkDto` | `id`, `score` | mechanics — identity; score is the server's sort order |
+| `FeedbackPublicDto` | `kind`, `authorName`, `authorContext`, `rating`, `body`, `submittedAt`, `reply` | About › `folio-testimonials-section`; Case study — those with a workItemId |
+| `FeedbackPublicDto` | `workItemId` | `folio-testimonials-section` — links the quote to its case study |
+| `FeedbackPublicDto` | `id` | mechanics — identity |
+| `FeedbackPublicDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | About › `folio-pager` |
+| `OwnerReplyDto` | `text`, `at` | `folio-testimonials-section` — the reply, indented |
+| `ThreadDto` | `title`, `claim`, `evidence`, `order` | Throughline › `folio-thread` — title, claim, evidence; the list is ordered by order |
+| `ThreadDto` | `id`, `slug` | mechanics — routing, identity |
+| `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
+| `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
+| `PageDto` | `seo` | head — `folio-seo` |
+| `PageDto` | `showInFooter`, `order` | `folio-footer` — whether and where it is linked |
+| `PageDto` | `id`, `slug`, `state` | mechanics — routing, identity; state is Published on a public route |
+| `PageSummaryDto` | `title`, `slug`, `showInFooter`, `order` | `folio-footer` — the owner's pages, in order |
+| `PageSummaryDto` | `id`, `kind`, `state` | mechanics — identity; kind and state are not shown on a link |
+| `CvDto` | `lens`, `fullName`, `headline`, `location`, `availability`, `email`, `phone`, `links`, `summary`, `skills`, `projects`, `experience`, `education`, `certificates`, `languages` | CV › `folio-cv` |
+| `CvProjectDto` | `title`, `summary`, `link`, `technologies`, `period`, `client`, `disciplines` | CV › `folio-cv` — one project line |
+| `SearchHitDto` | `kind`, `title`, `snippet`, `path` | ⌘K › `folio-search` — grouped by kind; path is the link |
+| `SearchHitDto` | `id` | mechanics — identity |
+| `SearchHitDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | ⌘K › `folio-search` |
+| `RedirectDto` | `id`, `fromPath`, `toPath`, `statusCode`, `createdAt`, `hitCount` | mechanics — the 404 route resolves it and issues the redirect |
+| `ArchitectureDto` | `summary`, `layers`, `enforcedRules`, `verification`, `totalChecks`, `lastVerifiedAt` | Colophon › `folio-colophon` — the platform's own architecture, linked from the footer |
+| `LayerDto` | `name`, `responsibility`, `dependsOn` | Colophon › `folio-colophon` |
+| `EnforcedRuleDto` | `rule`, `enforcedBy` | Colophon › `folio-colophon` |
+| `SuiteResultDto` | `suite`, `checks` | Colophon › `folio-colophon` |
+| `BlockStyleDto` | `variant`, `emphasis`, `fullBleed`, `motion`, `overrides`, `lens` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `MotionSpecDto` | `trigger`, `tracks`, `stagger`, `scroll`, `reducedMotionFallback` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `MotionTrackDto` | `property`, `keyframes`, `durationMs`, `delayMs` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `KeyframeDto` | `at`, `value`, `easing` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `EasingDto` | `kind`, `bezier`, `spring` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `SpringDto` | `mass`, `stiffness`, `damping`, `initialVelocity` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `StaggerDto` | `stepMs`, `from`, `order` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `ScrollBindingDto` | `start`, `end`, `scrub`, `pin`, `snap` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `StyleSpecDto` | `tag`, `fontStep`, `textRole`, `backgroundRole`, `paddingStep`, `marginStep`, `radiusStep`, `shadowStep`, `maxWidthPx`, `align` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `LensSpecDto` | `visibleTo`, `emphasis` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `LayoutSpecDto` | `primitive`, `grid`, `carousel`, `scene`, `sticky`, `responsive` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `GridSpecDto` | `columns`, `gapPx`, `autoFit`, `flowDense` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `CarouselSpecDto` | `axis`, `loop`, `snapAlign`, `perspectivePx`, `depth`, `autoplayMs`, `dragInertia`, `tiltDeg` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `Scene3DSpecDto` | `fov`, `parallaxDepth`, `layerCount`, `cameraDistance` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `StickySpecDto` | `topOffsetPx` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `ResponsiveOverrideDto` | `breakpoint`, `layout` | spec — applied by `folio-section-host` / `folio-block-host` |

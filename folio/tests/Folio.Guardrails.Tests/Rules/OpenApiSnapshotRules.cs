@@ -54,6 +54,8 @@ public static class OpenApiSnapshotRules
             return;
         }
 
+        EveryPublicFieldHasAHome(document, root);
+
         var file = Path.Combine(root, SnapshotPath);
         var current = string.Join('\n', surface);
 
@@ -308,4 +310,142 @@ public static class OpenApiSnapshotRules
                 : "these allowances name operations that are gone: " + string.Join(", ", stale));
     }
 
+    private const string CoveragePath = "docs/FIELD-COVERAGE.md";
+
+    /// <summary>
+    /// Every field a visitor can receive has a component that shows it, or a stated reason not to.
+    ///
+    /// <para>FRONTEND-DESIGN §18 control 1. The mock-up that preceded the frontend showed about
+    /// twenty-five fields of the four hundred and forty-seven the public routes return, and
+    /// nothing said so: a page can be handsome and complete-looking while ignoring the
+    /// certificates, the education, the languages and every facet of every work item. This walks
+    /// the response schema of every public GET, collects each leaf property, and requires
+    /// FIELD-COVERAGE.md to name it - as a component, a spec the hosts apply, a head tag, or
+    /// mechanics with a reason. Both directions: a field the contract gained and the document did
+    /// not fails, and so does a row naming a field the contract no longer has.</para>
+    ///
+    /// <para>What this cannot yet check is that the named component really reads the field; that
+    /// is the second half, added as the components exist, and it reads the templates.</para>
+    /// </summary>
+    private static void EveryPublicFieldHasAHome(string document, string root)
+    {
+        Check.Section("OpenAPI / every public field has a home");
+
+        using var doc = JsonDocument.Parse(document);
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+
+        var fields = new SortedSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+
+        void Walk(string? name, JsonElement schema)
+        {
+            if (schema.TryGetProperty("$ref", out var r))
+            {
+                var target = r.GetString()!.Split('/')[^1];
+                if (!visited.Add(target)) return;
+                Walk(target, schemas.GetProperty(target));
+                return;
+            }
+
+            if (schema.TryGetProperty("allOf", out var all))
+            {
+                foreach (var part in all.EnumerateArray()) Walk(name, part);
+                return;
+            }
+
+            if (schema.TryGetProperty("type", out var t) && t.GetString() == "array")
+            {
+                Walk(name, schema.GetProperty("items"));
+                return;
+            }
+
+            if (name is null || !schema.TryGetProperty("properties", out var props)) return;
+
+            foreach (var prop in props.EnumerateObject())
+            {
+                fields.Add($"{name}.{prop.Name}");
+                Walk(name, prop.Value);
+            }
+        }
+
+        var routes = 0;
+        foreach (var path in doc.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            if (!path.Name.StartsWith("/api/v1/public", StringComparison.Ordinal)) continue;
+            if (!path.Value.TryGetProperty("get", out var get)) continue;
+            routes++;
+
+            foreach (var status in get.GetProperty("responses").EnumerateObject())
+            {
+                if (!status.Name.StartsWith('2')) continue;
+                if (!status.Value.TryGetProperty("content", out var content)) continue;
+                foreach (var media in content.EnumerateObject())
+                    Walk(null, media.Value.GetProperty("schema"));
+            }
+        }
+
+        Check.True(routes >= 20 && fields.Count >= 400,
+            $"{routes} public GET routes reach {visited.Count} schemas and {fields.Count} fields");
+
+        var file = Path.Combine(root, CoveragePath);
+        if (!File.Exists(file))
+        {
+            Check.True(false, $"{CoveragePath} exists - it is the map this check reads");
+            return;
+        }
+
+        // | `Schema` | `a`, `b` | where |
+        var row = new System.Text.RegularExpressions.Regex(
+            @"^\|\s*`(?<schema>\w+)`\s*\|(?<fields>[^|]+)\|(?<where>[^|]*)\|\s*$");
+        var named = new Dictionary<string, string>(StringComparer.Ordinal);
+        var twice = new List<string>();
+        var unexplained = new List<string>();
+
+        foreach (var line in File.ReadLines(file))
+        {
+            var m = row.Match(line);
+            if (!m.Success) continue;
+
+            var where = m.Groups["where"].Value.Trim();
+            if (where.Length == 0) unexplained.Add(m.Groups["schema"].Value);
+
+            foreach (System.Text.RegularExpressions.Match f in
+                     System.Text.RegularExpressions.Regex.Matches(m.Groups["fields"].Value, @"`(\w+)`"))
+            {
+                var key = $"{m.Groups["schema"].Value}.{f.Groups[1].Value}";
+                if (!named.TryAdd(key, where)) twice.Add(key);
+            }
+        }
+
+        var homeless = fields.Where(f => !named.ContainsKey(f)).ToList();
+        var stale = named.Keys.Where(k => !fields.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+
+        Check.True(homeless.Count == 0,
+            homeless.Count == 0
+                ? $"all {fields.Count} fields the public routes return are placed by {CoveragePath}"
+                : $"{homeless.Count} field(s) the contract returns have no home in {CoveragePath} - "
+                  + "a visitor will never see them, and nothing would say so: "
+                  + string.Join(", ", homeless.Take(10)) + (homeless.Count > 10 ? $" (+{homeless.Count - 10} more)" : ""));
+
+        Check.True(stale.Count == 0,
+            stale.Count == 0
+                ? "and no row places a field the contract no longer has"
+                : $"{stale.Count} row(s) name fields that are gone from the contract: " + string.Join(", ", stale.Take(10)));
+
+        Check.True(twice.Count == 0,
+            twice.Count == 0
+                ? "and no field is placed twice"
+                : "placed twice, so nobody knows which row is true: " + string.Join(", ", twice.Take(10)));
+
+        Check.True(unexplained.Count == 0,
+            unexplained.Count == 0
+                ? "and every row says where"
+                : "rows with an empty destination: " + string.Join(", ", unexplained.Distinct()));
+
+        // The headline number is part of the document's claim; a stale one is the mock-up's
+        // mistake again in a different place.
+        var text = File.ReadAllText(file);
+        Check.True(text.Contains($"**{fields.Count} fields**", StringComparison.Ordinal),
+            $"the document's headline count says {fields.Count}");
+    }
 }
