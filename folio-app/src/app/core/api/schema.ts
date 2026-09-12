@@ -1074,6 +1074,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{id}/professions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The professions, replaced whole: slug, title, headline, the disciplines in order, and which one is the default Home shows. Every discipline must exist. */
+        put: operations["ReplaceProfessions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{id}/languages": {
         parameters: {
             query?: never;
@@ -3511,6 +3528,7 @@ export interface components {
             certificates: components["schemas"]["CertificateDto"][];
             experience: components["schemas"]["ExperienceDto"][];
             education: components["schemas"]["EducationDto"][];
+            professions: components["schemas"]["ProfessionDto"][];
             seo: components["schemas"]["SeoDto"];
             media: components["schemas"]["MediaRefDto"][];
             defaultLocale: string;
@@ -3542,6 +3560,16 @@ export interface components {
             instance?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        ProfessionDto: {
+            slug: string;
+            title: string;
+            headline?: string | null;
+            disciplineIds: string[];
+            isDefault: boolean;
+        };
+        ProfessionsRequest: {
+            entries: components["schemas"]["ProfessionDto"][];
         };
         ProvenanceFacetDto: {
             steps: components["schemas"]["GenerationStepDto"][];
@@ -9601,6 +9629,84 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CertificatesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReplaceProfessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfessionsRequest"];
             };
         };
         responses: {

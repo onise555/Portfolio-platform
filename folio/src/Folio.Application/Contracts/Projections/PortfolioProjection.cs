@@ -73,6 +73,9 @@ public static class PortfolioProjection
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End,
                     e.Description, e.Disciplines.Select(d => d.Value).ToList()))
                 .ToList(),
+            p.Professions.Select(pr => new ProfessionDto(
+                    pr.Slug.Value, pr.Title, pr.Headline, pr.Disciplines.Select(d => d.Value).ToList(), pr.IsDefault))
+                .ToList(),
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             media ?? [],
             p.DefaultLocale);

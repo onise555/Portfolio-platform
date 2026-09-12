@@ -51,9 +51,9 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
           }
         </div>
         @if (total() > ordered().length) {
-          <a class="section__more" routerLink="/work">All work ({{ total() }}) <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work ({{ total() }}) <folio-icon name="arrow" /></a>
         } @else if (ordered().length > 0) {
-          <a class="section__more" routerLink="/work">All work <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work <folio-icon name="arrow" /></a>
         }
       } @else {
         <p class="section__empty" aria-busy="true">Loading work…</p>

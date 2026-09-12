@@ -1138,6 +1138,58 @@ public static class HttpContractTests
             $"a tag is created ({(int)tagCreated.StatusCode})");
         var tagId = await tagCreated.Content.ReadFromJsonAsync<Guid>();
 
+        Check.Section("HTTP / the professions - one portfolio, several faces");
+
+        // The thesis as data. "Fullstack developer" is the discipline the work is filed under;
+        // "Everything" spans it and a second one. The owner writes them, a visitor reads them
+        // with the default marked, and a discipline that does not exist is refused by name.
+        var ghostDiscipline = Guid.NewGuid();
+        var professionsRefused = await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/professions",
+            new { entries = new[] { new { slug = "ghost", title = "Ghost", headline = (string?)null, disciplineIds = new[] { ghostDiscipline }, isDefault = true } } });
+        Check.True(professionsRefused.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(professionsRefused) == "profession.discipline_unknown",
+            $"a profession on a discipline that does not exist is refused by name ({(int)professionsRefused.StatusCode})");
+
+        var professionsWritten = await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/professions",
+            new
+            {
+                entries = new[]
+                {
+                    new { slug = "fullstack", title = "Fullstack developer", headline = "Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false },
+                    new { slug = "everything", title = "Engineer and film-maker", headline = (string?)null, disciplineIds = new[] { disciplineId, disciplineId }, isDefault = false },
+                },
+            });
+        Check.True(professionsWritten.StatusCode == HttpStatusCode.Conflict || professionsWritten.StatusCode == HttpStatusCode.BadRequest,
+            $"a profession listing one discipline twice is refused ({(int)professionsWritten.StatusCode} {await CodeOf(professionsWritten)})");
+
+        professionsWritten = await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/professions",
+            new
+            {
+                entries = new[]
+                {
+                    new { slug = "fullstack", title = "Fullstack developer", headline = "Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false },
+                },
+            });
+        Check.True(professionsWritten.StatusCode == HttpStatusCode.NoContent,
+            $"the owner writes the professions ({(int)professionsWritten.StatusCode} {await CodeOf(professionsWritten)})");
+
+        using (var doc = JsonDocument.Parse(await app.CreateClient().GetStringAsync("/api/v1/public/portfolios/system-probe")))
+        {
+            var professions = doc.RootElement.GetProperty("professions").EnumerateArray().ToList();
+            Check.True(professions.Count == 1
+                       && professions[0].GetProperty("slug").GetString() == "fullstack"
+                       && professions[0].GetProperty("isDefault").GetBoolean()
+                       && professions[0].GetProperty("disciplineIds")[0].GetGuid() == disciplineId,
+                "a visitor reads them back, the only one marked default even though the owner marked none");
+        }
+
+        async Task<HttpResponseMessage> SendWithMatch(HttpMethod method, string path, object body)
+        {
+            var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+            return await client.SendAsync(request);
+        }
+
         Check.Section("HTTP / a visitor can read the names behind the ids");
 
         // Every public DTO refers to its taxonomy by id - disciplineIds on a skill, technologyIds

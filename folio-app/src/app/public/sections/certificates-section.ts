@@ -16,7 +16,7 @@ import { SECTION_TITLES } from './labels';
   selector: 'folio-certificates-section',
   imports: [RouterLink, Media, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
@@ -52,9 +52,9 @@ import { SECTION_TITLES } from './labels';
           <li class="section__empty">No certificates yet.</li>
         }
       </ul>
-      @if (teaser() && entries().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">
-          All {{ entries().length }} certificates →
+      @if (teaser() && ordered().length > shown().length) {
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
+          All {{ ordered().length }} certificates <folio-icon name="arrow" />
         </a>
       }
     </div>
@@ -67,7 +67,7 @@ import { SECTION_TITLES } from './labels';
   `
 })
 export class CertificatesSection {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
   readonly entries = input.required<readonly CertificateEntry[]>();
@@ -76,8 +76,8 @@ export class CertificatesSection {
   readonly title = SECTION_TITLES.Certificates;
   readonly teaser = computed(() => this.density() === 'teaser');
 
-  private readonly ordered = computed(() =>
-    [...this.entries()].sort((a, b) => (b.issuedOn ?? '').localeCompare(a.issuedOn ?? ''))
+  readonly ordered = computed(() =>
+    this.entries().filter(c => this.site.shows(c.disciplineIds)).sort((a, b) => (b.issuedOn ?? '').localeCompare(a.issuedOn ?? ''))
   );
 
   readonly shown = computed(() => (this.teaser() ? this.ordered().slice(0, 2) : this.ordered()));

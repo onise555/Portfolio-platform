@@ -178,10 +178,26 @@ value above is a custom property and why Tailwind is not here.
 
 ---
 
-## 7. What the lens changes
+## 7. What the face changes, and what the lens changes
 
-The same content, reordered and re-emphasised for whoever is reading. This is the one interaction
-the product is built around, so it is written down exactly.
+Two dimensions, and the order matters.
+
+**The face** - the profession - is the switch the site is built around. "Fullstack developer",
+"Game developer", "Film director" are the owner's `professions`: a title, a headline and the
+disciplines that version shows, one of them the default. Home opens on the default; `?as=game`
+on any address opens the game developer's portfolio and a share link carries it. Every section
+narrows to the face's disciplines - the work is fetched already narrowed, and a skill, a role, a
+degree or a certificate filed under another discipline is not shown. A section with nothing for
+the face is not shown either. The hero's title and headline are the face's. The switch sits at
+the right of the header on every page, short titles ("Fullstack · Game · Film"), the active one
+pressed; choosing changes the address, so the back button undoes it. The first version of this
+site built the lens below as the visible switch and showed every discipline at once, which put
+"who also ships games and films" beside a name that was meant to read "Fullstack developer" -
+the owner's thesis is that a reader sees one profession, and can be handed another.
+
+**The lens** - Recruiter, Engineer, Client - is the second dimension: the same face, reordered
+and re-emphasised for whoever is reading. It is kept as state and used for ordering; it is not a
+visible control until the face has been proven on every page.
 
 | | Recruiter | Engineer | Client |
 |---|---|---|---|
@@ -500,8 +516,8 @@ asserted.
 
 1. **Field coverage.** Every property the contract declares on a public DTO is rendered by some
    component, or named in an allowance with a reason. The rule that would have caught `sections`
-   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 498 fields the 23
-   public GET routes return - 374 shown, 76 spec, 7 head, 41 mechanics - and
+   being ignored and `seo` never read. Built: `FIELD-COVERAGE.md` places all 504 fields the 23
+   public GET routes return - 380 shown, 76 spec, 7 head, 41 mechanics - and
    `OpenApiSnapshotRules.EveryPublicFieldHasAHome` holds it to the contract in both directions,
    and `FrontendRules.FieldCoverageIsBuilt` holds the code to the map: every component the map
    names must read every field the map gives it once the component exists, and the ones not yet

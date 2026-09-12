@@ -20,6 +20,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     private readonly List<CertificateEntry> _certificates = new();
     private readonly List<LanguageSkill> _languages = new();
     private readonly List<SkillEmphasis> _skills = new();
+    private readonly List<Profession> _professions = new();
 
     private Portfolio(PortfolioId id, UserId ownerId, Slug slug, Profile profile, ContactInfo contact) : base(id)
     {
@@ -80,6 +81,10 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public IReadOnlyList<CertificateEntry> Certificates => _certificates;
     public IReadOnlyList<LanguageSkill> Languages => _languages;
     public IReadOnlyList<SkillEmphasis> Skills => _skills;
+    public IReadOnlyList<Profession> Professions => _professions;
+
+    /// <summary>The profession Home shows to a visitor who has chosen nothing; null means all of it.</summary>
+    public Profession? DefaultProfession => _professions.FirstOrDefault(p => p.IsDefault);
 
     public static Result<Portfolio> Create(UserId ownerId, Slug slug, Profile profile, ContactInfo contact)
     {
@@ -313,6 +318,31 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         _languages.Clear();
         _languages.AddRange(copy);
         Raise(new PortfolioContentChanged(Id, "Languages", clock.UtcNow));
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The professions, replaced whole like every other list here. Exactly one is default when
+    /// there are any: an owner who marks none gets the first, an owner who marks two is told,
+    /// because Home cannot show two portfolios at once.
+    /// </summary>
+    public Result ReplaceProfessions(IReadOnlyList<Profession> entries, IDateTimeProvider clock)
+    {
+        if (entries.Count > 8)
+            return Result.Fail(new Error("portfolio.professions_limit", "At most 8 professions."));
+        if (entries.Select(p => p.Slug.Value).Distinct().Count() != entries.Count)
+            return Result.Fail(new Error("portfolio.professions_duplicate", "Each profession needs its own slug."));
+
+        var defaults = entries.Count(p => p.IsDefault);
+        if (defaults > 1)
+            return Result.Fail(new Error("portfolio.professions_default", "Only one profession can be the default."));
+
+        var copy = entries.ToList();
+        if (copy.Count > 0 && defaults == 0) copy[0] = copy[0].AsDefault(true);
+
+        _professions.Clear();
+        _professions.AddRange(copy);
+        Raise(new PortfolioContentChanged(Id, "Professions", clock.UtcNow));
         return Result.Ok();
     }
 

@@ -74,6 +74,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "ExperienceEntry.Disciplines",
         "EducationEntry.Disciplines",
         "CertificateEntry.Disciplines",
+        "Profession.Disciplines",
         "ThreadEvidence.Discipline",
         "ShareLink.Focus",
 
@@ -178,7 +179,8 @@ public sealed class ReferenceGuard : IReferenceGuard
                 // is refused for the same reason it is refused when a skill names it.
                 + portfolios.Sum(p => p.Experience.Count(e => e.Disciplines.Contains(new DisciplineId(id))))
                 + portfolios.Sum(p => p.Education.Count(e => e.Disciplines.Contains(new DisciplineId(id))))
-                + portfolios.Sum(p => p.Certificates.Count(c => c.Disciplines.Contains(new DisciplineId(id)))),
+                + portfolios.Sum(p => p.Certificates.Count(c => c.Disciplines.Contains(new DisciplineId(id))))
+                + portfolios.Sum(p => p.Professions.Count(pr => pr.Disciplines.Contains(new DisciplineId(id)))),
 
             // Eight sites, three of them SQL columns and five inside JSON. The JSON ones are read
             // per portfolio rather than per row: a share link's highlights, a skill's evidence, a

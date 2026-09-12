@@ -128,6 +128,17 @@ public static class PortfolioEndpoints
             .WithName("ReplaceCertificates")
             .Produces(StatusCodes.Status204NoContent);
 
+        // The faces of the portfolio. "Fullstack developer" is Backend and Frontend; a game
+        // studio's link shows Game first. One is the default and it is what Home shows.
+        group.MapPut("/{id:guid}/professions", (Guid id, ProfessionsRequest r, ICurrentUser user,
+                ICommandHandler<ReplacePortfolioProfessionsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReplacePortfolioProfessionsCommand(actor, id, r.Entries), ct)))
+            .WithName("ReplaceProfessions")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The professions, replaced whole: slug, title, headline, the disciplines "
+                         + "in order, and which one is the default Home shows. Every discipline "
+                         + "must exist.");
+
         group.MapPut("/{id:guid}/languages", (Guid id, LanguagesRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePortfolioLanguagesCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new ReplacePortfolioLanguagesCommand(actor, id, r.Entries), ct)))

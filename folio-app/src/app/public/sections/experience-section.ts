@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
@@ -11,9 +12,9 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
  */
 @Component({
   selector: 'folio-experience-section',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
@@ -58,9 +59,9 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
           <li class="section__empty">No experience listed yet.</li>
         }
       </ol>
-      @if (teaser() && entries().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">
-          {{ entries().length - shown().length }} earlier →
+      @if (teaser() && ordered().length > shown().length) {
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
+          {{ ordered().length - shown().length }} earlier <folio-icon name="arrow" />
         </a>
       }
     </div>
@@ -83,7 +84,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
   `
 })
 export class ExperienceSection {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
   readonly entries = input.required<readonly ExperienceEntry[]>();
@@ -93,8 +94,8 @@ export class ExperienceSection {
   readonly teaser = computed(() => this.density() === 'teaser');
 
   /** Newest first, always; an open-ended role before a closed one that started later. */
-  private readonly ordered = computed(() =>
-    [...this.entries()].sort((a, b) => {
+  readonly ordered = computed(() =>
+    this.entries().filter(e => this.site.shows(e.disciplineIds)).sort((a, b) => {
       if (!a.end !== !b.end) return a.end ? 1 : -1;
       return (b.start ?? '').localeCompare(a.start ?? '');
     })

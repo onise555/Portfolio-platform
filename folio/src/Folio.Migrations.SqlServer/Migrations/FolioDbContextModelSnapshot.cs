@@ -559,6 +559,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("LanguagesJson");
 
+                    b.Property<string>("_professions")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ProfessionsJson");
+
                     b.Property<string>("_sections")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")

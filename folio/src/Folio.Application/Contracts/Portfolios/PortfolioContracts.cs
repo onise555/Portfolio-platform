@@ -70,6 +70,13 @@ public sealed record PortfolioAwardDto(
 public sealed record LanguageDto(string Name, string Proficiency);
 
 /// <summary>
+/// One way the owner presents themself - see <see cref="Profession"/>. The disciplines are in
+/// order, the leading one first. Exactly one is the default when there are any.
+/// </summary>
+public sealed record ProfessionDto(
+    string Slug, string Title, string? Headline, IReadOnlyList<Guid> DisciplineIds, bool IsDefault);
+
+/// <summary>
 /// <c>DisciplineIds</c> on these three is what lets a private link narrow the history the way it
 /// already narrowed the work and the skills. Empty means unattributed, not universal - the same
 /// reading a skill carries, so a reader meeting several lists on one page holds one rule.
@@ -99,6 +106,9 @@ public sealed record PortfolioPublicDto(
     IReadOnlyList<CertificateDto> Certificates,
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
+    // The professions, in the owner's order, one of them default. Empty means the portfolio has
+    // one face and shows all of it.
+    IReadOnlyList<ProfessionDto> Professions,
     SeoDto Seo,
     // Every asset the ids above point at - the avatar, the certificates' images, the og:image -
     // resolved once. See MediaRefDto.

@@ -38,7 +38,7 @@ import { SECTION_TITLES, paragraphs } from './labels';
         <p class="section__empty">Nothing written yet.</p>
       }
       @if (teaser() && all().length > 0) {
-        <a class="section__more" routerLink="/about">More about me <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/about" queryParamsHandling="preserve">More about me <folio-icon name="arrow" /></a>
       }
     </div>
   `,

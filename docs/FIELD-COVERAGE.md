@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**498 fields** on **79 schemas** from **23 public GET routes**: 374 shown, 76 spec, 7 head, 41 mechanics.
+**504 fields** on **80 schemas** from **23 public GET routes**: 380 shown, 76 spec, 7 head, 41 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -30,6 +30,11 @@ Four destinations:
 | `PortfolioPublicDto` | `experience` | About › `folio-experience-section` |
 | `PortfolioPublicDto` | `education` | About › `folio-education-section` |
 | `PortfolioPublicDto` | `contact` | Contact › `folio-contact-section`; footer |
+| `PortfolioPublicDto` | `professions` | `folio-site` — the faces of the portfolio; the default is what Home shows; `folio-profession-switch` lists them |
+| `ProfessionDto` | `title`, `headline` | Home › `folio-hero` — what stands beside the name, and the line under it |
+| `ProfessionDto` | `slug` | `folio-profession-switch` — the address of a face, `?as=fullstack`; share links name it |
+| `ProfessionDto` | `disciplineIds` | `folio-site` — which disciplines this face shows, the leading one first; every section filters by it |
+| `ProfessionDto` | `isDefault` | `folio-site` — the face Home shows to a visitor who chose nothing |
 | `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
 | `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
 | `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |

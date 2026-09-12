@@ -19,6 +19,7 @@ GalleryFacetTests.Run();
 DesignFacetTests.Run();
 ProvenanceFacetTests.Run();
 PortfolioTests.Run();
+ProfessionTests.Run();
 SectionCompositionTests.Run();
 AboutTests.Run();
 TaxonomyTests.Run();

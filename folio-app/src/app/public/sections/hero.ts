@@ -4,7 +4,6 @@ import { Icon } from 'design';
 import { PublicPortfolio, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
-import { LensSwitch } from '../shell/lens-switch';
 import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
 
 /**
@@ -12,18 +11,17 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
  *
  * The introduction is one sentence in the display face with the name set inside it, the way
  * Maggie Appleton's and Rauno Freiberg's are: a sentence is read, a name-and-title is scanned.
- * Under it, one small line of facts - availability, when, where - and then the lens, placed
- * beside the text it changes (Lee Robinson's "Default / Long" toggle sits exactly there), with
- * the line that changes under it so the change is seen.
+ * The title is the profession's - "Fullstack developer" - and the line under it is the
+ * profession's headline, so a visitor who arrived on `?as=game` reads a game developer's
+ * introduction. Then one small line of facts and two ways onward: the work, and a word.
  *
- * To the right, the three practices as three covers, fanned. There is no portrait yet, and a
- * portrait would say less: the thesis is one person doing three kinds of work, and three
- * pictures say it before a word is read. The lead for the current lens sits in front; switch
- * the lens and a different piece comes forward, which is the whole site in one gesture.
+ * To the right, the face's work as covers, fanned, the leading discipline's piece in front.
+ * There is no portrait yet, and for the default face three pictures say what the person does
+ * before a word is read.
  */
 @Component({
   selector: 'folio-hero',
-  imports: [Media, Icon, LensSwitch, RouterLink],
+  imports: [Media, Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = portfolio();
@@ -34,10 +32,12 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
 
       <h1 class="hero__sentence">
         <strong class="hero__name">{{ p.fullName }}.</strong>
-        @if (p.headline) {
-          {{ ' ' }}<span class="hero__headline">{{ p.headline }}</span>
-        }
+        {{ ' ' }}<span class="hero__title" [style.view-transition-name]="'profession-title'">{{ title() }}</span>
       </h1>
+
+      @if (headline(); as line) {
+        <p class="hero__headline" [style.view-transition-name]="'profession-headline'">{{ line }}</p>
+      }
 
       <p class="hero__facts">
         <span class="hero__availability" [class.hero__availability--closed]="p.availability === 'Unavailable'">
@@ -51,17 +51,16 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
         }
       </p>
 
-      <div class="hero__lens">
-        <span class="hero__lens-label">Read this as</span>
-        <folio-lens-switch />
-      </div>
-      <p class="hero__standfirst" [attr.data-lens]="site.lens()">{{ standfirst() }}</p>
+      <p class="hero__actions">
+        <a class="hero__button hero__button--primary" routerLink="/work" queryParamsHandling="preserve">See the work <folio-icon name="arrow" /></a>
+        <a class="hero__button" routerLink="/contact" queryParamsHandling="preserve"><folio-icon name="mail" />Get in touch</a>
+      </p>
     </div>
 
     @if (fan().length > 0) {
       <div class="hero__fan" aria-label="Three kinds of work">
         @for (item of fan(); track item.id; let i = $index) {
-          <a class="hero__card" [routerLink]="['/work', item.slug]" [style.view-transition-name]="'fan-' + item.id" [attr.lang]="item.primaryLanguage">
+          <a class="hero__card" [routerLink]="['/work', item.slug]" queryParamsHandling="preserve" [style.view-transition-name]="'fan-' + item.id" [attr.lang]="item.primaryLanguage">
             @if (item.coverImage; as cover) {
               <folio-media class="hero__cover" [ref]="asRef(cover)" sizes="(min-width: 1024px) 34vw, 90vw" crop="4 / 3" [priority]="i === fan().length - 1" />
             }
@@ -102,7 +101,16 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
       text-wrap: balance;
     }
     .hero__name { font-weight: 400; }
-    .hero__headline { color: var(--folio-text-muted); }
+    .hero__title { color: var(--folio-text-muted); }
+
+    .hero__headline {
+      margin: 0;
+      font-size: var(--folio-step-1);
+      line-height: 1.4;
+      color: var(--folio-text);
+      max-inline-size: 44ch;
+      text-wrap: pretty;
+    }
 
     .hero__facts {
       display: flex;
@@ -124,16 +132,26 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
     .hero__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
     .hero__fact { display: inline-flex; align-items: center; gap: 0.35em; }
 
-    .hero__lens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-3); margin-block-start: var(--folio-space-2); }
-    .hero__lens-label { font-size: var(--folio-step--1); letter-spacing: 0.1em; text-transform: uppercase; color: var(--folio-text-muted); }
-
-    .hero__standfirst {
-      margin: 0;
+    /* Two ways onward, FRONTEND-DESIGN §13: one filled, one quiet. Never three. */
+    .hero__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); margin: var(--folio-space-2) 0 0; max-inline-size: none; }
+    .hero__button {
+      display: inline-flex; align-items: center; gap: 0.5em;
+      padding: var(--folio-space-2) var(--folio-space-4);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
       font-size: var(--folio-step-0);
+      text-decoration: none;
       color: var(--folio-text);
-      max-inline-size: 48ch;
-      view-transition-name: standfirst;
+      transition:
+        background var(--folio-duration-small) var(--folio-ease),
+        border-color var(--folio-duration-small) var(--folio-ease),
+        color var(--folio-duration-small) var(--folio-ease);
     }
+    .hero__button:hover { border-color: var(--folio-text); }
+    .hero__button--primary { background: var(--folio-text); color: var(--folio-bg); border-color: var(--folio-text); }
+    .hero__button--primary:hover { background: var(--folio-accent); border-color: var(--folio-accent); }
+    .hero__button folio-icon { transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .hero__button--primary:hover folio-icon { translate: 0.2em 0; }
 
     /* The fan. Three cards in one box, each turned a little; the last in the DOM is the lead
        and sits in front. On hover a card straightens and lifts. Under reduced motion the
@@ -160,9 +178,10 @@ import { AVAILABILITY, FACET, FACET_ICON, label } from './labels';
       text-decoration: none;
       color: var(--folio-bg);
     }
-    .hero__card:nth-child(1) { --turn: -5deg; --dx: -9%; --dy: 5%; z-index: 1; }
-    .hero__card:nth-child(2) { --turn: 4deg; --dx: 9%; --dy: -3%; z-index: 2; }
-    .hero__card:nth-child(3) { --turn: 0deg; --dx: 0; --dy: 0; z-index: 3; }
+    /* Counted from the end, so the lead is straight whether it has two behind it or none. */
+    .hero__card:nth-last-child(3) { --turn: -5deg; --dx: -9%; --dy: 5%; z-index: 1; }
+    .hero__card:nth-last-child(2) { --turn: 4deg; --dx: 9%; --dy: -3%; z-index: 2; }
+    .hero__card:nth-last-child(1) { --turn: 0deg; --dx: 0; --dy: 0; z-index: 3; }
     .hero__card:hover, .hero__card:focus-visible {
       --turn: 0deg; --dx: 0; --dy: -2%;
       z-index: 4;
@@ -213,26 +232,14 @@ export class Hero {
     this.site.workByLens().filter(w => w.coverImage).slice(0, 3).reverse()
   );
 
-  /**
-   * §7: the line that changes with the lens. A recruiter reads the availability and the one-line
-   * summary; an engineer the stack; a client what was delivered. The stack comes from the
-   * skills, which is why the words are computed here rather than stored.
-   */
-  readonly standfirst = computed(() => {
-    const p = this.portfolio();
-    const primary = p.skills.filter(s => s.tier === 'Primary').map(s => s.technologyName).filter((n): n is string => !!n);
-    const lead = this.site.workByLens()[0];
+  /** What stands beside the name: the face's title, or the profile's headline when there is no face. */
+  readonly title = computed(() => this.site.profession()?.title ?? this.portfolio().headline ?? '');
 
-    switch (this.site.lens()) {
-      case 'Engineer':
-        return primary.length > 0
-          ? `Works in ${joinNatural(primary.slice(0, 5))}. The stack and the decisions first${lead ? ` - start with ${lead.title}` : ''}.`
-          : 'The stack, the decisions, and the systems behind each piece.';
-      case 'Client':
-        return `What was delivered, and what it did for the people who commissioned it${lead ? ` - start with ${lead.title}` : ''}.`;
-      default:
-        return `${label(AVAILABILITY, p.availability)}. The most recent work first${lead ? ` - start with ${lead.title}` : ''}.`;
-    }
+  /** The line under it: the face's own headline, else the profile's when the face has none. */
+  readonly headline = computed(() => {
+    const face = this.site.profession();
+    if (!face) return null;
+    return face.headline ?? this.portfolio().headline ?? null;
   });
 
   facetIcon(item: WorkItemSummary) {
@@ -253,7 +260,3 @@ export class Hero {
   }
 }
 
-function joinNatural(parts: string[]): string {
-  if (parts.length <= 1) return parts.join('');
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-}

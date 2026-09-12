@@ -275,6 +275,11 @@ public static class Persist
             v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
             v => JsonStore.Read<List<LanguageSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
 
+    public static readonly ValueConverter<List<Profession>, string> Professions =
+        new ValueConverter<List<Profession>, string>(
+            v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),
+            v => JsonStore.Read<List<ProfessionSnap>>(v).Select(x => PortfolioMap.To(x)).ToList());
+
     public static readonly ValueConverter<List<SkillEmphasis>, string> Skills =
         new ValueConverter<List<SkillEmphasis>, string>(
             v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),

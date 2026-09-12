@@ -20,7 +20,7 @@ import { PageState } from './page-state';
     @if (site.portfolio(); as p) {
       <header class="about__head">
         <h1 class="about__title">About</h1>
-        <a class="about__print" routerLink="/cv">Print CV →</a>
+        <a class="about__print" routerLink="/cv" queryParamsHandling="preserve">Print CV →</a>
       </header>
       <folio-section-host [portfolio]="p" density="full" [only]="kinds" />
     } @else {

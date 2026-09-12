@@ -32,7 +32,16 @@ public abstract class PortfolioCommandHandler<TCommand> : ICommandHandler<TComma
 
     protected abstract Guid PortfolioOf(TCommand command);
 
-    protected abstract Result Apply(Portfolio portfolio, TCommand command);
+    /// <summary>
+    /// The change itself. Most handlers are synchronous and override this; one that has to ask
+    /// another repository first - the professions, which check their disciplines exist -
+    /// overrides <see cref="ApplyAsync"/> instead and leaves this alone.
+    /// </summary>
+    protected virtual Result Apply(Portfolio portfolio, TCommand command) =>
+        throw new InvalidOperationException($"{GetType().Name} overrides neither Apply nor ApplyAsync.");
+
+    protected virtual Task<Result> ApplyAsync(Portfolio portfolio, TCommand command, CancellationToken ct) =>
+        Task.FromResult(Apply(portfolio, command));
 
     public async Task<Result<bool>> Handle(TCommand command, CancellationToken ct)
     {
@@ -51,7 +60,7 @@ public abstract class PortfolioCommandHandler<TCommand> : ICommandHandler<TComma
         var precondition = ConditionalWrite.Check(loaded.Value, _versions, _preconditions);
         if (precondition.IsFailure) return Result<bool>.Fail(precondition.Error);
 
-        var applied = Apply(loaded.Value, command);
+        var applied = await ApplyAsync(loaded.Value, command, ct);
         if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
 
         await _uow.SaveChangesAsync(ct);

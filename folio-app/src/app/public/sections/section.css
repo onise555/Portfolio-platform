@@ -18,6 +18,10 @@
 
 :host(.section--teaser) { padding-block: var(--folio-space-5); }
 
+/* A section with nothing for this face is not a section - a film director has no "Skills:
+   none". It stays in the DOM (the anchor exists) and takes no room. */
+:host(.section--empty) { display: none; }
+
 /* The rail heading: display face, one size on every section, so the left column reads as one
    column down the page. It stays in view while its section scrolls, which is what the rail is
    for on a long About page. */

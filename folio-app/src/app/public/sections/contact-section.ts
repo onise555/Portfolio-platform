@@ -49,7 +49,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label } from './labels';
       }
 
       @if (teaser()) {
-        <a class="section__more" routerLink="/contact">Write to me <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/contact" queryParamsHandling="preserve">Write to me <folio-icon name="arrow" /></a>
       }
     </div>
   `,

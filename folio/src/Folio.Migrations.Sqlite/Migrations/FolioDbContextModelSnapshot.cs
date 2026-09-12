@@ -554,6 +554,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("LanguagesJson");
 
+                    b.Property<string>("_professions")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ProfessionsJson");
+
                     b.Property<string>("_sections")
                         .IsRequired()
                         .HasColumnType("TEXT")

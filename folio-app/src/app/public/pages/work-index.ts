@@ -32,12 +32,12 @@ import { PageState } from './page-state';
     <nav class="index__chips" aria-label="Narrow by">
       <p class="index__row">
         <span class="index__label">Kind</span>
-        <a class="chip" [class.chip--on]="!facet()" routerLink="/work" [queryParams]="{ discipline: discipline() || null }">All</a>
+        <a class="chip" [class.chip--on]="!facet()" routerLink="/work" [queryParams]="{ facet: null }" queryParamsHandling="merge">All</a>
         @for (f of facets; track f) {
-          <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f, discipline: discipline() || null }"><folio-icon [name]="facetIcon(f)" />{{ facetLabel(f) }}</a>
+          <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f }" queryParamsHandling="merge"><folio-icon [name]="facetIcon(f)" />{{ facetLabel(f) }}</a>
         }
       </p>
-      @if (site.vocabulary()?.disciplines?.length) {
+      @if (!site.profession() && site.vocabulary()?.disciplines?.length) {
         <p class="index__row">
           <span class="index__label">Practice</span>
           <a class="chip" [class.chip--on]="!discipline()" routerLink="/work" [queryParams]="{ facet: facet() || null }">All</a>
@@ -70,11 +70,11 @@ import { PageState } from './page-state';
       @if (p.totalPages > 1) {
         <nav class="index__pager" aria-label="Pages">
           @if (p.hasPrevious) {
-            <a routerLink="/work" [queryParams]="{ page: p.pageNumber - 1 }" queryParamsHandling="merge">← Newer</a>
+            <a routerLink="/work" [queryParams]="{ page: p.pageNumber - 1 }" queryParamsHandling="merge">Newer</a>
           }
           <span>{{ p.pageNumber }} of {{ p.totalPages }}</span>
           @if (p.hasNext) {
-            <a routerLink="/work" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge">Older →</a>
+            <a routerLink="/work" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge">Older</a>
           }
         </nav>
       }
@@ -135,7 +135,7 @@ export class WorkIndex {
    * chip is a slug in the address and an id on the wire, and the id is not known until the
    * vocabulary is.
    */
-  private readonly request = computed(() => ({ ...this.query(), disciplineId: this.disciplineId() }));
+  private readonly request = computed(() => ({ ...this.query(), disciplineId: this.disciplineId(), face: this.site.disciplineIds() }));
 
   readonly page = toSignal(
     toObservable(this.request).pipe(
@@ -144,7 +144,8 @@ export class WorkIndex {
           ? of(null) // the slug is known, the id is not yet: wait rather than show everything
           : this.api.work(this.site.slug, {
               facets: r.facet ? [r.facet] : null,
-              disciplineIds: r.disciplineId ? [r.disciplineId] : null
+              // A chip narrows to one discipline; otherwise the face decides.
+              disciplineIds: r.disciplineId ? [r.disciplineId] : r.face
             }, r.page, 12).pipe(catchError(() => of(null)))
       )
     ),

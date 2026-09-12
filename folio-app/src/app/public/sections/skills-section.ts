@@ -17,7 +17,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
   selector: 'folio-skills-section',
   imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'tiers().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
@@ -34,7 +34,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
           }
         </ul>
         @if (skills().length > 0) {
-          <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All skills <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All skills <folio-icon name="arrow" /></a>
         }
       } @else {
         @for (tier of tiers(); track tier.name) {
@@ -84,7 +84,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
   `
 })
 export class SkillsSection {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
   readonly skills = input.required<readonly Skill[]>();
@@ -102,7 +102,7 @@ export class SkillsSection {
   );
 
   private readonly ordered = computed(() => {
-    const skills = [...this.skills()];
+    const skills = this.skills().filter(s => this.site.shows(s.disciplineIds));
     if (this.site.lens() === 'Engineer') {
       const rank = ['Expert', 'Advanced', 'Proficient', 'Familiar', 'Learning'];
       skills.sort((a, b) => rank.indexOf(a.level ?? '') - rank.indexOf(b.level ?? ''));

@@ -56,7 +56,7 @@ import { SECTION_TITLES } from './labels';
         }
       </ul>
       @if (teaser() && feedback().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">
+        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
           {{ feedback().length - shown().length }} more →
         </a>
       }

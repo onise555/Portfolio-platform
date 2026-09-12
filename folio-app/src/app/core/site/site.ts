@@ -1,11 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, shareReplay } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { catchError, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
-  ApiProblem, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, PublicPortfolio,
-  Vocabulary, WorkItemSummary
+  ApiProblem, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, Profession,
+  PublicPortfolio, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
 
@@ -18,21 +19,28 @@ export const PORTFOLIO_SLUG = new InjectionToken<string>('PORTFOLIO_SLUG', {
   factory: () => 'onise'
 });
 
+/** The query parameter that names a face: `/?as=game`. */
+export const PROFESSION_PARAM = 'as';
+
 /**
  * What every page needs and nothing should fetch twice.
  *
- * The portfolio (sections, profile, skills, history, contact, media), the vocabulary (the names
- * behind every id), the awards, the testimonials and the owner's pages. Each is one request,
- * shared, replayed to whoever asks next; the header, the footer and a page read the same
- * signal. Under SSR the requests run once on the server and the transfer cache hands the browser
- * the bodies, so hydration makes no request at all.
+ * The portfolio (sections, profile, skills, history, contact, media, professions), the
+ * vocabulary (the names behind every id), the awards, the testimonials and the owner's pages.
+ * Each is one request, shared, replayed to whoever asks next; the header, the footer and a
+ * page read the same signal. Under SSR the requests run once on the server and the transfer
+ * cache hands the browser the bodies, so hydration makes no request at all.
  *
- * The lens lives here too, because it is the one piece of state every page reads.
+ * The **profession** lives here because it is the one piece of state every page reads: which
+ * face of the portfolio this visitor sees. It comes from `?as=` on the address - so a link
+ * carries it - and falls back to the owner's default. Everything with `disciplineIds` asks
+ * `shows()` before it renders; the work is fetched already narrowed.
  */
 @Injectable({ providedIn: 'root' })
 export class SiteStore {
   private readonly api = inject(PortfolioApi);
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
   readonly slug = inject(PORTFOLIO_SLUG);
 
   private readonly portfolio$ = this.api.portfolio(this.slug).pipe(shareReplay(1));
@@ -65,19 +73,93 @@ export class SiteStore {
     initialValue: [] as PageSummary[]
   });
 
-  /** The first six published pieces - what the hero fans and the work teaser shows. */
+  // --- the professions -----------------------------------------------------------------------
+
+  /** The faces of the portfolio, in the owner's order. Empty: one face, everything shown. */
+  readonly professions = computed<readonly Profession[]>(() => this.portfolio()?.professions ?? []);
+
+  /** `?as=` from the address, or null. Read from the router so a shared link opens on its face. */
+  private readonly requested = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map(e => e.urlAfterRedirects),
+      startWith(this.router.url),
+      map(url => new URL(url, 'http://folio.local').searchParams.get(PROFESSION_PARAM))
+    ),
+    { initialValue: null as string | null }
+  );
+
+  /** The face this visitor sees: the one the address names, else the owner's default. */
+  readonly profession = computed<Profession | null>(() => {
+    const all = this.professions();
+    if (all.length === 0) return null;
+    const asked = this.requested();
+    return (asked ? all.find(p => p.slug === asked) : null) ?? all.find(p => p.isDefault) ?? all[0];
+  });
+
+  /** The disciplines the face shows, the leading one first. Null means no filter. */
+  readonly disciplineIds = computed<readonly string[] | null>(() => this.profession()?.disciplineIds ?? null);
+
+  /**
+   * Whether something filed under these disciplines belongs to the current face. Anything filed
+   * under none - a language, a testimonial - belongs to every face.
+   */
+  shows(ids: readonly string[] | null | undefined): boolean {
+    const face = this.disciplineIds();
+    if (!face || !ids || ids.length === 0) return true;
+    return ids.some(id => face.includes(id));
+  }
+
+  /** Switch face: the address changes, so the choice is a link and the back button undoes it. */
+  chooseProfession(slug: string): void {
+    const doc = this.document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    const go = () => {
+      void this.router.navigate([], {
+        queryParams: { [PROFESSION_PARAM]: slug },
+        queryParamsHandling: 'merge'
+      });
+    };
+    if (typeof doc.startViewTransition === 'function') doc.startViewTransition(go);
+    else go();
+  }
+
+  // --- the work, narrowed to the face ---------------------------------------------------------
+
+  /** Undefined until the portfolio is known, so the work is fetched once, already narrowed. */
+  private readonly faceReady = computed<readonly string[] | null | undefined>(() =>
+    this.portfolio() ? this.disciplineIds() : undefined
+  );
+
+  /** The first six published pieces of this face - what the hero fans and the work teaser shows. */
   readonly work = toSignal(
-    this.api.work(this.slug, {}, 1, 6).pipe(map(p => p.items), catchError(() => of([] as WorkItemSummary[]))),
+    toObservable(this.faceReady).pipe(
+      switchMap(ids =>
+        ids === undefined
+          ? of([] as WorkItemSummary[])
+          : this.api.work(this.slug, { disciplineIds: ids }, 1, 6).pipe(
+              map(p => p.items),
+              catchError(() => of([] as WorkItemSummary[]))
+            )
+      )
+    ),
     { initialValue: [] as WorkItemSummary[] }
   );
 
-  /** The same six, the lead first for the current lens. */
-  readonly workByLens = computed(() =>
-    leadFirst(this.work(), this.portfolio()?.showcase ?? [], this.lens())
-  );
-
+  /** The audience emphasis (FRONTEND-DESIGN §7). Kept as state; the profession is the visible switch. */
   readonly lens = signal<AudienceLens>('Recruiter');
-  readonly lenses: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];
+
+  /** The face's six, the lead first: the leading discipline's work before the rest. */
+  readonly workByLens = computed(() => {
+    const face = this.disciplineIds();
+    const ordered = leadFirst(this.work(), this.portfolio()?.showcase ?? [], this.lens());
+    if (!face || face.length < 2) return ordered;
+    // The first discipline of the face leads: a "game developer with a backend background"
+    // opens on the game, not the backend.
+    const lead = face[0];
+    return [...ordered].sort((a, b) => Number(b.disciplineIds.includes(lead)) - Number(a.disciplineIds.includes(lead)));
+  });
+
+  // --- the rest ------------------------------------------------------------------------------
 
   /** Every section, in the owner's order. The host decides visibility; this decides order. */
   readonly sections = computed(() =>
@@ -116,17 +198,6 @@ export class SiteStore {
 
   disciplineNames(ids: readonly string[] | null | undefined): string[] {
     return (ids ?? []).map(id => this.discipline(id)).filter((n): n is string => n !== null);
-  }
-
-  /** Switching the lens is a View Transition when the browser has them; a plain swap otherwise. */
-  setLens(lens: AudienceLens): void {
-    if (lens === this.lens()) return;
-    const doc = this.document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (typeof doc.startViewTransition === 'function') {
-      doc.startViewTransition(() => this.lens.set(lens));
-    } else {
-      this.lens.set(lens);
-    }
   }
 }
 

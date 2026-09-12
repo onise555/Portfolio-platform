@@ -37,6 +37,7 @@ public sealed record ExperienceRequest(IReadOnlyList<ExperienceDto> Entries);
 public sealed record EducationRequest(IReadOnlyList<EducationDto> Entries);
 public sealed record CertificatesRequest(IReadOnlyList<CertificateDto> Entries);
 public sealed record LanguagesRequest(IReadOnlyList<LanguageDto> Entries);
+public sealed record ProfessionsRequest(IReadOnlyList<ProfessionDto> Entries);
 public sealed record SkillsRequest(IReadOnlyList<SkillDto> Entries);
 public sealed record FeedbackPolicyRequest(
     bool AcceptsFeedback, bool RequiresApproval, bool AllowsAnonymous, bool RequiresRating);

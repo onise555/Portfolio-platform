@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
-import { LensSwitch } from './lens-switch';
+import { ProfessionSwitch } from './profession-switch';
 
 /**
  * The header - FRONTEND-DESIGN §3. Sticky, 56px, the paper blurred behind it, and a hairline
@@ -16,27 +16,25 @@ import { LensSwitch } from './lens-switch';
  * the first mock-up linked `#work` and `#about` on one long page, and a header that says three
  * things that all mean "scroll down" is not navigation.
  *
- * The lens lives here on every page but Home, where the hero carries it beside the text it
- * changes; one control on a screen, never two.
+ * The profession switch - which face of the portfolio this is - sits at the right on every
+ * page. It is the site's one control, so it is never more than a glance away.
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, LensSwitch],
+  imports: [RouterLink, RouterLinkActive, ProfessionSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.header--scrolled]': 'scrolled()' },
   template: `
     <div class="header__inner">
-      <a class="header__name" routerLink="/">{{ site.portfolio()?.fullName ?? 'Folio' }}</a>
+      <a class="header__name" routerLink="/" queryParamsHandling="preserve">{{ site.portfolio()?.fullName ?? 'Folio' }}</a>
 
       <nav class="header__nav" aria-label="Site">
-        <a routerLink="/work" routerLinkActive="header__link--active">Work</a>
-        <a routerLink="/about" routerLinkActive="header__link--active">About</a>
-        <a routerLink="/contact" routerLinkActive="header__link--active">Contact</a>
+        <a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active">Work</a>
+        <a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active">About</a>
+        <a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active">Contact</a>
       </nav>
 
-      @if (!onHome()) {
-        <folio-lens-switch class="header__lens" />
-      }
+      <folio-profession-switch class="header__faces" [short]="true" />
     </div>
   `,
   styles: `
@@ -111,8 +109,10 @@ import { LensSwitch } from './lens-switch';
     .header__nav a:hover::after, .header__link--active::after { transform: scaleX(1); }
     .header__link--active { color: var(--folio-text); }
 
-    .header__lens { display: none; }
-    @media (min-width: 1024px) { .header__lens { display: block; } }
+    /* Below 768 the switch takes its own row under the links, so nothing is trimmed. */
+    .header__faces { flex-basis: 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); }
+    @media (min-width: 768px) { .header__faces { flex-basis: auto; padding: 0; } }
+    @media (max-width: 767px) { .header__inner { flex-wrap: wrap; block-size: auto; padding-block-start: var(--folio-space-2); } }
   `
 })
 export class Header {

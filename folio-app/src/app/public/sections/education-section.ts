@@ -13,7 +13,7 @@ import { SECTION_TITLES, period } from './labels';
   selector: 'folio-education-section',
   imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
@@ -39,8 +39,8 @@ import { SECTION_TITLES, period } from './labels';
           <li class="section__empty">No education listed yet.</li>
         }
       </ol>
-      @if (teaser() && entries().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All education <folio-icon name="arrow" /></a>
+      @if (teaser() && ordered().length > shown().length) {
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education <folio-icon name="arrow" /></a>
       }
     </div>
   `,
@@ -49,7 +49,7 @@ import { SECTION_TITLES, period } from './labels';
   `
 })
 export class EducationSection {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
   readonly entries = input.required<readonly EducationEntry[]>();
@@ -58,8 +58,8 @@ export class EducationSection {
   readonly title = SECTION_TITLES.Education;
   readonly teaser = computed(() => this.density() === 'teaser');
 
-  private readonly ordered = computed(() =>
-    [...this.entries()].sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))
+  readonly ordered = computed(() =>
+    this.entries().filter(e => this.site.shows(e.disciplineIds)).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? ''))
   );
 
   readonly shown = computed(() => (this.teaser() ? this.ordered().slice(0, 1) : this.ordered()));
