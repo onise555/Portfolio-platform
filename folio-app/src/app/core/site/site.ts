@@ -5,8 +5,9 @@ import { catchError, map, of, shareReplay } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
   ApiProblem, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, PublicPortfolio,
-  Vocabulary
+  Vocabulary, WorkItemSummary
 } from '../api/models';
+import { leadFirst } from './lens';
 
 /**
  * Which portfolio this deployment shows. One owner, one site: the slug is configuration, not a
@@ -63,6 +64,17 @@ export class SiteStore {
   readonly pages = toSignal(this.api.pages(this.slug).pipe(catchError(() => of([]))), {
     initialValue: [] as PageSummary[]
   });
+
+  /** The first six published pieces - what the hero fans and the work teaser shows. */
+  readonly work = toSignal(
+    this.api.work(this.slug, {}, 1, 6).pipe(map(p => p.items), catchError(() => of([] as WorkItemSummary[]))),
+    { initialValue: [] as WorkItemSummary[] }
+  );
+
+  /** The same six, the lead first for the current lens. */
+  readonly workByLens = computed(() =>
+    leadFirst(this.work(), this.portfolio()?.showcase ?? [], this.lens())
+  );
 
   readonly lens = signal<AudienceLens>('Recruiter');
   readonly lenses: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];

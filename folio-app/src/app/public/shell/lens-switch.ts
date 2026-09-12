@@ -44,7 +44,9 @@ import { SiteStore } from '../../core/site/site';
     }
 
     .lens__option:hover { color: var(--folio-text); }
-    .lens__option--active { color: var(--folio-bg); background: var(--folio-text); }
+    /* The pressed one keeps paper-on-ink under the pointer too - :hover outranks a class, and
+       the first version went ink-on-ink the moment it was clicked. */
+    .lens__option--active, .lens__option--active:hover { color: var(--folio-bg); background: var(--folio-text); }
   `
 })
 export class LensSwitch {

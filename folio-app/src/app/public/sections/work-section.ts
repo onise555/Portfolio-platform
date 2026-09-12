@@ -6,7 +6,8 @@ import { Icon } from 'design';
 import { catchError, of, switchMap } from 'rxjs';
 import { WorkCard } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
-import { AudienceLens, PortfolioSection, WorkItemSummary } from '../../core/api/models';
+import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
+import { leadFirst } from '../../core/site/lens';
 import { SiteStore } from '../../core/site/site';
 import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 
@@ -30,7 +31,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
     </h2>
 
     <div class="section__body">
-      @if (page(); as p) {
+      @if (page() || site.work().length > 0) {
         <div class="work__grid">
           @for (item of ordered(); track item.id; let first = $first) {
             <folio-work-card
@@ -49,8 +50,8 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
             <p class="section__empty">Nothing published yet.</p>
           }
         </div>
-        @if (p.totalCount > ordered().length) {
-          <a class="section__more" routerLink="/work">All work ({{ p.totalCount }}) <folio-icon name="arrow" /></a>
+        @if (total() > ordered().length) {
+          <a class="section__more" routerLink="/work">All work ({{ total() }}) <folio-icon name="arrow" /></a>
         } @else if (ordered().length > 0) {
           <a class="section__more" routerLink="/work">All work <folio-icon name="arrow" /></a>
         }
@@ -76,7 +77,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 })
 export class WorkSection {
   private readonly api = inject(PortfolioApi);
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
   /** How many to show. Three is the teaser; the index is its own page. */
@@ -84,32 +85,31 @@ export class WorkSection {
 
   readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
 
-  /** The section's own query. Six fetched so the lens has something to reorder. */
+  /**
+   * The section's own query when the owner narrowed it (`filter`); the store's first page
+   * otherwise, which the hero already loaded - one request, not two for the same six.
+   */
   readonly page = toSignal(
     toObservable(this.section).pipe(
-      switchMap(s =>
-        this.api.work(this.site.slug, {
-          facets: s.filter?.facets,
-          disciplineIds: s.filter?.disciplineIds,
-          tagIds: s.filter?.tagIds
-        }, 1, 6).pipe(catchError(() => of(null)))
-      )
+      switchMap(s => {
+        const f = s.filter;
+        const narrowed = !!(f?.facets?.length || f?.disciplineIds?.length || f?.tagIds?.length);
+        return narrowed
+          ? this.api.work(this.site.slug, {
+              facets: f?.facets, disciplineIds: f?.disciplineIds, tagIds: f?.tagIds
+            }, 1, 6).pipe(catchError(() => of(null)))
+          : of(null);
+      })
     ),
     { initialValue: null }
   );
 
-  /**
-   * §7, the work order. Showcase first - that is what the owner picked it for. Then by lens:
-   * a recruiter sees the most recent with a cover; an engineer the Code facets first; a client
-   * the film and the playable first. Keyed by id so a card that moves is seen moving.
-   */
+  readonly total = computed(() => this.page()?.totalCount ?? this.site.work().length);
+
+  /** §7, the work order - the same order the hero fans, from the same function. */
   readonly ordered = computed(() => {
-    const items = this.page()?.items ?? [];
-    const showcase = this.site.portfolio()?.showcase ?? [];
-    const lens = this.site.lens();
-    return [...items]
-      .sort((a, b) => rank(b, showcase, lens) - rank(a, showcase, lens))
-      .slice(0, this.limit());
+    const items = this.page()?.items ?? this.site.work();
+    return leadFirst(items, this.site.portfolio()?.showcase ?? [], this.site.lens()).slice(0, this.limit());
   });
 
   kinds(item: WorkItemSummary): string {
@@ -117,22 +117,4 @@ export class WorkSection {
   }
 
   facetKinds = facetKinds;
-}
-
-function rank(item: WorkItemSummary, showcase: readonly string[], lens: AudienceLens): number {
-  let score = 0;
-  const pinned = showcase.indexOf(item.id);
-  if (pinned >= 0) score += 100 - pinned;
-  if (item.coverImage) score += 5;
-  switch (lens) {
-    case 'Engineer':
-      if (item.facets.includes('Code')) score += 20;
-      break;
-    case 'Client':
-      if (item.facets.includes('Film') || item.facets.includes('Game')) score += 20;
-      break;
-    default:
-      score += item.publishedAt ? Date.parse(item.publishedAt) / 1e13 : 0;
-  }
-  return score;
 }
