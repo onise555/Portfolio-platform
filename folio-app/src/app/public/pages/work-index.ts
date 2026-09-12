@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@a
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap } from 'rxjs';
-import { WorkCard } from 'design';
+import { Icon, WorkCard } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
-import { FACET, label } from '../sections/labels';
+import { FACET, FACET_ICON, facetKinds, label } from '../sections/labels';
 import { PageState } from './page-state';
 
 /**
@@ -17,7 +17,7 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkCard, RouterLink, PageState],
+  imports: [WorkCard, RouterLink, PageState, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="index__head">
@@ -34,7 +34,7 @@ import { PageState } from './page-state';
         <span class="index__label">Kind</span>
         <a class="chip" [class.chip--on]="!facet()" routerLink="/work" [queryParams]="{ discipline: discipline() || null }">All</a>
         @for (f of facets; track f) {
-          <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f, discipline: discipline() || null }">{{ facetLabel(f) }}</a>
+          <a class="chip" [class.chip--on]="facet() === f" routerLink="/work" [queryParams]="{ facet: f, discipline: discipline() || null }"><folio-icon [name]="facetIcon(f)" />{{ facetLabel(f) }}</a>
         }
       </p>
       @if (site.vocabulary()?.disciplines?.length) {
@@ -55,6 +55,7 @@ import { PageState } from './page-state';
             [title]="item.title"
             [summary]="item.summary"
             [kind]="meta(item)"
+            [kinds]="facetKinds(item.facets)"
             [href]="'/work/' + item.slug"
             [coverUrl]="item.coverImage?.url ?? null"
             [coverAlt]="item.coverImage?.altText ?? ''"
@@ -90,6 +91,7 @@ import { PageState } from './page-state';
     .index__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2); margin: 0; max-inline-size: none; }
     .index__label { font-size: var(--folio-step--1); letter-spacing: 0.12em; text-transform: uppercase; color: var(--folio-text-muted); min-inline-size: 5.5rem; }
     .chip {
+      display: inline-flex; align-items: center; gap: 0.4em;
       font-size: var(--folio-step--1);
       letter-spacing: 0.04em;
       padding: var(--folio-space-1) var(--folio-space-3);
@@ -159,6 +161,12 @@ export class WorkIndex {
   facetLabel(f: string): string {
     return label(FACET, f);
   }
+
+  facetIcon(f: string) {
+    return FACET_ICON[f] ?? 'link';
+  }
+
+  facetKinds = facetKinds;
 
   /** §7, the row metadata: "Year · kind" for a recruiter, "Stack · year" for an engineer. */
   meta(item: WorkItemSummary): string {

@@ -1,3 +1,4 @@
+import type { IconName } from 'design';
 import { AudienceLens, SectionKind } from '../../core/api/models';
 
 /**
@@ -74,6 +75,20 @@ export const FACET: Record<string, string> = {
   Design: 'Design',
   Provenance: 'Provenance'
 };
+
+export const FACET_ICON: Record<string, IconName> = {
+  Code: 'code', Game: 'game', Film: 'film', Sequence: 'sequence', Gallery: 'gallery', Design: 'design', Provenance: 'provenance'
+};
+
+export const SOCIAL_ICON: Record<string, IconName> = {
+  GitHub: 'github', LinkedIn: 'linkedin', Upwork: 'upwork', Behance: 'behance', YouTube: 'youtube',
+  Telegram: 'telegram', X: 'x', Website: 'website', Other: 'link'
+};
+
+/** A work item's facets as icon + label pairs, for a card's meta row. */
+export function facetKinds(facets: readonly string[]): { icon: IconName; label: string }[] {
+  return facets.map(f => ({ icon: FACET_ICON[f] ?? 'link', label: label(FACET, f) }));
+}
 
 export const SOCIAL: Record<string, string> = {
   GitHub: 'GitHub',

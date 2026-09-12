@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
+import { Icon } from 'design';
 import { Media } from '../media/media';
 import { AVAILABILITY, label } from './labels';
 
@@ -14,7 +15,7 @@ import { AVAILABILITY, label } from './labels';
  */
 @Component({
   selector: 'folio-hero',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = portfolio();
@@ -30,7 +31,7 @@ import { AVAILABILITY, label } from './labels';
         <p class="hero__note">{{ p.availabilityNote }}</p>
       }
       @if (p.location) {
-        <p class="hero__location">{{ p.location }}</p>
+        <p class="hero__location"><folio-icon name="pin" />{{ p.location }}</p>
       }
     </div>
 
@@ -92,14 +93,18 @@ import { AVAILABILITY, label } from './labels';
       font-size: var(--folio-step--1);
       color: var(--folio-text-muted);
     }
+    .hero__location { display: inline-flex; align-items: center; gap: 0.35em; }
 
     .hero__name { max-inline-size: 14ch; }
 
     .hero__headline {
-      font-size: var(--folio-step-1);
+      font-family: var(--folio-font-display);
+      font-size: var(--folio-step-2);
+      line-height: 1.2;
       color: var(--folio-text);
       margin-block: var(--folio-space-4) 0;
-      max-inline-size: 40ch;
+      max-inline-size: 30ch;
+      text-wrap: balance;
     }
 
     .hero__standfirst {

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { Contact, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES, SOCIAL, label } from './labels';
+import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label } from './labels';
 
 /**
  * `SectionKind.Contact`. The email at a size that says it is the point, the phone and the
@@ -10,7 +11,7 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
  */
 @Component({
   selector: 'folio-contact-section',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
   styleUrl: './section.css',
@@ -23,7 +24,7 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
 
     <div class="section__body">
       @if (contact().email; as email) {
-        <a class="contact__email" [href]="'mailto:' + email">{{ email }}</a>
+        <a class="contact__email" [href]="'mailto:' + email"><folio-icon name="mail" />{{ email }}</a>
       } @else {
         <p class="section__empty">No address published.</p>
       }
@@ -31,10 +32,10 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
       @if (!teaser()) {
         <ul class="contact__ways">
           @if (contact().phone; as phone) {
-            <li><a [href]="'tel:' + phone">{{ phone }}</a></li>
+            <li><a [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a></li>
           }
           @if (contact().bookingUrl; as booking) {
-            <li><a [href]="booking" rel="noopener">Book a call ↗</a></li>
+            <li><a [href]="booking" rel="noopener"><folio-icon name="calendar" />Book a call</a></li>
           }
         </ul>
       }
@@ -42,19 +43,19 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
       @if (contact().socials.length > 0) {
         <ul class="chips contact__socials" aria-label="Elsewhere">
           @for (s of contact().socials; track s.url) {
-            <li><a class="chip" [href]="s.url" rel="me noopener">{{ s.label || kind(s.kind) }}</a></li>
+            <li><a class="chip" [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
           }
         </ul>
       }
 
       @if (teaser()) {
-        <a class="section__more" routerLink="/contact">Write to me →</a>
+        <a class="section__more" routerLink="/contact">Write to me <folio-icon name="arrow" /></a>
       }
     </div>
   `,
   styles: `
     .contact__email {
-      display: inline-block;
+      display: inline-flex; align-items: center; gap: 0.4em;
       font-family: var(--folio-font-display);
       font-size: var(--folio-step-2);
       text-decoration: none;
@@ -66,6 +67,9 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
     /* On the Contact page the page's own title is the heading; the section is the body alone. */
     :host(.section--bare) { grid-template-columns: minmax(0, 1fr); border-block-start: 0; padding-block-start: 0; }
     .contact__ways { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); padding: 0; margin: 0 0 var(--folio-space-3); list-style: none; }
+    .contact__ways a { display: inline-flex; align-items: center; gap: 0.4em; text-decoration: none; }
+    .contact__ways a:hover { text-decoration: underline; }
+    .contact__socials .chip { display: inline-flex; align-items: center; gap: 0.45em; padding: var(--folio-space-2) var(--folio-space-3); font-size: var(--folio-step-0); }
     .contact__socials a { text-decoration: none; }
     .contact__socials a:hover { color: var(--folio-accent); border-color: var(--folio-accent); }
   `
@@ -82,5 +86,9 @@ export class ContactSection {
 
   kind(kind: string): string {
     return label(SOCIAL, kind);
+  }
+
+  icon(kind: string) {
+    return SOCIAL_ICON[kind] ?? 'link';
   }
 }

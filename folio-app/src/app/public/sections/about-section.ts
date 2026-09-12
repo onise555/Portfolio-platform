@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioSection, PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
@@ -11,7 +12,7 @@ import { SECTION_TITLES, paragraphs } from './labels';
  */
 @Component({
   selector: 'folio-about-section',
-  imports: [RouterLink, Media],
+  imports: [RouterLink, Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -37,7 +38,7 @@ import { SECTION_TITLES, paragraphs } from './labels';
         <p class="section__empty">Nothing written yet.</p>
       }
       @if (teaser() && all().length > 0) {
-        <a class="section__more" routerLink="/about">More about me →</a>
+        <a class="section__more" routerLink="/about">More about me <folio-icon name="arrow" /></a>
       }
     </div>
   `,

@@ -38,8 +38,10 @@
 }
 
 :root {
-  --folio-font-display: "Folio Display", Georgia, serif;
-  --folio-font-text: "Folio Text", system-ui, sans-serif;
+  /* Self-hosted faces first; the same families from Google Fonts behind them until the files
+     land in /fonts; the browser falls through per glyph, so Georgian reaches Noto either way. */
+  --folio-font-display: "Folio Display", "Instrument Serif", "Noto Serif Georgian", Georgia, serif;
+  --folio-font-text: "Folio Text", "Public Sans", "Noto Sans Georgian", system-ui, sans-serif;
   --folio-font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 

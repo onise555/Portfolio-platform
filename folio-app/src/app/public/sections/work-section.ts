@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { toSignal } from '@angular/core/rxjs-interop';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { catchError, of, switchMap } from 'rxjs';
 import { WorkCard } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { AudienceLens, PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { FACET, WORK_HEADINGS, label } from './labels';
+import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 
 /**
  * `SectionKind.Work` - the teaser on Home. FRONTEND-DESIGN §8.
@@ -19,7 +20,7 @@ import { FACET, WORK_HEADINGS, label } from './labels';
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, RouterLink],
+  imports: [WorkCard, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'section--teaser' },
   styleUrl: './section.css',
@@ -36,6 +37,7 @@ import { FACET, WORK_HEADINGS, label } from './labels';
               [title]="item.title"
               [summary]="item.summary"
               [kind]="kinds(item)"
+              [kinds]="facetKinds(item.facets)"
               [href]="'/work/' + item.slug"
               [coverUrl]="item.coverImage?.url ?? null"
               [coverAlt]="item.coverImage?.altText ?? ''"
@@ -48,9 +50,9 @@ import { FACET, WORK_HEADINGS, label } from './labels';
           }
         </div>
         @if (p.totalCount > ordered().length) {
-          <a class="section__more" routerLink="/work">All work ({{ p.totalCount }}) →</a>
+          <a class="section__more" routerLink="/work">All work ({{ p.totalCount }}) <folio-icon name="arrow" /></a>
         } @else if (ordered().length > 0) {
-          <a class="section__more" routerLink="/work">All work →</a>
+          <a class="section__more" routerLink="/work">All work <folio-icon name="arrow" /></a>
         }
       } @else {
         <p class="section__empty" aria-busy="true">Loading work…</p>
@@ -113,6 +115,8 @@ export class WorkSection {
   kinds(item: WorkItemSummary): string {
     return item.facets.map(f => label(FACET, f)).join(' · ');
   }
+
+  facetKinds = facetKinds;
 }
 
 function rank(item: WorkItemSummary, showcase: readonly string[], lens: AudienceLens): number {

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { CertificateEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
+import { Icon } from 'design';
 import { Media } from '../media/media';
 import { SECTION_TITLES } from './labels';
 
@@ -13,7 +14,7 @@ import { SECTION_TITLES } from './labels';
  */
 @Component({
   selector: 'folio-certificates-section',
-  imports: [RouterLink, Media, DatePipe],
+  imports: [RouterLink, Media, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -38,8 +39,9 @@ import { SECTION_TITLES } from './labels';
                 }
               </p>
               <p class="row__title">
+                <folio-icon name="certificate" class="row__icon" />
                 @if (c.credentialUrl) {
-                  <a [href]="c.credentialUrl" rel="noopener">{{ c.title }} ↗</a>
+                  <a [href]="c.credentialUrl" rel="noopener">{{ c.title }} <folio-icon name="link" class="row__external" /></a>
                 } @else {
                   {{ c.title }}
                 }

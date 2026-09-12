@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { EducationEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, period } from './labels';
@@ -10,7 +11,7 @@ import { SECTION_TITLES, period } from './labels';
  */
 @Component({
   selector: 'folio-education-section',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -39,7 +40,7 @@ import { SECTION_TITLES, period } from './labels';
         }
       </ol>
       @if (teaser() && entries().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All education →</a>
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All education <folio-icon name="arrow" /></a>
       }
     </div>
   `,

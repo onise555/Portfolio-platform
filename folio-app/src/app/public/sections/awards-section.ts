@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioAward, PortfolioSection } from '../../core/api/models';
 import { SECTION_TITLES } from './labels';
 
@@ -10,7 +11,7 @@ import { SECTION_TITLES } from './labels';
  */
 @Component({
   selector: 'folio-awards-section',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -28,8 +29,9 @@ import { SECTION_TITLES } from './labels';
               <span>{{ a.issuer }}</span>
             </p>
             <p class="row__title">
+              <folio-icon name="award" class="row__icon" />
               @if (a.url) {
-                <a [href]="a.url" rel="noopener">{{ a.title }} ↗</a>
+                <a [href]="a.url" rel="noopener">{{ a.title }}</a>
               } @else {
                 {{ a.title }}
               }
@@ -44,7 +46,7 @@ import { SECTION_TITLES } from './labels';
         }
       </ul>
       @if (teaser() && awards().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All awards →</a>
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All awards <folio-icon name="arrow" /></a>
       }
     </div>
   `,

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioSection, Skill } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
@@ -14,7 +15,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
  */
 @Component({
   selector: 'folio-skills-section',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -33,7 +34,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
           }
         </ul>
         @if (skills().length > 0) {
-          <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All skills →</a>
+          <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}">All skills <folio-icon name="arrow" /></a>
         }
       } @else {
         @for (tier of tiers(); track tier.name) {

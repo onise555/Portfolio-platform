@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
-import { SOCIAL, label } from '../sections/labels';
+import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
 
 /**
  * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
@@ -10,7 +11,7 @@ import { SOCIAL, label } from '../sections/labels';
  */
 @Component({
   selector: 'folio-footer',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = site.portfolio();
@@ -26,7 +27,7 @@ import { SOCIAL, label } from '../sections/labels';
 
       <ul class="footer__col footer__list" aria-label="Elsewhere">
         @for (s of p?.contact?.socials ?? []; track s.url) {
-          <li><a [href]="s.url" rel="me noopener">{{ s.label || kind(s.kind) }}</a></li>
+          <li><a [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
         }
       </ul>
 
@@ -72,7 +73,7 @@ import { SOCIAL, label } from '../sections/labels';
     .footer__email { font-family: var(--folio-font-display); font-size: var(--folio-step-1); text-decoration: none; overflow-wrap: anywhere; }
     .footer__muted { color: var(--folio-text-muted); margin: var(--folio-space-2) 0 0; }
     .footer__list { display: grid; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
-    .footer__list a { text-decoration: none; color: var(--folio-text-muted); }
+    .footer__list a { text-decoration: none; color: var(--folio-text-muted); display: inline-flex; align-items: center; gap: 0.45em; }
     .footer__list a:hover { color: var(--folio-text); }
 
     .footer__colophon {
@@ -93,5 +94,9 @@ export class Footer {
 
   kind(kind: string): string {
     return label(SOCIAL, kind);
+  }
+
+  icon(kind: string) {
+    return SOCIAL_ICON[kind] ?? 'link';
   }
 }

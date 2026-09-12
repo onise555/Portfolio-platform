@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Icon, IconName } from './icon';
 
 /**
  * One piece of work, as a card.
@@ -11,7 +12,7 @@ import { DatePipe } from '@angular/common';
  */
 @Component({
   selector: 'folio-work-card',
-  imports: [DatePipe],
+  imports: [DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The grid item is this element, not the article inside it - so the span the lead card
   // takes has to be on the host, or the grid never sees it.
@@ -27,7 +28,12 @@ import { DatePipe } from '@angular/common';
 
         <div class="card__body">
           <p class="card__meta">
-            <span class="card__kind">{{ kind() }}</span>
+            <span class="card__kind">
+              @for (k of kinds(); track k.label) {
+                <span class="card__facet"><folio-icon [name]="k.icon" />{{ k.label }}</span>
+              }
+              @if (kinds().length === 0) { {{ kind() }} }
+            </span>
             @if (publishedAt(); as when) {
               <time [attr.datetime]="when">{{ when | date: 'yyyy' }}</time>
             }
@@ -83,15 +89,27 @@ import { DatePipe } from '@angular/common';
       margin: 0 0 var(--folio-space-2);
     }
 
-    .card__kind { color: var(--folio-accent); }
-    .card__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-2); }
-    .card__summary { color: var(--folio-text-muted); margin: 0; }
+    .card__kind { color: var(--folio-accent); display: inline-flex; gap: var(--folio-space-3); }
+    .card__facet { display: inline-flex; align-items: center; gap: 0.35em; }
+    .card__title {
+      font-size: var(--folio-step-2);
+      margin-block-end: var(--folio-space-2);
+      text-decoration: underline;
+      text-decoration-color: transparent;
+      text-underline-offset: 0.15em;
+      text-decoration-thickness: 1px;
+      transition: text-decoration-color var(--folio-duration-medium) var(--folio-ease);
+    }
+    .card__link:hover .card__title { text-decoration-color: var(--folio-accent); }
+    .card__summary { color: var(--folio-text-muted); margin: 0; font-size: var(--folio-step-0); line-height: 1.55; }
   `
 })
 export class WorkCard {
   readonly title = input.required<string>();
   readonly summary = input.required<string>();
   readonly kind = input.required<string>();
+  /** The kinds with their icons; when given, drawn instead of the plain `kind` text. */
+  readonly kinds = input<readonly { icon: IconName; label: string }[]>([]);
   readonly href = input.required<string>();
   readonly coverUrl = input<string | null>(null);
   readonly coverAlt = input<string>('');
