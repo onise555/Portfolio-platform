@@ -17,8 +17,7 @@ import { SECTION_TITLES, paragraphs } from './labels';
   styleUrl: './section.css',
   template: `
     <div class="about__rail">
-      <h2 class="section__heading" [id]="'section-' + section().key">
-        <small>About</small>
+      <h2 class="section__heading" [id]="'section-' + section().key">
         {{ section().title ?? title }}
       </h2>
       @if (!teaser()) {

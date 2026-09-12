@@ -50,6 +50,7 @@ import { DatePipe } from '@angular/common';
        is identical is the single strongest tell of a generated portfolio. */
     :host { display: block; min-inline-size: 0; }
     :host(.lead) { grid-column: span 2; }
+    :host(.lead) .card__title { font-size: var(--folio-step-3); }
     .card--lead { --cover-ratio: 16 / 10; }
     .card--lead .card__title { font-size: var(--folio-step-3); }
 

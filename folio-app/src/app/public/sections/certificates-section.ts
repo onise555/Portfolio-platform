@@ -19,7 +19,6 @@ import { SECTION_TITLES } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      <small>Certificates</small>
       {{ section().title ?? title }}
     </h2>
 

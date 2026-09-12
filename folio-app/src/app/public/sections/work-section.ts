@@ -24,8 +24,7 @@ import { FACET, WORK_HEADINGS, label } from './labels';
   host: { class: 'section--teaser' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <small>Work</small>
+    <h2 class="section__heading" [id]="'section-' + section().key">
       {{ heading() }}
     </h2>
 
@@ -59,15 +58,17 @@ import { FACET, WORK_HEADINGS, label } from './labels';
     </div>
   `,
   styles: `
-    /* Three tracks; the lead takes two. With two pieces the lead is two-thirds and the other
-       one-third - the asymmetry FRONTEND-DESIGN §10 asks for, never a row of equal cards. */
+    /* The lead takes two of three tracks and both rows; the other two stack beside it. One big
+       picture and two small - the asymmetry FRONTEND-DESIGN §10 asks for, never a row of equal
+       cards. With two pieces the lead is two-thirds and the other one-third. */
     .work__grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--folio-space-5) var(--folio-space-4);
     }
     @media (min-width: 768px) {
-      .work__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .work__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; }
+      .work__grid > .lead { grid-row: span 2; }
     }
   `
 })

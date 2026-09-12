@@ -16,8 +16,7 @@ import { SECTION_TITLES, SOCIAL, label } from './labels';
   styleUrl: './section.css',
   template: `
     @if (!bare()) {
-      <h2 class="section__heading" [id]="'section-' + section().key">
-        <small>Contact</small>
+      <h2 class="section__heading" [id]="'section-' + section().key">
         {{ section().title ?? title }}
       </h2>
     }

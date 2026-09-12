@@ -13,7 +13,6 @@ import { PROFICIENCY, SECTION_TITLES, label } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      <small>Languages</small>
       {{ section().title ?? title }}
     </h2>
 

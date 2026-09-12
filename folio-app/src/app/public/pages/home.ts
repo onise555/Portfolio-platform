@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Hero } from '../sections/hero';
@@ -7,9 +8,9 @@ import { LensSwitch } from '../shell/lens-switch';
 import { PageState } from './page-state';
 
 /**
- * Home - FRONTEND-DESIGN §8. The hero, then every visible section as its teaser, in the
- * owner's order. About a screen and a half: each section opens its subject and hands on to
- * its page. Nothing here is the whole of anything.
+ * Home - FRONTEND-DESIGN §8. The hero, then five sections as teasers, in the owner's order.
+ * About a screen and a half: each opens its subject and hands on to its page. Nothing here
+ * is the whole of anything.
  */
 @Component({
   selector: 'folio-home',
@@ -19,7 +20,7 @@ import { PageState } from './page-state';
     @if (site.portfolio(); as p) {
       <folio-hero [portfolio]="p" />
       <folio-lens-switch class="home__lens" />
-      <folio-section-host [portfolio]="p" density="teaser" />
+      <folio-section-host [portfolio]="p" density="teaser" [only]="kinds" />
     } @else {
       <folio-page-state [problem]="site.problem()" loading="Loading the portfolio…" />
     }
@@ -38,6 +39,13 @@ import { PageState } from './page-state';
 })
 export class Home {
   readonly site = inject(SiteStore);
+
+  /**
+   * What Home opens, in the owner's order: the work, a paragraph, the core skills, one quote,
+   * how to write. Experience, education, certificates, awards and languages are the whole
+   * person, and the whole person is About - ten teasers made Home a list, not a hub.
+   */
+  readonly kinds: readonly SectionKind[] = ['Work', 'About', 'Skills', 'Testimonials', 'Contact'];
   private readonly seo = inject(SeoWriter);
 
   constructor() {

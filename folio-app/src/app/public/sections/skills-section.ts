@@ -19,8 +19,7 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <small>Skills</small>
+    <h2 class="section__heading" [id]="'section-' + section().key">
       {{ section().title ?? title }}
     </h2>
 

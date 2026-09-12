@@ -17,7 +17,6 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      <small>Experience</small>
       {{ section().title ?? title }}
     </h2>
 
