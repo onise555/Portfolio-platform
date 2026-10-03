@@ -7,6 +7,7 @@ await MigrationTests.Run();
 MetadataStripperTests.Run();
 await ImageVariantTests.Run();
 await CacheTests.Run();
+await TurnstileTests.Run();
 await PersistenceTests.Run();
 
 // Last, and on its own harness: a real SQL Server database, created from the migrations.

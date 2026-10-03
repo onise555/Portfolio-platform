@@ -99,6 +99,9 @@ public static class DependencyInjection
         // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
         // second key: there is one model for this deployment or there is none.
         services.AddHttpClient<IAltTextSuggester, Media.ModelAltTextSuggester>().AddFolioResilience();
+
+        // SPEC 7.3: the challenge on public forms. Off without a secret, like every integration.
+        services.AddHttpClient<ITurnstileVerifier, Security.TurnstileVerifier>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.TelegramSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
@@ -184,6 +187,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+            services.Configure<Security.TurnstileOptions>(configuration.GetSection("Turnstile"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -204,6 +208,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(_ => { });
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
+            services.Configure<Security.TurnstileOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();

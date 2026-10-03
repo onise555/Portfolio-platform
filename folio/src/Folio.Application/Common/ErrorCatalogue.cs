@@ -178,6 +178,8 @@ public static class ErrorCatalogue
         new("feedback.reply_invalid", "Reply is required (max 2000 chars)."),
         new("filter.facet", "Invalid facet '{value}'."),
         new("font.name", "Font name is required (max 60 chars)."),
+        new("form.bot_suspected", "This submission looks automated; reload the page and send it again."),
+        new("form.turnstile_failed", "The human check did not pass; complete it and send again."),
         new("gallery_item.caption", "Caption is at most {value} chars."),
         new("gallery_item.order", "Gallery item order cannot be negative."),
         new("grid.columns", "Grid columns must be between 1 and 12."),
