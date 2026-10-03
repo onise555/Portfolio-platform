@@ -62,8 +62,8 @@
 .section__icon {
   display: inline-grid;
   place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 28px;
+  block-size: 28px;
   flex-shrink: 0;
   border-radius: var(--folio-radius-1);
   border: 1px solid var(--folio-border);
@@ -71,13 +71,13 @@
   color: var(--folio-text-muted);
   font-size: 16px;
 }
-.section__icon svg { inline-size: 16px; block-size: 16px; }
+.section__icon svg { inline-size: 15px; block-size: 15px; }
 
 /* A row with a mark at its left: the issuer's image where there is one, else the first
    letter of the name on a tile. The same tile for a company, a school and a certificate,
    so the About page reads as one list down its left edge. */
 .row--logo {
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 40px minmax(0, 1fr);
   column-gap: var(--folio-space-3);
   align-items: center;
   padding: var(--folio-space-3);
@@ -85,18 +85,17 @@
   border: 1px solid var(--folio-border);
   border-radius: var(--folio-radius-2);
 }
-@media (min-width: 640px) { .row--logo { padding: var(--folio-space-4); } }
 .row--logo > :not(.row__logo) { grid-column: 2; }
 .row__logo {
   grid-row: 1 / -1;
   align-self: center;
   display: grid;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 40px;
+  block-size: 40px;
   border-radius: var(--folio-radius-2);
   border: 1px solid var(--folio-border);
-  background: var(--folio-surface);
+  background: var(--folio-bg);
   overflow: hidden;
   font-family: var(--folio-font-display);
   font-weight: 600;

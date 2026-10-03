@@ -32,8 +32,10 @@ import { Brand, Icon } from 'design';
             <div class="skills__line">
               <dt>{{ col.name }}</dt>
               <dd>
-                @for (s of col.skills; track s.technologyId; let last = $last) {
-                  <span [class.skills__name--core]="s.tier === 'Primary'">{{ s.technologyName }}</span>{{ last ? '' : ', ' }}
+                @for (s of col.skills; track s.technologyId) {
+                  <span class="skills__chip" [class.skills__chip--core]="s.tier === 'Primary'">
+                    <folio-brand [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" />{{ s.technologyName }}
+                  </span>
                 }
               </dd>
             </div>
@@ -98,26 +100,26 @@ import { Brand, Icon } from 'design';
       margin: 0 0 var(--folio-space-4);
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(12.5rem, 100%), 1fr));
       gap: var(--folio-space-2);
     }
     .skills__list:last-child { margin-block-end: 0; }
     .skills__item {
       display: grid;
-      grid-template-columns: 40px minmax(0, 1fr);
+      grid-template-columns: 32px minmax(0, 1fr);
       grid-template-areas: 'mark name' 'mark level' 'proof proof' 'note note';
-      column-gap: var(--folio-space-3);
-      row-gap: 2px;
+      column-gap: var(--folio-space-2);
+      row-gap: 1px;
       align-items: center;
-      padding: var(--folio-space-3);
+      padding: var(--folio-space-2) var(--folio-space-3);
       background: var(--folio-surface);
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-2);
     }
     .skills__name { display: contents; }
-    .skills__mark { --brand-size: 40px; grid-area: mark; align-self: center; text-decoration: none; display: inline-grid; }
+    .skills__mark { --brand-size: 32px; grid-area: mark; align-self: center; text-decoration: none; display: inline-grid; }
     a.skills__mark:hover folio-brand { border-color: var(--folio-text); }
-    .skills__word { grid-area: name; font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); line-height: 1.2; }
+    .skills__word { grid-area: name; font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step--1); line-height: 1.2; }
     .skills__core {
       margin-inline-start: 0.5em;
       font-family: var(--folio-font-text);
@@ -127,7 +129,7 @@ import { Brand, Icon } from 'design';
       vertical-align: 0.05em;
     }
     .skills__level { grid-area: level; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.2; }
-    .skills__proof { grid-area: proof; margin-block-start: var(--folio-space-2); padding-block-start: var(--folio-space-2); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .skills__proof { grid-area: proof; margin-block-start: var(--folio-space-1); padding-block-start: var(--folio-space-1); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .skills__proof:empty { display: none; }
     .skills__proof a { color: var(--folio-text); }
     .skills__note { grid-area: note; margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
@@ -141,9 +143,20 @@ import { Brand, Icon } from 'design';
       padding-block: var(--folio-space-2);
       border-block-end: 1px solid var(--folio-border);
     }
-    .skills__line dt { color: var(--folio-text-muted); font-size: var(--folio-step--1); padding-block-start: 0.15em; }
-    .skills__line dd { margin: 0; color: var(--folio-text-muted); }
-    .skills__line .skills__name--core { color: var(--folio-text); font-weight: 500; }
+    .skills__line dt { color: var(--folio-text-muted); font-size: var(--folio-step--1); padding-block-start: 0.5em; }
+    .skills__line dd { margin: 0; display: flex; flex-wrap: wrap; gap: var(--folio-space-1); }
+    /* Home: each skill a small chip with its mark; the core ones in ink, the rest muted. */
+    .skills__chip {
+      display: inline-flex; align-items: center; gap: 0.4em;
+      --brand-size: 22px;
+      padding: 3px var(--folio-space-2) 3px 3px;
+      border: 1px solid var(--folio-border);
+      border-radius: 999px;
+      font-size: var(--folio-step--1);
+      color: var(--folio-text-muted);
+    }
+    .skills__chip folio-brand { border-radius: 50%; font-size: 9px; }
+    .skills__chip--core { color: var(--folio-text); font-weight: 500; }
   `
 })
 export class SkillsSection {

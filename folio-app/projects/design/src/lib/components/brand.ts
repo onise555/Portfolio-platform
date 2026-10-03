@@ -45,14 +45,20 @@ import {
       inline-size: var(--brand-size, 28px);
       block-size: var(--brand-size, 28px);
       border-radius: var(--folio-radius-1);
-      border: 1px solid var(--folio-border);
-      background: var(--folio-surface);
+      border: 1px solid color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 28%, var(--folio-border));
+      background: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 12%, var(--folio-surface));
       color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;
       overflow: hidden;
     }
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
-    @media (prefers-color-scheme: dark) { :host { color: var(--brand-ink-dark, var(--folio-text)); } }
+    @media (prefers-color-scheme: dark) {
+      :host {
+        color: var(--brand-ink-dark, var(--folio-text));
+        border-color: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 32%, var(--folio-border));
+        background: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 14%, var(--folio-surface));
+      }
+    }
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
       font-weight: 600;
