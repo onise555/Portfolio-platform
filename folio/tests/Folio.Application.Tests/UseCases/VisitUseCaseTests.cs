@@ -7,7 +7,7 @@ namespace Folio.Application.Tests;
 
 /// <summary>
 /// SPEC 4 through the use cases: a batch lands on the right session, the headers are reduced to
-/// what may be kept, and a stranger reads nothing.
+/// what may be kept, the threshold is configuration, and a stranger reads nothing.
 /// </summary>
 public static class VisitUseCaseTests
 {
@@ -71,13 +71,31 @@ public static class VisitUseCaseTests
             "visit.session_id", "and a blank session id, which is no session at all");
         Check.True(w.Visits.Items.Count == 2, "none of which created a session");
 
+        Check.Section("Visits / the threshold is configuration, and crossing it is announced once");
+
+        w.Engagement.HighIntentThreshold = 2;
+        w.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        var keen = await record.Handle(Batch(slug, "tab-4",
+            pages: new[] { new PageVisitDto("/work/signal-loss", 3 * 60_000, 100) }), default);
+        Check.Ok(keen, "three minutes against a threshold of two");
+
+        var keenSession = w.Visits.Items.Single(s => s.SessionId == "tab-4");
+        Check.True(keenSession.DomainEvents.OfType<HighIntentVisitor>().Count() == 1,
+            "raised HighIntentVisitor for the outbox to carry");
+        Check.True(keenSession.HighIntentRaisedAt == w.Clock.UtcNow, "and recorded the moment");
+
+        w.Engagement.HighIntentThreshold = EngagementWeights.DefaultHighIntentThreshold;
+
         Check.Section("Visits / the owner's reads");
 
         var recent = new ListRecentVisitSessionsHandler(w.Portfolios, w.Visits);
-        var sessions = await recent.Handle(new ListRecentVisitSessionsQuery(owner, portfolioId, 1), default);
+        var sessions = await recent.Handle(new ListRecentVisitSessionsQuery(owner, portfolioId, 2), default);
         Check.Ok(sessions, "the owner lists recent sessions");
-        Check.True(sessions.Value.Count == 1 && sessions.Value[0].SessionId == "tab-2",
+        Check.True(sessions.Value.Count == 2 && sessions.Value[0].SessionId == "tab-4",
             "newest first, as many as asked for");
+        Check.True(sessions.Value[0].HighIntentRaisedAt is not null && sessions.Value[1].HighIntentRaisedAt is null,
+            "and the row says which session crossed the line");
         Check.True(sessions.Value.All(s => s.Country is null || s.Country.Length == 2),
             "and nothing in a row is longer than a country code or wider than a bucket");
 

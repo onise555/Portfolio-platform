@@ -84,9 +84,12 @@ public static class DependencyInjection
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
 
-        // SPEC 4: visitor intelligence. The weights come from the Visits section.
+        // SPEC 4: visitor intelligence. The weights and the threshold come from the Visits
+        // section; the aggregate raises HighIntentVisitor once per session and this is what
+        // hears it.
         services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
         services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.

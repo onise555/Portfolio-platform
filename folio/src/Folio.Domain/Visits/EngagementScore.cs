@@ -22,6 +22,9 @@ public sealed record EngagementWeights(
 {
     public static readonly EngagementWeights Default = new(
         Dwell: 1.0, CaseStudiesRead: 3.0, CvDownload: 10.0, RepeatVisit: 5.0, ChatEngaged: 4.0);
+
+    /// <summary>Eight minutes and one case study alone do not reach it; eight minutes, three case studies and the CV do.</summary>
+    public const double DefaultHighIntentThreshold = 20.0;
 }
 
 /// <summary>

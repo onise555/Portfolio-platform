@@ -44,6 +44,6 @@ public sealed class ListRecentVisitSessionsHandler
         s.Utm is null ? null : new UtmDto(s.Utm.Source, s.Utm.Medium, s.Utm.Campaign),
         s.IsReturning,
         s.Path.Count, s.TotalDwellMs, s.CaseStudiesRead, s.CvDownloaded, s.ChatEngaged,
-        s.Score,
+        s.Score, s.HighIntentRaisedAt,
         s.Path.Select(p => new PageVisitDto(p.Path, p.DwellMs, p.MaxScroll, p.At)).ToList());
 }

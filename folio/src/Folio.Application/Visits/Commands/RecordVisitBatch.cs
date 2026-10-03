@@ -21,8 +21,8 @@ public sealed record RecordVisitBatchCommand(
     IReadOnlyList<InteractionEventDto>? Events) : ICommand<bool>;
 
 /// <summary>
-/// Public. Upserts the session by (portfolio, session id), appends the batch and lets the
-/// aggregate recompute the score.
+/// Public. Upserts the session by (portfolio, session id), appends the batch, and lets the
+/// aggregate recompute the score and decide about the alert.
 /// </summary>
 public sealed class RecordVisitBatchHandler : ICommandHandler<RecordVisitBatchCommand, bool>
 {
@@ -90,7 +90,7 @@ public sealed class RecordVisitBatchHandler : ICommandHandler<RecordVisitBatchCo
             _sessions.Add(session);
         }
 
-        var recorded = session.Record(pages.Value, events.Value, _policy.Weights, _clock);
+        var recorded = session.Record(pages.Value, events.Value, _policy.Weights, _policy.HighIntentThreshold, _clock);
         if (recorded.IsFailure) return Result<bool>.Fail(recorded.Error);
 
         await _uow.SaveChangesAsync(ct);

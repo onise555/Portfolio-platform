@@ -17,5 +17,5 @@ public sealed record VisitSessionDto(
     string? Country, string Device, string Viewport, string? Connection,
     string? ReferrerHost, UtmDto? Utm, bool IsReturning,
     int PagesRead, int TotalDwellMs, int CaseStudiesRead, bool CvDownloaded, bool ChatEngaged,
-    double Score,
+    double Score, DateTimeOffset? HighIntentRaisedAt,
     IReadOnlyList<PageVisitDto> Path);

@@ -1216,6 +1216,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("HighIntentRaisedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsReturning")
                         .HasColumnType("INTEGER");
 

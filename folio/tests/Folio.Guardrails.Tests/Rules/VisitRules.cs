@@ -79,6 +79,20 @@ public static class VisitRules
         Check.True(source.Contains("CookielessAttribute", StringComparison.Ordinal),
             "and the endpoint declares itself cookieless, which exempts it from the antiforgery token cookie");
 
+        Check.Section("Visits / the event the alert is built from carries no address");
+
+        var eventProperties = typeof(HighIntentVisitor).GetProperties().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        var expected = new[]
+        {
+            "PortfolioId", "SessionId", "Country", "ReferrerHost", "Minutes",
+            "CaseStudiesRead", "CvDownloaded", "CurrentPath", "OccurredAt",
+        }.OrderBy(n => n, StringComparer.Ordinal).ToList();
+
+        Check.True(eventProperties.SequenceEqual(expected),
+            eventProperties.SequenceEqual(expected)
+                ? "HighIntentVisitor carries exactly the nine properties the notification sentence needs"
+                : $"HighIntentVisitor has drifted from its contract: {string.Join(", ", eventProperties)}");
+
         Check.Section("Visits / the request contract has no field for an address");
 
         var requestFields = typeof(VisitBatchRequest).GetProperties().Select(p => p.Name).ToList();

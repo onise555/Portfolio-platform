@@ -1221,6 +1221,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
 
+                    b.Property<DateTimeOffset?>("HighIntentRaisedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<bool>("IsReturning")
                         .HasColumnType("bit");
 

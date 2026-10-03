@@ -21,8 +21,10 @@ public sealed class FakeVisitSessionRepository : IVisitSessionRepository
     public void Add(VisitSession session) => Items.Add(session);
 }
 
-/// <summary>The defaults, settable so a test can change the arithmetic.</summary>
+/// <summary>The defaults, settable so a test can lower the bar.</summary>
 public sealed class FakeEngagementPolicy : IEngagementPolicy
 {
     public EngagementWeights Weights { get; set; } = EngagementWeights.Default;
+
+    public double HighIntentThreshold { get; set; } = EngagementWeights.DefaultHighIntentThreshold;
 }

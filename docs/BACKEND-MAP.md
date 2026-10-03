@@ -1,6 +1,6 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 178 domain types, 67 enums, 204 endpoints,
+Extracted from the source, not from memory. 179 domain types, 67 enums, 204 endpoints,
 198 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
@@ -244,13 +244,14 @@ The invariant is privacy, and it is held by shape rather than by policy: no IP, 
 no cookie, no recording. The country is the two letters of `CF-IPCountry` (or null; `XX` and `T1`
 read as unknown), the referrer is reduced to its host, the device and viewport are buckets, the
 session id is a random string the browser keeps in `sessionStorage`. `VisitRules` in the
-guardrails suite reads the EF model, the endpoint's source and the request contract, and fails
-on any column, header read or field that could hold an address.
+guardrails suite reads the EF model, the endpoint's source, the event and the request contract,
+and fails on any column, header read or field that could hold an address.
 
 | Piece | What |
 |---|---|
-| **VisitSession** (aggregate, `VisitSessions`) | One browser tab on one portfolio: `SessionId` (≤ 64), `StartedAt`, `LastSeenAt`, `Country` (2), `Device`, `Viewport`, `Connection`, `ReferrerHost` (≤ 253), `UtmJson`, `IsReturning`, `PathJson` (≤ 200 page visits: path, dwell, max scroll, time), `EventsJson` (≤ 500 events: kind, subject, value, time), `TotalDwellMs`, `Score`. Unique on `(PortfolioId, SessionId)`, which is the upsert key |
-| **Score** | SPEC 4.2: `w1·dwell(min) + w2·caseStudiesRead + w3·cvDownload + w4·repeatVisit + w5·chatEngaged`. Weights from `Visits:Weights` (defaults 1, 3, 10, 5, 4). Recomputed on every batch by the aggregate |
+| **VisitSession** (aggregate, `VisitSessions`) | One browser tab on one portfolio: `SessionId` (≤ 64), `StartedAt`, `LastSeenAt`, `Country` (2), `Device`, `Viewport`, `Connection`, `ReferrerHost` (≤ 253), `UtmJson`, `IsReturning`, `PathJson` (≤ 200 page visits: path, dwell, max scroll, time), `EventsJson` (≤ 500 events: kind, subject, value, time), `TotalDwellMs`, `Score`, `HighIntentRaisedAt`. Unique on `(PortfolioId, SessionId)`, which is the upsert key |
+| **Score** | SPEC 4.2: `w1·dwell(min) + w2·caseStudiesRead + w3·cvDownload + w4·repeatVisit + w5·chatEngaged`. Weights from `Visits:Weights` (defaults 1, 3, 10, 5, 4), threshold from `Visits:HighIntentThreshold` (default 20). Recomputed on every batch by the aggregate |
+| **HighIntentVisitor** (event) | Raised once per session, the first time the threshold is crossed. Outbox → `HighIntentVisitorNotificationHandler` → `NotificationKind.HighIntentVisitor`, with SPEC 4.2's sentence: *High interest — DE, from www.linkedin.com, 8 min, 3 case studies, CV downloaded, now on /work/…* |
 | `POST /api/v1/public/portfolios/{slug}/visits` | Anonymous, rate limited (`RateLimits:Visits`, 120 per 10 min per address), exempt from antiforgery and sets no cookie (`CookielessAttribute`). Body: session id, start, device, viewport width, connection, UTM, `returning`, pages, events. A member named `ip` is refused as `request.malformed` |
 | `GET /api/v1/portfolios/{id}/visits/sessions?take=50` | Owner. The most recent sessions, newest first: buckets, counts and paths |
 

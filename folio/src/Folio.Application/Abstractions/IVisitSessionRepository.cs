@@ -15,11 +15,12 @@ public interface IVisitSessionRepository
 }
 
 /// <summary>
-/// SPEC 4.2's weights. A port rather than a value, because the numbers come from configuration
-/// (<c>Visits:Weights</c>) and the application layer does not read configuration - the same
-/// reason the clock is a port.
+/// SPEC 4.2's weights and threshold. A port rather than a value, because the numbers come from
+/// configuration (<c>Visits:Weights</c>, <c>Visits:HighIntentThreshold</c>) and the application
+/// layer does not read configuration - the same reason the clock is a port.
 /// </summary>
 public interface IEngagementPolicy
 {
     EngagementWeights Weights { get; }
+    double HighIntentThreshold { get; }
 }

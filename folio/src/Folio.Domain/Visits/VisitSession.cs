@@ -85,6 +85,9 @@ public sealed class VisitSession : AggregateRoot<VisitSessionId>
     /// <summary>SPEC 4.2's score, recomputed on every batch.</summary>
     public double Score { get; private set; }
 
+    /// <summary>When the threshold was first crossed. Set once, which is what "once per session" means.</summary>
+    public DateTimeOffset? HighIntentRaisedAt { get; private set; }
+
     public int CaseStudiesRead =>
         _events.Where(e => e.Kind == InteractionKind.WorkOpened && e.Subject is not null)
             .Select(e => e.Subject!)
@@ -128,7 +131,8 @@ public sealed class VisitSession : AggregateRoot<VisitSessionId>
     }
 
     /// <summary>
-    /// Appends a batch and recomputes the score.
+    /// Appends a batch, recomputes the score, and raises <see cref="HighIntentVisitor"/> the
+    /// first time the threshold is crossed - and only the first time.
     ///
     /// <para>A batch that would overflow either list is refused whole rather than truncated: the
     /// client is told, and a client that keeps sending into a full session is a client with a
@@ -136,7 +140,7 @@ public sealed class VisitSession : AggregateRoot<VisitSessionId>
     /// </summary>
     public Result Record(
         IReadOnlyList<PageVisit> pages, IReadOnlyList<InteractionEvent> events,
-        EngagementWeights weights, IDateTimeProvider clock)
+        EngagementWeights weights, double highIntentThreshold, IDateTimeProvider clock)
     {
         if (_path.Count + pages.Count > MaxPageVisits)
             return Result.Fail(new Error("visit.path_full",
@@ -152,6 +156,16 @@ public sealed class VisitSession : AggregateRoot<VisitSessionId>
         LastSeenAt = clock.UtcNow;
         TotalDwellMs = _path.Sum(p => p.DwellMs);
         Score = EngagementScore.Compute(weights, TotalDwellMs, CaseStudiesRead, CvDownloaded, IsReturning, ChatEngaged);
+
+        if (HighIntentRaisedAt is null && Score >= highIntentThreshold)
+        {
+            HighIntentRaisedAt = clock.UtcNow;
+
+            Raise(new HighIntentVisitor(
+                PortfolioId, SessionId, Country, ReferrerHost,
+                (int)Math.Round(TotalDwellMs / 60_000.0), CaseStudiesRead, CvDownloaded,
+                CurrentPath, clock.UtcNow));
+        }
 
         return Result.Ok();
     }

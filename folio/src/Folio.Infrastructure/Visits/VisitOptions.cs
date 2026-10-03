@@ -21,9 +21,11 @@ public sealed class VisitWeightsOptions
 public sealed class VisitOptions
 {
     public VisitWeightsOptions Weights { get; set; } = new();
+
+    public double HighIntentThreshold { get; set; } = EngagementWeights.DefaultHighIntentThreshold;
 }
 
-/// <summary>The weights, read per request from configuration.</summary>
+/// <summary>The weights and threshold, read per request from configuration.</summary>
 public sealed class ConfiguredEngagementPolicy : IEngagementPolicy
 {
     private readonly IOptionsMonitor<VisitOptions> _options;
@@ -38,4 +40,6 @@ public sealed class ConfiguredEngagementPolicy : IEngagementPolicy
             return new EngagementWeights(w.Dwell, w.CaseStudiesRead, w.CvDownload, w.RepeatVisit, w.ChatEngaged);
         }
     }
+
+    public double HighIntentThreshold => _options.CurrentValue.HighIntentThreshold;
 }

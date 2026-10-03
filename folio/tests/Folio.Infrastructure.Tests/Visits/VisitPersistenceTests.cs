@@ -17,6 +17,7 @@ public static class VisitPersistenceTests
         Check.Section("Visits / a batch is stored and read back whole");
 
         var weights = EngagementWeights.Default;
+        const double threshold = EngagementWeights.DefaultHighIntentThreshold;
         var now = clock.UtcNow;
 
         await using (var db = harness.NewContext())
@@ -31,7 +32,7 @@ public static class VisitPersistenceTests
             Check.Ok(session.Record(
                     new[] { Page("/", 10_000, now), Page("/work/ledger", 50_000, now.AddSeconds(10)) },
                     new[] { Event(InteractionKind.WorkOpened, "ledger", now.AddSeconds(11)), Event(InteractionKind.VideoProgress, "trailer", now.AddSeconds(20), 40) },
-                    weights, clock),
+                    weights, threshold, clock),
                 "a session with two pages and two events");
 
             repository.Add(session);
@@ -53,9 +54,10 @@ public static class VisitPersistenceTests
                 "and every bucket is what was written");
             Check.True(loaded.TotalDwellMs == 60_000 && loaded.Score == 1 + 3 + 5,
                 $"the score was stored: 1 min + 1 case study (3) + repeat (5) = 9 ({loaded.Score})");
+            Check.True(loaded.HighIntentRaisedAt is null, "and nine is under the default threshold, so no moment is recorded");
 
             // The second batch: the upsert half of ingestion, through the same row.
-            Check.Ok(loaded.Record(new[] { Page("/method", 5_000, now.AddMinutes(1)) }, Array.Empty<InteractionEvent>(), weights, clock),
+            Check.Ok(loaded.Record(new[] { Page("/method", 5_000, now.AddMinutes(1)) }, Array.Empty<InteractionEvent>(), weights, threshold, clock),
                 "a later batch appends to the same session");
             await db.SaveChangesAsync();
         }

@@ -5,11 +5,13 @@ using Folio.TestKit;
 namespace Folio.Domain.Tests;
 
 /// <summary>
-/// SPEC 4: what a visit may carry and how it is scored.
+/// SPEC 4: what a visit may carry, how it is scored, and that the alert fires once.
 ///
 /// <para>The privacy rule is asserted as refusals and absences: the country is accepted only in
 /// the two-letter shape the edge produces, the referrer survives only as a host, and the
-/// aggregate has nowhere to put anything else.</para>
+/// aggregate has nowhere to put anything else. The score is asserted against the sentence in
+/// SPEC 4.2 - eight minutes, three case studies, the CV - because that is the visitor it was
+/// written for.</para>
 /// </summary>
 public static class VisitSessionTests
 {
@@ -99,18 +101,22 @@ public static class VisitSessionTests
 
         var clock = new FixedClock { UtcNow = at.AddMinutes(1) };
         var weights = EngagementWeights.Default;
+        const double threshold = EngagementWeights.DefaultHighIntentThreshold;
 
         Check.Ok(session.Record(
                 new[] { Page("/", 60_000), Page("/work", 60_000) },
-                Array.Empty<InteractionEvent>(), weights, clock),
+                Array.Empty<InteractionEvent>(), weights, threshold, clock),
             "two minutes across two pages");
 
         Check.True(session.Path.Count == 2 && session.TotalDwellMs == 120_000, "the pages are kept and the dwell summed");
         Check.True(session.Score == 2.0, $"two minutes at the default weight scores 2 (got {session.Score})");
         Check.True(session.LastSeenAt == clock.UtcNow, "and last seen moves to now");
         Check.True(session.CurrentPath == "/work", "the current page is the last one read");
+        Check.True(session.DomainEvents.Count == 0, "two minutes is a recruiter, not a signal");
 
-        // SPEC 4.2's visitor: eight minutes, three case studies, the CV. 8 + 9 + 10 = 27.
+        Check.Section("Visits / SPEC 4.2's visitor crosses the threshold, once");
+
+        // Eight minutes, three case studies, the CV: 8 + 9 + 10 = 27, over the default of 20.
         var keen = Start(portfolio, sessionId: "tab-2").Value;
 
         Check.Ok(keen.Record(
@@ -123,39 +129,61 @@ public static class VisitSessionTests
                     Event(InteractionKind.WorkOpened, "subtitle-translator"),
                     Event(InteractionKind.CvDownloaded, null),
                 },
-                weights, clock),
+                weights, threshold, clock),
             "eight minutes, three case studies (one opened twice), the CV");
 
         Check.True(keen.CaseStudiesRead == 3, $"a case study opened twice is read once ({keen.CaseStudiesRead})");
         Check.True(keen.CvDownloaded, "the CV download is seen");
         Check.True(keen.Score == 27.0, $"8·1 + 3·3 + 10 = 27 ({keen.Score})");
+        Check.True(keen.HighIntentRaisedAt == clock.UtcNow, "the threshold was crossed and the moment recorded");
+
+        var raised = keen.DomainEvents.OfType<HighIntentVisitor>().ToList();
+        Check.True(raised.Count == 1, $"HighIntentVisitor was raised exactly once ({raised.Count})");
+
+        var e = raised[0];
+        Check.True(e.PortfolioId == portfolio && e.SessionId == "tab-2" && e.Country == "DE"
+                   && e.ReferrerHost == "www.linkedin.com" && e.Minutes == 8 && e.CaseStudiesRead == 3
+                   && e.CvDownloaded && e.CurrentPath == "/work/signal-loss",
+            "and carries everything the notification sentence needs");
+
+        var firstRaise = keen.HighIntentRaisedAt;
+        clock.Advance(TimeSpan.FromMinutes(5));
+
+        Check.Ok(keen.Record(new[] { Page("/method", 5 * 60_000) }, Array.Empty<InteractionEvent>(), weights, threshold, clock),
+            "five more minutes arrive");
+
+        Check.True(keen.Score == 32.0, $"the score keeps climbing ({keen.Score})");
+        Check.True(keen.DomainEvents.OfType<HighIntentVisitor>().Count() == 1,
+            "but crossing the threshold is a thing that happens once per session");
+        Check.True(keen.HighIntentRaisedAt == firstRaise, "and the moment it happened does not move");
 
         Check.Section("Visits / the other two terms of the formula");
 
         var returning = Start(portfolio, sessionId: "tab-3", returning: true).Value;
         Check.Ok(returning.Record(
                 new[] { Page("/", 60_000) }, new[] { Event(InteractionKind.ChatStarted, null) },
-                weights, clock),
+                weights, threshold, clock),
             "a returning visitor who talks to the assistant for a minute");
         Check.True(returning.Score == 1 + 5 + 4, $"1 min + repeat (5) + chat (4) = 10 ({returning.Score})");
 
         var custom = new EngagementWeights(Dwell: 0, CaseStudiesRead: 0, CvDownload: 0, RepeatVisit: 0, ChatEngaged: 50);
         var weighted = Start(portfolio, sessionId: "tab-4").Value;
-        Check.Ok(weighted.Record(Array.Empty<PageVisit>(), new[] { Event(InteractionKind.ChatStarted, null) }, custom, clock),
+        Check.Ok(weighted.Record(Array.Empty<PageVisit>(), new[] { Event(InteractionKind.ChatStarted, null) }, custom, 40, clock),
             "weights come from outside the aggregate");
-        Check.True(weighted.Score == 50, "so a deployment that values chat alone can make chat alone the score");
+        Check.True(weighted.Score == 50 && weighted.HighIntentRaisedAt is not null,
+            "so a deployment that values chat alone can make chat alone the signal");
 
         Check.Section("Visits / both lists are bounded");
 
         var full = Start(portfolio, sessionId: "tab-5").Value;
         var manyPages = Enumerable.Range(0, VisitSession.MaxPageVisits).Select(i => Page($"/p/{i}", 1)).ToList();
-        Check.Ok(full.Record(manyPages, Array.Empty<InteractionEvent>(), weights, clock), "two hundred pages fit");
-        Check.Fails(full.Record(new[] { Page("/one-more", 1) }, Array.Empty<InteractionEvent>(), weights, clock),
+        Check.Ok(full.Record(manyPages, Array.Empty<InteractionEvent>(), weights, threshold, clock), "two hundred pages fit");
+        Check.Fails(full.Record(new[] { Page("/one-more", 1) }, Array.Empty<InteractionEvent>(), weights, threshold, clock),
             "visit.path_full", "the two hundred and first does not");
 
         var manyEvents = Enumerable.Range(0, VisitSession.MaxEvents + 1)
             .Select(_ => Event(InteractionKind.BlockRead, "b")).ToList();
-        Check.Fails(full.Record(Array.Empty<PageVisit>(), manyEvents, weights, clock),
+        Check.Fails(full.Record(Array.Empty<PageVisit>(), manyEvents, weights, threshold, clock),
             "visit.events_full", "and five hundred and one events are refused whole rather than truncated");
     }
 
