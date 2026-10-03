@@ -9,6 +9,10 @@ await ImageVariantTests.Run();
 await CacheTests.Run();
 await PersistenceTests.Run();
 
+// On a file of its own, with two connections: one shared in-memory connection cannot be two
+// dispatchers reaching for the same rows at once.
+await OutboxConcurrencyTests.Run(new FixedClock());
+
 // Last, and on its own harness: a real SQL Server database, created from the migrations.
 await SqlServerTests.Run(new FixedClock());
 
