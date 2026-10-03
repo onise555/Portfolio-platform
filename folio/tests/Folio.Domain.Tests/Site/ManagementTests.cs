@@ -100,6 +100,7 @@ public static class ManagementTests
         var page = Page.Create(pid, PageKind.Privacy, slug, "Privacy").Value;
         Check.True(page.State == PublicationState.Draft, "a page starts as a draft");
         Check.True(page.ShowInFooter, "a page shows in the footer by default");
+        Check.True(!page.ShowInHeader, "a page stays out of the header unless asked");
 
         // A privacy notice with no text is not a privacy notice, so publishing one is refused.
         Check.Fails(page.Publish(), "page.blocks_required", "publishing an empty page rejected");

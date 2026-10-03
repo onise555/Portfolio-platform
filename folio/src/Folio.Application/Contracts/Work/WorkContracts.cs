@@ -37,7 +37,11 @@ public sealed record WorkItemSummaryDto(
     // The tags, so an index can show them and narrow by one without a request per card. The
     // list route already filters by tag; the row it answered with did not say which tags a
     // piece had, so a reader could narrow and never see why a piece was in the result.
-    IReadOnlyList<Guid>? TagIds = null);
+    IReadOnlyList<Guid>? TagIds = null,
+    // Up to three facts a card can say - "Unity 6 · Web, Windows · 15 minutes" - chosen on the
+    // server from the facets (WorkFacts), because the summary carries no facet detail and a
+    // card should not need a second request to say what a piece is. UI-PLAN §6.6.
+    IReadOnlyList<string>? Facts = null);
 
 /// <summary>
 /// One work item in full.

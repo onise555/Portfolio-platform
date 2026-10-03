@@ -107,10 +107,12 @@ public sealed record SiteSettingsRequest(
     Guid? DefaultOgImageId, Guid? FaviconId,
     string? Robots, bool IndexingEnabled, string? CanonicalHost, string? TimeZone);
 
-public sealed record PageRequest(string Kind, string Slug, string Title, bool ShowInFooter, int Order);
+public sealed record PageRequest(
+    string Kind, string Slug, string Title, bool ShowInFooter, int Order, bool ShowInHeader = false);
 
 public sealed record UpdatePageRequest(
-    string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription);
+    string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription,
+    bool ShowInHeader = false);
 
 public sealed record PageBlocksRequest(IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 

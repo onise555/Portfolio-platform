@@ -169,6 +169,7 @@ public static class EngagementUseCaseTests
             .Handle(new DeleteFeedbackCommand(owner, note.Value), default), "feedback deleted");
 
         Check.Section("Share links");
+        var stranger = Guid.NewGuid();
 
         var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Disciplines, w.Work, w.Uow, w.Clock);
         Check.Fails(await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Bad lens",
@@ -181,9 +182,30 @@ public static class EngagementUseCaseTests
         Check.True(link.Value.Url == $"/s/{link.Value.Token}", "the caller gets a ready-to-send path");
 
         var open = new OpenShareLinkHandler(w.Links, w.Portfolios, w.Uow, w.Clock);
-        var opened = await open.Handle(new OpenShareLinkCommand(link.Value.Token), default);
+        var opened = await open.Handle(new OpenShareLinkCommand(link.Value.Token,
+            Country: "de", Referrer: "https://www.linkedin.com/feed/?trk=abc"), default);
         Check.True(opened.Value.Lens == "Recruiter" && opened.Value.ViewCount == 1,
             "opening records the view and returns the lens");
+
+        // The view log: one row per opening, with where it came from reduced to what SPEC §4.4
+        // allows - a country code and a host, never a path and never an address.
+        var views = new ListShareLinkViewsHandler(w.Links, w.Portfolios);
+        var logged = await views.Handle(new ListShareLinkViewsQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(logged.IsSuccess && logged.Value.Count == 1, "an opening is one row in the view log");
+        Check.True(logged.Value[0] is { Country: "DE", ReferrerHost: "www.linkedin.com", WorkSlug: null, Lens: "Recruiter" },
+            "the row keeps the country as a code, the referrer as a host, and names no piece");
+        Check.Fails(await views.Handle(new ListShareLinkViewsQuery(stranger, link.Value.ShareLinkId), default),
+            "portfolio.forbidden", "a stranger cannot read another owner's view log");
+
+        var piece = new RecordShareLinkPieceViewHandler(w.Links, w.Uow, w.Clock);
+        Check.Ok(await piece.Handle(new RecordShareLinkPieceViewCommand(link.Value.Token, "ledger", "XX", "not a url"), default),
+            "a piece read through the link is logged");
+        logged = await views.Handle(new ListShareLinkViewsQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(logged.Value.Count == 2 && logged.Value.Any(v => v is { WorkSlug: "ledger", Country: "XX", ReferrerHost: null }),
+            "the piece row names the slug, keeps the edge's unknown-country code and drops a referrer that is not a URL");
+        var reread = await new GetShareLinkHandler(w.Links, w.Portfolios, w.Clock)
+            .Handle(new GetShareLinkQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(reread.Value.ViewCount == 1, "reading a piece does not count as another opening of the link");
         Check.Fails(await open.Handle(new OpenShareLinkCommand("not-a-real-token-value-at-all-here"), default),
             "sharelink.not_found", "an unknown token answers not_found");
 

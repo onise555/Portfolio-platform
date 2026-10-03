@@ -28,6 +28,8 @@ public sealed class PortfolioCascade : IPortfolioCascade
         await Remove<Domain.Work.WorkItem>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Feedbacks.Feedback>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Sharing.ShareLink>(x => x.PortfolioId == portfolioId, ct);
+        await Remove<Domain.Sharing.ShareLinkView>(x => x.PortfolioId == portfolioId, ct);
+        await Remove<Domain.Sharing.ShareLinkView>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Presentation.PresentationProfile>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Threads.Thread>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Pages.Page>(x => x.PortfolioId == portfolioId, ct);

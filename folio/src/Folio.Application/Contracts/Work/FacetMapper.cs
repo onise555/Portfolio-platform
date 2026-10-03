@@ -40,7 +40,7 @@ public static class FacetMapper
     /// </summary>
     public static FacetDto FromDomain(WorkFacet facet, bool asOwner = false, bool summarise = false) => facet switch
     {
-        CodeFacet c => new FacetDto("code", Code: new CodeFacetDto(
+        CodeFacet c => new FacetDto("Code", Code: new CodeFacetDto(
             c.TechStack.Select(t => t.Value).ToList(),
             c.Repository?.Value, c.Live?.Value, c.Package?.Value,
             c.MyRole, c.TeamSize,
@@ -49,7 +49,7 @@ public static class FacetMapper
                 : new RepoStatsDto(c.Stats.Stars, c.Stats.Forks, c.Stats.PrimaryLanguage,
                     c.Stats.LastCommit, c.Stats.TestCount, c.Stats.GuardrailCount))),
 
-        GameFacet g => new FacetDto("game", Game: new GameFacetDto(
+        GameFacet g => new FacetDto("Game", Game: new GameFacetDto(
             g.Engine, g.Platforms.Select(p => p.ToString()).ToList(), g.Status.ToString(),
             g.EngineVersion, g.RenderPipeline,
             g.Inputs.Select(i => i.ToString()).ToList(), g.Genre,
@@ -63,7 +63,7 @@ public static class FacetMapper
                     n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList(),
             g.Systems.OrderBy(n => n.Order).Select(n => n.Name).ToList())),
 
-        FilmFacet f => new FacetDto("film", Film: new FilmFacetDto(
+        FilmFacet f => new FacetDto("Film", Film: new FilmFacetDto(
             f.Format.ToString(), f.Role.ToString(),
             f.Video?.Value, f.Poster?.Value, (int?)f.Duration?.TotalSeconds,
             f.Client?.Name, f.Tools.Select(t => t.Value).ToList(),
@@ -72,7 +72,7 @@ public static class FacetMapper
             f.Credits.Select(c => new CreditDto(
                 c.Role.ToString(), c.Name, c.Attribution, c.Url?.Value)).ToList())),
 
-        SequenceFacet q => new FacetDto("sequence", Sequence: new SequenceFacetDto(
+        SequenceFacet q => new FacetDto("Sequence", Sequence: new SequenceFacetDto(
             summarise
                 ? new List<PanelDto>()
                 : q.Panels.Select(p => new PanelDto(
@@ -82,15 +82,15 @@ public static class FacetMapper
             new AspectDto(q.Aspect.Width, q.Aspect.Height), q.FrameRate, q.BoardNote,
             q.Panels.Count)),
 
-        GalleryFacet l => new FacetDto("gallery", Gallery: new GalleryFacetDto(
+        GalleryFacet l => new FacetDto("Gallery", Gallery: new GalleryFacetDto(
             l.Items.Select(i => new GalleryItemDto(i.Order, i.Media.Value, i.Caption)).ToList(),
             l.Layout?.ToString())),
 
-        DesignFacet d => new FacetDto("design", Design: new DesignFacetDto(
+        DesignFacet d => new FacetDto("Design", Design: new DesignFacetDto(
             d.Discipline.Value, d.Client?.Name,
             d.Tools.Select(t => t.Value).ToList(), d.Deliverables.ToList())),
 
-        ProvenanceFacet v => new FacetDto("provenance", Provenance: new ProvenanceFacetDto(
+        ProvenanceFacet v => new FacetDto("Provenance", Provenance: new ProvenanceFacetDto(
             v.Steps.Select(s => Step(s, asOwner)).ToList(),
             v.Summary)),
 

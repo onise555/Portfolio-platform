@@ -140,7 +140,7 @@ public static class WorkUseCaseTests
         Check.Ok(seenByVisitor, "a visitor can read the published case study");
 
         var visitorSteps = seenByVisitor.Value.Item!.Facets
-            .Single(f => f.Type == "provenance").Provenance!.Steps;
+            .Single(f => f.Type == "Provenance").Provenance!.Steps;
 
         var visitorHeld = visitorSteps.Single(x => x.Order == 1);
         Check.True(visitorHeld.Prompt is null && visitorHeld.NegativePrompt is null && visitorHeld.Seed is null,
@@ -164,7 +164,7 @@ public static class WorkUseCaseTests
         var seenByOwner = await ownerRead.Handle(new GetWorkItemByIdQuery(owner, project.Value), default);
 
         var ownerHeld = seenByOwner.Value.Facets
-            .Single(f => f.Type == "provenance").Provenance!.Steps.Single(x => x.Order == 1);
+            .Single(f => f.Type == "Provenance").Provenance!.Steps.Single(x => x.Order == 1);
 
         Check.True(ownerHeld.Prompt == "Lighthouse at dusk, 35mm, hard side light."
                    && ownerHeld.Seed == 8842119L && ownerHeld.Notes == "Held back.",
@@ -244,7 +244,7 @@ public static class WorkUseCaseTests
 
         var detail = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
         var dto = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
-        var filmDto = dto.Value.Facets.Single(f => f.Type == "film").Film!;
+        var filmDto = dto.Value.Facets.Single(f => f.Type == "Film").Film!;
         Check.True(filmDto.DurationSeconds == 300 && filmDto.Role == "Editor",
             "the projection carries the facet's own shape, not a flattened union of every kind");
 
@@ -268,7 +268,7 @@ public static class WorkUseCaseTests
         Check.Ok(credited, "a film can carry its credits");
 
         var withCredits = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
-        var credits = withCredits.Value.Facets.Single(f => f.Type == "film").Film!.Credits;
+        var credits = withCredits.Value.Facets.Single(f => f.Type == "Film").Film!.Credits;
 
         Check.True(credits is { Count: 2 }, $"and they come back ({credits?.Count ?? 0})");
         Check.True(credits!.Any(c => c.Role == "Music" && c.Name == "A composer"

@@ -107,23 +107,23 @@ public static class BlockMapper
 
     public static BlockDto FromDomain(ContentBlock block) => block switch
     {
-        RichTextBlock b => new BlockDto("richText", Markdown: b.Body.Value, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        MediaBlock b => new BlockDto("media", MediaId: b.Media.Value,
+        RichTextBlock b => new BlockDto("RichText", Markdown: b.Body.Value, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
+        MediaBlock b => new BlockDto("Media", MediaId: b.Media.Value,
             MediaLayout: b.Layout.ToString(), Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        CodeBlock b => new BlockDto("code", Language: b.Language, Code: b.Code,
+        CodeBlock b => new BlockDto("Code", Language: b.Language, Code: b.Code,
             HighlightRange: b.HighlightRange, ScrollReveal: b.ScrollReveal, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        DiagramBlock b => new BlockDto("diagram", DiagramSource: b.Source,
+        DiagramBlock b => new BlockDto("Diagram", DiagramSource: b.Source,
             Interactive: b.Interactive, Steps: b.Steps, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        ComparisonBlock b => new BlockDto("comparison", BeforeMediaId: b.Before.Value,
+        ComparisonBlock b => new BlockDto("Comparison", BeforeMediaId: b.Before.Value,
             AfterMediaId: b.After.Value, ComparisonMode: b.Mode.ToString(), Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        DecisionBlock b => new BlockDto("decision", Title: b.Title, Context: b.Context,
+        DecisionBlock b => new BlockDto("Decision", Title: b.Title, Context: b.Context,
             Choice: b.Choice, Tradeoff: b.Tradeoff, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        MetricsBlock b => new BlockDto("metrics",
+        MetricsBlock b => new BlockDto("Metrics",
             Metrics: b.Metrics.Select(m => new MetricDto(m.Label, m.Value, m.Unit)).ToList(),
             Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        EmbedBlock b => new BlockDto("embed", Url: b.Url.Value, EmbedProvider: b.Provider.ToString(),
+        EmbedBlock b => new BlockDto("Embed", Url: b.Url.Value, EmbedProvider: b.Provider.ToString(),
             Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
-        _ => new BlockDto("unknown")
+        _ => new BlockDto("Unknown")
     };
 
     private static Result<ContentBlock> Widen<T>(Result<T> result) where T : ContentBlock =>

@@ -16,11 +16,12 @@ public sealed record GetPageQuery(string PortfolioSlug, string PageSlug) : IQuer
 
 public sealed record CreatePageCommand(
     Guid ActorId, Guid PortfolioId, string Kind, string Slug, string Title,
-    bool ShowInFooter, int Order) : ICommand<Guid>;
+    bool ShowInFooter, int Order, bool ShowInHeader = false) : ICommand<Guid>;
 
 public sealed record UpdatePageCommand(
     Guid ActorId, Guid PageId, string Title, string Slug, int Order, bool ShowInFooter,
-    string? MetaTitle, string? MetaDescription, Guid? OgImageId = null) : ICommand<bool>;
+    string? MetaTitle, string? MetaDescription, Guid? OgImageId = null,
+    bool ShowInHeader = false) : ICommand<bool>;
 
 public sealed record ReplacePageBlocksCommand(
     Guid ActorId, Guid PageId, IReadOnlyList<BlockDto> Blocks) : ICommand<int>;
@@ -112,7 +113,7 @@ public sealed class CreatePageHandler : ICommandHandler<CreatePageCommand, Guid>
         if (await _pages.SlugExists(portfolio.Value.Id, slug.Value.Value, ct))
             return Result<Guid>.Fail(new Error("page.slug_taken", "That page address is already used."));
 
-        var page = Page.Create(portfolio.Value.Id, kind.Value, slug.Value, c.Title, c.ShowInFooter, c.Order);
+        var page = Page.Create(portfolio.Value.Id, kind.Value, slug.Value, c.Title, c.ShowInFooter, c.Order, c.ShowInHeader);
         if (page.IsFailure) return Result<Guid>.Fail(page.Error);
 
         _pages.Add(page.Value);
@@ -146,7 +147,7 @@ public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
             && await _pages.SlugExists(page.Value.PortfolioId, slug.Value.Value, ct))
             return Result<bool>.Fail(new Error("page.slug_taken", "That page address is already used."));
 
-        var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter);
+        var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter, c.ShowInHeader);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
         var moved = page.Value.ChangeSlug(slug.Value);
@@ -297,11 +298,11 @@ public static class PageMapper
 {
     public static PageSummaryDto ToSummary(Page p) =>
         new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
-            p.ShowInFooter, p.Order);
+            p.ShowInFooter, p.Order, p.ShowInHeader);
 
     public static PageDto ToDto(Page p, IReadOnlyList<MediaRefDto>? media = null) =>
         new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
-            p.ShowInFooter, p.Order,
+            p.ShowInFooter, p.Order, p.ShowInHeader,
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             p.Blocks.Select(BlockMapper.FromDomain).ToList(),
             media ?? []);

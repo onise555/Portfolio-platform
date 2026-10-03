@@ -24,7 +24,11 @@ public sealed class LocalMediaStorage : IMediaStorage
         [".jpg"] = (new byte[] { 0xFF, 0xD8, 0xFF }, "image/jpeg"),
         [".gif"] = (new byte[] { 0x47, 0x49, 0x46, 0x38 }, "image/gif"),
         [".webp"] = (new byte[] { 0x52, 0x49, 0x46, 0x46 }, "image/webp"),
-        [".mp4"] = (new byte[] { 0x66, 0x74, 0x79, 0x70 }, "video/mp4")
+        [".mp4"] = (new byte[] { 0x66, 0x74, 0x79, 0x70 }, "video/mp4"),
+        // "glTF" in ASCII: the magic of a binary glTF container. The JSON form (.gltf) is not
+        // accepted - it references its buffers by relative path, and a single-file upload cannot
+        // carry them, so a .gltf on its own would be a model with no geometry.
+        [".glb"] = (new byte[] { 0x67, 0x6C, 0x54, 0x46 }, "model/gltf-binary")
     };
 
     private readonly MediaStorageOptions _options;

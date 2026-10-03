@@ -296,6 +296,14 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
 
     public void Add(ShareLink link) => Items[link.Id] = link;
     public void Remove(ShareLink link) => Items.Remove(link.Id);
+
+    public readonly List<ShareLinkView> Views = new();
+
+    public void AddView(ShareLinkView view) => Views.Add(view);
+
+    public Task<IReadOnlyList<ShareLinkView>> ListViews(ShareLinkId id, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ShareLinkView>>(
+            Views.Where(v => v.ShareLinkId == id).OrderByDescending(v => v.OpenedAt).Take(take).ToList());
 }
 
 public sealed class FakePresentationProfileRepository : IPresentationProfileRepository

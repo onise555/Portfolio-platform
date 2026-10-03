@@ -30,6 +30,7 @@ public sealed class FolioDbContext : DbContext
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
+    public DbSet<ShareLinkView> ShareLinkViews => Set<ShareLinkView>();
     public DbSet<PresentationProfile> PresentationProfiles => Set<PresentationProfile>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<Technology> Technologies => Set<Technology>();

@@ -878,8 +878,8 @@ public static class HttpContractTests
         var casePage = await client.GetFromJsonAsync<DepthWorkRow>(
             "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
 
-        var boardOnPage = casePage!.Facets.FirstOrDefault(f => f.Type == "sequence")?.Sequence;
-        var gameOnPage = casePage.Facets.FirstOrDefault(f => f.Type == "game")?.Game;
+        var boardOnPage = casePage!.Facets.FirstOrDefault(f => f.Type == "Sequence")?.Sequence;
+        var gameOnPage = casePage.Facets.FirstOrDefault(f => f.Type == "Game")?.Game;
 
         Check.True(boardOnPage is not null && gameOnPage is not null,
             "the public case study carries both facets");
@@ -2101,10 +2101,26 @@ public static class HttpContractTests
 
         Check.True((await visitor.GetAsync($"/s/{previewToken}/work")).IsSuccessStatusCode,
             "a recipient can list the work the link reaches");
+        Check.True((await visitor.GetAsync($"/api/v1/public/share/{previewToken}/work")).IsSuccessStatusCode,
+            "at the API's own address too");
+        Check.True((await visitor.GetAsync($"/api/v1/public/share/{previewToken}/portfolio")).IsSuccessStatusCode,
+            "as can the tailored page the link presents");
 
         var previewOne = await visitor.GetAsync($"/s/{previewToken}/work/subtitle-translator");
         Check.True(previewOne.IsSuccessStatusCode,
             $"and open one of them ({(int)previewOne.StatusCode})");
+        var previewOneViaApi = await visitor.GetAsync($"/api/v1/public/share/{previewToken}/work/subtitle-translator");
+        Check.True(previewOneViaApi.IsSuccessStatusCode,
+            $"from either address ({(int)previewOneViaApi.StatusCode})");
+
+        // Reading a piece through the link is logged against it as which piece - without
+        // counting as another opening of the link itself.
+        var previewLinkId = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!.ShareLinkId;
+        var pieceViews = await client.GetFromJsonAsync<List<ShareLinkViewRow>>($"/api/v1/share-links/{previewLinkId}/views");
+        Check.True(pieceViews is not null && pieceViews.Count(v => v.WorkSlug == "subtitle-translator") == 2,
+            $"both reads of the piece are in the link's log, named by slug ({pieceViews?.Count(v => v.WorkSlug == "subtitle-translator")})");
+        var previewLinkRow = await client.GetFromJsonAsync<ShareLinkRow>($"/api/v1/share-links/{previewLinkId}");
+        Check.True(previewLinkRow!.ViewCount == 0, "and none of them counted as an opening of the link");
 
         // The link says it includes drafts, so the draft is reachable through it and nowhere else.
         var previewDraft = await visitor.GetAsync($"/s/{previewToken}/work/a-different-project");
@@ -3538,6 +3554,27 @@ public static class HttpContractTests
         Check.True(afterOpen!.ViewCount == 1 && afterOpen.LastViewedAt is not null,
             $"opening it is counted, which is what the owner is told ({afterOpen.ViewCount} views)");
 
+        // The same opening at the API's own address (UI-PLAN §6.5), with what an edge and a
+        // browser send: a country header and a referrer. The view log keeps the code and the
+        // host, and nothing else about the request.
+        using var fromGermany = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/public/share/{issued.Token}");
+        fromGermany.Headers.Add("CF-IPCountry", "de");
+        fromGermany.Headers.Referrer = new Uri("https://www.linkedin.com/jobs/view/123?refId=abc");
+        var openedViaApi = await visitor.SendAsync(fromGermany);
+        Check.True(openedViaApi.IsSuccessStatusCode
+                   && openedViaApi.Headers.TryGetValues("X-Robots-Tag", out var apiRobots)
+                   && apiRobots.Any(v => v.Contains("noindex", StringComparison.Ordinal)),
+            $"the API address opens the same link and is no more indexable ({(int)openedViaApi.StatusCode})");
+
+        var views = await client.GetFromJsonAsync<List<ShareLinkViewRow>>($"/api/v1/share-links/{issued.ShareLinkId}/views");
+        Check.True(views is { Count: 2 }, $"the owner's view log has one row per opening ({views?.Count})");
+        Check.True(views!.Any(v => v.Country == "DE" && v.ReferrerHost == "www.linkedin.com" && v.WorkSlug is null),
+            "and the row says where from, as a country code and a host - the path with its ids is gone");
+        Check.True(views.All(v => v.Lens == "Recruiter"), "and under which lens the link was opened");
+        var viewsForStranger = await visitor.GetAsync($"/api/v1/share-links/{issued.ShareLinkId}/views");
+        Check.True(viewsForStranger.StatusCode == HttpStatusCode.Unauthorized,
+            $"the log is the owner's alone ({(int)viewsForStranger.StatusCode})");
+
         var updated = await client.PutAsJsonAsync($"/api/v1/share-links/{issued.ShareLinkId}",
             new
             {
@@ -4672,6 +4709,9 @@ public static class HttpContractTests
 
     private sealed record ShareLinkCreatedRow(
         Guid ShareLinkId, string Token, string Url, IReadOnlyList<string>? Warnings);
+
+    private sealed record ShareLinkViewRow(DateTimeOffset OpenedAt, string Lens, string? Country, string? ReferrerHost, string? WorkSlug);
+
 
     private sealed record ShareLinkRow(
         Guid Id, string Label, string Lens, string? IntroMessage,

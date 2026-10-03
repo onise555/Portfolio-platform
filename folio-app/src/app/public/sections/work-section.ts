@@ -47,6 +47,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
                 [summary]="item.summary"
                 [kind]="kinds(item)"
                 [kinds]="facetKinds(item.facets)"
+                [facts]="item.facts ?? []"
                 [href]="'/work/' + item.slug"
                 [coverUrl]="item.coverImage?.url ?? null"
                 [coverAlt]="item.coverImage?.altText ?? ''"
@@ -145,6 +146,7 @@ export class WorkSection {
       summary: item.summary,
       href: '/work/' + item.slug,
       kinds: facetKinds(item.facets),
+      facts: item.facts ?? [],
       coverUrl: item.coverImage ? this.api.mediaUrl(item.coverImage.url) : null,
       coverAlt: item.coverImage?.altText ?? '',
       year: item.publishedAt ? item.publishedAt.slice(0, 4) : null,

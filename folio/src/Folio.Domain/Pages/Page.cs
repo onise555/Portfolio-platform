@@ -51,13 +51,20 @@ public sealed class Page : AggregateRoot<PageId>
     /// <summary>Whether it appears in the footer, which is where a policy is looked for.</summary>
     public bool ShowInFooter { get; private set; }
 
+    /// <summary>
+    /// Whether it appears in the header, in the owner's order, beside Work and About. Off by
+    /// default: a privacy notice belongs in the footer, and a header that lists every page is a
+    /// header nobody reads. UI-PLAN §6.3.
+    /// </summary>
+    public bool ShowInHeader { get; private set; }
+
     public int Order { get; private set; }
 
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
 
     public static Result<Page> Create(
         PortfolioId portfolioId, PageKind kind, Slug slug, string title,
-        bool showInFooter = true, int order = 0)
+        bool showInFooter = true, int order = 0, bool showInHeader = false)
     {
         var check = Validate(title, order);
         if (check.IsFailure) return Result<Page>.Fail(check.Error);
@@ -65,13 +72,14 @@ public sealed class Page : AggregateRoot<PageId>
         var page = new Page(PageId.New(), portfolioId, kind, slug, title.Trim())
         {
             ShowInFooter = showInFooter,
+            ShowInHeader = showInHeader,
             Order = order
         };
 
         return Result<Page>.Ok(page);
     }
 
-    public Result Rename(string title, int order, bool showInFooter)
+    public Result Rename(string title, int order, bool showInFooter, bool showInHeader = false)
     {
         var check = Validate(title, order);
         if (check.IsFailure) return check;
@@ -79,6 +87,7 @@ public sealed class Page : AggregateRoot<PageId>
         Title = title.Trim();
         Order = order;
         ShowInFooter = showInFooter;
+        ShowInHeader = showInHeader;
         return Result.Ok();
     }
 

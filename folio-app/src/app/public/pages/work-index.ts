@@ -70,6 +70,7 @@ import { PageState } from './page-state';
             [summary]="item.summary"
             [kind]="meta(item)"
             [kinds]="facetKinds(item.facets)"
+            [facts]="item.facts ?? []"
             [href]="'/work/' + item.slug"
             [coverUrl]="item.coverImage?.url ?? null"
             [coverAlt]="item.coverImage?.altText ?? ''"

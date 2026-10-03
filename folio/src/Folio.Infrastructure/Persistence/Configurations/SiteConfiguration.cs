@@ -43,6 +43,7 @@ public sealed class PageConfiguration : IEntityTypeConfiguration<Page>
         // Unique per portfolio, not globally: two people may each want /privacy.
         b.HasIndex("PortfolioId", "Slug").IsUnique();
         b.HasIndex(x => new { x.PortfolioId, x.ShowInFooter, x.Order });
+        b.HasIndex(x => new { x.PortfolioId, x.ShowInHeader, x.Order });
 
         b.Property<List<ContentBlock>>("_blocks")
             .UsePropertyAccessMode(PropertyAccessMode.Field)

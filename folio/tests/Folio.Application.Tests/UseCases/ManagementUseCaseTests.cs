@@ -122,8 +122,12 @@ public static class ManagementUseCaseTests
             "portfolio.forbidden", "a stranger cannot rewrite another owner's page");
 
         Check.Ok(await updatePage.Handle(new UpdatePageCommand(
-                owner, privacy.Value, "Privacy notice", "privacy-notice", 1, false, "Privacy", null), ct),
+                owner, privacy.Value, "Privacy notice", "privacy-notice", 1, false, "Privacy", null,
+                ShowInHeader: true), ct),
             "a page can be renamed and re-slugged");
+        var renamed = await w.Pages.GetById(new PageId(privacy.Value), ct);
+        Check.True(renamed is { ShowInHeader: true, ShowInFooter: false },
+            "the header and footer flags are independent and both round-trip through the update");
         Check.Fails(await getPage.Handle(new GetPageQuery(portfolioSlug, "privacy"), ct),
             "page.not_found", "the old slug stops resolving once it is changed");
 

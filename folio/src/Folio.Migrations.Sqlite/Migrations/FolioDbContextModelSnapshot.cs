@@ -446,6 +446,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<bool>("ShowInFooter")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("ShowInHeader")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -473,6 +476,8 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.HasIndex("PortfolioId", "ShowInFooter", "Order");
+
+                    b.HasIndex("PortfolioId", "ShowInHeader", "Order");
 
                     b.ToTable("Pages", (string)null);
                 });
@@ -742,6 +747,46 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("ShareLinks", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Sharing.ShareLinkView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT")
+                        .IsFixedLength();
+
+                    b.Property<int>("Lens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("OpenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ShareLinkId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WorkSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId");
+
+                    b.HasIndex("ShareLinkId", "OpenedAt");
+
+                    b.ToTable("ShareLinkViews", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Site.Redirect", b =>

@@ -84,4 +84,7 @@ public sealed record WorkItemListRow(
     // a correct lang attribute per card, so a screen reader read Georgian with an English voice.
     string PrimaryLanguage,
     // The tags, from the projection table, so the card can carry them and the index narrow by one.
-    IReadOnlyList<Guid>? Tags = null);
+    IReadOnlyList<Guid>? Tags = null,
+    // Up to three short facts chosen from the facets (see WorkFacts): what a card says on its
+    // meta line without a request per card.
+    IReadOnlyList<string>? Facts = null);

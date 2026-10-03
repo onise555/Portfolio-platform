@@ -64,7 +64,7 @@ public static class SiteEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             return ApiResults.Created(
                 await h.Handle(new CreatePageCommand(actor, portfolioId, r.Kind, r.Slug, r.Title,
-                    r.ShowInFooter, r.Order), ct),
+                    r.ShowInFooter, r.Order, r.ShowInHeader), ct),
                 id => $"/api/v1/pages/{id}");
         }).WithName("CreatePage")
         .Produces<Guid>(StatusCodes.Status201Created);
@@ -75,7 +75,7 @@ public static class SiteEndpoints
                 ICommandHandler<UpdatePageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdatePageCommand(
                 actor, pageId, r.Title, r.Slug, r.Order, r.ShowInFooter,
-                r.MetaTitle, r.MetaDescription), ct)))
+                r.MetaTitle, r.MetaDescription, ShowInHeader: r.ShowInHeader), ct)))
             .WithName("UpdatePage")
             .Produces(StatusCodes.Status204NoContent)
             .RequiresIfMatch(EntityKind.Page, "pageId");

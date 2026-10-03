@@ -233,15 +233,23 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         return Result.Ok();
     }
 
-    public Result RecordView(IDateTimeProvider clock)
+    public Result RecordView(IDateTimeProvider clock, string? country = null, string? referrer = null)
     {
         if (!IsActive(clock))
             return Result.Fail(new Error("sharelink.inactive", "This link is expired or revoked."));
         ViewCount++;
         LastViewedAt = clock.UtcNow;
-        Raise(new ShareLinkOpened(Id, PortfolioId, clock.UtcNow));
+        Raise(new ShareLinkOpened(Id, PortfolioId, clock.UtcNow,
+            ShareLinkView.NormaliseCountry(country), ShareLinkView.NormaliseReferrer(referrer)));
         return Result.Ok();
     }
+
+    /// <summary>
+    /// The row for the view log, built here so the aggregate's normalisation is the only one.
+    /// A piece read through the link names its slug; the link itself names none.
+    /// </summary>
+    public ShareLinkView ViewOf(IDateTimeProvider clock, string? country, string? referrer, string? workSlug = null) =>
+        new(Id, PortfolioId, clock.UtcNow, Lens, country, referrer, workSlug);
 }
 
 /// <summary>

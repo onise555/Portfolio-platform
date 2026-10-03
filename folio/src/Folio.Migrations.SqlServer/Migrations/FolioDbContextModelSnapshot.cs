@@ -451,6 +451,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<bool>("ShowInFooter")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ShowInHeader")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -478,6 +481,8 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.HasIndex("PortfolioId", "ShowInFooter", "Order");
+
+                    b.HasIndex("PortfolioId", "ShowInHeader", "Order");
 
                     b.ToTable("Pages", (string)null);
                 });
@@ -747,6 +752,46 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.ToTable("ShareLinks", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Sharing.ShareLinkView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<int>("Lens")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
+
+                    b.Property<Guid>("ShareLinkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WorkSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId");
+
+                    b.HasIndex("ShareLinkId", "OpenedAt");
+
+                    b.ToTable("ShareLinkViews", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Site.Redirect", b =>

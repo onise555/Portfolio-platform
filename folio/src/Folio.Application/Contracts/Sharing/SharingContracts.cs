@@ -36,6 +36,14 @@ public sealed record ShareLinkDto(
     // words. Null in either means the portfolio's own headline or bio is what the reader gets.
     string? Headline = null, string? Bio = null);
 
+/// <summary>
+/// One opening, for the owner. Country is an ISO code or null; the referrer is a host or null;
+/// workSlug names the piece that was read, or is null for the link itself. There is no address
+/// and no user agent to show, because none was kept (SPEC §4.4).
+/// </summary>
+public sealed record ShareLinkViewDto(
+    DateTimeOffset OpenedAt, string Lens, string? Country, string? ReferrerHost, string? WorkSlug);
+
 /// <summary>What the visitor receives when a targeted link is opened.</summary>
 public sealed record ShareLinkOpenedDto(
     string PortfolioSlug, string Lens, string? IntroMessage,

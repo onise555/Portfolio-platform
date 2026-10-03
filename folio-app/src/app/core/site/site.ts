@@ -189,6 +189,11 @@ export class SiteStore {
     [...this.pages()].filter(p => p.showInFooter).sort((a, b) => a.order - b.order)
   );
 
+  /** The pages the owner put in the header, in the owner's order, beside Work and About. */
+  readonly headerPages = computed(() =>
+    [...this.pages()].filter(p => p.showInHeader).sort((a, b) => a.order - b.order)
+  );
+
   readonly testimonials = computed(() => this.feedback()?.items ?? []);
 
   /**

@@ -64,6 +64,11 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.Period,
                 w.PrimaryLanguage,
 
+                // The facets, for the three facts a card says (WorkFacts). FacetsJson is small -
+                // a handful of ids and short strings - where BlocksJson is the case study itself,
+                // and keeping it out of this statement is what the comment above is about.
+                Facets = EF.Property<List<WorkFacet>>(w, "_facets"),
+
                 // The cover, resolved in the same statement. A card used to carry the cover's id
                 // alone, and a visitor cannot turn an id into a file: the media library is the
                 // owner's and the file route is keyed by storage key. So the public page named its
@@ -108,6 +113,19 @@ public sealed class WorkItemRepository : IWorkItemRepository
             .GroupBy(r => r.WorkItemId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.TagId.Value).ToList());
 
+        // Technology names for the facts, one query for the page: the Code facet holds ids, and
+        // a card that said "a1b2c3…" would be worse than one that said nothing.
+        var technologyIds = rows
+            .SelectMany(r => r.Facets.OfType<CodeFacet>().SelectMany(c => c.TechStack))
+            .Distinct()
+            .ToList();
+        var technologyNames = technologyIds.Count == 0
+            ? new Dictionary<TechnologyId, string>()
+            : await _db.Technologies.AsNoTracking()
+                .Where(t => technologyIds.Contains(t.Id))
+                .Select(t => new { t.Id, t.Name })
+                .ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+
         var mapped = rows
             .Select(r => new WorkItemListRow(
                 r.Id.Value,
@@ -120,7 +138,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                     : null,
                 r.State, r.PublishedAt, r.Period.Start, r.Period.End,
                 r.PrimaryLanguage,
-                tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>()))
+                tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>(),
+                WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null)))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);

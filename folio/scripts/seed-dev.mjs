@@ -504,13 +504,13 @@ async function main() {
 
   // 7. Two owner pages and a throughline, for the public routes still to be built.
   if (!resumed) {
-  const now = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Now', slug: 'now', title: 'Now', showInFooter: true, order: 0 }));
+  const now = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Now', slug: 'now', title: 'Now', showInFooter: true, order: 0, showInHeader: false }));
   await put(`/api/v1/pages/${now}/blocks`, { blocks: [
     { type: 'RichText', markdown: 'Finishing this site. Cutting the second film. Reading about outbox patterns that are not mine.', scrollReveal: false, interactive: false },
   ] });
   await post(`/api/v1/pages/${now}/publish`);
 
-  const uses = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Uses', slug: 'uses', title: 'Uses', showInFooter: true, order: 1 }));
+  const uses = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Uses', slug: 'uses', title: 'Uses', showInFooter: true, order: 1, showInHeader: true }));
   await put(`/api/v1/pages/${uses}/blocks`, { blocks: [
     { type: 'RichText', markdown: 'Rider for .NET. VS Code for everything else. DaVinci Resolve. A 2019 ThinkPad that has outlived two desktops.', scrollReveal: false, interactive: false },
   ] });
