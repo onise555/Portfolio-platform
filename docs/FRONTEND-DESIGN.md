@@ -120,49 +120,55 @@ same card in the index, in the share page's showcase, and in the admin preview.
 
 ## 5. Type
 
-Two families, split by `unicode-range` so the browser picks per glyph: **Instrument Serif** for
-display and **Public Sans** for text cover Latin; **Noto Serif Georgian** and **Noto Sans
-Georgian** cover `U+10A0–10FF`. A Georgian headline is the same size on the same line as an
-English one. All four self-hosted with `font-display: swap`; a third-party font stylesheet is a
-DNS lookup and a handshake before the first glyph, which lands on LCP.
+One family, **Bricolage Grotesque**, in every role: its optical-size axis (12–96) makes it a text
+cut at 16px and a display cut at 48px, so one voice runs from the name on Home to a caption under
+a picture. **Noto Sans Georgian** covers `U+10A0–10FF` by `unicode-range`, so a Georgian headline
+is the same size on the same line as an English one. **JetBrains Mono** appears inside code
+blocks only — never as a label. The earlier pairing, a display serif over a neutral sans on warm
+paper with a terracotta accent, is the single most common look generated tooling produces; it was
+replaced for that reason, not for taste. The families load from Google Fonts until they are
+self-hosted in `/fonts`.
 
-A perfect fourth (1.333), fluid between 375 and 1440 with `clamp()` so nothing steps. These are
-the values in `tokens.css`:
+A major third (1.25), fluid between 375 and 1440 with `clamp()` so nothing steps. Five steps stay
+within reading distance of each other; nothing on a page is larger than the name. These are the
+values in `tokens.css`:
 
 | Token | 375 | 1440 | Used for |
 |---|---|---|---|
-| `--folio-step--1` | 13.3px | 14.2px | Eyebrows, metadata, captions, labels — uppercase, `letter-spacing: 0.08em` |
-| `--folio-step-0` | 16px | 18px | Body. Line-height 1.7 for serif prose, 1.5 for sans; Georgian 1.75 |
-| `--folio-step-1` | 21.3px | 24px | Index row titles, lead paragraphs, card titles |
-| `--folio-step-2` | 28.4px | 32px | Section headings, the Decision title |
-| `--folio-step-3` | 37.9px | 42.6px | Case study title, throughline claim |
-| `--folio-step-4` | 50.5px | 56.8px | Metrics |
-| `--folio-step-5` | 67.3px | 75.7px | The name on Home |
+| `--folio-step--1` | 14px | 14.4px | Metadata, captions, labels — sentence case, never tracked capitals |
+| `--folio-step-0` | 16px | 17px | Body. Line-height 1.6; Georgian 1.7 |
+| `--folio-step-1` | 19px | 20px | Lead paragraphs, the face's headline, card titles |
+| `--folio-step-2` | 23px | 25px | Section headings on Home, the piece in front of the wheel, the Decision title |
+| `--folio-step-3` | 28px | 32px | Page titles' second rank, section headings on About, metrics |
+| `--folio-step-4` | 34px | 40px | Page titles — Work, About, Contact, the case study |
+| `--folio-step-5` | 42px | 52px | The name on Home |
 
-Headings get `text-wrap: balance`. Prose gets `text-wrap: pretty` and `hanging-punctuation`.
-Numbers in columns get `font-variant-numeric: tabular-nums`. Instrument Serif has optical sizes;
-`font-optical-sizing: auto` is on so the display cut is used above `--step-3` and the text cut
-below.
+Headings get `text-wrap: balance`. Prose gets `text-wrap: pretty`. Numbers in columns get
+`font-variant-numeric: tabular-nums`. `font-optical-sizing: auto` is on, so the display cut is
+used from `--step-3` up and the text cut below.
 
 ---
 
 ## 6. Colour
 
-Monochrome with one accent, and the accent is rare. These are the values the browser renders:
+Grey paper, black ink, and one red. The red is the beacon on the radio tower in the Signal Loss
+cover — the one colour in the owner's work that is not a neutral — and it is the reason the
+accent is this and not a colour picked from a palette site. These are the values the browser
+renders:
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--folio-bg` | `#FBFAF8` warm paper | `#141311` | The page |
-| `--folio-surface` | `#FFFFFF` | `#1D1B18` | Cards, the header over content |
-| `--folio-text` | `#16150F` | `#F2EFE9` | Ink. 17.5:1 light, 16.2:1 dark |
-| `--folio-text-muted` | `#5C594E` | `#A8A398` | Metadata. 6.7:1 light, 7.4:1 dark |
-| `--folio-accent` | `#A6402A` burnt sienna | `#D4694F` | 5.9:1 light, 5.3:1 dark |
-| `--folio-border` | `#E4E0D6` | `#2C2925` | Hairlines only |
+| `--folio-bg` | `#F4F4F2` grey paper | `#111111` | The page |
+| `--folio-surface` | `#FFFFFF` | `#1A1A1A` | Cards, the header over content |
+| `--folio-text` | `#161616` | `#ECECE8` | Ink. 16.5:1 light, 16.9:1 dark |
+| `--folio-text-muted` | `#5F5F5B` | `#9A9A94` | Metadata. 6.2:1 light, 6.7:1 dark |
+| `--folio-accent` | `#C8102E` beacon red | `#FF4D57` | 5.3:1 light, 5.8:1 dark |
+| `--folio-border` | `#DDDDD8` | `#2A2A2A` | Hairlines only |
 
-The accent appears in exactly five places: the availability dot and its word, the hovered index
-number, the Decision block's label and its chosen option, code keywords, and the one inline link
-in a paragraph. In a monochrome system a single colour only works while it stays scarce. Buttons
-do not use it (§13).
+The accent appears in exactly five places: the availability dot, the chosen face in the switch,
+the Decision block's chosen option, code keywords, and a link under the pointer. In a monochrome
+system a single colour only works while it stays scarce. Buttons do not use it (§13); neither do
+backgrounds.
 
 Every pair clears WCAG AA against both grounds - measured, not asserted, and a guardrail reads
 this table against `tokens.css` so the two cannot disagree again. The domain refuses to persist a

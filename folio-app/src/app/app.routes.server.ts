@@ -7,6 +7,12 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
  */
 export const serverRoutes: ServerRoute[] = [
   {
+    // The owner's zone is behind a cookie the server render does not carry: rendered in the
+    // browser only, where the session is.
+    path: 'admin/**',
+    renderMode: RenderMode.Client
+  },
+  {
     path: '**',
     renderMode: RenderMode.Server
   }

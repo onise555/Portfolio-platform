@@ -10,11 +10,14 @@ import { Routes } from '@angular/router';
  * owner's own pages, and it sits behind every fixed route.
  */
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./public/pages/home').then(m => m.Home), title: 'Home' },
+  // No route title: Home's title is the owner's name, written by SeoWriter, and a route title
+  // would overwrite it on every in-page navigation - switching the profession said "Home".
+  { path: '', loadComponent: () => import('./public/pages/home').then(m => m.Home) },
   { path: 'work', loadComponent: () => import('./public/pages/work-index').then(m => m.WorkIndex) },
+  { path: 'work/:slug', loadComponent: () => import('./public/pages/case-study').then(m => m.CaseStudy) },
   { path: 'about', loadComponent: () => import('./public/pages/about').then(m => m.About) },
   { path: 'contact', loadComponent: () => import('./public/pages/contact').then(m => m.ContactPage) },
-  // { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) }
+  { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) },
   // Last: anything else is a page that does not exist yet - a case study before step 2, an
   // owner page before step 4 - and it says so inside the shell rather than as a bare "Cannot GET".
   { path: '**', loadComponent: () => import('./public/pages/not-found').then(m => m.NotFound) }

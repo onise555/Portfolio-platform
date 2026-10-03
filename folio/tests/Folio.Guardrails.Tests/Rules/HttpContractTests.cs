@@ -486,7 +486,7 @@ public static class HttpContractTests
             $"and the route caches again after being dropped ({QueriesOf(rewarmed)} queries)");
 
         var write = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/seo",
-            new { metaTitle = "Onise Tsotsonava", metaDescription = "Backend, games and film." });
+            new { metaTitle = "Onise Tsotskhalashvili", metaDescription = "Backend, games and film." });
         Check.True(write.IsSuccessStatusCode, $"an owner write answers ({(int)write.StatusCode})");
 
         // Four, not the three ARCHITECTURE 06 wrote down. The table predates two decisions that
@@ -1017,7 +1017,7 @@ public static class HttpContractTests
         var settings = await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/site",
             new
             {
-                siteName = "Onise Tsotsonava",
+                siteName = "Onise Tsotskhalashvili",
                 defaultMetaTitle = "Backend, games and film",
                 defaultMetaDescription = "One engineer, three practices, one argument.",
                 robots = "Allow",
@@ -1029,7 +1029,7 @@ public static class HttpContractTests
             $"site settings are saved ({(int)settings.StatusCode})");
 
         var readBack = await client.GetFromJsonAsync<SiteRow>($"/api/v1/portfolios/{portfolioId}/site");
-        Check.True(readBack!.SiteName == "Onise Tsotsonava" && readBack.CanonicalHost == "onise.dev",
+        Check.True(readBack!.SiteName == "Onise Tsotskhalashvili" && readBack.CanonicalHost == "onise.dev",
             "and come back as they were written");
 
         // A page starts as a draft, which is the part worth asserting: a page that were public the
@@ -2157,7 +2157,7 @@ public static class HttpContractTests
             ($"/api/v1/portfolios/{portfolioId}/profile",
                 new
                 {
-                    fullName = "Onise Tsotsonava",
+                    fullName = "Onise Tsotskhalashvili",
                     headline = "Backend, games and film",
                     bio = "One engineer, three practices, one argument.",
                     location = "Tbilisi",
@@ -4902,7 +4902,7 @@ public static class HttpContractTests
             {
                 Content = JsonContent.Create(new
                 {
-                    fullName = "Onise Tsotsonava",
+                    fullName = "Onise Tsotskhalashvili",
                     headline,
                     bio = (string?)null,
                     avatarId = (Guid?)null,

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
@@ -14,13 +15,13 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-about',
-  imports: [SectionHost, PageState, RouterLink],
+  imports: [SectionHost, PageState, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
       <header class="about__head">
         <h1 class="about__title">About</h1>
-        <a class="about__print" routerLink="/cv" queryParamsHandling="preserve">Print CV →</a>
+        <a class="about__print" routerLink="/cv" queryParamsHandling="preserve"><folio-icon name="download" />Print CV</a>
       </header>
       <folio-section-host [portfolio]="p" density="full" [only]="kinds" />
     } @else {
@@ -33,6 +34,7 @@ import { PageState } from './page-state';
       max-inline-size: var(--folio-page);
       margin-inline: auto;
       padding-inline: var(--folio-space-4);
+      counter-reset: folio-section;
     }
     .about__head {
       display: flex;
@@ -42,8 +44,20 @@ import { PageState } from './page-state';
       padding-block: var(--folio-space-6) var(--folio-space-5);
     }
     .about__title { font-size: var(--folio-step-4); }
-    .about__print { font-size: var(--folio-step--1); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; color: var(--folio-text-muted); }
-    .about__print:hover { color: var(--folio-text); }
+    /* The way a recruiter takes the page with them: a button, beside the title, not a whisper
+       at the far edge. The same quiet button the hero draws. */
+    .about__print {
+      display: inline-flex; align-items: center; gap: 0.5em;
+      padding: var(--folio-space-2) var(--folio-space-4);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+      font-size: var(--folio-step-0);
+      text-decoration: none;
+      color: var(--folio-text);
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .about__print folio-icon { color: var(--folio-text-muted); }
+    .about__print:hover { border-color: var(--folio-text); }
   `
 })
 export class About {

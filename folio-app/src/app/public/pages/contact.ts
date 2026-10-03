@@ -3,24 +3,35 @@ import { PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { ContactSection } from '../sections/contact-section';
+import { ContactForms } from './contact-forms';
 import { PageState } from './page-state';
 
 /**
  * Contact - FRONTEND-DESIGN §15. The email, the phone, the booking link, the socials, in
- * full. The two forms - a note, and "send me the CV" - are §20 step 4 (typed Reactive Forms
- * shaped by the portfolio's feedback policy) and join this page then.
+ * full, with a line on how and when the owner answers; then the two forms - a note, and
+ * "send me the CV".
  *
  * Rendered even when the owner hid the Contact section from Home: the page is the site's
  * shape, the section is the owner's teaser of it.
  */
 @Component({
   selector: 'folio-contact',
-  imports: [ContactSection, PageState],
+  imports: [ContactSection, ContactForms, PageState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
-      <h1 class="contact__title">Contact</h1>
-      <folio-contact-section [section]="section()" [contact]="p.contact" density="full" [bare]="true" />
+      <header class="contact__head">
+        <h1 class="contact__title">Contact</h1>
+        <p class="contact__lead">
+          @if (p.availabilityNote) { {{ p.availabilityNote }}. }
+          @if (p.location) { Based in {{ p.location }}. }
+          Email is the fastest way; a note here reaches the same inbox.
+        </p>
+      </header>
+      <div class="contact__ways">
+        <folio-contact-section [section]="section()" [contact]="p.contact" density="full" [bare]="true" />
+      </div>
+      <folio-contact-forms [portfolio]="p" />
     } @else {
       <folio-page-state [problem]="site.problem()" />
     }
@@ -32,7 +43,10 @@ import { PageState } from './page-state';
       margin-inline: auto;
       padding-inline: var(--folio-space-4);
     }
-    .contact__title { font-size: var(--folio-step-4); padding-block: var(--folio-space-6) var(--folio-space-5); }
+    .contact__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-6) var(--folio-space-5); }
+    .contact__title { font-size: var(--folio-step-4); }
+    .contact__lead { margin: 0; font-size: var(--folio-step-0); color: var(--folio-text-muted); max-inline-size: 52ch; }
+    .contact__ways { margin-block-end: var(--folio-space-6); }
   `
 })
 export class ContactPage {

@@ -11,22 +11,26 @@
  */
 
 :root {
-  /* ---- colour: one accent; everything else earns its place --------------- */
-  --folio-bg: #FBFAF8;
+  /* ---- colour: grey paper, black ink, and one red ----------------------------
+     The red is the beacon on the radio tower in the Signal Loss cover - the one colour in
+     the owner's work that is not a neutral. It appears rarely: a dot, a chosen word, a link
+     under the pointer. Never on a button face, never as a background. */
+  --folio-bg: #F4F4F2;
   --folio-surface: #FFFFFF;
-  --folio-text: #16150F;
-  --folio-text-muted: #5C594E;
-  --folio-accent: #A6402A;      /* burnt sienna, 5.9:1 on the background, 6.2:1 on surface */
-  --folio-border: #E4E0D6;
+  --folio-text: #161616;
+  --folio-text-muted: #5F5F5B;
+  --folio-accent: #C8102E;      /* 5.3:1 on the page, 5.6:1 on surface */
+  --folio-border: #DDDDD8;
 
-  /* ---- type: a perfect fourth, so headings and body are related ---------- */
-  --folio-step--1: clamp(0.83rem, 0.80rem + 0.15vw, 0.89rem);
-  --folio-step-0:  clamp(1.00rem, 0.96rem + 0.22vw, 1.13rem);
-  --folio-step-1:  clamp(1.33rem, 1.25rem + 0.40vw, 1.50rem);
-  --folio-step-2:  clamp(1.78rem, 1.62rem + 0.75vw, 2.00rem);
-  --folio-step-3:  clamp(2.37rem, 2.10rem + 1.30vw, 2.66rem);
-  --folio-step-4:  clamp(3.16rem, 2.70rem + 2.20vw, 3.55rem);
-  --folio-step-5:  clamp(4.21rem, 3.50rem + 3.60vw, 4.73rem);
+  /* ---- type: a major third (1.25), so five steps stay within reading distance -----
+     Body 16-17px, headings from 20 to 48. Nothing on a page is larger than the name. */
+  --folio-step--1: clamp(0.875rem, 0.86rem + 0.07vw, 0.9rem);
+  --folio-step-0:  clamp(1rem, 0.97rem + 0.12vw, 1.0625rem);
+  --folio-step-1:  clamp(1.1875rem, 1.15rem + 0.18vw, 1.25rem);
+  --folio-step-2:  clamp(1.4375rem, 1.36rem + 0.33vw, 1.5625rem);
+  --folio-step-3:  clamp(1.75rem, 1.6rem + 0.6vw, 2rem);
+  --folio-step-4:  clamp(2.125rem, 1.85rem + 1.1vw, 2.5rem);
+  --folio-step-5:  clamp(2.625rem, 2.2rem + 1.8vw, 3.25rem);
 
   /* ---- spacing: the same scale, so no number is arbitrary ---------------- */
   --folio-space-1: 0.25rem;
@@ -48,26 +52,25 @@
   --folio-ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* ---- measure: prose stops where reading gets hard ---------------------- */
-  --folio-measure: 68ch;
-  --folio-page: 1240px;
+  --folio-measure: 66ch;
+  --folio-page: 1200px;
 }
 
 /*
  * Dark is not a toggle. The system preference picks it; a theme from the API that defines its own
  * dark palette overrides these through the same properties. Every pair here clears WCAG AA on
- * both grounds - text 16.2:1, muted 7.4:1, accent 5.3:1 on the page - measured, not assumed,
+ * both grounds - text 16.9:1, muted 6.7:1, accent 5.8:1 on the page - measured, not assumed,
  * because the domain refuses to store a theme that fails and the built-in default should not be
- * the one exception. The accent lifts rather than brightens: burnt sienna on dark paper, not
- * orange on black.
+ * the one exception. Neutral black, not brown: the pictures carry the warmth.
  */
 @media (prefers-color-scheme: dark) {
   :root {
-    --folio-bg: #141311;
-    --folio-surface: #1D1B18;
-    --folio-text: #F2EFE9;
-    --folio-text-muted: #A8A398;
-    --folio-accent: #D4694F;
-    --folio-border: #2C2925;
+    --folio-bg: #111111;
+    --folio-surface: #1A1A1A;
+    --folio-text: #ECECE8;
+    --folio-text-muted: #9A9A94;
+    --folio-accent: #FF4D57;
+    --folio-border: #2A2A2A;
   }
 }
 

@@ -31,7 +31,7 @@ Four destinations:
 | `PortfolioPublicDto` | `education` | About › `folio-education-section` |
 | `PortfolioPublicDto` | `contact` | Contact › `folio-contact-section`; footer |
 | `PortfolioPublicDto` | `professions` | `folio-site` — the faces of the portfolio; the default is what Home shows; `folio-profession-switch` lists them |
-| `ProfessionDto` | `title`, `headline` | Home › `folio-hero` — what stands beside the name, and the line under it |
+| `ProfessionDto` | `title`, `headline` | Home › `folio-profession-switch`, `folio-hero` — the faces as the switch under the name, and the chosen face's line under it |
 | `ProfessionDto` | `slug` | `folio-profession-switch` — the address of a face, `?as=fullstack`; share links name it |
 | `ProfessionDto` | `disciplineIds` | `folio-site` — which disciplines this face shows, the leading one first; every section filters by it |
 | `ProfessionDto` | `isDefault` | `folio-site` — the face Home shows to a visitor who chose nothing |

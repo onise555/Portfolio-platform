@@ -1,0 +1,198 @@
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Icon } from 'design';
+import { PortfolioApi } from '../../core/api/portfolio-api';
+import { ApiProblem, PublicPortfolio } from '../../core/api/models';
+
+type Sent = 'idle' | 'sending' | 'sent' | 'failed';
+
+/**
+ * The two forms on the Contact page - FRONTEND-DESIGN §13, §15.
+ *
+ * "Write to me" posts a note (`SubmitFeedbackRequest`, kind Note) and "Send me the CV" posts a
+ * request (`CvRequestRequest`); each is one column, every field 44px, and the reply is the
+ * server's: success in a sentence, failure by the stable code with the detail the API wrote,
+ * never a status number. Nothing is validated twice - the browser checks what a form can
+ * (required, email) and the domain checks the rest.
+ */
+@Component({
+  selector: 'folio-contact-forms',
+  imports: [ReactiveFormsModule, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="forms">
+      <form class="form" [formGroup]="note" (ngSubmit)="sendNote()" novalidate>
+        <h2 class="form__title">Write to me</h2>
+        <p class="form__lead">A project, a role, a question about a piece of work. I read everything.</p>
+
+        <label class="field">
+          <span class="field__label">Your name</span>
+          <input class="field__input" type="text" formControlName="authorName" autocomplete="name" />
+        </label>
+        <label class="field">
+          <span class="field__label">Email <em>so I can answer</em></span>
+          <input class="field__input" type="email" formControlName="authorEmail" autocomplete="email" required />
+        </label>
+        <label class="field">
+          <span class="field__label">Message</span>
+          <textarea class="field__input field__input--area" formControlName="body" rows="5" required></textarea>
+        </label>
+        <label class="check">
+          <input type="checkbox" formControlName="consentsToPublication" />
+          <span>You may quote this on the site, with my name.</span>
+        </label>
+
+        @if (noteState() === 'sent') {
+          <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />Sent. I answer within a day, usually sooner.</p>
+        } @else if (noteState() === 'failed') {
+          <p class="form__result form__result--bad" role="alert">{{ noteProblem()?.detail || noteProblem()?.title || 'It did not go through. Try once more.' }}</p>
+        }
+
+        <button class="form__submit" type="submit" [disabled]="note.invalid || noteState() === 'sending'">
+          {{ noteState() === 'sending' ? 'Sending…' : 'Send the note' }} <folio-icon name="arrow" />
+        </button>
+      </form>
+
+      <form class="form" [formGroup]="cv" (ngSubmit)="sendCv()" novalidate>
+        <h2 class="form__title">Send me the CV</h2>
+        <p class="form__lead">The history on the About page, formatted to print, in your inbox.</p>
+
+        <label class="field">
+          <span class="field__label">Your name</span>
+          <input class="field__input" type="text" formControlName="name" autocomplete="name" />
+        </label>
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input class="field__input" type="email" formControlName="email" autocomplete="email" required />
+        </label>
+        <label class="field">
+          <span class="field__label">What is it for? <em>optional</em></span>
+          <input class="field__input" type="text" formControlName="context" placeholder="A backend role in Berlin, a Unity contract…" />
+        </label>
+
+        @if (cvState() === 'sent') {
+          <p class="form__result form__result--ok" role="status"><folio-icon name="download" />On its way. Check the inbox in a few minutes.</p>
+        } @else if (cvState() === 'failed') {
+          <p class="form__result form__result--bad" role="alert">{{ cvProblem()?.detail || cvProblem()?.title || 'It did not go through. Try once more.' }}</p>
+        }
+
+        <button class="form__submit" type="submit" [disabled]="cv.invalid || cvState() === 'sending'">
+          {{ cvState() === 'sending' ? 'Sending…' : 'Request the CV' }} <folio-icon name="arrow" />
+        </button>
+      </form>
+    </div>
+  `,
+  styles: `
+    :host { display: block; }
+    .forms { display: grid; gap: var(--folio-space-6); }
+    @media (min-width: 900px) { .forms { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-6) var(--folio-space-7); } }
+
+    .form {
+      display: grid;
+      gap: var(--folio-space-3);
+      align-content: start;
+      padding-block-start: var(--folio-space-4);
+      border-block-start: 1px solid var(--folio-border);
+    }
+    .form__title { font-size: var(--folio-step-2); }
+    .form__lead { margin: 0 0 var(--folio-space-2); color: var(--folio-text-muted); }
+
+    .field { display: grid; gap: var(--folio-space-1); }
+    .field__label { font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text); }
+    .field__label em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); margin-inline-start: 0.35em; }
+    .field__input {
+      font: inherit;
+      color: var(--folio-text);
+      background: var(--folio-surface);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+      padding: var(--folio-space-2) var(--folio-space-3);
+      min-block-size: 44px;
+      inline-size: 100%;
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .field__input::placeholder { color: var(--folio-text-muted); opacity: 0.7; }
+    .field__input:hover { border-color: var(--folio-text-muted); }
+    .field__input:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-color: var(--folio-accent); }
+    .field__input--area { resize: vertical; min-block-size: 8rem; line-height: 1.5; }
+
+    .check { display: flex; gap: var(--folio-space-2); align-items: start; color: var(--folio-text-muted); font-size: var(--folio-step--1); min-block-size: 44px; }
+    .check input { inline-size: 18px; block-size: 18px; margin-block-start: 0.15em; accent-color: var(--folio-accent); }
+
+    .form__submit {
+      display: inline-flex; align-items: center; gap: 0.5em;
+      justify-self: start;
+      padding: var(--folio-space-2) var(--folio-space-4);
+      min-block-size: 44px;
+      border: 1px solid var(--folio-text);
+      border-radius: var(--folio-radius-2);
+      background: var(--folio-text);
+      color: var(--folio-bg);
+      font-size: var(--folio-step-0);
+      cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .form__submit:hover:not(:disabled) { background: var(--folio-accent); border-color: var(--folio-accent); }
+    .form__submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .form__result { display: inline-flex; align-items: center; gap: 0.5em; margin: 0; }
+    .form__result--ok { color: var(--folio-text); }
+    .form__result--ok folio-icon { color: var(--folio-text-muted); }
+    .form__result--bad { color: var(--folio-accent); }
+    .form__submit folio-icon { display: none; }
+  `
+})
+export class ContactForms {
+  private readonly api = inject(PortfolioApi);
+  private readonly fb = inject(FormBuilder).nonNullable;
+
+  readonly portfolio = input.required<PublicPortfolio>();
+
+  readonly note = this.fb.group({
+    authorName: [''],
+    authorEmail: ['', [Validators.required, Validators.email]],
+    body: ['', [Validators.required, Validators.minLength(10)]],
+    consentsToPublication: [false]
+  });
+
+  readonly cv = this.fb.group({
+    name: [''],
+    email: ['', [Validators.required, Validators.email]],
+    context: ['']
+  });
+
+  readonly noteState = signal<Sent>('idle');
+  readonly noteProblem = signal<ApiProblem | null>(null);
+  readonly cvState = signal<Sent>('idle');
+  readonly cvProblem = signal<ApiProblem | null>(null);
+
+  sendNote(): void {
+    if (this.note.invalid) return;
+    const v = this.note.getRawValue();
+    this.noteState.set('sending');
+    this.api.submitFeedback(this.portfolio().id, {
+      kind: 'Note',
+      authorName: v.authorName || null,
+      authorEmail: v.authorEmail,
+      body: v.body,
+      consentsToPublication: v.consentsToPublication
+    }).subscribe({
+      next: () => { this.noteState.set('sent'); this.note.reset(); },
+      error: (p: ApiProblem) => { this.noteProblem.set(p); this.noteState.set('failed'); }
+    });
+  }
+
+  sendCv(): void {
+    if (this.cv.invalid) return;
+    const v = this.cv.getRawValue();
+    this.cvState.set('sending');
+    this.api.requestCv(this.portfolio().slug, {
+      email: v.email,
+      name: v.name || null,
+      context: v.context || null
+    }).subscribe({
+      next: () => { this.cvState.set('sent'); this.cv.reset(); },
+      error: (p: ApiProblem) => { this.cvProblem.set(p); this.cvState.set('failed'); }
+    });
+  }
+}

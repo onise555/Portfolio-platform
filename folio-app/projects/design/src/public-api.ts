@@ -5,5 +5,6 @@
  */
 
 export * from './lib/components/work-card';
+export * from './lib/components/orbit';
 export * from './lib/components/icon';
 export * from './lib/theme/theme-applier';

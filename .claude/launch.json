@@ -12,6 +12,14 @@
       ],
       "port": 5133,
       "url": "http://localhost:5133"
+    },
+    {
+      "name": "folio-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "cwd": "folio-app",
+      "port": 4200,
+      "url": "http://localhost:4200"
     }
   ]
 }

@@ -167,7 +167,7 @@ public sealed class PortfolioBuilder
 {
     private UserId _owner = UserId.New();
     private string _slug = "onise-dev";
-    private string _fullName = "Onise Tsotsonava";
+    private string _fullName = "Onise Tsotskhalashvili";
     private string _headline = "Fullstack developer";
     private string _email = "owner@example.com";
     private IDateTimeProvider? _publish;

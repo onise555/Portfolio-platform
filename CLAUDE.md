@@ -4,7 +4,7 @@ Read this first. It tells you what exists, what the rules are, and what to build
 
 ## What this is
 
-A multi-tenant portfolio platform for Onise Tsotsonava: backend engineer, AI filmmaker,
+A multi-tenant portfolio platform for Onise Tsotskhalashvili: backend engineer, AI filmmaker,
 Unity developer, based in Tbilisi. The site has to present three disciplines without
 becoming a mess, and it doubles as the proof of the engineering behind it.
 
@@ -13,7 +13,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Stage 1 — the design library exports two symbols and only the home route exists. The `folio-app-v0.5` patch bundle is not applied |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study, all eight block kinds, the facet rail, related) / About / Contact (both forms), the section host and all ten section kinds, the profession switch, the Orbit wheel (from five pieces), the platform section, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): sign in, the work list with publish/take down, the work editor (basics, cover upload, every block kind), the profile and faces editor. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
@@ -74,17 +74,18 @@ The frontend surfaces these, it never duplicates the check.
 
 ## Design decisions already made
 
-- Two families per role, split by `unicode-range`, because a display face with real
-  character almost never covers Georgian and a face that covers Georgian is almost always
-  neutral. The browser picks per glyph, so an English headline and a Georgian one sit on
-  the same line at the same size. Display: Instrument Serif + Noto Serif Georgian.
-  Text: Public Sans + Noto Sans Georgian. Technical: JetBrains Mono.
-  See `folio-app/src/styles/typography.css` — earlier revisions of this file said
-  "Source Serif 4", which was never what the code used.
-- Hairline borders `#E4E0D6`, canvas `#FBFAF8`, ink `#16150F`, one accent `#A6402A` (6.2:1).
-  These are read from `folio-app/src/styles/tokens.css`, which is the only place they are decided;
-  the four values written here before were a fourth palette nobody had implemented.
-  Dark mode lifts the accent to `#E2714F` to keep AA.
+- One family, Bricolage Grotesque, in every role — its optical-size axis makes it a text cut
+  at 16px and a display cut at 48px — with Noto Sans Georgian by `unicode-range` so an English
+  headline and a Georgian one sit on the same line at the same size. JetBrains Mono inside code
+  blocks only, never as a label. See `folio-app/src/styles/typography.css`. The earlier
+  display-serif-over-sans pairing on warm paper was the generic default of generated tooling
+  and was replaced for that reason.
+- Grey paper `#F4F4F2`, ink `#161616`, hairlines `#DDDDD8`, one accent `#C8102E` — the beacon
+  red from the Signal Loss cover (5.3:1). These are read from `folio-app/src/styles/tokens.css`,
+  which is the only place they are decided. Dark mode: `#111111` / `#ECECE8` / `#FF4D57`.
+- Type is a major third: body 16–17px, section headings 23–25px, page titles 34–40px, the name
+  42–52px. Nothing on a page is larger than the name. No tracked capitals, no monospace labels,
+  no arrows on links: those are template chrome, not design.
 - Reading column 62ch. Spacing on an 8px rhythm, nothing between steps.
 - Index rows instead of card grids on the public site. Hover: underline sweeps left to right,
   siblings drop to 44% opacity.
@@ -126,17 +127,30 @@ have rather than more code:
    notification kind), `PasswordResetRequested` (should send mail), `UserRegistered`.
 5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
    proved by `CacheTests`; the rest waits for Docker.
-6. **No SSR front end.** Deferred deliberately.
+6. **Public routes not built yet:** `/threads`, `/cv`, `/s/{token}` (share links), search, the
+   owner's pages (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They
+   answer with the in-shell 404. **Owner routes not in the admin yet:** media library and
+   framing, taxonomy, themes and presets, pages, threads, share links, feedback moderation,
+   redirects, notifications, audit, revisions, the assistant - about 140 of the 174.
 
 ## Next work on the frontend
 
-Port `folio-demo.html` into the Angular workspace:
+`docs/FRONTEND-DESIGN.md` §20 is the order; steps 1 and 2 are done (the case study lives in
+`src/app/public/pages/case-study.ts`; the blocks are drawn there, not as library components).
+Next: **step 3, share links** (`/s/{token}`), then step 4 (throughlines, pages, CV with print,
+404 with redirect resolution), then the admin's second half - media library, feedback
+moderation, share links, taxonomy.
 
-- `projects/design/` gets the block components, the nine layout primitives and the five shells.
-- `src/app/public/` gets home, work, case study, about, cv, contact, search, share, 404.
-- `src/app/admin/` gets the content editors and the composition inspector.
-- Keep `tools/architecture.mjs` passing; it enforces the library boundary.
-- Keep `npm run check:contract` passing; it regenerates types from swagger and fails on drift.
+- The Orbit wheel on Home (`folio-orbit`) is the composition engine's `Orbit` primitive; it
+  draws from five pieces, the lead-and-two grid below that, and an owner who sets the Work
+  section's layout to `Grid` gets the grid regardless.
+- The admin (`src/app/admin/`) is client-rendered (`app.routes.server.ts`), signs in against
+  `/api/v1/auth/login`, and relies on Angular's default XSRF interceptor (`XSRF-TOKEN` cookie →
+  `X-XSRF-TOKEN` header), which is what the API's antiforgery middleware expects.
+- `FrontendRules.FieldCoverageIsBuilt` (Guardrails) holds every component `FIELD-COVERAGE.md`
+  names to the fields it lists. Keep it green; run `folio/run-tests.ps1`.
+- Dev data is `folio/src/Folio.Api/folio-dev.db` (SQLite); the dev server needs
+  `--environment Development` or the startup preflight refuses to run (see `.claude/launch.json`).
 
 ## Conventions
 

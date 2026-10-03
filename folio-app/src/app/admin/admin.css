@@ -1,0 +1,68 @@
+/*
+ * What every admin screen shares: the reading column, the form vocabulary, the table, the
+ * buttons. Dense where the public site is spacious - an owner comes here to do, not to read -
+ * on the same tokens, so the admin and the site are one thing.
+ */
+.screen { display: grid; gap: var(--folio-space-4); max-inline-size: 72rem; }
+.screen__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--folio-space-3); }
+.screen__title { font-size: var(--folio-step-3); }
+.screen__lead { margin: 0; color: var(--folio-text-muted); }
+
+.field { display: grid; gap: var(--folio-space-1); }
+.field__label { font-size: var(--folio-step--1); font-weight: 500; }
+.field__label em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); margin-inline-start: 0.35em; }
+.field__help { font-size: var(--folio-step--1); color: var(--folio-text-muted); margin: 0; }
+.input {
+  font: inherit;
+  color: var(--folio-text);
+  background: var(--folio-surface);
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-2);
+  padding: var(--folio-space-2) var(--folio-space-3);
+  min-block-size: 40px;
+  inline-size: 100%;
+}
+.input:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; border-color: var(--folio-accent); }
+.input--area { resize: vertical; min-block-size: 6rem; line-height: 1.5; }
+.input--mono { font-family: var(--folio-font-mono); font-size: var(--folio-step--1); }
+.row { display: grid; gap: var(--folio-space-3); }
+@media (min-width: 720px) { .row--2 { grid-template-columns: 1fr 1fr; } .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
+
+.check { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); min-block-size: 32px; }
+.check input { inline-size: 16px; block-size: 16px; accent-color: var(--folio-text); }
+
+.button {
+  display: inline-flex; align-items: center; gap: 0.4em;
+  font: inherit; font-weight: 500; font-size: var(--folio-step--1);
+  padding: 0 var(--folio-space-3);
+  min-block-size: 36px;
+  border: 1px solid var(--folio-text);
+  border-radius: var(--folio-radius-2);
+  background: var(--folio-text);
+  color: var(--folio-bg);
+  cursor: pointer;
+  text-decoration: none;
+}
+.button:hover:not(:disabled) { background: color-mix(in oklab, var(--folio-text) 84%, var(--folio-bg)); }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button--quiet { background: transparent; color: var(--folio-text); border-color: var(--folio-border); }
+.button--quiet:hover:not(:disabled) { background: color-mix(in oklab, var(--folio-text) 6%, transparent); border-color: var(--folio-text); }
+.button--danger { background: transparent; color: var(--folio-accent); border-color: color-mix(in oklab, var(--folio-accent) 40%, transparent); }
+.button--danger:hover:not(:disabled) { background: color-mix(in oklab, var(--folio-accent) 8%, transparent); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; }
+
+.panel { padding: var(--folio-space-4); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); display: grid; gap: var(--folio-space-3); }
+.panel__title { font-size: var(--folio-step-1); }
+
+.table { inline-size: 100%; border-collapse: collapse; font-size: var(--folio-step--1); }
+.table th { text-align: start; font-weight: 500; color: var(--folio-text-muted); padding: var(--folio-space-2) var(--folio-space-2); border-block-end: 1px solid var(--folio-border); }
+.table td { padding: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); vertical-align: middle; }
+.table a { font-weight: 500; }
+
+.state { display: inline-block; padding: 0.1em 0.6em; border-radius: 999px; border: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+.state--published { color: var(--folio-text); border-color: var(--folio-text); }
+
+.note { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+.note--ok { color: var(--folio-text); }
+.note--bad { color: var(--folio-accent); }
+.empty { color: var(--folio-text-muted); }

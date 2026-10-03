@@ -21,7 +21,7 @@ public static class ManagementPersistenceTests
 
         await using (var db = harness.NewContext())
         {
-            var settings = SiteSettings.Create(portfolioId, "Onise Tsotsonava").Value;
+            var settings = SiteSettings.Create(portfolioId, "Onise Tsotskhalashvili").Value;
             settings.UpdateDefaults("Portfolio", "Backend, games, film.", null, null);
             settings.UpdateIndexing(RobotsPolicy.Deny, false, "folio.ge");
             settings.SetTimeZone("Asia/Tbilisi");
@@ -35,7 +35,7 @@ public static class ManagementPersistenceTests
             var read = await db.SiteSettings.AsNoTracking()
                 .FirstAsync(s => s.PortfolioId == portfolioId);
 
-            Check.True(read.SiteName == "Onise Tsotsonava", "the site name round-trips");
+            Check.True(read.SiteName == "Onise Tsotskhalashvili", "the site name round-trips");
             Check.True(read.DefaultMetaDescription == "Backend, games, film.",
                 "the meta description round-trips");
             Check.True(read.Robots == RobotsPolicy.Deny, "the robots policy round-trips as an enum");

@@ -5,7 +5,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { catchError, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
-  ApiProblem, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, Profession,
+  ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, Profession,
   PublicPortfolio, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
@@ -73,6 +73,11 @@ export class SiteStore {
     initialValue: [] as PageSummary[]
   });
 
+  /** The platform describing itself - the hero's line of proof and Home's last section. */
+  readonly architecture = toSignal(this.api.architecture().pipe(catchError(() => of(null))), {
+    initialValue: null as Architecture | null
+  });
+
   // --- the professions -----------------------------------------------------------------------
 
   /** The faces of the portfolio, in the owner's order. Empty: one face, everything shown. */
@@ -112,15 +117,24 @@ export class SiteStore {
 
   /** Switch face: the address changes, so the choice is a link and the back button undoes it. */
   chooseProfession(slug: string): void {
-    const doc = this.document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    const doc = this.document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void>; updateCallbackDone: Promise<void> };
+    };
     const go = () => {
       void this.router.navigate([], {
         queryParams: { [PROFESSION_PARAM]: slug },
         queryParamsHandling: 'merge'
       });
     };
-    if (typeof doc.startViewTransition === 'function') doc.startViewTransition(go);
-    else go();
+    if (typeof doc.startViewTransition === 'function') {
+      // A transition the browser skips - a second click before the first settled, a hidden tab -
+      // rejects `ready` with an AbortError. That is not an error here: the navigation still ran.
+      const t = doc.startViewTransition(go);
+      t.ready.catch(() => undefined);
+      t.updateCallbackDone.catch(() => undefined);
+    } else {
+      go();
+    }
   }
 
   // --- the work, narrowed to the face ---------------------------------------------------------

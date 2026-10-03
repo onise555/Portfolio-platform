@@ -1,48 +1,44 @@
 /*
- * Latin and Georgian are served by different families, matched with unicode-range.
+ * One family, two optical sizes, and Georgian by unicode-range.
  *
- * A display face with real character almost never covers Georgian, and a face that covers
- * Georgian is almost always neutral. Splitting by range keeps both: the browser chooses per
- * glyph, so an English headline renders in Instrument Serif and a Georgian one in Noto Serif
- * Georgian — same size, same line, no fallback box.
+ * Bricolage Grotesque carries every role: it has an optical-size axis (12-96), so the same face
+ * is a text cut at 16px and a display cut at 48px, and one voice runs from the name on Home to
+ * a caption under a picture. A display serif over a neutral sans was the earlier pairing; it
+ * read as a template the moment it was next to one. Georgian - which Bricolage does not cover -
+ * comes from Noto Sans Georgian on the same line at the same size, chosen per glyph.
  *
- * `local()` first means a font already installed is used without a download.
+ * `local()` first means a font already installed is used without a download; the files land
+ * in /fonts when they are self-hosted, and until then the same families arrive from Google
+ * Fonts (index.html) behind these declarations, so the browser falls through per glyph.
  */
 
 @font-face {
-  font-family: "Folio Display";
-  src: local("Instrument Serif"), url("/fonts/instrument-serif.woff2") format("woff2");
+  font-family: "Folio Sans";
+  src: local("Bricolage Grotesque"), url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Folio Display";
-  src: local("Noto Serif Georgian"), url("/fonts/noto-serif-georgian.woff2") format("woff2");
-  unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Folio Text";
-  src: local("Public Sans"), url("/fonts/public-sans.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Folio Text";
+  font-family: "Folio Sans";
   src: local("Noto Sans Georgian"), url("/fonts/noto-sans-georgian.woff2") format("woff2");
+  font-weight: 400 700;
   unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Folio Mono";
+  src: local("JetBrains Mono"), url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400 500;
   font-display: swap;
 }
 
 :root {
-  /* Self-hosted faces first; the same families from Google Fonts behind them until the files
-     land in /fonts; the browser falls through per glyph, so Georgian reaches Noto either way. */
-  --folio-font-display: "Folio Display", "Instrument Serif", "Noto Serif Georgian", Georgia, serif;
-  --folio-font-text: "Folio Text", "Public Sans", "Noto Sans Georgian", system-ui, sans-serif;
-  --folio-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --folio-font-display: "Folio Sans", "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-text: "Folio Sans", "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-mono: "Folio Mono", "JetBrains Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -54,15 +50,22 @@
     color: var(--folio-text);
     font-family: var(--folio-font-text);
     font-size: var(--folio-step-0);
+    font-optical-sizing: auto;
     /* Georgian needs more leading than Latin at the same size. */
-    line-height: 1.65;
+    line-height: 1.6;
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3 { font-family: var(--folio-font-display); font-weight: 400; line-height: 1.05;
-    letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
+  h1, h2, h3 {
+    font-family: var(--folio-font-display);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
 
-  h1 { font-size: var(--folio-step-5); }
+  h1 { font-size: var(--folio-step-4); }
   h2 { font-size: var(--folio-step-3); }
   h3 { font-size: var(--folio-step-2); }
 
@@ -70,8 +73,8 @@
 
   a {
     color: inherit;
-    text-decoration-color: color-mix(in oklab, var(--folio-accent) 45%, transparent);
-    text-underline-offset: 0.2em;
+    text-decoration-color: color-mix(in oklab, var(--folio-text) 30%, transparent);
+    text-underline-offset: 0.18em;
     text-decoration-thickness: 1px;
     transition: text-decoration-color var(--folio-duration-small) var(--folio-ease);
   }

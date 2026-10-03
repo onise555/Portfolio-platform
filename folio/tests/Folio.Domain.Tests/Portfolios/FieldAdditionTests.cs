@@ -35,9 +35,9 @@ public static class FieldAdditionTests
         Check.True(portfolio.Seo.MetaTitle is null && portfolio.Seo.MetaDescription is null,
             "a new portfolio starts with empty seo rather than null");
 
-        var seo = SeoMetadata.Create("Onise Tsotsonava", "Backend, games and film.").Value;
+        var seo = SeoMetadata.Create("Onise Tsotskhalashvili", "Backend, games and film.").Value;
         Check.Ok(portfolio.UpdateSeo(seo, clock), "a portfolio can state its own meta title and description");
-        Check.True(portfolio.Seo.MetaTitle == "Onise Tsotsonava", "the meta title is kept");
+        Check.True(portfolio.Seo.MetaTitle == "Onise Tsotskhalashvili", "the meta title is kept");
     }
 
     private static void SkillAttribution()
@@ -148,7 +148,7 @@ public static class FieldAdditionTests
 
     private static Portfolio Draft(string slug)
     {
-        var profile = Profile.Create("Onise Tsotsonava").Value;
+        var profile = Profile.Create("Onise Tsotskhalashvili").Value;
         var contact = ContactInfo.Create(EmailAddress.Create("onise@example.com").Value).Value;
         return Portfolio.Create(UserId.New(), Slug.Create(slug).Value, profile, contact).Value;
     }

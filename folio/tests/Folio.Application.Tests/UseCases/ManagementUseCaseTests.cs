@@ -49,13 +49,13 @@ public static class ManagementUseCaseTests
         Check.True(w.Settings.Items.Count == 0, "a refused save left no half-written row behind");
 
         Check.Ok(await save.Handle(new UpdateSiteSettingsCommand(
-                owner, portfolio, "Onise Tsotsonava", "Backend, games, film", "Portfolio of Onise",
+                owner, portfolio, "Onise Tsotskhalashvili", "Backend, games, film", "Portfolio of Onise",
                 null, null, "Allow", false, "folio.ge", "Asia/Tbilisi"), ct),
             "first save creates the row");
         Check.True(w.Settings.Items.Count == 1, "exactly one settings row exists per portfolio");
 
         var after = (await get.Handle(new GetSiteSettingsQuery(owner, portfolio), ct)).Value;
-        Check.True(after.SiteName == "Onise Tsotsonava" && after.TimeZone == "Asia/Tbilisi",
+        Check.True(after.SiteName == "Onise Tsotskhalashvili" && after.TimeZone == "Asia/Tbilisi",
             "what was saved is what is read back");
         Check.True(!after.IndexingEnabled, "the indexing kill switch survives the round trip");
 

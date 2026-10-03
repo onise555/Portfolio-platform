@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { toSignal } from '@angular/core/rxjs-interop';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Orbit, OrbitItem, WorkCard } from 'design';
 import { catchError, of, switchMap } from 'rxjs';
-import { WorkCard } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
+import { averageColor } from '../../core/media/blurhash';
 import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { leadFirst } from '../../core/site/lens';
 import { SiteStore } from '../../core/site/site';
@@ -14,46 +14,56 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 /**
  * `SectionKind.Work` - the teaser on Home. FRONTEND-DESIGN §8.
  *
- * Three cards: a lead and two, chosen by the owner's showcase first and the lens second, and
- * a link to the index. The section's `filter` is the query it runs - an owner can make this
- * section "Game work only" from the admin and nothing here changes. The full index with its
- * chips and paging is the Work page, not this component.
+ * With five pieces or more the face's work stands on the Orbit primitive: up to nine on a
+ * ring, the lead in front, turned by the reader. With fewer, a wheel would show the same
+ * covers twice round, so the lead-and-two grid draws them instead - and an owner who sets the
+ * section's layout to `Grid` gets the grid regardless. The section's `filter` is the query it
+ * runs - an owner can make this section "Game work only" from the admin and nothing here
+ * changes. The full index with its chips and paging is the Work page, not this component.
+ *
+ * The card reads `title`, `summary`, `slug`, `facets`, `coverImage` (its `url`, `altText`,
+ * `placeholder`), `publishedAt` and `primaryLanguage` - every field the coverage map hands it.
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, RouterLink, Icon],
+  imports: [WorkCard, Orbit, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'section--teaser' },
+  host: { class: 'section--teaser', '[class.section--wide]': 'wheel()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
+    <h2 class="section__heading" [id]="'section-' + section().key">
       {{ heading() }}
     </h2>
 
     <div class="section__body">
       @if (page() || site.work().length > 0) {
-        <div class="work__grid">
-          @for (item of ordered(); track item.id; let first = $first) {
-            <folio-work-card
-              [title]="item.title"
-              [summary]="item.summary"
-              [kind]="kinds(item)"
-              [kinds]="facetKinds(item.facets)"
-              [href]="'/work/' + item.slug"
-              [coverUrl]="item.coverImage?.url ?? null"
-              [coverAlt]="item.coverImage?.altText ?? ''"
-              [publishedAt]="item.publishedAt ?? null"
-              [language]="item.primaryLanguage"
-              [lead]="first"
-              [style.view-transition-name]="'work-' + item.id" />
-          } @empty {
-            <p class="section__empty">Nothing published yet.</p>
-          }
-        </div>
+        @if (wheel()) {
+          <folio-orbit [items]="orbit()" [label]="heading()" />
+        } @else {
+          <div class="work__grid">
+            @for (item of ordered(); track item.id; let first = $first) {
+              <folio-work-card
+                [title]="item.title"
+                [summary]="item.summary"
+                [kind]="kinds(item)"
+                [kinds]="facetKinds(item.facets)"
+                [href]="'/work/' + item.slug"
+                [coverUrl]="item.coverImage?.url ?? null"
+                [coverAlt]="item.coverImage?.altText ?? ''"
+                [publishedAt]="item.publishedAt ?? null"
+                [language]="item.primaryLanguage"
+                [lead]="first"
+                [style.view-transition-name]="'work-' + item.id" />
+            } @empty {
+              <p class="section__empty">Nothing published yet.</p>
+            }
+          </div>
+        }
+
         @if (total() > ordered().length) {
-          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work ({{ total() }}) <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work ({{ total() }})</a>
         } @else if (ordered().length > 0) {
-          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/work" queryParamsHandling="preserve">All work</a>
         }
       } @else {
         <p class="section__empty" aria-busy="true">Loading work…</p>
@@ -80,10 +90,16 @@ export class WorkSection {
   readonly site = inject(SiteStore);
 
   readonly section = input.required<PortfolioSection>();
-  /** How many to show. Three is the teaser; the index is its own page. */
-  readonly limit = input(3);
+  /** How many to show: nine on the ring, three in the grid. The index is its own page. */
+  readonly limit = input<number | null>(null);
 
   readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
+
+  /** The owner asked for the grid; anything else - and the default - is the ring. */
+  readonly grid = computed(() => this.section().layout?.primitive === 'Grid');
+
+  /** The ring, when there is enough to turn: five pieces, and the owner has not asked for the grid. */
+  readonly wheel = computed(() => !this.grid() && this.available().length >= 5);
 
   /**
    * The section's own query when the owner narrowed it (`filter`); the store's first page
@@ -97,7 +113,7 @@ export class WorkSection {
         return narrowed
           ? this.api.work(this.site.slug, {
               facets: f?.facets, disciplineIds: f?.disciplineIds, tagIds: f?.tagIds
-            }, 1, 6).pipe(catchError(() => of(null)))
+            }, 1, 9).pipe(catchError(() => of(null)))
           : of(null);
       })
     ),
@@ -106,14 +122,38 @@ export class WorkSection {
 
   readonly total = computed(() => this.page()?.totalCount ?? this.site.work().length);
 
-  /** §7, the work order - the same order the hero fans, from the same function. */
-  readonly ordered = computed(() => {
-    const items = this.page()?.items ?? this.site.work();
-    return leadFirst(items, this.site.portfolio()?.showcase ?? [], this.site.lens()).slice(0, this.limit());
+  /**
+   * §7, the work order - the same order everywhere, from the same function: the face's leading
+   * discipline first, then showcase, then the lens. A narrowed section ranks its own page the
+   * same way.
+   */
+  private readonly available = computed(() => {
+    const own = this.page()?.items;
+    return own
+      ? leadFirst(own, this.site.portfolio()?.showcase ?? [], this.site.lens())
+      : this.site.workByLens();
   });
 
+  readonly ordered = computed(() => this.available().slice(0, this.limit() ?? (this.wheel() ? 9 : 3)));
+
+  /** The pieces as the ring wants them - a card's worth each, the API's shape left behind. */
+  readonly orbit = computed<OrbitItem[]>(() =>
+    this.ordered().map(item => ({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      href: '/work/' + item.slug,
+      kinds: facetKinds(item.facets),
+      coverUrl: item.coverImage ? this.api.mediaUrl(item.coverImage.url) : null,
+      coverAlt: item.coverImage?.altText ?? '',
+      year: item.publishedAt ? item.publishedAt.slice(0, 4) : null,
+      language: item.primaryLanguage ?? null,
+      color: item.coverImage?.placeholder ? averageColor(item.coverImage.placeholder) : null
+    }))
+  );
+
   kinds(item: WorkItemSummary): string {
-    return item.facets.map(f => label(FACET, f)).join(' · ');
+    return item.facets.map(f => label(FACET, f)).join(', ');
   }
 
   facetKinds = facetKinds;

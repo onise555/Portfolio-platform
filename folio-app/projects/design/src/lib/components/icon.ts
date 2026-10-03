@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 /**
  * One line icon, 1em square, in the current text colour.
  *
- * Drawn here as one path each on a 24-unit grid, 1.5-unit stroke, round joins - one weight
- * across the set, so an icon beside a word reads as part of the type and not as a sticker. No
- * library: two dozen shapes do not need a dependency, and a set that lives in this file cannot
- * drift from the stroke the rest of the design uses. One `<path d>` rather than markup, because
- * the server renderer has no innerHTML for SVG and the sanitizer would strip it anyway.
+ * Geometry after Lucide (ISC) on a 24-unit grid, 1.75-unit stroke, round caps and joins - the
+ * set a reader already knows from every editor and dashboard, so a mail glyph reads as mail
+ * without a second look. Written as one `<path d>` per icon rather than markup, because the
+ * server renderer has no innerHTML for SVG and the sanitizer would strip it anyway; circles and
+ * rounded rectangles are arcs in the path. No library: two dozen shapes do not need a dependency,
+ * and a set that lives in this file cannot drift from the stroke the rest of the design uses.
  *
  * Decorative by default (`aria-hidden`): the word beside it carries the meaning. Pass `label`
  * when the icon stands alone.
@@ -17,12 +18,12 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.aria-hidden]': 'label() ? null : true', '[attr.role]': 'label() ? "img" : null', '[attr.aria-label]': 'label()' },
   template: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <path [attr.d]="path()" />
     </svg>
   `,
   styles: `
-    :host { display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -0.15em; flex-shrink: 0; }
+    :host { display: inline-block; inline-size: 1.05em; block-size: 1.05em; vertical-align: -0.18em; flex-shrink: 0; }
     svg { inline-size: 100%; block-size: 100%; display: block; }
   `
 })
@@ -37,33 +38,35 @@ export type IconName =
   | 'github' | 'linkedin' | 'youtube' | 'telegram' | 'x' | 'website' | 'upwork' | 'behance' | 'link'
   | 'mail' | 'phone' | 'calendar' | 'arrow' | 'download' | 'search'
   | 'code' | 'game' | 'film' | 'sequence' | 'gallery' | 'design' | 'provenance'
-  | 'award' | 'certificate' | 'pin' | 'quote';
+  | 'award' | 'certificate' | 'pin' | 'quote' | 'layers' | 'check';
 
 const PATHS: Record<IconName, string> = {
-  github: 'M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
-  linkedin: 'M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z M2 9h4v12h-4z M2 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  youtube: 'M22.5 6.4a2.8 2.8 0 0 0-2-2C18.8 4 12 4 12 4s-6.8 0-8.5.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 1 12a29 29 0 0 0 .5 5.6 2.8 2.8 0 0 0 2 2c1.7.4 8.5.4 8.5.4s6.8 0 8.5-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 23 12a29 29 0 0 0-.5-5.6z M10 15.5V8.5l6 3.5-6 3.5z',
-  telegram: 'M21.5 4.5 3 11.6c-1 .4-1 1 0 1.3l4.6 1.4 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8L23 6c.3-1.3-.5-1.9-1.5-1.5z M7.6 13l9.6-6-7.5 7.2-.3 3.4',
-  x: 'M4 4l16 16M20 4 4 20',
-  website: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+  github: 'M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2',
+  linkedin: 'M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2zM2 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  youtube: 'M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17m7.5-2 5-3-5-3z',
+  telegram: 'M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zm7.318-19.539-10.94 10.939',
+  x: 'M18 6 6 18M6 6l12 12',
+  website: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20',
   upwork: 'M3 7v5a3 3 0 0 0 6 0V7m0 5c1.5 3 3 5 5 5a3.5 3.5 0 0 0 0-7c-2.5 0-4 3-5 6',
   behance: 'M3 6h5a2.5 2.5 0 0 1 0 5H3zm0 5h5.5a3 3 0 0 1 0 6H3zM14 9h6M14 14.5a3.5 3.5 0 0 1 7 0h-7a3.5 3.5 0 0 0 6.5 1.5',
-  link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
-  mail: 'M3 5h18v14h-18z M3 7l9 6 9-6',
-  phone: 'M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z',
-  calendar: 'M3 5h18v16h-18z M3 10h18M8 3v4M16 3v4',
-  arrow: 'M5 12h14m-6-6 6 6-6 6',
-  download: 'M12 4v11m-5-4 5 5 5-5M4 20h16',
-  search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M20 20l-4-4',
-  code: 'm8 8-5 4 5 4m8-8 5 4-5 4M14 5l-4 14',
-  game: 'M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4z M8 10v4M6 12h4M16 11h.01M18 13h.01',
-  film: 'M3 4h18v16h-18z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
-  sequence: 'M2 6h6v12h-6z M9 6h6v12h-6z M16 6h6v12h-6z',
-  gallery: 'M3 4h18v16h-18z M7.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0 M21 16l-5-5-9 9',
-  design: 'M4 20 16.5 7.5a2.1 2.1 0 0 1 3 3L7 23H4z M14 10l3 3M4 4l2 2M9 3l1 2M3 9l2 1',
-  provenance: 'M4 6h6l2 3h8v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M8 13h8M8 16h5',
-  award: 'M7 9a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M8.5 13l-2 8 5.5-3 5.5 3-2-8',
-  certificate: 'M3 4h18v13h-18z M7 9h10M7 12h6M12 17v4l2-1 2 1v-4',
-  pin: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M10 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
-  quote: 'M6 11a3 3 0 1 1 0 6H5v-6a6 6 0 0 1 5-6M15 11a3 3 0 1 1 0 6h-1v-6a6 6 0 0 1 5-6'
+  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm18 3-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
+  phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+  calendar: 'M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18',
+  arrow: 'M5 12h14m-7-7 7 7-7 7',
+  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  search: 'M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0m18 10-4.3-4.3',
+  code: 'm16 18 6-6-6-6M8 6l-6 6 6 6',
+  game: 'M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z',
+  film: 'M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3ZM6.2 5.3l3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+  sequence: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18M15 3v18',
+  gallery: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0m10 6-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
+  design: 'M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414zm2.293-8.293-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18M2.3 2.3l7.286 7.286M9 11a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  provenance: 'M6 3v12M15 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M18 9a9 9 0 0 1-9 9',
+  award: 'M6 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0m9.477 4.89L17 22l-5-3-5 3 1.523-9.11',
+  certificate: 'M6 3h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0m1.5 2.5L10 21l2-1 2 1-.5-5.5',
+  pin: 'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  quote: 'M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z',
+  layers: 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17',
+  check: 'M20 6 9 17l-5-5'
 };

@@ -7,9 +7,10 @@ Generated with `ui-ux-pro-max` (pattern: Portfolio Grid · palette: Portfolio mo
 reasoned against the domain.
 
 The typefaces it proposed — Playfair Display and Source Serif 4 — are **not** the ones that were
-built. `typography.css` loads Instrument Serif and Public Sans, and the code is what a browser
-renders, so it is what this document now describes. The generated names survived here long enough
-to become a second answer to a question that already had one.
+built, and neither is the display-serif-over-sans pairing that followed them. `typography.css`
+loads Bricolage Grotesque and Noto Sans Georgian, and the code is what a browser renders, so it
+is what this document now describes. The generated names survived here long enough to become a
+second answer to a question that already had one.
 
 One rejection worth recording: the tool's default palette for this query was a saturated violet
 with a green CTA. That is the exact SaaS-template look the project is trying not to have, so the
@@ -76,9 +77,10 @@ A perfect fourth (1.333), fluid between 375 and 1440 with `clamp()` so nothing s
 Body 16px minimum, line-height 1.7 for serif prose and 1.5 for the display face. Georgian gets
 1.75, because it sits taller at the same size.
 
-**Two families, split by `unicode-range`.** Instrument Serif and Public Sans cover Latin;
-Noto Serif Georgian and Noto Sans Georgian cover `U+10A0–10FF`. The browser picks per glyph, so
-a Georgian headline is the same size on the same line as an English one.
+**Two families, split by `unicode-range`.** Bricolage Grotesque covers Latin in every role — its
+optical-size axis is the text cut and the display cut in one file; Noto Sans Georgian covers
+`U+10A0–10FF`. The browser picks per glyph, so a Georgian headline is the same size on the same
+line as an English one. JetBrains Mono appears inside code blocks only.
 
 All four load with `font-display: swap` and are self-hosted — a third-party font stylesheet costs
 a DNS lookup, a TLS handshake and a round trip before the first glyph, which lands on LCP.

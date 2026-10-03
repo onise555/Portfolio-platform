@@ -106,7 +106,7 @@ public static class SqlServerTests
 
         await using (var db = harness.NewContext())
         {
-            var settings = SiteSettings.Create(portfolioId, "Onise Tsotsonava").Value;
+            var settings = SiteSettings.Create(portfolioId, "Onise Tsotskhalashvili").Value;
             settings.UpdateIndexing(RobotsPolicy.Deny, false, "folio.ge");
             settings.SetTimeZone("Asia/Tbilisi");
 

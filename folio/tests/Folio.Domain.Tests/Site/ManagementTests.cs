@@ -28,8 +28,8 @@ public static class ManagementTests
         Check.Fails(SiteSettings.Create(pid, new string('x', SiteSettings.MaxSiteName + 1)),
             "site.name", "over-long site name rejected");
 
-        var settings = SiteSettings.Create(pid, "  Onise Tsotsonava  ").Value;
-        Check.True(settings.SiteName == "Onise Tsotsonava", "site name is trimmed on create");
+        var settings = SiteSettings.Create(pid, "  Onise Tsotskhalashvili  ").Value;
+        Check.True(settings.SiteName == "Onise Tsotskhalashvili", "site name is trimmed on create");
         Check.True(settings.IndexingEnabled, "indexing is on by default");
         Check.True(settings.Robots == RobotsPolicy.Allow, "robots defaults to Allow");
         Check.True(settings.TimeZone == "UTC", "time zone defaults to UTC");

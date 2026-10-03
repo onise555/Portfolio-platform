@@ -3,9 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 import { API_ORIGIN } from './api-origin';
 import {
-  ApiProblem, AudienceLens, Cv, CursorPage, Feedback, OwnerPage, Page, PageSummary, Panel,
-  Playable, PortfolioAward, PublicPortfolio, RelatedWork, SearchHit, SystemNote, Thread,
-  Vocabulary, WorkItem, WorkItemSummary
+  ApiProblem, Architecture, AudienceLens, Cv, CvRequest, CursorPage, Feedback, FeedbackSubmission, OwnerPage,
+  Page, PageSummary, Panel, Playable, PortfolioAward, PublicPortfolio, RelatedWork, SearchHit,
+  SystemNote, Thread, Vocabulary, WorkItem, WorkItemSummary
 } from './models';
 
 /**
@@ -34,6 +34,11 @@ export class PortfolioApi {
 
   portfolio(slug: string): Observable<PublicPortfolio> {
     return this.get<PublicPortfolio>(`${this.base}/${slug}`);
+  }
+
+  /** The backend describing itself: layers, enforced rules, the suites and their counts. */
+  architecture(): Observable<Architecture> {
+    return this.get<Architecture>(`${this.origin}/api/v1/public/architecture`);
   }
 
   /** Disciplines, technologies, tools and tags by id - the names behind every `*Ids` field. */
@@ -124,6 +129,16 @@ export class PortfolioApi {
    */
   mediaUrl(path: string): string {
     return path;
+  }
+
+  /** A reader's note or testimonial. 201; the owner's policy decides whether it is ever shown. */
+  submitFeedback(portfolioId: string, body: FeedbackSubmission): Observable<void> {
+    return this.http.post<void>(`${this.base}/${portfolioId}/feedback`, body).pipe(catchError(toProblem));
+  }
+
+  /** "Send me the CV": 202, the document goes by mail once the owner's side has produced it. */
+  requestCv(slug: string, body: CvRequest): Observable<void> {
+    return this.http.post<void>(`${this.base}/${slug}/cv/request`, body).pipe(catchError(toProblem));
   }
 
   private get<T>(url: string, params?: HttpParams): Observable<T> {

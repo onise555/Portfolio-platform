@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Icon, IconName } from './icon';
+import { IconName } from './icon';
 
 /**
  * One piece of work, as a card.
@@ -12,7 +12,7 @@ import { Icon, IconName } from './icon';
  */
 @Component({
   selector: 'folio-work-card',
-  imports: [DatePipe, Icon],
+  imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The grid item is this element, not the article inside it - so the span the lead card
   // takes has to be on the host, or the grid never sees it.
@@ -30,7 +30,7 @@ import { Icon, IconName } from './icon';
           <p class="card__meta">
             <span class="card__kind">
               @for (k of kinds(); track k.label) {
-                <span class="card__facet"><folio-icon [name]="k.icon" />{{ k.label }}</span>
+                <span class="card__facet">{{ k.label }}</span>
               }
               @if (kinds().length === 0) { {{ kind() }} }
             </span>
@@ -56,9 +56,9 @@ import { Icon, IconName } from './icon';
        is identical is the single strongest tell of a generated portfolio. */
     :host { display: block; min-inline-size: 0; }
     :host(.lead) { grid-column: span 2; }
-    :host(.lead) .card__title { font-size: var(--folio-step-3); }
+    :host(.lead) .card__title { font-size: var(--folio-step-2); }
     .card--lead { --cover-ratio: 16 / 10; }
-    .card--lead .card__title { font-size: var(--folio-step-3); }
+    .card--lead .card__title { font-size: var(--folio-step-2); }
 
     .card__link { display: block; text-decoration: none; }
 
@@ -79,20 +79,22 @@ import { Icon, IconName } from './icon';
 
     .card__link:hover .card__cover img { scale: 1.03; }
 
+    /* The kind and the year as words, in the text face, at caption size - no pictograms and no
+       tracked capitals; a word says "Game" better than a joypad does. */
     .card__meta {
       display: flex;
-      gap: var(--folio-space-2);
+      align-items: baseline;
+      gap: var(--folio-space-3);
       font-size: var(--folio-step--1);
       color: var(--folio-text-muted);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
       margin: 0 0 var(--folio-space-2);
     }
 
-    .card__kind { color: var(--folio-accent); display: inline-flex; gap: var(--folio-space-3); }
-    .card__facet { display: inline-flex; align-items: center; gap: 0.35em; }
+    .card__kind { display: inline; }
+    .card__facet + .card__facet::before { content: ', '; }
     .card__title {
-      font-size: var(--folio-step-2);
+      font-size: var(--folio-step-1);
+      font-weight: 600;
       margin-block-end: var(--folio-space-2);
       text-decoration: underline;
       text-decoration-color: transparent;
@@ -100,8 +102,8 @@ import { Icon, IconName } from './icon';
       text-decoration-thickness: 1px;
       transition: text-decoration-color var(--folio-duration-medium) var(--folio-ease);
     }
-    .card__link:hover .card__title { text-decoration-color: var(--folio-accent); }
-    .card__summary { color: var(--folio-text-muted); margin: 0; font-size: var(--folio-step-0); line-height: 1.55; }
+    .card__link:hover .card__title { text-decoration-color: var(--folio-text); }
+    .card__summary { color: var(--folio-text-muted); margin: 0; font-size: var(--folio-step--1); line-height: 1.5; }
   `
 })
 export class WorkCard {

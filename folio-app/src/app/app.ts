@@ -1,11 +1,15 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { Header } from './public/shell/header';
 import { Footer } from './public/shell/footer';
 
 /**
  * The shell: a skip link, the header, the page, the footer. The header and footer read the
  * site store; a page reads it too, and the first one to ask makes the request for all three.
+ * The owner's zone (`/admin`) brings its own shell, so the public header and footer step aside
+ * there - a workroom is not a page of the site.
  */
 @Component({
   selector: 'app-root',
@@ -14,13 +18,17 @@ import { Footer } from './public/shell/footer';
   template: `
     <a class="skip" href="#main">Skip to content</a>
 
-    <folio-header />
+    @if (!admin()) {
+      <folio-header />
+    }
 
     <main id="main">
       <router-outlet />
     </main>
 
-    <folio-footer />
+    @if (!admin()) {
+      <folio-footer />
+    }
   `,
   styles: `
     /* Visible only on keyboard focus. The domain enforces accessibility in the data; this is the
@@ -39,4 +47,17 @@ import { Footer } from './public/shell/footer';
     main { min-block-size: 60vh; }
   `
 })
-export class App {}
+export class App {
+  private readonly router = inject(Router);
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map(e => e.urlAfterRedirects),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+
+  readonly admin = computed(() => /^\/admin(\/|\?|$)/.test(this.url()));
+}

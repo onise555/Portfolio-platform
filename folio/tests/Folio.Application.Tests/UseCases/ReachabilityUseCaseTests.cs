@@ -54,7 +54,7 @@ public static class ReachabilityUseCaseTests
         var seo = new UpdatePortfolioSeoHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
 
         Check.Ok(await seo.Handle(new UpdatePortfolioSeoCommand(owner, portfolioId,
-                "Onise Tsotsonava", "Backend, games and film."), default),
+                "Onise Tsotskhalashvili", "Backend, games and film."), default),
             "a portfolio can state its own meta title and description");
 
         Check.Fails(await seo.Handle(new UpdatePortfolioSeoCommand(Guid.NewGuid(), portfolioId,
@@ -63,7 +63,7 @@ public static class ReachabilityUseCaseTests
 
         var read = new GetPublicPortfolioHandler(w.Portfolios, w.Technologies, w.Redirects, w.Media, w.Work);
         var page = await read.Handle(new GetPublicPortfolioQuery("reachability"), default);
-        Check.True(page.Value.Portfolio!.Seo.MetaTitle == "Onise Tsotsonava",
+        Check.True(page.Value.Portfolio!.Seo.MetaTitle == "Onise Tsotskhalashvili",
             "and the value reaches the wire, which is the half that was missing");
     }
 

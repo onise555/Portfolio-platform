@@ -43,6 +43,8 @@ export type ExperienceEntry = Schemas['ExperienceDto'];
 export type EducationEntry = Schemas['EducationDto'];
 export type CertificateEntry = Schemas['CertificateDto'];
 export type Seo = Schemas['SeoDto'];
+export type FeedbackSubmission = Schemas['SubmitFeedbackRequest'];
+export type CvRequest = Schemas['CvRequestRequest'];
 export type PortfolioAward = Schemas['PortfolioAwardDto'];
 export type Profession = Schemas['ProfessionDto'];
 

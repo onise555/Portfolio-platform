@@ -23,7 +23,7 @@ import { ProfessionSwitch } from './profession-switch';
   selector: 'folio-header',
   imports: [RouterLink, RouterLinkActive, ProfessionSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--scrolled]': 'scrolled()' },
+  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--home-top]': 'onHome() && !scrolled()' },
   template: `
     <div class="header__inner">
       <a class="header__name" routerLink="/" queryParamsHandling="preserve">{{ site.portfolio()?.fullName ?? 'Folio' }}</a>
@@ -34,7 +34,9 @@ import { ProfessionSwitch } from './profession-switch';
         <a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active">Contact</a>
       </nav>
 
-      <folio-profession-switch class="header__faces" [short]="true" />
+      <!-- Rendered in the browser only: the pill is measured from layout, and a control whose
+           markup depends on a measurement cannot be claimed from the server's HTML. -->
+      <folio-profession-switch class="header__faces" [short]="true" ngSkipHydration />
     </div>
   `,
   styles: `
@@ -62,11 +64,12 @@ import { ProfessionSwitch } from './profession-switch';
 
     @media (min-width: 768px) { .header__inner { gap: var(--folio-space-5); } }
 
-    /* The name gives way before the links do: on a 375px screen "Onise Tsotsonava" trims to
+    /* The name gives way before the links do: on a 375px screen "Onise Tsotskhalashvili" trims to
        what fits and Work · About · Contact stay whole, because they are the way onward. */
     .header__name {
       font-family: var(--folio-font-display);
-      font-size: var(--folio-step-1);
+      font-size: var(--folio-step-0);
+      font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
       min-inline-size: 0;
@@ -74,14 +77,13 @@ import { ProfessionSwitch } from './profession-switch';
       text-overflow: ellipsis;
     }
 
+    /* Three words at reading size. Small capitals made the way onward look like fine print. */
     .header__nav {
       display: flex;
       flex-shrink: 0;
       gap: var(--folio-space-3);
       margin-inline-start: auto;
-      font-size: var(--folio-step--1);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-size: var(--folio-step-0);
     }
 
     @media (min-width: 768px) { .header__nav { gap: var(--folio-space-4); } }
@@ -110,7 +112,10 @@ import { ProfessionSwitch } from './profession-switch';
     .header__link--active { color: var(--folio-text); }
 
     /* Below 768 the switch takes its own row under the links, so nothing is trimmed. */
-    .header__faces { flex-basis: 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); }
+    .header__faces { flex-basis: 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); transition: opacity var(--folio-duration-medium) var(--folio-ease); }
+    /* At the top of Home the hero carries the switch at full size; the header's copy waits
+       until that has scrolled away, so the control is never on screen twice. */
+    :host(.header--home-top) .header__faces { opacity: 0; pointer-events: none; }
     @media (min-width: 768px) { .header__faces { flex-basis: auto; padding: 0; } }
     @media (max-width: 767px) { .header__inner { flex-wrap: wrap; block-size: auto; padding-block-start: var(--folio-space-2); } }
   `

@@ -66,23 +66,31 @@ import { SECTION_TITLES } from './labels';
     .quote__body { margin: 0; }
     .quote__body p {
       font-family: var(--folio-font-display);
-      font-size: var(--folio-step-2);
-      line-height: 1.25;
+      font-size: var(--folio-step-1);
+      font-weight: 500;
+      line-height: 1.4;
       margin: 0;
       text-wrap: pretty;
+      max-inline-size: 40ch;
     }
-    :host(.section--teaser) .quote__body p { font-size: var(--folio-step-2); }
-    .quote__body p::before { content: '“'; color: var(--folio-accent); }
-    .quote__body p::after { content: '”'; color: var(--folio-accent); }
-    .quote__meta { margin-block-start: var(--folio-space-2); }
-    .quote__author { color: var(--folio-text); }
+    /* On Home one quote carries the section, so it is set a step larger and hangs its opening mark. */
+    :host(.section--teaser) .quote__body p { font-size: var(--folio-step-2); line-height: 1.3; text-indent: -0.4em; }
+    .quote__body p::before { content: '“'; }
+    .quote__body p::after { content: '”'; }
+    .quote__meta { margin-block-start: var(--folio-space-3); align-items: baseline; }
+    .quote__author { color: var(--folio-text); font-weight: 500; }
+    /* The reply is the owner's aside, one quiet line, never a second quote. */
     .quote__reply {
       margin-block-start: var(--folio-space-3);
-      padding-inline-start: var(--folio-space-4);
+      padding-inline-start: var(--folio-space-3);
       border-inline-start: 2px solid var(--folio-border);
-      display: grid;
-      gap: var(--folio-space-1);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--folio-space-2) var(--folio-space-3);
+      align-items: baseline;
+      font-size: var(--folio-step--1);
     }
+    .quote__reply .row__note { font-size: inherit; }
   `
 })
 export class TestimonialsSection {

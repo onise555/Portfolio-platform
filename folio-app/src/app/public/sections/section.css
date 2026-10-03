@@ -1,13 +1,14 @@
 /*
  * What every section shares, once. Each section component imports this and adds only what is
- * its own. The rhythm - a hairline above, the heading in the rail, the body in the measure -
- * is FRONTEND-DESIGN §4: on wide screens the heading sits left in a 3-column rail and the
- * content takes the other 9; below 1024 they stack.
+ * its own. The rhythm: a hairline above, the heading, the body at the measure. On wide screens
+ * the heading sits left in a 3-column rail and the content takes the other 9, so the page reads
+ * as one index down its left edge; below 1024 they stack. Nothing is numbered - the order is
+ * the owner's and it shows by being the order.
  */
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--folio-space-4) var(--folio-space-5);
+  gap: var(--folio-space-3) var(--folio-space-6);
   padding-block: var(--folio-space-6);
   border-block-start: 1px solid var(--folio-border);
 }
@@ -18,16 +19,22 @@
 
 :host(.section--teaser) { padding-block: var(--folio-space-5); }
 
+/* A section whose body wants the whole width - the wheel of work - stacks the heading above
+   it at every size. */
+:host(.section--wide) { grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-4); }
+:host(.section--wide) .section__heading { position: static; }
+
 /* A section with nothing for this face is not a section - a film director has no "Skills:
    none". It stays in the DOM (the anchor exists) and takes no room. */
 :host(.section--empty) { display: none; }
 
-/* The rail heading: display face, one size on every section, so the left column reads as one
-   column down the page. It stays in view while its section scrolls, which is what the rail is
-   for on a long About page. */
+/* The rail heading: one size on every section, so the left column reads as one column down
+   the page. It stays in view while its section scrolls, which is what the rail is for on a
+   long About page. */
 .section__heading {
   font-size: var(--folio-step-2);
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.15;
   margin: 0;
   position: sticky;
   inset-block-start: calc(56px + var(--folio-space-4));
@@ -38,60 +45,53 @@
   display: block;
   font-family: var(--folio-font-text);
   font-size: var(--folio-step--1);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 400;
   color: var(--folio-text-muted);
-  margin-block-end: var(--folio-space-2);
+  margin-block-end: var(--folio-space-1);
 }
 
 .section__body { min-inline-size: 0; }
 
+/* The way onward from a teaser: a link, underlined, no arrow. */
 .section__more {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
+  display: inline-block;
   margin-block-start: var(--folio-space-4);
   font-size: var(--folio-step-0);
-  text-decoration: none;
+  font-weight: 500;
   color: var(--folio-text);
 }
-.section__more folio-icon { transition: translate var(--folio-duration-small) var(--folio-ease); color: var(--folio-accent); }
-.section__more:hover { text-decoration: underline; }
-.section__more:hover folio-icon { translate: 0.2em 0; }
+.section__more folio-icon { display: none; }
 
 .section__empty { color: var(--folio-text-muted); margin: 0; }
 
-/* A row of small facts: "2024 – now · Full-time". */
+/* A row of small facts: "2024 – now, full-time". Sentence case, the text face. */
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--folio-space-2);
+  gap: var(--folio-space-1) var(--folio-space-3);
   font-size: var(--folio-step--1);
   color: var(--folio-text-muted);
-  letter-spacing: 0.04em;
   margin: 0;
 }
-
-.meta > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); }
 
 /* A chip: a name from the vocabulary. Never a GUID. */
 .chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
 
 .chip {
   font-size: var(--folio-step--1);
-  padding: var(--folio-space-1) var(--folio-space-2);
+  padding: var(--folio-space-1) var(--folio-space-3);
   border: 1px solid var(--folio-border);
-  border-radius: var(--folio-radius-2);
-  color: var(--folio-text-muted);
+  border-radius: 999px;
+  color: var(--folio-text);
 }
 
-.chip--accent { color: var(--folio-accent); border-color: color-mix(in oklab, var(--folio-accent) 40%, transparent); }
+.chip--accent { border-color: var(--folio-text); }
 
 /* Rows down a list: same edges, same baselines. */
 .rows { display: grid; gap: var(--folio-space-4); padding: 0; margin: 0; list-style: none; }
 .row { display: grid; gap: var(--folio-space-1); }
-.row__title { font-size: var(--folio-step-1); margin: 0; font-family: var(--folio-font-display); font-weight: 400; line-height: 1.25; }
-.row__icon { color: var(--folio-accent); margin-inline-end: 0.3em; }
+.row__title { font-size: var(--folio-step-1); margin: 0; font-family: var(--folio-font-display); font-weight: 600; line-height: 1.25; }
+.row__icon { color: var(--folio-text-muted); margin-inline-end: 0.3em; }
 .row__external { font-size: 0.7em; color: var(--folio-text-muted); }
 .row__title a { text-decoration: none; }
 .row__title a:hover { text-decoration: underline; }

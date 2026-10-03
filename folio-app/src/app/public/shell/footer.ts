@@ -16,30 +16,40 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
   template: `
     @let p = site.portfolio();
     <div class="footer__inner">
-      <div class="footer__col">
+      <div class="footer__col footer__col--lead">
+        <p class="footer__name">{{ p?.fullName }}</p>
+        @if (p?.headline) {
+          <p class="footer__headline">{{ p!.headline }}</p>
+        }
         @if (p?.contact?.email; as email) {
           <a class="footer__email" [href]="'mailto:' + email">{{ email }}</a>
         }
         @if (p?.location) {
-          <p class="footer__muted">{{ p!.location }}</p>
+          <p class="footer__muted"><folio-icon name="pin" />{{ p!.location }}</p>
         }
       </div>
 
-      <ul class="footer__col footer__list" aria-label="Elsewhere">
-        @for (s of p?.contact?.socials ?? []; track s.url) {
-          <li><a [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
-        }
-      </ul>
+      <div class="footer__col">
+        <p class="footer__label">Elsewhere</p>
+        <ul class="footer__list" aria-label="Elsewhere">
+          @for (s of p?.contact?.socials ?? []; track s.url) {
+            <li><a [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
+          }
+        </ul>
+      </div>
 
-      <ul class="footer__col footer__list" aria-label="Pages">
-        <li><a routerLink="/work">Work</a></li>
-        <li><a routerLink="/about">About</a></li>
-        <li><a routerLink="/contact">Contact</a></li>
-        <li><a routerLink="/cv">CV</a></li>
-        @for (page of site.linkedPages(); track page.id) {
-          <li><a [routerLink]="['/', page.slug]">{{ page.title }}</a></li>
-        }
-      </ul>
+      <div class="footer__col">
+        <p class="footer__label">Pages</p>
+        <ul class="footer__list" aria-label="Pages">
+          <li><a routerLink="/work">Work</a></li>
+          <li><a routerLink="/about">About</a></li>
+          <li><a routerLink="/contact">Contact</a></li>
+          <li><a routerLink="/cv">CV</a></li>
+          @for (page of site.linkedPages(); track page.id) {
+            <li><a [routerLink]="['/', page.slug]">{{ page.title }}</a></li>
+          }
+        </ul>
+      </div>
     </div>
 
     <p class="footer__colophon">
@@ -68,11 +78,22 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
       gap: var(--folio-space-5);
     }
 
-    @media (min-width: 768px) { .footer__inner { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* The person takes half; the two lists share the rest, so the middle is never empty. */
+    @media (min-width: 768px) { .footer__inner { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--folio-space-6); } }
 
-    .footer__email { font-family: var(--folio-font-display); font-size: var(--folio-step-1); text-decoration: none; overflow-wrap: anywhere; }
-    .footer__muted { color: var(--folio-text-muted); margin: var(--folio-space-2) 0 0; }
-    .footer__list { display: grid; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
+    .footer__col--lead { display: grid; gap: var(--folio-space-2); align-content: start; }
+    .footer__name { font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-1); margin: 0; line-height: 1.2; }
+    .footer__headline { margin: 0; color: var(--folio-text-muted); max-inline-size: 36ch; }
+    .footer__email {
+      font-size: var(--folio-step-0);
+      overflow-wrap: anywhere;
+      margin-block-start: var(--folio-space-2);
+      justify-self: start;
+    }
+    .footer__muted { display: inline-flex; align-items: center; gap: 0.4em; color: var(--folio-text-muted); margin: 0; }
+    .footer__muted folio-icon { color: var(--folio-text-muted); }
+    .footer__label { margin: 0 0 var(--folio-space-3); font-weight: 500; color: var(--folio-text); }
+    .footer__list { display: grid; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; font-size: var(--folio-step-0); }
     .footer__list a { text-decoration: none; color: var(--folio-text-muted); display: inline-flex; align-items: center; gap: 0.45em; }
     .footer__list a:hover { color: var(--folio-text); }
 
