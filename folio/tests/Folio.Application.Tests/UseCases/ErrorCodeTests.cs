@@ -122,6 +122,10 @@ public static class ErrorCodeTests
         Check.Fails(await noChannel.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane", null), default),
             "cv.no_email_channel", "a portfolio with no email sender cannot send the CV");
 
+        var unconfigured = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { new EmailRecorder { Configured = false } }, w.Uow, w.Clock);
+        Check.Fails(await unconfigured.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane", null), default),
+            "cv.no_email_channel", "and so can one whose SMTP section is unset, rather than telling the visitor a mail left");
+
         var mailbox = new EmailRecorder();
         var withMail = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { mailbox }, w.Uow, w.Clock);
         var issued = 0;
@@ -182,9 +186,13 @@ public static class ErrorCodeTests
         public Task<Result<bool>> CanReceive(string address, CancellationToken ct) => Task.FromResult(Result<bool>.Ok(Receives));
     }
 
-    private sealed class EmailRecorder : INotificationSender
+    private sealed class EmailRecorder : INotificationSender, IOptionalSender
     {
         public int Sent { get; private set; }
+
+        public bool Configured { get; init; } = true;
+
+        public bool IsConfigured => Configured;
 
         public Channel Channel => Channel.Email;
 

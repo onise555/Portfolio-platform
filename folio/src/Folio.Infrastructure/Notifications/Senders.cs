@@ -10,21 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace Folio.Infrastructure.Notifications;
 
-/// <summary>
-/// A sender that can be switched off by configuration, and says so.
-///
-/// <para>ADR-25 has every integration disable itself when its section is absent, and the email
-/// sender does that by answering success - a notification routed to unconfigured SMTP is not a
-/// failure the outbox should retry. That answer is right for a routed channel and wrong for a
-/// fallback: when Telegram is down and the message is handed to email instead, "sent" has to
-/// mean somebody will read it. This is how the handler tells the two apart without asking the
-/// options of a sender it is not supposed to know the type of.</para>
-/// </summary>
-public interface IOptionalSender
-{
-    bool IsConfigured { get; }
-}
-
 public sealed class EmailOptions
 {
     public string Host { get; set; } = string.Empty;

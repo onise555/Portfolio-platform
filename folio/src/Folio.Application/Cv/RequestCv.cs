@@ -93,7 +93,9 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
         // mint a link, tell the owner somebody asked, or count toward the daily cap.
         var sender = _senders.FirstOrDefault(s => s.Channel == Channel.Email);
 
-        if (sender is null)
+        // A sender that is registered but unconfigured answers success to the outbox, which is
+        // right for a routed notice and wrong here: "sent" to a visitor has to mean a mail left.
+        if (sender is null || sender is IOptionalSender { IsConfigured: false })
             return Result<bool>.Fail(new Error("cv.no_email_channel",
                 "This portfolio cannot send email."));
 
