@@ -46,6 +46,8 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
             // The screening use case and endpoint are real; the model's judgement is a script.
             services.RemoveAll<Folio.Application.Abstractions.IFeedbackModerator>();
             services.AddSingleton<Folio.Application.Abstractions.IFeedbackModerator, ScriptedFeedbackModerator>();
+            services.RemoveAll<Folio.Application.Abstractions.IRepositoryReader>();
+            services.AddSingleton<Folio.Application.Abstractions.IRepositoryReader, ScriptedRepositoryReader>();
         });
 
         // Open, so the webhook can be driven. The gate's other two answers are proved without a

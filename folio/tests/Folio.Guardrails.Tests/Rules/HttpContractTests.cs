@@ -574,6 +574,39 @@ public static class HttpContractTests
         Check.True(workCreated.StatusCode == HttpStatusCode.Created,
             $"a work item to edit from two tabs at once ({(int)workCreated.StatusCode})");
 
+        // SPEC 3.5: a repository address in, a draft out, the owner's yes creates the piece.
+        var drafted = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/subtitle-memory" });
+        var repoDraft = drafted.IsSuccessStatusCode ? await drafted.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(drafted.IsSuccessStatusCode && repoDraft.GetProperty("title").GetString() == "Subtitle Memory"
+                   && repoDraft.GetProperty("technologies").GetArrayLength() == 2 && repoDraft.GetProperty("body").GetString()!.StartsWith("# Subtitle", StringComparison.Ordinal),
+            $"a GitHub repository comes back as a draft with its stack and README ({(int)drafted.StatusCode})");
+        var elsewhere = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://gitlab.com/onise/subtitle-memory" });
+        Check.True(elsewhere.StatusCode == HttpStatusCode.BadRequest && await CodeOf(elsewhere) == "repository.unsupported_host",
+            "another host is refused by name");
+        var missingRepo = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/nothing-here" });
+        Check.True(missingRepo.StatusCode == HttpStatusCode.BadRequest && await CodeOf(missingRepo) == "repository.unreachable",
+            "and a repository the host does not answer for says so");
+
+        var confirmedRepo = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository/confirm",
+            new { draft = repoDraft, disciplineIds = new[] { disciplineId } });
+        var repoMade = confirmedRepo.IsSuccessStatusCode ? await confirmedRepo.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(confirmedRepo.StatusCode == HttpStatusCode.Created && repoMade.GetProperty("blocks").GetInt32() == 1
+                   && repoMade.GetProperty("technologies").GetInt32() == 2,
+            $"confirming creates the piece with its README block and two technologies ({(int)confirmedRepo.StatusCode} {await CodeOf(confirmedRepo)})");
+        if (confirmedRepo.StatusCode == HttpStatusCode.Created)
+        {
+            var repoItem = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work/{repoMade.GetProperty("workItemId").GetGuid()}");
+            var codeFacet = repoItem.GetProperty("facets").EnumerateArray().First(f => f.GetProperty("type").GetString() == "Code");
+            Check.True(codeFacet.GetProperty("code").GetProperty("repositoryUrl").GetString() == "https://github.com/onise/subtitle-memory",
+                "and the piece carries the repository on its code facet");
+        }
+        Check.True((await visitor.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/subtitle-memory" })).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot draft into anybody's portfolio");
+
         if (workCreated.StatusCode == HttpStatusCode.Created)
         {
             var workId = await workCreated.Content.ReadFromJsonAsync<Guid>();

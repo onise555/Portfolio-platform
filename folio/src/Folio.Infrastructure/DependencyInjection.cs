@@ -126,6 +126,9 @@ public static class DependencyInjection
         // SPEC §3.5: a CV in, a draft out. PdfPig reads the words; the model reads them into the
         // profile's shapes when there is one, and the headings and dates are read by rule when not.
         services.AddSingleton<IDocumentTextExtractor, Cv.PdfTextExtractor>();
+        // SPEC §3.5: a repository address in, a draft of the piece out. Public repositories need
+        // no key; GitHub:Token raises the limit and opens the owner's private ones.
+        services.AddHttpClient<IRepositoryReader, Repositories.GitHubRepositoryReader>().AddFolioResilience();
         if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
             services.AddHttpClient<ICvParser, Cv.ModelCvParser>().AddFolioResilience();
         else
@@ -242,6 +245,7 @@ public static class DependencyInjection
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
             services.Configure<EmbeddingOptions>(configuration.GetSection("Embeddings"));
             services.Configure<Moderation.ModerationOptions>(configuration.GetSection("Moderation"));
+            services.Configure<Repositories.GitHubOptions>(configuration.GetSection("GitHub"));
             services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
@@ -266,6 +270,7 @@ public static class DependencyInjection
             services.Configure<Assistant.ModelOptions>(_ => { });
             services.Configure<EmbeddingOptions>(_ => { });
             services.Configure<Moderation.ModerationOptions>(_ => { });
+            services.Configure<Repositories.GitHubOptions>(_ => { });
             services.Configure<Visits.VisitOptions>(_ => { });
         }
 

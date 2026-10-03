@@ -151,6 +151,8 @@ POST /api/v1/portfolios/{portfolioId}/share-links -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/themes -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/threads -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/work -> 201,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/work/from-repository -> 200,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/work/from-repository/confirm -> 201,400,401,403,404,409,500
 POST /api/v1/public/portfolios/{portfolioId}/feedback -> 201
 POST /api/v1/public/portfolios/{slug}/cv/request -> 202,400,404,409,500
 POST /api/v1/public/portfolios/{slug}/visits -> 204,400,404,409,500

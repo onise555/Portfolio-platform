@@ -138,6 +138,26 @@ public static class WorkEndpoints
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Creates the item; facets are attached afterwards, one call each.");
 
+        // SPEC 3.5: a repository address in, a draft of the piece out; the owner's yes creates it
+        // through the same three commands a hand-made piece goes through.
+        scoped.MapPost("/from-repository", (Guid portfolioId, RepositoryDraftRequest r, ICurrentUser user,
+                ICommandHandler<DraftFromRepositoryCommand, RepositoryDraftDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new DraftFromRepositoryCommand(actor, portfolioId, r.RepositoryUrl), ct)))
+            .WithName("DraftWorkFromRepository")
+            .Produces<RepositoryDraftDto>(StatusCodes.Status200OK)
+            .WithSummary("Reads a GitHub repository into a draft: title, summary, stack, README as the body. Nothing is created.");
+
+        scoped.MapPost("/from-repository/confirm", async (Guid portfolioId, ConfirmRepositoryDraftRequest r, ICurrentUser user,
+            ICommandHandler<ConfirmRepositoryDraftCommand, RepositoryImportResultDto> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            var result = await h.Handle(new ConfirmRepositoryDraftCommand(actor, portfolioId, r.Draft, r.DisciplineIds ?? Array.Empty<Guid>()), ct);
+            return ApiResults.Created(result, made => $"/api/v1/work/{made.WorkItemId}");
+        })
+            .WithName("ConfirmWorkFromRepository")
+            .Produces<RepositoryImportResultDto>(StatusCodes.Status201Created)
+            .WithSummary("Creates the piece from the draft, corrected or not: the item, its code facet, its README block.");
+
         var item = app.MapGroup("/api/v1/work/{workItemId:guid}").WithTags("Work").WithFolioProblems();
 
         item.MapGet("/", (Guid workItemId, ICurrentUser user,
