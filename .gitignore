@@ -54,3 +54,6 @@ folio/src/Folio.Api/*.superseded-lineage
 # mounts /media for exactly this reason, and a repository that carried uploads would put
 # somebody's files into every clone.
 folio/src/Folio.Api/media/
+
+# Local integration secrets written by folio/scripts/test-integrations.bat; never committed.
+folio/secrets.local.env
