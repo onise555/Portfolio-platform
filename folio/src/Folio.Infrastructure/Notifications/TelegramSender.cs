@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Notifications;
@@ -17,61 +19,164 @@ public sealed class TelegramOptions
 
     public string ApiBase { get; set; } = "https://api.telegram.org";
 
+    /// <summary>
+    /// The secret handed to <c>setWebhook</c> as <c>secret_token</c>, which Telegram then echoes in
+    /// <c>X-Telegram-Bot-Api-Secret-Token</c> on every update. It is the only thing that tells an
+    /// update from Telegram apart from a POST by anybody who found the route; without it the
+    /// route stays closed (ADR-25), because a webhook that accepts unsigned updates is a way for
+    /// a stranger to approve feedback.
+    /// </summary>
+    public string WebhookSecret { get; set; } = string.Empty;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BotToken);
+
+    public bool AcceptsWebhooks => !string.IsNullOrWhiteSpace(WebhookSecret);
+}
+
+/// <summary>One button under a message. <see cref="CallbackData"/> comes back verbatim when it is pressed.</summary>
+public sealed record TelegramButton(string Text, string CallbackData);
+
+/// <summary>
+/// What a message asks the reader to do next: buttons under it, or a reply to it.
+///
+/// <para>Two shapes rather than Telegram's full keyboard model, because these are the two SPEC 5
+/// needs - approve, reject and reply under a feedback notice, and a forced reply to collect the
+/// reply's text - and a type that models what nothing sends is a type nobody tests.</para>
+/// </summary>
+public sealed record TelegramReplyMarkup(
+    IReadOnlyList<TelegramButton>? Buttons = null, bool ForceReply = false, string? Placeholder = null)
+{
+    public static TelegramReplyMarkup Inline(IEnumerable<TelegramButton> buttons) => new(buttons.ToList());
+
+    public static TelegramReplyMarkup Reply(string placeholder) => new(null, true, placeholder);
 }
 
 /// <summary>
-/// Telegram delivery. SPEC 5 picks it over SMS because it is free, instant, and can carry the
-/// approve/reject buttons that let feedback be moderated from a phone.
+/// The three Bot API calls this system makes, behind a port so a test can watch them.
 ///
-/// <para>The failure this is written around: a sender that swallows its own errors is worse than
-/// no sender at all, because the outbox marks the message delivered and nobody ever learns the
-/// notification did not arrive. So every failure path here returns a failed <see cref="Result"/>
-/// and the handler above turns that into a retry.</para>
+/// <para>Separated from <see cref="TelegramSender"/> when the webhook arrived: the sender is one
+/// channel out, and answering a button press or editing the message it was on are not
+/// notifications. Both halves need the same token, the same base address and the same failure
+/// shape, so there is one client and two callers.</para>
 /// </summary>
-public sealed class TelegramSender : INotificationSender, IOptionalSender
+public interface ITelegramClient
 {
+    bool IsConfigured { get; }
+
+    /// <summary><paramref name="html"/> is already escaped - see <see cref="TelegramText"/>.</summary>
+    Task<Result> SendMessage(string chatId, string html, TelegramReplyMarkup? markup, CancellationToken ct);
+
+    /// <summary>Dismisses the spinner on a pressed button, with a short toast when there is something to say.</summary>
+    Task<Result> AnswerCallbackQuery(string callbackQueryId, string? text, CancellationToken ct);
+
+    Task<Result> EditMessageText(string chatId, long messageId, string html, CancellationToken ct);
+}
+
+/// <summary>
+/// Telegram's HTML flavour, which is the safe one.
+///
+/// <para>The sender used Markdown and wrapped the body in nothing, so a visitor whose feedback
+/// contained an underscore or an asterisk produced a message Telegram refused as "can't parse
+/// entities" - a 400 on the one channel chosen for being reliable, caused by punctuation. HTML has
+/// three characters to escape and nothing else to get wrong.</para>
+/// </summary>
+public static class TelegramText
+{
+    public static string Escape(string text) =>
+        text.Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal);
+
+    /// <summary>A bold subject over a plain body, or the body alone when there is no subject.</summary>
+    public static string Compose(string subject, string body) =>
+        string.IsNullOrWhiteSpace(subject) ? Escape(body) : $"<b>{Escape(subject)}</b>\n\n{Escape(body)}";
+}
+
+/// <summary>
+/// The Bot API over a typed <see cref="HttpClient"/>, with the resilience pipeline every outbound
+/// call here gets.
+///
+/// <para>The failure this is written around: a client that swallows its own errors is worse than
+/// none at all, because the outbox marks the message delivered and nobody ever learns the
+/// notification did not arrive. So every failure path returns a failed <see cref="Result"/> and
+/// the caller decides whether that means a retry.</para>
+/// </summary>
+public sealed class TelegramClient : ITelegramClient
+{
+    // Omitted rather than null, so a message without buttons does not send `reply_markup: null`
+    // and leave Telegram to decide what that means.
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     private readonly HttpClient _http;
     private readonly IOptions<TelegramOptions> _options;
-    private readonly ILogger<TelegramSender> _logger;
+    private readonly ILogger<TelegramClient> _logger;
 
-    public TelegramSender(
-        HttpClient http, IOptions<TelegramOptions> options, ILogger<TelegramSender> logger)
+    public TelegramClient(
+        HttpClient http, IOptions<TelegramOptions> options, ILogger<TelegramClient> logger)
     {
         _http = http;
         _options = options;
         _logger = logger;
     }
 
-    public Channel Channel => Channel.Telegram;
-
     public bool IsConfigured => _options.Value.IsConfigured;
 
-    public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
+    public Task<Result> SendMessage(
+        string chatId, string html, TelegramReplyMarkup? markup, CancellationToken ct) =>
+        Call("sendMessage", new
+        {
+            chat_id = chatId,
+            text = html,
+            parse_mode = "HTML",
+            reply_markup = Markup(markup),
+        }, ct);
+
+    public Task<Result> AnswerCallbackQuery(string callbackQueryId, string? text, CancellationToken ct) =>
+        Call("answerCallbackQuery", new { callback_query_id = callbackQueryId, text }, ct);
+
+    public Task<Result> EditMessageText(string chatId, long messageId, string html, CancellationToken ct) =>
+        Call("editMessageText", new
+        {
+            chat_id = chatId,
+            message_id = messageId,
+            text = html,
+            parse_mode = "HTML",
+        }, ct);
+
+    private static object? Markup(TelegramReplyMarkup? markup) => markup switch
+    {
+        null => null,
+        { ForceReply: true } => new { force_reply = true, input_field_placeholder = markup.Placeholder },
+        { Buttons: { Count: > 0 } buttons } => new
+        {
+            inline_keyboard = new[]
+            {
+                buttons.Select(b => new { text = b.Text, callback_data = b.CallbackData }).ToArray(),
+            },
+        },
+        _ => null,
+    };
+
+    private async Task<Result> Call(string method, object payload, CancellationToken ct)
     {
         var options = _options.Value;
 
         if (!options.IsConfigured)
         {
             // Not an exception: the owner has not finished setting this up, and retrying will
-            // not change that. Logged once at warning so it is visible without being noise.
-            _logger.LogWarning("Telegram is not configured; {Subject} was not sent.", subject);
+            // not change that. Logged at warning so it is visible without being noise.
+            _logger.LogWarning("Telegram is not configured; {Method} was not called.", method);
             return Result.Fail(new Error("telegram.not_configured", "No Telegram bot token is set."));
         }
 
-        if (string.IsNullOrWhiteSpace(address))
-            return Result.Fail(new Error("telegram.no_chat", "No Telegram chat id for this portfolio."));
-
-        var url = $"{options.ApiBase.TrimEnd('/')}/bot{options.BotToken}/sendMessage";
+        var url = $"{options.ApiBase.TrimEnd('/')}/bot{options.BotToken}/{method}";
 
         try
         {
-            var response = await _http.PostAsJsonAsync(url, new
-            {
-                chat_id = address,
-                text = string.IsNullOrWhiteSpace(subject) ? body : $"*{subject}*\n\n{body}",
-                parse_mode = "Markdown",
-            }, ct);
+            var response = await _http.PostAsJsonAsync(url, payload, Json, ct);
 
             if (!response.IsSuccessStatusCode)
                 return Result.Fail(new Error("telegram.send_failed",
@@ -83,8 +188,54 @@ public sealed class TelegramSender : INotificationSender, IOptionalSender
         {
             // Returned rather than thrown, so the outbox decides whether to retry - which is
             // the component that knows how many times it has already tried.
-            _logger.LogWarning(ex, "Telegram send failed for {Subject}.", subject);
+            _logger.LogWarning(ex, "Telegram {Method} failed.", method);
             return Result.Fail(new Error("telegram.unreachable", "Telegram could not be reached."));
         }
+    }
+}
+
+/// <summary>
+/// Telegram delivery. SPEC 5 picks it over SMS because it is free, instant, and can carry the
+/// approve/reject buttons that let feedback be moderated from a phone - which it now does: a
+/// notice that names actions goes out with a button per action, and the webhook answers them.
+/// </summary>
+public sealed class TelegramSender : INotificationSender, IActionableNotificationSender, IOptionalSender
+{
+    private readonly ITelegramClient _client;
+    private readonly ILogger<TelegramSender> _logger;
+
+    public TelegramSender(ITelegramClient client, ILogger<TelegramSender> logger)
+    {
+        _client = client;
+        _logger = logger;
+    }
+
+    public Channel Channel => Channel.Telegram;
+
+    public bool IsConfigured => _client.IsConfigured;
+
+    public Task<Result> Send(string address, string subject, string body, CancellationToken ct) =>
+        Send(address, subject, body, Array.Empty<NotificationAction>(), ct);
+
+    public Task<Result> Send(
+        string address, string subject, string body,
+        IReadOnlyList<NotificationAction> actions, CancellationToken ct)
+    {
+        if (!IsConfigured)
+        {
+            _logger.LogWarning("Telegram is not configured; {Subject} was not sent.", subject);
+            return Task.FromResult(Result.Fail(
+                new Error("telegram.not_configured", "No Telegram bot token is set.")));
+        }
+
+        if (string.IsNullOrWhiteSpace(address))
+            return Task.FromResult(Result.Fail(
+                new Error("telegram.no_chat", "No Telegram chat id for this portfolio.")));
+
+        var markup = actions.Count == 0
+            ? null
+            : TelegramReplyMarkup.Inline(actions.Select(a => new TelegramButton(a.Label, a.Data)));
+
+        return _client.SendMessage(address, TelegramText.Compose(subject, body), markup, ct);
     }
 }

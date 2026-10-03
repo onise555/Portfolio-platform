@@ -77,6 +77,10 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         var subject = notice.Subject.For(recipient.Locale);
         var body = notice.Body.For(recipient.Locale);
 
+        var actions = (notice.Actions ?? Array.Empty<NoticeAction>())
+            .Select(a => new NotificationAction(a.Label.For(recipient.Locale), a.Data))
+            .ToList();
+
         // SPEC 9's degradation row for Telegram reads "switch to mail", and until this it read
         // "retry five times and park": a Telegram outage threw on the first channel, the outbox
         // backed off for half an hour, and the owner - whose email address was known the whole
@@ -125,7 +129,7 @@ public abstract class NotificationHandler : IOutboxMessageHandler
                     channel, notice.PortfolioId.Value, subject);
                 continue;
             }
-            var sent = await sender.Send(address, subject, body, ct);
+            var sent = await Deliver(sender, address, subject, body, actions, ct);
 
             if (sent.IsSuccess)
             {
@@ -166,6 +170,17 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
         await FallBackToEmail(recipient.Email, subject, body, telegramFailure, ct);
     }
+
+    /// <summary>
+    /// The actions go to a sender that can show them; everybody else gets the words. The plain
+    /// path is untouched, so a channel that cannot draw a button never learns there was one.
+    /// </summary>
+    private static Task<Result> Deliver(
+        INotificationSender sender, string address, string subject, string body,
+        IReadOnlyList<NotificationAction> actions, CancellationToken ct) =>
+        sender is IActionableNotificationSender able && actions.Count > 0
+            ? able.Send(address, subject, body, actions, ct)
+            : sender.Send(address, subject, body, ct);
 
     /// <summary>
     /// The Telegram row of SPEC 9's degradation matrix: the same notice, by mail, now.
@@ -267,7 +282,17 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         return (owner?.Email.Value ?? string.Empty, locale);
     }
 
-    /// <summary>One thing worth telling somebody, and who it concerns.</summary>
+    /// <summary>
+    /// Something the reader can do about a notice, in both languages, with the data that comes
+    /// back when they do. Resolved to one language alongside the subject and body.
+    /// </summary>
+    protected sealed record NoticeAction(Text Label, string Data);
+
+    /// <summary>
+    /// One thing worth telling somebody, who it concerns, and - when there is something to be
+    /// done about it from where it is read - what.
+    /// </summary>
     protected sealed record Notice(
-        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body);
+        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body,
+        IReadOnlyList<NoticeAction>? Actions = null);
 }

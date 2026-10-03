@@ -383,6 +383,7 @@ try
     app.MapMediaFiles();
     app.MapErrorCatalogue();
     app.MapSearchEndpoints();
+    app.MapTelegramEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);
     app.Run();

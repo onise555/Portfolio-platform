@@ -1,0 +1,306 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Folio.Application.Abstractions;
+using Folio.Application.Feedbacks;
+using Folio.Domain.Common;
+using Folio.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Folio.Infrastructure.Notifications;
+
+/// <summary>Whether an update at the webhook may be read at all.</summary>
+public enum TelegramWebhookAdmission
+{
+    /// <summary>No secret is configured, so the route is not open. ADR-25.</summary>
+    NotConfigured,
+
+    /// <summary>The secret token was missing or wrong.</summary>
+    Refused,
+
+    Accepted,
+}
+
+/// <summary>
+/// The door in front of the webhook: the one check that tells Telegram apart from anybody who
+/// found the route.
+///
+/// <para>Pure, so it can be proved without a host. A webhook that approves feedback is a write
+/// endpoint with no session on it; this comparison is its whole authorization, and the kind of
+/// thing that is worth a test that does not depend on how the endpoint happens to read a
+/// header.</para>
+/// </summary>
+public static class TelegramWebhookGate
+{
+    /// <summary>Set by <c>setWebhook(secret_token)</c>; Telegram sends it on every update.</summary>
+    public const string HeaderName = "X-Telegram-Bot-Api-Secret-Token";
+
+    public static readonly Error NotConfigured = new("telegram.webhook_not_found",
+        "No Telegram webhook secret is configured, so this route is not open.");
+
+    public static readonly Error Refused = new("telegram.webhook_refused",
+        "The webhook secret token is missing or wrong.");
+
+    public static TelegramWebhookAdmission Check(TelegramOptions options, string? presented)
+    {
+        if (!options.AcceptsWebhooks) return TelegramWebhookAdmission.NotConfigured;
+
+        if (string.IsNullOrEmpty(presented)) return TelegramWebhookAdmission.Refused;
+
+        // Constant time, because a secret compared byte by byte leaks its length and its prefix
+        // to anybody who can measure the answer.
+        var expected = Encoding.UTF8.GetBytes(options.WebhookSecret);
+        var given = Encoding.UTF8.GetBytes(presented);
+
+        return CryptographicOperations.FixedTimeEquals(expected, given)
+            ? TelegramWebhookAdmission.Accepted
+            : TelegramWebhookAdmission.Refused;
+    }
+}
+
+/// <summary>What the processor did with an update. Reported back so a caller - and a test - can tell.</summary>
+public enum TelegramWebhookOutcome
+{
+    /// <summary>Not from the owner's chat, or not something this bot answers. Telegram still gets 200.</summary>
+    Ignored,
+
+    Approved,
+    Rejected,
+
+    /// <summary>The reply button: a forced-reply prompt was sent and the next reply to it posts the text.</summary>
+    ReplyRequested,
+
+    Replied,
+
+    /// <summary>The owner pressed something the domain would not allow; the reason went back to the chat.</summary>
+    Refused,
+}
+
+/// <summary>
+/// The other half of the buttons: what happens when one is pressed.
+///
+/// <para>SPEC 5 chooses Telegram because "you put [Approve] [Reject] [Reply] right in the message
+/// and moderate feedback from your phone". The buttons went out with the notice; this is what
+/// answers them. Every press runs the same use case the admin runs - <c>ModerateFeedback</c>,
+/// <c>ReplyToFeedback</c> - as the portfolio's owner, so the phone has no second way into the
+/// domain and no rule the admin enforces is skipped from it.</para>
+///
+/// <para>Only the owner's chat is honoured. The chat id is looked up against what the owner
+/// connected in their notification settings; an update from any other chat is ignored and
+/// answered 200, because telling a stranger that their press was refused tells them the route
+/// is live and that there is something behind it to refuse.</para>
+///
+/// <para>The update is read as a <see cref="JsonElement"/> rather than bound to a record. Telegram
+/// sends dozens of members this system has no use for and adds more with every release, and the
+/// API refuses unknown members on every bound request body - which is right for this API's own
+/// contract and would make the webhook break on the next Bot API version.</para>
+/// </summary>
+public sealed class TelegramWebhookProcessor
+{
+    /// <summary>The callback data under a feedback notice: an action and the feedback it is about.</summary>
+    private static readonly Regex CallbackData = new(
+        @"^fb:(approve|reject|reply):([0-9a-fA-F]{32}|[0-9a-fA-F-]{36})$", RegexOptions.Compiled);
+
+    /// <summary>The prompt the reply button sends, which the owner's reply then quotes.</summary>
+    private static readonly Regex ReplyPrompt = new(
+        @"Reply to feedback ([0-9a-fA-F]{32})", RegexOptions.Compiled);
+
+    public const string RejectionReason = "Rejected from Telegram.";
+
+    private readonly FolioDbContext _db;
+    private readonly ITelegramClient _telegram;
+    private readonly ICommandHandler<ModerateFeedbackCommand, bool> _moderate;
+    private readonly ICommandHandler<ReplyToFeedbackCommand, bool> _reply;
+    private readonly ILogger<TelegramWebhookProcessor> _logger;
+
+    public TelegramWebhookProcessor(
+        FolioDbContext db,
+        ITelegramClient telegram,
+        ICommandHandler<ModerateFeedbackCommand, bool> moderate,
+        ICommandHandler<ReplyToFeedbackCommand, bool> reply,
+        ILogger<TelegramWebhookProcessor> logger)
+    {
+        _db = db;
+        _telegram = telegram;
+        _moderate = moderate;
+        _reply = reply;
+        _logger = logger;
+    }
+
+    public async Task<TelegramWebhookOutcome> Handle(JsonElement update, CancellationToken ct)
+    {
+        if (update.ValueKind != JsonValueKind.Object) return TelegramWebhookOutcome.Ignored;
+
+        if (update.TryGetProperty("callback_query", out var callback) && callback.ValueKind == JsonValueKind.Object)
+            return await OnCallback(callback, ct);
+
+        if (update.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object)
+            return await OnMessage(message, ct);
+
+        return TelegramWebhookOutcome.Ignored;
+    }
+
+    private async Task<TelegramWebhookOutcome> OnCallback(JsonElement callback, CancellationToken ct)
+    {
+        var callbackId = Text(callback, "id");
+        var data = Text(callback, "data");
+
+        if (callbackId is null || data is null) return TelegramWebhookOutcome.Ignored;
+        if (!callback.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object)
+            return TelegramWebhookOutcome.Ignored;
+
+        var chatId = ChatIdOf(message);
+        if (chatId is null) return TelegramWebhookOutcome.Ignored;
+
+        var match = CallbackData.Match(data);
+        if (!match.Success || !Guid.TryParse(match.Groups[2].Value, out var feedbackId))
+            return TelegramWebhookOutcome.Ignored;
+
+        var owner = await OwnerOf(chatId, ct);
+        if (owner is null) return TelegramWebhookOutcome.Ignored;
+
+        var messageId = Number(message, "message_id");
+        var original = Text(message, "text") ?? string.Empty;
+
+        return match.Groups[1].Value switch
+        {
+            "approve" => await Moderate(owner.Value, feedbackId, true, callbackId, chatId, messageId, original, ct),
+            "reject" => await Moderate(owner.Value, feedbackId, false, callbackId, chatId, messageId, original, ct),
+            _ => await AskForReply(feedbackId, callbackId, chatId, ct),
+        };
+    }
+
+    private async Task<TelegramWebhookOutcome> Moderate(
+        UserId owner, Guid feedbackId, bool approve, string callbackId, string chatId,
+        long? messageId, string original, CancellationToken ct)
+    {
+        var result = await _moderate.Handle(
+            new ModerateFeedbackCommand(owner.Value, feedbackId, approve, approve ? null : RejectionReason), ct);
+
+        if (result.IsFailure)
+        {
+            // The domain's own sentence, on the phone: "Only pending feedback can be approved."
+            // is the answer to pressing a button twice, and it is already written.
+            await _telegram.AnswerCallbackQuery(callbackId, result.Error.Message, ct);
+            return TelegramWebhookOutcome.Refused;
+        }
+
+        var verdict = approve ? "Approved" : "Rejected";
+
+        await _telegram.AnswerCallbackQuery(callbackId, $"{verdict}.", ct);
+
+        // The message says what happened to it, and the buttons go: editing a message replaces
+        // its markup, so a decided notice cannot be decided again from the same screen.
+        if (messageId is { } id)
+            await _telegram.EditMessageText(
+                chatId, id, $"{TelegramText.Escape(original)}\n\n<b>{verdict}</b>", ct);
+
+        _logger.LogInformation("Feedback {FeedbackId} was {Verdict} from Telegram.", feedbackId, verdict.ToLowerInvariant());
+
+        return approve ? TelegramWebhookOutcome.Approved : TelegramWebhookOutcome.Rejected;
+    }
+
+    private async Task<TelegramWebhookOutcome> AskForReply(
+        Guid feedbackId, string callbackId, string chatId, CancellationToken ct)
+    {
+        await _telegram.AnswerCallbackQuery(callbackId, "Send your reply as a response to the next message.", ct);
+
+        // The feedback id travels in the prompt, so the reply - which arrives as a separate update
+        // with nothing but the quoted prompt to tie it to anything - can be matched back.
+        var prompt = $"Reply to feedback {feedbackId:N}\nSend your reply as a response to this message.";
+
+        var sent = await _telegram.SendMessage(
+            chatId, TelegramText.Escape(prompt), TelegramReplyMarkup.Reply("Your reply"), ct);
+
+        if (sent.IsFailure)
+            _logger.LogWarning("The reply prompt for {FeedbackId} was not sent: {Code}.", feedbackId, sent.Error.Code);
+
+        return TelegramWebhookOutcome.ReplyRequested;
+    }
+
+    private async Task<TelegramWebhookOutcome> OnMessage(JsonElement message, CancellationToken ct)
+    {
+        var chatId = ChatIdOf(message);
+        var text = Text(message, "text");
+
+        if (chatId is null || string.IsNullOrWhiteSpace(text)) return TelegramWebhookOutcome.Ignored;
+
+        // Ordinary chatter in the owner's chat is not for this bot. Only a reply to the prompt
+        // the reply button sent is read.
+        if (!message.TryGetProperty("reply_to_message", out var quoted) || quoted.ValueKind != JsonValueKind.Object)
+            return TelegramWebhookOutcome.Ignored;
+
+        var match = ReplyPrompt.Match(Text(quoted, "text") ?? string.Empty);
+        if (!match.Success || !Guid.TryParse(match.Groups[1].Value, out var feedbackId))
+            return TelegramWebhookOutcome.Ignored;
+
+        var owner = await OwnerOf(chatId, ct);
+        if (owner is null) return TelegramWebhookOutcome.Ignored;
+
+        var result = await _reply.Handle(new ReplyToFeedbackCommand(owner.Value.Value, feedbackId, text), ct);
+
+        if (result.IsFailure)
+        {
+            await _telegram.SendMessage(chatId, TelegramText.Escape(result.Error.Message), null, ct);
+            return TelegramWebhookOutcome.Refused;
+        }
+
+        await _telegram.SendMessage(chatId, "Reply posted.", null, ct);
+
+        _logger.LogInformation("Feedback {FeedbackId} was replied to from Telegram.", feedbackId);
+
+        return TelegramWebhookOutcome.Replied;
+    }
+
+    /// <summary>
+    /// The owner behind a chat, or null when no portfolio connected this chat - which is the
+    /// case for every stranger and the reason the webhook ignores them.
+    /// </summary>
+    private async Task<UserId?> OwnerOf(string chatId, CancellationToken ct)
+    {
+        var settings = await _db.NotificationSettings.AsNoTracking()
+            .Where(s => s.TelegramChatId == chatId)
+            .Select(s => new { s.PortfolioId })
+            .FirstOrDefaultAsync(ct);
+
+        if (settings is null)
+        {
+            _logger.LogDebug("A Telegram update from a chat no portfolio connected was ignored.");
+            return null;
+        }
+
+        var portfolio = await _db.Portfolios.AsNoTracking()
+            .Where(p => p.Id == settings.PortfolioId)
+            .Select(p => new { p.OwnerId })
+            .FirstOrDefaultAsync(ct);
+
+        return portfolio?.OwnerId;
+    }
+
+    private static string? ChatIdOf(JsonElement message)
+    {
+        if (!message.TryGetProperty("chat", out var chat) || chat.ValueKind != JsonValueKind.Object) return null;
+        if (!chat.TryGetProperty("id", out var id)) return null;
+
+        return id.ValueKind switch
+        {
+            JsonValueKind.Number => id.GetInt64().ToString(CultureInfo.InvariantCulture),
+            JsonValueKind.String => id.GetString(),
+            _ => null,
+        };
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static long? Number(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt64(out var number)
+            ? number
+            : null;
+}

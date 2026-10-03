@@ -99,7 +99,11 @@ public static class DependencyInjection
         // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
         // second key: there is one model for this deployment or there is none.
         services.AddHttpClient<IAltTextSuggester, Media.ModelAltTextSuggester>().AddFolioResilience();
-        services.AddHttpClient<INotificationSender, Notifications.TelegramSender>().AddFolioResilience();
+        // One Bot API client, two callers: the sender that carries a notice out and the webhook
+        // processor that answers what the owner pressed under it.
+        services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();
+        services.AddScoped<INotificationSender, Notifications.TelegramSender>();
+        services.AddScoped<Notifications.TelegramWebhookProcessor>();
         services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
         services.AddScoped<INotificationSender, Notifications.EmailSender>();

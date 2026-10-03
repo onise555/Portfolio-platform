@@ -133,6 +133,7 @@ POST /api/v1/share-links/{shareLinkId}/revoke -> 204,400,401,403,404,409,500
 POST /api/v1/suppressions -> 204,400,401,403,404,409,500
 POST /api/v1/tags -> 201,400,401,403,404,409,500
 POST /api/v1/technologies -> 201,400,401,403,404,409,500
+POST /api/v1/telegram/webhook -> 200,400,401,404,409,500
 POST /api/v1/themes/{themeId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/tools -> 201,400,401,403,404,409,500
 POST /api/v1/users -> 201,400,401,403,404,409,500
@@ -160,8 +161,8 @@ PUT /api/v1/portfolios/{id}/education -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/experience -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/feedback-policy -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/languages -> 204,400,401,403,404,409,500
-PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/locale -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/profile -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/sections -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/seo -> 204,400,401,403,404,409,500

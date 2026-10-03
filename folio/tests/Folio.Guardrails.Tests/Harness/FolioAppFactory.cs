@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Folio.Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,6 +17,12 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
 {
     private readonly string _database = $"Data Source=folio-guardrails-{Guid.NewGuid():N}.db";
 
+    /// <summary>The secret the webhook section presents; the one in the host's configuration.</summary>
+    public const string TelegramWebhookSecret = "guardrails-telegram-secret";
+
+    /// <summary>Everything the application asked Telegram to do, so the section can read it back.</summary>
+    public RecordingTelegramClient Telegram { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // WebApplicationFactory guesses the content root as <solution>/<assembly name>, which is
@@ -26,7 +33,17 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // Wrapped from outside so the application is unaware of it. What this measures is not an
         // assertion but the ground the assertions stand on.
         builder.ConfigureServices(services =>
-            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, EndpointRecorder>());
+        {
+            services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter, EndpointRecorder>();
+
+            // The real sender, the real processor, the real use cases; only the wire is a notebook.
+            services.RemoveAll<Folio.Infrastructure.Notifications.ITelegramClient>();
+            services.AddSingleton<Folio.Infrastructure.Notifications.ITelegramClient>(Telegram);
+        });
+
+        // Open, so the webhook can be driven. The gate's other two answers are proved without a
+        // host, because a second application for one configuration value is not worth booting.
+        builder.UseSetting("Telegram:WebhookSecret", TelegramWebhookSecret);
 
         // Development, because the actor header stands in for authentication until stage 3.
         builder.UseEnvironment(Environments.Development);
@@ -59,6 +76,11 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // is the same answer a working system and a broken one both give. The limiter itself is
         // proved at its configured value in its own section.
         builder.UseSetting("RateLimits:Credentials:PermitLimit", "200");
+
+        // Raised for the same reason. The suite leaves feedback as a visitor more than five
+        // times across its sections - the testimonial path, the consent-later path, and the
+        // notices moderated from Telegram - and the limiter is proved on the CV policy instead.
+        builder.UseSetting("RateLimits:PublicWrite:PermitLimit", "50");
 
         // Quiet, and no log files left behind by a test run.
         // ARCHITECTURE 06's budgets are only budgets when something counts. Enabled here and

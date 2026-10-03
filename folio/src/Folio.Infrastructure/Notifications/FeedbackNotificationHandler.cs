@@ -55,6 +55,33 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
             NotificationKind.NewFeedback,
             Urgency.Normal,
             new Text("New feedback", "ახალი გამოხმაურება"),
-            body);
+            body,
+            Actions(feedback));
+    }
+
+    /// <summary>
+    /// SPEC 5's [Approve] [Reject] [Reply], under the message, on the channel that can draw them.
+    ///
+    /// <para>Only what the feedback can take. A policy that publishes on arrival leaves nothing
+    /// to approve, so that notice offers only the reply; and feedback that is gone by the time
+    /// the message is delivered offers nothing, because every button would answer "not found".
+    /// The data names the feedback, not the action's outcome: what happens when it is pressed
+    /// is decided by the same use case the admin runs, through the webhook.</para>
+    /// </summary>
+    private static IReadOnlyList<NoticeAction>? Actions(Feedback? feedback)
+    {
+        if (feedback is null) return null;
+
+        var id = feedback.Id.Value.ToString("N");
+        var actions = new List<NoticeAction>();
+
+        if (feedback.Status == ModerationStatus.Pending)
+        {
+            actions.Add(new NoticeAction(new Text("Approve", "დამტკიცება"), $"fb:approve:{id}"));
+            actions.Add(new NoticeAction(new Text("Reject", "უარყოფა"), $"fb:reject:{id}"));
+        }
+
+        actions.Add(new NoticeAction(new Text("Reply", "პასუხი"), $"fb:reply:{id}"));
+        return actions;
     }
 }

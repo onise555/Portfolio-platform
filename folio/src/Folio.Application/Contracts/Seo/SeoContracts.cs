@@ -55,6 +55,12 @@ public sealed record NotificationPreferenceDto(
 public sealed record NotificationSettingsDto(
     string? TelegramChatId, IReadOnlyList<NotificationPreferenceDto> Preferences);
 
+/// <summary>
+/// What the Telegram webhook did with an update. Telegram itself reads only the status; the
+/// body is for the person debugging why a press did nothing.
+/// </summary>
+public sealed record TelegramWebhookReceiptDto(string Outcome);
+
 public sealed record SuppressionDto(
     string Address, string Reason, string? Detail,
     DateTimeOffset SuppressedAt, DateTimeOffset? ExpiresAt, bool IsActive);

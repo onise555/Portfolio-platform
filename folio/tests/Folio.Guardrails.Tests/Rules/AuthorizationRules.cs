@@ -75,6 +75,12 @@ public static class AuthorizationRules
         // times what it was meant to.
         "GET api/v1/themes/{themeId:guid}",
 
+        // Telegram's webhook. Telegram holds no session here, so the authorization is the secret
+        // token it was given at setWebhook and echoes on every update: a missing or wrong one is
+        // refused 401, and no token configured means the route answers 404. Whatever gets past
+        // that is still only honoured when it comes from the chat the owner connected.
+        "POST api/v1/telegram/webhook",
+
         // The error catalogue. Anonymous because it is the contract, not the data: it lists the
         // codes the API can answer with and what each means, and a caller learns nothing from the
         // list that they would not learn by making the request and reading the answer. Requiring a
