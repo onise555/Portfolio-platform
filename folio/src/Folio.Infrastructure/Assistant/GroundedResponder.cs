@@ -97,7 +97,7 @@ public sealed class GroundedResponder : IAssistantResponder
         ];
 
         var words = (message ?? string.Empty)
-            .Split([' ', '\t', '\n', '\r', ',', '.', '?', '!', ':', ';'],
+            .Split(new[] { ' ', '\t', '\n', '\r', ',', '.', '?', '!', ':', ';' },
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(w => w.Length > 1)
             .Where(w => !noise.Contains(w.ToLowerInvariant(), StringComparer.Ordinal))
