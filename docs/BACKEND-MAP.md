@@ -215,9 +215,21 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Infrastructure | 49 | Round trips, TPH, outbox, concurrency, slug history |
 | Guardrails | 82 | Dependency direction, aggregate shape, EF model, DI container, live HTTP |
 
-Run them with `run-tests.ps1` or `run-tests.sh`. **`dotnet test` reports success while running
-zero tests** — the four suites are `OutputType=Exe` console applications with no VSTest adapter,
-so `dotnet test` finds no test projects. The same choice blocks `dotnet stryker`.
+Run them with `run-tests.ps1` or `run-tests.sh`, or with `dotnet test`, which runs the same four
+suites through the xUnit adapter in `Folio.Suites.Tests`.
+
+**Mutation testing (BUILD-PLAN H9).** `dotnet stryker` runs from `folio/` against `Folio.Domain`
+with the adapter as its test project; `stryker-config.json` is the configuration, and its `mutate`
+globs are relative to the mutated project, not the solution - written the other way they match
+nothing, and the first run tested zero mutants. The adapter carries the mutated `Folio.Domain.dll`
+into each suite's own output before starting it, because Stryker injects it into the adapter's
+output and the suites load their own; without that step the second run scored 0.00 % with every
+mutant surviving unloaded. First recorded score, 2026-10-03, `--mutate "**/Slug.cs"`: **17 of 17
+mutants killed, 100.00 %** (16 string mutants ignored by configuration), 15 minutes at
+concurrency 1. The domain as a whole is 4270 mutants - 470 that do not compile, 1350 strings
+ignored, about 2450 to test - and every mutant runs all four suites, about 45 seconds each, so a
+full run is on the order of thirty hours on one core. Cutting that to minutes means an adapter
+variant that runs the Domain suite alone; until then the score is per file, on request.
 
 Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`, and SonarAnalyzer,
 Meziantou and Roslynator run beside them on every project (BUILD-PLAN H16). A clean build emits
