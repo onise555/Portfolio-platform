@@ -12,7 +12,8 @@ public static class WorkEndpoints
 {
     public static IEndpointRouteBuilder MapWorkEndpoints(this IEndpointRouteBuilder app)
     {
-        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false);
+        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false)
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
         pub.MapGet("/", async (string portfolioSlug, string? facets, string? disciplines, string? tags,
                 int? page, int? size, HttpContext http,

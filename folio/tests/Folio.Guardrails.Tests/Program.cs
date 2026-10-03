@@ -27,6 +27,7 @@ await HttpContractTests.Run(app);
 await RateLimitShapeTests.Run();
 await DatabaseOutageTests.Run();
 await FormGuardTests.Run();
+await EdgeCacheTests.Run(app);
 await OpenApiSnapshotRules.Run(app);
 
 // Last: it reports what every rule above actually reached.

@@ -102,6 +102,9 @@ public static class DependencyInjection
 
         // SPEC 7.3: the challenge on public forms. Off without a secret, like every integration.
         services.AddHttpClient<ITurnstileVerifier, Security.TurnstileVerifier>().AddFolioResilience();
+
+        // SPEC 6.1's last step: purge-by-tag at the edge. Off without a zone and a token.
+        services.AddHttpClient<ICdnPurger, Caching.CloudflarePurger>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.TelegramSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
@@ -188,6 +191,7 @@ public static class DependencyInjection
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
             services.Configure<Security.TurnstileOptions>(configuration.GetSection("Turnstile"));
+            services.Configure<Caching.CloudflareOptions>(configuration.GetSection("Cloudflare"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -209,6 +213,7 @@ public static class DependencyInjection
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
             services.Configure<Security.TurnstileOptions>(_ => { });
+            services.Configure<Caching.CloudflareOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();

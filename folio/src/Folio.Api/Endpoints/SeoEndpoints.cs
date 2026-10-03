@@ -24,7 +24,8 @@ public static class SeoEndpoints
 
     public static IEndpointRouteBuilder MapSeoEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/public/portfolios/{slug}").WithTags("SEO & CV").WithFolioProblems(ownerOnly: false).CacheOutput("published-content");
+        var group = app.MapGroup("/api/v1/public/portfolios/{slug}").WithTags("SEO & CV").WithFolioProblems(ownerOnly: false)
+            .CacheOutput("published-content");
 
         group.MapGet("/sitemap.xml", async (string slug, HttpContext http,
             IQueryHandler<GetSiteMapQuery, SiteMapDto> h, CancellationToken ct) =>
