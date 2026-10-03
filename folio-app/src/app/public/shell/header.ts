@@ -29,14 +29,15 @@ import { ProfessionSwitch } from './profession-switch';
     <div class="header__inner">
       <a class="header__name" routerLink="/" queryParamsHandling="preserve">
         @if (avatar(); as a) { <folio-media class="header__mark" [ref]="a" sizes="28px" crop="1 / 1" /> }
-        <span class="header__word">{{ site.portfolio()?.fullName ?? 'Folio' }}</span>
+        <span class="header__word header__word--full">{{ site.portfolio()?.fullName ?? 'Folio' }}</span>
+        <span class="header__word header__word--short" aria-hidden="true">{{ firstName() }}</span>
       </a>
 
       <nav class="header__nav" aria-label="Site">
         <ul class="header__list">
-          <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active">Work</a></li>
-          <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active">About</a></li>
-          <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active">Contact</a></li>
+          <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
+          <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
+          <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
         </ul>
       </nav>
 
@@ -92,35 +93,48 @@ import { ProfessionSwitch } from './profession-switch';
        holds, not a logotype drawn for the occasion. The name trims; the mark does not. */
     .header__mark { inline-size: 28px; block-size: 28px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px var(--folio-border); }
     .header__word { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* On a phone the surname does not fit beside three links; the first name says who this is. */
+    .header__word--short { display: none; }
+    @media (max-width: 479px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
 
     /* Three words at reading size. Small capitals made the way onward look like fine print. */
     .header__nav { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--folio-step-0); }
-    .header__list { display: flex; gap: var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
+    .header__list { display: flex; gap: var(--folio-space-1); margin: 0; padding: 0; list-style: none; }
 
-    @media (min-width: 768px) { .header__list { gap: var(--folio-space-4); } }
-
-    /* The active page is underlined in the accent; a hovered one draws the line in. */
+    /* Each link is a quiet tile the height of a touch target: muted until hovered, and the
+       page you are on sits on the surface colour in ink with a short accent under the word -
+       the same tile language the rest of the site uses, so the navigation is of the page and
+       not a bar laid over it. */
     .header__nav a {
       position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 36px;
+      padding-inline: var(--folio-space-3);
+      border-radius: var(--folio-radius-2);
       text-decoration: none;
+      font-weight: 500;
       color: var(--folio-text-muted);
-      padding-block: var(--folio-space-2);
-      transition: color var(--folio-duration-small) var(--folio-ease);
+      transition:
+        color var(--folio-duration-small) var(--folio-ease),
+        background var(--folio-duration-small) var(--folio-ease);
     }
     .header__nav a::after {
       content: '';
       position: absolute;
-      inset-inline: 0;
-      inset-block-end: 2px;
-      block-size: 1px;
+      inset-inline: var(--folio-space-3);
+      inset-block-end: 5px;
+      block-size: 2px;
+      border-radius: 1px;
       background: var(--folio-accent);
       transform: scaleX(0);
       transform-origin: left;
       transition: transform var(--folio-duration-medium) var(--folio-ease);
     }
-    .header__nav a:hover { color: var(--folio-text); }
-    .header__nav a:hover::after, .header__link--active::after { transform: scaleX(1); }
-    .header__link--active { color: var(--folio-text); }
+    .header__nav a:hover { color: var(--folio-text); background: color-mix(in oklab, var(--folio-text) 6%, transparent); }
+    .header__nav a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .header__link--active, .header__link--active:hover { color: var(--folio-text); background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
+    .header__link--active::after { transform: scaleX(1); }
 
     /* Below 1024 the switch takes its own row under the links, so nothing is trimmed. */
     .header__faces { flex: 0 0 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); transition: opacity var(--folio-duration-medium) var(--folio-ease); }
@@ -152,6 +166,9 @@ export class Header {
     const id = this.site.portfolio()?.avatarId;
     return id ? this.site.media().get(id) ?? null : null;
   });
+
+  /** The first word of the name, for the narrowest header. */
+  readonly firstName = computed(() => (this.site.portfolio()?.fullName ?? 'Folio').split(/\s+/)[0]);
 
   readonly onHome = computed(() => (this.url().split('?')[0] || '/') === '/');
   /** A share link has its face chosen by the owner; the switch stays away. */
