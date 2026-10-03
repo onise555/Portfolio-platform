@@ -43,7 +43,10 @@ import { Icon } from 'design';
       align-items: center;
       gap: var(--folio-space-3);
       padding: var(--folio-space-2) var(--folio-space-3) var(--folio-space-2) var(--folio-space-2);
-      background: var(--folio-surface);
+      background: var(--folio-panel);
+      backdrop-filter: var(--folio-panel-blur);
+      -webkit-backdrop-filter: var(--folio-panel-blur);
+      box-shadow: var(--folio-panel-edge);
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-2);
     }

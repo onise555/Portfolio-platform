@@ -21,7 +21,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
     </h2>
 
     <div class="section__body">
-      <ul class="rows">
+      <ul class="rows rows--grid">
         @for (a of shown(); track $index) {
           <li class="row row--logo">
             <span class="row__logo row__logo--award" aria-hidden="true"><folio-icon name="award" /></span>

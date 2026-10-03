@@ -88,7 +88,10 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS } f
       padding: var(--folio-space-1) var(--folio-space-3) var(--folio-space-1) var(--folio-space-1);
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-2);
-      background: var(--folio-surface);
+      background: var(--folio-panel);
+      backdrop-filter: var(--folio-panel-blur);
+      -webkit-backdrop-filter: var(--folio-panel-blur);
+      box-shadow: var(--folio-panel-edge);
       color: var(--folio-text);
       font-weight: 500;
       text-decoration: none;

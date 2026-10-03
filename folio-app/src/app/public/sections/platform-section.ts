@@ -64,7 +64,10 @@ import { SiteStore } from '../../core/site/site';
     :host {
       margin-block-start: var(--folio-space-5);
       padding: var(--folio-space-5) var(--folio-space-4);
-      background: var(--folio-surface);
+      background: var(--folio-panel);
+      backdrop-filter: var(--folio-panel-blur);
+      -webkit-backdrop-filter: var(--folio-panel-blur);
+      box-shadow: var(--folio-panel-edge);
       border: 1px solid var(--folio-border);
       border-block-start: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-2);

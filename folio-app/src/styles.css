@@ -87,3 +87,25 @@
  */
 @keyframes folio-arrive { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-medium) var(--folio-ease) both; }
+
+
+/*
+ * Glass. A panel is the surface colour at 82% over a blur, with a one-pixel light along its
+ * top edge; behind the page a faint, fixed light sits high on the left so that panels have
+ * something to blur as they pass over it. Under reduced transparency the panel is opaque.
+ */
+:root {
+  --folio-panel: color-mix(in oklab, var(--folio-surface) 82%, transparent);
+  --folio-panel-blur: blur(14px) saturate(1.1);
+  --folio-panel-edge: inset 0 1px 0 color-mix(in oklab, var(--folio-text) 7%, transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --folio-panel: var(--folio-surface); --folio-panel-blur: none; }
+}
+body {
+  background-color: var(--folio-bg);
+  background-image:
+    radial-gradient(72rem 40rem at 14% -10%, color-mix(in oklab, var(--folio-text) 7%, transparent), transparent 70%),
+    radial-gradient(48rem 32rem at 100% 40%, color-mix(in oklab, var(--folio-accent) 5%, transparent), transparent 70%);
+  background-attachment: fixed;
+}

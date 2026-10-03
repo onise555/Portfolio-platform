@@ -81,7 +81,10 @@
   column-gap: var(--folio-space-3);
   align-items: center;
   padding: var(--folio-space-3);
-  background: var(--folio-surface);
+  background: var(--folio-panel);
+  backdrop-filter: var(--folio-panel-blur);
+  -webkit-backdrop-filter: var(--folio-panel-blur);
+  box-shadow: var(--folio-panel-edge);
   border: 1px solid var(--folio-border);
   border-radius: var(--folio-radius-2);
 }
@@ -145,6 +148,9 @@ folio-brand.row__logo { --brand-size: 40px; font-size: 14px; }
 
 /* Rows down a list: same edges, same baselines. */
 .rows { display: grid; gap: var(--folio-space-3); padding: 0; margin: 0; list-style: none; }
+/* Short rows - a degree, a certificate, an award - sit two or three abreast on a wide screen,
+   so one line of facts does not stretch across a thousand pixels of panel. */
+.rows--grid { grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); align-items: stretch; }
 .row { display: grid; gap: var(--folio-space-1); }
 .row__title { font-size: var(--folio-step-1); margin: 0; font-family: var(--folio-font-display); font-weight: 600; line-height: 1.25; }
 .row__icon { color: var(--folio-text-muted); margin-inline-end: 0.3em; }
