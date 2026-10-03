@@ -1,0 +1,176 @@
+using Folio.Domain.Common;
+using Folio.Domain.Visits;
+using Folio.TestKit;
+
+namespace Folio.Domain.Tests;
+
+/// <summary>
+/// SPEC 4: what a visit may carry and how it is scored.
+///
+/// <para>The privacy rule is asserted as refusals and absences: the country is accepted only in
+/// the two-letter shape the edge produces, the referrer survives only as a host, and the
+/// aggregate has nowhere to put anything else.</para>
+/// </summary>
+public static class VisitSessionTests
+{
+    public static void Run()
+    {
+        Check.Section("Visits / what one page visit may say");
+
+        var at = new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero);
+
+        Check.Fails(PageVisit.Create("work/ledger", 1000, 50, at), "visit.path", "a path is site-relative, so it starts with a slash");
+        Check.Fails(PageVisit.Create("", 1000, 50, at), "visit.path", "and it is not blank");
+        Check.Fails(PageVisit.Create("/" + new string('a', PageVisit.MaxPathLength), 1000, 50, at),
+            "visit.path_too_long", "and not longer than a path can be");
+        Check.Fails(PageVisit.Create("/work", -1, 50, at), "visit.dwell_negative", "dwell cannot be negative");
+        Check.Fails(PageVisit.Create("/work", 1000, 101, at), "visit.scroll_range", "scroll depth is a percentage");
+        Check.Fails(PageVisit.Create("/work", 1000, -1, at), "visit.scroll_range", "in both directions");
+
+        var page = PageVisit.Create("/work/ledger?utm_source=x#top", 5_000, 80, at).Value;
+        Check.True(page.Path == "/work/ledger", "the query string and fragment are not kept - they are where tokens and search terms live");
+        Check.True(PageVisit.Create("/work", int.MaxValue, 0, at).Value.DwellMs == PageVisit.MaxDwellMs,
+            "a dwell longer than a day is a tab left open, and is capped at a day");
+
+        Check.Section("Visits / what one event may say");
+
+        Check.Fails(InteractionEvent.Create(InteractionKind.WorkOpened, new string('s', InteractionEvent.MaxSubjectLength + 1), null, at),
+            "visit.subject_too_long", "a subject is bounded");
+        Check.Fails(InteractionEvent.Create(InteractionKind.VideoProgress, "trailer", -5, at),
+            "visit.value_negative", "a value cannot be negative");
+        Check.True(InteractionEvent.Create(InteractionKind.WorkOpened, "  ledger  ", null, at).Value.Subject == "ledger",
+            "a subject is trimmed");
+        Check.True(InteractionEvent.Create(InteractionKind.CvDownloaded, "   ", null, at).Value.Subject is null,
+            "and a blank one is nothing rather than three spaces");
+
+        Check.Section("Visits / campaign parameters");
+
+        Check.True(UtmParams.Create(null, "  ", null).Value is null, "no UTM at all is null, not an empty record");
+        Check.Fails(UtmParams.Create(new string('u', UtmParams.MaxLength + 1), null, null),
+            "visit.utm_too_long", "a UTM parameter is a label, not a channel for a whole URL");
+        var utm = UtmParams.Create(" linkedin ", "social", null).Value!;
+        Check.True(utm.Source == "linkedin" && utm.Medium == "social" && utm.Campaign is null, "and the ones given are kept, trimmed");
+
+        Check.Section("Visits / the country is two letters from the edge, and nothing else");
+
+        Check.True(CountryCode.Parse("DE") == "DE", "two letters pass");
+        Check.True(CountryCode.Parse("ge") == "GE", "in either case");
+        Check.True(CountryCode.Parse("XX") is null, "Cloudflare's 'unknown' is unknown");
+        Check.True(CountryCode.Parse("T1") is null, "and so is the Tor marker - it would single out the people who asked not to be");
+        Check.True(CountryCode.Parse("Germany") is null, "a name is not a code");
+        Check.True(CountryCode.Parse("203.0.113.9") is null, "and an address is certainly not one");
+        Check.True(CountryCode.Parse(null) is null && CountryCode.Parse("") is null, "absent is null");
+
+        Check.Section("Visits / the referrer survives as a host");
+
+        Check.True(ReferrerHost.FromReferer("https://www.LinkedIn.com/in/somebody?trk=abc") == "www.linkedin.com",
+            "the path and query - the profile, the tracking id - are dropped; the host is kept, lower-cased");
+        Check.True(ReferrerHost.FromReferer("") is null && ReferrerHost.FromReferer(null) is null, "no referrer is null");
+        Check.True(ReferrerHost.FromReferer("not a url") is null, "and so is something that is not an address");
+        Check.True(ReferrerHost.FromReferer("ftp://files.example") is null, "only http and https count");
+
+        Check.Section("Visits / the viewport is a bucket");
+
+        Check.True(Viewport.Bucket(320) == ViewportBucket.Compact
+                   && Viewport.Bucket(800) == ViewportBucket.Medium
+                   && Viewport.Bucket(1200) == ViewportBucket.Wide
+                   && Viewport.Bucket(1920) == ViewportBucket.Ultrawide,
+            "four buckets, so a width cannot be one of the numbers a fingerprint is built from");
+
+        Check.Section("Visits / starting a session");
+
+        var portfolio = PortfolioId.New();
+
+        Check.Fails(Start(portfolio, sessionId: " "), "visit.session_id", "a session carries the browser's id");
+        Check.Fails(Start(portfolio, sessionId: new string('s', VisitSession.MaxSessionIdLength + 1)),
+            "visit.session_id_too_long", "and it is bounded");
+        Check.Fails(Start(portfolio, country: "Germany"), "visit.country", "a country that is not two upper-case letters is refused at the aggregate too");
+        Check.Fails(Start(portfolio, referrer: new string('h', ReferrerHost.MaxLength + 1)),
+            "visit.referrer_too_long", "and a referrer longer than a host can be");
+
+        var session = Start(portfolio).Value;
+        Check.True(session.SessionId == "tab-1" && session.Country == "DE" && session.ReferrerHost == "www.linkedin.com",
+            "a valid session keeps what it was given");
+        Check.True(session.Path.Count == 0 && session.Events.Count == 0 && session.Score == 0,
+            "and starts empty, unscored");
+        Check.True(session.LastSeenAt == session.StartedAt, "last seen is the start until a batch arrives");
+
+        Check.Section("Visits / a batch is appended and the score recomputed");
+
+        var clock = new FixedClock { UtcNow = at.AddMinutes(1) };
+        var weights = EngagementWeights.Default;
+
+        Check.Ok(session.Record(
+                new[] { Page("/", 60_000), Page("/work", 60_000) },
+                Array.Empty<InteractionEvent>(), weights, clock),
+            "two minutes across two pages");
+
+        Check.True(session.Path.Count == 2 && session.TotalDwellMs == 120_000, "the pages are kept and the dwell summed");
+        Check.True(session.Score == 2.0, $"two minutes at the default weight scores 2 (got {session.Score})");
+        Check.True(session.LastSeenAt == clock.UtcNow, "and last seen moves to now");
+        Check.True(session.CurrentPath == "/work", "the current page is the last one read");
+
+        // SPEC 4.2's visitor: eight minutes, three case studies, the CV. 8 + 9 + 10 = 27.
+        var keen = Start(portfolio, sessionId: "tab-2").Value;
+
+        Check.Ok(keen.Record(
+                new[] { Page("/work/ledger", 4 * 60_000), Page("/work/signal-loss", 4 * 60_000) },
+                new[]
+                {
+                    Event(InteractionKind.WorkOpened, "ledger"),
+                    Event(InteractionKind.WorkOpened, "signal-loss"),
+                    Event(InteractionKind.WorkOpened, "ledger"),
+                    Event(InteractionKind.WorkOpened, "subtitle-translator"),
+                    Event(InteractionKind.CvDownloaded, null),
+                },
+                weights, clock),
+            "eight minutes, three case studies (one opened twice), the CV");
+
+        Check.True(keen.CaseStudiesRead == 3, $"a case study opened twice is read once ({keen.CaseStudiesRead})");
+        Check.True(keen.CvDownloaded, "the CV download is seen");
+        Check.True(keen.Score == 27.0, $"8·1 + 3·3 + 10 = 27 ({keen.Score})");
+
+        Check.Section("Visits / the other two terms of the formula");
+
+        var returning = Start(portfolio, sessionId: "tab-3", returning: true).Value;
+        Check.Ok(returning.Record(
+                new[] { Page("/", 60_000) }, new[] { Event(InteractionKind.ChatStarted, null) },
+                weights, clock),
+            "a returning visitor who talks to the assistant for a minute");
+        Check.True(returning.Score == 1 + 5 + 4, $"1 min + repeat (5) + chat (4) = 10 ({returning.Score})");
+
+        var custom = new EngagementWeights(Dwell: 0, CaseStudiesRead: 0, CvDownload: 0, RepeatVisit: 0, ChatEngaged: 50);
+        var weighted = Start(portfolio, sessionId: "tab-4").Value;
+        Check.Ok(weighted.Record(Array.Empty<PageVisit>(), new[] { Event(InteractionKind.ChatStarted, null) }, custom, clock),
+            "weights come from outside the aggregate");
+        Check.True(weighted.Score == 50, "so a deployment that values chat alone can make chat alone the score");
+
+        Check.Section("Visits / both lists are bounded");
+
+        var full = Start(portfolio, sessionId: "tab-5").Value;
+        var manyPages = Enumerable.Range(0, VisitSession.MaxPageVisits).Select(i => Page($"/p/{i}", 1)).ToList();
+        Check.Ok(full.Record(manyPages, Array.Empty<InteractionEvent>(), weights, clock), "two hundred pages fit");
+        Check.Fails(full.Record(new[] { Page("/one-more", 1) }, Array.Empty<InteractionEvent>(), weights, clock),
+            "visit.path_full", "the two hundred and first does not");
+
+        var manyEvents = Enumerable.Range(0, VisitSession.MaxEvents + 1)
+            .Select(_ => Event(InteractionKind.BlockRead, "b")).ToList();
+        Check.Fails(full.Record(Array.Empty<PageVisit>(), manyEvents, weights, clock),
+            "visit.events_full", "and five hundred and one events are refused whole rather than truncated");
+    }
+
+    private static Result<VisitSession> Start(
+        PortfolioId portfolio, string sessionId = "tab-1", string? country = "DE",
+        string? referrer = "https://www.linkedin.com/in/somebody", bool returning = false) =>
+        VisitSession.Start(
+            portfolio, sessionId, new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero),
+            country, DeviceClass.Desktop, ViewportBucket.Wide, ConnectionType.Fast,
+            referrer is null ? null : ReferrerHost.FromReferer(referrer) ?? referrer,
+            null, returning);
+
+    private static PageVisit Page(string path, int dwellMs, DateTimeOffset? at = null) =>
+        PageVisit.Create(path, dwellMs, 100, at ?? new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero)).Value;
+
+    private static InteractionEvent Event(InteractionKind kind, string? subject, DateTimeOffset? at = null) =>
+        InteractionEvent.Create(kind, subject, null, at ?? new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero)).Value;
+}

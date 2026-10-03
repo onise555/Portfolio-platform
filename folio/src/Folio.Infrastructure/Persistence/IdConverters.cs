@@ -112,3 +112,8 @@ public sealed class EmailSuppressionIdConverter : ValueConverter<EmailSuppressio
 {
     public EmailSuppressionIdConverter() : base(v => v.Value, v => new EmailSuppressionId(v)) { }
 }
+
+public sealed class VisitSessionIdConverter : ValueConverter<VisitSessionId, Guid>
+{
+    public VisitSessionIdConverter() : base(v => v.Value, v => new VisitSessionId(v)) { }
+}

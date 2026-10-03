@@ -48,6 +48,7 @@ GET /api/v1/portfolios/{portfolioId}/revisions -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/share-links -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/site -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/themes -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/visits/sessions -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/work -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/work/bin -> 200,400,401,403,404,409,500
 GET /api/v1/public/architecture -> 200,400,404,409,500
@@ -129,6 +130,7 @@ POST /api/v1/portfolios/{portfolioId}/threads -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/work -> 201,400,401,403,404,409,500
 POST /api/v1/public/portfolios/{portfolioId}/feedback -> 201
 POST /api/v1/public/portfolios/{slug}/cv/request -> 202,400,404,409,500
+POST /api/v1/public/portfolios/{slug}/visits -> 204,400,404,409,500
 POST /api/v1/share-links/{shareLinkId}/revoke -> 204,400,401,403,404,409,500
 POST /api/v1/suppressions -> 204,400,401,403,404,409,500
 POST /api/v1/tags -> 201,400,401,403,404,409,500
@@ -160,8 +162,8 @@ PUT /api/v1/portfolios/{id}/education -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/experience -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/feedback-policy -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/languages -> 204,400,401,403,404,409,500
-PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/locale -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/profile -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/sections -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/seo -> 204,400,401,403,404,409,500

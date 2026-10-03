@@ -83,6 +83,10 @@ public static class DependencyInjection
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
+
+        // SPEC 4: visitor intelligence. The weights come from the Visits section.
+        services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
+        services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
@@ -180,6 +184,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+            services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -200,6 +205,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(_ => { });
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
+            services.Configure<Visits.VisitOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();

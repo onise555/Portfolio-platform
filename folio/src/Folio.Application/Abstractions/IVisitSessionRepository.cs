@@ -1,0 +1,25 @@
+using Folio.Domain.Common;
+using Folio.Domain.Visits;
+
+namespace Folio.Application.Abstractions;
+
+public interface IVisitSessionRepository
+{
+    /// <summary>The open session for this browser tab, if a batch has arrived from it before.</summary>
+    Task<VisitSession?> GetBySession(PortfolioId portfolioId, string sessionId, CancellationToken ct);
+
+    /// <summary>The most recently seen sessions, newest first, untracked.</summary>
+    Task<IReadOnlyList<VisitSession>> ListRecent(PortfolioId portfolioId, int take, CancellationToken ct);
+
+    void Add(VisitSession session);
+}
+
+/// <summary>
+/// SPEC 4.2's weights. A port rather than a value, because the numbers come from configuration
+/// (<c>Visits:Weights</c>) and the application layer does not read configuration - the same
+/// reason the clock is a port.
+/// </summary>
+public interface IEngagementPolicy
+{
+    EngagementWeights Weights { get; }
+}

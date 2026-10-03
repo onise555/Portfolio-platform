@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 168 domain types, 63 enums, 202 endpoints,
-196 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 178 domain types, 67 enums, 204 endpoints,
+198 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -198,7 +198,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 | Concern | Detail |
 |---|---|
-| Errors | 461 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 474 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
@@ -234,7 +234,23 @@ previously claimed zero on that basis.
 | EXIF stripping | A phone photo carries GPS |
 | Localization | Not started. `LocalizedText` does not exist — earlier revisions of this file said it did |
 | Email, Telegram | Declined and deferred |
-| Visitor analytics, assistant | Deliberate: both need a frontend to exist at all |
+| Assistant | Deliberate: needs a frontend to exist at all. Visitor analytics is built; see §11 |
 | Redis, OpenTelemetry | Only matter beyond one instance |
 | Load and mutation testing | Never run. `dotnet stryker` is the honest measure |
+
+## 11. Visitor intelligence (SPEC §4)
+
+The invariant is privacy, and it is held by shape rather than by policy: no IP, no fingerprint,
+no cookie, no recording. The country is the two letters of `CF-IPCountry` (or null; `XX` and `T1`
+read as unknown), the referrer is reduced to its host, the device and viewport are buckets, the
+session id is a random string the browser keeps in `sessionStorage`. `VisitRules` in the
+guardrails suite reads the EF model, the endpoint's source and the request contract, and fails
+on any column, header read or field that could hold an address.
+
+| Piece | What |
+|---|---|
+| **VisitSession** (aggregate, `VisitSessions`) | One browser tab on one portfolio: `SessionId` (≤ 64), `StartedAt`, `LastSeenAt`, `Country` (2), `Device`, `Viewport`, `Connection`, `ReferrerHost` (≤ 253), `UtmJson`, `IsReturning`, `PathJson` (≤ 200 page visits: path, dwell, max scroll, time), `EventsJson` (≤ 500 events: kind, subject, value, time), `TotalDwellMs`, `Score`. Unique on `(PortfolioId, SessionId)`, which is the upsert key |
+| **Score** | SPEC 4.2: `w1·dwell(min) + w2·caseStudiesRead + w3·cvDownload + w4·repeatVisit + w5·chatEngaged`. Weights from `Visits:Weights` (defaults 1, 3, 10, 5, 4). Recomputed on every batch by the aggregate |
+| `POST /api/v1/public/portfolios/{slug}/visits` | Anonymous, rate limited (`RateLimits:Visits`, 120 per 10 min per address), exempt from antiforgery and sets no cookie (`CookielessAttribute`). Body: session id, start, device, viewport width, connection, UTM, `returning`, pages, events. A member named `ip` is refused as `request.malformed` |
+| `GET /api/v1/portfolios/{id}/visits/sessions?take=50` | Owner. The most recent sessions, newest first: buckets, counts and paths |
 

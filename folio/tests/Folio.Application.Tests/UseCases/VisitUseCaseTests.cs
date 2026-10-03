@@ -1,0 +1,96 @@
+using Folio.Application.Contracts;
+using Folio.Application.Visits;
+using Folio.Domain.Visits;
+using Folio.TestKit;
+
+namespace Folio.Application.Tests;
+
+/// <summary>
+/// SPEC 4 through the use cases: a batch lands on the right session, the headers are reduced to
+/// what may be kept, and a stranger reads nothing.
+/// </summary>
+public static class VisitUseCaseTests
+{
+    public static async Task Run(TestWorld w, Guid owner, Guid portfolioId, string slug)
+    {
+        Check.Section("Visits / a batch is recorded for the browser's session");
+
+        var record = new RecordVisitBatchHandler(w.Portfolios, w.Visits, w.Engagement, w.Uow, w.Clock);
+
+        var first = await record.Handle(Batch(slug, "tab-1",
+            pages: new[] { new PageVisitDto("/", 30_000, 100), new PageVisitDto("/work/ledger", 90_000, 80) },
+            events: new[] { new InteractionEventDto("WorkOpened", "ledger") }), default);
+
+        Check.Ok(first, "the first batch from a tab starts its session");
+        Check.True(w.Visits.Items.Count == 1, "one session exists");
+
+        var session = w.Visits.Items[0];
+        Check.True(session.SessionId == "tab-1" && session.Path.Count == 2 && session.Events.Count == 1,
+            "with the pages and the event the batch carried");
+        Check.True(session.Country == "GE", "the country header's two letters are kept, upper-cased");
+        Check.True(session.ReferrerHost == "www.linkedin.com", "the referrer is reduced to its host");
+        Check.True(session.Device == DeviceClass.Desktop && session.Viewport == ViewportBucket.Wide
+                   && session.Connection == ConnectionType.Fast,
+            "the device is a class, the viewport a bucket, the connection a step");
+
+        var second = await record.Handle(Batch(slug, "tab-1",
+            pages: new[] { new PageVisitDto("/method", 60_000, 50) },
+            events: Array.Empty<InteractionEventDto>()), default);
+
+        Check.Ok(second, "a second batch from the same tab");
+        Check.True(w.Visits.Items.Count == 1 && session.Path.Count == 3,
+            "lands on the same session rather than starting another");
+        Check.True(session.Score == 3 + 3, $"and the score was recomputed: three minutes and one case study ({session.Score})");
+
+        Check.Section("Visits / what the headers may and may not contribute");
+
+        // The clock moves between tabs so "most recent" has an order to be asserted against.
+        w.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        var masked = await record.Handle(Batch(slug, "tab-2", country: "203.0.113.9", referer: "not a url"), default);
+        Check.Ok(masked, "a batch whose edge headers are rubbish is still recorded");
+        var anonymous = w.Visits.Items.Single(s => s.SessionId == "tab-2");
+        Check.True(anonymous.Country is null && anonymous.ReferrerHost is null,
+            "with no country and no referrer, rather than an address in either column");
+
+        Check.Section("Visits / what a batch may not say");
+
+        Check.Fails(await record.Handle(Batch("no-such-portfolio", "tab-3"), default),
+            "portfolio.not_found", "a batch for a portfolio that does not exist");
+        Check.Fails(await record.Handle(Batch(slug, "tab-3", device: "Toaster"), default),
+            "visit.device", "an unknown device class");
+        Check.Fails(await record.Handle(Batch(slug, "tab-3", connection: "dial-up"), default),
+            "visit.connection", "an unknown connection step");
+        Check.Fails(await record.Handle(Batch(slug, "tab-3",
+                events: new[] { new InteractionEventDto("Sneezed") }), default),
+            "visit.event_kind", "an event kind the domain does not list");
+        Check.Fails(await record.Handle(Batch(slug, "tab-3",
+                pages: new[] { new PageVisitDto("work", 1, 1) }), default),
+            "visit.path", "a page that is not a site-relative path");
+        Check.Fails(await record.Handle(Batch(slug, "   "), default),
+            "visit.session_id", "and a blank session id, which is no session at all");
+        Check.True(w.Visits.Items.Count == 2, "none of which created a session");
+
+        Check.Section("Visits / the owner's reads");
+
+        var recent = new ListRecentVisitSessionsHandler(w.Portfolios, w.Visits);
+        var sessions = await recent.Handle(new ListRecentVisitSessionsQuery(owner, portfolioId, 1), default);
+        Check.Ok(sessions, "the owner lists recent sessions");
+        Check.True(sessions.Value.Count == 1 && sessions.Value[0].SessionId == "tab-2",
+            "newest first, as many as asked for");
+        Check.True(sessions.Value.All(s => s.Country is null || s.Country.Length == 2),
+            "and nothing in a row is longer than a country code or wider than a bucket");
+
+        Check.Fails(await recent.Handle(new ListRecentVisitSessionsQuery(Guid.NewGuid(), portfolioId, null), default),
+            "portfolio.forbidden", "a stranger is refused the sessions");
+    }
+
+    private static RecordVisitBatchCommand Batch(
+        string slug, string sessionId,
+        IReadOnlyList<PageVisitDto>? pages = null, IReadOnlyList<InteractionEventDto>? events = null,
+        string device = "Desktop", string? connection = "Fast",
+        string? referer = "https://www.linkedin.com/in/somebody", string? country = "ge") =>
+        new(slug, sessionId, new DateTimeOffset(2026, 7, 26, 11, 0, 0, TimeSpan.Zero),
+            device, 1280, connection, referer, country, null, null, null, false,
+            pages ?? new[] { new PageVisitDto("/", 1_000, 10) }, events ?? Array.Empty<InteractionEventDto>());
+}

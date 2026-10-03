@@ -131,3 +131,9 @@ public readonly record struct EmailSuppressionId(Guid Value)
     public static EmailSuppressionId New() => new(Guid.NewGuid());
     public override string ToString() => Value.ToString("N");
 }
+
+public readonly record struct VisitSessionId(Guid Value)
+{
+    public static VisitSessionId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}

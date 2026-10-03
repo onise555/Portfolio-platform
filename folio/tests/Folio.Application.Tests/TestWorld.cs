@@ -56,4 +56,8 @@ public sealed class TestWorld
     public FakeRedirectRepository SiteRedirects { get; } = new();
     public FakeSpecPresetRepository Presets { get; } = new();
     public FakeMediaCollectionRepository Collections { get; } = new();
+
+    // SPEC 4: visits and the weights that score them.
+    public FakeVisitSessionRepository Visits { get; } = new();
+    public FakeEngagementPolicy Engagement { get; } = new();
 }
