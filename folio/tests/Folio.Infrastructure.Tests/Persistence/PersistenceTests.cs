@@ -41,6 +41,7 @@ public static class PersistenceTests
         await SearchTests.Run(harness, clock, portfolioId);
         await NotificationLanguageTests.Run(harness, clock);
         await CvRequestedNotificationTests.Run(harness, clock);
+        await TelegramFallbackTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
         await OutboxResilienceTests.Redaction(harness, clock);
         await LinkRotTests.Run(harness, clock, portfolioId);

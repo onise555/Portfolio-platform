@@ -77,6 +77,15 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         var subject = notice.Subject.For(recipient.Locale);
         var body = notice.Body.For(recipient.Locale);
 
+        // SPEC 9's degradation row for Telegram reads "switch to mail", and until this it read
+        // "retry five times and park": a Telegram outage threw on the first channel, the outbox
+        // backed off for half an hour, and the owner - whose email address was known the whole
+        // time - heard nothing. The failure is still recorded; what changes is that the same
+        // notice goes by email in the same pass, and only when that fails too does the outbox
+        // get the message back.
+        Error? telegramFailure = null;
+        var emailDelivered = false;
+
         foreach (var channel in channels)
         {
             var sender = Senders.FirstOrDefault(s => s.Channel == channel);
@@ -118,12 +127,76 @@ public abstract class NotificationHandler : IOutboxMessageHandler
             }
             var sent = await sender.Send(address, subject, body, ct);
 
+            if (sent.IsSuccess)
+            {
+                if (channel == Channel.Email) emailDelivered = true;
+                continue;
+            }
+
+            if (channel == Channel.Telegram)
+            {
+                // Not thrown yet. The outbox is the last resort, not the first: the owner has an
+                // email address and this pass is still running.
+                telegramFailure = sent.Error;
+
+                Logger.LogWarning(
+                    "Telegram delivery of {Subject} failed: {Code} - {Message}.",
+                    subject, sent.Error.Code, sent.Error.Message);
+
+                continue;
+            }
+
             // Thrown so the outbox retries with backoff and eventually parks. Swallowing it here
             // would mark the message delivered and nobody would learn it never arrived.
-            if (sent.IsFailure)
-                throw new InvalidOperationException(
-                    $"{channel} delivery failed: {sent.Error.Code} - {sent.Error.Message}");
+            throw new InvalidOperationException(
+                $"{channel} delivery failed: {sent.Error.Code} - {sent.Error.Message}");
         }
+
+        if (telegramFailure is null) return;
+
+        // Email was one of the routed channels and it went: the owner has the notice, and
+        // retrying would only send it to them again.
+        if (emailDelivered)
+        {
+            Logger.LogInformation(
+                "{Subject} did not reach Telegram ({Code}) but went by email in the same pass.",
+                subject, telegramFailure.Code);
+            return;
+        }
+
+        await FallBackToEmail(recipient.Email, subject, body, telegramFailure, ct);
+    }
+
+    /// <summary>
+    /// The Telegram row of SPEC 9's degradation matrix: the same notice, by mail, now.
+    ///
+    /// <para>Thrown through when nothing can take it - no email sender, no address, SMTP not
+    /// configured, or the mail refused as well - because then the outbox's retry is the only
+    /// thing left that might still reach somebody. An unconfigured email sender answers success
+    /// by design (ADR-25), which is right for a routed channel and would here mark a message
+    /// delivered that nobody is going to read; <see cref="IOptionalSender"/> is how the two are
+    /// told apart.</para>
+    /// </summary>
+    private async Task FallBackToEmail(
+        string address, string subject, string body, Error telegramFailure, CancellationToken ct)
+    {
+        var email = Senders.FirstOrDefault(s => s.Channel == Channel.Email);
+
+        if (email is null || address.Length == 0 || email is IOptionalSender { IsConfigured: false })
+            throw new InvalidOperationException(
+                $"Telegram delivery failed: {telegramFailure.Code} - {telegramFailure.Message}; "
+                + "there is no configured email to fall back to.");
+
+        var mailed = await email.Send(address, subject, body, ct);
+
+        if (mailed.IsFailure)
+            throw new InvalidOperationException(
+                $"Telegram delivery failed: {telegramFailure.Code} - {telegramFailure.Message}; "
+                + $"the email fallback failed too: {mailed.Error.Code} - {mailed.Error.Message}");
+
+        Logger.LogWarning(
+            "{Subject} went by email to {Address} because Telegram failed ({Code}).",
+            subject, address, telegramFailure.Code);
     }
 
     /// <summary>

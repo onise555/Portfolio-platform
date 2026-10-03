@@ -29,7 +29,7 @@ public sealed class TelegramOptions
 /// notification did not arrive. So every failure path here returns a failed <see cref="Result"/>
 /// and the handler above turns that into a retry.</para>
 /// </summary>
-public sealed class TelegramSender : INotificationSender
+public sealed class TelegramSender : INotificationSender, IOptionalSender
 {
     private readonly HttpClient _http;
     private readonly IOptions<TelegramOptions> _options;
@@ -44,6 +44,8 @@ public sealed class TelegramSender : INotificationSender
     }
 
     public Channel Channel => Channel.Telegram;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {
