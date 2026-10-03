@@ -157,6 +157,10 @@ taxonomy.
   names to the fields it lists. Keep it green; run `folio/run-tests.ps1`.
 - Dev data is `folio/src/Folio.Api/folio-dev.db` (SQLite); the dev server needs
   `--environment Development` or the startup preflight refuses to run (see `.claude/launch.json`).
+  A fresh database is empty: `node folio/scripts/seed-dev.mjs` (API running) creates the first
+  account, the portfolio `onise`, three faces, the taxonomy and seven published pieces across every
+  facet kind, with covers it draws itself. It refuses a database that already has the portfolio;
+  `--add-missing` adds only what is absent.
 
 ## Conventions
 
