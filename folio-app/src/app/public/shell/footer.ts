@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Icon, Brand } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
-import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
+import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
 
 /**
  * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
@@ -11,7 +11,7 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
  */
 @Component({
   selector: 'folio-footer',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = site.portfolio();
@@ -33,7 +33,12 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
         <p class="footer__label">Elsewhere</p>
         <ul class="footer__list" aria-label="Elsewhere">
           @for (s of p?.contact?.socials ?? []; track s.url) {
-            <li><a [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
+            <li>
+              <a [href]="s.url" rel="me noopener">
+                @if (brandKey(s.kind); as key) { <folio-brand [icon]="key" [name]="kind(s.kind)" /> } @else { <folio-icon [name]="icon(s.kind)" /> }
+                {{ s.label || kind(s.kind) }}
+              </a>
+            </li>
           }
         </ul>
       </div>
@@ -94,7 +99,8 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
     .footer__muted folio-icon { color: var(--folio-text-muted); }
     .footer__label { margin: 0 0 var(--folio-space-3); font-weight: 500; color: var(--folio-text); }
     .footer__list { display: grid; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; font-size: var(--folio-step-0); }
-    .footer__list a { text-decoration: none; color: var(--folio-text-muted); display: inline-flex; align-items: center; gap: 0.45em; }
+    .footer__list a { text-decoration: none; color: var(--folio-text-muted); display: inline-flex; align-items: center; gap: 0.5em; --brand-size: 22px; }
+    .footer__list folio-brand { font-size: 10px; }
     .footer__list a:hover { color: var(--folio-text); }
 
     .footer__colophon {
@@ -112,6 +118,8 @@ export class Footer {
   private readonly api = inject(PortfolioApi);
   readonly year = new Date().getFullYear();
   readonly llms = this.api.mediaUrl(`/api/v1/public/portfolios/${this.site.slug}/llms.txt`);
+
+  brandKey = brandKey;
 
   kind(kind: string): string {
     return label(SOCIAL, kind);

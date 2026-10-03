@@ -46,11 +46,18 @@ import { IconName } from './icon';
     </article>
   `,
   styles: `
+    /* The card is a panel - the surface colour, a hairline, the page's radius - with the
+       cover inset at the smaller radius and the words under it; the edge draws in on hover. */
     .card {
       --cover-ratio: 3 / 2;
-      border-block-start: 1px solid var(--folio-border);
-      padding-block-start: var(--folio-space-3);
+      block-size: 100%;
+      padding: var(--folio-space-2);
+      background: var(--folio-surface);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
+    .card:hover { border-color: var(--folio-text); }
 
     /* The lead card is wider and taller. The asymmetry is the point: a grid where every cell
        is identical is the single strongest tell of a generated portfolio. */
@@ -63,12 +70,13 @@ import { IconName } from './icon';
     .card--lead .card__title { font-size: var(--folio-step-2); }
 
     .card__link { display: block; text-decoration: none; }
+    .card__body { padding: 0 var(--folio-space-2) var(--folio-space-2); }
 
     .card__cover {
       aspect-ratio: var(--cover-ratio);
       overflow: hidden;
-      background: var(--folio-surface);
-      border-radius: var(--folio-radius-2);
+      background: var(--folio-bg);
+      border-radius: var(--folio-radius-1);
       margin-block-end: var(--folio-space-3);
     }
 

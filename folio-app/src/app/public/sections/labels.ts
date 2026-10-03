@@ -99,6 +99,12 @@ export const SOCIAL_ICON: Record<string, IconName> = {
   Telegram: 'telegram', X: 'x', Website: 'website', Other: 'link'
 };
 
+/** The social kinds that are brands - their mark comes from the brand set; the rest keep a line icon. */
+export function brandKey(kind: string): string | null {
+  const key = kind.toLowerCase();
+  return ['github', 'linkedin', 'youtube', 'telegram', 'x', 'upwork', 'behance'].includes(key) ? key : null;
+}
+
 /** A work item's facets as icon + label pairs, for a card's meta row. */
 export function facetKinds(facets: readonly string[]): { icon: IconName; label: string }[] {
   return facets.map(f => ({ icon: FACET_ICON[f] ?? 'link', label: label(FACET, f) }));

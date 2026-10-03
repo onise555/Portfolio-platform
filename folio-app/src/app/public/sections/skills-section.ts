@@ -84,33 +84,40 @@ import { Brand, Icon } from 'design';
     </div>
   `,
   styles: `
-    /* About: a practice, then its skills as lines on a ruled list. */
+    /* About: a practice, then its skills as tiles on a grid - the mark, the name, how well,
+       and what proves it. No rules between them; the tile's edge is the line. */
     .skills__group {
       font-family: var(--folio-font-text);
       font-size: var(--folio-step--1);
       font-weight: 500;
       color: var(--folio-text-muted);
-      margin: 0;
-      padding-block-end: var(--folio-space-2);
-      border-block-end: 1px solid var(--folio-text);
+      margin: 0 0 var(--folio-space-2);
     }
-    .skills__list { list-style: none; margin: 0 0 var(--folio-space-5); padding: 0; }
+    .skills__list {
+      list-style: none;
+      margin: 0 0 var(--folio-space-4);
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+      gap: var(--folio-space-2);
+    }
     .skills__list:last-child { margin-block-end: 0; }
     .skills__item {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      column-gap: var(--folio-space-4);
+      grid-template-columns: 40px minmax(0, 1fr);
+      grid-template-areas: 'mark name' 'mark level' 'proof proof' 'note note';
+      column-gap: var(--folio-space-3);
       row-gap: 2px;
-      align-items: baseline;
-      padding-block: var(--folio-space-2);
-      border-block-end: 1px solid var(--folio-border);
+      align-items: center;
+      padding: var(--folio-space-3);
+      background: var(--folio-surface);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
     }
-    @media (min-width: 640px) {
-      .skills__item { grid-template-columns: minmax(10rem, 2fr) 7rem minmax(0, 3fr); }
-    }
-    .skills__name { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); }
-    .skills__mark { --brand-size: 28px; text-decoration: none; display: inline-grid; }
+    .skills__name { display: contents; }
+    .skills__mark { --brand-size: 40px; grid-area: mark; align-self: center; text-decoration: none; display: inline-grid; }
     a.skills__mark:hover folio-brand { border-color: var(--folio-text); }
+    .skills__word { grid-area: name; font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); line-height: 1.2; }
     .skills__core {
       margin-inline-start: 0.5em;
       font-family: var(--folio-font-text);
@@ -119,13 +126,11 @@ import { Brand, Icon } from 'design';
       color: var(--folio-accent);
       vertical-align: 0.05em;
     }
-    .skills__level { color: var(--folio-text-muted); font-size: var(--folio-step--1); text-align: end; }
-    @media (min-width: 640px) { .skills__level { text-align: start; } }
-    .skills__proof { grid-column: 1 / -1; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .skills__level { grid-area: level; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.2; }
+    .skills__proof { grid-area: proof; margin-block-start: var(--folio-space-2); padding-block-start: var(--folio-space-2); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .skills__proof:empty { display: none; }
-    @media (min-width: 640px) { .skills__proof { grid-column: auto; } }
     .skills__proof a { color: var(--folio-text); }
-    .skills__note { grid-column: 1 / -1; margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .skills__note { grid-area: note; margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
 
     /* Home: one line per practice - the practice, then its names; the core ones in ink. */
     .skills__lines { display: grid; gap: var(--folio-space-2); margin: 0; }

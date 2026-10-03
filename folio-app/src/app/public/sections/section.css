@@ -58,7 +58,20 @@
 .section__body { min-inline-size: 0; }
 
 /* The glyph before a heading: the word's own shape from the icon set, muted, one em. */
-.section__icon { inline-size: 0.9em; block-size: 0.9em; color: var(--folio-text-muted); margin-inline-end: 0.4em; vertical-align: -0.08em; }
+.section__heading { display: flex; align-items: center; gap: var(--folio-space-2); }
+.section__icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex-shrink: 0;
+  border-radius: var(--folio-radius-1);
+  border: 1px solid var(--folio-border);
+  background: var(--folio-surface);
+  color: var(--folio-text-muted);
+  font-size: 16px;
+}
+.section__icon svg { inline-size: 16px; block-size: 16px; }
 
 /* A row with a mark at its left: the issuer's image where there is one, else the first
    letter of the name on a tile. The same tile for a company, a school and a certificate,
@@ -66,6 +79,7 @@
 .row--logo {
   grid-template-columns: 44px minmax(0, 1fr);
   column-gap: var(--folio-space-3);
+  align-items: center;
   padding: var(--folio-space-3);
   background: var(--folio-surface);
   border: 1px solid var(--folio-border);
@@ -74,7 +88,8 @@
 @media (min-width: 640px) { .row--logo { padding: var(--folio-space-4); } }
 .row--logo > :not(.row__logo) { grid-column: 2; }
 .row__logo {
-  grid-row: 1 / span 4;
+  grid-row: 1 / -1;
+  align-self: center;
   display: grid;
   place-items: center;
   inline-size: 44px;

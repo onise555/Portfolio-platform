@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Brand, Icon } from 'design';
 import { Contact, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './labels';
+import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Contact`. The email at a size that says it is the point, the phone and the
@@ -11,7 +11,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './lab
  */
 @Component({
   selector: 'folio-contact-section',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
   styleUrl: './section.css',
@@ -41,9 +41,18 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './lab
       }
 
       @if (contact().socials.length > 0) {
-        <ul class="chips contact__socials" aria-label="Elsewhere">
+        <ul class="contact__socials" aria-label="Elsewhere">
           @for (s of contact().socials; track s.url) {
-            <li><a class="chip" [href]="s.url" rel="me noopener"><folio-icon [name]="icon(s.kind)" />{{ s.label || kind(s.kind) }}</a></li>
+            <li>
+              <a class="contact__social" [href]="s.url" rel="me noopener">
+                @if (brandKey(s.kind); as key) {
+                  <folio-brand [icon]="key" [name]="kind(s.kind)" />
+                } @else {
+                  <span class="row__logo contact__mark" aria-hidden="true"><folio-icon [name]="icon(s.kind)" /></span>
+                }
+                <span>{{ s.label || kind(s.kind) }}</span>
+              </a>
+            </li>
           }
         </ul>
       }
@@ -71,20 +80,23 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './lab
     .contact__ways { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); padding: 0; margin: 0 0 var(--folio-space-3); list-style: none; }
     .contact__ways a { display: inline-flex; align-items: center; gap: 0.4em; text-decoration: none; }
     .contact__ways a:hover { text-decoration: underline; }
-    /* The socials are words with a line under them, not a third row of buttons: the hero has the
-       site's two buttons and nothing else on the page should compete with them. */
-    .contact__socials { gap: var(--folio-space-4); }
-    .contact__socials .chip {
-      display: inline-flex; align-items: center; gap: 0.45em;
-      padding: 0; border: 0; border-radius: 0;
-      font-size: var(--folio-step-0); color: var(--folio-text);
-      text-decoration: underline;
-      text-decoration-color: color-mix(in oklab, var(--folio-text) 30%, transparent);
-      text-underline-offset: 0.2em;
-      transition: text-decoration-color var(--folio-duration-small) var(--folio-ease);
+    /* Each place elsewhere as a tile: the brand's mark in its colour, the name beside it. */
+    .contact__socials { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
+    .contact__social {
+      display: inline-flex; align-items: center; gap: var(--folio-space-2);
+      --brand-size: 36px;
+      padding: var(--folio-space-1) var(--folio-space-3) var(--folio-space-1) var(--folio-space-1);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+      background: var(--folio-surface);
+      color: var(--folio-text);
+      font-weight: 500;
+      text-decoration: none;
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
-    .contact__socials .chip folio-icon { color: var(--folio-text-muted); }
-    .contact__socials a:hover { text-decoration-color: var(--folio-accent); }
+    .contact__social:hover { border-color: var(--folio-text); }
+    .contact__social folio-brand { border: 0; background: transparent; }
+    .contact__mark { inline-size: 36px; block-size: 36px; border: 0; background: transparent; }
   `
 })
 export class ContactSection {
@@ -101,6 +113,8 @@ export class ContactSection {
   kind(kind: string): string {
     return label(SOCIAL, kind);
   }
+
+  brandKey = brandKey;
 
   icon(kind: string) {
     return SOCIAL_ICON[kind] ?? 'link';

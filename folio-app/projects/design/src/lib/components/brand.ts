@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
-  siAngular, siBlender, siCss, siDavinciresolve, siDocker, siDotnet, siFigma, siGit, siGithub,
+  siAngular, siBehance, siBlender, siCss, siDavinciresolve, siDocker, siDotnet, siFigma, siGit, siGithub,
   siGodotengine, siHtml5, siJavascript, siNodedotjs, siPostgresql, siPython, siRedis, siSqlite,
-  siTypescript, siUnity, siUnrealengine, type SimpleIcon
+  siTelegram, siTypescript, siUnity, siUnrealengine, siUpwork, siX, siYoutube, type SimpleIcon
 } from 'simple-icons';
 
 /**
@@ -82,7 +82,12 @@ export class Brand {
   });
 
   /** A short name is its own mark - "C#" - a longer one gives its first letter. */
-  readonly letter = computed(() => { const n = this.name().trim(); return n.length <= 3 ? n : (n[0] ?? '').toUpperCase(); });
+  readonly letter = computed(() => {
+    const key = this.icon()?.toLowerCase();
+    if (key && LETTERS[key]) return LETTERS[key];
+    const n = this.name().trim();
+    return n.length <= 3 ? n : (n[0] ?? '').toUpperCase();
+  });
 
   /** The brand's own colour, as CSS. */
   readonly ink = computed(() => { const g = this.glyph(); return g ? '#' + g.hex : this.tint() ? '#' + this.tint() : null; });
@@ -101,12 +106,17 @@ export class Brand {
 const COLORS: Record<string, string> = {
   csharp: '512BD4',
   sqlserver: 'CC2927',
-  microsoft: '0078D4'
+  microsoft: '0078D4',
+  linkedin: '0A66C2'
 };
+
+/** The letters a withdrawn brand is known by, when its name's first letter is not them. */
+const LETTERS: Record<string, string> = { linkedin: 'in', csharp: 'C#' };
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */
 const GLYPHS: Record<string, SimpleIcon> = {
   angular: siAngular,
+  behance: siBehance,
   blender: siBlender,
   css: siCss,
   davinciresolve: siDavinciresolve,
@@ -123,7 +133,11 @@ const GLYPHS: Record<string, SimpleIcon> = {
   python: siPython,
   redis: siRedis,
   sqlite: siSqlite,
+  telegram: siTelegram,
   typescript: siTypescript,
   unity: siUnity,
-  unrealengine: siUnrealengine
+  unrealengine: siUnrealengine,
+  upwork: siUpwork,
+  x: siX,
+  youtube: siYoutube
 };

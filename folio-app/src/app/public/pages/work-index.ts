@@ -130,6 +130,7 @@ import { PageState } from './page-state';
       padding: var(--folio-space-1) var(--folio-space-3);
       border: 1px solid var(--folio-border);
       border-radius: 999px;
+      background: var(--folio-surface);
       color: var(--folio-text);
       text-decoration: none;
       transition:
