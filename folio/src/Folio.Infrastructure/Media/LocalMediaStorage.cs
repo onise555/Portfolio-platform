@@ -33,7 +33,15 @@ public sealed class LocalMediaStorage : IMediaStorage
 
     private readonly MediaStorageOptions _options;
 
-    public LocalMediaStorage(IOptions<MediaStorageOptions> options) => _options = options.Value;
+    private readonly IDateTimeProvider _clock;
+
+    public LocalMediaStorage(IOptions<MediaStorageOptions> options, IDateTimeProvider? clock = null)
+    {
+        _options = options.Value;
+        // The storage key is dated by the system's clock, like everything else: ARCHITECTURE 18's
+        // defect 31 named this as the last place that read the wall clock directly.
+        _clock = clock ?? new SystemDateTimeProvider();
+    }
 
     public async Task<Result<StoredFile>> Save(Stream content, string fileName, CancellationToken ct)
     {
@@ -62,7 +70,7 @@ public sealed class LocalMediaStorage : IMediaStorage
         // stored file is never the dangerous one.
         bytes = MetadataStripper.Strip(bytes, extension);
 
-        var key = $"{DateTime.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{extension}";
+        var key = $"{_clock.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{extension}";
         var path = ResolvePath(key);
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

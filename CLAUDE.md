@@ -123,11 +123,15 @@ is stale — not up for discussion. `DocumentationRules` enforces this on every 
 The backend is closed against both plans. What remains needs something this repository does not
 have rather than more code:
 
-1. **Never run on CI.** No remote, so `verify.yml` has never executed on a real runner. "Green"
-   means green on one machine.
-2. **Every integration is unexercised.** Telegram, SMTP, Twilio, web push, Redis, OTLP and the
-   model each read a configuration section and disable themselves when it is absent (ADR-25).
-   None has spoken to a real endpoint.
+1. **Never run on CI.** The remote exists and `verify.yml` is pushed on every commit, and every
+   run since September has ended in `startup_failure` under a synthetic workflow GitHub names
+   `BuildFailed` - before the file is read, which is what Actions disabled for the repository or a
+   spending limit looks like. Only the owner can switch it on (DEPLOYMENT.md §10, BUILD-PLAN C46).
+   "Green" means green on one machine.
+2. **Every integration is unexercised.** Telegram, SMTP, Twilio, web push, Redis, OTLP, Sentry,
+   Turnstile, Cloudflare, GitHub, the embeddings endpoint and the model each read a configuration
+   section and disable themselves when it is absent (ADR-25). Each is proved against a scripted
+   transport; none has spoken to a real endpoint.
 3. **77 of 82 identifier columns have no foreign key.** Aggregates reference each other by id
    only; the five FKs that exist are the projection tables cascading from `WorkItems`.
    Referential integrity lives in `ReferenceGuard`, which loads the tables it checks into memory.
@@ -135,8 +139,10 @@ have rather than more code:
    still wait on the outside world: `BuildFailed` on a signed delivery at
    `/api/v1/ops/build-failed`, and the Telegram webhook on `setWebhook` being pointed at
    `/api/v1/telegram/webhook`. `HighIntentVisitor` is raised by the visitor module itself.
-5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
-   proved by `CacheTests`; the rest waits for Docker.
+5. **Fault injection runs only where Docker is.** `FaultInjectionTests` stops a real Redis and a
+   real SQL Server in containers and proves the degradation SPEC 9 names; without a Docker endpoint
+   it prints `SKIPPED` and passes, so a run on this machine proves the Redis row through
+   `CacheTests` alone.
 6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
    (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
    in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,

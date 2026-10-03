@@ -1306,7 +1306,7 @@ this date rather than against the previous audit's word.
 | 28 | Outbox retry has no backoff | Closed | `OutboxMessage.NextAttemptAt`, exponential delay in `OutboxDispatcher` |
 | 29 | A parked message never alarms | Closed | `folio.outbox.parked` counter; `OutboxReader` parked view |
 | 30 | `ClearDomainEvents` before commit | Closed | `OutboxSaveChangesInterceptor` clears in `SavedChanges` |
-| 31 | `DateTimeOffset.UtcNow` in two places | Open, one place | audit and dispatcher use the clock; `LocalMediaStorage.Save` still stamps the storage key with `DateTime.UtcNow` - cosmetic (a path), fixed with S7-C's media work |
+| 31 | `DateTimeOffset.UtcNow` in two places | Closed | audit, dispatcher and `LocalMediaStorage` all read `IDateTimeProvider`; closed with S7's last commit |
 | 32 | Dispatcher has no concurrency protection | Closed | lease (`ClaimedBy`, `LeasedUntil`) in `OutboxDispatcher`; proved by S7 C12's two-dispatcher test |
 | 33 | `X-Folio-Actor` dev header | Closed | removed; `HttpContextCurrentUser` reads the cookie only |
 | 34 | Lens changes nothing on the site | Closed | `LensSpec` on sections and `BlockStyle`; filtered in `PortfolioProjection` and `WorkItemProjection` |
@@ -1315,4 +1315,50 @@ this date rather than against the previous audit's word.
 | 37 | Block persistence pattern does not scale to facets | Closed by decision | D9: one snapshot record per facet (`FacetSnapshots.cs`) |
 | 38 | TPH removal has no migration path | Closed | the facet table in ARCHITECTURE 18 and the `Facets` migrations; TPH is gone |
 
-One of twenty-one remains, and it is a path's timestamp.
+None of the twenty-one remains.
+
+---
+
+## S7 closed — 2026-10-03
+
+BUILD-PLAN's closing stage, forty-six tasks C1–C46, run in one day on one branch by four
+sessions in parallel and merged in order: contract (C1–C7), localisation (C27), leftovers
+(C41–C43), the assistant and the copilot (C32–C40), the visitors (C28–C31), the notifications
+(C8–C13), the hardening (C14–C26), the documents and the contract suite (C44–C45). Each merge was
+taken only after all four suites were green on the merged tree; the figures in CLAUDE.md and
+BACKEND-MAP were rewritten by the guardrail's own report at every step rather than by hand.
+
+**What SPEC asked for and did not have before today.** The assistant's tools and their confirm
+step, its SSE stream, the owner's transcripts, semantic search over one corpus for `/search` and
+the chat (SPEC 3, 18); feedback screened by the model with the aggregate deciding, a CV read into
+the profile, a repository read into a piece (SPEC 3.5); the weekly digest, anomalies and insights,
+reply drafts, commands in words, interview prep, and the copilot reachable from Telegram (SPEC
+16.3, 12.3); visits scored without an address, high intent raised once, rollups, retention, a
+live stream (SPEC 4); Telegram buttons and the webhook that answers them, email as the fallback,
+SMS and push with somewhere to go, the last three notification kinds raised and heard (SPEC 5);
+a limiter per kind of cost, 503 with Retry-After when the database is gone, media that says
+where the pipeline is with it, Open Graph cards drawn on publish, 410 for what was taken down,
+`llms-full.txt`, a honeypot and a challenge on every public form, negative caching and purge at
+the edge, Sentry, Dependabot, an SBOM, three more analysers, Stryker, fault injection (SPEC 6, 7,
+9, 10, 22); every public DTO in a second language (SPEC 19); the export and the composition
+schema (ARCHITECTURE 13).
+
+**What the contract suite now holds.** Every published error code is provoked by a test, by a
+rule that reads the catalogue and the test sources and fails on the first code nothing names.
+Every owner-scoped operation is driven by nobody and by another owner, from the route table
+rather than from a list, and must answer 401 to the one and never a success to the other. Every
+figure a document restates is compared with the running system, not only its first mention.
+
+**What the pass turned up and fixed on the way.** `CarouselSpec` dropped the wheel behaviour its
+owner chose; a CV request minted a link and told the owner before checking that a mail could
+leave, and reported success to a visitor when SMTP was unset; a stranger confirming a repository
+draft could add to the shared taxonomy before the ownership check refused them.
+
+**What stays open, and why it is not code.** CI has never run: every push answers
+`startup_failure` under GitHub's synthetic `BuildFailed` workflow, which is Actions switched off
+or a spending limit, and only the owner can change it (C46). Every integration is proved against
+a scripted transport and none against the real one. A full-domain Stryker run is about thirty
+hours on one core and was not attempted; the sampled run killed every mutant it made. Fault
+injection skips without Docker. The frontend has not been fitted to any of this yet; that is the
+next phase, in FRONTEND-DESIGN §20's order.
+
