@@ -6,7 +6,7 @@ using Folio.Domain.Work;
 
 namespace Folio.Application.Portfolios;
 
-public sealed record GetPublicPortfolioQuery(string Slug) : IQuery<PublicPortfolioResult>;
+public sealed record GetPublicPortfolioQuery(string Slug, string? Language = null) : IQuery<PublicPortfolioResult>;
 
 /// <summary>
 /// Either the page, or where it moved to. Both are answers to "what is at this address", so both
@@ -57,7 +57,7 @@ public sealed class GetPublicPortfolioHandler : IQueryHandler<GetPublicPortfolio
                     .ToDictionary(w => w.Id.Value, w => new WorkRefDto(w.Id.Value, w.Title, w.Slug.Value));
 
             return Result<PublicPortfolioResult>.Ok(
-                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names, media: media, work: work), null));
+                new PublicPortfolioResult(PortfolioProjection.ToPublic(portfolio, names, media: media, work: work, language: q.Language), null));
         }
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable.

@@ -470,6 +470,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("BlocksJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Slug")
@@ -563,6 +568,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("ProfessionsJson");
+
+                    b.Property<string>("_profileTranslations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ProfileTranslationsJson");
 
                     b.Property<string>("_sections")
                         .IsRequired()
@@ -1132,6 +1142,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("EvidenceJson");
+
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TranslationsJson");
 
                     b.HasKey("Id");
 

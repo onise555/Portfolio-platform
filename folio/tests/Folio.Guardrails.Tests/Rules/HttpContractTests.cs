@@ -213,6 +213,44 @@ public static class HttpContractTests
         var live = await client.GetAsync("/api/v1/public/portfolios/system-probe");
         Check.True(live.IsSuccessStatusCode, "the published portfolio is public");
 
+        // SPEC 19: the profile in Georgian, asked for with ?lang=, which is the whole language
+        // contract because the output cache keys on the URL.
+        using var translateProfile = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/translations/ka")
+        {
+            Content = JsonContent.Create(new
+            {
+                headline = "ბექენდ ინჟინერი",
+                sectionTitles = new Dictionary<string, string> { ["about"] = "ჩემ შესახებ" },
+            }),
+        };
+        translateProfile.Headers.TryAddWithoutValidation("If-Match", "*");
+        var translated = await client.SendAsync(translateProfile);
+        Check.True(translated.StatusCode == HttpStatusCode.NoContent,
+            $"the profile can be translated ({(int)translated.StatusCode} {await CodeOf(translated)})");
+        var inGeorgian = await client.GetFromJsonAsync<PortfolioPublicRow>("/api/v1/public/portfolios/system-probe?lang=ka");
+        Check.True(inGeorgian!.Headline == "ბექენდ ინჟინერი" && inGeorgian.Language == "ka"
+                   && inGeorgian.Translations is { Count: 1 },
+            "and ?lang=ka answers in Georgian, saying which language and which exist");
+        var inEnglish = await client.GetFromJsonAsync<PortfolioPublicRow>("/api/v1/public/portfolios/system-probe");
+        Check.True(inEnglish!.Language == "en" && inEnglish.Headline != "ბექენდ ინჟინერი",
+            "while the plain address stays in the language the profile was written in");
+        var cvInGeorgian = await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Recruiter&lang=ka");
+        Check.True(cvInGeorgian.IsSuccessStatusCode
+                   && (await cvInGeorgian.Content.ReadAsStringAsync()).Contains("ბექენდ ინჟინერი", StringComparison.Ordinal),
+            "and the CV follows the same switch");
+        using var intoOwn = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/translations/en")
+        {
+            Content = JsonContent.Create(new { headline = "Again, in English" }),
+        };
+        intoOwn.Headers.TryAddWithoutValidation("If-Match", "*");
+        var ownRefused = await client.SendAsync(intoOwn);
+        Check.True(ownRefused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(ownRefused) == "translation.primary",
+            "the portfolio's own language is refused as a translation");
+        using var untranslate = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/portfolios/{portfolioId}/translations/ka");
+        untranslate.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(untranslate)).StatusCode == HttpStatusCode.NoContent,
+            "and a translation can be removed");
+
         Check.Section("HTTP / caching, errors and machine-readable output");
 
         var etag = live.Headers.ETag?.Tag;
@@ -1061,6 +1099,22 @@ public static class HttpContractTests
 
         var publicPage = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method");
         Check.True(publicPage.IsSuccessStatusCode, $"and is then public ({(int)publicPage.StatusCode})");
+
+        // SPEC 19: the page in Georgian - title and blocks together, read with ?lang=.
+        var pageTranslated = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/ka",
+            new { title = "მეთოდი", blocks = new[] { new { type = "RichText", markdown = "ერთი არგუმენტი სამ პრაქტიკაში." } } });
+        Check.True(pageTranslated.StatusCode == HttpStatusCode.NoContent,
+            $"a page can be translated ({(int)pageTranslated.StatusCode} {await CodeOf(pageTranslated)})");
+        var pageInGeorgian = await visitor.GetFromJsonAsync<LocalisedRow>(
+            "/api/v1/public/portfolios/system-probe/pages/method?lang=ka");
+        Check.True(pageInGeorgian is { Title: "მეთოდი", Language: "ka" },
+            "and ?lang=ka answers with the translated title, saying so");
+        var pageIntoOwn = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/en",
+            new { title = "Method again", blocks = new[] { new { type = "RichText", markdown = "x" } } });
+        Check.True(pageIntoOwn.StatusCode == HttpStatusCode.BadRequest && await CodeOf(pageIntoOwn) == "translation.primary",
+            "the portfolio's own language is refused for a page too");
+        Check.True((await client.DeleteAsync($"/api/v1/pages/{pageId}/translations/ka")).StatusCode == HttpStatusCode.NoContent,
+            "and the page's translation can be removed");
 
         var pageList = await visitor.GetFromJsonAsync<List<PageSummaryRow>>(
             "/api/v1/public/portfolios/system-probe/pages");
@@ -3087,6 +3141,18 @@ public static class HttpContractTests
             $"a throughline proved in two practices is accepted ({(int)throughline.StatusCode})");
         var threadId = await throughline.Content.ReadFromJsonAsync<Guid>();
 
+        // SPEC 19: the throughline's title and claim in Georgian.
+        var threadTranslated = await client.PutAsJsonAsync($"/api/v1/threads/{threadId}/translations/ka",
+            new { title = "პაიპლაინები", claim = "ერთი და იგივე ჯაჭვი სამჯერ." });
+        Check.True(threadTranslated.StatusCode == HttpStatusCode.NoContent,
+            $"a throughline can be translated ({(int)threadTranslated.StatusCode} {await CodeOf(threadTranslated)})");
+        var threadInGeorgian = await client.GetFromJsonAsync<LocalisedRow>(
+            "/api/v1/public/portfolios/system-probe/threads/pipelines?lang=ka");
+        Check.True(threadInGeorgian is { Title: "პაიპლაინები", Language: "ka" },
+            "and ?lang=ka answers with the translated title, saying so");
+        Check.True((await client.DeleteAsync($"/api/v1/threads/{threadId}/translations/ka")).StatusCode == HttpStatusCode.NoContent,
+            "and the throughline's translation can be removed");
+
         // Read by name, not by id: a throughline is addressed the way a link addresses it.
         await Reach("reading it", HttpMethod.Get,
             "/api/v1/public/portfolios/system-probe/threads/pipelines");
@@ -4652,6 +4718,8 @@ public static class HttpContractTests
     /// <summary>Just enough of a discipline to find one that already exists.</summary>
     private sealed record DisciplineRow(Guid Id, string Name, string Slug);
 
+    private sealed record LocalisedRow(string Title, string? Language);
+
     private sealed record PortfolioPublicRow(
         Guid Id, string Slug, string FullName, string? Headline, string? Bio,
         IReadOnlyList<SectionRow> Sections,
@@ -4659,7 +4727,8 @@ public static class HttpContractTests
         IReadOnlyList<SkillRow> Skills,
         IReadOnlyList<ExperienceRow> Experience,
         IReadOnlyList<EducationRow> Education,
-        IReadOnlyList<CertificateRow> Certificates);
+        IReadOnlyList<CertificateRow> Certificates,
+        string? Language = null, IReadOnlyList<string>? Translations = null);
 
     private sealed record ExperienceRow(string Role, string Company, IReadOnlyList<Guid>? DisciplineIds);
 

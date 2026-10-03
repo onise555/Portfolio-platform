@@ -160,6 +160,14 @@ public sealed record ConversationActionRequest(string SessionKey);
 
 public sealed record TranslationRequest(string Title, string Summary);
 
+/// <summary>SPEC 19. Every field optional but one has to be given; section titles are keyed by section key.</summary>
+public sealed record ProfileTranslationRequest(
+    string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles);
+
+public sealed record PageTranslationRequest(string Title, IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
+
+public sealed record ThreadTranslationRequest(string Title, string Claim);
+
 public sealed record NotificationPreferenceRequest(
     IReadOnlyList<string>? Channels, string? QuietFrom, string? QuietTo, string? MinimumUrgency);
 

@@ -3,6 +3,7 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Thread = Folio.Domain.Threads.Thread;
+using ThreadTranslation = Folio.Domain.Threads.ThreadTranslation;
 using ThreadEvidence = Folio.Domain.Threads.ThreadEvidence;
 
 namespace Folio.Application.Threads;
@@ -21,7 +22,73 @@ public sealed record UpdateThreadCommand(
 
 public sealed record DeleteThreadCommand(Guid ActorId, Guid ThreadId) : ICommand<bool>;
 
-public sealed record ListThreadsQuery(string PortfolioSlug) : IQuery<IReadOnlyList<ThreadDto>>;
+public sealed record ListThreadsQuery(string PortfolioSlug, string? Language = null) : IQuery<IReadOnlyList<ThreadDto>>;
+
+/// <summary>SPEC 19: a throughline's title and claim in another language. Upsert.</summary>
+public sealed record SetThreadTranslationCommand(
+    Guid ActorId, Guid ThreadId, string Language, string Title, string Claim) : ICommand<bool>;
+
+public sealed record RemoveThreadTranslationCommand(Guid ActorId, Guid ThreadId, string Language) : ICommand<bool>;
+
+public sealed class SetThreadTranslationHandler : ICommandHandler<SetThreadTranslationCommand, bool>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public SetThreadTranslationHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(SetThreadTranslationCommand c, CancellationToken ct)
+    {
+        var thread = await ThreadAccess.ForOwner(_threads, _portfolios, c.ThreadId, c.ActorId, ct);
+        if (thread.IsFailure) return Result<bool>.Fail(thread.Error);
+
+        var portfolio = await _portfolios.GetById(thread.Value.PortfolioId, ct);
+        if (portfolio is not null && Domain.Work.Translation.Normalise(c.Language) == portfolio.DefaultLocale)
+            return Result<bool>.Fail(new Error("translation.primary",
+                $"{portfolio.DefaultLocale} is this portfolio's own language and the throughline is written in it."));
+
+        var translation = ThreadTranslation.Create(c.Language, c.Title, c.Claim);
+        if (translation.IsFailure) return Result<bool>.Fail(translation.Error);
+
+        var set = thread.Value.SetTranslation(translation.Value);
+        if (set.IsFailure) return Result<bool>.Fail(set.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class RemoveThreadTranslationHandler : ICommandHandler<RemoveThreadTranslationCommand, bool>
+{
+    private readonly IThreadRepository _threads;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public RemoveThreadTranslationHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _threads = threads;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RemoveThreadTranslationCommand c, CancellationToken ct)
+    {
+        var thread = await ThreadAccess.ForOwner(_threads, _portfolios, c.ThreadId, c.ActorId, ct);
+        if (thread.IsFailure) return Result<bool>.Fail(thread.Error);
+
+        var removed = thread.Value.RemoveTranslation(c.Language);
+        if (removed.IsFailure) return Result<bool>.Fail(removed.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
 
 public sealed class CreateThreadHandler : ICommandHandler<CreateThreadCommand, Guid>
 {
@@ -156,7 +223,7 @@ public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOn
         var threads = await _threads.ListByPortfolio(portfolio.Id, ct);
 
         return Result<IReadOnlyList<ThreadDto>>.Ok(
-            threads.Select(ThreadMapper.FromDomain).ToList());
+            threads.Select(t => ThreadMapper.FromDomain(t, q.Language, portfolio.DefaultLocale)).ToList());
     }
 }
 
@@ -168,7 +235,7 @@ public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOn
 /// fetch every thread the portfolio has and pick. That works and is what the front end would have
 /// done; it also means the one thing here most worth sending to somebody had no address to send.</para>
 /// </summary>
-public sealed record GetThreadQuery(string PortfolioSlug, string ThreadSlug) : IQuery<ThreadDto>;
+public sealed record GetThreadQuery(string PortfolioSlug, string ThreadSlug, string? Language = null) : IQuery<ThreadDto>;
 
 public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
 {
@@ -215,7 +282,7 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
                     ? new CoverImageDto(cover.Id, cover.Url["/media/".Length..], cover.AltText, cover.Width, cover.Height, cover.Placeholder)
                     : null));
 
-        var dto = ThreadMapper.FromDomain(thread);
+        var dto = ThreadMapper.FromDomain(thread, q.Language, portfolio.DefaultLocale);
         return Result<ThreadDto>.Ok(dto with
         {
             Evidence = dto.Evidence
@@ -244,11 +311,15 @@ internal static class ThreadAccess
 
 public static class ThreadMapper
 {
-    public static ThreadDto FromDomain(Thread t) =>
-        new(t.Id.Value, t.Slug.Value, t.Title, t.Claim, t.Order,
+    public static ThreadDto FromDomain(Thread t, string? language = null, string? defaultLocale = null)
+    {
+        var text = t.InLanguage(language);
+        return new(t.Id.Value, t.Slug.Value, text.Title, text.Claim, t.Order,
             t.Evidence
                 .Select(e => new ThreadEvidenceDto(e.Work.Value, e.Discipline.Value, e.Note, e.Anchor?.Value))
-                .ToList());
+                .ToList(),
+            text.Language ?? defaultLocale);
+    }
 
     public static Result<List<ThreadEvidence>> ToDomain(IReadOnlyList<ThreadEvidenceDto> dtos)
     {

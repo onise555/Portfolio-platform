@@ -1,5 +1,7 @@
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
+using Folio.Domain.Threads;
+using Folio.Domain.Pages;
 using Folio.Domain.Composition;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Media;
@@ -142,6 +144,29 @@ public static class Persist
 
     private static PendingAction Rehydrate(ActionSnap snap) =>
         new(snap.Tool, snap.Arguments, snap.RequestedAt);
+
+    public static readonly ValueConverter<List<ProfileTranslation>, string> ProfileTranslations =
+        new ValueConverter<List<ProfileTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new ProfileTranslationSnap(
+                t.Language, t.Headline, t.Bio, t.AvailabilityNote,
+                t.SectionTitles.ToDictionary(kv => kv.Key, kv => kv.Value))).ToList()),
+            v => JsonStore.Read<List<ProfileTranslationSnap>>(v)
+                .Select(t => new ProfileTranslation(t.Language, t.Headline, t.Bio, t.AvailabilityNote,
+                    t.SectionTitles ?? new Dictionary<string, string>())).ToList());
+
+    public static readonly ValueConverter<List<PageTranslation>, string> PageTranslations =
+        new ValueConverter<List<PageTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new PageTranslationSnap(
+                t.Language, t.Title, t.Blocks.Select(b => ContentMap.From(b)).ToList())).ToList()),
+            v => JsonStore.Read<List<PageTranslationSnap>>(v)
+                .Select(t => new PageTranslation(t.Language, t.Title,
+                    t.Blocks.Select(b => ContentMap.To(b)).ToList())).ToList());
+
+    public static readonly ValueConverter<List<ThreadTranslation>, string> ThreadTranslations =
+        new ValueConverter<List<ThreadTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new ThreadTranslationSnap(t.Language, t.Title, t.Claim)).ToList()),
+            v => JsonStore.Read<List<ThreadTranslationSnap>>(v)
+                .Select(t => new ThreadTranslation(t.Language, t.Title, t.Claim)).ToList());
 
     public static readonly ValueConverter<List<Translation>, string> Translations =
         new ValueConverter<List<Translation>, string>(

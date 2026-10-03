@@ -42,15 +42,15 @@ public static class SiteEndpoints
         var publicPages = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/pages")
             .WithTags("Pages (public)").WithFolioProblems(ownerOnly: false);
 
-        publicPages.MapGet("/", async (string portfolioSlug, HttpContext http,
+        publicPages.MapGet("/", async (string portfolioSlug, string? lang, HttpContext http,
                 IQueryHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new ListPagesQuery(portfolioSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new ListPagesQuery(portfolioSlug, lang), ct)))
             .WithName("ListPages")
             .Produces<IReadOnlyList<PageSummaryDto>>(StatusCodes.Status200OK);
 
-        publicPages.MapGet("/{pageSlug}", async (string portfolioSlug, string pageSlug, HttpContext http,
+        publicPages.MapGet("/{pageSlug}", async (string portfolioSlug, string pageSlug, string? lang, HttpContext http,
                 IQueryHandler<GetPageQuery, PageDto> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new GetPageQuery(portfolioSlug, pageSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new GetPageQuery(portfolioSlug, pageSlug, lang), ct)))
             .WithName("GetPage")
             .Produces<PageDto>(StatusCodes.Status200OK)
             .WithSummary("A draft page answers not-found: to a visitor it does not exist.");
@@ -79,6 +79,21 @@ public static class SiteEndpoints
             .WithName("UpdatePage")
             .Produces(StatusCodes.Status204NoContent)
             .RequiresIfMatch(EntityKind.Page, "pageId");
+
+        // SPEC 19: a page in another language, title and blocks together.
+        page.MapPut("/translations/{language}", (Guid pageId, string language, PageTranslationRequest r,
+                ICurrentUser user, ICommandHandler<SetPageTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetPageTranslationCommand(
+                actor, pageId, language, r.Title, r.Blocks ?? Array.Empty<Folio.Application.Contracts.BlockDto>()), ct)))
+            .WithName("SetPageTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");
+
+        page.MapDelete("/translations/{language}", (Guid pageId, string language, ICurrentUser user,
+                ICommandHandler<RemovePageTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemovePageTranslationCommand(actor, pageId, language), ct)))
+            .WithName("RemovePageTranslation")
+            .Produces(StatusCodes.Status204NoContent);
 
         page.MapPut("/blocks", (Guid pageId, PageBlocksRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePageBlocksCommand, int> h, CancellationToken ct) =>

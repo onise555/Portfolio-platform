@@ -16,16 +16,16 @@ public static class ThreadEndpoints
         var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/threads")
             .WithTags("Threads (public)").WithFolioProblems(ownerOnly: false);
 
-        pub.MapGet("/", async (string portfolioSlug, HttpContext http,
+        pub.MapGet("/", async (string portfolioSlug, string? lang, HttpContext http,
                 IQueryHandler<ListThreadsQuery, IReadOnlyList<ThreadDto>> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new ListThreadsQuery(portfolioSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new ListThreadsQuery(portfolioSlug, lang), ct)))
             .WithName("ListThreads")
             .Produces<IReadOnlyList<ThreadDto>>(StatusCodes.Status200OK)
             .WithSummary("The throughlines of a published portfolio, in their own order.");
 
-        pub.MapGet("/{threadSlug}", async (string portfolioSlug, string threadSlug, HttpContext http,
+        pub.MapGet("/{threadSlug}", async (string portfolioSlug, string threadSlug, string? lang, HttpContext http,
                 IQueryHandler<GetThreadQuery, ThreadDto> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new GetThreadQuery(portfolioSlug, threadSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new GetThreadQuery(portfolioSlug, threadSlug, lang), ct)))
             .WithName("GetThread")
             .Produces<ThreadDto>(StatusCodes.Status200OK)
             .WithSummary("One throughline and its evidence — the page a link to an argument opens.");
@@ -57,6 +57,21 @@ public static class ThreadEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The whole thread, evidence included: a partial edit could pass through "
                          + "a one-discipline state the type is not allowed to be in.");
+
+        // SPEC 19: the title and claim in another language.
+        one.MapPut("/translations/{language}", (Guid threadId, string language, ThreadTranslationRequest r,
+                ICurrentUser user, ICommandHandler<SetThreadTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetThreadTranslationCommand(actor, threadId, language, r.Title, r.Claim), ct)))
+            .WithName("SetThreadTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");
+
+        one.MapDelete("/translations/{language}", (Guid threadId, string language, ICurrentUser user,
+                ICommandHandler<RemoveThreadTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemoveThreadTranslationCommand(actor, threadId, language), ct)))
+            .WithName("RemoveThreadTranslation")
+            .Produces(StatusCodes.Status204NoContent);
 
         one.MapDelete("/", (Guid threadId, ICurrentUser user,
                 ICommandHandler<DeleteThreadCommand, bool> h, CancellationToken ct) =>

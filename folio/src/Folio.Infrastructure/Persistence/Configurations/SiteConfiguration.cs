@@ -50,6 +50,12 @@ public sealed class PageConfiguration : IEntityTypeConfiguration<Page>
             .HasColumnName("BlocksJson")
             .HasConversion(Persist.Blocks, Persist.ListComparer<ContentBlock>());
 
+        b.Property<List<PageTranslation>>("_translations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("TranslationsJson")
+            .HasConversion(Persist.PageTranslations, Persist.ListComparer<PageTranslation>());
+        b.Ignore(x => x.Translations);
+
         b.Ignore(x => x.Blocks);
         b.Ignore(x => x.DomainEvents);
     }

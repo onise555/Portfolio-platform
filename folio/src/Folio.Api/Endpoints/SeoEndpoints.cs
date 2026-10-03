@@ -126,9 +126,9 @@ public static class SeoEndpoints
             .Produces<string>(StatusCodes.Status200OK, "text/plain")
             .WithSummary("A quotable plain-text digest for AI crawlers and research agents.");
 
-        group.MapGet("/cv", async (string slug, string? lens, Guid? focus,
+        group.MapGet("/cv", async (string slug, string? lens, Guid? focus, string? lang,
             IQueryHandler<GetCvQuery, CvDto> h, CancellationToken ct) =>
-            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus), ct)))
+            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus, lang), ct)))
             .WithName("GetCv")
             .Produces<CvDto>(StatusCodes.Status200OK)
             .WithSummary("lens=Recruiter|Engineer|Client - one dataset, three depths. "

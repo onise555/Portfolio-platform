@@ -22,10 +22,14 @@ public static class PortfolioEndpoints
     {
         var group = app.MapGroup("/api/v1/public/portfolios").WithTags("Portfolios (public)").WithFolioProblems(ownerOnly: false);
 
-        group.MapGet("/{slug}", async (string slug, HttpContext http,
+        group.MapGet("/{slug}", async (string slug, string? lang, HttpContext http,
             IQueryHandler<GetPublicPortfolioQuery, PublicPortfolioResult> h, CancellationToken ct) =>
         {
-            var result = await h.Handle(new GetPublicPortfolioQuery(slug), ct);
+            // ?lang= is the whole language contract: the output cache keys on the URL, so a
+            // negotiated Accept-Language answer would be cached under an address that says
+            // nothing about its language. The renderer turns the browser's preference into this
+            // query, as it does with the lens (SPEC 17).
+            var result = await h.Handle(new GetPublicPortfolioQuery(slug, lang), ct);
             if (result.IsFailure) return ApiResults.Problem(result.Error);
 
             // A renamed portfolio answers 301, not 404: the link in someone's inbox still works
@@ -172,6 +176,22 @@ public static class PortfolioEndpoints
             .WithName("SetPortfolioTheme")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("null clears the theme and the built-in default takes over.");
+
+        // SPEC 19. The profile in another language; per portfolio and optional, like a work
+        // item's translation. The section titles ride along because the owner named them.
+        group.MapPut("/{id:guid}/translations/{language}", (Guid id, string language, ProfileTranslationRequest r,
+                ICurrentUser user, ICommandHandler<SetProfileTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetProfileTranslationCommand(
+                actor, id, language, r.Headline, r.Bio, r.AvailabilityNote, r.SectionTitles), ct)))
+            .WithName("SetProfileTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");
+
+        group.MapDelete("/{id:guid}/translations/{language}", (Guid id, string language, ICurrentUser user,
+                ICommandHandler<RemoveProfileTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemoveProfileTranslationCommand(actor, id, language), ct)))
+            .WithName("RemoveProfileTranslation")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapPut("/{id:guid}/locale", (Guid id, SetLocaleRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioLocaleCommand, bool> h, CancellationToken ct) =>

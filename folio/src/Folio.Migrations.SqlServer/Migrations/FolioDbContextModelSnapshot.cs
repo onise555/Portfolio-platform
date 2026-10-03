@@ -475,6 +475,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("BlocksJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Slug")
@@ -568,6 +573,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ProfessionsJson");
+
+                    b.Property<string>("_profileTranslations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ProfileTranslationsJson");
 
                     b.Property<string>("_sections")
                         .IsRequired()
@@ -1137,6 +1147,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("EvidenceJson");
+
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TranslationsJson");
 
                     b.HasKey("Id");
 

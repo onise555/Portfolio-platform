@@ -32,7 +32,13 @@ public sealed class ThreadConfiguration : IEntityTypeConfiguration<Thread>
             .HasColumnName("EvidenceJson")
             .HasConversion(Persist.ThreadEvidence, Persist.ListComparer<ThreadEvidence>());
 
+        b.Property<List<ThreadTranslation>>("_translations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("TranslationsJson")
+            .HasConversion(Persist.ThreadTranslations, Persist.ListComparer<ThreadTranslation>());
+
         b.Ignore(x => x.Evidence);
+        b.Ignore(x => x.Translations);
         b.Ignore(x => x.DomainEvents);
     }
 }

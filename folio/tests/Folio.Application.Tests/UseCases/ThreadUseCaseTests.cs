@@ -130,6 +130,21 @@ public static class ThreadUseCaseTests
         Check.Fails(await read.Handle(new GetThreadQuery(portfolioSlug, "no-such-thread"), default),
             "thread.not_found", "an unknown name answers not-found");
 
+        // SPEC 19: the title and claim in Georgian.
+        var translate = new SetThreadTranslationHandler(w.Threads, w.Portfolios, w.Uow);
+        Check.Fails(await translate.Handle(new SetThreadTranslationCommand(owner, second.Value, "en", "Iterating", "Again."), default),
+            "translation.primary", "the portfolio's own language is not a translation");
+        Check.Ok(await translate.Handle(new SetThreadTranslationCommand(owner, second.Value, "ka", "იტერაცია", "იგივე მისამართი, ახალი სათაური."), default),
+            "a Georgian title and claim are attached");
+        var inGeorgian = await read.Handle(new GetThreadQuery(portfolioSlug, "iteration", "ka"), default);
+        Check.True(inGeorgian.IsSuccess && inGeorgian.Value.Title == "იტერაცია" && inGeorgian.Value.Language == "ka",
+            "asked for in Georgian, the throughline answers in Georgian and says so");
+        Check.True(fetched.Value.Language == "en", "unasked, it is in the portfolio's own language");
+        var listed = await new ListThreadsHandler(w.Threads, w.Portfolios).Handle(new ListThreadsQuery(portfolioSlug, "ka"), default);
+        Check.True(listed.Value.Any(t => t.Title == "იტერაცია"), "the list answers in the same language");
+        Check.Ok(await new RemoveThreadTranslationHandler(w.Threads, w.Portfolios, w.Uow)
+            .Handle(new RemoveThreadTranslationCommand(owner, second.Value, "ka"), default), "the translation can be removed");
+
         Check.Fails(await update.Handle(new UpdateThreadCommand(owner, Guid.NewGuid(),
                 "thread-8",
                 "X", "Y", 0, evidence), default),

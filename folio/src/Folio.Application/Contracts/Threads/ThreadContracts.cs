@@ -14,4 +14,6 @@ public sealed record ThreadEvidenceDto(
 
 public sealed record ThreadDto(
     Guid Id, string Slug, string Title, string Claim, int Order,
-    IReadOnlyList<ThreadEvidenceDto> Evidence);
+    IReadOnlyList<ThreadEvidenceDto> Evidence,
+    // The language the title and claim are in: the portfolio's own, or the translation asked for.
+    string? Language = null);

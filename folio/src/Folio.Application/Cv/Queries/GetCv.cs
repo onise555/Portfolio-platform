@@ -13,7 +13,7 @@ namespace Folio.Application.Cv;
 /// <c>?lens=Recruiter&amp;focus=backend</c> and says exactly what it may do: <em>focus changes the
 /// order and the emphasis, not the membership</em>.
 /// </summary>
-public sealed record GetCvQuery(string PortfolioSlug, string Lens, Guid? Focus = null) : IQuery<CvDto>;
+public sealed record GetCvQuery(string PortfolioSlug, string Lens, Guid? Focus = null, string? Language = null) : IQuery<CvDto>;
 
 /// <summary>
 /// One dataset, three audiences. The lens does not invent content — it decides how much of
@@ -78,8 +78,8 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
             _disciplines, ordered.SelectMany(w => w.Disciplines), ct);
 
         var projects = ordered.Select(w => new CvProjectDto(
-            w.Title,
-            w.Summary,
+            w.InLanguage(q.Language).Title,
+            w.InLanguage(q.Language).Summary,
             lens.Value == CvLens.Engineer ? w.Facet<CodeFacet>()?.Repository?.Value : null,
             w.Facet<CodeFacet>() is { } code
                 ? code.TechStack.Select(t => names.TryGetValue(t.Value, out var n) ? n : t.ToString()).ToList()
@@ -102,13 +102,13 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         return Result<CvDto>.Ok(new CvDto(
             lens.Value.ToString(),
             portfolio.Profile.FullName,
-            portfolio.Profile.Headline,
+            portfolio.ProfileIn(q.Language).Headline,
             portfolio.Profile.Location,
             portfolio.Profile.Availability.ToString(),
             portfolio.Contact.Email.Value,
             portfolio.Contact.Phone?.Value,
             portfolio.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList(),
-            portfolio.Profile.Bio,
+            portfolio.ProfileIn(q.Language).Bio,
             skills,
             projects,
             portfolio.Experience
@@ -123,7 +123,8 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
             portfolio.Certificates
                 .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
                 .ToList(),
-            portfolio.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList()));
+            portfolio.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
+            portfolio.ProfileIn(q.Language).Language));
     }
 
     /// <summary>

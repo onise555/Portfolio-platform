@@ -118,6 +118,26 @@ public static class ManagementUseCaseTests
         Check.True(visible.IsSuccess && visible.Value.Blocks.Count == 1,
             "a published page is readable by a visitor, with its content");
 
+        // SPEC 19: the page in Georgian, title and blocks together.
+        var translatePage = new SetPageTranslationHandler(w.Pages, w.Portfolios, w.Uow);
+        var georgian = new[] { new BlockDto("RichText", "ანალიტიკას არ ვინახავთ.") };
+        Check.Fails(await translatePage.Handle(new SetPageTranslationCommand(owner, privacy.Value, "en", "Privacy", georgian), ct),
+            "translation.primary", "the portfolio's own language is not a translation of a page either");
+        Check.Ok(await translatePage.Handle(new SetPageTranslationCommand(owner, privacy.Value, "ka", "კონფიდენციალურობა", georgian), ct),
+            "a Georgian version of the page is attached");
+        var inGeorgian = await getPage.Handle(new GetPageQuery(portfolioSlug, "privacy", "ka"), ct);
+        Check.True(inGeorgian.IsSuccess && inGeorgian.Value.Title == "კონფიდენციალურობა"
+                   && inGeorgian.Value.Language == "ka" && inGeorgian.Value.Blocks[0].Markdown == "ანალიტიკას არ ვინახავთ.",
+            "asked for in Georgian, the page answers with the translated title and blocks");
+        Check.True(visible.Value.Language == "en" && (await getPage.Handle(new GetPageQuery(portfolioSlug, "privacy", "fr"), ct)).Value.Language == "en",
+            "unasked, or asked for a language it has not got, the page is in the portfolio's own");
+        Check.True((await listPages.Handle(new ListPagesQuery(portfolioSlug, "ka"), ct)).Value.Single().Title == "კონფიდენციალურობა",
+            "the page list answers in the same language");
+        Check.Fails(await translatePage.Handle(new SetPageTranslationCommand(stranger, privacy.Value, "ka", "x", georgian), ct),
+            "portfolio.forbidden", "a stranger cannot translate another owner's page");
+        Check.Ok(await new RemovePageTranslationHandler(w.Pages, w.Portfolios, w.Uow)
+            .Handle(new RemovePageTranslationCommand(owner, privacy.Value, "ka"), ct), "the translation can be removed");
+
         Check.Fails(await blocks.Handle(new ReplacePageBlocksCommand(stranger, privacy.Value, new[] { text }), ct),
             "portfolio.forbidden", "a stranger cannot rewrite another owner's page");
 

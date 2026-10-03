@@ -30,6 +30,7 @@ public sealed class Page : AggregateRoot<PageId>
     public const int MaxBlocks = 60;
 
     private readonly List<ContentBlock> _blocks = new();
+    private readonly List<PageTranslation> _translations = new();
 
     private Page(PageId id, PortfolioId portfolioId, PageKind kind, Slug slug, string title) : base(id)
     {
@@ -61,6 +62,38 @@ public sealed class Page : AggregateRoot<PageId>
     public int Order { get; private set; }
 
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
+
+    public IReadOnlyList<PageTranslation> Translations => _translations;
+
+    /// <summary>Upsert: translating again replaces the previous version rather than adding one.</summary>
+    public Result SetTranslation(PageTranslation translation)
+    {
+        _translations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _translations.Add(translation);
+        return Result.Ok();
+    }
+
+    public Result RemoveTranslation(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return removed == 0
+            ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
+            : Result.Ok();
+    }
+
+    /// <summary>
+    /// The title and blocks in a language, or the page's own when there is no translation.
+    /// Language is null for the page's own text: a page does not know the portfolio's locale,
+    /// and the caller that does fills it in.
+    /// </summary>
+    public (string Title, IReadOnlyList<ContentBlock> Blocks, string? Language) InLanguage(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var match = code.Length == 0 ? null
+            : _translations.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return match is null ? (Title, Blocks, null) : (match.Title, match.Blocks, match.Language);
+    }
 
     public static Result<Page> Create(
         PortfolioId portfolioId, PageKind kind, Slug slug, string title,
