@@ -92,16 +92,8 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unraisable = new(StringComparer.Ordinal)
     {
-        ["HighIntentVisitor"] =
-            "Needs a definition of intent - repeat visits, time on a case study, a CV download - "
-            + "and there is no analytics pipeline to compute one from. The kind is kept because "
-            + "SPEC 5 names it and the routing already works; nothing raises it.",
-        ["ChatHandoff"] =
-            "The assistant can record a pending action, but nothing yet decides that a "
-            + "conversation should reach a person.",
-        ["BuildFailed"] =
-            "About the deployment pipeline rather than the portfolio, and this application is not "
-            + "the thing that knows a build failed.",
+        // Empty, and kept: every one of SPEC 5's seven kinds now has a handler that produces it.
+        // The next kind added without one goes here with its reason, not nowhere.
     };
 
     /// <summary>

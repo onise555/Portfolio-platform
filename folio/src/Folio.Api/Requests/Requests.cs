@@ -156,6 +156,9 @@ public sealed record ConversationMessageRequest(string SessionKey, string Text);
 
 public sealed record ConversationActionRequest(string SessionKey);
 
+/// <summary>The visitor's message for the owner, and - if they chose to give one - a name and an address to be reached at.</summary>
+public sealed record HandoffRequest(string SessionKey, string Message, string? Name = null, string? Email = null);
+
 public sealed record TranslationRequest(string Title, string Summary);
 
 public sealed record NotificationPreferenceRequest(

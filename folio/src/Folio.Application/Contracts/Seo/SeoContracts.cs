@@ -67,6 +67,9 @@ public sealed record NotificationSettingsDto(
 /// </summary>
 public sealed record TelegramWebhookReceiptDto(string Outcome);
 
+/// <summary>What the ops webhook did with a delivery: raised, ignored, or could not read it.</summary>
+public sealed record OpsWebhookReceiptDto(string Outcome);
+
 public sealed record SuppressionDto(
     string Address, string Reason, string? Detail,
     DateTimeOffset SuppressedAt, DateTimeOffset? ExpiresAt, bool IsActive);

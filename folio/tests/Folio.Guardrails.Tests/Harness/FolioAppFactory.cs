@@ -20,6 +20,9 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
     /// <summary>The secret the webhook section presents; the one in the host's configuration.</summary>
     public const string TelegramWebhookSecret = "guardrails-telegram-secret";
 
+    /// <summary>The HMAC key the ops section signs its deliveries with.</summary>
+    public const string OpsWebhookSecret = "guardrails-ops-secret";
+
     /// <summary>Everything the application asked Telegram to do, so the section can read it back.</summary>
     public RecordingTelegramClient Telegram { get; } = new();
 
@@ -44,6 +47,7 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // Open, so the webhook can be driven. The gate's other two answers are proved without a
         // host, because a second application for one configuration value is not worth booting.
         builder.UseSetting("Telegram:WebhookSecret", TelegramWebhookSecret);
+        builder.UseSetting("Ops:WebhookSecret", OpsWebhookSecret);
 
         // Development, because the actor header stands in for authentication until stage 3.
         builder.UseEnvironment(Environments.Development);

@@ -87,6 +87,14 @@ public static class DependencyInjection
         // same sender as the reset mail and quiet when SMTP is absent.
         services.AddScoped<IOutboxMessageHandler, Notifications.WelcomeEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
+
+        // The last three of SPEC 5's seven kinds. A conversation raises the handoff, the ops
+        // webhook writes the build failure, and the visitor module will raise the high-intent
+        // event; each had a handler-shaped hole and an allowance saying so.
+        services.AddScoped<IOutboxMessageHandler, Notifications.ChatHandoffNotificationHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.BuildFailedNotificationHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
+        services.AddScoped<Notifications.BuildFailureReporter>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
@@ -182,6 +190,7 @@ public static class DependencyInjection
             services.Configure<MediaStorageOptions>(configuration.GetSection("Media"));
             services.Configure<IdempotencyOptions>(configuration.GetSection("Idempotency"));
             services.Configure<Notifications.TelegramOptions>(configuration.GetSection("Telegram"));
+            services.Configure<Notifications.OpsOptions>(configuration.GetSection("Ops"));
             services.Configure<Passkeys.PasskeyOptions>(configuration.GetSection("Passkeys"));
             services.Configure<Notifications.EmailOptions>(configuration.GetSection("Email"));
             services.Configure<Notifications.SmsOptions>(configuration.GetSection("Sms"));
@@ -202,6 +211,7 @@ public static class DependencyInjection
             services.Configure<MediaStorageOptions>(_ => { });
             services.Configure<IdempotencyOptions>(_ => { });
             services.Configure<Notifications.TelegramOptions>(_ => { });
+            services.Configure<Notifications.OpsOptions>(_ => { });
             services.Configure<Passkeys.PasskeyOptions>(_ => { });
             services.Configure<Notifications.EmailOptions>(_ => { });
             services.Configure<Notifications.SmsOptions>(_ => { });

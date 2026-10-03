@@ -251,6 +251,29 @@ public sealed class Conversation : AggregateRoot<ConversationId>
     }
 
     /// <summary>
+    /// The visitor asked for a person, and the assistant has written it down as <paramref name="feedbackId"/>.
+    ///
+    /// <para>The transcript gets a line, so the visitor sees that it happened rather than wondering,
+    /// and the event goes out, so the owner hears now rather than when they next open the queue.
+    /// Only a visitor's conversation: the owner's copilot has nobody to hand off to.</para>
+    /// </summary>
+    public Result HandOff(FeedbackId feedbackId, IDateTimeProvider clock)
+    {
+        if (IsExpired(clock))
+            return Result.Fail(new Error("conversation.expired", "This conversation has ended."));
+
+        if (Face != ConversationFace.Visitor)
+            return Result.Fail(new Error("conversation.visitor_only",
+                "Only a visitor's conversation can be handed off; the owner is already here."));
+
+        var noted = AddTurn(TurnRole.System, "Passed on to the owner.", clock);
+        if (noted.IsFailure) return noted;
+
+        Raise(new ConversationHandedOff(Id, PortfolioId, feedbackId, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// Ends the session now. The transcript is dropped rather than kept: for a visitor there is
     /// nothing the system is entitled to remember afterwards, and for the owner an ended session
     /// is one they chose to end.

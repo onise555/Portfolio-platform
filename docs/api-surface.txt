@@ -95,6 +95,7 @@ GET /s/{token}/work -> 200
 GET /s/{token}/work/{workSlug} -> 200
 POST /api/v1/assistant/conversations -> 201,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/confirm -> 200,400,404,409,500
+POST /api/v1/assistant/conversations/{conversationId}/handoff -> 201,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/messages -> 200,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/reject -> 204,400,404,409,500
 POST /api/v1/auth/forgot-password -> 204,400,404,409,500
@@ -115,6 +116,7 @@ POST /api/v1/feedback/{feedbackId}/withdraw -> 204,400,401,403,404,409,500
 POST /api/v1/media -> 201,400,401,403,404,409,500
 POST /api/v1/media/collections -> 201,400,401,403,404,409,500
 POST /api/v1/media/upload -> 201,400,401,403,404,409,500
+POST /api/v1/ops/build-failed -> 202,400,401,404,409,500
 POST /api/v1/pages/{pageId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500

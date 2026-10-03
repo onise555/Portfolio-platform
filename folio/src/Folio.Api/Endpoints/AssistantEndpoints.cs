@@ -1,4 +1,5 @@
 using Folio.Api.Common;
+using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Assistant;
@@ -85,6 +86,21 @@ public static class AssistantEndpoints
         })
             .WithName("RejectAssistantAction")
             .Produces(StatusCodes.Status204NoContent);
+
+        one.MapPost("/handoff", async (Guid conversationId, HandoffRequest r, HttpContext http,
+            ICommandHandler<HandOffConversationCommand, Guid> h, CancellationToken ct) =>
+        {
+            NoStore(http);
+
+            return ApiResults.Created(
+                await h.Handle(new HandOffConversationCommand(conversationId, r.SessionKey, r.Name, r.Email, r.Message), ct),
+                id => $"/api/v1/feedback/{id}");
+        })
+            .WithName("HandOffConversation")
+            .Produces<Guid>(StatusCodes.Status201Created)
+            .WithSummary("\"I'll pass this on\": the message and the tail of the transcript become a "
+                         + "private note in the moderation queue, and the owner is told now.")
+            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
 
         one.MapDelete("/", (Guid conversationId, string sessionKey, HttpContext http,
             ICommandHandler<EndConversationCommand, bool> h, CancellationToken ct) =>

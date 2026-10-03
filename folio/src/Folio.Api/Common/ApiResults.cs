@@ -65,7 +65,7 @@ public static class ApiResults
         // A webhook whose shared secret was missing or wrong. 401 because the caller failed to
         // say who they are, which is what the status means; the suffix convention has no word
         // for it because every other refusal here is about a session.
-        "telegram.webhook_refused" => StatusCodes.Status401Unauthorized,
+        "telegram.webhook_refused" or "ops.webhook_refused" => StatusCodes.Status401Unauthorized,
 
         // Matched on the end of the reason rather than the whole of it, so a compound reason
         // lands where its suffix says. `work.block_not_found` answered 400 while the convention

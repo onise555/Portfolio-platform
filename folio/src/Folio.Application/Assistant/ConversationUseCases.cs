@@ -1,8 +1,10 @@
+using System.Text;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
+using Folio.Domain.Feedbacks;
 
 namespace Folio.Application.Assistant;
 
@@ -23,6 +25,13 @@ public sealed record ConfirmActionCommand(Guid ConversationId, string SessionKey
 public sealed record RejectActionCommand(Guid ConversationId, string SessionKey) : ICommand<bool>;
 
 public sealed record EndConversationCommand(Guid ConversationId, string SessionKey) : ICommand<bool>;
+
+/// <summary>
+/// "I'll pass this on": the visitor's message, with whatever they gave to be reached at, becomes
+/// a private note in the owner's queue, and the owner is told. Answers with the note's id.
+/// </summary>
+public sealed record HandOffConversationCommand(
+    Guid ConversationId, string SessionKey, string? Name, string? Email, string Message) : ICommand<Guid>;
 
 public sealed class StartConversationHandler : ICommandHandler<StartConversationCommand, ConversationDto>
 {
@@ -226,6 +235,94 @@ public sealed class EndConversationHandler : ICommandHandler<EndConversationComm
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>
+/// SPEC 3.3's human handoff, as the two aggregates agreeing: the feedback is the note, the
+/// conversation is what decided and what raises the event. The session key is the authorization,
+/// as on every other conversation route; nothing here needs an account, because the visitor
+/// has none and the whole point is that they can still reach a person.
+/// </summary>
+public sealed class HandOffConversationHandler : ICommandHandler<HandOffConversationCommand, Guid>
+{
+    private readonly IConversationRepository _conversations;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IFeedbackRepository _feedback;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public HandOffConversationHandler(
+        IConversationRepository conversations, IPortfolioRepository portfolios,
+        IFeedbackRepository feedback, IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _conversations = conversations;
+        _portfolios = portfolios;
+        _feedback = feedback;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<Guid>> Handle(HandOffConversationCommand c, CancellationToken ct)
+    {
+        var found = await ConversationAccess.Open(_conversations, c.ConversationId, c.SessionKey, _clock, ct);
+        if (found.IsFailure) return Result<Guid>.Fail(found.Error);
+
+        var conversation = found.Value;
+
+        var portfolio = await _portfolios.GetById(conversation.PortfolioId, ct);
+        if (portfolio is null) return Result<Guid>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var email = Mapping.Optional(c.Email, EmailAddress.Create);
+        if (email.IsFailure) return Result<Guid>.Fail(email.Error);
+
+        var author = Author.Create(c.Name, email.Value, null, "Asked through the assistant");
+        if (author.IsFailure) return Result<Guid>.Fail(author.Error);
+
+        var body = FeedbackBody.Create(Compose(c.Message, conversation));
+        if (body.IsFailure) return Result<Guid>.Fail(body.Error);
+
+        var note = Feedback.HandOff(portfolio.Id, portfolio.FeedbackPolicy, author.Value, body.Value, _clock);
+        if (note.IsFailure) return Result<Guid>.Fail(note.Error);
+
+        var handed = conversation.HandOff(note.Value.Id, _clock);
+        if (handed.IsFailure) return Result<Guid>.Fail(handed.Error);
+
+        _feedback.Add(note.Value);
+        await _uow.SaveChangesAsync(ct);
+
+        return Result<Guid>.Ok(note.Value.Id.Value);
+    }
+
+    /// <summary>
+    /// The visitor's message first, then the tail of the conversation, within what a note holds.
+    /// The owner reads this in the queue with no transcript beside it, and "could you call me?"
+    /// means something different after six turns about a Unity contract.
+    /// </summary>
+    private static string Compose(string message, Conversation conversation)
+    {
+        var text = new StringBuilder((message ?? string.Empty).Trim());
+
+        var recent = conversation.Turns
+            .Where(t => t.Role is TurnRole.Visitor or TurnRole.Assistant)
+            .OrderByDescending(t => t.Order)
+            .Take(6)
+            .Reverse()
+            .ToList();
+
+        if (recent.Count == 0) return text.ToString();
+
+        text.Append("\n\n— the conversation so far —");
+
+        foreach (var turn in recent)
+        {
+            var line = $"\n{turn.Role}: {turn.Text}";
+            if (text.Length + line.Length > FeedbackBody.MaxLength) break;
+
+            text.Append(line);
+        }
+
+        return text.ToString();
     }
 }
 
