@@ -755,8 +755,13 @@ public static class HttpContractTests
         // gone, and the stolen cookie would keep working for its full seven days.
 
         var stamped = await client.PostAsJsonAsync("/api/v1/users",
-            new { email = "stamped@example.com", displayName = "Stamped",
-                  password = "the-staying-password-here", role = "Owner" });
+            new
+            {
+                email = "stamped@example.com",
+                displayName = "Stamped",
+                password = "the-staying-password-here",
+                role = "Owner"
+            });
         Check.True(stamped.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
             $"an account is created to test session revocation ({(int)stamped.StatusCode})");
 
@@ -1743,8 +1748,16 @@ public static class HttpContractTests
 
         var rewritesAnother = await intruder.PutAsJsonAsync(
             $"/api/v1/portfolios/{portfolioId}/profile",
-            new { fullName = "Taken over", headline = "Mine now", bio = (string?)null, location = (string?)null,
-                  availability = "OpenToBoth", availabilityNote = (string?)null, avatarId = (Guid?)null });
+            new
+            {
+                fullName = "Taken over",
+                headline = "Mine now",
+                bio = (string?)null,
+                location = (string?)null,
+                availability = "OpenToBoth",
+                availabilityNote = (string?)null,
+                avatarId = (Guid?)null
+            });
 
         Check.True(rewritesAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
             $"nor rewrite its profile ({(int)rewritesAnother.StatusCode})");

@@ -55,11 +55,17 @@ public static class OpenGraphCard
 
         using var titlePaint = new SKPaint
         {
-            Typeface = display, TextSize = 64, IsAntialias = true, Color = new SKColor(0x16, 0x16, 0x16),
+            Typeface = display,
+            TextSize = 64,
+            IsAntialias = true,
+            Color = new SKColor(0x16, 0x16, 0x16),
         };
         using var subtitlePaint = new SKPaint
         {
-            Typeface = text, TextSize = 30, IsAntialias = true, Color = new SKColor(0x5A, 0x5A, 0x58),
+            Typeface = text,
+            TextSize = 30,
+            IsAntialias = true,
+            Color = new SKColor(0x5A, 0x5A, 0x58),
         };
 
         var lines = Wrap(title, titlePaint, Width - 2 * Margin, maxLines: 3);

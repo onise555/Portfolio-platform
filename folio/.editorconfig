@@ -52,3 +52,5 @@ dotnet_diagnostic.CA1062.severity = none      # nullable reference types already
 dotnet_diagnostic.CA1848.severity = none      # LoggerMessage source-gen is overkill at this volume
 dotnet_diagnostic.CA1515.severity = none      # public types are the point of a library
 dotnet_diagnostic.IDE0058.severity = none     # discarding a fluent builder result is idiomatic
+dotnet_diagnostic.MA0004.severity = none      # Meziantou's twin of CA2007, silenced for the same reason
+dotnet_diagnostic.MA0048.severity = none      # one type per file is not this repository's shape: a use case and its handler share one

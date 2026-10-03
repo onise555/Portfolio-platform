@@ -1,3 +1,10 @@
 # BUILD-PLAN H14: the number of distinct analyser rules this repository currently breaks.
 # It may fall and may not rise. Raising it is a deliberate act that belongs in a commit message.
-8
+#
+# Raised from 8 to 63 by BUILD-PLAN H16: SonarAnalyzer.CSharp, Meziantou.Analyzer and
+# Roslynator.Analyzers now run on every project, and between them they name fifty-five rules the
+# compiler's own analysers did not. Two of theirs are silenced in .editorconfig with a reason -
+# MA0004, the ConfigureAwait twin of CA2007, and MA0048, one type per file - because the premise
+# of each is one this repository decided against before the analyser arrived. The rest is the
+# backlog the ratchet exists for: it may fall and may not rise.
+63

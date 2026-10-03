@@ -219,10 +219,13 @@ Run them with `run-tests.ps1` or `run-tests.sh`. **`dotnet test` reports success
 zero tests** — the four suites are `OutputType=Exe` console applications with no VSTest adapter,
 so `dotnet test` finds no test projects. The same choice blocks `dotnet stryker`.
 
-Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`. A clean build
-emits 66 warnings — 24 in `src/` (mostly CA1305, missing `IFormatProvider`) and 42 in the test
-projects. An incremental build reports fewer because up-to-date projects are skipped; this file
-previously claimed zero on that basis.
+Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`, and SonarAnalyzer,
+Meziantou and Roslynator run beside them on every project (BUILD-PLAN H16). A clean build emits
+1324 warnings across 63 distinct rules — 402 in `src/` and 910 in the test projects; the largest
+groups are MA0006 (`string.Equals` over `==`), MA0051 (method length) and CA1861 (constant arrays).
+`analyzer-ceiling.txt` holds the distinct-rule count and CI refuses a rise. An incremental build
+reports fewer because up-to-date projects are skipped; this file previously claimed zero on that
+basis.
 
 ## 10. What is not built
 

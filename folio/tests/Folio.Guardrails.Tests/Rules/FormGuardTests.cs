@@ -39,8 +39,12 @@ public static class FormGuardTests
 
         var honey = await visitor.PostAsJsonAsync(Feedback, new
         {
-            kind = "Testimonial", authorName = "Bot", body = "Great service, visit my site for more.",
-            website = "https://example.invalid", formOpenedAt = opened, turnstileToken = "let-me-in",
+            kind = "Testimonial",
+            authorName = "Bot",
+            body = "Great service, visit my site for more.",
+            website = "https://example.invalid",
+            formOpenedAt = opened,
+            turnstileToken = "let-me-in",
         });
         var honeyCode = await CodeOf(honey);
         Check.True(honey.StatusCode == HttpStatusCode.BadRequest && honeyCode == "form.bot_suspected",
@@ -50,8 +54,11 @@ public static class FormGuardTests
 
         var instant = await visitor.PostAsJsonAsync(Feedback, new
         {
-            kind = "PrivateNote", authorName = "Bot", body = "A note sent the instant the form opened.",
-            formOpenedAt = DateTimeOffset.UtcNow, turnstileToken = "let-me-in",
+            kind = "PrivateNote",
+            authorName = "Bot",
+            body = "A note sent the instant the form opened.",
+            formOpenedAt = DateTimeOffset.UtcNow,
+            turnstileToken = "let-me-in",
         });
         var instantCode = await CodeOf(instant);
         Check.True(instant.StatusCode == HttpStatusCode.BadRequest && instantCode == "form.bot_suspected",
@@ -59,8 +66,11 @@ public static class FormGuardTests
 
         var cvInstant = await visitor.PostAsJsonAsync(Cv, new
         {
-            email = "fast@example.com", name = "Bot", context = "Now.",
-            formOpenedAt = DateTimeOffset.UtcNow.AddMilliseconds(-500), turnstileToken = "let-me-in",
+            email = "fast@example.com",
+            name = "Bot",
+            context = "Now.",
+            formOpenedAt = DateTimeOffset.UtcNow.AddMilliseconds(-500),
+            turnstileToken = "let-me-in",
         });
         var cvInstantCode = await CodeOf(cvInstant);
         Check.True(cvInstant.StatusCode == HttpStatusCode.BadRequest && cvInstantCode == "form.bot_suspected",
@@ -70,7 +80,9 @@ public static class FormGuardTests
 
         var noToken = await visitor.PostAsJsonAsync(Feedback, new
         {
-            kind = "Question", authorName = "Nino", body = "Is the subtitle pipeline open to contributions?",
+            kind = "Question",
+            authorName = "Nino",
+            body = "Is the subtitle pipeline open to contributions?",
             formOpenedAt = opened,
         });
         var noTokenCode = await CodeOf(noToken);
@@ -79,8 +91,11 @@ public static class FormGuardTests
 
         var wrongToken = await visitor.PostAsJsonAsync(Cv, new
         {
-            email = "someone@example.com", name = "Nino", context = "For a role.",
-            formOpenedAt = opened, turnstileToken = "forged",
+            email = "someone@example.com",
+            name = "Nino",
+            context = "For a role.",
+            formOpenedAt = opened,
+            turnstileToken = "forged",
         });
         var wrongTokenCode = await CodeOf(wrongToken);
         Check.True(wrongToken.StatusCode == HttpStatusCode.BadRequest && wrongTokenCode == "form.turnstile_failed",
@@ -90,9 +105,12 @@ public static class FormGuardTests
 
         var person = await visitor.PostAsJsonAsync(Feedback, new
         {
-            kind = "PrivateNote", authorName = "Nino", authorEmail = "nino@example.com",
+            kind = "PrivateNote",
+            authorName = "Nino",
+            authorEmail = "nino@example.com",
             body = "Could we talk about the pipeline next week?",
-            formOpenedAt = opened, turnstileToken = "let-me-in",
+            formOpenedAt = opened,
+            turnstileToken = "let-me-in",
         });
         var personCode = await CodeOf(person);
         Check.True(person.StatusCode == HttpStatusCode.NotFound && personCode == "portfolio.not_found",
@@ -100,8 +118,11 @@ public static class FormGuardTests
 
         var personCv = await visitor.PostAsJsonAsync(Cv, new
         {
-            email = "nino@example.com", name = "Nino", context = "For a role.",
-            formOpenedAt = opened, turnstileToken = "let-me-in",
+            email = "nino@example.com",
+            name = "Nino",
+            context = "For a role.",
+            formOpenedAt = opened,
+            turnstileToken = "let-me-in",
         });
         Check.True(personCv.StatusCode == HttpStatusCode.NotFound,
             $"and so does a CV request ({(int)personCv.StatusCode})");
@@ -110,7 +131,9 @@ public static class FormGuardTests
         // The challenge, when on, still has to be passed.
         var legacy = await visitor.PostAsJsonAsync(Feedback, new
         {
-            kind = "Testimonial", authorName = "Old client", body = "Posted from a form that sends nothing extra.",
+            kind = "Testimonial",
+            authorName = "Old client",
+            body = "Posted from a form that sends nothing extra.",
             turnstileToken = "let-me-in",
         });
         Check.True(legacy.StatusCode == HttpStatusCode.NotFound,
