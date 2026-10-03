@@ -104,6 +104,7 @@
   user-select: none;
 }
 .row__logo folio-media { inline-size: 100%; block-size: 100%; }
+folio-brand.row__logo { --brand-size: 40px; font-size: 14px; }
 /* An award has no issuer's picture; its tile carries the laurel, in the accent. */
 .row__logo--award { color: var(--folio-accent); font-size: var(--folio-step-1); }
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
@@ -13,7 +13,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
  */
 @Component({
   selector: 'folio-experience-section',
-  imports: [RouterLink, Icon, Media],
+  imports: [RouterLink, Icon, Media, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -26,13 +26,11 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
       <ol class="rows timeline">
         @for (e of shown(); track $index) {
           <li class="row row--logo">
-            <span class="row__logo" aria-hidden="true">
-              @if (logo(e); as mark) {
-                <folio-media [ref]="mark" sizes="44px" crop="1 / 1" />
-              } @else {
-                {{ initial(e.company) }}
-              }
-            </span>
+            @if (logo(e); as mark) {
+              <span class="row__logo" aria-hidden="true"><folio-media [ref]="mark" sizes="40px" crop="1 / 1" /></span>
+            } @else {
+              <folio-brand class="row__logo" [icon]="brandKeyOf(e.company)" [name]="e.company" />
+            }
             <p class="meta">
               <span>{{ years(e) }}</span>
               <span>{{ type(e) }}</span>
@@ -113,10 +111,8 @@ export class ExperienceSection {
     return e.logoId ? this.site.media().get(e.logoId) ?? null : null;
   }
 
-  /** The mark on the tile when there is no logo: the company's first letter. */
-  initial(name: string): string {
-    return (name.trim()[0] ?? '').toUpperCase();
-  }
+  /** The company's name as a brand key: its mark when the set has one, its letter when not. */
+  brandKeyOf = brandKeyOf;
 
   disciplines(e: ExperienceEntry): string[] {
     return this.site.disciplineNames(e.disciplineIds);

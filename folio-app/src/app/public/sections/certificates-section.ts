@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { CertificateEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { Icon } from 'design';
+import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { SECTION_TITLES, SECTION_ICONS } from './labels';
 
@@ -14,7 +14,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
  */
 @Component({
   selector: 'folio-certificates-section',
-  imports: [RouterLink, Media, DatePipe, Icon],
+  imports: [RouterLink, Media, DatePipe, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -27,13 +27,11 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
       <ul class="rows">
         @for (c of shown(); track $index) {
           <li class="row row--logo">
-            <span class="row__logo" aria-hidden="true">
-              @if (image(c); as img) {
-                <folio-media [ref]="img" sizes="44px" crop="1 / 1" />
-              } @else {
-                {{ initial(c.issuer) }}
-              }
-            </span>
+            @if (image(c); as img) {
+              <span class="row__logo" aria-hidden="true"><folio-media [ref]="img" sizes="40px" crop="1 / 1" /></span>
+            } @else {
+              <folio-brand class="row__logo" [icon]="brandKeyOf(c.issuer)" [name]="c.issuer" />
+            }
             <p class="meta">
               <span><time [attr.datetime]="c.issuedOn">{{ c.issuedOn | date: 'MMM yyyy' }}</time></span>
               <span>{{ c.issuer }}</span>
@@ -85,10 +83,8 @@ export class CertificatesSection {
     return c.imageId ? this.site.media().get(c.imageId) ?? null : null;
   }
 
-  /** The mark on the tile when the certificate has no image: the issuer's first letter. */
-  initial(name: string): string {
-    return (name.trim()[0] ?? '').toUpperCase();
-  }
+  /** The issuer's name as a brand key: its mark when the set has one, its letter when not. */
+  brandKeyOf = brandKeyOf;
 
   disciplines(c: CertificateEntry): string[] {
     return this.site.disciplineNames(c.disciplineIds);

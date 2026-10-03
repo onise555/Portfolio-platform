@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import {
-  siAngular, siBehance, siBlender, siCss, siDavinciresolve, siDocker, siDotnet, siFigma, siGit, siGithub,
-  siGodotengine, siHtml5, siJavascript, siNodedotjs, siPostgresql, siPython, siRedis, siSqlite,
-  siTelegram, siTypescript, siUnity, siUnrealengine, siUpwork, siX, siYoutube, type SimpleIcon
+  siAngular, siBehance, siBlender, siCisco, siCodecademy, siCoursera, siCss, siDavinciresolve, siDocker, siDotnet,
+  siEdx, siEpicgames, siFigma, siFreecodecamp, siGit, siGithub, siGodotengine, siGoogle, siHackerrank, siHtml5,
+  siJavascript, siJetbrains, siKaggle, siLeetcode, siMeta, siNodedotjs, siNvidia, siPluralsight, siPostgresql,
+  siPython, siRedis, siSololearn, siSqlite, siTelegram, siTypescript, siUdemy, siUnity, siUnrealengine, siUpwork,
+  siX, siYoutube, type SimpleIcon
 } from 'simple-icons';
 
 /**
@@ -116,6 +118,15 @@ const COLORS: Record<string, string> = {
   linkedin: '0A66C2'
 };
 
+/**
+ * A name as a key: "Tbilisi State University" gives "tbilisistateuniversity", which the set does
+ * not know and the tile shows the letter for; "Google" gives "google" and gets its mark. For an
+ * issuer or an employer whose name is a brand, the mark follows without the owner naming a key.
+ */
+export function brandKeyOf(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 /** The letters a withdrawn brand is known by, when its name's first letter is not them. */
 const LETTERS: Record<string, string> = { linkedin: 'in', csharp: 'C#' };
 
@@ -124,6 +135,22 @@ const GLYPHS: Record<string, SimpleIcon> = {
   angular: siAngular,
   behance: siBehance,
   blender: siBlender,
+  cisco: siCisco,
+  codecademy: siCodecademy,
+  coursera: siCoursera,
+  edx: siEdx,
+  epicgames: siEpicgames,
+  freecodecamp: siFreecodecamp,
+  google: siGoogle,
+  hackerrank: siHackerrank,
+  jetbrains: siJetbrains,
+  kaggle: siKaggle,
+  leetcode: siLeetcode,
+  meta: siMeta,
+  nvidia: siNvidia,
+  pluralsight: siPluralsight,
+  sololearn: siSololearn,
+  udemy: siUdemy,
   css: siCss,
   davinciresolve: siDavinciresolve,
   docker: siDocker,
