@@ -1,4 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
@@ -15,13 +16,13 @@ import { SiteStore } from '../../core/site/site';
  */
 @Component({
   selector: 'folio-platform-section',
-  imports: [DecimalPipe, DatePipe],
+  imports: [DecimalPipe, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { id: 'platform' },
   styleUrl: './section.css',
   template: `
     @if (site.architecture(); as a) {
-      <h2 class="section__heading">Built on its own platform</h2>
+      <h2 class="section__heading"><folio-icon class="section__icon" name="check" />Built on its own platform</h2>
 
       <div class="section__body platform">
         <p class="platform__summary">{{ a.summary }}</p>

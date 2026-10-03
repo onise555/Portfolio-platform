@@ -319,7 +319,8 @@ import { PageState } from './page-state';
     /* Two tracks: the blocks at the measure, the facet's rail beside them from 1024. */
     .study__body { display: grid; gap: var(--folio-space-6); align-items: start; }
     @media (min-width: 1024px) { .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--folio-space-7); } }
-    .study__blocks { display: grid; gap: var(--folio-space-5); min-inline-size: 0; }
+    .study__blocks { display: grid; gap: var(--folio-space-4); min-inline-size: 0; }
+    .block--prose + .block--prose { margin-block-start: calc(-1 * var(--folio-space-2)); }
     .block { max-inline-size: var(--folio-measure); }
     .block--wide { max-inline-size: none; }
     .block--bleed { max-inline-size: none; margin-inline: calc(-1 * var(--folio-space-4)); }
@@ -335,6 +336,7 @@ import { PageState } from './page-state';
     .prose h3 { font-size: var(--folio-step-1); }
     .prose h4 { font-size: var(--folio-step-0); }
     .prose p { margin-block: 0 var(--folio-space-3); }
+    .prose > :last-child { margin-block-end: 0; }
     .prose ul, .prose ol { padding-inline-start: 1.4em; margin-block: 0 var(--folio-space-3); }
     .prose li { margin-block: 0.25em; }
     .prose blockquote { margin: var(--folio-space-4) 0; padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); color: var(--folio-text-muted); }

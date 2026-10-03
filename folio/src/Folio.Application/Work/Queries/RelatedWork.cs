@@ -130,9 +130,9 @@ public sealed class RelatedWorkHandler : IQueryHandler<RelatedWorkQuery, IReadOn
         // explained by why they are here."
         var reasons = new List<string>();
 
-        if (c.SharedThreads > 0) reasons.Add($"shares {c.SharedThreads} throughline(s)");
-        if (c.SharedTechnologies > 0) reasons.Add($"{c.SharedTechnologies} technology in common");
-        if (c.SharedTags > 0) reasons.Add($"{c.SharedTags} tag(s) in common");
+        if (c.SharedThreads > 0) reasons.Add(c.SharedThreads == 1 ? "the same throughline" : $"{c.SharedThreads} throughlines in common");
+        if (c.SharedTechnologies > 0) reasons.Add(c.SharedTechnologies == 1 ? "a technology in common" : $"{c.SharedTechnologies} technologies in common");
+        if (c.SharedTags > 0) reasons.Add(c.SharedTags == 1 ? "a tag in common" : $"{c.SharedTags} tags in common");
         if (IsCrossDiscipline(c, sourceDisciplines)) reasons.Add("a different discipline");
 
         return new RelatedWorkDto(

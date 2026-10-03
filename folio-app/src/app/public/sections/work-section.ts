@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { toSignal } from '@angular/core/rxjs-interop';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Orbit, OrbitItem, WorkCard } from 'design';
+import { Orbit, OrbitItem, WorkCard, Icon } from 'design';
 import { catchError, of, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { averageColor } from '../../core/media/blurhash';
 import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { leadFirst } from '../../core/site/lens';
 import { SiteStore } from '../../core/site/site';
-import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
+import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Work` - the teaser on Home. FRONTEND-DESIGN §8.
@@ -26,13 +26,13 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, Orbit, RouterLink],
+  imports: [WorkCard, Orbit, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'section--teaser', '[class.section--wide]': 'wheel()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ heading() }}
+      <folio-icon class="section__icon" [name]="icon" />{{ heading() }}
     </h2>
 
     <div class="section__body">
@@ -88,6 +88,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 export class WorkSection {
   private readonly api = inject(PortfolioApi);
   readonly site = inject(SiteStore);
+  readonly icon = SECTION_ICONS.Work;
 
   readonly section = input.required<PortfolioSection>();
   /** How many to show: nine on the ring, three in the grid. The index is its own page. */

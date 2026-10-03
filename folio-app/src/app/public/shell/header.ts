@@ -72,6 +72,8 @@ import { ProfessionSwitch } from './profession-switch';
       font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
+      /* Basis zero: on a wrapping row the name never forces the links down, it shrinks. */
+      flex: 1 1 0;
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -80,7 +82,7 @@ import { ProfessionSwitch } from './profession-switch';
     /* Three words at reading size. Small capitals made the way onward look like fine print. */
     .header__nav {
       display: flex;
-      flex-shrink: 0;
+      flex: 0 0 auto;
       gap: var(--folio-space-3);
       margin-inline-start: auto;
       font-size: var(--folio-step-0);
@@ -111,13 +113,13 @@ import { ProfessionSwitch } from './profession-switch';
     .header__nav a:hover::after, .header__link--active::after { transform: scaleX(1); }
     .header__link--active { color: var(--folio-text); }
 
-    /* Below 768 the switch takes its own row under the links, so nothing is trimmed. */
-    .header__faces { flex-basis: 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); transition: opacity var(--folio-duration-medium) var(--folio-ease); }
+    /* Below 1024 the switch takes its own row under the links, so nothing is trimmed. */
+    .header__faces { flex: 0 0 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); transition: opacity var(--folio-duration-medium) var(--folio-ease); }
     /* At the top of Home the hero carries the switch at full size; the header's copy waits
        until that has scrolled away, so the control is never on screen twice. */
     :host(.header--home-top) .header__faces { opacity: 0; pointer-events: none; }
-    @media (min-width: 768px) { .header__faces { flex-basis: auto; padding: 0; } }
-    @media (max-width: 767px) { .header__inner { flex-wrap: wrap; block-size: auto; padding-block-start: var(--folio-space-2); } }
+    @media (min-width: 1024px) { .header__faces { flex-basis: auto; padding: 0; } }
+    @media (max-width: 1023px) { .header__inner { flex-wrap: wrap; row-gap: 0; block-size: auto; padding-block-start: var(--folio-space-2); } }
   `
 })
 export class Header {

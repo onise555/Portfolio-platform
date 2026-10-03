@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { PortfolioAward, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES } from './labels';
+import { SECTION_TITLES, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Awards` - what the kind was added for: somewhere to gather the awards the work
@@ -17,7 +17,7 @@ import { SECTION_TITLES } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ section().title ?? title }}
+      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
     </h2>
 
     <div class="section__body">
@@ -29,7 +29,6 @@ import { SECTION_TITLES } from './labels';
               <span>{{ a.issuer }}</span>
             </p>
             <p class="row__title">
-              <folio-icon name="award" class="row__icon" />
               @if (a.url) {
                 <a [href]="a.url" rel="noopener">{{ a.title }}</a>
               } @else {
@@ -60,6 +59,7 @@ export class AwardsSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Awards;
+  readonly icon = SECTION_ICONS.Awards;
   readonly teaser = computed(() => this.density() === 'teaser');
   readonly shown = computed(() => (this.teaser() ? this.awards().slice(0, 2) : this.awards()));
 }

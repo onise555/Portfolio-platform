@@ -36,9 +36,13 @@
   font-weight: 600;
   line-height: 1.15;
   margin: 0;
-  position: sticky;
-  inset-block-start: calc(56px + var(--folio-space-4));
   align-self: start;
+}
+
+/* Only when the heading has a rail of its own: stacked above the body on a narrow screen,
+   a sticky heading would slide over its own rows. */
+@media (min-width: 1024px) {
+  .section__heading { position: sticky; inset-block-start: calc(56px + var(--folio-space-4)); }
 }
 
 .section__heading small {
@@ -51,6 +55,32 @@
 }
 
 .section__body { min-inline-size: 0; }
+
+/* The glyph before a heading: the word's own shape from the icon set, muted, one em. */
+.section__icon { inline-size: 0.9em; block-size: 0.9em; color: var(--folio-text-muted); margin-inline-end: 0.4em; vertical-align: -0.08em; }
+
+/* A row with a mark at its left: the issuer's image where there is one, else the first
+   letter of the name on a tile. The same tile for a company, a school and a certificate,
+   so the About page reads as one list down its left edge. */
+.row--logo { grid-template-columns: 44px minmax(0, 1fr); column-gap: var(--folio-space-3); }
+.row--logo > :not(.row__logo) { grid-column: 2; }
+.row__logo {
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--folio-radius-2);
+  border: 1px solid var(--folio-border);
+  background: var(--folio-surface);
+  overflow: hidden;
+  font-family: var(--folio-font-display);
+  font-weight: 600;
+  font-size: var(--folio-step-0);
+  color: var(--folio-text-muted);
+  user-select: none;
+}
+.row__logo folio-media { inline-size: 100%; block-size: 100%; }
 
 /* The way onward from a teaser: a link, underlined, no arrow. */
 .section__more {

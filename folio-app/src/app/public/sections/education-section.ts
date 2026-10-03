@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { EducationEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { SECTION_TITLES, period } from './labels';
+import { SECTION_TITLES, period, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Education`. Institution, program, the years, the description, the disciplines
@@ -17,13 +17,14 @@ import { SECTION_TITLES, period } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ section().title ?? title }}
+      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
     </h2>
 
     <div class="section__body">
       <ol class="rows">
         @for (e of shown(); track $index) {
-          <li class="row">
+          <li class="row row--logo">
+            <span class="row__logo" aria-hidden="true">{{ initial(e.institution) }}</span>
             <p class="meta">
               <span>{{ years(e) }}</span>
               @for (d of disciplines(e); track d) {
@@ -56,6 +57,7 @@ export class EducationSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Education;
+  readonly icon = SECTION_ICONS.Education;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   readonly ordered = computed(() =>
@@ -66,6 +68,11 @@ export class EducationSection {
 
   years(e: EducationEntry): string {
     return period(e.start, e.end);
+  }
+
+  /** The mark on the tile: the school's first letter. */
+  initial(name: string): string {
+    return (name.trim()[0] ?? '').toUpperCase();
   }
 
   disciplines(e: EducationEntry): string[] {

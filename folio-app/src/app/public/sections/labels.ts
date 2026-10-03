@@ -22,6 +22,20 @@ export const SECTION_TITLES: Record<SectionKind, string> = {
   Awards: 'Awards'
 };
 
+/** One quiet glyph before each rail heading - the Lucide shape a reader already knows for the word. */
+export const SECTION_ICONS: Record<SectionKind, IconName> = {
+  About: 'user',
+  Skills: 'wrench',
+  Work: 'layers',
+  Experience: 'briefcase',
+  Education: 'graduation',
+  Testimonials: 'quote',
+  Contact: 'mail',
+  Languages: 'languages',
+  Certificates: 'certificate',
+  Awards: 'award'
+};
+
 /** The work section's heading changes with the lens - FRONTEND-DESIGN §7. */
 export const WORK_HEADINGS: Record<AudienceLens, string> = {
   Recruiter: 'Selected work',

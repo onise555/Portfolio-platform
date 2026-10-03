@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioSection, PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
-import { AVAILABILITY, SECTION_TITLES, label, paragraphs } from './labels';
+import { AVAILABILITY, SECTION_TITLES, label, paragraphs, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.About`. On Home, the first paragraph, one line of facts and a link; on About,
@@ -16,14 +17,14 @@ import { AVAILABILITY, SECTION_TITLES, label, paragraphs } from './labels';
  */
 @Component({
   selector: 'folio-about-section',
-  imports: [RouterLink, Media],
+  imports: [RouterLink, Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
     <div class="about__rail">
       <h2 class="section__heading" [id]="'section-' + section().key">
-        {{ section().title ?? title }}
+        <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title() }}
       </h2>
       @if (!teaser()) {
         @if (avatar(); as a) {
@@ -65,7 +66,9 @@ export class AboutSection {
   readonly portfolio = input.required<PublicPortfolio>();
   readonly density = input<'teaser' | 'full'>('full');
 
-  readonly title = SECTION_TITLES.About;
+  /** "About" on Home, where it opens the person; on the About page the page already says so. */
+  readonly title = computed(() => this.teaser() ? SECTION_TITLES.About : 'Who I am');
+  readonly icon = SECTION_ICONS.About;
   readonly teaser = computed(() => this.density() === 'teaser');
   readonly all = computed(() => paragraphs(this.portfolio().bio));
   readonly shown = computed(() => (this.teaser() ? this.all().slice(0, 1) : this.all()));

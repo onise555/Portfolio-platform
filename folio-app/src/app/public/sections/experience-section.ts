@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
+import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Experience` - the timeline. Every field of `ExperienceDto`: role, company with
@@ -18,13 +18,14 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ section().title ?? title }}
+      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
     </h2>
 
     <div class="section__body">
       <ol class="rows timeline">
         @for (e of shown(); track $index) {
-          <li class="row">
+          <li class="row row--logo">
+            <span class="row__logo" aria-hidden="true">{{ initial(e.company) }}</span>
             <p class="meta">
               <span>{{ years(e) }}</span>
               <span>{{ type(e) }}</span>
@@ -91,6 +92,7 @@ export class ExperienceSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Experience;
+  readonly icon = SECTION_ICONS.Experience;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   /** Newest first, always; an open-ended role before a closed one that started later. */
@@ -109,6 +111,11 @@ export class ExperienceSection {
 
   type(e: ExperienceEntry): string {
     return label(EMPLOYMENT, e.type);
+  }
+
+  /** The mark on the tile: the company's first letter. */
+  initial(name: string): string {
+    return (name.trim()[0] ?? '').toUpperCase();
   }
 
   disciplines(e: ExperienceEntry): string[] {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { Contact, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label } from './labels';
+import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './labels';
 
 /**
  * `SectionKind.Contact`. The email at a size that says it is the point, the phone and the
@@ -18,7 +18,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label } from './labels';
   template: `
     @if (!bare()) {
       <h2 class="section__heading" [id]="'section-' + section().key">
-        {{ section().title ?? title }}
+        <folio-icon class="section__icon" [name]="headingIcon" />{{ section().title ?? title }}
       </h2>
     }
 
@@ -95,6 +95,7 @@ export class ContactSection {
   readonly bare = input(false);
 
   readonly title = SECTION_TITLES.Contact;
+  readonly headingIcon = SECTION_ICONS.Contact;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   kind(kind: string): string {

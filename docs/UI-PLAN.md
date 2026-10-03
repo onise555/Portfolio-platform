@@ -257,11 +257,11 @@ What `FRONTEND-DESIGN.md` §2 and §18 asked for, and where each stands.
 Each of these is a place where a page wanted something the API does not say. Small, and each
 one unblocks a page.
 
-1. **`feedbackPolicy` on `PortfolioPublicDto`.** The Contact forms are meant to shape themselves
-   (anonymous allowed? rating required? accepts feedback at all?). The policy lives on
-   `PortfolioAdminDto` only, so a visitor's form cannot know. One field.
-2. **`label`, `headline`, `expiresAt` on `ShareLinkOpenedDto`.** The share footer wants "Sent by
-   Onise for {label}" and the page could say when the link ends. Three fields.
+1. ~~**`feedbackPolicy` on `PortfolioPublicDto`.**~~ Done 2026-10-03: the Contact form shapes
+   itself from it (no form when feedback is off, name required, rating asked for, the
+   after-approval sentence).
+2. ~~**`label`, `headline`, `expiresAt` on `ShareLinkOpenedDto`.**~~ Done 2026-10-03: the share
+   footer says who the link was sent for and until when.
 3. **`showInHeader` on `PageSummaryDto`.** The design puts the owner's pages in the header in the
    owner's order; today only `showInFooter` exists. One field.
 4. **One casing for `type`.** Facets answer `code`, blocks `richText`, every enum elsewhere
@@ -273,8 +273,8 @@ one unblocks a page.
    else, because the summary carries no facet detail. `engine`, `runtime`, `techStack` names
    or a server-chosen `facts: string[]` (max three) would let a card say "Unity · 11 min" without a
    second request per card.
-7. **`tagIds` on `WorkItemSummaryDto`** so the index can show and filter by tag without a
-   round trip.
+7. ~~**`tagIds` on `WorkItemSummaryDto`**~~ Done 2026-10-03: the index has a Tag chip row once the
+   vocabulary has tags.
 8. **Localisation.** `LocalizedText` is not started; a work item has `translations/{language}`,
    the profile, sections and pages do not. A Georgian/English site needs the profile and the
    section titles in both. The frontend already loads the Georgian face.
@@ -282,6 +282,10 @@ one unblocks a page.
    the two numbers an owner asks about first; the outbox and the audit log are the place to
    put them.
 10. **A `Model` media kind** for stage 6's glTF turntable. Not urgent.
+11. **`logoId` on `ExperienceDto` and `EducationDto`.** The About rows carry a 44px tile at the
+    left; a certificate puts its image there, a company or a school can only offer its first
+    letter. One nullable media id on each, with the two migration sets, and the tile shows the
+    logo the owner uploaded.
 
 None of these change the domain's rules; all are additive on the contract. The guardrails that
 hold the documents to the code (`OpenApiSnapshotRules`, `FieldCoverageIsBuilt`) will name every

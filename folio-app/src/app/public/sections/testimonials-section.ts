@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Feedback, PortfolioSection, WorkItemSummary } from '../../core/api/models';
-import { SECTION_TITLES } from './labels';
+import { SECTION_TITLES, SECTION_ICONS } from './labels';
+import { Icon } from 'design';
 
 /**
  * `SectionKind.Testimonials`. Published feedback only - the route sees nothing else. Every
@@ -12,13 +13,13 @@ import { SECTION_TITLES } from './labels';
  */
 @Component({
   selector: 'folio-testimonials-section',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ section().title ?? title }}
+      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
     </h2>
 
     <div class="section__body">
@@ -101,6 +102,7 @@ export class TestimonialsSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Testimonials;
+  readonly icon = SECTION_ICONS.Testimonials;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   /** The highest-rated first; a recruiter reads one and it should be the best one. */

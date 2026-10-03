@@ -108,8 +108,6 @@ import { PageState } from './page-state';
     /* The filters stay under the header while the index scrolls, on the same blurred paper,
        so narrowing a long index never means scrolling back up. */
     .index__chips {
-      position: sticky;
-      inset-block-start: 56px;
       z-index: 5;
       display: grid;
       gap: var(--folio-space-2);
@@ -119,6 +117,8 @@ import { PageState } from './page-state';
       backdrop-filter: blur(8px);
       border-block-end: 1px solid var(--folio-border);
     }
+    /* Sticky only under a one-row header; under the wrapped one it would hide a card's top. */
+    @media (min-width: 1024px) { .index__chips { position: sticky; inset-block-start: 56px; } }
     .index__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2); margin: 0; max-inline-size: none; }
     .index__row--clear { justify-content: flex-end; }
     .index__label { font-size: var(--folio-step--1); color: var(--folio-text-muted); min-inline-size: 4.5rem; }

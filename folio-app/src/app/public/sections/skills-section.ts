@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { PortfolioSection, Skill } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
+import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label, SECTION_ICONS } from './labels';
+import { Icon } from 'design';
 
 /**
  * `SectionKind.Skills`. Every field of `SkillDto`: the name, the tier, the level, the note,
@@ -15,13 +16,13 @@ import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
  */
 @Component({
   selector: 'folio-skills-section',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'tiers().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
-      {{ section().title ?? title }}
+      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
     </h2>
 
     <div class="section__body">
@@ -110,6 +111,7 @@ export class SkillsSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Skills;
+  readonly icon = SECTION_ICONS.Skills;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   readonly primary = computed(() => this.ordered().filter(s => s.tier === 'Primary'));
