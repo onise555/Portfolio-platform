@@ -82,14 +82,14 @@ footer{border-top:1px solid var(--rule);margin-top:var(--s7);padding-top:var(--s
 <p class="eyebrow">Folio · საბოლოო სამუშაო გეგმა</p>
 <h1>Folio Build Plan</h1>
 <p class="stand">
-  88 ატომური დავალება, დამოკიდებულებების რიგით. თითოეულს აქვს
+  134 ატომური დავალება, დამოკიდებულებების რიგით. თითოეულს აქვს
   <b>შემოწმების პირობა</b> — რომ „დასრულებული" აზრს ინარჩუნებდეს.
   მონიშვნა ბრაუზერში ინახება.
 </p>
 
 <div class="bar"><div class="barin">
   <div class="prog"><i id="pi"></i></div>
-  <span class="pct" id="pt">0 / 88</span>
+  <span class="pct" id="pt">0 / 134</span>
   <button class="btn" id="fAll" aria-pressed="true">ყველა</button>
   <button class="btn" id="fLeft" aria-pressed="false">დარჩენილი</button>
   <button class="btn" id="reset">გასუფთავება</button>
@@ -135,6 +135,10 @@ footer{border-top:1px solid var(--rule);margin-top:var(--s7);padding-top:var(--s
 <h2><span class="k">S6</span> <span>გამაგრება</span> <span class="c">16</span></h2>
 <p class="sdesc">v1 აქ სრულდება. პარალელურად მიდის S5-თან.</p>
 <div id="s6"></div>
+
+<h2><span class="k">S7</span> <span>დახურვა</span> <span class="c">46</span></h2>
+<p class="sdesc">სპეციფიკაციის ყველა თავი, რომელიც v2/v3-ზე იყო გადადებული, და ყველა ხვრელი, რომელიც 2026-10-03-ის აუდიტმა იპოვა. ბექენდი აქ სრულდება: არც ერთი დეტალი გეგმებიდან არ რჩება გარეთ, და ყოველი მარშრუტი ტესტითაა დაფარული.</p>
+<div id="s7"></div>
 
 <footer>
   თანმხლები დოკუმენტები: <code>ARCHITECTURE.html</code> (22 ფენა, 24 დეფექტი) ·
@@ -249,6 +253,54 @@ const T = {
   ["H15","dotnet format --verify-no-changes","build gate სტილის დრეიფზე.","","CI ტყდება"],
   ["H16","სამი დამატებითი ანალიზატორი","SonarAnalyzer · Meziantou · Roslynator — README-ს რეკომენდაცია.","","Directory.Packages.props"],
   ["H18","კომპოზიციის renderer-ის დიზაინი","ერთადერთი ნამდვილი ხარვეზი ფრონტენდის გეგმაში: LayoutSpec/MotionSpec/StyleSpec → Angular კომპონენტი.","","დაპროექტებულია"]
+ ],
+ s7:[
+  ["C1","PageSummaryDto.showInHeader","Page-ზე ველი, საჯარო DTO-ზე, admin-ის PUT-ზე. UI-PLAN §6.3.","UI-PLAN §6","ტესტი + OpenAPI snapshot"],
+  ["C2","WorkItemSummaryDto.facts[]","სერვერი ირჩევს მაქს. სამ ფაქტს facet-იდან: Unity · 11 min; .NET, Angular. UI-PLAN §6.6.","UI-PLAN §6","ტესტი თითო facet-ზე"],
+  ["C3","MediaKind.Model","glTF/GLB: magic bytes, ზომის ლიმიტი, ვარიანტების გარეშე. UI-PLAN §6.10.","UI-PLAN §6","ატვირთვის ტესტი"],
+  ["C4","ერთი casing type-ზე","facet-ის და ბლოკის type Pascal-ით, როგორც ყველა სხვა enum. UI-PLAN §6.4.","UI-PLAN §6","snapshot + ფრონტის mapper ორივეს იღებს"],
+  ["C5","/api/v1/public/share/{token}","Share link-ის JSON გვერდის მისამართისგან ცალკე; /s/{token} რჩება. UI-PLAN §6.5.","UI-PLAN §6","ტესტი: ორივე მისამართი ერთ view-ს ითვლის"],
+  ["C6","Related ყდით","/related აბრუნებს coverImage-ს, როგორც work list.","","ტესტი"],
+  ["C7","ShareLinkView ჟურნალი","ყოველი გახსნა რიგად: დრო, ქვეყანა (CF-IPCountry), lens, referrer host. GET /share-links/{id}/views. SPEC 4.4, UI-PLAN §6.13.","SPEC §4.4","ტესტი: IP არსად"],
+  ["C8","Telegram inline ღილაკები + webhook","[დამტკიცება] [უარყოფა] [პასუხი] NewFeedback-ზე; POST /api/v1/telegram/webhook secret token-ით → ModerateFeedback / Reply. SPEC 5, 16.3.","SPEC §5","ტესტი: callback → Published"],
+  ["C9","Telegram → ელფოსტა fallback","Telegram-ის ჩავარდნა იმავე შეტყობინებას ფოსტით აგზავნის, არა მხოლოდ retry. SPEC 9 მატრიცა.","SPEC §9","ტესტი: sender ეცემა, წერილი მიდის"],
+  ["C10","SMS და WebPush მისამართები","NotificationSettings: PhoneNumber, PushSubscriptions[]; PUT endpoint-ები; sender-ები მიწოდებადი.","SPEC §5","ტესტი ორივე არხზე"],
+  ["C11","სამი kind ისვრის","ChatHandoff (handoff → Feedback), BuildFailed (CI webhook HMAC-ით), HighIntentVisitor (C29). SPEC 5.","SPEC §5","ტესტი თითოზე"],
+  ["C12","Outbox: dispatcher-ის კონკურენტულობა","ორი dispatcher ერთ შეტყობინებას ორჯერ არ აგზავნის; lease უკვე არის, ტესტი ამტკიცებს. ARCH დეფექტი 32.","დეფექტი 32","ტესტი ორი dispatcher-ით"],
+  ["C13","UserRegistered → მისასალმებელი წერილი","ერთი handler, SPEC 5. ContainerRules-ის დაშვება იხსნება.","SPEC §5","ტესტი"],
+  ["C14","Rate limiter-ის ფორმები","token bucket assistant-ზე, concurrency upload-ზე, sliding window feedback-ზე; ყველა public write-ზე პოლიტიკა. SPEC 7.3.","SPEC §7.3","ტესტი: 429 თითო ფორმაზე"],
+  ["C15","DB down → 503 + Retry-After","DbException/timeout → 503, Retry-After: 5; /healthz/ready ასახავს. SPEC 9 მატრიცა.","SPEC §9","fault ტესტი"],
+  ["C16","Media Processing სტატუსი","MediaAsset.Status: Processing | Ready | Failed; worker აყენებს; DTO-ზე ჩანს. SPEC 9.","SPEC §9","ტესტი: ვარიანტამდე Processing"],
+  ["C17","OG image publish-ზე","SkiaSharp-ით 1200×630: სათაური, სახელი, აქცენტი; media asset-ად ინახება, Seo.OgImage default. SPEC 10.5.","SPEC §10.5","ტესტი: ფაილი არსებობს, ზომა სწორია"],
+  ["C18","410 წაშლილზე","ნაგვის ურნაში მყოფი slug → 410; გამოუქვეყნებელი → 404. SPEC 10.3.","SPEC §10.3","ტესტი ორივე კოდზე"],
+  ["C19","llms-full.txt","სრული კორპუსი: ყველა case study ბლოკებით, თავები, ციტირებადი. SPEC 22.","SPEC §22","ტესტი: ყოველი გამოქვეყნებული ჩანს"],
+  ["C20","Turnstile + honeypot + timing","ITurnstileVerifier (secret-ის გარეშე გამორთული), honeypot ველი, ფორმის ხანგრძლივობა < 2წმ → უარი. feedback, contact, cv-request. SPEC 7.3.","SPEC §7.3","ტესტი სამივეზე"],
+  ["C21","Negative cache + CDN purge","404 საჯაროზე 60წმ; ICdnPurger purge-by-tag evict-ზე (Cloudflare, კონფიგის გარეშე no-op). SPEC 6.","SPEC §6","ტესტი: evict → purge ერთხელ"],
+  ["C22","Sentry gating","Sentry.AspNetCore DSN-ით; გარეშე არ რეგისტრირდება. SPEC 9.","SPEC §9","ტესტი: DSN-ის გარეშე სერვისი არ არის"],
+  ["C23","Dependabot + SBOM","dependabot.yml (nuget, npm, actions); CycloneDX verify.yml-ში არტეფაქტად. SPEC 7.4.","SPEC §7.4","ფაილები + workflow ნაბიჯი"],
+  ["C24","H16 ანალიზატორები","SonarAnalyzer.CSharp · Meziantou.Analyzer · Roslynator; ceiling განახლებული.","H16","Directory.Packages.props + მწვანე ბილდი"],
+  ["C25","H9 Stryker","config Folio.Suites.Tests-ზე; პირველი გაშვება; score VERIFICATION.md-ში.","H9","score ჩაწერილია"],
+  ["C26","H8 fault injection","Testcontainers: Redis down → საიტი მუშაობს; DB down → 503. Docker-ის გარეშე Skip, არა Fail.","H8","ორი ტესტი, CI-ში Docker-ით"],
+  ["C27","LocalizedText: პროფილი, სექციები, გვერდები, thread-ები","ka/en; ?lang= და Accept-Language; CV ორივე ენაზე; მიგრაცია. SPEC 19, D5.","SPEC §19","ტესტი: ka ითხოვს → ka, აკლია → en"],
+  ["C28","Visit ingestion","POST /api/v1/public/visits: session id კლიენტიდან, path, dwell, maxScroll, events; ქვეყანა header-იდან, IP არ ინახება, cookie არა. SPEC 4.1.","SPEC §4.1","ტესტი: IP სვეტი არ არსებობს"],
+  ["C29","Engagement score + HighIntentVisitor","w1·dwell + … ზღვარზე Telegram SPEC 4.2-ის წინადადებით; ერთხელ სესიაზე.","SPEC §4.2","ტესტი: ზღვარი → ერთი შეტყობინება"],
+  ["C30","აგრეგატები + 90 დღე","დღიური rollup: ვიზიტები, გვერდები, წყაროები, ქვეყნები; owner endpoint; ნედლი 90 დღის მერე იშლება (job). SPEC 23.","SPEC §23","ტესტი: 91-ე დღეს ნედლი არ არის"],
+  ["C31","SSE ცოცხალი ნაკადი","GET /api/v1/visits/stream owner-ისთვის; heartbeat; PII არა. SPEC 4.3.","SPEC §4.3","ტესტი: ივენთი 1წმ-ში მოდის"],
+  ["C32","Tool catalogue + executor","send_cv (MX, rate limit, CV ShareLink-ით ფოსტაზე), get_share_link, show_project, leave_message → Feedback, book_call (ICalendar port), download_cv. Confirm step რჩება. SPEC 3.3.","SPEC §3.3","ტესტი თითო tool-ზე"],
+  ["C33","Grounded RAG + SSE","topic guard → retrieval top-k → structured {answer, citations} → citation ვალიდაცია → SSE; LLM ეცემა → FAQ keyword. SPEC 3.1, 3.4.","SPEC §3","ტესტი: ყალბი citation → fallback"],
+  ["C34","Embedding + სემანტიკური ძებნა","IEmbeddingProvider (კონფიგის გარეშე SQL fallback); in-memory cosine, publish-ზე rebuild; /search იყენებს; token budget/day cap; იდენტური კითხვის ქეში. SPEC 3.1, 18.","SPEC §18","ტესტი: პროვაიდერის გარეშე SQL"],
+  ["C35","AI მოდერაცია","ახალი feedback → Published | Rejected | Escalated; AI ეცემა → Pending. SPEC 3.5.","SPEC §3.5","ტესტი: სპამი → Rejected"],
+  ["C36","CV/PDF import","PdfPig → structured draft: Profile + Experience[] + Skill[]; confirm-ით იწერება. SPEC 3.5.","SPEC §3.5","ტესტი ნიმუშ PDF-ზე"],
+  ["C37","Repo → დრაფტი","GitHub README + ენები → Summary + TechStack დრაფტი (IRepositoryReader). SPEC 3.5.","SPEC §3.5","ტესტი fake reader-ით"],
+  ["C38","Owner copilot","ყოველკვირეული digest Telegram-ში, ანომალიები, insight-ები, feedback-ის reply დრაფტი, NL ბრძანება → preview → confirm, interview prep → ShareLink. SPEC 16.3, 12.3.","SPEC §16.3","ტესტი თითო უნარზე"],
+  ["C39","Owner-ის ტრანსკრიპტები","GET /api/v1/assistant/conversations (სია, paging), წაშლა, handoff → Feedback + ChatHandoff. SPEC 3.2, 11.","SPEC §3.2","ტესტი"],
+  ["C40","Telegram bot → Assistant Core","C8-ის webhook-ზე ტექსტური შეტყობინება owner-ის chat id-დან → copilot; სხვა chat id → იგნორი. SPEC 16.3.","SPEC §16.3","ტესტი: უცხო chat id უარყოფილია"],
+  ["C41","U10 სრული ექსპორტი","owner-ის მთელი პორტფოლიო JSON-ად (კონტენტი, მედიის სია, feedback, share links, audit). SPEC 7.4.","U10","ტესტი: ყველა აგრეგატი ფაილშია"],
+  ["C42","კომპოზიციის JSON Schema","GET /api/v1/schemas/composition: LayoutSpec, MotionSpec, StyleSpec, CardSpec, Monaco-სთვის. SPEC 2.5, 11.","SPEC §2.5","snapshot ტესტი"],
+  ["C43","ARCHITECTURE დეფექტები 18–34","თითოეული გადამოწმებული: დახურული ან აქ ამოცანად.","ARCH §18","ცხრილი SPEC-AUDIT-ში"],
+  ["C44","დოკუმენტების გასწორება","CLAUDE.md, BACKEND-MAP, SPEC-AUDIT, BUILD-PLAN D3, DEPLOYMENT, README კოდის მიხედვით; DocumentationRules ყველა რიცხვზე, არა პირველზე.","D8","guardrail წითლდება დრეიფზე"],
+  ["C45","სრული API კონტრაქტის suite","ყოველი ოპერაცია: happy path + auth მატრიცა (ანონიმური / owner / სხვისი); ყოველი stable error code ერთი ტესტით მაინც; guardrail: კატალოგის არც ერთი კოდი უტესტოდ.","SPEC §13","guardrail: 0 უტესტო კოდი"],
+  ["C46","CI რეალურად ეშვება","ბილინგი/ფანტომი workflow გასწორებული (მფლობელი); ერთი მწვანე verify, ერთი restore drill.","H10","GitHub-ზე მწვანე run"]
  ]
 };
 
