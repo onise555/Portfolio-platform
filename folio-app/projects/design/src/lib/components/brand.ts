@@ -59,8 +59,9 @@ import {
       font-size: calc(var(--brand-size, 28px) * 0.42);
       letter-spacing: -0.02em;
       line-height: 1;
-      color: var(--folio-text-muted);
+      color: var(--brand-ink, var(--folio-text-muted));
     }
+    @media (prefers-color-scheme: dark) { :host(.brand--letter) span { color: var(--brand-ink-dark, var(--folio-text-muted)); } }
   `
 })
 export class Brand {
@@ -74,21 +75,34 @@ export class Brand {
     return key ? GLYPHS[key.toLowerCase()] ?? null : null;
   });
 
+  /** The brand's colour when the set has no glyph but the colour is known - "C#" in its purple. */
+  private readonly tint = computed(() => {
+    const key = this.icon();
+    return key ? COLORS[key.toLowerCase()] ?? null : null;
+  });
+
   /** A short name is its own mark - "C#" - a longer one gives its first letter. */
   readonly letter = computed(() => { const n = this.name().trim(); return n.length <= 3 ? n : (n[0] ?? '').toUpperCase(); });
 
   /** The brand's own colour, as CSS. */
-  readonly ink = computed(() => { const g = this.glyph(); return g ? '#' + g.hex : null; });
+  readonly ink = computed(() => { const g = this.glyph(); return g ? '#' + g.hex : this.tint() ? '#' + this.tint() : null; });
 
   /** The same, unless it would sink into a dark surface: then the page's ink. */
   readonly inkDark = computed(() => {
-    const g = this.glyph();
-    if (!g) return null;
-    const n = parseInt(g.hex, 16);
+    const hex = this.glyph()?.hex ?? this.tint();
+    if (!hex) return null;
+    const n = parseInt(hex, 16);
     const lum = (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
-    return lum < 0.2 ? 'var(--folio-text)' : '#' + g.hex;
+    return lum < 0.2 ? 'var(--folio-text)' : '#' + hex;
   });
 }
+
+/** Brands the set has withdrawn, kept by colour alone: the letters on the tile take it. */
+const COLORS: Record<string, string> = {
+  csharp: '512BD4',
+  sqlserver: 'CC2927',
+  microsoft: '0078D4'
+};
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */
 const GLYPHS: Record<string, SimpleIcon> = {

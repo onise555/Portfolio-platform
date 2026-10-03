@@ -75,18 +75,6 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
     </div>
   `,
   styles: `
-    .timeline { border-inline-start: 1px solid var(--folio-border); padding-inline-start: var(--folio-space-4); }
-    .timeline .row { position: relative; }
-    .timeline .row::before {
-      content: '';
-      position: absolute;
-      inset-inline-start: calc(-1 * var(--folio-space-4) - 4px);
-      inset-block-start: 0.55em;
-      inline-size: 7px;
-      block-size: 7px;
-      border-radius: 50%;
-      background: var(--folio-accent);
-    }
     .timeline__at { color: var(--folio-text-muted); }
     .timeline__highlights { margin: var(--folio-space-1) 0 0; padding-inline-start: 1.2em; color: var(--folio-text-muted); }
   `
