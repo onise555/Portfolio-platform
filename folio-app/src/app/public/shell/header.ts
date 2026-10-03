@@ -24,7 +24,7 @@ import { ProfessionSwitch } from './profession-switch';
   selector: 'folio-header',
   imports: [RouterLink, RouterLinkActive, ProfessionSwitch, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--home-top]': '(onHome() && !scrolled()) || onShare()' },
+  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--share]': 'onShare()' },
   template: `
     <div class="header__inner">
       <a class="header__name" routerLink="/" queryParamsHandling="preserve">
@@ -47,27 +47,36 @@ import { ProfessionSwitch } from './profession-switch';
     </div>
   `,
   styles: `
+    /* The navigation is an island: a glass capsule floating 12px under the top edge, the page
+       scrolling beneath it, its shadow deepening once there is something under it to shade.
+       Not a bar across the viewport - a bar is 2012; the island is of the page's own tiles. */
     :host {
       position: sticky;
       inset-block-start: 0;
       z-index: 10;
       display: block;
-      border-block-end: 1px solid transparent;
-      background: color-mix(in oklab, var(--folio-bg) 82%, transparent);
-      backdrop-filter: blur(8px);
-      transition: border-color var(--folio-duration-medium) var(--folio-ease);
+      padding: var(--folio-space-3) var(--folio-space-3) 0;
+      pointer-events: none;
     }
-    :host(.header--scrolled) { border-block-end-color: var(--folio-border); }
 
     .header__inner {
-      max-inline-size: var(--folio-page);
+      pointer-events: auto;
+      max-inline-size: calc(var(--folio-page) - 2 * var(--folio-space-4));
       margin-inline: auto;
-      padding-inline: var(--folio-space-4);
-      block-size: 56px;
+      min-block-size: 52px;
+      padding: 6px 8px 6px 14px;
       display: flex;
       align-items: center;
       gap: var(--folio-space-3);
+      border: 1px solid var(--folio-border);
+      border-radius: 28px;
+      background: var(--folio-panel);
+      backdrop-filter: var(--folio-panel-blur);
+      -webkit-backdrop-filter: var(--folio-panel-blur);
+      box-shadow: var(--folio-panel-edge), 0 12px 32px -20px rgba(0, 0, 0, 0.45);
+      transition: box-shadow var(--folio-duration-medium) var(--folio-ease);
     }
+    :host(.header--scrolled) .header__inner { box-shadow: var(--folio-panel-edge), 0 16px 40px -18px rgba(0, 0, 0, 0.6); }
 
     @media (min-width: 768px) { .header__inner { gap: var(--folio-space-5); } }
 
@@ -136,13 +145,11 @@ import { ProfessionSwitch } from './profession-switch';
     .header__link--active, .header__link--active:hover { color: var(--folio-text); background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
     .header__link--active::after { transform: scaleX(1); }
 
-    /* Below 1024 the switch takes its own row under the links, so nothing is trimmed. */
-    .header__faces { flex: 0 0 100%; display: flex; justify-content: flex-end; padding-block-end: var(--folio-space-2); transition: opacity var(--folio-duration-medium) var(--folio-ease); }
-    /* At the top of Home the hero carries the switch at full size; the header's copy waits
-       until that has scrolled away, so the control is never on screen twice. */
-    :host(.header--home-top) .header__faces { opacity: 0; pointer-events: none; }
+    /* Below 1024 the switch takes its own row inside the island, so nothing is trimmed. */
+    .header__faces { flex: 0 0 100%; display: flex; justify-content: flex-end; padding: 0 2px 4px; }
+    :host(.header--share) .header__faces { display: none; }
     @media (min-width: 1024px) { .header__faces { flex-basis: auto; padding: 0; } }
-    @media (max-width: 1023px) { .header__inner { flex-wrap: wrap; row-gap: 0; block-size: auto; padding-block-start: var(--folio-space-2); } }
+    @media (max-width: 1023px) { .header__inner { flex-wrap: wrap; row-gap: 2px; padding-block-start: 8px; } }
   `
 })
 export class Header {

@@ -4,18 +4,17 @@ import { RouterLink } from '@angular/router';
 import { PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
-import { ProfessionSwitch } from '../shell/profession-switch';
 import { AVAILABILITY, label } from './labels';
 
 /**
  * The opening of Home - FRONTEND-DESIGN §8.
  *
  * The most characteristic thing in this portfolio is that it has faces, so the opening says
- * which one this is: the name, the chosen profession as one statement under it, and the
- * switch as a row of pills beside it. Choosing another face rewrites the statement, the
- * headline, the work, the skills - the whole page - which is the platform's reason to exist,
- * shown rather than described. The column of all four faces that stood here before read as a
- * list of jobs; a reader wants to see the one they chose. Then a line of facts, two ways
+ * which one this is: the name, the chosen profession as one statement under it, then that
+ * face's headline. The switch itself lives in the header, once, on every page - two copies of
+ * the site's one control on one screen read as a mistake. Choosing another face there rewrites
+ * the statement, the headline, the work, the skills - the whole page - which is the platform's
+ * reason to exist, shown rather than described. Then a line of facts, two ways
  * onward, and one line of proof: this page runs on its own platform, and the checks that say
  * so are counted by the API, not typed here.
  *
@@ -23,7 +22,7 @@ import { AVAILABILITY, label } from './labels';
  */
 @Component({
   selector: 'folio-hero',
-  imports: [RouterLink, DecimalPipe, Media, ProfessionSwitch],
+  imports: [RouterLink, DecimalPipe, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', 'aria-labelledby': 'hero-name' },
   template: `
@@ -38,8 +37,6 @@ import { AVAILABILITY, label } from './labels';
     @if (site.profession(); as face) {
       <p class="hero__role" [style.view-transition-name]="'profession-role'">{{ face.title }}</p>
     }
-
-    <folio-profession-switch class="hero__faces" [short]="true" label="Which of my faces to show" ngSkipHydration />
 
     @if (headline(); as line) {
       <p class="hero__headline" [style.view-transition-name]="'profession-headline'">{{ line }}</p>
@@ -92,7 +89,6 @@ import { AVAILABILITY, label } from './labels';
       letter-spacing: -0.01em;
       color: var(--folio-text);
     }
-    .hero__faces { margin-block: var(--folio-space-1) var(--folio-space-1); }
 
     /* The face's headline, at reading size: it is a sentence, not a slogan. */
     .hero__headline {

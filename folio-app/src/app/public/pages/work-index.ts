@@ -118,7 +118,7 @@ import { PageState } from './page-state';
       border-block-end: 1px solid var(--folio-border);
     }
     /* Sticky only under a one-row header; under the wrapped one it would hide a card's top. */
-    @media (min-width: 1024px) { .index__chips { position: sticky; inset-block-start: 56px; } }
+    @media (min-width: 1024px) { .index__chips { position: sticky; inset-block-start: 76px; } }
     .index__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2); margin: 0; max-inline-size: none; }
     .index__row--clear { justify-content: flex-end; }
     .index__label { font-size: var(--folio-step--1); color: var(--folio-text-muted); min-inline-size: 4.5rem; }

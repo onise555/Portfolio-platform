@@ -43,7 +43,7 @@
 /* Only when the heading has a rail of its own: stacked above the body on a narrow screen,
    a sticky heading would slide over its own rows. */
 @media (min-width: 1024px) {
-  .section__heading { position: sticky; inset-block-start: calc(56px + var(--folio-space-4)); }
+  .section__heading { position: sticky; inset-block-start: calc(76px + var(--folio-space-3)); }
 }
 
 .section__heading small {

@@ -100,7 +100,7 @@ export class WorkSection {
   readonly grid = computed(() => this.section().layout?.primitive === 'Grid');
 
   /** The ring, when there is enough to turn: five pieces, and the owner has not asked for the grid. */
-  readonly wheel = computed(() => !this.grid() && this.available().length >= 5);
+  readonly wheel = computed(() => !this.grid() && this.available().length >= 3);
 
   /**
    * The section's own query when the owner narrowed it (`filter`); the store's first page
