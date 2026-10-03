@@ -11,6 +11,7 @@ using Folio.Domain.Sharing;
 using Folio.Domain.Site;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
+using Folio.Domain.Visits;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Audit;
 using Folio.Infrastructure.Idempotency;
@@ -55,6 +56,8 @@ public sealed class FolioDbContext : DbContext
     public DbSet<Projections.MediaReferenceRow> MediaReferences => Set<Projections.MediaReferenceRow>();
     public DbSet<Passkeys.WebAuthnChallenge> WebAuthnChallenges => Set<Passkeys.WebAuthnChallenge>();
     public DbSet<Seo.LinkCheck> LinkChecks => Set<Seo.LinkCheck>();
+    public DbSet<VisitSession> VisitSessions => Set<VisitSession>();
+    public DbSet<VisitDailyRollup> VisitDailyRollups => Set<VisitDailyRollup>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -80,6 +83,8 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<TechnologyId>().HaveConversion<TechnologyIdConverter>();
         configurationBuilder.Properties<ToolId>().HaveConversion<ToolIdConverter>();
         configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();
+        configurationBuilder.Properties<VisitSessionId>().HaveConversion<VisitSessionIdConverter>();
+        configurationBuilder.Properties<VisitRollupId>().HaveConversion<VisitRollupIdConverter>();
 
         // SQLite has no date type: it stores DateTimeOffset as TEXT and refuses to ORDER BY
         // it. A sortable binary form keeps the dev/test provider honest, while SQL Server

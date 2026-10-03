@@ -17,10 +17,16 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 173 types, 63 enums. Twenty-one aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 207 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 187 types, 67 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 211 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 218 Minimal API endpoints, 470 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 222 Minimal API endpoints, 483 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
+  an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
+  `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
+  retention sweep (`Visits:RollupInterval`, `Visits:RetentionDays`), owner summary and sessions
+  reads, and an SSE live stream. No IP, no cookie, no fingerprint: the country is `CF-IPCountry`,
+  the referrer is a host, the viewport is a bucket; `VisitRules` holds the tables to that.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own

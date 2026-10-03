@@ -16,6 +16,10 @@ await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 // route that is asked for the wrong slug answers not-found for the wrong reason.
 var slug = world.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolio)].Slug.Value;
 await ManagementUseCaseTests.Run(world, owner, portfolio, slug);
+// The slug is read again for the same reason it was read once: the management suite may have
+// renamed the portfolio, and a visit batch names the portfolio by its slug.
+await VisitUseCaseTests.Run(world, owner, portfolio,
+    world.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolio)].Slug.Value);
 
 // Runs last: it ends by deleting the portfolio and asserting the cascade.
 await ReachabilityUseCaseTests.Run(world, owner);

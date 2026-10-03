@@ -34,6 +34,18 @@ public static class AntiforgeryMiddleware
         {
             var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
 
+            // An endpoint that declares itself cookieless is outside both halves of this: no
+            // token is issued to it and none is demanded. Visit ingestion is the case - SPEC 4.1
+            // promises the visitor no cookie, and the anonymous-write branch below would have
+            // set one on every batch. Nothing is lost, because the request acts for nobody: it
+            // reads no session and changes nothing on an authenticated caller's behalf.
+            if (!IsSafe(context.Request.Method)
+                && context.GetEndpoint()?.Metadata.GetMetadata<CookielessAttribute>() is not null)
+            {
+                await next(context);
+                return;
+            }
+
             // Issued to a caller who could actually need one, which is not everybody.
             //
             // It used to be issued on every safe request, and that quietly made the whole API

@@ -37,6 +37,7 @@ ManagementTests.Run();
 MarkdownSafetyTests.Run();
 ConversationTests.Run();
 NotificationTests.Run();
+VisitSessionTests.Run();
 PasskeyTests.Run();
 BuilderTests.Run();
 PlannedFieldTests.Run();

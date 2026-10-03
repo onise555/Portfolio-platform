@@ -385,6 +385,7 @@ try
     app.MapMediaFiles();
     app.MapErrorCatalogue();
     app.MapSearchEndpoints();
+    app.MapVisitEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);
     app.Run();

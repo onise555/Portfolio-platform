@@ -38,6 +38,12 @@ public sealed class PortfolioCascade : IPortfolioCascade
         await Remove<Domain.Site.SiteSettings>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Notifications.NotificationSettings>(x => x.PortfolioId == portfolioId, ct);
         await Remove<Domain.Assistant.Conversation>(x => x.PortfolioId == portfolioId, ct);
+
+        // SPEC 4: visits are the portfolio's, and nothing about them is worth keeping once the
+        // portfolio is gone. The rollups go too - an aggregate of a deleted site is still a
+        // record of its traffic.
+        await Remove<Domain.Visits.VisitSession>(x => x.PortfolioId == portfolioId, ct);
+        await Remove<Domain.Visits.VisitDailyRollup>(x => x.PortfolioId == portfolioId, ct);
     }
 
     private async Task Remove<T>(

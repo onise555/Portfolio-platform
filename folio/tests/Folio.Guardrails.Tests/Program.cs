@@ -10,6 +10,7 @@ ArchitectureRules.Run();
 await using var app = new FolioAppFactory();
 
 EfModelRules.Run(app);
+VisitRules.Run(app);
 ContainerRules.Run(app);
 AuthorizationRules.Run(app);
 AuthorizationRules.ErrorStatusMapping();

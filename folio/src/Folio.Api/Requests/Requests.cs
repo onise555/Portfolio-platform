@@ -184,3 +184,17 @@ public sealed record SuppressionRequest(string Address, string? Reason, string? 
 public sealed record PresentationRequest(string? WebsiteUrl, string? Icon);
 
 public sealed record UserPreferencesRequest(string? TimeZone, string? Locale, Guid? AvatarId);
+
+// Visits
+/// <summary>
+/// One batch from the browser. Read the parameter list as the contract SPEC 4.1 makes: a random
+/// session id the tab made up, a start time, a device class, a viewport width (bucketed on the
+/// server), what was read and what was done. There is no field for an address, a fingerprint or a
+/// user agent, and the unknown-member rule refuses a body that tries to send one. The country and
+/// the referrer are read from headers the edge sets, never from the body.
+/// </summary>
+public sealed record VisitBatchRequest(
+    string SessionId, DateTimeOffset StartedAt, string Device, int ViewportWidth,
+    IReadOnlyList<PageVisitDto>? Pages, IReadOnlyList<InteractionEventDto>? Events,
+    string? Connection = null, bool Returning = false,
+    string? UtmSource = null, string? UtmMedium = null, string? UtmCampaign = null);

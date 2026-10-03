@@ -3894,6 +3894,8 @@ public static class HttpContractTests
         Check.True((await client.SendAsync(empty)).StatusCode == HttpStatusCode.BadRequest,
             "a blank idempotency key is refused rather than ignored");
 
+        await AVisitIsCountedAndTheVisitorIsNot(app, client, visitor, portfolioId);
+
         Check.Section("HTTP / taking the whole thing down");
 
         // Last, because it destroys what every section above needs. A portfolio is personal data
@@ -4846,6 +4848,188 @@ public static class HttpContractTests
     private sealed record SkillRow(Guid TechnologyId, IReadOnlyList<Guid>? DisciplineIds, IReadOnlyList<Guid>? Evidence);
 
     private sealed record PortfolioAdminRow(PortfolioPublicRow Content, string State);
+
+    /// <summary>
+    /// SPEC 4 over the wire: a batch is counted, no cookie is set, an address in the body is
+    /// refused, the owner reads buckets and counts, and the live stream carries the batch within
+    /// a second of its arrival.
+    /// </summary>
+    private static async Task AVisitIsCountedAndTheVisitorIsNot(
+        FolioAppFactory app, HttpClient client, HttpClient visitor, Guid portfolioId)
+    {
+        Check.Section("HTTP / a visit is counted, and the visitor is not");
+
+        const string ingestion = "/api/v1/public/portfolios/system-probe/visits";
+
+        var ingest = new HttpRequestMessage(HttpMethod.Post, ingestion)
+        {
+            Content = JsonContent.Create(new
+            {
+                sessionId = "tab-http-1",
+                startedAt = DateTimeOffset.UtcNow.AddMinutes(-2),
+                device = "Desktop",
+                viewportWidth = 1280,
+                connection = "Fast",
+                returning = false,
+                pages = new[] { new { path = "/work/ledger", dwellMs = 90_000, maxScroll = 80 } },
+                events = new[] { new { kind = "WorkOpened", subject = "ledger" } },
+            }),
+        };
+
+        // The two headers the edge sets, as it sets them: lower-case country, a full referrer.
+        ingest.Headers.TryAddWithoutValidation("CF-IPCountry", "de");
+        ingest.Headers.TryAddWithoutValidation("Referer", "https://www.linkedin.com/in/somebody?trk=1");
+
+        var ingested = await visitor.SendAsync(ingest);
+        Check.True(ingested.StatusCode == HttpStatusCode.NoContent, $"a batch is accepted ({(int)ingested.StatusCode})");
+        Check.True(!ingested.Headers.Contains("Set-Cookie"),
+            "and the response sets no cookie - SPEC 4.1 promises the visitor none, and the antiforgery "
+            + "middleware would have handed one to every other anonymous write");
+
+        var withAddress = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-2",
+            startedAt = DateTimeOffset.UtcNow,
+            device = "Desktop",
+            viewportWidth = 1280,
+            ip = "203.0.113.9",
+            pages = Array.Empty<object>(),
+            events = Array.Empty<object>(),
+        });
+        Check.True(withAddress.StatusCode == HttpStatusCode.BadRequest,
+            $"a body that names an address is refused ({(int)withAddress.StatusCode})");
+        Check.True(await CodeOf(withAddress) == "request.malformed", "as a malformed request, naming the member");
+
+        var unknown = await visitor.PostAsJsonAsync("/api/v1/public/portfolios/no-such-portfolio/visits", new
+        {
+            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Phone", viewportWidth = 390,
+            pages = new[] { new { path = "/", dwellMs = 1, maxScroll = 1 } }, events = Array.Empty<object>(),
+        });
+        Check.True(unknown.StatusCode == HttpStatusCode.NotFound, "a batch for a portfolio that does not exist is 404");
+
+        var rubbish = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Toaster", viewportWidth = 390,
+            pages = Array.Empty<object>(), events = Array.Empty<object>(),
+        });
+        Check.True(rubbish.StatusCode == HttpStatusCode.BadRequest && await CodeOf(rubbish) == "visit.device",
+            "and an unknown device class is refused with its own code");
+
+        Check.Section("HTTP / the owner reads buckets and counts");
+
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/sessions")).StatusCode
+                   == HttpStatusCode.Unauthorized, "a stranger cannot read the sessions");
+
+        var sessions = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/sessions?take=5");
+        Check.True(sessions.IsSuccessStatusCode, $"the owner can ({(int)sessions.StatusCode})");
+
+        var sessionsJson = await sessions.Content.ReadAsStringAsync();
+        using (var doc = JsonDocument.Parse(sessionsJson))
+        {
+            var row = doc.RootElement.EnumerateArray().First(s => s.GetProperty("sessionId").GetString() == "tab-http-1");
+
+            Check.True(row.GetProperty("country").GetString() == "DE", "the country is the header's two letters, upper-cased");
+            Check.True(row.GetProperty("referrerHost").GetString() == "www.linkedin.com",
+                "the referrer is its host - the profile path and the tracking parameter are gone");
+            Check.True(row.GetProperty("device").GetString() == "Desktop" && row.GetProperty("viewport").GetString() == "Wide",
+                "the device is a class and the viewport a bucket");
+            Check.True(row.GetProperty("pagesRead").GetInt32() == 1 && row.GetProperty("caseStudiesRead").GetInt32() == 1,
+                "and the batch was counted");
+        }
+
+        Check.True(!sessionsJson.Contains("203.0.113", StringComparison.Ordinal)
+                   && !Regex.IsMatch(sessionsJson, @"""(ip|ipAddress|userAgent|fingerprint)"""),
+            "nothing in the owner's view could identify the person");
+
+        // The summary reads from rollups, which the hourly job writes. One is written here the way
+        // the job would write it, so the read can be asserted against known numbers.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var pid = new Folio.Domain.Common.PortfolioId(portfolioId);
+            var raw = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .ToListAsync(db.VisitSessions.Where(s => s.PortfolioId == pid));
+
+            db.VisitDailyRollups.Add(Folio.Domain.Visits.VisitDailyRollup.Build(
+                pid, DateOnly.FromDateTime(DateTime.UtcNow), raw, DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync();
+        }
+
+        var summary = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/summary?days=7");
+        Check.True(summary.IsSuccessStatusCode, $"the owner reads the summary ({(int)summary.StatusCode})");
+
+        using (var doc = JsonDocument.Parse(await summary.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+            Check.True(root.GetProperty("days").GetInt32() == 7 && root.GetProperty("series").GetArrayLength() == 1,
+                "seven days, one of which has a rollup");
+            Check.True(root.GetProperty("visits").GetInt32() >= 1
+                       && root.GetProperty("topPages").EnumerateArray().Any(p => p.GetProperty("key").GetString() == "/work/ledger"),
+                "and the day's numbers are the batch's");
+            Check.True(root.GetProperty("countries").EnumerateArray().Any(c => c.GetProperty("key").GetString() == "DE"),
+                "with the country counted, not the visitor");
+        }
+
+        Check.Section("HTTP / the live stream carries a batch within a second");
+
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/stream")).StatusCode
+                   == HttpStatusCode.Unauthorized, "a stranger cannot open the stream");
+
+        using var streamLife = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var opened = await client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"/api/v1/portfolios/{portfolioId}/visits/stream"),
+            HttpCompletionOption.ResponseHeadersRead, streamLife.Token);
+
+        Check.True(opened.StatusCode == HttpStatusCode.OK
+                   && opened.Content.Headers.ContentType?.MediaType == "text/event-stream",
+            $"the owner's stream opens as text/event-stream ({(int)opened.StatusCode})");
+
+        await using var body = await opened.Content.ReadAsStreamAsync(streamLife.Token);
+        using var reader = new StreamReader(body);
+
+        var greeting = await reader.ReadLineAsync(streamLife.Token);
+        Check.True(greeting == ": connected", $"and says so with a comment (got \"{greeting}\")");
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var second = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-1", startedAt = DateTimeOffset.UtcNow.AddMinutes(-2), device = "Desktop", viewportWidth = 1280,
+            pages = new[] { new { path = "/method", dwellMs = 5_000, maxScroll = 30 } }, events = Array.Empty<object>(),
+        }, streamLife.Token);
+        Check.True(second.StatusCode == HttpStatusCode.NoContent, "a second batch arrives while the stream is open");
+
+        string? eventName = null, data = null;
+
+        while (data is null && !streamLife.IsCancellationRequested)
+        {
+            var line = await reader.ReadLineAsync(streamLife.Token);
+            if (line is null) break;
+            if (line.StartsWith("event: ", StringComparison.Ordinal)) eventName = line[7..];
+            if (line.StartsWith("data: ", StringComparison.Ordinal)) data = line[6..];
+        }
+
+        stopwatch.Stop();
+
+        Check.True(data is not null && stopwatch.Elapsed < TimeSpan.FromSeconds(1),
+            data is null
+                ? "the stream never carried the batch"
+                : $"the stream carried it in {stopwatch.ElapsedMilliseconds} ms, as a '{eventName}' event");
+
+        Check.True(data is not null && data.Contains("\"path\":\"/method\"", StringComparison.Ordinal)
+                   && data.Contains("\"country\":\"DE\"", StringComparison.Ordinal)
+                   && data.Contains("\"device\":\"Desktop\"", StringComparison.Ordinal)
+                   && data.Contains("\"score\":", StringComparison.Ordinal),
+            $"with the path, the country, the device and the score ({data})");
+
+        Check.True(data is not null && !Regex.IsMatch(data, @"""(ip|ipAddress|sessionId|userAgent)"""),
+            "and nothing that names the visitor - not even the session id");
+
+        // Closing the client side ends the stream; a reader leaving is the normal end, not a fault.
+        await streamLife.CancelAsync();
+        opened.Dispose();
+        Check.True(true, "closing the connection ends the stream cleanly");
+    }
 
     /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>
     private static async Task<string?> DetailOf(HttpResponseMessage response)

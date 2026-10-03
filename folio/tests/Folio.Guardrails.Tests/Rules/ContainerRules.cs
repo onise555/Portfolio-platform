@@ -95,10 +95,6 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unraisable = new(StringComparer.Ordinal)
     {
-        ["HighIntentVisitor"] =
-            "Needs a definition of intent - repeat visits, time on a case study, a CV download - "
-            + "and there is no analytics pipeline to compute one from. The kind is kept because "
-            + "SPEC 5 names it and the routing already works; nothing raises it.",
         ["ChatHandoff"] =
             "The assistant can record a pending action, but nothing yet decides that a "
             + "conversation should reach a person.",

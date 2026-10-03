@@ -83,6 +83,15 @@ public static class DependencyInjection
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
+
+        // SPEC 4: visitor intelligence. The weights and the threshold come from the Visits
+        // section; the live stream is one in-process channel per open dashboard; the aggregate
+        // raises HighIntentVisitor once per session and this is what hears it.
+        services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
+        services.AddScoped<IVisitRollupRepository, Visits.VisitRollupRepository>();
+        services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
+        services.AddSingleton<IVisitStream, Visits.VisitStream>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
@@ -184,6 +193,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+            services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -204,12 +214,16 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(_ => { });
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
+            services.Configure<Visits.VisitOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();
         services.AddHostedService<IdempotencySweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
         services.AddHostedService<Seo.LinkRotChecker>();
+
+        // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
+        services.AddHostedService<Visits.VisitRollupJob>();
 
         // The resizer and the worker that feeds it. The queue is the database: an image asset
         // with no variants is the work item, so nothing is lost to a crash and nothing needs an

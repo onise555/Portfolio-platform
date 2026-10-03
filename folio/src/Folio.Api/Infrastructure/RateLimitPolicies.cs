@@ -21,6 +21,14 @@ public static class RateLimitPolicies
     public const string CvRequest = "cv-request";
 
     /// <summary>
+    /// Visit batches. Looser than the other public writes, because a reader sends one on every
+    /// page and a flush every few seconds; tight enough that a script cannot fill the table.
+    /// Partitioned on the address, held in memory for the window and written nowhere - the one
+    /// use of the address SPEC 4.1 allows.
+    /// </summary>
+    public const string Visits = "visits";
+
+    /// <summary>
     /// Reads its numbers from configuration, defaulting to the values that were compiled in
     /// before it did.
     ///
@@ -44,6 +52,11 @@ public static class RateLimitPolicies
             var credentials = Limit(configuration, "Credentials", permits: 5, minutes: 5);
             var cv = Limit(configuration, "CvRequest", permits: 3, minutes: 60);
             var publicWrite = Limit(configuration, "PublicWrite", permits: 5, minutes: 10);
+            var visits = Limit(configuration, "Visits", permits: 120, minutes: 10);
+
+            options.AddPolicy(Visits, context => RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => visits));
 
             options.AddPolicy(Credentials, context => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
