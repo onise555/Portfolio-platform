@@ -102,7 +102,7 @@ public sealed class QueryCountingInterceptor : DbCommandInterceptor
         {
             // Collapsed to one line so a failure message is readable in a terminal.
             var normalised = string.Join(' ', sql.Split(
-                ['\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                new[] { '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
             lock (_gate) _statements.Add(normalised.Length > 160 ? normalised[..160] + "…" : normalised);
         }
