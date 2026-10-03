@@ -202,7 +202,8 @@ public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand,
         await _uow.SaveChangesAsync(ct);
         return Result<ShareLinkOpenedDto>.Ok(new ShareLinkOpenedDto(
             portfolio.Slug.Value, link.Lens.ToString(), link.IntroMessage,
-            link.Highlighted.Select(h => h.Value).ToList(), link.ViewCount));
+            link.Highlighted.Select(h => h.Value).ToList(), link.ViewCount,
+            link.Label, link.Pitch.Headline, link.ExpiresAt));
     }
 }
 

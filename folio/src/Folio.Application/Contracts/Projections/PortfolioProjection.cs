@@ -78,7 +78,8 @@ public static class PortfolioProjection
                 .ToList(),
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             media ?? [],
-            p.DefaultLocale);
+            p.DefaultLocale,
+            ToDto(p.FeedbackPolicy));
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,

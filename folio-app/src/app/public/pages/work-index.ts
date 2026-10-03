@@ -46,9 +46,18 @@ import { PageState } from './page-state';
           }
         </p>
       }
-      @if (facet() || discipline()) {
+      @if (tags().length) {
+        <p class="index__row">
+          <span class="index__label">Tag</span>
+          <a class="chip" [class.chip--on]="!tag()" [attr.aria-current]="!tag() ? 'true' : null" routerLink="/work" [queryParams]="{ tag: null }" queryParamsHandling="merge">All</a>
+          @for (t of tags(); track t.id) {
+            <a class="chip" [class.chip--on]="tag() === t.slug" [attr.aria-current]="tag() === t.slug ? 'true' : null" routerLink="/work" [queryParams]="{ tag: t.slug, page: null }" queryParamsHandling="merge">{{ t.name }}</a>
+          }
+        </p>
+      }
+      @if (facet() || discipline() || tag()) {
         <p class="index__row index__row--clear">
-          <a class="index__clear" routerLink="/work" [queryParams]="{ facet: null, discipline: null, page: null }" queryParamsHandling="merge">Clear filters</a>
+          <a class="index__clear" routerLink="/work" [queryParams]="{ facet: null, discipline: null, tag: null, page: null }" queryParamsHandling="merge">Clear filters</a>
         </p>
       }
     </nav>
@@ -69,8 +78,8 @@ import { PageState } from './page-state';
             [style.view-transition-name]="'work-' + item.id" />
         } @empty {
           <p class="index__empty">
-            Nothing published under {{ facet() ? facetLabel(facet()!) : 'that' }}{{ discipline() ? ' · ' + practiceName() : '' }} yet.
-            <a routerLink="/work" [queryParams]="{ facet: null, discipline: null }" queryParamsHandling="merge">Show everything</a>
+            Nothing published under {{ facet() ? facetLabel(facet()!) : 'that' }}{{ discipline() ? ', ' + practiceName() : '' }}{{ tag() ? ', ' + tag() : '' }} yet.
+            <a routerLink="/work" [queryParams]="{ facet: null, discipline: null, tag: null }" queryParamsHandling="merge">Show everything</a>
           </p>
         }
       </div>
@@ -149,11 +158,27 @@ export class WorkIndex {
   private readonly query = toSignal(this.route.queryParamMap.pipe(map(q => ({
     facet: q.get('facet'),
     discipline: q.get('discipline'),
+    tag: q.get('tag'),
     page: Math.max(1, Number(q.get('page') ?? '1') || 1)
-  }))), { initialValue: { facet: null, discipline: null, page: 1 } });
+  }))), { initialValue: { facet: null, discipline: null, tag: null as string | null, page: 1 } });
 
   readonly facet = computed(() => this.query().facet);
   readonly discipline = computed(() => this.query().discipline);
+  readonly tag = computed(() => this.query().tag);
+
+  /** The owner's tags, as chips - only the ones at least one listed piece is filed under. */
+  readonly tags = computed(() => {
+    const all = this.site.vocabulary()?.tags ?? [];
+    const used = new Set((this.page()?.items ?? []).flatMap(i => i.tagIds ?? []));
+    const current = this.tag();
+    return all.filter(t => used.has(t.id) || t.slug === current);
+  });
+
+  /** The tag chip is by slug in the URL - readable - and by id on the wire. */
+  private readonly tagId = computed(() => {
+    const slug = this.tag();
+    return slug ? this.site.vocabulary()?.tags.find(t => t.slug === slug)?.id ?? null : null;
+  });
 
   /** The practices a reader can narrow to: the face's own when there is a face, else all. */
   readonly practices = computed(() => {
@@ -175,17 +200,20 @@ export class WorkIndex {
    * chip is a slug in the address and an id on the wire, and the id is not known until the
    * vocabulary is.
    */
-  private readonly request = computed(() => ({ ...this.query(), disciplineId: this.disciplineId(), face: this.site.disciplineIds() }));
+  private readonly request = computed(() => ({
+    ...this.query(), disciplineId: this.disciplineId(), tagId: this.tagId(), face: this.site.disciplineIds()
+  }));
 
   readonly page = toSignal(
     toObservable(this.request).pipe(
       switchMap(r =>
-        r.discipline && !r.disciplineId
+        (r.discipline && !r.disciplineId) || (r.tag && !r.tagId)
           ? of(null) // the slug is known, the id is not yet: wait rather than show everything
           : this.api.work(this.site.slug, {
               facets: r.facet ? [r.facet] : null,
               // A chip narrows to one discipline; otherwise the face decides.
-              disciplineIds: r.disciplineId ? [r.disciplineId] : r.face
+              disciplineIds: r.disciplineId ? [r.disciplineId] : r.face,
+              tagIds: r.tagId ? [r.tagId] : null
             }, r.page, 12).pipe(catchError(() => of(null)))
       )
     ),

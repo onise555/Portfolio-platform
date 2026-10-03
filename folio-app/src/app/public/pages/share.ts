@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -32,7 +33,7 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-share',
-  imports: [WorkCard, AboutSection, SkillsSection, ExperienceSection, EducationSection, ContactSection, PageState],
+  imports: [WorkCard, AboutSection, SkillsSection, ExperienceSection, EducationSection, ContactSection, PageState, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (portfolio(); as p) {
@@ -46,7 +47,7 @@ import { PageState } from './page-state';
 
         <header class="share__head">
           <h1 class="share__name">{{ p.fullName }}</h1>
-          @if (p.headline) { <p class="share__headline">{{ p.headline }}</p> }
+          @if (opened()?.headline || p.headline; as line) { <p class="share__headline">{{ line }}</p> }
           <p class="share__facts">
             @if (p.location) { <span>{{ p.location }}</span> }
             @if (p.contact.email) { <a [href]="'mailto:' + p.contact.email">{{ p.contact.email }}</a> }
@@ -82,7 +83,10 @@ import { PageState } from './page-state';
         <folio-contact-section [section]="section('Contact')" [contact]="p.contact" density="full" />
 
         <footer class="share__foot">
-          <p>Sent by {{ p.fullName }}. This page was made for you and is not listed anywhere.</p>
+          <p>
+            Sent by {{ p.fullName }}@if (opened()?.label; as label) { for {{ label }}}.
+            This page was made for you and is not listed anywhere@if (opened()?.expiresAt; as until) {; it stays open until {{ until | date: 'd MMMM yyyy' }}}.
+          </p>
         </footer>
       </article>
     } @else if (problem(); as pr) {

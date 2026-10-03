@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
@@ -21,13 +21,14 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="forms">
+      @if (policy().acceptsFeedback) {
       <form class="form" [formGroup]="note" (ngSubmit)="sendNote()" novalidate>
         <h2 class="form__title">Write to me</h2>
         <p class="form__lead">A project, a role, a question about a piece of work. I read everything.</p>
 
         <label class="field">
-          <span class="field__label">Your name</span>
-          <input class="field__input" type="text" formControlName="authorName" autocomplete="name" />
+          <span class="field__label">Your name @if (policy().allowsAnonymous) { <em>optional</em> }</span>
+          <input class="field__input" type="text" formControlName="authorName" autocomplete="name" [required]="!policy().allowsAnonymous" />
         </label>
         <label class="field">
           <span class="field__label">Email <em>so I can answer</em></span>
@@ -37,13 +38,26 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <span class="field__label">Message</span>
           <textarea class="field__input field__input--area" formControlName="body" rows="5" required></textarea>
         </label>
+        @if (policy().requiresRating) {
+          <div class="field" role="radiogroup" aria-label="How was it, one to five">
+            <span class="field__label">How was it</span>
+            <div class="rating">
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+                <label class="rating__mark" [class.rating__mark--on]="(note.controls.rating.value ?? 0) >= n">
+                  <input type="radio" formControlName="rating" [value]="n" />
+                  <span>{{ n }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
         <label class="check">
           <input type="checkbox" formControlName="consentsToPublication" />
           <span>You may quote this on the site, with my name.</span>
         </label>
 
         @if (noteState() === 'sent') {
-          <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />Sent. I answer within a day, usually sooner.</p>
+          <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />{{ policy().requiresApproval ? 'Sent. I read everything; what I may quote appears once I have.' : 'Sent. I answer within a day, usually sooner.' }}</p>
         } @else if (noteState() === 'failed') {
           <p class="form__result form__result--bad" role="alert">{{ noteProblem()?.detail || noteProblem()?.title || 'It did not go through. Try once more.' }}</p>
         }
@@ -52,6 +66,12 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           {{ noteState() === 'sending' ? 'Sending…' : 'Send the note' }} <folio-icon name="arrow" />
         </button>
       </form>
+      } @else {
+        <div class="form">
+          <h2 class="form__title">Write to me</h2>
+          <p class="form__lead">Notes are closed for now - email reaches me the same.</p>
+        </div>
+      }
 
       <form class="form" [formGroup]="cv" (ngSubmit)="sendCv()" novalidate>
         <h2 class="form__title">Send me the CV</h2>
@@ -116,6 +136,13 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
     .field__input:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-color: var(--folio-accent); }
     .field__input--area { resize: vertical; min-block-size: 8rem; line-height: 1.5; }
 
+    /* The rating, when the policy asks for one: five marks, the reached ones in ink. */
+    .rating { display: flex; gap: var(--folio-space-1); }
+    .rating__mark { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); cursor: pointer; color: var(--folio-text-muted); font-weight: 500; }
+    .rating__mark input { position: absolute; opacity: 0; inline-size: 0; block-size: 0; }
+    .rating__mark--on { background: var(--folio-text); color: var(--folio-bg); border-color: var(--folio-text); }
+    .rating__mark:has(:focus-visible) { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+
     .check { display: flex; gap: var(--folio-space-2); align-items: start; color: var(--folio-text-muted); font-size: var(--folio-step--1); min-block-size: 44px; }
     .check input { inline-size: 18px; block-size: 18px; margin-block-start: 0.15em; accent-color: var(--folio-accent); }
 
@@ -152,8 +179,31 @@ export class ContactForms {
     authorName: [''],
     authorEmail: ['', [Validators.required, Validators.email]],
     body: ['', [Validators.required, Validators.minLength(10)]],
+    rating: [null as number | null],
     consentsToPublication: [false]
   });
+
+  /**
+   * What the owner's policy asks of the form. The API refuses what the policy forbids, so this
+   * is not a second check - it is the form knowing in advance what will be refused: no form at
+   * all when feedback is off, a name required when anonymity is not allowed, a rating asked for
+   * when one is required, and the right sentence after sending when approval comes first.
+   */
+  readonly policy = computed(() => this.portfolio().feedbackPolicy ?? {
+    acceptsFeedback: true, requiresApproval: true, allowsAnonymous: true, requiresRating: false
+  });
+
+  constructor() {
+    effect(() => {
+      const p = this.policy();
+      const name = this.note.controls.authorName;
+      const rating = this.note.controls.rating;
+      name.setValidators(p.allowsAnonymous ? [] : [Validators.required]);
+      rating.setValidators(p.requiresRating ? [Validators.required] : []);
+      name.updateValueAndValidity({ emitEvent: false });
+      rating.updateValueAndValidity({ emitEvent: false });
+    });
+  }
 
   readonly cv = this.fb.group({
     name: [''],
@@ -171,10 +221,11 @@ export class ContactForms {
     const v = this.note.getRawValue();
     this.noteState.set('sending');
     this.api.submitFeedback(this.portfolio().id, {
-      kind: 'Note',
+      kind: v.consentsToPublication ? 'Testimonial' : 'Note',
       authorName: v.authorName || null,
       authorEmail: v.authorEmail,
       body: v.body,
+      rating: v.rating ?? null,
       consentsToPublication: v.consentsToPublication
     }).subscribe({
       next: () => { this.noteState.set('sent'); this.note.reset(); },

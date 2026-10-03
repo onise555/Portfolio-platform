@@ -100,6 +100,14 @@ public sealed class WorkItemRepository : IWorkItemRepository
             .GroupBy(r => r.WorkItemId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.DisciplineId.Value).ToList());
 
+        // The tags the same way: a third set-based query, and a card that can say what it is
+        // filed under - which the index filters by and until now could not show.
+        var tags = (await _db.Set<WorkItemTagRow>().AsNoTracking()
+                .Where(r => ids.Contains(r.WorkItemId))
+                .ToListAsync(ct))
+            .GroupBy(r => r.WorkItemId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.TagId.Value).ToList());
+
         var mapped = rows
             .Select(r => new WorkItemListRow(
                 r.Id.Value,
@@ -111,7 +119,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                     ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder)
                     : null,
                 r.State, r.PublishedAt, r.Period.Start, r.Period.End,
-                r.PrimaryLanguage))
+                r.PrimaryLanguage,
+                tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>()))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);

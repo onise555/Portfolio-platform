@@ -82,4 +82,6 @@ public sealed record WorkItemListRow(
     // What language this card's title and summary are in. A list that mixes languages - which is
     // the normal case for a Georgian owner with English case studies - could not be rendered with
     // a correct lang attribute per card, so a screen reader read Georgian with an English voice.
-    string PrimaryLanguage);
+    string PrimaryLanguage,
+    // The tags, from the projection table, so the card can carry them and the index narrow by one.
+    IReadOnlyList<Guid>? Tags = null);

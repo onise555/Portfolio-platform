@@ -3532,6 +3532,7 @@ export interface components {
             seo: components["schemas"]["SeoDto"];
             media: components["schemas"]["MediaRefDto"][];
             defaultLocale: string;
+            feedbackPolicy?: components["schemas"]["FeedbackPolicyDto"] | null;
         };
         PortfolioSeoRequest: {
             metaTitle?: string | null;
@@ -3786,6 +3787,10 @@ export interface components {
             highlighted: string[];
             /** Format: int32 */
             viewCount: number;
+            label?: string | null;
+            headline?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
         };
         ShowcaseRequest: {
             workItemIds?: string[] | null;
@@ -4183,6 +4188,7 @@ export interface components {
             primaryLanguage: string;
             /** Format: date-time */
             deletedAt?: string | null;
+            tagIds?: string[] | null;
         };
         WorkItemSummaryDtoCursorPage: {
             items: components["schemas"]["WorkItemSummaryDto"][];

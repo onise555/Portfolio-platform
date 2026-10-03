@@ -13,7 +13,8 @@ public static class WorkItemProjection
             r.Title, r.Summary, r.Slug,
             r.CoverImageId,
             r.CoverImage is { } c ? new CoverImageDto(c.Id, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder) : null,
-            r.State.ToString(), r.PublishedAt, r.Start, r.End, r.PrimaryLanguage);
+            r.State.ToString(), r.PublishedAt, r.Start, r.End, r.PrimaryLanguage,
+            TagIds: r.Tags ?? []);
 
     // From the aggregate, which holds the cover's id and not the asset: the media library is a
     // different aggregate, and ARCHITECTURE 05 puts no reference across that boundary. The
@@ -23,7 +24,7 @@ public static class WorkItemProjection
             w.Disciplines.Select(d => d.Value).ToList(),
             w.Title, w.Summary, w.Slug.Value,
             w.CoverImage?.Value, cover, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
-            w.PrimaryLanguage, w.DeletedAt);
+            w.PrimaryLanguage, w.DeletedAt, w.Tags.Select(t => t.Value).ToList());
 
     /// <summary>
     /// The whole item. What used to be a switch over three subtypes, grafting a different set of

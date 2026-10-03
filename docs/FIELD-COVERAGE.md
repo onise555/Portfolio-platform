@@ -16,11 +16,13 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**504 fields** on **80 schemas** from **23 public GET routes**: 380 shown, 76 spec, 7 head, 41 mechanics.
+**510 fields** on **81 schemas** from **23 public GET routes**: 386 shown, 76 spec, 7 head, 41 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
 | `PortfolioPublicDto` | `fullName`, `headline`, `location`, `availability`, `availabilityNote`, `avatarId` | Home › `folio-hero` |
+| `PortfolioPublicDto` | `feedbackPolicy` | Contact › `folio-contact-forms` — the policy that shapes the note form |
+| `FeedbackPolicyDto` | `acceptsFeedback`, `requiresApproval`, `allowsAnonymous`, `requiresRating` | Contact › `folio-contact-forms` — the form is removed, the name made optional, a rating asked for, and "after approval" said, as the policy says |
 | `PortfolioPublicDto` | `bio` | About › `folio-about-section` (Home shows the first paragraph) |
 | `PortfolioPublicDto` | `sections` | Home, About › `folio-section-host` — the order and visibility of every section |
 | `PortfolioPublicDto` | `showcase` | Home › `folio-work-section` — which items the teaser shows |
@@ -64,6 +66,7 @@ Four destinations:
 | `SeoDto` | `metaTitle`, `metaDescription`, `ogImageId` | head — `folio-seo` writes title, description, og:image |
 | `WorkItemSummaryDto` | `title`, `summary`, `slug`, `facets`, `coverImage`, `publishedAt`, `start`, `end`, `primaryLanguage` | Work, Home › `folio-work-index`, `folio-work-section` — each hands the card its title, summary, link, kind, cover, date and `lang` |
 | `WorkItemSummaryDto` | `disciplineIds` | Work › `folio-work-index` — filter chips and the lens |
+| `WorkItemSummaryDto` | `tagIds` | Work › `folio-work-index` — the tag chips, and the tag a card is filed under |
 | `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt` | mechanics — identity; state is always Published on a public route; deletedAt is never set there |
 | `WorkItemSummaryDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Work › `folio-pager` |
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |

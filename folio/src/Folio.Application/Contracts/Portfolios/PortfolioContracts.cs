@@ -116,7 +116,12 @@ public sealed record PortfolioPublicDto(
     // The language the portfolio is written in, so a renderer can set <html lang> to what is
     // actually on the page. It was "en" by assumption everywhere, which for a Georgian owner
     // was a claim, not a default.
-    string DefaultLocale);
+    string DefaultLocale,
+    // What the Contact form may ask and must ask: whether feedback is accepted at all, whether
+    // a name is needed, whether a rating is. It lived on the owner's DTO only, so a visitor's
+    // form could not shape itself and asked the same four things of everybody - FRONTEND-DESIGN
+    // §15 had promised a form "shaped by the policy" against a contract that never said it.
+    FeedbackPolicyDto? FeedbackPolicy = null);
 
 /// <summary>The owner's view: adds state, ownership and the feedback policy.</summary>
 public sealed record PortfolioAdminDto(

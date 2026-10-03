@@ -39,4 +39,8 @@ public sealed record ShareLinkDto(
 /// <summary>What the visitor receives when a targeted link is opened.</summary>
 public sealed record ShareLinkOpenedDto(
     string PortfolioSlug, string Lens, string? IntroMessage,
-    IReadOnlyList<Guid> Highlighted, int ViewCount);
+    IReadOnlyList<Guid> Highlighted, int ViewCount,
+    // What the page says about itself: "Sent by Onise for {Label}", the pitch's headline for
+    // the header, and when the link stops working. The page had the lens and the pieces and
+    // could not say who it was for.
+    string? Label = null, string? Headline = null, DateTimeOffset? ExpiresAt = null);

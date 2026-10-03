@@ -33,7 +33,11 @@ public sealed record WorkItemSummaryDto(
     // When it went to the bin, and null while it is live. The bin listing is the only place this
     // is ever not null, and it is the whole reason that listing is usable: "which of these did I
     // delete yesterday" is the question somebody restoring is actually asking.
-    DateTimeOffset? DeletedAt = null);
+    DateTimeOffset? DeletedAt = null,
+    // The tags, so an index can show them and narrow by one without a request per card. The
+    // list route already filters by tag; the row it answered with did not say which tags a
+    // piece had, so a reader could narrow and never see why a piece was in the result.
+    IReadOnlyList<Guid>? TagIds = null);
 
 /// <summary>
 /// One work item in full.
