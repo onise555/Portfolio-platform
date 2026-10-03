@@ -72,8 +72,13 @@ GET /api/v1/public/portfolios/{slug}/search -> 200
 GET /api/v1/public/portfolios/{slug}/sitemap.xml -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/structured-data.json -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/video-sitemap.xml -> 200,400,404,409,500
+GET /api/v1/public/share/{token} -> 200
+GET /api/v1/public/share/{token}/portfolio -> 200
+GET /api/v1/public/share/{token}/work -> 200
+GET /api/v1/public/share/{token}/work/{workSlug} -> 200
 GET /api/v1/public/vocabulary -> 200,400,404,409,500
 GET /api/v1/share-links/{shareLinkId} -> 200,400,401,403,404,409,500
+GET /api/v1/share-links/{shareLinkId}/views -> 200,400,401,403,404,409,500
 GET /api/v1/suppressions -> 200,400,401,403,404,409,500
 GET /api/v1/tags -> 200,400,401,403,404,409,500
 GET /api/v1/tags/{tagId} -> 200,400,401,403,404,409,500
@@ -160,8 +165,8 @@ PUT /api/v1/portfolios/{id}/education -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/experience -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/feedback-policy -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/languages -> 204,400,401,403,404,409,500
-PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/locale -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/professions -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/profile -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/sections -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/seo -> 204,400,401,403,404,409,500
