@@ -94,6 +94,7 @@ public static class ErrorCatalogue
         new("cv.daily_cap", "This portfolio has issued its CV links for today."),
         new("cv.no_email_channel", "This portfolio cannot send email."),
         new("cv.undeliverable", "That address cannot receive mail - check the domain."),
+        new("db.unavailable", "The database could not be reached. Retry in a few seconds."),
         new("delay.out_of_range", "Delay must be between 0 and {value} ms."),
         new("discipline.not_found", "Discipline not found."),
         new("duration.out_of_range", "Duration must be between {value} and {value} ms."),
