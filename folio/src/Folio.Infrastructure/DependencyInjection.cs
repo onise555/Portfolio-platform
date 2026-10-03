@@ -82,6 +82,10 @@ public static class DependencyInjection
         // addressed to the account holder, and nobody opts out of being able to get back into
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
+
+        // The last event that was raised with nothing listening. A welcome note, sent through the
+        // same sender as the reset mail and quiet when SMTP is absent.
+        services.AddScoped<IOutboxMessageHandler, Notifications.WelcomeEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration

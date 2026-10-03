@@ -67,11 +67,8 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unheard = new(StringComparer.Ordinal)
     {
-        ["UserRegistered"] =
-            "There is a sender - the password reset goes out by mail - so what is missing is not "
-            + "the means but the message: no specification says what a welcome note should say, "
-            + "and inventing one is not this file's decision. Raised now so the history is "
-            + "complete rather than starting on the day someone writes the handler.",
+        // Empty, and kept: the day an event is added with nothing listening, this is where the
+        // reason goes, and a list that has to be recreated is a list that gets skipped.
     };
 
     /// <summary>
