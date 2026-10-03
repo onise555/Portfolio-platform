@@ -22,14 +22,15 @@ export interface OrbitItem {
 }
 
 /**
- * The Orbit layout primitive: pieces of work standing on a ring, turned to face the reader one
- * at a time.
+ * The Orbit layout primitive: pieces of work on a shelf in depth, the chosen one in front and
+ * the others receding to either side - a coverflow.
  *
- * Nine cards at most, on a circle whose radius follows from the card width and the count
- * (`r = w / 2·tan(π/n)`, in CSS), so the ring closes exactly whatever the screen. Only the near
- * half is visible - the far cards face away and `backface-visibility` hides them - and the
- * nearer a card, the brighter: a depth term per card, cos of its angle to the reader, drives
- * opacity and brightness. The whole thing is CSS 3D; no canvas, nothing to dispose.
+ * Each card's place follows from its distance to the front card: so many card-widths along,
+ * so far back, turned so many degrees away, and dimmer the further it stands. The numbers are
+ * computed per card and handed to CSS as custom properties, so the drag is live and the
+ * settle is one transition. The row wraps - past the last card comes the first - so the shelf
+ * never runs out, and with three pieces it is three cards, not three cards repeated. The
+ * whole thing is CSS 3D; no canvas, nothing to dispose.
  *
  * Turning it: drag (mouse or touch), a horizontal wheel, ← → on the keyboard, the two buttons,
  * the dots, or a click on a card that is not in front. The front card is a link; the others are
@@ -37,8 +38,7 @@ export interface OrbitItem {
  * reduced motion. The caption beneath - kind, year, title, summary, the way in - changes with
  * the front card and announces itself politely.
  *
- * Fewer than eight pieces are laid around the ring more than once, so the wheel still reads as
- * a wheel with three; the index under it counts pieces, not slots.
+ * The index under it counts pieces; a slot is a piece.
  */
 @Component({
   selector: 'folio-orbit',
@@ -70,8 +70,11 @@ export interface OrbitItem {
           <a
             class="orbit__card"
             [class.orbit__card--front]="s.slot === active()"
-            [style.--i]="s.slot"
-            [style.--k]="depth()[s.slot]"
+            [style.--o]="place()[s.slot].o"
+            [style.--ao]="place()[s.slot].ao"
+            [style.--so]="place()[s.slot].so"
+            [style.--k]="place()[s.slot].k"
+            [style.z-index]="place()[s.slot].z"
             [style.background-color]="s.item.color ?? null"
             [attr.href]="s.item.href"
             [attr.aria-hidden]="s.slot === active() ? null : true"
@@ -148,10 +151,11 @@ export interface OrbitItem {
     .orbit {
       --w: clamp(240px, 40cqw, 540px);
       --h: calc(var(--w) * 0.625);
-      --step: calc(360deg / var(--n));
-      /* The radius that closes the ring, plus a little air between neighbours. */
-      --r: calc(var(--w) / (2 * tan(var(--step) / 2)) + var(--w) * 0.1);
-      --turn: 800ms;
+      /* A neighbour stands this far along, this far back, turned this much away. */
+      --gap: calc(var(--w) * 0.56);
+      --back: calc(var(--w) * 0.5);
+      --tilt: 38deg;
+      --turn: 640ms;
       position: relative;
       block-size: calc(var(--h) + var(--folio-space-6) + var(--folio-space-4));
       perspective: 1400px;
@@ -178,17 +182,14 @@ export interface OrbitItem {
       pointer-events: none;
     }
 
-    /* The ring: pushed back by its own radius so the front card stands at z = 0, then turned. */
+    /* The shelf: the front card at z = 0 in the middle, the rest placed from it. */
     .orbit__ring {
       position: absolute;
       inset-inline: 0;
       inset-block-start: var(--folio-space-4);
       block-size: var(--h);
       transform-style: preserve-3d;
-      transform: translateZ(calc(-1 * var(--r))) rotateY(var(--angle));
-      transition: transform var(--turn) var(--folio-ease);
     }
-    .orbit--dragging .orbit__ring { transition: none; }
 
     .orbit__card {
       position: absolute;
@@ -196,7 +197,10 @@ export interface OrbitItem {
       inset-block-start: 0;
       inline-size: var(--w);
       block-size: var(--h);
-      transform: rotateY(calc(var(--i) * var(--step))) translateZ(var(--r));
+      transform:
+        translateX(calc(var(--o) * var(--gap)))
+        translateZ(calc(var(--ao) * -1 * var(--back)))
+        rotateY(calc(var(--so) * -1 * var(--tilt)));
       backface-visibility: hidden;
       border-radius: var(--folio-radius-2);
       overflow: hidden;
@@ -207,14 +211,17 @@ export interface OrbitItem {
         0 0 0 1px color-mix(in oklab, var(--folio-text) 10%, transparent),
         0 24px 48px -24px rgb(0 0 0 / 0.55);
       /* Depth: --k is cos of the card's angle to the reader, 1 in front, 0 at the edge. */
-      opacity: clamp(0.35, 0.35 + 0.65 * var(--k), 1);
-      filter: brightness(calc(0.62 + 0.38 * var(--k))) saturate(calc(0.75 + 0.25 * var(--k)));
+      opacity: clamp(0, 0.1 + 0.9 * var(--k), 1);
+      filter: brightness(calc(0.55 + 0.45 * var(--k))) saturate(calc(0.7 + 0.3 * var(--k)));
       transition:
+        transform var(--turn) var(--folio-ease),
         opacity var(--turn) var(--folio-ease),
         filter var(--turn) var(--folio-ease),
         box-shadow var(--folio-duration-large) var(--folio-ease);
     }
     .orbit--dragging .orbit__card { transition: box-shadow var(--folio-duration-large) var(--folio-ease); }
+    /* Beyond two neighbours a card is off the shelf. */
+    .orbit__card[style*='--k: 0;'], .orbit__card[style*='--k:0'] { pointer-events: none; }
     .orbit__card--front {
       box-shadow:
         0 0 0 1px color-mix(in oklab, var(--folio-text) 16%, transparent),
@@ -432,19 +439,10 @@ export class Orbit {
   /** Once the reader has turned it themselves, it stops turning by itself. */
   readonly interacted = signal(false);
 
-  /**
-   * The ring's slots: every piece at least once, and around again until there are six, so
-   * three pieces still make a wheel. A slot knows its piece and its place on the ring.
-   */
-  readonly slots = computed(() => {
-    const items = this.items();
-    if (items.length === 0) return [] as { slot: number; item: OrbitItem }[];
-    const rounds = items.length >= 8 ? 1 : Math.ceil(8 / items.length);
-    const out: { slot: number; item: OrbitItem }[] = [];
-    for (let r = 0; r < rounds; r++)
-      for (const item of items) out.push({ slot: out.length, item });
-    return out;
-  });
+  /** The shelf's slots: one per piece, in the owner's order. */
+  readonly slots = computed(() =>
+    this.items().map((item, slot) => ({ slot, item }))
+  );
 
   private readonly step = computed(() => (this.slots().length ? 360 / this.slots().length : 360));
 
@@ -462,13 +460,27 @@ export class Orbit {
     return n ? this.active() % n : 0;
   });
 
-  /** cos of each slot's angle to the reader, live while dragging, so depth follows the turn. */
-  readonly depth = computed(() => {
-    const step = this.step();
-    const a = this.angle();
+  /**
+   * Where each card stands, live while dragging: `o` is its signed distance from the front in
+   * card-steps, wrapped so the row has no end; `ao` and `so` its magnitude and sign for the
+   * CSS; `k` how near it is, 1 in front and 0 two steps away, which drives opacity and
+   * brightness; `z` keeps the nearer card over the farther one.
+   */
+  readonly place = computed(() => {
+    const n = this.slots().length;
+    const front = n ? -this.angle() / this.step() : 0;
     return this.slots().map(s => {
-      const rel = (((s.slot * step + a) % 360) + 360) % 360;
-      return Math.round(Math.cos((rel * Math.PI) / 180) * 1000) / 1000;
+      let o = s.slot - front;
+      if (n > 1) o = ((((o + n / 2) % n) + n) % n) - n / 2;
+      const ao = Math.abs(o);
+      const k = Math.max(0, Math.min(1, 1 - ao / 2.2));
+      return {
+        o: Math.round(o * 1000) / 1000,
+        ao: Math.round(ao * 1000) / 1000,
+        so: o === 0 ? 0 : Math.sign(o),
+        k: Math.round(k * 1000) / 1000,
+        z: Math.round(100 - ao * 10)
+      };
     });
   });
 

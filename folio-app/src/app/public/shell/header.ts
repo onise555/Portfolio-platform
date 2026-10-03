@@ -25,7 +25,7 @@ import { ProfessionSwitch } from './profession-switch';
   selector: 'folio-header',
   imports: [RouterLink, RouterLinkActive, ProfessionSwitch, FaceMenu, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--share]': 'onShare()' },
+  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--away]': 'away()', '[class.header--share]': 'onShare()' },
   template: `
     <div class="header__inner">
       <a class="header__name" routerLink="/" queryParamsHandling="preserve">
@@ -79,6 +79,9 @@ import { ProfessionSwitch } from './profession-switch';
       transition: box-shadow var(--folio-duration-medium) var(--folio-ease);
     }
     :host(.header--scrolled) .header__inner { box-shadow: var(--folio-panel-edge), 0 16px 40px -18px rgba(0, 0, 0, 0.6); }
+    /* Reading down, the island steps out of the way; a scroll back up brings it back. */
+    .header__inner { transition: box-shadow var(--folio-duration-medium) var(--folio-ease), translate var(--folio-duration-medium) var(--folio-ease), opacity var(--folio-duration-medium) var(--folio-ease); }
+    :host(.header--away) .header__inner { translate: 0 calc(-100% - var(--folio-space-4)); opacity: 0; pointer-events: none; }
 
     @media (min-width: 768px) { .header__inner { gap: var(--folio-space-5); } }
 
@@ -109,7 +112,8 @@ import { ProfessionSwitch } from './profession-switch';
     @media (max-width: 479px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
 
     /* Three words at reading size. Small capitals made the way onward look like fine print. */
-    .header__nav { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--folio-step-0); }
+    /* The links sit in the middle of the island, the name and the switch at its ends. */
+    .header__nav { flex: 0 0 auto; margin-inline: auto; font-size: var(--folio-step-0); }
     .header__list { display: flex; gap: var(--folio-space-1); margin: 0; padding: 0; list-style: none; }
 
     /* Each link is a quiet tile the height of a touch target: muted until hovered, and the
@@ -165,6 +169,8 @@ export class Header {
   private readonly document = inject(DOCUMENT);
 
   readonly scrolled = signal(false);
+  /** Scrolling down past the first screen, the island is away; any scroll up returns it. */
+  readonly away = signal(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -193,7 +199,14 @@ export class Header {
     afterNextRender(() => {
       const win = this.document.defaultView;
       if (!win) return;
-      const read = () => this.scrolled.set(win.scrollY > 8);
+      let last = win.scrollY;
+      const read = () => {
+        const y = win.scrollY;
+        this.scrolled.set(y > 8);
+        if (y < 120 || y < last - 4) this.away.set(false);
+        else if (y > last + 4) this.away.set(true);
+        last = y;
+      };
       read();
       win.addEventListener('scroll', read, { passive: true });
     });
