@@ -8,6 +8,7 @@ MetadataStripperTests.Run();
 await PdfTextTests.Run();
 await GitHubReaderTests.Run();
 await ImageVariantTests.Run();
+await MediaStorageErrorTests.Run();
 await CacheTests.Run();
 await PersistenceTests.Run();
 

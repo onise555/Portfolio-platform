@@ -48,6 +48,9 @@ public static class PersistenceTests
         await TelegramButtonsTests.Run(harness, clock);
         await SmsAndPushDeliveryTests.Run(harness, clock);
         await RaisedKindsTests.Run(harness, clock);
+        await SenderErrorTests.Run(harness, clock);
+        await PasskeyCeremonyTests.Run(harness);
+        await SnapshotErrorTests.Run(harness, clock);
         await FeedbackScreeningTests.Run(harness, clock);
         await WeeklyDigestTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
