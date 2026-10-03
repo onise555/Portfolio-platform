@@ -36,6 +36,9 @@ public sealed class VisitOptions
     /// <summary>SPEC 23: raw sessions and events live this long, then only the rollups remain.</summary>
     public int RetentionDays { get; set; } = 90;
 
+    /// <summary>How often the live stream sends a comment so a proxy does not close an idle connection.</summary>
+    public TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromSeconds(15);
+
     /// <summary>How many stale sessions one pass deletes before saving. Bounded so a first pass over a long backlog is many small transactions.</summary>
     public int RetentionBatchSize { get; set; } = 500;
 }

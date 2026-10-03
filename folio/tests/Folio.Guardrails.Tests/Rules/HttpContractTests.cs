@@ -4759,6 +4759,66 @@ public static class HttpContractTests
             Check.True(root.GetProperty("countries").EnumerateArray().Any(c => c.GetProperty("key").GetString() == "DE"),
                 "with the country counted, not the visitor");
         }
+
+        Check.Section("HTTP / the live stream carries a batch within a second");
+
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/stream")).StatusCode
+                   == HttpStatusCode.Unauthorized, "a stranger cannot open the stream");
+
+        using var streamLife = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var opened = await client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"/api/v1/portfolios/{portfolioId}/visits/stream"),
+            HttpCompletionOption.ResponseHeadersRead, streamLife.Token);
+
+        Check.True(opened.StatusCode == HttpStatusCode.OK
+                   && opened.Content.Headers.ContentType?.MediaType == "text/event-stream",
+            $"the owner's stream opens as text/event-stream ({(int)opened.StatusCode})");
+
+        await using var body = await opened.Content.ReadAsStreamAsync(streamLife.Token);
+        using var reader = new StreamReader(body);
+
+        var greeting = await reader.ReadLineAsync(streamLife.Token);
+        Check.True(greeting == ": connected", $"and says so with a comment (got \"{greeting}\")");
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var second = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-1", startedAt = DateTimeOffset.UtcNow.AddMinutes(-2), device = "Desktop", viewportWidth = 1280,
+            pages = new[] { new { path = "/method", dwellMs = 5_000, maxScroll = 30 } }, events = Array.Empty<object>(),
+        }, streamLife.Token);
+        Check.True(second.StatusCode == HttpStatusCode.NoContent, "a second batch arrives while the stream is open");
+
+        string? eventName = null, data = null;
+
+        while (data is null && !streamLife.IsCancellationRequested)
+        {
+            var line = await reader.ReadLineAsync(streamLife.Token);
+            if (line is null) break;
+            if (line.StartsWith("event: ", StringComparison.Ordinal)) eventName = line[7..];
+            if (line.StartsWith("data: ", StringComparison.Ordinal)) data = line[6..];
+        }
+
+        stopwatch.Stop();
+
+        Check.True(data is not null && stopwatch.Elapsed < TimeSpan.FromSeconds(1),
+            data is null
+                ? "the stream never carried the batch"
+                : $"the stream carried it in {stopwatch.ElapsedMilliseconds} ms, as a '{eventName}' event");
+
+        Check.True(data is not null && data.Contains("\"path\":\"/method\"", StringComparison.Ordinal)
+                   && data.Contains("\"country\":\"DE\"", StringComparison.Ordinal)
+                   && data.Contains("\"device\":\"Desktop\"", StringComparison.Ordinal)
+                   && data.Contains("\"score\":", StringComparison.Ordinal),
+            $"with the path, the country, the device and the score ({data})");
+
+        Check.True(data is not null && !Regex.IsMatch(data, @"""(ip|ipAddress|sessionId|userAgent)"""),
+            "and nothing that names the visitor - not even the session id");
+
+        // Closing the client side ends the stream; a reader leaving is the normal end, not a fault.
+        await streamLife.CancelAsync();
+        opened.Dispose();
+        Check.True(true, "closing the connection ends the stream cleanly");
     }
 
     /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>

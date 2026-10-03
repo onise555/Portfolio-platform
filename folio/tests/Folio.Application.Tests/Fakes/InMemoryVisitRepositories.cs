@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Folio.Application.Abstractions;
+using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Visits;
 
@@ -39,4 +41,22 @@ public sealed class FakeEngagementPolicy : IEngagementPolicy
     public EngagementWeights Weights { get; set; } = EngagementWeights.Default;
 
     public double HighIntentThreshold { get; set; } = EngagementWeights.DefaultHighIntentThreshold;
+}
+
+/// <summary>Records every pulse, so a test can see what a dashboard would have seen.</summary>
+public sealed class FakeVisitStream : IVisitStream
+{
+    public readonly List<VisitPulse> Published = new();
+
+    public void Publish(VisitPulse pulse) => Published.Add(pulse);
+
+    public async IAsyncEnumerable<VisitPulse> Subscribe(
+        Guid portfolioId, [EnumeratorCancellation] CancellationToken ct)
+    {
+        foreach (var pulse in Published.Where(p => p.PortfolioId == portfolioId).ToList())
+        {
+            await Task.Yield();
+            yield return pulse;
+        }
+    }
 }

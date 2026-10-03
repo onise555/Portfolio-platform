@@ -107,3 +107,23 @@ public sealed class ListRecentVisitSessionsHandler
         s.Score, s.HighIntentRaisedAt,
         s.Path.Select(p => new PageVisitDto(p.Path, p.DwellMs, p.MaxScroll, p.At)).ToList());
 }
+
+/// <summary>
+/// Whether this actor may open the live stream for this portfolio. The stream itself is not a
+/// query - it never ends - so the ownership check is the use case and the endpoint does the
+/// streaming once it has answered yes.
+/// </summary>
+public sealed record OpenVisitStreamQuery(Guid ActorId, Guid PortfolioId) : IQuery<bool>;
+
+public sealed class OpenVisitStreamHandler : IQueryHandler<OpenVisitStreamQuery, bool>
+{
+    private readonly IPortfolioRepository _portfolios;
+
+    public OpenVisitStreamHandler(IPortfolioRepository portfolios) => _portfolios = portfolios;
+
+    public async Task<Result<bool>> Handle(OpenVisitStreamQuery q, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        return portfolio.IsFailure ? Result<bool>.Fail(portfolio.Error) : Result<bool>.Ok(true);
+    }
+}

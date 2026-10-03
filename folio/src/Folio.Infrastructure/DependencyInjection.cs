@@ -85,11 +85,12 @@ public static class DependencyInjection
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
 
         // SPEC 4: visitor intelligence. The weights and the threshold come from the Visits
-        // section; the aggregate raises HighIntentVisitor once per session and this is what
-        // hears it.
+        // section; the live stream is one in-process channel per open dashboard; the aggregate
+        // raises HighIntentVisitor once per session and this is what hears it.
         services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
         services.AddScoped<IVisitRollupRepository, Visits.VisitRollupRepository>();
         services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
+        services.AddSingleton<IVisitStream, Visits.VisitStream>();
         services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration

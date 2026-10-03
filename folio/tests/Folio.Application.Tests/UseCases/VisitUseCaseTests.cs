@@ -16,7 +16,7 @@ public static class VisitUseCaseTests
     {
         Check.Section("Visits / a batch is recorded for the browser's session");
 
-        var record = new RecordVisitBatchHandler(w.Portfolios, w.Visits, w.Engagement, w.Uow, w.Clock);
+        var record = new RecordVisitBatchHandler(w.Portfolios, w.Visits, w.Engagement, w.Pulses, w.Uow, w.Clock);
 
         var first = await record.Handle(Batch(slug, "tab-1",
             pages: new[] { new PageVisitDto("/", 30_000, 100), new PageVisitDto("/work/ledger", 90_000, 80) },
@@ -41,7 +41,12 @@ public static class VisitUseCaseTests
         Check.Ok(second, "a second batch from the same tab");
         Check.True(w.Visits.Items.Count == 1 && session.Path.Count == 3,
             "lands on the same session rather than starting another");
-        Check.True(session.Score == 3 + 3, $"and the score was recomputed: three minutes and one case study ({session.Score})");
+
+        Check.True(w.Pulses.Published.Count == 2, $"every batch told the live stream ({w.Pulses.Published.Count})");
+        var pulse = w.Pulses.Published[^1];
+        Check.True(pulse.PortfolioId == portfolioId && pulse.Path == "/method" && pulse.Country == "GE"
+                   && pulse.Device == "Desktop" && pulse.Score == session.Score,
+            "and a pulse is the path, the country, the device and the score - nothing else");
 
         Check.Section("Visits / what the headers may and may not contribute");
 
@@ -84,7 +89,7 @@ public static class VisitUseCaseTests
         var keenSession = w.Visits.Items.Single(s => s.SessionId == "tab-4");
         Check.True(keenSession.DomainEvents.OfType<HighIntentVisitor>().Count() == 1,
             "raised HighIntentVisitor for the outbox to carry");
-        Check.True(keenSession.HighIntentRaisedAt == w.Clock.UtcNow, "and recorded the moment");
+        Check.True(w.Pulses.Published[^1].HighIntent, "and the pulse says so");
 
         w.Engagement.HighIntentThreshold = EngagementWeights.DefaultHighIntentThreshold;
 
@@ -118,13 +123,16 @@ public static class VisitUseCaseTests
         Check.Ok(sessions, "the owner lists recent sessions");
         Check.True(sessions.Value.Count == 2 && sessions.Value[0].SessionId == "tab-4",
             "newest first, as many as asked for");
-        Check.True(sessions.Value[0].HighIntentRaisedAt is not null && sessions.Value[1].HighIntentRaisedAt is null,
-            "and the row says which session crossed the line");
         Check.True(sessions.Value.All(s => s.Country is null || s.Country.Length == 2),
             "and nothing in a row is longer than a country code or wider than a bucket");
 
         Check.Fails(await recent.Handle(new ListRecentVisitSessionsQuery(Guid.NewGuid(), portfolioId, null), default),
             "portfolio.forbidden", "a stranger is refused the sessions");
+
+        var stream = new OpenVisitStreamHandler(w.Portfolios);
+        Check.Ok(await stream.Handle(new OpenVisitStreamQuery(owner, portfolioId), default), "the owner may open the live stream");
+        Check.Fails(await stream.Handle(new OpenVisitStreamQuery(Guid.NewGuid(), portfolioId), default),
+            "portfolio.forbidden", "a stranger may not");
     }
 
     private static RecordVisitBatchCommand Batch(

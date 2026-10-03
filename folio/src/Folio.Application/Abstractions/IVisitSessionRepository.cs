@@ -31,3 +31,16 @@ public interface IEngagementPolicy
     EngagementWeights Weights { get; }
     double HighIntentThreshold { get; }
 }
+
+/// <summary>
+/// The live feed SPEC 4.3 describes. In-process: every ingested batch is published here and
+/// every open dashboard stream reads from here. Nothing is stored; a subscriber that was not
+/// listening when a pulse went by never sees it, which is the correct behaviour for a feed
+/// whose whole value is "now".
+/// </summary>
+public interface IVisitStream
+{
+    void Publish(Contracts.VisitPulse pulse);
+
+    IAsyncEnumerable<Contracts.VisitPulse> Subscribe(Guid portfolioId, CancellationToken ct);
+}

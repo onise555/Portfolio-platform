@@ -21,24 +21,29 @@ public sealed record RecordVisitBatchCommand(
     IReadOnlyList<InteractionEventDto>? Events) : ICommand<bool>;
 
 /// <summary>
-/// Public. Upserts the session by (portfolio, session id), appends the batch, and lets the
-/// aggregate recompute the score and decide about the alert.
+/// Public. Upserts the session by (portfolio, session id), appends the batch, lets the aggregate
+/// recompute the score and decide about the alert, then tells the live stream.
+///
+/// <para>The stream is told after the save, not before: a pulse for a batch the database
+/// refused would show the owner a visit that never existed.</para>
 /// </summary>
 public sealed class RecordVisitBatchHandler : ICommandHandler<RecordVisitBatchCommand, bool>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IVisitSessionRepository _sessions;
     private readonly IEngagementPolicy _policy;
+    private readonly IVisitStream _stream;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public RecordVisitBatchHandler(
         IPortfolioRepository portfolios, IVisitSessionRepository sessions, IEngagementPolicy policy,
-        IUnitOfWork uow, IDateTimeProvider clock)
+        IVisitStream stream, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _portfolios = portfolios;
         _sessions = sessions;
         _policy = policy;
+        _stream = stream;
         _uow = uow;
         _clock = clock;
     }
@@ -94,6 +99,11 @@ public sealed class RecordVisitBatchHandler : ICommandHandler<RecordVisitBatchCo
         if (recorded.IsFailure) return Result<bool>.Fail(recorded.Error);
 
         await _uow.SaveChangesAsync(ct);
+
+        _stream.Publish(new VisitPulse(
+            portfolio.Id.Value, session.CurrentPath ?? "/", session.Country, session.Device.ToString(),
+            session.Score, session.HighIntentRaisedAt is not null, now));
+
         return Result<bool>.Ok(true);
     }
 }

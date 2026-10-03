@@ -57,8 +57,9 @@ public sealed class TestWorld
     public FakeSpecPresetRepository Presets { get; } = new();
     public FakeMediaCollectionRepository Collections { get; } = new();
 
-    // SPEC 4: visits, their rollups and the weights that score them.
+    // SPEC 4: visits, their rollups, the weights that score them and the feed they pulse into.
     public FakeVisitSessionRepository Visits { get; } = new();
     public FakeVisitRollupRepository Rollups { get; } = new();
     public FakeEngagementPolicy Engagement { get; } = new();
+    public FakeVisitStream Pulses { get; } = new();
 }

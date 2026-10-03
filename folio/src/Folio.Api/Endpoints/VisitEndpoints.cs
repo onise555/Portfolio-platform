@@ -4,11 +4,13 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Visits;
+using Folio.Infrastructure.Visits;
+using Microsoft.Extensions.Options;
 
 namespace Folio.Api.Endpoints;
 
 /// <summary>
-/// SPEC 4: visitor intelligence. One public write and the owner's reads.
+/// SPEC 4: visitor intelligence. One public write and three owner reads.
 ///
 /// <para>The ingestion endpoint reads two headers the edge sets and nothing about the caller's
 /// connection: the country is <c>CF-IPCountry</c> as two letters, the referrer is reduced to its
@@ -54,6 +56,24 @@ public static class VisitEndpoints
             .WithName("ListVisitSessions")
             .Produces<IReadOnlyList<VisitSessionDto>>(StatusCodes.Status200OK)
             .WithSummary("The most recent sessions (?take=, default 50): buckets, counts and paths. Nothing a person could be recognised by.");
+
+        owner.MapGet("/stream", async (Guid portfolioId, ICurrentUser user,
+            IQueryHandler<OpenVisitStreamQuery, bool> h, IVisitStream stream,
+            IOptions<VisitOptions> options, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var allowed = await h.Handle(new OpenVisitStreamQuery(actor, portfolioId), ct);
+            if (allowed.IsFailure) return ApiResults.Problem(allowed.Error);
+
+            return new EventStreamResult<VisitPulse>(
+                stream.Subscribe(portfolioId, ct), "visit", options.Value.HeartbeatInterval);
+        })
+            .WithName("StreamVisits")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .WithSummary("SPEC 4.3's live feed: one `visit` event per ingested batch (path, country, "
+                         + "device, score), a comment heartbeat every fifteen seconds, closed when the "
+                         + "client goes away.");
 
         return app;
     }

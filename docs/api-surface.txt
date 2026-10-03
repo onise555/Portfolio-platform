@@ -49,6 +49,7 @@ GET /api/v1/portfolios/{portfolioId}/share-links -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/site -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/themes -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/visits/sessions -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/visits/stream -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/visits/summary -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/work -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/work/bin -> 200,400,401,403,404,409,500

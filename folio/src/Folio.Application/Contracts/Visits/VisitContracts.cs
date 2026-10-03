@@ -38,3 +38,10 @@ public sealed record VisitSummaryDto(
     IReadOnlyList<RollupEntryDto> TopReferrers,
     IReadOnlyList<RollupEntryDto> Countries,
     IReadOnlyList<VisitDayDto> Series);
+
+/// <summary>
+/// What the live stream carries for one ingested batch: the page, the country, the device
+/// bucket and the score. Nothing that names a visitor, and nothing that is stored.
+/// </summary>
+public sealed record VisitPulse(
+    Guid PortfolioId, string Path, string? Country, string Device, double Score, bool HighIntent, DateTimeOffset At);
