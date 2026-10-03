@@ -375,6 +375,7 @@ try
     app.MapContentSnapshotEndpoints();
     app.MapSiteEndpoints();
     app.MapAssistantEndpoints();
+    app.MapCopilotEndpoints();
     app.MapCvRequestEndpoints();
     app.MapThemeEndpoints();
     app.MapTagEndpoints();

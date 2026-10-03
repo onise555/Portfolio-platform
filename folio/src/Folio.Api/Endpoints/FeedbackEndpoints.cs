@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Application.Copilot;
 using Folio.Application.Feedbacks;
 
 namespace Folio.Api.Endpoints;
@@ -101,6 +102,14 @@ public static class FeedbackEndpoints
             user.Guarded(actor => h.SendNoContent(new ModerateFeedbackCommand(actor, feedbackId, r.Approve, r.RejectionReason), ct)))
             .WithName("ModerateFeedback")
             .Produces(StatusCodes.Status204NoContent);
+
+        single.MapGet("/reply-draft", (Guid feedbackId, ICurrentUser user,
+                IQueryHandler<DraftFeedbackReplyQuery, ReplyDraftDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new DraftFeedbackReplyQuery(actor, feedbackId), ct)))
+            .WithName("DraftFeedbackReply")
+            .Produces<ReplyDraftDto>(StatusCodes.Status200OK)
+            .WithSummary("A reply in the owner's voice to edit and post; by the model when there is one, "
+                         + "by a template when not. Nothing is posted here.");
 
         single.MapPost("/screen", (Guid feedbackId, ICurrentUser user,
                 ICommandHandler<ScreenFeedbackCommand, FeedbackAdminDto> h, CancellationToken ct) =>

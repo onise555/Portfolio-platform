@@ -757,6 +757,7 @@ public static class HttpContractTests
         Check.True((await visitor.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", new MultipartFormDataContent())).StatusCode == HttpStatusCode.Unauthorized,
             "a visitor cannot import into anybody's profile");
 
+
         var asset = await uploaded.Content.ReadFromJsonAsync<MediaRow>();
         Check.True(asset!.Kind == "Image",
             $"and is filed as an image from its own bytes, not its name (got {asset.Kind})");
@@ -848,6 +849,31 @@ public static class HttpContractTests
         var publishedItem = await client.PostAsync($"/api/v1/work/{caseStudyId}/publish", null);
         Check.True(publishedItem.StatusCode == HttpStatusCode.NoContent,
             $"and now it publishes ({(int)publishedItem.StatusCode})");
+
+        Check.Section("HTTP / the owner's copilot");
+
+        var insights = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights");
+        var insightsBody = insights.IsSuccessStatusCode ? await insights.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(insights.IsSuccessStatusCode && insightsBody.GetProperty("digest").GetProperty("sentence").GetString()!.EndsWith(".", StringComparison.Ordinal)
+                   && insightsBody.GetProperty("insights").ValueKind == JsonValueKind.Array,
+            $"the owner reads the week and what is worth attention ({(int)insights.StatusCode})");
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights")).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot");
+
+        var prepPreview = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep",
+            new { jobText = "Subtitle pipeline engineer\nWe need somebody who has built a subtitle pipeline for film.", create = false });
+        var prepBody = prepPreview.IsSuccessStatusCode ? await prepPreview.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(prepPreview.IsSuccessStatusCode && prepBody.GetProperty("matches").EnumerateArray().Any(m => m.GetProperty("slug").GetString() == "subtitle-translator")
+                   && (!prepBody.TryGetProperty("shareLinkId", out var mintedId) || mintedId.ValueKind == JsonValueKind.Null),
+            $"the vacancy's words find the case study, and a preview mints nothing ({(int)prepPreview.StatusCode} {await CodeOf(prepPreview)})");
+        var prepMade = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep",
+            new { jobText = "Subtitle pipeline engineer\nWe need somebody who has built a subtitle pipeline for film.", label = "Acme interview" });
+        var prepMadeBody = prepMade.IsSuccessStatusCode ? await prepMade.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(prepMade.IsSuccessStatusCode && prepMadeBody.GetProperty("url").GetString()!.Contains("/s/", StringComparison.Ordinal) && prepMadeBody.GetProperty("label").GetString() == "Acme interview",
+            $"and creating makes the link for the interview ({(int)prepMade.StatusCode})");
+        var noWords = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep", new { jobText = "for the and" });
+        Check.True(noWords.StatusCode == HttpStatusCode.BadRequest && await CodeOf(noWords) == "copilot.job_text_required",
+            "a vacancy with no words of its own is refused by name");
 
         Check.Section("HTTP / changing a password ends the other sessions");
 
@@ -1599,6 +1625,14 @@ public static class HttpContractTests
         Check.True((await visitor.PostAsJsonAsync($"/api/v1/feedback/{legalId}/screen", new { })).StatusCode == HttpStatusCode.Unauthorized,
             "a visitor cannot ask the model to screen anything");
 
+        var replyDraft = await client.GetAsync($"/api/v1/feedback/{feedbackId}/reply-draft");
+        var replyDraftBody = replyDraft.IsSuccessStatusCode ? await replyDraft.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(replyDraft.IsSuccessStatusCode && replyDraftBody.GetProperty("text").GetString()!.StartsWith("Hello Nino,", StringComparison.Ordinal)
+                   && replyDraftBody.GetProperty("draftedBy").GetString() == "template",
+            $"a reply is drafted for the owner to edit, by the template when there is no model ({(int)replyDraft.StatusCode})");
+        Check.True((await visitor.GetAsync($"/api/v1/feedback/{feedbackId}/reply-draft")).StatusCode == HttpStatusCode.Unauthorized,
+            "and not for a visitor");
+
         Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/moderate",
             new { approve = true, rejectionReason = (string?)null })).StatusCode == HttpStatusCode.NoContent,
             "the owner approves it");
@@ -2063,6 +2097,22 @@ public static class HttpContractTests
             Check.True(whole.IsSuccessStatusCode, $"and one transcript reads whole ({(int)whole.StatusCode})");
             Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/assistant/conversations")).StatusCode == HttpStatusCode.Unauthorized,
                 "while a visitor cannot read anybody's transcripts");
+
+            // SPEC 16.3: the owner's face takes commands in words; the preview is the pending
+            // action and the confirm is the ordinary route.
+            var copilotTalk = await client.PostAsJsonAsync("/api/v1/assistant/conversations",
+                new { portfolioSlug = "system-probe", sessionKey = "owner-copilot-key" });
+            var copilotConversation = await copilotTalk.Content.ReadFromJsonAsync<ConversationFullRow>();
+            var commanded = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{copilotConversation!.Id}/messages",
+                new { sessionKey = "owner-copilot-key", text = "Create a share link for TBC, subtitle-translator first, recruiter lens" });
+            var commandedRow = await commanded.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(commanded.IsSuccessStatusCode && commandedRow?.Pending is { Tool: "create_share_link" } && commandedRow.Pending.Arguments.Contains("TBC", StringComparison.Ordinal),
+                $"\"create a share link for TBC\" is proposed back to the owner with its arguments ({(int)commanded.StatusCode})");
+            var copilotConfirmed = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{copilotConversation.Id}/confirm",
+                new { sessionKey = "owner-copilot-key" });
+            var copilotDone = await copilotConfirmed.Content.ReadFromJsonAsync<PendingRow>();
+            Check.True(copilotConfirmed.IsSuccessStatusCode && copilotDone?.Outcome is { Tool: "create_share_link", Url: not null },
+                $"and confirming makes the link through the ordinary command ({(int)copilotConfirmed.StatusCode} {await CodeOf(copilotConfirmed)})");
         }
 
         Check.Section("HTTP / everything a visitor can actually see");
@@ -3711,6 +3761,32 @@ public static class HttpContractTests
 
         Check.True(replied.Outcome == "Replied", $"answering the prompt posts the reply ({replied.Outcome})");
 
+        // SPEC 16.3's last line, C40: anything else the owner types in that chat is for the
+        // copilot. A stranger's chat is ignored; the owner's gets the proposal, then the result.
+        static object Said(long chat, string text) => new
+        {
+            update_id = 102,
+            message = new { message_id = 12, date = 1_700_000_002, chat = new { id = chat, type = "private" }, text },
+        };
+
+        var strangerTalk = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(999999, "create a share link for Acme"));
+        Check.True(strangerTalk.Outcome == "Ignored", $"a stranger's message is ignored ({strangerTalk.Outcome})");
+
+        var sentBefore = app.Telegram.Sent.Count;
+        var asksLink = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "Create a share link for Acme Studio, subtitle-translator first"));
+        var proposal = app.Telegram.Sent.Skip(sentBefore).LastOrDefault();
+        Check.True(asksLink.Outcome == "Answered" && proposal.Html.Contains("Reply yes to confirm", StringComparison.Ordinal) && proposal.Html.Contains("create_share_link", StringComparison.Ordinal),
+            $"the owner's command comes back as a proposal to confirm ({asksLink.Outcome}: {proposal.Html})");
+
+        var confirmsLink = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "yes"));
+        var made = app.Telegram.Sent.LastOrDefault();
+        Check.True(confirmsLink.Outcome == "Answered" && made.Html.Contains("/s/", StringComparison.Ordinal),
+            $"\"yes\" makes it, and the link comes back in the chat ({confirmsLink.Outcome}: {made.Html})");
+
+        var asksQuestion = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "what do you have on subtitles?"));
+        Check.True(asksQuestion.Outcome == "Answered" && app.Telegram.Sent.Last().Html.Length > 0,
+            $"and a question is answered from the work ({asksQuestion.Outcome})");
+
         using (var repliedDoc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{toApprove}")))
         {
             var reply = repliedDoc.RootElement.GetProperty("content").TryGetProperty("reply", out var r)
@@ -3725,7 +3801,9 @@ public static class HttpContractTests
         var chatter = await Webhook(FolioAppFactory.TelegramWebhookSecret,
             new { update_id = 102, message = new { message_id = 12, chat = new { id = 424242 }, text = "hello?" } });
 
-        Check.True(chatter.Outcome == "Ignored", "a message that answers no prompt is ordinary chatter and is ignored");
+        // C40: a message that answers no prompt is for the copilot, so the owner's chat is
+        // answered rather than ignored; a stranger's is ignored below.
+        Check.True(chatter.Outcome == "Answered", $"a message that answers no prompt goes to the copilot ({chatter.Outcome})");
 
         // ---- and rejects ----
         var toReject = await Pending("Can you build my whole startup for free this weekend?");

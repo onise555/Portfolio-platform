@@ -43,6 +43,16 @@ public sealed class GroundedResponder : IAssistantResponder
         if (Intents.For(conversation.Face, message, published.Contains) is { } intent)
             return Result<AssistantReply>.Ok(new AssistantReply(Acknowledge(intent), intent, []));
 
+        // The owner's commands name drafts as well as published pieces: "publish x" is about a
+        // draft by definition.
+        if (conversation.Face == ConversationFace.Owner)
+        {
+            var every = (await _work.ListAll(conversation.PortfolioId, publishedOnly: false, ct))
+                .Select(w => w.Slug.Value).ToHashSet(StringComparer.Ordinal);
+            if (Intents.ForOwner(message, every) is { } command)
+                return Result<AssistantReply>.Ok(new AssistantReply(Acknowledge(command), command, []));
+        }
+
         var term = Term(message);
 
         if (term.Length == 0)
@@ -101,6 +111,9 @@ public sealed class GroundedResponder : IAssistantResponder
         AssistantToolNames.BookCall => "I can set up a call. Confirm and I will arrange it.",
         AssistantToolNames.LeaveMessage => "I will pass that on. Confirm and the owner gets it.",
         AssistantToolNames.ShowProject => "Opening it.",
+        AssistantToolNames.CreateShareLink => "Here is the link as I would make it. Confirm and it exists.",
+        AssistantToolNames.PublishWork => "Ready to publish it. Confirm and it goes live.",
+        AssistantToolNames.UnpublishWork => "Ready to take it down. Confirm and it comes off the site.",
         _ => "I can do that. Confirm to go ahead.",
     };
 

@@ -35,6 +35,53 @@ public static partial class Intents
     [GeneratedRegex(@"\b(open|show)\b\s+(?:me\s+)?(?:the\s+)?([a-z0-9][a-z0-9-]{2,})", RegexOptions.IgnoreCase)]
     private static partial Regex Open();
 
+    [GeneratedRegex(@"\b(?:create|make|mint|new)\b.{0,12}\b(?:share\s*link|link)\b\s+(?:for\s+)?(?<label>[^,.;]+?)(?:[,;]|\s+with\b|\s+and\b|\s*$)", RegexOptions.IgnoreCase)]
+    private static partial Regex CreateLink();
+
+    [GeneratedRegex(@"\b(?:publish|put up|release)\b\s+(?:the\s+)?(?<slug>[a-z0-9][a-z0-9-]{2,})", RegexOptions.IgnoreCase)]
+    private static partial Regex Publish();
+
+    [GeneratedRegex(@"\b(?:unpublish|take down|withdraw|hide)\b\s+(?:the\s+)?(?<slug>[a-z0-9][a-z0-9-]{2,})", RegexOptions.IgnoreCase)]
+    private static partial Regex Unpublish();
+
+    [GeneratedRegex(@"\b(recruiter|engineer|client)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Lens();
+
+    /// <summary>
+    /// SPEC 16.3's natural-language commands, for the owner's face: "create a share link for
+    /// TBC, subtitle-translator first" proposes the link with that piece highlighted; "publish
+    /// x" and "take down x" propose the lifecycle change. Every one is a proposal the owner
+    /// confirms - the preview is the pending action, the confirm is the ordinary route.
+    /// </summary>
+    public static AssistantProposal? ForOwner(string message, IReadOnlyCollection<string> slugs)
+    {
+        var text = message ?? string.Empty;
+
+        var link = CreateLink().Match(text);
+        if (link.Success)
+        {
+            var label = link.Groups["label"].Value.Trim();
+            var pieces = slugs.Where(s => Regex.IsMatch(text, $@"(?<![a-z0-9-]){Regex.Escape(s)}(?![a-z0-9-])", RegexOptions.IgnoreCase)).ToList();
+            var fields = new List<(string, string)> { ("label", label) };
+            var lens = Lens().Match(text);
+            if (lens.Success) fields.Add(("lens", char.ToUpperInvariant(lens.Value[0]) + lens.Value[1..].ToLowerInvariant()));
+            var json = Json(fields.ToArray());
+            if (pieces.Count > 0)
+                json = json[..^1] + ",\"pieces\":" + System.Text.Json.JsonSerializer.Serialize(pieces) + "}";
+            return new AssistantProposal(AssistantToolNames.CreateShareLink, json);
+        }
+
+        var publish = Publish().Match(text);
+        if (publish.Success && slugs.Contains(publish.Groups["slug"].Value.ToLowerInvariant()))
+            return new AssistantProposal(AssistantToolNames.PublishWork, Json(("slug", publish.Groups["slug"].Value.ToLowerInvariant())));
+
+        var unpublish = Unpublish().Match(text);
+        if (unpublish.Success && slugs.Contains(unpublish.Groups["slug"].Value.ToLowerInvariant()))
+            return new AssistantProposal(AssistantToolNames.UnpublishWork, Json(("slug", unpublish.Groups["slug"].Value.ToLowerInvariant())));
+
+        return null;
+    }
+
     public static AssistantProposal? For(ConversationFace face, string message, Func<string, bool> isPublishedSlug)
     {
         if (face != ConversationFace.Visitor) return null;

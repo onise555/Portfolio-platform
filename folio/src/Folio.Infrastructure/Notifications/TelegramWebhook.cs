@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Folio.Application.Abstractions;
+using Folio.Application.Assistant;
+using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Persistence;
@@ -75,6 +77,9 @@ public enum TelegramWebhookOutcome
 
     Replied,
 
+    /// <summary>The copilot answered a message from the owner's chat (C40).</summary>
+    Answered,
+
     /// <summary>The owner pressed something the domain would not allow; the reason went back to the chat.</summary>
     Refused,
 }
@@ -114,6 +119,12 @@ public sealed class TelegramWebhookProcessor
     private readonly ITelegramClient _telegram;
     private readonly ICommandHandler<ModerateFeedbackCommand, bool> _moderate;
     private readonly ICommandHandler<ReplyToFeedbackCommand, bool> _reply;
+    private readonly ICommandHandler<StartConversationCommand, ConversationDto> _start;
+    private readonly ICommandHandler<SendMessageCommand, ConversationDto> _send;
+    private readonly ICommandHandler<ConfirmActionCommand, PendingActionDto> _confirm;
+    private readonly ICommandHandler<RejectActionCommand, bool> _rejectAction;
+    private readonly IConversationRepository _conversations;
+    private readonly IDateTimeProvider _clock;
     private readonly ILogger<TelegramWebhookProcessor> _logger;
 
     public TelegramWebhookProcessor(
@@ -121,12 +132,24 @@ public sealed class TelegramWebhookProcessor
         ITelegramClient telegram,
         ICommandHandler<ModerateFeedbackCommand, bool> moderate,
         ICommandHandler<ReplyToFeedbackCommand, bool> reply,
+        ICommandHandler<StartConversationCommand, ConversationDto> start,
+        ICommandHandler<SendMessageCommand, ConversationDto> send,
+        ICommandHandler<ConfirmActionCommand, PendingActionDto> confirm,
+        ICommandHandler<RejectActionCommand, bool> rejectAction,
+        IConversationRepository conversations,
+        IDateTimeProvider clock,
         ILogger<TelegramWebhookProcessor> logger)
     {
         _db = db;
         _telegram = telegram;
         _moderate = moderate;
         _reply = reply;
+        _start = start;
+        _send = send;
+        _confirm = confirm;
+        _rejectAction = rejectAction;
+        _conversations = conversations;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -228,14 +251,16 @@ public sealed class TelegramWebhookProcessor
 
         if (chatId is null || string.IsNullOrWhiteSpace(text)) return TelegramWebhookOutcome.Ignored;
 
-        // Ordinary chatter in the owner's chat is not for this bot. Only a reply to the prompt
-        // the reply button sent is read.
+        // A reply to the prompt the reply button sent is a reply to that feedback. Anything else
+        // the owner types is for the copilot (SPEC 16.3, C40): the same assistant core, the
+        // owner's face, from the chat they already read their notices in. A stranger's chat is
+        // no portfolio's and is ignored before anything is read.
         if (!message.TryGetProperty("reply_to_message", out var quoted) || quoted.ValueKind != JsonValueKind.Object)
-            return TelegramWebhookOutcome.Ignored;
+            return await Converse(chatId, text, ct);
 
         var match = ReplyPrompt.Match(Text(quoted, "text") ?? string.Empty);
         if (!match.Success || !Guid.TryParse(match.Groups[1].Value, out var feedbackId))
-            return TelegramWebhookOutcome.Ignored;
+            return await Converse(chatId, text, ct);
 
         var owner = await OwnerOf(chatId, ct);
         if (owner is null) return TelegramWebhookOutcome.Ignored;
@@ -253,6 +278,97 @@ public sealed class TelegramWebhookProcessor
         _logger.LogInformation("Feedback {FeedbackId} was replied to from Telegram.", feedbackId);
 
         return TelegramWebhookOutcome.Replied;
+    }
+
+    private static readonly HashSet<string> Yes = new(StringComparer.OrdinalIgnoreCase)
+        { "yes", "y", "ok", "okay", "confirm", "do it", "go", "go ahead", "sure", "კი", "დიახ", "ხო" };
+
+    private static readonly HashSet<string> No = new(StringComparer.OrdinalIgnoreCase)
+        { "no", "n", "cancel", "stop", "never mind", "nevermind", "არა", "გაუქმება" };
+
+    /// <summary>
+    /// SPEC 16.3's last line: the copilot from Telegram. One conversation per chat, kept for the
+    /// owner's lifetime of a day; "yes" confirms what the last answer proposed and "no" drops it;
+    /// anything else is a message, answered with the reply and, when there is one, the proposal
+    /// to confirm.
+    /// </summary>
+    private async Task<TelegramWebhookOutcome> Converse(string chatId, string text, CancellationToken ct)
+    {
+        var site = await PortfolioOf(chatId, ct);
+        if (site is null) return TelegramWebhookOutcome.Ignored;
+        var (ownerId, portfolioId, slug) = site.Value;
+
+        var sessionKey = $"telegram:{chatId}";
+        var open = (await _conversations.ListByPortfolio(portfolioId, 50, ct))
+            .FirstOrDefault(c => c.Face == Domain.Assistant.ConversationFace.Owner && c.SessionKey == sessionKey && !c.IsExpired(_clock));
+
+        Guid conversationId;
+        if (open is null)
+        {
+            var started = await _start.Handle(new StartConversationCommand(slug, sessionKey, ownerId.Value), ct);
+            if (started.IsFailure)
+            {
+                await _telegram.SendMessage(chatId, TelegramText.Escape(started.Error.Message), null, ct);
+                return TelegramWebhookOutcome.Refused;
+            }
+            conversationId = started.Value.Id;
+        }
+        else
+        {
+            conversationId = open.Id.Value;
+        }
+
+        var word = text.Trim().TrimEnd('.', '!');
+        if (open?.Pending is not null && Yes.Contains(word))
+        {
+            var done = await _confirm.Handle(new ConfirmActionCommand(conversationId, sessionKey), ct);
+            var line = done.IsFailure
+                ? done.Error.Message
+                : done.Value.Outcome is { } outcome
+                    ? outcome.Summary + (outcome.Url is null ? string.Empty : "\n" + outcome.Url)
+                    : "Done.";
+            await _telegram.SendMessage(chatId, TelegramText.Escape(line), null, ct);
+            return done.IsFailure ? TelegramWebhookOutcome.Refused : TelegramWebhookOutcome.Answered;
+        }
+
+        if (open?.Pending is not null && No.Contains(word))
+        {
+            await _rejectAction.Handle(new RejectActionCommand(conversationId, sessionKey), ct);
+            await _telegram.SendMessage(chatId, "Dropped.", null, ct);
+            return TelegramWebhookOutcome.Answered;
+        }
+
+        var answered = await _send.Handle(new SendMessageCommand(conversationId, sessionKey, text), ct);
+        if (answered.IsFailure)
+        {
+            await _telegram.SendMessage(chatId, TelegramText.Escape(answered.Error.Message), null, ct);
+            return TelegramWebhookOutcome.Refused;
+        }
+
+        var reply = answered.Value.Turns.LastOrDefault(t => t.Role == "Assistant" || t.Role == "System")?.Text ?? "Noted.";
+        if (answered.Value.Pending is { } pending)
+            reply += "\n\nReply yes to confirm, no to drop: " + pending.Tool + " " + pending.Arguments;
+        if (answered.Value.Outcome is { Url: { } url })
+            reply += "\n" + url;
+
+        await _telegram.SendMessage(chatId, TelegramText.Escape(reply), null, ct);
+        return TelegramWebhookOutcome.Answered;
+    }
+
+    /// <summary>The portfolio behind a chat: its owner, its id and its slug, or null for a stranger.</summary>
+    private async Task<(UserId Owner, PortfolioId Portfolio, string Slug)?> PortfolioOf(string chatId, CancellationToken ct)
+    {
+        var settings = await _db.NotificationSettings.AsNoTracking()
+            .Where(s => s.TelegramChatId == chatId)
+            .Select(s => new { s.PortfolioId })
+            .FirstOrDefaultAsync(ct);
+        if (settings is null) return null;
+
+        var portfolio = await _db.Portfolios.AsNoTracking()
+            .Where(p => p.Id == settings.PortfolioId)
+            .Select(p => new { p.Id, p.OwnerId, Slug = p.Slug.Value })
+            .FirstOrDefaultAsync(ct);
+        return portfolio is null ? null : (portfolio.OwnerId, portfolio.Id, portfolio.Slug);
     }
 
     /// <summary>

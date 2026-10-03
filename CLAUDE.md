@@ -17,10 +17,10 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 192 types, 69 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 221 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 193 types, 69 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 224 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 234 Minimal API endpoints, 505 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 237 Minimal API endpoints, 507 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day

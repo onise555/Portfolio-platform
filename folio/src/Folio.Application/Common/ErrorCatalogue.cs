@@ -90,6 +90,8 @@ public static class ErrorCatalogue
         new("conversation.visitor_anonymous", "A visitor conversation cannot be attached to a user."),
         new("conversation.visitor_only", "Only a visitor's conversation can be handed off; the owner is already here."),
         new("conversation.visitor_readonly", "A visitor conversation cannot propose an action."),
+        new("copilot.job_text_required", "Paste the vacancy's text; a few words of it are enough to match the work against."),
+        new("copilot.no_match", "Nothing published matches the vacancy's words; the link would show everything, which is the plain link."),
         new("credit.attribution", "Attribution is at most {value} chars."),
         new("credit.name", "A credit needs a name (max {value} chars)."),
         new("cv.daily_cap", "This portfolio has issued its CV links for today."),

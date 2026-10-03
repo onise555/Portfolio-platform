@@ -48,6 +48,7 @@ public sealed record SetLocaleRequest(string Locale);
 public sealed record UpdateWorkBasicsRequest(string Title, string Summary, DateOnly Start, DateOnly? End);
 public sealed record SeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 public sealed record RepositoryDraftRequest(string RepositoryUrl);
+public sealed record InterviewPrepRequest(string JobText, string? Label = null, bool Create = true, int? Days = null);
 public sealed record ConfirmRepositoryDraftRequest(RepositoryDraftDto Draft, IReadOnlyList<Guid>? DisciplineIds);
 public sealed record CreateWorkItemRequest(
     string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,

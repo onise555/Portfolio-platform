@@ -27,6 +27,7 @@ await ReachabilityUseCaseTests.Run(world, owner);
 await AssistantUseCaseTests.Run(world, owner, portfolio, project);
 await CvImportUseCaseTests.Run(world, owner, portfolio);
 await RepositoryDraftUseCaseTests.Run(world, owner, portfolio);
+await CopilotUseCaseTests.Run(world, owner, portfolio);
 await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
 
 // No world of its own: it subscribes a MeterListener and drives the real decorator directly.

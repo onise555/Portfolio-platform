@@ -37,6 +37,7 @@ GET /api/v1/disciplines -> 200,400,401,403,404,409,500
 GET /api/v1/disciplines/{disciplineId} -> 200,400,401,403,404,409,500
 GET /api/v1/errors -> 200,400,404,409,500
 GET /api/v1/feedback/{feedbackId} -> 200,400,401,403,404,409,500
+GET /api/v1/feedback/{feedbackId}/reply-draft -> 200,400,401,403,404,409,500
 GET /api/v1/media -> 200,400,401,403,404,409,500
 GET /api/v1/media/collections -> 200,400,401,403,404,409,500
 GET /api/v1/media/{mediaId} -> 200,400,401,403,404,409,500
@@ -47,6 +48,7 @@ GET /api/v1/portfolios/{id} -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/assistant/conversations -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/assistant/conversations/{conversationId} -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/copilot/insights -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback/authors/{email}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/notifications -> 200,400,401,403,404,409,500
@@ -139,6 +141,7 @@ POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/unpublish -> 204,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/copilot/interview-prep -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/cv/import -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/cv/import/confirm -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500

@@ -123,6 +123,15 @@ public static class DependencyInjection
             services.AddSingleton<IFeedbackModerator, Moderation.NoFeedbackModerator>();
         services.AddScoped<IOutboxMessageHandler, Moderation.FeedbackScreeningHandler>();
 
+        // SPEC 16.3: the owner's copilot. The digest is due weekly through the outbox and goes by
+        // the notice channel; reply drafts come from the model when there is one.
+        services.AddScoped<IOutboxMessageHandler, Notifications.WeeklyDigestNotificationHandler>();
+        services.AddHostedService<Copilot.WeeklyDigestJob>();
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<IReplyDrafter, Copilot.ModelReplyDrafter>().AddFolioResilience();
+        else
+            services.AddSingleton<IReplyDrafter, Copilot.NoReplyDrafter>();
+
         // SPEC §3.5: a CV in, a draft out. PdfPig reads the words; the model reads them into the
         // profile's shapes when there is one, and the headings and dates are read by rule when not.
         services.AddSingleton<IDocumentTextExtractor, Cv.PdfTextExtractor>();
@@ -246,6 +255,7 @@ public static class DependencyInjection
             services.Configure<EmbeddingOptions>(configuration.GetSection("Embeddings"));
             services.Configure<Moderation.ModerationOptions>(configuration.GetSection("Moderation"));
             services.Configure<Repositories.GitHubOptions>(configuration.GetSection("GitHub"));
+            services.Configure<Copilot.CopilotOptions>(configuration.GetSection("Copilot"));
             services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
@@ -271,6 +281,7 @@ public static class DependencyInjection
             services.Configure<EmbeddingOptions>(_ => { });
             services.Configure<Moderation.ModerationOptions>(_ => { });
             services.Configure<Repositories.GitHubOptions>(_ => { });
+            services.Configure<Copilot.CopilotOptions>(_ => { });
             services.Configure<Visits.VisitOptions>(_ => { });
         }
 

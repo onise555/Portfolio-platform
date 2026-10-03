@@ -13,6 +13,9 @@ public enum NotificationKind
     ChatHandoff,
     BuildFailed,
     LinkRotted,
+
+    // SPEC 16.3: the week in one message, every Monday, in the channel the notices use.
+    WeeklyDigest,
 }
 
 /// <summary>
