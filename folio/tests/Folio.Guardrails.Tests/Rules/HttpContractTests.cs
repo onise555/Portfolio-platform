@@ -2097,7 +2097,8 @@ public static class HttpContractTests
                 lens = "Engineer",
                 includesDrafts = true,
             });
-        var previewToken = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!.Token;
+        var previewIssued = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!;
+        var previewToken = previewIssued.Token;
 
         Check.True((await visitor.GetAsync($"/s/{previewToken}/work")).IsSuccessStatusCode,
             "a recipient can list the work the link reaches");
@@ -2115,7 +2116,7 @@ public static class HttpContractTests
 
         // Reading a piece through the link is logged against it as which piece - without
         // counting as another opening of the link itself.
-        var previewLinkId = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!.ShareLinkId;
+        var previewLinkId = previewIssued.ShareLinkId;
         var pieceViews = await client.GetFromJsonAsync<List<ShareLinkViewRow>>($"/api/v1/share-links/{previewLinkId}/views");
         Check.True(pieceViews is not null && pieceViews.Count(v => v.WorkSlug == "subtitle-translator") == 2,
             $"both reads of the piece are in the link's log, named by slug ({pieceViews?.Count(v => v.WorkSlug == "subtitle-translator")})");
