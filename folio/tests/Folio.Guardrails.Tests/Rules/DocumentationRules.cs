@@ -163,6 +163,23 @@ public static class DocumentationRules
         Compare(claude, @"(\d+)\s+enums", enums, "enums", "CLAUDE.md");
         Compare(claude, @"(\d+)\s+use cases", useCases, "use cases", "CLAUDE.md");
 
+        // BUILD-PLAN C44: every restatement, not the first. BACKEND-MAP opens with the figures
+        // and then repeats "N use cases" and "N endpoints" at the head of its own sections, and
+        // CLAUDE.md names the plan's size and the owner surface; a figure that is right once and
+        // stale twice is stale.
+        CompareAll(map, @"(\d+)\s+endpoints", routes, "endpoints", "BACKEND-MAP");
+        CompareAll(map, @"(\d+)\s+use cases", useCases, "use cases", "BACKEND-MAP");
+        CompareAll(claude, @"(\d+)\s+use cases", useCases, "use cases", "CLAUDE.md");
+
+        var planTasks = Regex.Matches(ReadOrEmpty(Path.Combine(root, "docs", "BUILD-PLAN.html")), @"^\s*\[""[A-Z]\d+"",", RegexOptions.Multiline).Count;
+        Check.True(planTasks > 80, $"BUILD-PLAN.html was read ({planTasks} tasks)");
+        Compare(claude, @"BUILD-PLAN\.html`\s*\((\d+)\s+tasks", planTasks, "plan tasks", "CLAUDE.md");
+
+        var ownerRoutes = app.Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
+            .Count(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() is not null);
+        Compare(claude, @"(\d+)\s+owner routes", ownerRoutes, "owner routes", "CLAUDE.md");
+
         // Written as a word in the documents, and about to become sixteen, so the count is
         // reported rather than matched — parsing English is not what this rule is for.
         Check.True(aggregates == 22, $"the domain reports {aggregates} aggregate roots (documents say twenty-two)");
@@ -244,6 +261,22 @@ public static class DocumentationRules
         }
 
         return codes;
+    }
+
+    /// <summary>Every place a document states the figure, not only the first; a second mention is a second claim.</summary>
+    private static void CompareAll(string document, string pattern, int actual, string subject, string where)
+    {
+        var stated = Regex.Matches(document, pattern, RegexOptions.IgnoreCase)
+            .Select(m => int.Parse(m.Groups[1].Value))
+            .ToList();
+        var wrong = stated.Where(n => n != actual).ToList();
+
+        Check.True(stated.Count > 0 && wrong.Count == 0,
+            stated.Count == 0
+                ? $"{where} states a count of {subject}"
+                : wrong.Count == 0
+                    ? $"{where} states {subject} {stated.Count} time(s), every one {actual}"
+                    : $"{where} restates {subject} as {string.Join(", ", wrong)} where the system reports {actual}");
     }
 
     private static void Compare(string document, string pattern, int actual, string subject, string where)

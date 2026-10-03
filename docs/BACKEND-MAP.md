@@ -156,7 +156,7 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-100 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+224 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
@@ -194,7 +194,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-104 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+237 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|

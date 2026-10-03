@@ -113,7 +113,7 @@ No exclamation marks. Errors name the cause and the remedy in one sentence.
 is stale — not up for discussion. `DocumentationRules` enforces this on every run.
 
 **One question, one document.** Structure → `ARCHITECTURE.html`. Behaviour → `SPEC.md`. Order →
-`BUILD-PLAN.html` (88 tasks, S0–S7). Reality → the code and `/api/v1/public/architecture`.
+`BUILD-PLAN.html` (134 tasks, S0–S7; S7 is the closing stage that took the backend to the whole of both plans). Reality → the code and `/api/v1/public/architecture`.
 `SCHEMA.html` is a record of intent, superseded by ARCHITECTURE where they disagree.
 
 ## Known gaps, in priority order
@@ -129,17 +129,17 @@ have rather than more code:
 3. **77 of 82 identifier columns have no foreign key.** Aggregates reference each other by id
    only; the five FKs that exist are the projection tables cascading from `WorkItems`.
    Referential integrity lives in `ReferenceGuard`, which loads the tables it checks into memory.
-4. **Every domain event now has a subscriber and every notification kind a raiser**, but three
-   of the raisers are seams rather than pipelines: `BuildFailed` waits for a signed delivery at
-   `/api/v1/ops/build-failed`, `HighIntentVisitorDetected` for the visitor module to raise it,
-   and the Telegram webhook for `setWebhook` to be pointed at `/api/v1/telegram/webhook`.
+4. **Every domain event has a subscriber and every notification kind a raiser.** Two of them
+   still wait on the outside world: `BuildFailed` on a signed delivery at
+   `/api/v1/ops/build-failed`, and the Telegram webhook on `setWebhook` being pointed at
+   `/api/v1/telegram/webhook`. `HighIntentVisitor` is raised by the visitor module itself.
 5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
    proved by `CacheTests`; the rest waits for Docker.
 6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
    (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
    in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,
    threads, share links (creating them), feedback moderation, redirects, notifications, audit,
-   revisions, the assistant - about 125 of the 174.
+   revisions, the assistant, the copilot, the imports - most of the 182 owner routes.
 
 ## Next work on the frontend
 
