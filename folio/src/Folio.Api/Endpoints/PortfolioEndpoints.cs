@@ -193,6 +193,17 @@ public static class PortfolioEndpoints
             .WithName("RemoveProfileTranslation")
             .Produces(StatusCodes.Status204NoContent);
 
+        // BUILD-PLAN U10, SPEC §7.4: the whole portfolio as one document, in the API's own shapes.
+        group.MapGet("/{id:guid}/export", (Guid id, ICurrentUser user,
+                IQueryHandler<ExportPortfolioQuery, PortfolioExportDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ExportPortfolioQuery(actor, id), ct)))
+            .WithName("ExportPortfolio")
+            .Produces<PortfolioExportDto>(StatusCodes.Status200OK)
+            .WithSummary("Everything held for this portfolio - profile, work, bin, media, feedback, "
+                         + "share links with their view logs, throughlines, pages, redirects, presets, "
+                         + "themes, notification and site settings, revisions and the audit log - as one "
+                         + "JSON document the owner can keep or take elsewhere.");
+
         group.MapPut("/{id:guid}/locale", (Guid id, SetLocaleRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioLocaleCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetPortfolioLocaleCommand(actor, id, r.Locale), ct)))

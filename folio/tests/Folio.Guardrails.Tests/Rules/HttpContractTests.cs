@@ -2139,6 +2139,56 @@ public static class HttpContractTests
         Check.True(publicThreads.IsSuccessStatusCode,
             $"the throughlines list answers ({(int)publicThreads.StatusCode})");
 
+        Check.Section("HTTP / the owner's data, whole");
+
+        // BUILD-PLAN U10: everything held for the portfolio as one document. Every section the
+        // owner's screens know is present, in the same shapes, and nothing a visitor can reach.
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/export")).StatusCode == HttpStatusCode.Unauthorized,
+            "the export is the owner's alone");
+        var export = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/export");
+        Check.True(export.IsSuccessStatusCode, $"the owner can export the portfolio ({(int)export.StatusCode})");
+        using var exported = JsonDocument.Parse(await export.Content.ReadAsStringAsync());
+        var sections = new[]
+        {
+            "portfolio", "work", "bin", "media", "feedback", "shareLinks", "threads", "pages",
+            "redirects", "presets", "themes", "revisions", "audit",
+        };
+        var absent = sections.Where(name => !exported.RootElement.TryGetProperty(name, out _)).ToList();
+        Check.True(absent.Count == 0, absent.Count == 0
+            ? "every aggregate the portfolio owns is a section of the export"
+            : $"missing from the export: {string.Join(", ", absent)}");
+        var exportedWork = exported.RootElement.GetProperty("work").GetArrayLength();
+        var exportedPages = exported.RootElement.GetProperty("pages").GetArrayLength();
+        // The page written above was deleted again by then; the work is what remains to count.
+        Check.True(exportedWork >= 1,
+            $"and the sections carry what was written above ({exportedWork} work items, {exportedPages} pages)");
+        Check.True(exported.RootElement.GetProperty("portfolio").GetProperty("content").GetProperty("slug").GetString() == "system-probe",
+            "the portfolio itself arrives as the owner sees it");
+        Check.True(exported.RootElement.TryGetProperty("exportedAt", out _), "and the document says when it was taken");
+
+        // SPEC §2.5: the composition language as JSON Schema, for the editor.
+        Check.True((await visitor.GetAsync("/api/v1/schemas/composition")).StatusCode == HttpStatusCode.Unauthorized,
+            "the composition schema is served to the owner");
+        var schema = await client.GetAsync("/api/v1/schemas/composition");
+        Check.True(schema.IsSuccessStatusCode && schema.Content.Headers.ContentType?.MediaType == "application/schema+json",
+            $"as application/schema+json ({(int)schema.StatusCode})");
+        using var composition = JsonDocument.Parse(await schema.Content.ReadAsStringAsync());
+        var defs = composition.RootElement.GetProperty("$defs");
+        Check.True(defs.TryGetProperty("LayoutSpecDto", out var layout) && defs.TryGetProperty("MotionSpecDto", out _)
+                   && defs.TryGetProperty("StyleSpecDto", out _) && defs.TryGetProperty("LensSpecDto", out _)
+                   && defs.TryGetProperty("BlockStyleDto", out _),
+            "with a definition for each of the five specifications");
+        var primitives = layout.GetProperty("properties").GetProperty("primitive").GetProperty("enum")
+            .EnumerateArray().Select(e => e.GetString()).ToList();
+        Check.True(primitives.Contains("Orbit") && primitives.Contains("Stack") && primitives.Count == 9,
+            $"and the enum values an editor completes on, from the domain itself ({primitives.Count} primitives)");
+        var danglingRefs = composition.RootElement.ToString()
+            .Split("\"$ref\":\"#/$defs/").Skip(1).Select(x => x[..x.IndexOf('"')])
+            .Where(name => !defs.TryGetProperty(name, out _)).Distinct().ToList();
+        Check.True(danglingRefs.Count == 0, danglingRefs.Count == 0
+            ? "every $ref inside it resolves to a definition it carries"
+            : $"dangling: {string.Join(", ", danglingRefs)}");
+
         // A share link, and the two routes behind it. The preview is how a recipient sees work
         // that is not on the open web, so it has its own reads rather than reusing the public ones.
         var previewLink = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",

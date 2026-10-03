@@ -42,6 +42,7 @@ GET /api/v1/media/{mediaId}/alt-text/suggestion -> 200,400,401,403,404,409,500
 GET /api/v1/outbox -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id} -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{id}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback/authors/{email}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/notifications -> 200,400,401,403,404,409,500
@@ -80,6 +81,7 @@ GET /api/v1/public/share/{token}/portfolio -> 200
 GET /api/v1/public/share/{token}/work -> 200
 GET /api/v1/public/share/{token}/work/{workSlug} -> 200
 GET /api/v1/public/vocabulary -> 200,400,404,409,500
+GET /api/v1/schemas/composition -> 200,400,401,403,404,409,500
 GET /api/v1/share-links/{shareLinkId} -> 200,400,401,403,404,409,500
 GET /api/v1/share-links/{shareLinkId}/views -> 200,400,401,403,404,409,500
 GET /api/v1/suppressions -> 200,400,401,403,404,409,500

@@ -235,6 +235,7 @@ try
         options.SupportNonNullableReferenceTypes();
         options.SchemaFilter<NonNullableIsRequiredFilter>();
     });
+    builder.Services.AddSingleton<CompositionSchema>();
 
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
         .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
@@ -364,6 +365,7 @@ try
 
     app.MapUserEndpoints();
     app.MapPortfolioEndpoints();
+    app.MapSchemaEndpoints();
     app.MapWorkEndpoints();
     app.MapFeedbackEndpoints();
     app.MapShareLinkEndpoints();

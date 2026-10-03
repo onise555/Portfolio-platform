@@ -1285,3 +1285,34 @@ things that already existed. Stubbing either would have produced a port with not
 the exact shape this audit has spent two days removing.
 
 2116 → **2119 checks.**
+
+## ARCHITECTURE 18, defects 18–38, re-verified — 2026-10-03
+
+BUILD-PLAN S7 task C43. Each row is a defect ARCHITECTURE 18 named, checked against the code on
+this date rather than against the previous audit's word.
+
+| # | Defect | Status | Where |
+|---|---|---|---|
+| 18 | A visitor's chat has no aggregate | Closed | `Conversation` aggregate, `ConversationConfiguration` |
+| 19 | Share link scoped to nothing | Closed | `ShareLink.ScopedTo`, `Focus`, `IncludesDrafts` |
+| 20 | Feedback author has no consent | Closed | `Feedback.ConsentedAt`, `ConsentText` |
+| 21 | Media has no organisation | Closed | `MediaCollection` aggregate and routes |
+| 22 | No `UpdatedAt` anywhere | Closed | Timestamp interceptor, shadow properties on every root |
+| 23 | Technology and Tool have no slug | Closed | `Technology.Slug`, `Tool.Slug`, `WebsiteUrl`, `Icon` |
+| 24 | Media has no checksum | Closed | `MediaAsset.Checksum`, unique index |
+| 25 | README stale in six places | Closed | README rewritten; `DocumentationRules` holds the counts |
+| 26 | Three design systems | Closed | OWNERSHIP.md D7; `tokens.css` is the one place |
+| 27 | Share token stored in the clear | Closed | `ShareToken` is a SHA-256 digest; `HashLength` |
+| 28 | Outbox retry has no backoff | Closed | `OutboxMessage.NextAttemptAt`, exponential delay in `OutboxDispatcher` |
+| 29 | A parked message never alarms | Closed | `folio.outbox.parked` counter; `OutboxReader` parked view |
+| 30 | `ClearDomainEvents` before commit | Closed | `OutboxSaveChangesInterceptor` clears in `SavedChanges` |
+| 31 | `DateTimeOffset.UtcNow` in two places | Open, one place | audit and dispatcher use the clock; `LocalMediaStorage.Save` still stamps the storage key with `DateTime.UtcNow` - cosmetic (a path), fixed with S7-C's media work |
+| 32 | Dispatcher has no concurrency protection | Closed | lease (`ClaimedBy`, `LeasedUntil`) in `OutboxDispatcher`; proved by S7 C12's two-dispatcher test |
+| 33 | `X-Folio-Actor` dev header | Closed | removed; `HttpContextCurrentUser` reads the cookie only |
+| 34 | Lens changes nothing on the site | Closed | `LensSpec` on sections and `BlockStyle`; filtered in `PortfolioProjection` and `WorkItemProjection` |
+| 35 | `GridSpec.SpanRules` missing | Closed | `GridSpec.SpanRules`, `MaxSpanRules` |
+| 36 | `CarouselSpec.WheelBehavior`, `Scene3DSpec.Lights` missing | Closed | both present with their enums |
+| 37 | Block persistence pattern does not scale to facets | Closed by decision | D9: one snapshot record per facet (`FacetSnapshots.cs`) |
+| 38 | TPH removal has no migration path | Closed | the facet table in ARCHITECTURE 18 and the `Facets` migrations; TPH is gone |
+
+One of twenty-one remains, and it is a path's timestamp.
