@@ -1,0 +1,38 @@
+# SPEC 7.4: Dependabot beside the vulnerability scan in CI. The scan fails the build on a known
+# vulnerability; this is what turns that red run into a pull request with the fix already in it.
+#
+# Three ecosystems, one cadence. Weekly rather than daily, because every update here runs the
+# full verification pipeline and a Monday with eight green pull requests is a morning's review; a
+# day with two is a distraction. Patch and minor updates of one ecosystem arrive as one pull
+# request each, since they are reviewed together anyway; a major bump arrives alone, because it is
+# the one that needs reading.
+
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /folio
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      nuget-minor:
+        update-types: [minor, patch]
+    labels: [dependencies, backend]
+
+  - package-ecosystem: npm
+    directory: /folio-app
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      npm-minor:
+        update-types: [minor, patch]
+    labels: [dependencies, frontend]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, ci]

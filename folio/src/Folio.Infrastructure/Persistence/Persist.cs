@@ -275,11 +275,57 @@ public static class Persist
             })
             .ToList();
 
-    public static readonly ValueConverter<List<MediaVariant>, string> MediaVariants =
-        new ValueConverter<List<MediaVariant>, string>(
-            v => JsonStore.Write(v.Select(x => new MediaVariantSnap(x.Format, x.Width, x.StorageKey, x.Bytes)).ToList()),
-            v => JsonStore.Read<List<MediaVariantSnap>>(v)
-                .Select(x => MediaVariant.Create(x.Format, x.Width, x.StorageKey, x.Bytes).Value).ToList());
+    /// <summary>
+    /// The pipeline's record on an asset - status, reason, ladder - in the column that used to
+    /// hold the ladder alone.
+    ///
+    /// <para>Reads both shapes. A row written before the status existed is a bare JSON array, and
+    /// it is read as the state the old code implied: an image with no variants is still waiting,
+    /// anything with a ladder is done. Nothing has to be migrated for the column to mean the new
+    /// thing, and the first save after a read writes the new shape.</para>
+    /// </summary>
+    public static readonly ValueConverter<MediaRendition, string> MediaRendition =
+        new ValueConverter<MediaRendition, string>(
+            v => JsonStore.Write(new MediaRenditionSnap(
+                v.Status, v.Reason,
+                v.Variants.Select(x => new MediaVariantSnap(x.Format, x.Width, x.StorageKey, x.Bytes)).ToList())),
+            v => ReadRendition(v));
+
+    public static readonly ValueComparer<MediaRendition> MediaRenditionComparer =
+        new ValueComparer<MediaRendition>(
+            (a, b) => a == null ? b == null : b != null && SameRendition(a, b),
+            v => HashCode.Combine(v.Status, v.Reason, v.Variants.Count),
+            v => v);
+
+    private static bool SameRendition(MediaRendition a, MediaRendition b) =>
+        a.Status == b.Status
+        && a.Reason == b.Reason
+        && a.Variants.Count == b.Variants.Count
+        && a.Variants.Zip(b.Variants).All(pair =>
+            pair.First.Format == pair.Second.Format
+            && pair.First.Width == pair.Second.Width
+            && pair.First.StorageKey == pair.Second.StorageKey
+            && pair.First.Bytes == pair.Second.Bytes);
+
+    private static MediaRendition ReadRendition(string json)
+    {
+        // The shape written before the status existed.
+        if (json.TrimStart().StartsWith('['))
+        {
+            var ladder = ReadLadder(JsonStore.Read<List<MediaVariantSnap>>(json));
+            return ladder.Count > 0
+                ? Folio.Domain.Media.MediaRendition.Served(ladder)
+                : Folio.Domain.Media.MediaRendition.Pending();
+        }
+
+        var snap = JsonStore.Read<MediaRenditionSnap>(json);
+        return new MediaRendition(snap.Status, snap.Reason, ReadLadder(snap.Variants));
+    }
+
+    private static List<MediaVariant> ReadLadder(List<MediaVariantSnap> snaps) =>
+        snaps.Select(x => MediaVariant.Create(x.Format, x.Width, x.StorageKey, x.Bytes).Value).ToList();
+
+    private sealed record MediaRenditionSnap(MediaStatus Status, string? Reason, List<MediaVariantSnap> Variants);
 
     public static readonly ValueConverter<List<TagId>, string> Tags =
         new ValueConverter<List<TagId>, string>(

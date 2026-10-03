@@ -14,6 +14,7 @@ public static class ThreadEndpoints
         // portfolio makes about the person, so it has to be readable without an account; asserting
         // it is the owner's alone.
         var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/threads")
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName)
             .WithTags("Threads (public)").WithFolioProblems(ownerOnly: false);
 
         pub.MapGet("/", async (string portfolioSlug, string? lang, HttpContext http,

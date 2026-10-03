@@ -24,7 +24,8 @@ public static class SeoEndpoints
 
     public static IEndpointRouteBuilder MapSeoEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/public/portfolios/{slug}").WithTags("SEO & CV").WithFolioProblems(ownerOnly: false).CacheOutput("published-content");
+        var group = app.MapGroup("/api/v1/public/portfolios/{slug}").WithTags("SEO & CV").WithFolioProblems(ownerOnly: false)
+            .CacheOutput("published-content");
 
         group.MapGet("/sitemap.xml", async (string slug, HttpContext http,
             IQueryHandler<GetSiteMapQuery, SiteMapDto> h, CancellationToken ct) =>
@@ -125,6 +126,21 @@ public static class SeoEndpoints
             .WithName("LlmsTxt")
             .Produces<string>(StatusCodes.Status200OK, "text/plain")
             .WithSummary("A quotable plain-text digest for AI crawlers and research agents.");
+
+        // SPEC 22's second file: the whole corpus rather than the digest. Cached like llms.txt and
+        // evicted by the same events, so an agent reads what a visitor would.
+        group.MapGet("/llms-full.txt", async (string slug,
+            IQueryHandler<GetLlmsFullTxtQuery, LlmsTxtDto> h, CancellationToken ct) =>
+        {
+            var result = await h.Handle(new GetLlmsFullTxtQuery(slug), ct);
+            return result.IsFailure
+                ? ApiResults.Problem(result.Error)
+                : Results.Text(result.Value.Content, "text/plain", Encoding.UTF8);
+        })
+            .WithName("LlmsFullTxt")
+            .Produces<string>(StatusCodes.Status200OK, "text/plain")
+            .WithSummary("Every published piece with its blocks as Markdown, the pages and the "
+                         + "threads, under headings with stable anchors. One document, the whole site.");
 
         group.MapGet("/cv", async (string slug, string? lens, Guid? focus, string? lang,
             IQueryHandler<GetCvQuery, CvDto> h, CancellationToken ct) =>

@@ -300,7 +300,7 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<int?>("Width")
                         .HasColumnType("int");
 
-                    b.Property<string>("_variants")
+                    b.Property<string>("_rendition")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("VariantsJson");

@@ -12,7 +12,8 @@ public static class WorkEndpoints
 {
     public static IEndpointRouteBuilder MapWorkEndpoints(this IEndpointRouteBuilder app)
     {
-        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false);
+        var pub = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/work").WithTags("Work (public)").WithFolioProblems(ownerOnly: false)
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
         pub.MapGet("/", async (string portfolioSlug, string? facets, string? disciplines, string? tags,
                 int? page, int? size, HttpContext http,
@@ -40,7 +41,8 @@ public static class WorkEndpoints
         })
             .WithName("GetPublishedWorkItem")
             .Produces<WorkItemDto>(StatusCodes.Status200OK)
-            .WithSummary("Drafts answer 404; renamed slugs answer 301. ?lang=ka returns the "
+            .WithSummary("Drafts answer 404; binned or archived items answer 410; renamed slugs "
+                         + "answer 301. ?lang=ka returns the "
                          + "translation if the item has one, and the language it was written in "
                          + "if it does not - which is the address the sitemap's hreflang names.");
 

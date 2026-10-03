@@ -20,7 +20,8 @@ public static class PortfolioEndpoints
 
     private static void MapPublic(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/public/portfolios").WithTags("Portfolios (public)").WithFolioProblems(ownerOnly: false);
+        var group = app.MapGroup("/api/v1/public/portfolios").WithTags("Portfolios (public)").WithFolioProblems(ownerOnly: false)
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
         group.MapGet("/{slug}", async (string slug, string? lang, HttpContext http,
             IQueryHandler<GetPublicPortfolioQuery, PublicPortfolioResult> h, CancellationToken ct) =>

@@ -67,7 +67,10 @@ public sealed record ScheduleRequest(DateTimeOffset At);
 public sealed record SubmitFeedbackRequest(
     Guid? WorkItemId, string Kind, string? AuthorName, string? AuthorEmail,
     string? AuthorContext, int? Rating, string Body,
-    bool ConsentsToPublication = false);
+    bool ConsentsToPublication = false,
+    // SPEC 7.3's guard fields; see IFormGuarded.
+    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)
+    : Folio.Api.Infrastructure.IFormGuarded;
 public sealed record ImportTestimonialRequest(
     Guid? WorkItemId, string? AuthorName, string? AuthorContext, int? Rating,
     string Body, DateTimeOffset? OriginalDate);
@@ -188,7 +191,10 @@ public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson
 
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
 
-public sealed record CvRequestRequest(string Email, string? Name, string? Context);
+public sealed record CvRequestRequest(
+    string Email, string? Name, string? Context,
+    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)
+    : Folio.Api.Infrastructure.IFormGuarded;
 public sealed record ConfirmCvImportRequest(
     CvImportDraftDto Draft, bool Profile = true, bool Experience = true, bool Education = true, bool Skills = true);
 

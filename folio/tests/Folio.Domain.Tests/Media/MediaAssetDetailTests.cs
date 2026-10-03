@@ -28,6 +28,56 @@ public static class MediaAssetDetailTests
 
         Check.Section("Media assets / fully populated");
         FullyPopulated();
+
+        Check.Section("Media assets / where the pipeline is with it");
+        StatusRules();
+    }
+
+    /// <summary>
+    /// SPEC 9's media row. An image is Processing until the worker has been through it, a video
+    /// is Ready on arrival, a ladder means done, and a failure has to say why.
+    /// </summary>
+    private static void StatusRules()
+    {
+        var owner = new UserId(Guid.NewGuid());
+
+        var image = MediaAsset.Create(owner, MediaKind.Image, "covers/a.png", "A cover").Value;
+        Check.True(image.Status == MediaStatus.Processing && image.StatusReason is null,
+            "an image starts Processing - stored, and waiting for its sizes");
+
+        var video = MediaAsset.Create(owner, MediaKind.Video, "reels/a.mp4", null, durationMs: 1000).Value;
+        Check.True(video.Status == MediaStatus.Ready,
+            "a video is Ready on arrival - nothing here resizes one");
+
+        var withLadder = MediaAsset.Create(owner, MediaKind.Image, "covers/b.png", "A cover",
+            variants: new[] { Variant(MediaVariantFormat.WebP, 400) }).Value;
+        Check.True(withLadder.Status == MediaStatus.Ready,
+            "an image registered with its ladder already made is Ready");
+
+        Check.Fails(image.MarkFailed(" "), "media.status_reason_required",
+            "a failure with no reason is refused - it would be the silence the status exists to end");
+        Check.Fails(image.MarkFailed(new string('x', MediaAsset.MaxStatusReason + 1)),
+            "media.status_reason_long", "and a reason longer than fits is refused");
+
+        Check.Ok(image.MarkFailed("  The file could not be decoded as an image.  "),
+            "a failure with a reason is recorded");
+        Check.True(image.Status == MediaStatus.Failed
+                   && image.StatusReason == "The file could not be decoded as an image.",
+            "as Failed, with the reason trimmed");
+
+        Check.Ok(image.ReplaceVariants(new[] { Variant(MediaVariantFormat.WebP, 400) }),
+            "a ladder arriving later");
+        Check.True(image.Status == MediaStatus.Ready && image.StatusReason is null,
+            "moves it to Ready and clears the old reason - the ladder is the pipeline's output");
+
+        Check.Ok(image.ReplaceVariants(Array.Empty<MediaVariant>()), "an empty ladder");
+        Check.True(image.Status == MediaStatus.Ready,
+            "changes the variants and not the status: 'nothing produced' is not 'unfinished'");
+
+        var small = MediaAsset.Create(owner, MediaKind.Image, "covers/c.png", "A tiny cover").Value;
+        Check.Ok(small.MarkReady(), "an image narrower than the smallest size is marked Ready by hand");
+        Check.True(small.Status == MediaStatus.Ready && small.Variants.Count == 0,
+            "with no ladder, because the original serves");
     }
 
     private static void VariantRules()

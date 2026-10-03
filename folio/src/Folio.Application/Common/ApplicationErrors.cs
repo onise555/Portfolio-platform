@@ -8,6 +8,14 @@ public static class ApplicationErrors
     public static readonly Error PortfolioNotFound = new("portfolio.not_found", "Portfolio not found.");
     public static readonly Error PortfolioForbidden = new("portfolio.forbidden", "Only the owner can modify this portfolio.");
     public static readonly Error WorkNotFound = new("work.not_found", "Work item not found.");
+
+    /// <summary>
+    /// SPEC 10.3: 410 for what was taken down, 404 for what was never up. A slug the public once
+    /// knew and that now leads to the bin or the archive answers this, so a crawler drops the
+    /// page and a reader is told it existed; a draft answers not-found, because to a visitor it
+    /// never did.
+    /// </summary>
+    public static readonly Error WorkGone = new("work.gone", "This work item has been taken down.");
     public static readonly Error FeedbackNotFound = new("feedback.not_found", "Feedback not found.");
     public static readonly Error ShareLinkNotFound = new("sharelink.not_found", "Share link not found.");
     public static readonly Error MediaNotFound = new("media.not_found", "Media asset not found.");

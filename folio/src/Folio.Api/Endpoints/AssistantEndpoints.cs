@@ -25,7 +25,11 @@ public static class AssistantEndpoints
     {
         var group = app.MapGroup("/api/v1/assistant")
             .WithTags("Assistant")
-            .WithFolioProblems(ownerOnly: false);
+            .WithFolioProblems(ownerOnly: false)
+            // SPEC 7.3: a token bucket, on the whole group. Every message may reach a paid model,
+            // and a conversation is bursty - the bucket lets the burst through and the refill rate
+            // caps the hour.
+            .RequireRateLimiting(RateLimitPolicies.Assistant);
 
         group.MapPost("/conversations", async (StartConversationRequest r, ICurrentUser user,
             HttpContext http, ICommandHandler<StartConversationCommand, ConversationDto> h,
@@ -133,7 +137,7 @@ public static class AssistantEndpoints
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("\"I'll pass this on\": the message and the tail of the transcript become a "
                          + "private note in the moderation queue, and the owner is told now.")
-            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
+            .RequireRateLimiting(RateLimitPolicies.Feedback);
 
         one.MapDelete("/", (Guid conversationId, string sessionKey, HttpContext http,
             ICommandHandler<EndConversationCommand, bool> h, CancellationToken ct) =>

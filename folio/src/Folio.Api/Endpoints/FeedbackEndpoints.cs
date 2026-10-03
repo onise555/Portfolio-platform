@@ -23,7 +23,8 @@ public static class FeedbackEndpoints
             .WithName("SubmitFeedback")
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("The portfolio's FeedbackPolicy decides whether it lands pending or published.")
-            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
+            .RequireRateLimiting(RateLimitPolicies.Feedback)
+            .GuardedAgainstBots();
 
         app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
                 int? page, int? size, HttpContext http,
@@ -32,6 +33,7 @@ public static class FeedbackEndpoints
             CachedResults.Public(http,
                 await h.Handle(new ListPublishedFeedbackQuery(portfolioSlug, page, size), ct), 30))
             .WithTags("Feedback (public)")
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName)
             .WithName("ListPublishedFeedback")
             .Produces<Page<FeedbackPublicDto>>(StatusCodes.Status200OK)
             .WithSummary("Published testimonials only; author emails are never projected.");

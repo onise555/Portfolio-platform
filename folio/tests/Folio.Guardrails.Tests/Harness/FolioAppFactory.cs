@@ -16,6 +16,29 @@ namespace Folio.Guardrails;
 public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
 {
     private readonly string _database = $"Data Source=folio-guardrails-{Guid.NewGuid():N}.db";
+    private readonly IReadOnlyDictionary<string, string> _settings;
+    private readonly Action<IServiceCollection>? _services;
+
+    /// <summary>
+    /// The harness every rule shares.
+    /// </summary>
+    public FolioAppFactory() : this(null, null) { }
+
+    /// <summary>
+    /// A harness of its own, for a rule that needs the application configured differently from
+    /// the shared one - a rate limit set low enough to hit, a storage that can be held open, a
+    /// database that can be taken away. Each such rule boots its own copy rather than bending the
+    /// shared one, because a setting that one section lowers is a setting every later section
+    /// then trips over.
+    /// </summary>
+    /// <param name="settings">Configuration keys applied after the defaults below, so they win.</param>
+    /// <param name="services">Registrations applied after the application's own, so they win too.</param>
+    public FolioAppFactory(
+        IReadOnlyDictionary<string, string>? settings, Action<IServiceCollection>? services = null)
+    {
+        _settings = settings ?? new Dictionary<string, string>();
+        _services = services;
+    }
 
     /// <summary>The secret the webhook section presents; the one in the host's configuration.</summary>
     public const string TelegramWebhookSecret = "guardrails-telegram-secret";
@@ -87,10 +110,24 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
         // proved at its configured value in its own section.
         builder.UseSetting("RateLimits:Credentials:PermitLimit", "200");
 
-        // Raised for the same reason. The suite leaves feedback as a visitor more than five
-        // times across its sections - the testimonial path, the consent-later path, and the
-        // notices moderated from Telegram - and the limiter is proved on the CV policy instead.
-        builder.UseSetting("RateLimits:PublicWrite:PermitLimit", "50");
+        // The same reasoning for the feedback window. The walkthrough posts to the form more than
+        // five times - a testimonial, a question, and the bot checks that refuse before the handler
+        // and still spend a permit - and the sliding window is proved at a small limit on its own
+        // harness, in RateLimitShapeTests.
+        builder.UseSetting("RateLimits:Feedback:PermitLimit", "200");
+
+        // And the assistant's bucket: the walkthrough talks to it from several sections - the
+        // tools, the stream, the handoff, the owner's copilot, Telegram - well past twenty
+        // messages a minute from one address. The bucket is proved at its real size on its own
+        // harness in RateLimitShapeTests.
+        builder.UseSetting("RateLimits:Assistant:TokenLimit", "500");
+        builder.UseSetting("RateLimits:Assistant:TokensPerPeriod", "500");
+
+        // Public 404s are cached for a minute in production and the eviction that clears them
+        // rides the outbox, which is switched off here - so a draft read once before it was
+        // published would stay a 404 for every later section. Off in the shared harness; proved
+        // on its own in NegativeCacheTests.
+        builder.UseSetting("OutputCache:NegativeSeconds", "0");
 
         // Quiet, and no log files left behind by a test run.
         // ARCHITECTURE 06's budgets are only budgets when something counts. Enabled here and
@@ -99,6 +136,9 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
 
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("Serilog:WriteTo:1:Name", "Console");
+
+        foreach (var (key, value) in _settings) builder.UseSetting(key, value);
+        if (_services is not null) builder.ConfigureServices(_services);
     }
 
     private static string ApiContentRoot()

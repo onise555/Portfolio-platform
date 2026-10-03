@@ -546,6 +546,10 @@ public sealed class FakeBinnedWorkItems : IBinnedWorkItems
     public Task<WorkItem?> GetById(WorkItemId id, CancellationToken ct) =>
         Task.FromResult(_work.Items.TryGetValue(id, out var item) ? item : null);
 
+    public Task<WorkItem?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct) =>
+        Task.FromResult(_work.Items.Values.FirstOrDefault(w =>
+            w.PortfolioId == portfolioId && w.Slug.Value == slug && w.DeletedAt != null));
+
     public Task<IReadOnlyList<WorkItem>> ListForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<WorkItem>>(_work.Items.Values
             .Where(w => w.PortfolioId == portfolioId && w.DeletedAt != null)

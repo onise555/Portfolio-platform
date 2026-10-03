@@ -42,6 +42,8 @@ public sealed class SuiteTests
             $"{suite} has no build output. It is referenced by this project, so this means the "
             + "build did not produce it - not that the suite failed.");
 
+        CarryMutatedDomain(executable!);
+
         var process = Process.Start(new ProcessStartInfo(executable!)
         {
             RedirectStandardOutput = true,
@@ -71,6 +73,28 @@ public sealed class SuiteTests
     /// newest matching build. Configuration is not assumed: a Release run must find the Release
     /// output, and hard-coding Debug is how an adapter silently tests yesterday's binary.
     /// </summary>
+    /// <summary>
+    /// Lets a mutant reach the tests that would kill it.
+    ///
+    /// <para>BUILD-PLAN H9. Stryker injects one Folio.Domain.dll carrying every mutant into THIS
+    /// project's output and switches a mutant on through an environment variable the test process
+    /// passes to its children. The suites run from their own output, which holds the build's copy,
+    /// so the first run scored 0.00 %: seventeen mutants of Slug.cs, seventeen survivors, and not
+    /// one of them had been loaded. Carrying the assembly beside this adapter across to the suite
+    /// before it starts is the whole difference. Outside Stryker both copies came from the same
+    /// build and nothing is copied.</para>
+    /// </summary>
+    private static void CarryMutatedDomain(string executable)
+    {
+        var mutated = Path.Combine(AppContext.BaseDirectory, "Folio.Domain.dll");
+        var target = Path.Combine(Path.GetDirectoryName(executable)!, "Folio.Domain.dll");
+
+        if (!File.Exists(mutated) || !File.Exists(target)) return;
+        if (File.ReadAllBytes(mutated).AsSpan().SequenceEqual(File.ReadAllBytes(target))) return;
+
+        File.Copy(mutated, target, overwrite: true);
+    }
+
     private static string? LocateSuite(string suite)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

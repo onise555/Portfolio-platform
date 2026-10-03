@@ -34,7 +34,8 @@ public static class CvRequestEndpoints
             .WithName("RequestCv")
             .Produces(StatusCodes.Status202Accepted)
             .WithSummary("Sends a signed, expiring link - not an attachment. MX checked, capped daily.")
-            .RequireRateLimiting(RateLimitPolicies.CvRequest);
+            .RequireRateLimiting(RateLimitPolicies.CvRequest)
+            .GuardedAgainstBots();
 
         var suppressions = app.MapGroup("/api/v1/suppressions")
             .WithTags("Notifications").WithFolioProblems();

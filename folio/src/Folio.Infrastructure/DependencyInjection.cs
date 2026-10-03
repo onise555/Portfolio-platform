@@ -102,6 +102,9 @@ public static class DependencyInjection
         services.AddScoped<IOutboxMessageHandler, Notifications.ChatHandoffNotificationHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.BuildFailedNotificationHandler>();
         services.AddScoped<Notifications.BuildFailureReporter>();
+        // SPEC 10.5: publish → OG image. A page that names no picture gets one drawn.
+        services.AddScoped<IOutboxMessageHandler, Seo.WorkItemOpenGraphCard>();
+        services.AddScoped<IOutboxMessageHandler, Seo.PortfolioOpenGraphCard>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
@@ -147,6 +150,11 @@ public static class DependencyInjection
         services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();
         services.AddScoped<INotificationSender, Notifications.TelegramSender>();
         services.AddScoped<Notifications.TelegramWebhookProcessor>();
+        // SPEC 7.3: the challenge on public forms. Off without a secret, like every integration.
+        services.AddHttpClient<ITurnstileVerifier, Security.TurnstileVerifier>().AddFolioResilience();
+
+        // SPEC 6.1's last step: purge-by-tag at the edge. Off without a zone and a token.
+        services.AddHttpClient<ICdnPurger, Caching.CloudflarePurger>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
         services.AddScoped<INotificationSender, Notifications.EmailSender>();
@@ -257,6 +265,8 @@ public static class DependencyInjection
             services.Configure<Repositories.GitHubOptions>(configuration.GetSection("GitHub"));
             services.Configure<Copilot.CopilotOptions>(configuration.GetSection("Copilot"));
             services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
+            services.Configure<Security.TurnstileOptions>(configuration.GetSection("Turnstile"));
+            services.Configure<Caching.CloudflareOptions>(configuration.GetSection("Cloudflare"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -283,6 +293,8 @@ public static class DependencyInjection
             services.Configure<Repositories.GitHubOptions>(_ => { });
             services.Configure<Copilot.CopilotOptions>(_ => { });
             services.Configure<Visits.VisitOptions>(_ => { });
+            services.Configure<Security.TurnstileOptions>(_ => { });
+            services.Configure<Caching.CloudflareOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();

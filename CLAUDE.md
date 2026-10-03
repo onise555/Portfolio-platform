@@ -17,10 +17,10 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 193 types, 69 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 224 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 194 types, 70 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 225 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 237 Minimal API endpoints, 507 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 238 Minimal API endpoints, 513 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -31,7 +31,9 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own
   process; `run-tests.ps1` / `run-tests.sh` is what writes `docs/VERIFICATION.md`.
-  A clean build emits 66 analyzer warnings: 24 in `src/`, 42 in the test projects.
+  A clean build emits 1324 analyzer warnings across 63 distinct rules: 402 in `src/`, 910 in the
+  test projects. Three third-party analyzers (Sonar, Meziantou, Roslynator) run beside the
+  compiler's own; `folio/analyzer-ceiling.txt` is the ratchet.
 
 Full inventory in `BACKEND-MAP.md`.
 

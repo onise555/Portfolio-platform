@@ -30,5 +30,6 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Sentry.AspNetCore" />
   </ItemGroup>
 </Project>

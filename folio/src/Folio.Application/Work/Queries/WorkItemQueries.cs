@@ -51,15 +51,17 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
     private readonly IWorkItemRepository _work;
     private readonly ISlugRedirectStore _redirects;
     private readonly IMediaAssetRepository _media;
+    private readonly IBinnedWorkItems _binned;
 
     public GetPublishedWorkItemHandler(
         IPortfolioRepository portfolios, IWorkItemRepository work, ISlugRedirectStore redirects,
-        IMediaAssetRepository media)
+        IMediaAssetRepository media, IBinnedWorkItems binned)
     {
         _portfolios = portfolios;
         _work = work;
         _redirects = redirects;
         _media = media;
+        _binned = binned;
     }
 
     public async Task<Result<PublicWorkItemResult>> Handle(GetPublishedWorkItemQuery q, CancellationToken ct)
@@ -79,6 +81,19 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
                 new PublicWorkItemResult(
                     WorkItemProjection.ToDto(item, summarise: true, language: q.Language, media: media), null));
         }
+
+        // SPEC 10.3: 410 for what was taken down, 404 for what was never up. Archiving files a
+        // published item away; binning hides it behind the query filter, so the bin is asked
+        // directly. Either way the slug was once public, and a reader - or a crawler deciding
+        // whether to keep the page - is told it was taken down rather than that it never existed.
+        // A draft that was binned answers not-found like any draft: nobody outside ever saw it.
+        if (item is { State: PublicationState.Archived })
+            return Result<PublicWorkItemResult>.Fail(ApplicationErrors.WorkGone);
+
+        if (item is null
+            && await _binned.GetBySlug(portfolio.Id, q.WorkSlug, ct) is { } binned
+            && binned.State != PublicationState.Draft)
+            return Result<PublicWorkItemResult>.Fail(ApplicationErrors.WorkGone);
 
         // Only a genuinely absent slug can be a rename; a draft was never reachable under it.
         //

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Folio.Domain.Common;
+using Folio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,9 +22,24 @@ namespace Folio.Api.Common;
 /// request produces the same malformed request. It contradicts the contract the rest of the API
 /// keeps, where everything the caller got wrong is a 4xx carrying a stable code. And it fills the
 /// error log with entries that are not errors, which is how a real one goes unnoticed.</para>
+///
+/// <para>And a second exception, from SPEC 9's degradation matrix: <b>DB down → 503 + retry-after</b>.
+/// A database that cannot be reached is not a fault in this process and not the caller's mistake;
+/// it is the one failure a client should wait out and try again, and 503 with <c>Retry-After</c>
+/// is how HTTP says exactly that. Answering 500 told a client "do not retry" about the one case
+/// where retrying is right, and told an operator "the application is broken" about the one case
+/// where it is not. The provider-specific knowledge of what "unreachable" looks like lives in
+/// <see cref="DatabaseUnavailable"/>, beside the providers.</para>
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
+    /// <summary>How long a client is told to wait. Short: an outage this process can see is
+    /// usually a restart, and five seconds is a restart.</summary>
+    public const int RetryAfterSeconds = 5;
+
+    public static readonly Error Unavailable = new("db.unavailable",
+        "The database could not be reached. Retry in a few seconds.");
+
     private readonly ILogger<GlobalExceptionHandler> _logger;
 
     public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) => _logger = logger;
@@ -32,11 +49,18 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         var traceId = httpContext.TraceIdentifier;
 
-        var problem = exception is BadHttpRequestException malformed
-            ? Malformed(httpContext, malformed, traceId)
-            : Unexpected(httpContext, exception, traceId);
+        var problem = exception switch
+        {
+            BadHttpRequestException malformed => Malformed(httpContext, malformed, traceId),
+            _ when DatabaseUnavailable.Matches(exception) => DatabaseDown(httpContext, exception, traceId),
+            _ => Unexpected(httpContext, exception, traceId),
+        };
 
         httpContext.Response.StatusCode = problem.Status!.Value;
+
+        if (problem.Status == StatusCodes.Status503ServiceUnavailable)
+            httpContext.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;
     }
@@ -70,6 +94,26 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 : exception.Message,
             Status = exception.StatusCode,
             Extensions = { ["code"] = "request.malformed", ["traceId"] = traceId }
+        };
+    }
+
+    /// <summary>
+    /// The database is not answering. Logged at Error - it is an outage - but with the message
+    /// that names it as one, so the log reads "the database is down" rather than a stack trace
+    /// per request that somebody has to recognise as the same thing a hundred times.
+    /// </summary>
+    private ProblemDetails DatabaseDown(HttpContext context, Exception exception, string traceId)
+    {
+        _logger.LogError(exception,
+            "Database unavailable on {Method} {Path}; answered 503 (trace {TraceId}).",
+            context.Request.Method, context.Request.Path, traceId);
+
+        return new ProblemDetails
+        {
+            Title = "The database is unavailable.",
+            Detail = Unavailable.Message,
+            Status = StatusCodes.Status503ServiceUnavailable,
+            Extensions = { ["code"] = Unavailable.Code, ["traceId"] = traceId }
         };
     }
 

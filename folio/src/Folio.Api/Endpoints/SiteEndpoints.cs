@@ -40,7 +40,8 @@ public static class SiteEndpoints
 
         // Pages are read publicly. A privacy notice nobody can read is not a privacy notice.
         var publicPages = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/pages")
-            .WithTags("Pages (public)").WithFolioProblems(ownerOnly: false);
+            .WithTags("Pages (public)").WithFolioProblems(ownerOnly: false)
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
         publicPages.MapGet("/", async (string portfolioSlug, string? lang, HttpContext http,
                 IQueryHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>> h, CancellationToken ct) =>
