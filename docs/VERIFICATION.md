@@ -8,5 +8,5 @@ which is the point. A number nobody types is a number that cannot drift.
 | `Folio.Domain.Tests` | 1055 |
 | `Folio.Application.Tests` | 463 |
 | `Folio.Infrastructure.Tests` | 451 |
-| `Folio.Guardrails.Tests` | 767 |
-| **Total** | **2736** |
+| `Folio.Guardrails.Tests` | 771 |
+| **Total** | **2740** |

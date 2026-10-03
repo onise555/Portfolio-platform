@@ -31,6 +31,9 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+    // SPEC 9: error tracking, only when a DSN says where to send it.
+    builder.AddFolioSentry();
+
     // ---- Composition root ---------------------------------------------------
     builder.Services.AddFolioApplication();
 

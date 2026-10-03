@@ -44,6 +44,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.0.0-beta.12" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0" />
 
+    <!-- SPEC 9: error tracking. Registered only when a DSN is configured - see SentryGate. -->
+    <PackageVersion Include="Sentry.AspNetCore" Version="6.12.0" />
+
     <PackageVersion Include="Fido2" Version="4.0.1" />
     <!-- 9.0.x because Fido2 4.0.1 requires it. The package still targets net8.0, so this is a
          version bump rather than a framework change. -->

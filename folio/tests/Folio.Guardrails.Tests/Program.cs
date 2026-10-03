@@ -11,6 +11,7 @@ await using var app = new FolioAppFactory();
 
 EfModelRules.Run(app);
 ContainerRules.Run(app);
+SentryRules.Run(app);
 AuthorizationRules.Run(app);
 AuthorizationRules.ErrorStatusMapping();
 AuthorizationRules.EveryActorIsUsed();
