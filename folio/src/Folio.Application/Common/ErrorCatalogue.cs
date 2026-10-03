@@ -187,6 +187,8 @@ public static class ErrorCatalogue
         new("grid.span_rules", "At most {value} span rules."),
         new("keyframe.progress_range", "Keyframe progress must be within [0,1]."),
         new("language.name", "Language name is required (max 40 chars)."),
+        new("media.status_reason_long", "A status reason is at most {value} chars."),
+        new("media.status_reason_required", "A failed asset has to say why, or nobody can fix it."),
         new("profession.discipline_unknown", "No such discipline: {value}."),
         new("profession.disciplines", "A profession shows at least one and at most {value} disciplines."),
         new("profession.disciplines_duplicate", "A discipline is listed once per profession."),

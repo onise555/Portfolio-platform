@@ -11,8 +11,9 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     public const int MaxPlaceholder = 200;
     public const int MaxContentType = 100;
     public const int MaxVariants = 24;
+    public const int MaxStatusReason = 300;
 
-    private readonly List<MediaVariant> _variants = new();
+    private MediaRendition _rendition = MediaRendition.Pending();
 
     private MediaAsset(
         MediaId id, UserId ownerId, MediaKind kind, string storageKey, string? altText,
@@ -32,7 +33,12 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         Placeholder = placeholder;
         Bytes = bytes;
         ContentType = contentType;
-        _variants.AddRange(variants);
+
+        // An image is not finished when it is stored: the worker still has to make the sizes a
+        // page serves. A video is - nothing here resizes one - so it is servable at once.
+        _rendition = kind == MediaKind.Image
+            ? MediaRendition.Pending(variants)
+            : MediaRendition.Served(variants);
     }
 
     /// <summary>
@@ -133,7 +139,16 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     /// wrong bytes at full confidence. The cap exists because the whole set is written into the
     /// markup of every page that shows the image.</para>
     /// </summary>
-    public IReadOnlyList<MediaVariant> Variants => _variants;
+    public IReadOnlyList<MediaVariant> Variants => _rendition.Variants;
+
+    /// <summary>
+    /// Where the asset is in the pipeline. An image starts <see cref="MediaStatus.Processing"/>
+    /// and the worker moves it on; a video is <see cref="MediaStatus.Ready"/> from the start.
+    /// </summary>
+    public MediaStatus Status => _rendition.Status;
+
+    /// <summary>Why the pipeline gave up, when it did. Null otherwise.</summary>
+    public string? StatusReason => _rendition.Reason;
 
     public static Result<MediaAsset> Create(
         UserId ownerId, MediaKind kind, string storageKey,
@@ -178,6 +193,34 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
             MediaId.New(), ownerId, kind, storageKey.Trim(), altText?.Trim(), width, height,
             focalX, focalY, durationMs, Clean(placeholder), bytes, Clean(contentType),
             encodings.ToList()));
+    }
+
+    /// <summary>
+    /// The pipeline finished and there was nothing to make: a source narrower than the smallest
+    /// size a page asks for, which the original serves perfectly well. Ready, with no ladder.
+    /// </summary>
+    public Result MarkReady()
+    {
+        _rendition = _rendition with { Status = MediaStatus.Ready, Reason = null };
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The pipeline gave up, and says why. The reason is required: a Failed with no reason is
+    /// the same silence this status exists to end.
+    /// </summary>
+    public Result MarkFailed(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return Result.Fail(new Error("media.status_reason_required",
+                "A failed asset has to say why, or nobody can fix it."));
+
+        if (reason.Trim().Length > MaxStatusReason)
+            return Result.Fail(new Error("media.status_reason_long",
+                $"A status reason is at most {MaxStatusReason} chars."));
+
+        _rendition = _rendition with { Status = MediaStatus.Failed, Reason = reason.Trim() };
+        return Result.Ok();
     }
 
     public Result UpdateDimensions(int? width, int? height)
@@ -293,9 +336,13 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         var check = ValidateVariants(variants);
         if (check.IsFailure) return check;
 
-        var copy = variants.ToList();
-        _variants.Clear();
-        _variants.AddRange(copy);
+        // A ladder is the pipeline's output, so having one means the pipeline is done: Ready, and
+        // any earlier failure is over. An empty ladder changes the variants and nothing else -
+        // "nothing produced" is not the same claim as "finished", and MarkReady makes that one.
+        _rendition = variants.Count > 0
+            ? new MediaRendition(MediaStatus.Ready, null, variants.ToList())
+            : _rendition with { Variants = Array.Empty<MediaVariant>() };
+
         return Result.Ok();
     }
 

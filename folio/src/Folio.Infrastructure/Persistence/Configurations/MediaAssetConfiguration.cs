@@ -21,12 +21,19 @@ public sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsse
         b.Property(x => x.FocalX).HasPrecision(4, 3);
         b.Property(x => x.FocalY).HasPrecision(4, 3);
 
-        b.Property<List<MediaVariant>>("_variants")
+        // Still VariantsJson in the table: the document that was the ladder is now the ladder
+        // plus the status of the run that made it, and the column did not change shape - only
+        // what the JSON inside it says, which the converter absorbs on read. No migration: the
+        // model's property follows the field's name, and the snapshot records the rename against
+        // the same column.
+        b.Property<MediaRendition>("_rendition")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasColumnName("VariantsJson")
-            .HasConversion(Persist.MediaVariants, Persist.ListComparer<MediaVariant>());
+            .HasConversion(Persist.MediaRendition, Persist.MediaRenditionComparer);
 
         b.Ignore(x => x.Variants);
+        b.Ignore(x => x.Status);
+        b.Ignore(x => x.StatusReason);
         b.Ignore(x => x.DomainEvents);
     }
 }

@@ -284,7 +284,7 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<int?>("Width")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("_variants")
+                    b.Property<string>("_rendition")
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("VariantsJson");

@@ -1,6 +1,6 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 168 domain types, 63 enums, 202 endpoints,
+Extracted from the source, not from memory. 169 domain types, 64 enums, 202 endpoints,
 196 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
@@ -52,6 +52,7 @@ enum LayoutPrimitive { Stack, Grid, Masonry, Split, Carousel, Scene3D, Marquee, 
 enum MediaFit { Cover, Contain, Fill }
 enum MediaKind { Image, Video }
 enum MediaLayout { Inline, Wide, FullBleed }
+enum MediaStatus { Processing, Ready, Failed }
 enum ModerationStatus { Pending, Published, Rejected }
 enum MotionIntensity { Minimal, Standard, Expressive }
 enum MotionTrigger { OnLoad, OnScrollEnter, OnScrollProgress, OnHover, OnPress, OnInView, Continuous }
@@ -198,7 +199,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 | Concern | Detail |
 |---|---|
-| Errors | 462 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 464 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
