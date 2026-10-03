@@ -14,6 +14,13 @@ public interface IVisitSessionRepository
     void Add(VisitSession session);
 }
 
+public interface IVisitRollupRepository
+{
+    /// <summary>The days in the window that have a rollup, oldest first. Days with no traffic have no row.</summary>
+    Task<IReadOnlyList<VisitDailyRollup>> ListBetween(
+        PortfolioId portfolioId, DateOnly from, DateOnly to, CancellationToken ct);
+}
+
 /// <summary>
 /// SPEC 4.2's weights and threshold. A port rather than a value, because the numbers come from
 /// configuration (<c>Visits:Weights</c>, <c>Visits:HighIntentThreshold</c>) and the application

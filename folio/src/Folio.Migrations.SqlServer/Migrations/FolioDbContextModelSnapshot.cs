@@ -1195,6 +1195,55 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Folio.Domain.Visits.VisitDailyRollup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AvgDwellMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Countries")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("CountriesJson");
+
+                    b.Property<int>("CvDownloads")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TopPages")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TopPagesJson");
+
+                    b.Property<string>("TopReferrers")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TopReferrersJson");
+
+                    b.Property<int>("UniqueSessions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("VisitDailyRollups", (string)null);
+                });
+
             modelBuilder.Entity("Folio.Domain.Visits.VisitSession", b =>
                 {
                     b.Property<Guid>("Id")

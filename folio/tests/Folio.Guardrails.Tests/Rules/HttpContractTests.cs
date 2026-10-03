@@ -4731,6 +4731,34 @@ public static class HttpContractTests
                    && !Regex.IsMatch(sessionsJson, @"""(ip|ipAddress|userAgent|fingerprint)"""),
             "nothing in the owner's view could identify the person");
 
+        // The summary reads from rollups, which the hourly job writes. One is written here the way
+        // the job would write it, so the read can be asserted against known numbers.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var pid = new Folio.Domain.Common.PortfolioId(portfolioId);
+            var raw = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .ToListAsync(db.VisitSessions.Where(s => s.PortfolioId == pid));
+
+            db.VisitDailyRollups.Add(Folio.Domain.Visits.VisitDailyRollup.Build(
+                pid, DateOnly.FromDateTime(DateTime.UtcNow), raw, DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync();
+        }
+
+        var summary = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/summary?days=7");
+        Check.True(summary.IsSuccessStatusCode, $"the owner reads the summary ({(int)summary.StatusCode})");
+
+        using (var doc = JsonDocument.Parse(await summary.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+            Check.True(root.GetProperty("days").GetInt32() == 7 && root.GetProperty("series").GetArrayLength() == 1,
+                "seven days, one of which has a rollup");
+            Check.True(root.GetProperty("visits").GetInt32() >= 1
+                       && root.GetProperty("topPages").EnumerateArray().Any(p => p.GetProperty("key").GetString() == "/work/ledger"),
+                "and the day's numbers are the batch's");
+            Check.True(root.GetProperty("countries").EnumerateArray().Any(c => c.GetProperty("key").GetString() == "DE"),
+                "with the country counted, not the visitor");
+        }
     }
 
     /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>

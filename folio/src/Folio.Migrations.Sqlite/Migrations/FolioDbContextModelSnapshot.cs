@@ -1190,6 +1190,55 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Folio.Domain.Visits.VisitDailyRollup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AvgDwellMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ComputedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Countries")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CountriesJson");
+
+                    b.Property<int>("CvDownloads")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TopPages")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TopPagesJson");
+
+                    b.Property<string>("TopReferrers")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TopReferrersJson");
+
+                    b.Property<int>("UniqueSessions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("VisitDailyRollups", (string)null);
+                });
+
             modelBuilder.Entity("Folio.Domain.Visits.VisitSession", b =>
                 {
                     b.Property<Guid>("Id")

@@ -25,3 +25,17 @@ public sealed class VisitSessionRepository : IVisitSessionRepository
 
     public void Add(VisitSession session) => _db.VisitSessions.Add(session);
 }
+
+public sealed class VisitRollupRepository : IVisitRollupRepository
+{
+    private readonly FolioDbContext _db;
+
+    public VisitRollupRepository(FolioDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<VisitDailyRollup>> ListBetween(
+        PortfolioId portfolioId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        await _db.VisitDailyRollups.AsNoTracking()
+            .Where(r => r.PortfolioId == portfolioId && r.Date >= from && r.Date <= to)
+            .OrderBy(r => r.Date)
+            .ToListAsync(ct);
+}

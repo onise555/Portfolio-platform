@@ -16,16 +16,31 @@ public sealed class VisitWeightsOptions
 
 /// <summary>
 /// The <c>Visits</c> section. ADR-25: absent, every value below is its default and the module
-/// runs - a visit is first-party, so there is no integration to switch off.
+/// runs; <c>Enabled: false</c> switches the rollup and retention job off while ingestion keeps
+/// accepting batches, so a deployment can pause the housekeeping without losing the day.
 /// </summary>
 public sealed class VisitOptions
 {
+    public bool Enabled { get; set; } = true;
+
     public VisitWeightsOptions Weights { get; set; } = new();
 
     public double HighIntentThreshold { get; set; } = EngagementWeights.DefaultHighIntentThreshold;
+
+    /// <summary>How often the day's numbers are recomputed and the old raw rows removed.</summary>
+    public TimeSpan RollupInterval { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>A pause after start, so a restart loop does not become a rollup loop.</summary>
+    public TimeSpan StartDelay { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>SPEC 23: raw sessions and events live this long, then only the rollups remain.</summary>
+    public int RetentionDays { get; set; } = 90;
+
+    /// <summary>How many stale sessions one pass deletes before saving. Bounded so a first pass over a long backlog is many small transactions.</summary>
+    public int RetentionBatchSize { get; set; } = 500;
 }
 
-/// <summary>The weights and threshold, read per request from configuration.</summary>
+/// <summary>The weights and threshold, read once per request from configuration.</summary>
 public sealed class ConfiguredEngagementPolicy : IEngagementPolicy
 {
     private readonly IOptionsMonitor<VisitOptions> _options;

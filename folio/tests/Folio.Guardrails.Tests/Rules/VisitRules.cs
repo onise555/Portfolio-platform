@@ -37,7 +37,7 @@ public static class VisitRules
         using var scope = app.Services.CreateScope();
         var model = scope.ServiceProvider.GetRequiredService<FolioDbContext>().Model;
 
-        foreach (var clr in new[] { typeof(VisitSession) })
+        foreach (var clr in new[] { typeof(VisitSession), typeof(VisitDailyRollup) })
         {
             var entity = model.FindEntityType(clr);
 

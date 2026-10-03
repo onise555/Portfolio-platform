@@ -1,5 +1,6 @@
 using Folio.Application.Contracts;
 using Folio.Application.Visits;
+using Folio.Domain.Common;
 using Folio.Domain.Visits;
 using Folio.TestKit;
 
@@ -7,7 +8,7 @@ namespace Folio.Application.Tests;
 
 /// <summary>
 /// SPEC 4 through the use cases: a batch lands on the right session, the headers are reduced to
-/// what may be kept, the threshold is configuration, and a stranger reads nothing.
+/// what may be kept, the dashboard reads from rollups, and a stranger reads nothing.
 /// </summary>
 public static class VisitUseCaseTests
 {
@@ -88,6 +89,29 @@ public static class VisitUseCaseTests
         w.Engagement.HighIntentThreshold = EngagementWeights.DefaultHighIntentThreshold;
 
         Check.Section("Visits / the owner's reads");
+
+        var today = DateOnly.FromDateTime(w.Clock.UtcNow.UtcDateTime);
+        w.Rollups.Items.Add(VisitDailyRollup.Build(new PortfolioId(portfolioId), today, w.Visits.Items, w.Clock.UtcNow));
+        w.Rollups.Items.Add(VisitDailyRollup.Build(new PortfolioId(portfolioId), today.AddDays(-40), Array.Empty<VisitSession>(), w.Clock.UtcNow));
+
+        var summary = new GetVisitSummaryHandler(w.Portfolios, w.Rollups, w.Clock);
+
+        var month = await summary.Handle(new GetVisitSummaryQuery(owner, portfolioId, null), default);
+        Check.Ok(month, "the owner asks for the default window");
+        Check.True(month.Value.Days == 30 && month.Value.To == today && month.Value.From == today.AddDays(-29),
+            "which is the last thirty days, today included");
+        Check.True(month.Value.Series.Count == 1 && month.Value.Visits == 5 && month.Value.UniqueSessions == 3,
+            $"and sums the rollups inside it: {month.Value.Visits} visits over {month.Value.UniqueSessions} sessions");
+        Check.True(month.Value.TopPages.Any(p => p.Key == "/" && p.Count == 2), "with the top pages merged");
+        Check.True(month.Value.Countries.SequenceEqual(new[] { new RollupEntryDto("GE", 2) }),
+            "and the countries - two sessions had one, one had none");
+
+        var year = await summary.Handle(new GetVisitSummaryQuery(owner, portfolioId, 400), default);
+        Check.True(year.Value.Days == 365 && year.Value.Series.Count == 2,
+            "a window is at most a year, and a wider one reaches the older rollup");
+
+        Check.Fails(await summary.Handle(new GetVisitSummaryQuery(Guid.NewGuid(), portfolioId, 30), default),
+            "portfolio.forbidden", "a stranger is refused the summary");
 
         var recent = new ListRecentVisitSessionsHandler(w.Portfolios, w.Visits);
         var sessions = await recent.Handle(new ListRecentVisitSessionsQuery(owner, portfolioId, 2), default);

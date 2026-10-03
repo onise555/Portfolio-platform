@@ -137,3 +137,9 @@ public readonly record struct VisitSessionId(Guid Value)
     public static VisitSessionId New() => new(Guid.NewGuid());
     public override string ToString() => Value.ToString("N");
 }
+
+public readonly record struct VisitRollupId(Guid Value)
+{
+    public static VisitRollupId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}

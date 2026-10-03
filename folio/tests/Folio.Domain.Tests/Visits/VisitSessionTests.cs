@@ -185,6 +185,47 @@ public static class VisitSessionTests
             .Select(_ => Event(InteractionKind.BlockRead, "b")).ToList();
         Check.Fails(full.Record(Array.Empty<PageVisit>(), manyEvents, weights, threshold, clock),
             "visit.events_full", "and five hundred and one events are refused whole rather than truncated");
+
+        Check.Section("Visits / a day's rollup is arithmetic over sessions");
+
+        var day = new DateOnly(2026, 9, 1);
+        var midnight = new DateTimeOffset(2026, 9, 1, 23, 50, 0, TimeSpan.Zero);
+        var rollupClock = new FixedClock { UtcNow = midnight };
+
+        var a = Start(portfolio, sessionId: "a", country: "DE", referrer: "https://www.linkedin.com/").Value;
+        a.Record(new[] { Page("/", 10_000, at), Page("/work/ledger", 30_000, at.AddMinutes(1)) },
+            new[] { Event(InteractionKind.CvDownloaded, null, at.AddMinutes(2)) }, weights, threshold, rollupClock);
+
+        var b = Start(portfolio, sessionId: "b", country: "GE", referrer: "https://t.co/x").Value;
+        b.Record(new[] { Page("/work/ledger", 20_000, at.AddHours(2)) }, Array.Empty<InteractionEvent>(), weights, threshold, rollupClock);
+
+        // Spans midnight: one page today, one tomorrow. Each counts on its own day.
+        var c = Start(portfolio, sessionId: "c", country: "DE", referrer: null).Value;
+        c.Record(new[] { Page("/", 40_000, midnight), Page("/method", 40_000, midnight.AddMinutes(20)) },
+            new[] { Event(InteractionKind.CvDownloaded, null, midnight.AddMinutes(20)) }, weights, threshold, rollupClock);
+
+        var rollup = VisitDailyRollup.Build(portfolio, day, new[] { a, b, c }, rollupClock.UtcNow);
+
+        Check.True(rollup.Visits == 4, $"four page visits fell on the day ({rollup.Visits})");
+        Check.True(rollup.UniqueSessions == 3, $"from three sessions ({rollup.UniqueSessions})");
+        Check.True(rollup.AvgDwellMs == 25_000, $"the average dwell is of the day's pages: (10+30+20+40)/4 s ({rollup.AvgDwellMs})");
+        Check.True(rollup.TopPages.Count == 2 && rollup.TopPages[0] == new RollupEntry("/", 2)
+                   && rollup.TopPages[1] == new RollupEntry("/work/ledger", 2),
+            "top pages are counted and ordered, ties by name");
+        Check.True(rollup.TopReferrers.SequenceEqual(new[] { new RollupEntry("t.co", 1), new RollupEntry("www.linkedin.com", 1) }),
+            "referrers are hosts, one per session, and a session with none is not a referrer");
+        Check.True(rollup.Countries.SequenceEqual(new[] { new RollupEntry("DE", 2), new RollupEntry("GE", 1) }),
+            "countries are counted per session");
+        Check.True(rollup.CvDownloads == 1, $"one CV download happened on the day; the other was after midnight ({rollup.CvDownloads})");
+
+        var tomorrow = VisitDailyRollup.Build(portfolio, day.AddDays(1), new[] { a, b, c }, rollupClock.UtcNow);
+        Check.True(tomorrow.Visits == 1 && tomorrow.UniqueSessions == 1 && tomorrow.CvDownloads == 1 && tomorrow.AvgDwellMs == 40_000,
+            "and the page after midnight is tomorrow's, with its CV download");
+
+        var id = rollup.Id;
+        rollup.Refresh(new[] { a }, rollupClock.UtcNow.AddHours(1));
+        Check.True(rollup.Id == id && rollup.Visits == 2 && rollup.UniqueSessions == 1,
+            "refreshing recomputes in place and keeps the row's identity");
     }
 
     private static Result<VisitSession> Start(

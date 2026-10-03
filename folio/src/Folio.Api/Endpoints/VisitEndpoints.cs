@@ -40,6 +40,14 @@ public static class VisitEndpoints
         var owner = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/visits")
             .WithTags("Visits").WithFolioProblems();
 
+        owner.MapGet("/summary", (Guid portfolioId, int? days, ICurrentUser user,
+                IQueryHandler<GetVisitSummaryQuery, VisitSummaryDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetVisitSummaryQuery(actor, portfolioId, days), ct)))
+            .WithName("GetVisitSummary")
+            .Produces<VisitSummaryDto>(StatusCodes.Status200OK)
+            .WithSummary("Totals and top lists for the last ?days= days (default 30), from the daily "
+                         + "rollups - so it answers the same after the raw sessions have been forgotten.");
+
         owner.MapGet("/sessions", (Guid portfolioId, int? take, ICurrentUser user,
                 IQueryHandler<ListRecentVisitSessionsQuery, IReadOnlyList<VisitSessionDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListRecentVisitSessionsQuery(actor, portfolioId, take), ct)))

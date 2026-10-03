@@ -21,6 +21,18 @@ public sealed class FakeVisitSessionRepository : IVisitSessionRepository
     public void Add(VisitSession session) => Items.Add(session);
 }
 
+public sealed class FakeVisitRollupRepository : IVisitRollupRepository
+{
+    public readonly List<VisitDailyRollup> Items = new();
+
+    public Task<IReadOnlyList<VisitDailyRollup>> ListBetween(
+        PortfolioId portfolioId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<VisitDailyRollup>>(Items
+            .Where(r => r.PortfolioId == portfolioId && r.Date >= from && r.Date <= to)
+            .OrderBy(r => r.Date)
+            .ToList());
+}
+
 /// <summary>The defaults, settable so a test can lower the bar.</summary>
 public sealed class FakeEngagementPolicy : IEngagementPolicy
 {

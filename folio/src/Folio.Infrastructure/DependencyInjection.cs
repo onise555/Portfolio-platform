@@ -88,6 +88,7 @@ public static class DependencyInjection
         // section; the aggregate raises HighIntentVisitor once per session and this is what
         // hears it.
         services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
+        services.AddScoped<IVisitRollupRepository, Visits.VisitRollupRepository>();
         services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
         services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
@@ -215,6 +216,9 @@ public static class DependencyInjection
         services.AddHostedService<IdempotencySweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
         services.AddHostedService<Seo.LinkRotChecker>();
+
+        // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
+        services.AddHostedService<Visits.VisitRollupJob>();
 
         // The resizer and the worker that feeds it. The queue is the database: an image asset
         // with no variants is the work item, so nothing is lost to a crash and nothing needs an

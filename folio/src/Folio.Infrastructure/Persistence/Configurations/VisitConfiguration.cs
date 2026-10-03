@@ -1,5 +1,6 @@
 using Folio.Domain.Visits;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -43,7 +44,8 @@ public sealed class VisitSessionConfiguration : IEntityTypeConfiguration<VisitSe
         // 16 bytes plus nvarchar(64) is 144, well inside SQL Server's limit.
         b.HasIndex(x => new { x.PortfolioId, x.SessionId }).IsUnique();
 
-        // The dashboard's recent list reads by last activity, and so will the retention sweep.
+        // The dashboard's recent list, the rollup's "touched since" scan and the retention
+        // sweep all read by last activity.
         b.HasIndex(x => new { x.PortfolioId, x.LastSeenAt });
         b.HasIndex(x => x.LastSeenAt);
 
@@ -58,8 +60,26 @@ public sealed class VisitSessionConfiguration : IEntityTypeConfiguration<VisitSe
 }
 
 /// <summary>
-/// The JSON shapes for the table above. Snapshots rather than the domain records themselves, so
-/// a renamed property in the domain is a compile error here rather than a column that quietly
+/// The aggregate table SPEC 23 says outlives the raw one. One row per portfolio per UTC day.
+/// </summary>
+public sealed class VisitDailyRollupConfiguration : IEntityTypeConfiguration<VisitDailyRollup>
+{
+    public void Configure(EntityTypeBuilder<VisitDailyRollup> b)
+    {
+        b.ToTable("VisitDailyRollups");
+        b.HasKey(x => x.Id);
+
+        b.HasIndex(x => new { x.PortfolioId, x.Date }).IsUnique();
+
+        b.Property(x => x.TopPages).HasConversion(VisitPersist.Entries, VisitPersist.EntriesComparer).HasColumnName("TopPagesJson");
+        b.Property(x => x.TopReferrers).HasConversion(VisitPersist.Entries, VisitPersist.EntriesComparer).HasColumnName("TopReferrersJson");
+        b.Property(x => x.Countries).HasConversion(VisitPersist.Entries, VisitPersist.EntriesComparer).HasColumnName("CountriesJson");
+    }
+}
+
+/// <summary>
+/// The JSON shapes for the two tables above. Snapshots rather than the domain records themselves,
+/// so a renamed property in the domain is a compile error here rather than a column that quietly
 /// stops reading.
 /// </summary>
 public static class VisitPersist
@@ -69,6 +89,8 @@ public static class VisitPersist
     private sealed record EventSnap(string Kind, string? Subject, int? Value, DateTimeOffset At);
 
     private sealed record UtmSnap(string? Source, string? Medium, string? Campaign);
+
+    private sealed record EntrySnap(string Key, int Count);
 
     public static readonly ValueConverter<List<PageVisit>, string> Pages =
         new ValueConverter<List<PageVisit>, string>(
@@ -88,4 +110,15 @@ public static class VisitPersist
             v => v == null ? null : Rehydrate(JsonStore.Read<UtmSnap>(v)));
 
     private static UtmParams Rehydrate(UtmSnap snap) => new(snap.Source, snap.Medium, snap.Campaign);
+
+    public static readonly ValueConverter<IReadOnlyList<RollupEntry>, string> Entries =
+        new ValueConverter<IReadOnlyList<RollupEntry>, string>(
+            v => JsonStore.Write(v.Select(e => new EntrySnap(e.Key, e.Count)).ToList()),
+            v => JsonStore.Read<List<EntrySnap>>(v).Select(e => new RollupEntry(e.Key, e.Count)).ToList());
+
+    public static readonly ValueComparer<IReadOnlyList<RollupEntry>> EntriesComparer =
+        new ValueComparer<IReadOnlyList<RollupEntry>>(
+            (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+            v => v.Count,
+            v => v.ToList());
 }

@@ -19,3 +19,22 @@ public sealed record VisitSessionDto(
     int PagesRead, int TotalDwellMs, int CaseStudiesRead, bool CvDownloaded, bool ChatEngaged,
     double Score, DateTimeOffset? HighIntentRaisedAt,
     IReadOnlyList<PageVisitDto> Path);
+
+public sealed record RollupEntryDto(string Key, int Count);
+
+/// <summary>One day's numbers, read from the rollup table.</summary>
+public sealed record VisitDayDto(
+    DateOnly Date, int Visits, int UniqueSessions, int CvDownloads, int AvgDwellMs, DateTimeOffset ComputedAt);
+
+/// <summary>
+/// The window the owner asked for, totalled, with the top lists merged across its days and the
+/// per-day series for a chart. Built from rollups only, so it answers the same whether the raw
+/// sessions behind it still exist or have passed the retention window.
+/// </summary>
+public sealed record VisitSummaryDto(
+    int Days, DateOnly From, DateOnly To,
+    int Visits, int UniqueSessions, int CvDownloads, int AvgDwellMs,
+    IReadOnlyList<RollupEntryDto> TopPages,
+    IReadOnlyList<RollupEntryDto> TopReferrers,
+    IReadOnlyList<RollupEntryDto> Countries,
+    IReadOnlyList<VisitDayDto> Series);
