@@ -16,8 +16,10 @@ import {
  * from the set at the brand's request - falls back to the letter, the same tile the history
  * rows use for a company without a logo, so the list never has a hole where a brand should be.
  *
- * Monochrome, in the current colour: brand colours on a list of twelve skills is a sticker
- * sheet, and the page's accent is one red, not twelve.
+ * Each glyph in its brand colour - the set carries the hex - on a paper tile in both themes,
+ * because a logo is drawn for white and a dark page would swallow GitHub's near-black. The
+ * tile keeps the colours contained: a 28px square of blue or purple reads as a badge, not as a
+ * second palette on the page.
  */
 @Component({
   selector: 'folio-brand',
@@ -25,7 +27,7 @@ import {
   host: { '[class.brand--letter]': '!glyph()', '[attr.title]': 'name()' },
   template: `
     @if (glyph(); as g) {
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="g.path" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" [style.color]="'#' + g.hex"><path [attr.d]="g.path" /></svg>
     } @else {
       <span aria-hidden="true">{{ letter() }}</span>
     }
@@ -38,12 +40,13 @@ import {
       block-size: var(--brand-size, 28px);
       border-radius: var(--folio-radius-1);
       border: 1px solid var(--folio-border);
-      background: var(--folio-surface);
+      background: #ffffff;
       color: var(--folio-text);
       flex-shrink: 0;
       overflow: hidden;
     }
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
+    :host(.brand--letter) { background: var(--folio-surface); }
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
       font-weight: 600;

@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
+import { Media } from '../media/media';
 import { ProfessionSwitch } from './profession-switch';
 
 /**
@@ -21,12 +22,15 @@ import { ProfessionSwitch } from './profession-switch';
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, ProfessionSwitch],
+  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.header--scrolled]': 'scrolled()', '[class.header--home-top]': '(onHome() && !scrolled()) || onShare()' },
   template: `
     <div class="header__inner">
-      <a class="header__name" routerLink="/" queryParamsHandling="preserve">{{ site.portfolio()?.fullName ?? 'Folio' }}</a>
+      <a class="header__name" routerLink="/" queryParamsHandling="preserve">
+        @if (avatar(); as a) { <folio-media class="header__mark" [ref]="a" sizes="28px" crop="1 / 1" /> }
+        <span class="header__word">{{ site.portfolio()?.fullName ?? 'Folio' }}</span>
+      </a>
 
       <nav class="header__nav" aria-label="Site">
         <a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active">Work</a>
@@ -67,6 +71,9 @@ import { ProfessionSwitch } from './profession-switch';
     /* The name gives way before the links do: on a 375px screen "Onise Tsotskhalashvili" trims to
        what fits and Work · About · Contact stay whole, because they are the way onward. */
     .header__name {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--folio-space-2);
       font-family: var(--folio-font-display);
       font-size: var(--folio-step-0);
       font-weight: 600;
@@ -78,6 +85,11 @@ import { ProfessionSwitch } from './profession-switch';
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
+    /* The owner's portrait, 28px and round, is the site's mark: an identity the backend
+       holds, not a logotype drawn for the occasion. The name trims; the mark does not. */
+    .header__mark { inline-size: 28px; block-size: 28px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px var(--folio-border); }
+    .header__word { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 
     /* Three words at reading size. Small capitals made the way onward look like fine print. */
     .header__nav {
@@ -137,6 +149,12 @@ export class Header {
     ),
     { initialValue: this.router.url }
   );
+
+  /** The portrait from the profile, resolved from the portfolio's media list. */
+  readonly avatar = computed(() => {
+    const id = this.site.portfolio()?.avatarId;
+    return id ? this.site.media().get(id) ?? null : null;
+  });
 
   readonly onHome = computed(() => (this.url().split('?')[0] || '/') === '/');
   /** A share link has its face chosen by the owner; the switch stays away. */

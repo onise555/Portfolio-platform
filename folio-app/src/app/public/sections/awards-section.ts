@@ -23,7 +23,8 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
     <div class="section__body">
       <ul class="rows">
         @for (a of shown(); track $index) {
-          <li class="row">
+          <li class="row row--logo">
+            <span class="row__logo row__logo--award" aria-hidden="true"><folio-icon name="award" /></span>
             <p class="meta">
               <span><time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'MMM yyyy' }}</time></span>
               <span>{{ a.issuer }}</span>

@@ -169,7 +169,7 @@ export class SkillsSection {
       skills: this.ordered().filter(s => s.disciplineIds?.includes(d.id) && !placed.has(s.technologyId) && placed.add(s.technologyId))
     })).filter(g => g.skills.length > 0);
     const loose = this.ordered().filter(s => !placed.has(s.technologyId));
-    if (loose.length > 0) groups.push({ name: groups.length > 0 ? 'Also' : label(SKILL_TIER, 'Primary'), skills: loose });
+    if (loose.length > 0) groups.push({ name: groups.length > 0 ? 'General' : 'Skills', skills: loose });
     return groups;
   });
 
@@ -187,7 +187,7 @@ export class SkillsSection {
       .map(d => ({ name: d.name, skills: skills.filter(s => s.disciplineIds?.includes(d.id)).slice(0, 5) }))
       .filter(c => c.skills.length > 0);
     const loose = skills.filter(s => !s.disciplineIds || s.disciplineIds.length === 0).slice(0, 5);
-    if (loose.length > 0) columns.push({ name: columns.length > 0 ? 'Also' : 'Skills', skills: loose });
+    if (loose.length > 0) columns.push({ name: columns.length > 0 ? 'General' : 'Skills', skills: loose });
     return columns;
   });
 

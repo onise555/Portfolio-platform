@@ -31,7 +31,7 @@ import { PageState } from './page-state';
          and the discipline it was filed under. Labelled so the two chips never read as one. -->
     <nav class="index__chips" aria-label="Narrow by">
       <p class="index__row">
-        <span class="index__label">Kind</span>
+        <span class="index__label">Type</span>
         <a class="chip" [class.chip--on]="!facet()" [attr.aria-current]="!facet() ? 'true' : null" routerLink="/work" [queryParams]="{ facet: null }" queryParamsHandling="merge">All</a>
         @for (f of facets; track f) {
           <a class="chip" [class.chip--on]="facet() === f" [attr.aria-current]="facet() === f ? 'true' : null" routerLink="/work" [queryParams]="{ facet: f }" queryParamsHandling="merge">{{ facetLabel(f) }}</a>
