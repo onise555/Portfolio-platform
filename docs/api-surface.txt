@@ -139,6 +139,8 @@ POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/unpublish -> 204,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/cv/import -> 200,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/cv/import/confirm -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/pages -> 201,400,401,403,404,409,500

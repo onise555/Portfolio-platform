@@ -19,6 +19,7 @@
     <!-- Image resizing. MIT, cross-platform, and the reason AVIF is not produced: no .NET
          imaging library encodes it without a large native dependency, and WebP - which every
          current browser reads - buys most of the same saving for none of that cost. -->
+    <PackageVersion Include="PdfPig" Version="0.1.9" />
     <PackageVersion Include="SkiaSharp" Version="2.88.8" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />

@@ -122,6 +122,14 @@ public static class DependencyInjection
         else
             services.AddSingleton<IFeedbackModerator, Moderation.NoFeedbackModerator>();
         services.AddScoped<IOutboxMessageHandler, Moderation.FeedbackScreeningHandler>();
+
+        // SPEC §3.5: a CV in, a draft out. PdfPig reads the words; the model reads them into the
+        // profile's shapes when there is one, and the headings and dates are read by rule when not.
+        services.AddSingleton<IDocumentTextExtractor, Cv.PdfTextExtractor>();
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<ICvParser, Cv.ModelCvParser>().AddFolioResilience();
+        else
+            services.AddSingleton<ICvParser, Cv.NoCvParser>();
         // One Bot API client, two callers: the sender that carries a notice out and the webhook
         // processor that answers what the owner pressed under it.
         services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();

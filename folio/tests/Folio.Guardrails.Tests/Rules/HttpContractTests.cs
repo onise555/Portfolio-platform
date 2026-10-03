@@ -691,6 +691,39 @@ public static class HttpContractTests
         Check.True(uploaded.StatusCode == HttpStatusCode.Created,
             $"an image uploads ({(int)uploaded.StatusCode})");
 
+        // SPEC 3.5: the owner's CV in, a draft out, their yes writes it. The PDF is made here, by
+        // hand, and read by the real extractor; without a model the headings and dates read it.
+        using var cvUpload = new MultipartFormDataContent();
+        var cvBytes = new ByteArrayContent(Folio.TestKit.MinimalPdf.Build(Folio.TestKit.MinimalPdf.SampleCv));
+        cvBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        cvUpload.Add(cvBytes, "file", "cv.pdf");
+        var cvImported = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", cvUpload);
+        var cvDraft = cvImported.IsSuccessStatusCode ? await cvImported.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(cvImported.IsSuccessStatusCode && cvDraft.GetProperty("experience").GetArrayLength() == 2
+                   && cvDraft.GetProperty("skills").GetArrayLength() == 8 && cvDraft.GetProperty("readBy").GetString() == "text",
+            $"a PDF CV comes back as a draft with its experience and skills ({(int)cvImported.StatusCode})");
+
+        using var notPdf = new MultipartFormDataContent();
+        var textBytes = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("Just text."));
+        textBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain");
+        notPdf.Add(textBytes, "file", "cv.txt");
+        var cvRefused = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", notPdf);
+        Check.True(cvRefused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(cvRefused) == "cv.unreadable",
+            $"a file that is not a PDF is refused with the reason ({(int)cvRefused.StatusCode})");
+
+        var cvConfirmed = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/cv/import/confirm",
+            new { draft = cvDraft, profile = false, experience = true, education = true, skills = true });
+        var cvResult = cvConfirmed.IsSuccessStatusCode ? await cvConfirmed.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(cvConfirmed.IsSuccessStatusCode && cvResult.GetProperty("experience").GetInt32() == 2
+                   && cvResult.GetProperty("skills").GetInt32() == 8 && cvResult.GetProperty("technologiesCreated").GetInt32() >= 7,
+            $"confirming writes the experience, the education and the skills, creating the technologies it lacked ({(int)cvConfirmed.StatusCode} {await CodeOf(cvConfirmed)})");
+        var afterImport = await client.GetFromJsonAsync<JsonElement>($"/api/v1/portfolios/{portfolioId}");
+        Check.True(afterImport.GetProperty("content").GetProperty("experience").GetArrayLength() == 2
+                   && afterImport.GetProperty("content").GetProperty("skills").GetArrayLength() == 8,
+            "and the portfolio reads them back");
+        Check.True((await visitor.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", new MultipartFormDataContent())).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot import into anybody's profile");
+
         var asset = await uploaded.Content.ReadFromJsonAsync<MediaRow>();
         Check.True(asset!.Kind == "Image",
             $"and is filed as an image from its own bytes, not its name (got {asset.Kind})");

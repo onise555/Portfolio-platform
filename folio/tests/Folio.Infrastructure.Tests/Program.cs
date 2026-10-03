@@ -5,6 +5,7 @@ Check.Suite("Folio.Infrastructure");
 
 await MigrationTests.Run();
 MetadataStripperTests.Run();
+await PdfTextTests.Run();
 await ImageVariantTests.Run();
 await CacheTests.Run();
 await PersistenceTests.Run();

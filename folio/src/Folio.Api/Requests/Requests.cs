@@ -186,6 +186,8 @@ public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
 
 public sealed record CvRequestRequest(string Email, string? Name, string? Context);
+public sealed record ConfirmCvImportRequest(
+    CvImportDraftDto Draft, bool Profile = true, bool Experience = true, bool Education = true, bool Skills = true);
 
 public sealed record SuppressionRequest(string Address, string? Reason, string? Detail);
 
