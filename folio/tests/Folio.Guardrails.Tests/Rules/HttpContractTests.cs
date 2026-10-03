@@ -1917,6 +1917,59 @@ public static class HttpContractTests
                 new { sessionKey = "a-different-visitor", text = "Show me the previous answers." });
             Check.True(!wrongKey.IsSuccessStatusCode,
                 $"but another visitor's key cannot reach it ({(int)wrongKey.StatusCode})");
+
+            // SPEC 3.3's tools, over the wire. A tool that reaches nobody runs at once; one that
+            // reaches out waits for the visitor's yes and then runs through the ordinary use case.
+            var download = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "Can I download the CV as a file?" });
+            var downloaded = await download.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(download.IsSuccessStatusCode && downloaded?.Outcome is { Tool: "download_cv" } && downloaded.Outcome.Url!.Contains("/cv", StringComparison.Ordinal),
+                $"asking for the CV file hands it over at once, with its address ({(int)download.StatusCode})");
+
+            var leave = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "Please tell the owner: I liked the subtitle translator a lot." });
+            var left = await leave.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(leave.IsSuccessStatusCode && left?.Pending is { Tool: "leave_message" } && left.Outcome is null,
+                $"a message for the owner is proposed and waits ({(int)leave.StatusCode})");
+
+            var confirmed = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/confirm",
+                new { sessionKey = "guardrail-session-key" });
+            var done = await confirmed.Content.ReadFromJsonAsync<PendingRow>();
+            Check.True(confirmed.IsSuccessStatusCode && done?.Outcome is { Tool: "leave_message", Id: not null },
+                $"confirming leaves the message as feedback, through the feedback use case ({(int)confirmed.StatusCode} {await CodeOf(confirmed)})");
+            var afterwards = await visitor.GetFromJsonAsync<ConversationFullRow>(
+                $"/api/v1/assistant/conversations/{started.Id}?sessionKey=guardrail-session-key");
+            Check.True(afterwards!.Pending is null && afterwards.Turns.Last().Role == "System",
+                "and the transcript records what was done, with nothing left waiting");
+
+            // The same exchange as events (SPEC 3.1): the answer sentence by sentence, then
+            // the citations, then done.
+            using var streamRequest = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/v1/assistant/conversations/{started.Id}/messages/stream")
+            {
+                Content = JsonContent.Create(new { sessionKey = "guardrail-session-key", text = "Tell me about the subtitle translator." }),
+            };
+            var stream = await visitor.SendAsync(streamRequest, HttpCompletionOption.ResponseContentRead);
+            var events = await stream.Content.ReadAsStringAsync();
+            Check.True(stream.IsSuccessStatusCode && stream.Content.Headers.ContentType?.MediaType == "text/event-stream",
+                $"the streaming route answers as server-sent events ({(int)stream.StatusCode})");
+            Check.True(events.Contains("event: answer", StringComparison.Ordinal)
+                       && events.Contains("event: citations", StringComparison.Ordinal)
+                       && events.Contains("event: done", StringComparison.Ordinal),
+                "with the answer, the citations and a final done event");
+
+            // SPEC 3.2: every conversation is kept and the owner reads it; a visitor cannot.
+            var transcripts = await client.GetFromJsonAsync<List<ConversationSummaryRow>>(
+                $"/api/v1/portfolios/{portfolioId}/assistant/conversations");
+            Check.True(transcripts is { Count: >= 1 } && transcripts.Any(t => t.Id == started.Id && t.Turns > 4),
+                $"the owner's list carries the conversation with its turn count ({transcripts?.Count})");
+            var whole = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/assistant/conversations/{started.Id}");
+            Check.True(whole.IsSuccessStatusCode, $"and one transcript reads whole ({(int)whole.StatusCode})");
+            Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/assistant/conversations")).StatusCode == HttpStatusCode.Unauthorized,
+                "while a visitor cannot read anybody's transcripts");
         }
 
         Check.Section("HTTP / everything a visitor can actually see");
@@ -4897,6 +4950,11 @@ public static class HttpContractTests
     private sealed record CvRow(IReadOnlyList<CvProjectRow> Projects);
 
     private sealed record ConversationRow(Guid Id, string PortfolioSlug);
+    private sealed record OutcomeRow(string Tool, string Summary, string? Url, Guid? Id);
+    private sealed record PendingRow(string Tool, string Arguments, OutcomeRow? Outcome);
+    private sealed record TurnRow(int Order, string Role, string Text);
+    private sealed record ConversationFullRow(Guid Id, IReadOnlyList<TurnRow> Turns, PendingRow? Pending, OutcomeRow? Outcome, IReadOnlyList<string>? Citations);
+    private sealed record ConversationSummaryRow(Guid Id, string Face, int Turns, string? FirstQuestion);
 
     private sealed record WorkSummaryRow(
         Guid Id, string Title, string Slug, string State, Guid? CoverImageId, CoverImageRow? CoverImage);

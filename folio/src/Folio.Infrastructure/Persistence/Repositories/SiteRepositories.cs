@@ -145,6 +145,13 @@ public sealed class ConversationRepository : IConversationRepository
     public Task<Conversation?> GetById(ConversationId id, CancellationToken ct) =>
         _db.Conversations.FirstOrDefaultAsync(c => c.Id == id, ct);
 
+    public async Task<IReadOnlyList<Conversation>> ListByPortfolio(PortfolioId portfolioId, int take, CancellationToken ct) =>
+        await _db.Conversations
+            .Where(c => c.PortfolioId == portfolioId)
+            .OrderByDescending(c => c.LastActivityAt)
+            .Take(take)
+            .ToListAsync(ct);
+
     public void Add(Conversation conversation) => _db.Conversations.Add(conversation);
     public void Remove(Conversation conversation) => _db.Conversations.Remove(conversation);
 }

@@ -55,6 +55,7 @@ public static class AuthorizationRules
         "api/v1/assistant/conversations",
         "api/v1/assistant/conversations/{conversationId:guid}",
         "api/v1/assistant/conversations/{conversationId:guid}/messages",
+        "api/v1/assistant/conversations/{conversationId:guid}/messages/stream",
         "api/v1/assistant/conversations/{conversationId:guid}/confirm",
         "api/v1/assistant/conversations/{conversationId:guid}/reject",
 

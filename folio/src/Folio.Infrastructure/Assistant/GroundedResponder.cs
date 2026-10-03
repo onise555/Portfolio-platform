@@ -25,12 +25,24 @@ public sealed class GroundedResponder : IAssistantResponder
     private const int MaxHits = 3;
 
     private readonly ISearchIndex _search;
+    private readonly IWorkItemRepository _work;
 
-    public GroundedResponder(ISearchIndex search) => _search = search;
+    public GroundedResponder(ISearchIndex search, IWorkItemRepository work)
+    {
+        _search = search;
+        _work = work;
+    }
 
     public async Task<Result<AssistantReply>> Respond(
         Conversation conversation, string message, CancellationToken ct)
     {
+        // A request for a tool is not a question: "send me the CV at …" is answered by proposing
+        // the tool, and the retrieval below is not consulted for it.
+        var published = (await _work.ListAll(conversation.PortfolioId, publishedOnly: true, ct))
+            .Select(w => w.Slug.Value).ToHashSet(StringComparer.Ordinal);
+        if (Intents.For(conversation.Face, message, published.Contains) is { } intent)
+            return Result<AssistantReply>.Ok(new AssistantReply(Acknowledge(intent), intent, []));
+
         var term = Term(message);
 
         if (term.Length == 0)
@@ -62,7 +74,7 @@ public sealed class GroundedResponder : IAssistantResponder
             return Result<AssistantReply>.Ok(new AssistantReply(
                 $"Nothing in this portfolio matches \"{term}\". "
                 + "I only answer from what is actually published here, so I would rather say that "
-                + "than guess."));
+                + "than guess.", null, []));
 
         var answer = new StringBuilder();
         answer.Append(hits.Items.Count == 1
@@ -76,8 +88,21 @@ public sealed class GroundedResponder : IAssistantResponder
         if (!string.IsNullOrWhiteSpace(top.Snippet))
             answer.Append(' ').Append(top.Snippet.Trim());
 
-        return Result<AssistantReply>.Ok(new AssistantReply(answer.ToString()));
+        // The citations are the hits themselves: every sentence above came from one of them, and
+        // a renderer shows them as the links under the answer (SPEC §3.2).
+        return Result<AssistantReply>.Ok(new AssistantReply(
+            answer.ToString(), null, hits.Items.Select(h => h.Path).Distinct().ToList()));
     }
+
+    private static string Acknowledge(AssistantProposal intent) => intent.Tool switch
+    {
+        AssistantToolNames.SendCv => "I can send the CV to that address. Confirm and it goes out as a link made for you.",
+        AssistantToolNames.DownloadCv => "Here is the CV.",
+        AssistantToolNames.BookCall => "I can set up a call. Confirm and I will arrange it.",
+        AssistantToolNames.LeaveMessage => "I will pass that on. Confirm and the owner gets it.",
+        AssistantToolNames.ShowProject => "Opening it.",
+        _ => "I can do that. Confirm to go ahead.",
+    };
 
     /// <summary>
     /// The question reduced to something an index can match. Question words are dropped because

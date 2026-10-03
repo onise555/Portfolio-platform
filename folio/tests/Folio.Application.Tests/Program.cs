@@ -19,6 +19,8 @@ await ManagementUseCaseTests.Run(world, owner, portfolio, slug);
 
 // Runs last: it ends by deleting the portfolio and asserting the cascade.
 await ReachabilityUseCaseTests.Run(world, owner);
+// Before Engagement, which ends by deleting the portfolio the assistant talks about.
+await AssistantUseCaseTests.Run(world, owner, portfolio, project);
 await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
 
 // No world of its own: it subscribes a MeterListener and drives the real decorator directly.

@@ -53,6 +53,7 @@ public sealed class TestWorld
     // renamed work item's old slug, which is a different thing from an owner-authored redirect.
     public FakeSiteSettingsRepository Settings { get; } = new();
     public FakePageRepository Pages { get; } = new();
+    public FakeConversationRepository Conversations { get; } = new();
     public FakeRedirectRepository SiteRedirects { get; } = new();
     public FakeSpecPresetRepository Presets { get; } = new();
     public FakeMediaCollectionRepository Collections { get; } = new();

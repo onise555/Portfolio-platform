@@ -202,11 +202,13 @@ public sealed class Conversation : AggregateRoot<ConversationId>
         if (IsExpired(clock))
             return Result.Fail(new Error("conversation.expired", "This conversation has ended."));
 
-        // A visitor's assistant is read-only. There is no confirm step available to a visitor
-        // that would make publishing somebody else's portfolio acceptable.
-        if (Face == ConversationFace.Visitor)
+        // A visitor's assistant does things for the visitor and nothing to the owner's site: it
+        // may propose the visitor tools (a CV to their own address, a message, a call, a link
+        // made for them) and never an owner's action - there is no confirm step available to a
+        // visitor that would make publishing somebody else's portfolio acceptable.
+        if (Face == ConversationFace.Visitor && !AssistantToolNames.IsVisitorTool(tool))
             return Result.Fail(new Error("conversation.visitor_readonly",
-                "A visitor conversation cannot propose an action."));
+                "A visitor conversation can only ask for what the assistant does for visitors."));
 
         if (Pending is not null)
             return Result.Fail(new Error("conversation.action_pending",

@@ -121,6 +121,10 @@ public static class DependencyInjection
         // Retrieval always. The model is layered on top of it only when a key exists, so an
         // unconfigured deployment gets a plainer assistant rather than a broken one.
         services.AddScoped<Assistant.GroundedResponder>();
+        services.AddScoped<IToolExecutor, Folio.Application.Assistant.Tools.ToolExecutor>();
+        services.AddScoped<IBookingService, Assistant.NoBookingService>();
+        services.AddSingleton<Assistant.AnswerCache>();
+        services.AddSingleton<Assistant.ModelBudget>();
 
         if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
         {

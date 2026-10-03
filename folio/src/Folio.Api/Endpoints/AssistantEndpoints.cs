@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Folio.Api.Common;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
@@ -66,6 +67,38 @@ public static class AssistantEndpoints
             .Produces<ConversationDto>(StatusCodes.Status200OK)
             .WithSummary("Records the question, the answer, and any action the assistant wants confirmed.");
 
+        // SPEC §3.1's last line is "SSE streaming to the visitor". The answer is produced whole
+        // by the responder and streamed here sentence by sentence as `answer` events, then the
+        // citations, then any proposal, then `done`; a client that renders as events arrive
+        // shows the reply as it would from a token stream, and the transcript is the same.
+        one.MapPost("/messages/stream", async (Guid conversationId, ConversationMessageRequest r,
+            HttpContext http, ICommandHandler<SendMessageCommand, ConversationDto> h,
+            CancellationToken ct) =>
+        {
+            NoStore(http);
+            var result = await h.Handle(new SendMessageCommand(conversationId, r.SessionKey, r.Text), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            http.Response.ContentType = "text/event-stream";
+            http.Response.Headers["X-Accel-Buffering"] = "no";
+            var dto = result.Value;
+            var answer = dto.Turns.LastOrDefault(t => t.Role == "Assistant")?.Text ?? string.Empty;
+
+            foreach (var sentence in Sentences(answer))
+                await Event(http, "answer", JsonSerializer.Serialize(new { text = sentence }), ct);
+            await Event(http, "citations", JsonSerializer.Serialize(dto.Citations ?? []), ct);
+            if (dto.Pending is { } pending)
+                await Event(http, "proposal", JsonSerializer.Serialize(pending, Json), ct);
+            if (dto.Outcome is { } outcome)
+                await Event(http, "outcome", JsonSerializer.Serialize(outcome, Json), ct);
+            await Event(http, "done", JsonSerializer.Serialize(new { conversationId = dto.Id, turns = dto.Turns.Count }), ct);
+            return Results.Empty;
+        })
+            .WithName("StreamAssistantMessage")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .WithSummary("The same exchange as /messages, answered as server-sent events: "
+                         + "`answer` per sentence, `citations`, `proposal` or `outcome`, then `done`.");
+
         one.MapPost("/confirm", async (Guid conversationId, ConversationActionRequest r,
             HttpContext http, ICommandHandler<ConfirmActionCommand, PendingActionDto> h,
             CancellationToken ct) =>
@@ -96,8 +129,52 @@ public static class AssistantEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Drops the transcript rather than archiving it.");
 
+        // SPEC §3.2, §11: every conversation is kept and the owner can read it. Visitor
+        // transcripts are anonymous by construction, so what the owner reads is what was asked
+        // and answered, never who asked.
+        var owner = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/assistant")
+            .WithTags("Assistant").WithFolioProblems();
+
+        owner.MapGet("/conversations", (Guid portfolioId, int? take, ICurrentUser user,
+                IQueryHandler<ListConversationsQuery, IReadOnlyList<ConversationSummaryDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListConversationsQuery(actor, portfolioId, take ?? 50), ct)))
+            .WithName("ListConversations")
+            .Produces<IReadOnlyList<ConversationSummaryDto>>(StatusCodes.Status200OK)
+            .WithSummary("The transcripts, newest activity first, with the first question of each.");
+
+        owner.MapGet("/conversations/{conversationId:guid}", (Guid portfolioId, Guid conversationId, ICurrentUser user,
+                IQueryHandler<ReadConversationQuery, ConversationDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ReadConversationQuery(actor, portfolioId, conversationId), ct)))
+            .WithName("ReadConversation")
+            .Produces<ConversationDto>(StatusCodes.Status200OK)
+            .WithSummary("One transcript, whole, for the owner.");
+
         return app;
     }
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static async Task Event(HttpContext http, string name, string data, CancellationToken ct)
+    {
+        await http.Response.WriteAsync($"event: {name}\ndata: {data}\n\n", ct);
+        await http.Response.Body.FlushAsync(ct);
+    }
+
+    /// <summary>Sentence-sized pieces, so a long answer arrives as several events rather than one.</summary>
+    private static IEnumerable<string> Sentences(string text)
+    {
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is '.' or '!' or '?' && (i + 1 == text.Length || char.IsWhiteSpace(text[i + 1])))
+            {
+                yield return text[start..(i + 1)].Trim();
+                start = i + 1;
+            }
+        }
+        if (start < text.Length && text[start..].Trim() is { Length: not 0 } tail) yield return tail;
+    }
+
 
     /// <summary>
     /// A transcript that a proxy kept would be exactly the record the session lifetime exists to

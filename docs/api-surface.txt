@@ -43,6 +43,8 @@ GET /api/v1/outbox -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id} -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/export -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/assistant/conversations -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/assistant/conversations/{conversationId} -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback/authors/{email}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/notifications -> 200,400,401,403,404,409,500
@@ -104,6 +106,7 @@ GET /s/{token}/work/{workSlug} -> 200
 POST /api/v1/assistant/conversations -> 201,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/confirm -> 200,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/messages -> 200,400,404,409,500
+POST /api/v1/assistant/conversations/{conversationId}/messages/stream -> 200,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/reject -> 204,400,404,409,500
 POST /api/v1/auth/forgot-password -> 204,400,404,409,500
 POST /api/v1/auth/login -> 200,400,404,409,500

@@ -7,6 +7,7 @@ using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
+using Folio.Domain.Assistant;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
@@ -657,4 +658,61 @@ public sealed class FakeEntityVersions : IEntityVersions
         Task.FromResult<string?>(Version);
 
     public string? Of(object aggregate) => Version;
+}
+
+public sealed class FakeConversationRepository : IConversationRepository
+{
+    public readonly Dictionary<ConversationId, Conversation> Items = new();
+
+    public Task<Conversation?> GetById(ConversationId id, CancellationToken ct) =>
+        Task.FromResult<Conversation?>(Items.TryGetValue(id, out var c) ? c : null);
+
+    public Task<IReadOnlyList<Conversation>> ListByPortfolio(PortfolioId portfolioId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Conversation>>(Items.Values
+            .Where(c => c.PortfolioId == portfolioId)
+            .OrderByDescending(c => c.LastActivityAt)
+            .Take(take)
+            .ToList());
+
+    public void Add(Conversation conversation) => Items[conversation.Id] = conversation;
+    public void Remove(Conversation conversation) => Items.Remove(conversation.Id);
+}
+
+/// <summary>Answers with whatever the test scripted for the message, so the use case is tested and not the prose.</summary>
+public sealed class ScriptedResponder : IAssistantResponder
+{
+    public Func<string, AssistantReply> Script { get; set; } = m => new AssistantReply($"You said: {m}", null, []);
+
+    public Task<Result<AssistantReply>> Respond(Conversation conversation, string message, CancellationToken ct) =>
+        Task.FromResult(Result<AssistantReply>.Ok(Script(message)));
+}
+
+public sealed class RecordingToolExecutor : IToolExecutor
+{
+    public readonly List<PendingAction> Ran = new();
+    public Result<ToolOutcome>? Next { get; set; }
+
+    public Task<Result<ToolOutcome>> Execute(Conversation conversation, PendingAction action, CancellationToken ct)
+    {
+        Ran.Add(action);
+        return Task.FromResult(Next ?? Result<ToolOutcome>.Ok(new ToolOutcome(action.Tool, $"ran {action.Tool}", "/somewhere")));
+    }
+}
+
+public sealed class NoBooking : IBookingService
+{
+    public Task<Result<string>> Book(PortfolioId portfolioId, string? slot, string? name, string? email, CancellationToken ct) =>
+        Task.FromResult(Result<string>.Fail(new Error("booking.unavailable", "No calendar.")));
+}
+
+public sealed class CannedHandler<TCommand, TResult> : ICommandHandler<TCommand, TResult> where TCommand : ICommand<TResult>
+{
+    private readonly Func<TCommand, Result<TResult>> _answer;
+    public readonly List<TCommand> Received = new();
+    public CannedHandler(Func<TCommand, Result<TResult>> answer) => _answer = answer;
+    public Task<Result<TResult>> Handle(TCommand command, CancellationToken ct)
+    {
+        Received.Add(command);
+        return Task.FromResult(_answer(command));
+    }
 }

@@ -10,7 +10,13 @@ namespace Folio.Application.Abstractions;
 /// outward-facing, and a responder that could act directly would make that line a matter of the
 /// model's good behaviour rather than of the system's shape.</para>
 /// </summary>
-public sealed record AssistantReply(string Text, AssistantProposal? Proposal = null);
+/// <summary>
+/// An answer, where it came from, and what the assistant wants to do about it. Citations are
+/// the paths of the published pieces the answer was grounded in (SPEC §3.2): a renderer shows
+/// them as links, and an answer that cites nothing it was given is not an answer it may give.
+/// </summary>
+public sealed record AssistantReply(
+    string Text, AssistantProposal? Proposal = null, IReadOnlyList<string>? Citations = null);
 
 public sealed record AssistantProposal(string Tool, string Arguments);
 
