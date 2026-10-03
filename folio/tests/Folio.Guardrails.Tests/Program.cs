@@ -24,6 +24,7 @@ MigrationRules.Run();
 ReachabilityRules.NoStrandedState();
 await AuthorizationRules.RunOverHttp(app);
 await HttpContractTests.Run(app);
+await RateLimitShapeTests.Run();
 await OpenApiSnapshotRules.Run(app);
 
 // Last: it reports what every rule above actually reached.

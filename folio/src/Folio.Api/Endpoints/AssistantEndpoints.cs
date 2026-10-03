@@ -1,4 +1,5 @@
 using Folio.Api.Common;
+using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Assistant;
@@ -23,7 +24,11 @@ public static class AssistantEndpoints
     {
         var group = app.MapGroup("/api/v1/assistant")
             .WithTags("Assistant")
-            .WithFolioProblems(ownerOnly: false);
+            .WithFolioProblems(ownerOnly: false)
+            // SPEC 7.3: a token bucket, on the whole group. Every message may reach a paid model,
+            // and a conversation is bursty - the bucket lets the burst through and the refill rate
+            // caps the hour.
+            .RequireRateLimiting(RateLimitPolicies.Assistant);
 
         group.MapPost("/conversations", async (StartConversationRequest r, ICurrentUser user,
             HttpContext http, ICommandHandler<StartConversationCommand, ConversationDto> h,

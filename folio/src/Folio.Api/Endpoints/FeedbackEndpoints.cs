@@ -22,7 +22,7 @@ public static class FeedbackEndpoints
             .WithName("SubmitFeedback")
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("The portfolio's FeedbackPolicy decides whether it lands pending or published.")
-            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
+            .RequireRateLimiting(RateLimitPolicies.Feedback);
 
         app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
                 int? page, int? size, HttpContext http,
