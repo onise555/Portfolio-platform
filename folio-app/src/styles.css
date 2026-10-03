@@ -38,3 +38,52 @@
 ::view-transition-new(*):only-child {
   animation-duration: var(--folio-duration-medium);
 }
+
+
+/*
+ * The button, once. Every call to action on the public site is one of these: the quiet one
+ * (a hairline, ink on hover), the primary (ink fill, the accent on hover) and the small one
+ * for a control inside a figure. 44px tall, the page's radius, the text face at reading size;
+ * 32px and caption size for the small. Components add layout - where it sits - never a second
+ * look. A disabled button fades; it does not change shape.
+ */
+.folio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-block-size: 44px;
+  padding: 0 var(--folio-space-4);
+  border: 1px solid var(--folio-border);
+  border-radius: var(--folio-radius-2);
+  background: transparent;
+  color: var(--folio-text);
+  font: inherit;
+  font-size: var(--folio-step-0);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--folio-duration-small) var(--folio-ease),
+    border-color var(--folio-duration-small) var(--folio-ease),
+    color var(--folio-duration-small) var(--folio-ease);
+}
+.folio-button:hover { border-color: var(--folio-text); background: color-mix(in oklab, var(--folio-text) 6%, transparent); }
+.folio-button:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+.folio-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.folio-button folio-icon { color: var(--folio-text-muted); }
+
+.folio-button--primary { border-color: var(--folio-text); background: var(--folio-text); color: var(--folio-bg); }
+.folio-button--primary:hover:not(:disabled) { border-color: var(--folio-accent); background: var(--folio-accent); color: #ffffff; }
+.folio-button--primary folio-icon { color: inherit; }
+
+.folio-button--small { min-block-size: 32px; padding: 0 var(--folio-space-3); font-size: var(--folio-step--1); }
+
+/*
+ * Arrival. A page's content fades up 6px over the medium duration when the route changes -
+ * the view transition carries the named parts, this carries the rest - and under reduced
+ * motion the durations are 1ms, so nothing moves.
+ */
+@keyframes folio-arrive { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-medium) var(--folio-ease) both; }

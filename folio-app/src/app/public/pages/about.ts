@@ -21,7 +21,7 @@ import { PageState } from './page-state';
     @if (site.portfolio(); as p) {
       <header class="about__head">
         <h1 class="about__title">About</h1>
-        <a class="about__print" routerLink="/cv" queryParamsHandling="preserve"><folio-icon name="download" />Print CV</a>
+        <a class="folio-button about__print" routerLink="/cv" queryParamsHandling="preserve"><folio-icon name="download" />Print CV</a>
       </header>
       <folio-section-host [portfolio]="p" density="full" [only]="kinds" />
     } @else {
@@ -46,18 +46,7 @@ import { PageState } from './page-state';
     .about__title { font-size: var(--folio-step-4); }
     /* The way a recruiter takes the page with them: a button, beside the title, not a whisper
        at the far edge. The same quiet button the hero draws. */
-    .about__print {
-      display: inline-flex; align-items: center; gap: 0.5em;
-      padding: var(--folio-space-2) var(--folio-space-4);
-      border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
-      font-size: var(--folio-step-0);
-      text-decoration: none;
-      color: var(--folio-text);
-      transition: border-color var(--folio-duration-small) var(--folio-ease);
-    }
-    .about__print folio-icon { color: var(--folio-text-muted); }
-    .about__print:hover { border-color: var(--folio-text); }
+    .about__print { flex-shrink: 0; }
   `
 })
 export class About {

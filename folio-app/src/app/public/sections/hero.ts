@@ -55,8 +55,8 @@ import { AVAILABILITY, label } from './labels';
     </p>
 
     <div class="hero__actions">
-      <a class="hero__button hero__button--primary" routerLink="/work" queryParamsHandling="preserve">See the work</a>
-      <a class="hero__button" routerLink="/contact" queryParamsHandling="preserve">Get in touch</a>
+      <a class="folio-button folio-button--primary" routerLink="/work" queryParamsHandling="preserve">See the work</a>
+      <a class="folio-button" routerLink="/contact" queryParamsHandling="preserve">Get in touch</a>
     </div>
 
     @if (site.architecture(); as a) {
@@ -122,23 +122,6 @@ import { AVAILABILITY, label } from './labels';
 
     /* Two ways onward, FRONTEND-DESIGN §13: one filled, one quiet. Never three. */
     .hero__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin: var(--folio-space-2) 0 0; max-inline-size: none; }
-    .hero__button {
-      display: inline-flex; align-items: center;
-      padding: 0 var(--folio-space-4);
-      min-block-size: 44px;
-      border: 1px solid var(--folio-text);
-      border-radius: var(--folio-radius-2);
-      font-size: var(--folio-step-0);
-      font-weight: 500;
-      text-decoration: none;
-      color: var(--folio-text);
-      transition:
-        background var(--folio-duration-small) var(--folio-ease),
-        color var(--folio-duration-small) var(--folio-ease);
-    }
-    .hero__button:hover { background: color-mix(in oklab, var(--folio-text) 8%, transparent); }
-    .hero__button--primary { background: var(--folio-text); color: var(--folio-bg); }
-    .hero__button--primary:hover { background: color-mix(in oklab, var(--folio-text) 84%, var(--folio-bg)); }
 
     /* One line of proof, counted by the API. */
     .hero__proof {

@@ -62,7 +62,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <p class="form__result form__result--bad" role="alert">{{ noteProblem()?.detail || noteProblem()?.title || 'It did not go through. Try once more.' }}</p>
         }
 
-        <button class="form__submit" type="submit" [disabled]="note.invalid || noteState() === 'sending'">
+        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="note.invalid || noteState() === 'sending'">
           {{ noteState() === 'sending' ? 'Sending…' : 'Send the note' }} <folio-icon name="arrow" />
         </button>
       </form>
@@ -96,7 +96,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <p class="form__result form__result--bad" role="alert">{{ cvProblem()?.detail || cvProblem()?.title || 'It did not go through. Try once more.' }}</p>
         }
 
-        <button class="form__submit" type="submit" [disabled]="cv.invalid || cvState() === 'sending'">
+        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="cv.invalid || cvState() === 'sending'">
           {{ cvState() === 'sending' ? 'Sending…' : 'Request the CV' }} <folio-icon name="arrow" />
         </button>
       </form>
@@ -146,21 +146,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
     .check { display: flex; gap: var(--folio-space-2); align-items: start; color: var(--folio-text-muted); font-size: var(--folio-step--1); min-block-size: 44px; }
     .check input { inline-size: 18px; block-size: 18px; margin-block-start: 0.15em; accent-color: var(--folio-accent); }
 
-    .form__submit {
-      display: inline-flex; align-items: center; gap: 0.5em;
-      justify-self: start;
-      padding: var(--folio-space-2) var(--folio-space-4);
-      min-block-size: 44px;
-      border: 1px solid var(--folio-text);
-      border-radius: var(--folio-radius-2);
-      background: var(--folio-text);
-      color: var(--folio-bg);
-      font-size: var(--folio-step-0);
-      cursor: pointer;
-      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
-    }
-    .form__submit:hover:not(:disabled) { background: var(--folio-accent); border-color: var(--folio-accent); }
-    .form__submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .form__submit { justify-self: start; }
 
     .form__result { display: inline-flex; align-items: center; gap: 0.5em; margin: 0; }
     .form__result--ok { color: var(--folio-text); }

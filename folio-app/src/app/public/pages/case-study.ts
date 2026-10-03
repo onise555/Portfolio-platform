@@ -69,7 +69,7 @@ import { PageState } from './page-state';
                   <figure class="block block--code block--wide">
                     <figcaption class="code__bar">
                       <span>{{ b.language || 'code' }}</span>
-                      <button type="button" class="code__copy" (click)="copy(b.code)">{{ copied() === b.code ? 'Copied' : 'Copy' }}</button>
+                      <button type="button" class="folio-button folio-button--small code__copy" (click)="copy(b.code)">{{ copied() === b.code ? 'Copied' : 'Copy' }}</button>
                     </figcaption>
                     <pre><code>@for (line of lines(b); track $index) {<span class="code__line" [class.code__line--hit]="line.hit">{{ line.text }}</span>
 }</code></pre>
@@ -103,7 +103,7 @@ import { PageState } from './page-state';
                           <div class="compare__stage">
                             <folio-media [ref]="toggled(b) ? after : before" sizes="100vw" />
                           </div>
-                          <button type="button" class="compare__toggle" (click)="toggle(b)">{{ toggled(b) ? 'Show before' : 'Show after' }}</button>
+                          <button type="button" class="folio-button folio-button--small compare__toggle" (click)="toggle(b)">{{ toggled(b) ? 'Show before' : 'Show after' }}</button>
                         } @else {
                           <div class="compare__stage" [style.--cut.%]="cut(b)">
                             <folio-media class="compare__after" [ref]="after" sizes="100vw" />
@@ -189,7 +189,7 @@ import { PageState } from './page-state';
                       @if (g.jamName) { <p><span class="facet__k">Jam</span>{{ g.jamName }}@if (g.jamPlacement) {, {{ g.jamPlacement }}}</p> }
                       @if (playable(); as p) {
                         @if (p.playableUrl) {
-                          <a class="facet__button" [href]="p.playableUrl" rel="noopener">Play in the browser</a>
+                          <a class="folio-button folio-button--primary facet__button" [href]="p.playableUrl" rel="noopener">Play in the browser</a>
                         }
                         @for (s of p.stores; track s.url) { <a class="facet__store" [href]="s.url" rel="noopener">{{ s.store }}</a> }
                         @if (p.playtime || p.buildSizeMb) {
@@ -213,7 +213,7 @@ import { PageState } from './page-state';
                       @if (m.client) { <p><span class="facet__k">Client</span>{{ m.client }}</p> }
                       @if (m.spokenLanguage) { <p><span class="facet__k">Language</span>{{ m.spokenLanguage }}@if (m.subtitles?.length) {, subtitles in {{ m.subtitles!.join(', ') }}}</p> }
                       @if (tools(m.toolIds); as t) { @if (t) { <p><span class="facet__k">Made with</span>{{ t }}</p> } }
-                      @if (m.externalUrl) { <a class="facet__button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
+                      @if (m.externalUrl) { <a class="folio-button folio-button--primary facet__button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
                       @if (m.credits?.length) {
                         <h3 class="facet__sub">Credits</h3>
                         <ul class="facet__credits">
@@ -347,8 +347,7 @@ import { PageState } from './page-state';
     /* Code: the language and a copy button on a bar, the lines the owner marked on a tint. */
     .block--code { margin: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); overflow: hidden; background: var(--folio-surface); }
     .code__bar { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: var(--folio-space-2) var(--folio-space-3); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .code__copy { font: inherit; background: none; border: 1px solid var(--folio-border); border-radius: 999px; padding: 0.15em 0.8em; color: var(--folio-text); cursor: pointer; }
-    .code__copy:hover { border-color: var(--folio-text); }
+    .code__copy { min-block-size: 28px; }
     .block--code pre { margin: 0; padding: var(--folio-space-3) 0; overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; }
     .code__line { display: block; padding-inline: var(--folio-space-3); min-block-size: 1.6em; white-space: pre; }
     .code__line--hit { background: color-mix(in oklab, var(--folio-accent) 10%, transparent); box-shadow: inset 2px 0 0 var(--folio-accent); }
@@ -369,7 +368,7 @@ import { PageState } from './page-state';
     .compare__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--folio-space-2); }
     .compare__pair folio-media { border-radius: var(--folio-radius-2); }
     .compare__labels { display: flex; justify-content: space-between; margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .compare__toggle { font: inherit; margin-block-start: var(--folio-space-2); background: none; border: 1px solid var(--folio-border); border-radius: 999px; padding: 0.3em 1em; cursor: pointer; color: var(--folio-text); }
+    .compare__toggle { margin-block-start: var(--folio-space-2); }
 
     /* The decision: the one block that says why, its choice in ink and its cost plainly named. */
     .block--decision { padding: var(--folio-space-4); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); display: grid; gap: var(--folio-space-2); }
@@ -401,7 +400,7 @@ import { PageState } from './page-state';
     .facet p { margin: 0; font-size: var(--folio-step--1); }
     .facet__k { display: block; color: var(--folio-text-muted); }
     .facet__links { display: flex; gap: var(--folio-space-3); }
-    .facet__button { display: inline-flex; align-items: center; justify-self: start; min-block-size: 44px; padding: 0 var(--folio-space-4); margin-block-start: var(--folio-space-2); border: 1px solid var(--folio-text); border-radius: var(--folio-radius-2); background: var(--folio-text); color: var(--folio-bg); font-weight: 500; text-decoration: none; }
+    .facet__button { justify-self: start; margin-block-start: var(--folio-space-2); }
     .facet__store { font-size: var(--folio-step--1); }
     .facet__small { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .facet__sub { font-size: var(--folio-step--1); font-weight: 600; margin-block-start: var(--folio-space-2); }
