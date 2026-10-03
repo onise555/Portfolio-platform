@@ -62,6 +62,13 @@ public interface IBinnedWorkItems
 {
     Task<Folio.Domain.Work.WorkItem?> GetById(Folio.Domain.Common.WorkItemId id, CancellationToken ct);
 
+    /// <summary>
+    /// A binned item by the address it had, for the public read that has to tell "taken down"
+    /// from "never existed". Null when nothing in the bin answers to the slug.
+    /// </summary>
+    Task<Folio.Domain.Work.WorkItem?> GetBySlug(
+        Folio.Domain.Common.PortfolioId portfolioId, string slug, CancellationToken ct);
+
     Task<IReadOnlyList<Folio.Domain.Work.WorkItem>> ListForPortfolio(
         Folio.Domain.Common.PortfolioId portfolioId, CancellationToken ct);
 }

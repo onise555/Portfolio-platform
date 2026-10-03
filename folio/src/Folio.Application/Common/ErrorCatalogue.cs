@@ -487,6 +487,7 @@ public static class ErrorCatalogue
         new("work.facet_duplicate", "This item already has a {value} facet."),
         new("work.facet_not_found", "This item has no {value} facet."),
         new("work.facet_required", "At least one facet is required to publish."),
+        new("work.gone", "This work item has been taken down."),
         new("work.not_deleted", "This work item is not in the bin."),
         new("work.not_found", "Work item not found."),
         new("work.not_published", "Only published items can be unpublished."),

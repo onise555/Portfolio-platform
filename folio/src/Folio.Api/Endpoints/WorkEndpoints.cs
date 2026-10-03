@@ -40,7 +40,8 @@ public static class WorkEndpoints
         })
             .WithName("GetPublishedWorkItem")
             .Produces<WorkItemDto>(StatusCodes.Status200OK)
-            .WithSummary("Drafts answer 404; renamed slugs answer 301. ?lang=ka returns the "
+            .WithSummary("Drafts answer 404; binned or archived items answer 410; renamed slugs "
+                         + "answer 301. ?lang=ka returns the "
                          + "translation if the item has one, and the language it was written in "
                          + "if it does not - which is the address the sitemap's hreflang names.");
 

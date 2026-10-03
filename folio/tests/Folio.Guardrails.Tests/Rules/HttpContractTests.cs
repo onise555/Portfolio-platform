@@ -2782,9 +2782,14 @@ public static class HttpContractTests
         await Edit("publishing it again", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/publish");
         await Edit("archiving it", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/archive");
 
-        Check.True((await visitor.GetAsync(
-            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2")).StatusCode
-            == HttpStatusCode.NotFound, "and an archived one is not public either");
+        // SPEC 10.3: 410 for what was taken down, 404 for what was never up. The unpublished
+        // read above is the 404 half; this is the other.
+        var archivedRead = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2");
+        Check.True(archivedRead.StatusCode == HttpStatusCode.Gone,
+            $"and an archived one answers 410 Gone ({(int)archivedRead.StatusCode})");
+        Check.True(await CodeOf(archivedRead) == "work.gone",
+            "with the code work.gone, so a crawler drops the page and a reader learns it existed");
 
         Check.True(edits.Count == 0,
             edits.Count == 0
@@ -3287,8 +3292,9 @@ public static class HttpContractTests
 
         var gone = await visitor.GetAsync(
             "/api/v1/public/portfolios/system-probe/work/a-different-project");
-        Check.True(gone.StatusCode == HttpStatusCode.NotFound,
-            $"and disappears from the public surface at once ({(int)gone.StatusCode})");
+        Check.True(gone.StatusCode == HttpStatusCode.Gone,
+            $"and the public surface says it was taken down, 410 ({(int)gone.StatusCode})");
+        Check.True(await CodeOf(gone) == "work.gone", "with the code work.gone");
 
         var bin = await client.GetFromJsonAsync<List<BinnedRow>>(
             $"/api/v1/portfolios/{portfolioId}/work/bin");

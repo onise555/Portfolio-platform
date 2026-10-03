@@ -70,6 +70,7 @@ public static class ApiResults
             var r when r.EndsWith("not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
             var r when r.EndsWith("forbidden", StringComparison.Ordinal) => StatusCodes.Status403Forbidden,
             var r when r.EndsWith("inactive", StringComparison.Ordinal) => StatusCodes.Status410Gone,
+            var r when r.EndsWith("gone", StringComparison.Ordinal) => StatusCodes.Status410Gone,
 
             // SPEC 9: the one failure a client should wait out. Only the exception handler sends
             // it today, but the catalogue has to describe it with the status it really carries.
