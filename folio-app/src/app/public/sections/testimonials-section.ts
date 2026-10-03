@@ -64,6 +64,14 @@ import { Icon } from 'design';
     </div>
   `,
   styles: `
+    /* A quote is someone else's words, so it stands on its own panel: the surface colour, a
+       hairline, the page's radius, 24px inside. The same panel on Home and About. */
+    .quote {
+      padding: var(--folio-space-4);
+      background: var(--folio-surface);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+    }
     .quote__body { margin: 0; }
     .quote__body p {
       font-family: var(--folio-font-display);

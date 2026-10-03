@@ -58,6 +58,18 @@ import { SiteStore } from '../../core/site/site';
   `,
   styles: `
     .platform { display: grid; gap: var(--folio-space-4); }
+    /* The page's own case study is set apart from the owner's sections: one panel on the
+       surface colour, the rail heading inside it, no hairline above - the panel's edge is the
+       line. 40px inside at the top and bottom, 24px at the sides, the page's radius. */
+    :host {
+      margin-block-start: var(--folio-space-5);
+      padding: var(--folio-space-5) var(--folio-space-4);
+      background: var(--folio-surface);
+      border: 1px solid var(--folio-border);
+      border-block-start: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-2);
+    }
+    @media (min-width: 1024px) { :host { padding-inline: var(--folio-space-5); } }
     .platform__summary { margin: 0; color: var(--folio-text-muted); max-inline-size: 60ch; }
 
     /* The layers, in dependency order, as a row of four - or a column on a phone. */
