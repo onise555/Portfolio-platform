@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Header } from './public/shell/header';
 import { Footer } from './public/shell/footer';
+import { TabBar } from './public/shell/tab-bar';
 
 /**
  * The shell: a skip link, the header, the page, the footer. The header and footer read the
@@ -13,7 +14,7 @@ import { Footer } from './public/shell/footer';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Header, Footer],
+  imports: [RouterOutlet, Header, Footer, TabBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +29,7 @@ import { Footer } from './public/shell/footer';
 
     @if (!admin()) {
       <folio-footer />
+      <folio-tab-bar />
     }
   `,
   styles: `
@@ -45,6 +47,8 @@ import { Footer } from './public/shell/footer';
     .skip:focus { inset-inline-start: var(--folio-space-3); inset-block-start: var(--folio-space-3); }
 
     main { min-block-size: 60vh; }
+    /* The tab bar floats over the bottom of a phone screen; the page ends above it. */
+    @media (max-width: 767px) { :host { display: block; padding-block-end: 84px; } }
   `
 })
 export class App {

@@ -5,6 +5,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter, map, startWith } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
+import { FaceMenu } from './face-menu';
 import { ProfessionSwitch } from './profession-switch';
 
 /**
@@ -22,7 +23,7 @@ import { ProfessionSwitch } from './profession-switch';
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, Media],
+  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, FaceMenu, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.header--scrolled]': 'scrolled()', '[class.header--share]': 'onShare()' },
   template: `
@@ -44,6 +45,7 @@ import { ProfessionSwitch } from './profession-switch';
       <!-- Rendered in the browser only: the pill is measured from layout, and a control whose
            markup depends on a measurement cannot be claimed from the server's HTML. -->
       <folio-profession-switch class="header__faces" [short]="true" ngSkipHydration />
+      <folio-face-menu class="header__face" ngSkipHydration />
     </div>
   `,
   styles: `
@@ -145,11 +147,16 @@ import { ProfessionSwitch } from './profession-switch';
     .header__link--active, .header__link--active:hover { color: var(--folio-text); background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
     .header__link--active::after { transform: scaleX(1); }
 
-    /* Below 1024 the switch takes its own row inside the island, so nothing is trimmed. */
-    .header__faces { flex: 0 0 100%; display: flex; justify-content: flex-end; padding: 0 2px 4px; }
-    :host(.header--share) .header__faces { display: none; }
-    @media (min-width: 1024px) { .header__faces { flex-basis: auto; padding: 0; } }
-    @media (max-width: 1023px) { .header__inner { flex-wrap: wrap; row-gap: 2px; padding-block-start: 8px; } }
+    /* One control, two forms: the segmented row where four words fit, the face chip where
+       they do not. Never both, never a second row. On a share link the owner chose the face,
+       so neither shows. */
+    .header__faces { display: none; flex: 0 0 auto; }
+    .header__face { display: inline-block; flex: 0 0 auto; }
+    @media (min-width: 1024px) { .header__faces { display: flex; } .header__face { display: none; } }
+    :host(.header--share) .header__faces, :host(.header--share) .header__face { display: none; }
+    /* Under 768 the links live in the tab bar at the bottom of the screen; the island keeps
+       the name and the face chip. */
+    @media (max-width: 767px) { .header__nav { display: none; } .header__face { margin-inline-start: auto; } }
   `
 })
 export class Header {
