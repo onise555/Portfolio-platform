@@ -11,7 +11,7 @@ import { Icon } from 'design';
   selector: 'folio-languages-section',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'density() === "teaser"' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'density() === "teaser"' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">

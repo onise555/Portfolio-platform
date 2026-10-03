@@ -28,7 +28,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
   selector: 'folio-work-section',
   imports: [WorkCard, Orbit, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'section--teaser', '[class.section--wide]': 'wheel()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': 'wheel()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">

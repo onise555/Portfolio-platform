@@ -25,13 +25,14 @@ import { AVAILABILITY, label } from './labels';
   selector: 'folio-hero',
   imports: [RouterLink, DecimalPipe, Media, ProfessionSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'region', 'aria-labelledby': 'hero-name' },
   template: `
     @let p = portfolio();
     <div class="hero__who">
       @if (avatar(); as a) {
         <folio-media class="hero__avatar" [ref]="a" sizes="64px" crop="1 / 1" [priority]="true" />
       }
-      <h1 class="hero__name">{{ p.fullName }}</h1>
+      <h1 class="hero__name" id="hero-name">{{ p.fullName }}</h1>
     </div>
 
     @if (site.profession(); as face) {
@@ -53,10 +54,10 @@ import { AVAILABILITY, label } from './labels';
       }
     </p>
 
-    <p class="hero__actions">
+    <div class="hero__actions">
       <a class="hero__button hero__button--primary" routerLink="/work" queryParamsHandling="preserve">See the work</a>
       <a class="hero__button" routerLink="/contact" queryParamsHandling="preserve">Get in touch</a>
-    </p>
+    </div>
 
     @if (site.architecture(); as a) {
       <p class="hero__proof">

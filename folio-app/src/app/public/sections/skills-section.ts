@@ -18,7 +18,7 @@ import { Brand, Icon } from 'design';
   selector: 'folio-skills-section',
   imports: [RouterLink, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'groups().length === 0 && !!site.profession()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'groups().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">

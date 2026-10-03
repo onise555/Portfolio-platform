@@ -33,9 +33,11 @@ import { ProfessionSwitch } from './profession-switch';
       </a>
 
       <nav class="header__nav" aria-label="Site">
-        <a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active">Work</a>
-        <a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active">About</a>
-        <a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active">Contact</a>
+        <ul class="header__list">
+          <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active">Work</a></li>
+          <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active">About</a></li>
+          <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active">Contact</a></li>
+        </ul>
       </nav>
 
       <!-- Rendered in the browser only: the pill is measured from layout, and a control whose
@@ -92,15 +94,10 @@ import { ProfessionSwitch } from './profession-switch';
     .header__word { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 
     /* Three words at reading size. Small capitals made the way onward look like fine print. */
-    .header__nav {
-      display: flex;
-      flex: 0 0 auto;
-      gap: var(--folio-space-3);
-      margin-inline-start: auto;
-      font-size: var(--folio-step-0);
-    }
+    .header__nav { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--folio-step-0); }
+    .header__list { display: flex; gap: var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
 
-    @media (min-width: 768px) { .header__nav { gap: var(--folio-space-4); } }
+    @media (min-width: 768px) { .header__list { gap: var(--folio-space-4); } }
 
     /* The active page is underlined in the accent; a hovered one draws the line in. */
     .header__nav a {

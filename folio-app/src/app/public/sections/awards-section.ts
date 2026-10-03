@@ -13,7 +13,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
   selector: 'folio-awards-section',
   imports: [RouterLink, DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">

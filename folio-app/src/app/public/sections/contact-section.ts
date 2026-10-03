@@ -13,7 +13,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, label, SECTION_ICONS } from './lab
   selector: 'folio-contact-section',
   imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
   styleUrl: './section.css',
   template: `
     @if (!bare()) {

@@ -19,7 +19,7 @@ import { AVAILABILITY, SECTION_TITLES, label, paragraphs, SECTION_ICONS } from '
   selector: 'folio-about-section',
   imports: [RouterLink, Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
     <div class="about__rail">
