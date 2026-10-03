@@ -48,6 +48,8 @@ public sealed class ReferenceGuard : IReferenceGuard
         "GenerationStep.Output",
         "Profile.Avatar",
         "CertificateEntry.Image",
+        "ExperienceEntry.Logo",
+        "EducationEntry.Logo",
         "MediaCollectionItem.Media",
         "SeoMetadata.OgImage",
         "SiteSettings.DefaultOgImage",
@@ -223,6 +225,8 @@ public sealed class ReferenceGuard : IReferenceGuard
 
         count += portfolios.Count(p => p.Profile.Avatar == id);
         count += portfolios.Sum(p => p.Certificates.Count(c => c.Image == id));
+        count += portfolios.Sum(p => p.Experience.Count(e => e.Logo == id));
+        count += portfolios.Sum(p => p.Education.Count(e => e.Logo == id));
 
         count += collections.Sum(c => c.Items.Count(i => i.Media == id));
         count += settings.Count(x => x.DefaultOgImage == id);

@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**510 fields** on **81 schemas** from **23 public GET routes**: 386 shown, 76 spec, 7 head, 41 mechanics.
+**514 fields** on **81 schemas** from **23 public GET routes**: 390 shown, 76 spec, 7 head, 41 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -59,8 +59,10 @@ Four destinations:
 | `CertificateDto` | `disciplineIds` | About › `folio-certificates-section` — the lens decides order |
 | `ExperienceDto` | `role`, `company`, `start`, `end`, `type`, `summary`, `highlights`, `companyUrl` | About › `folio-experience-section` — timeline rows |
 | `ExperienceDto` | `disciplineIds` | About › `folio-experience-section` — the lens decides order |
+| `ExperienceDto` | `logoId` | About › `folio-experience-section` — the company's mark on the tile, else its initial |
 | `EducationDto` | `institution`, `program`, `start`, `end`, `description` | About › `folio-education-section` |
 | `EducationDto` | `disciplineIds` | About › `folio-education-section` — the lens decides order |
+| `EducationDto` | `logoId` | About › `folio-education-section` — the school's mark on the tile, else its initial |
 | `ContactDto` | `email`, `phone`, `bookingUrl`, `socials` | Contact › `folio-contact-section`; `folio-footer` |
 | `SocialLinkDto` | `kind`, `label`, `url` | `folio-contact-section`, `folio-footer`, CV — kind picks the icon |
 | `SeoDto` | `metaTitle`, `metaDescription`, `ogImageId` | head — `folio-seo` writes title, description, og:image |
@@ -148,6 +150,7 @@ Four destinations:
 | `DisciplineDto` | `id` | mechanics — the key every `disciplineIds` points at |
 | `TechnologyDto` | `name`, `category` | `folio-facet-code` — the stack chips behind `technologyIds`; CV |
 | `TechnologyDto` | `id` | mechanics — the key `technologyIds` points at |
+| `TechnologyDto` | `icon`, `websiteUrl` | About › `folio-skills-section` — the brand mark on each skill, linked to the technology's site |
 | `ToolDto` | `name`, `category` | `folio-facet-film`, `folio-facet-design` — the tools behind `toolIds` |
 | `ToolDto` | `id` | mechanics — the key `toolIds` points at |
 | `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |

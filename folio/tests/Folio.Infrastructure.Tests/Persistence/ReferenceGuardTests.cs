@@ -66,6 +66,8 @@ public static class ReferenceGuardTests
         var jobDiscipline = DisciplineId.New();
         var degreeDiscipline = DisciplineId.New();
         var certificateDiscipline = DisciplineId.New();
+        var jobLogo = MediaId.New();
+        var degreeLogo = MediaId.New();
 
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
@@ -73,7 +75,7 @@ public static class ReferenceGuardTests
                 avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
                 sectionDiscipline, skillDiscipline, threadDiscipline,
-                jobDiscipline, degreeDiscipline, certificateDiscipline));
+                jobDiscipline, degreeDiscipline, certificateDiscipline, jobLogo, degreeLogo));
 
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
@@ -99,7 +101,9 @@ public static class ReferenceGuardTests
             ("GenerationStep.References", stepReference),
             ("GenerationStep.Output", stepOutput),
             ("Profile.Avatar", avatar),
-            ("CertificateEntry.Image", certificate)
+            ("CertificateEntry.Image", certificate),
+            ("ExperienceEntry.Logo", jobLogo),
+            ("EducationEntry.Logo", degreeLogo)
         }.Select(x => (x.Item1, x.Item2.Value)).ToList());
 
         await Counts(guard, ReferencedResource.Technology, new (string, Guid)[]
@@ -166,7 +170,8 @@ public static class ReferenceGuardTests
         ToolId FilmTool, ToolId DesignTool,
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
         DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline,
-        DisciplineId JobDiscipline, DisciplineId DegreeDiscipline, DisciplineId CertificateDiscipline);
+        DisciplineId JobDiscipline, DisciplineId DegreeDiscipline, DisciplineId CertificateDiscipline,
+        MediaId JobLogo, MediaId DegreeLogo);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
     {
@@ -187,13 +192,13 @@ public static class ReferenceGuardTests
         portfolio.ReplaceExperience(new[]
         {
             ExperienceEntry.Create("Engineer", "Somewhere", employment,
-                disciplines: new[] { id.JobDiscipline }).Value
+                disciplines: new[] { id.JobDiscipline }, logo: id.JobLogo).Value
         }, clock);
 
         portfolio.ReplaceEducation(new[]
         {
             EducationEntry.Create("An institution", "A program", employment,
-                disciplines: new[] { id.DegreeDiscipline }).Value
+                disciplines: new[] { id.DegreeDiscipline }, logo: id.DegreeLogo).Value
         }, clock);
         portfolio.ReplaceSkillEmphases(new[]
         {

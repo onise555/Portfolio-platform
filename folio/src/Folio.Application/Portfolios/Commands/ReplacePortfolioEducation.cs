@@ -27,7 +27,7 @@ public sealed class ReplacePortfolioEducationHandler : PortfolioCommandHandler<R
             return period.IsFailure
                 ? Result<EducationEntry>.Fail(period.Error)
                 : EducationEntry.Create(dto.Institution, dto.Program, period.Value, dto.Description,
-                    Fields(dto.DisciplineIds));
+                    Fields(dto.DisciplineIds), dto.LogoId is null ? null : new MediaId(dto.LogoId.Value));
         });
         if (entries.IsFailure) return entries;
 

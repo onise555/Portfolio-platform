@@ -33,7 +33,8 @@ public sealed class ReplacePortfolioExperienceHandler : PortfolioCommandHandler<
             if (companyUrl.IsFailure) return Result<ExperienceEntry>.Fail(companyUrl.Error);
 
             return ExperienceEntry.Create(dto.Role, dto.Company, period.Value, dto.Summary,
-                type.Value, dto.Highlights, companyUrl.Value, Fields(dto.DisciplineIds));
+                type.Value, dto.Highlights, companyUrl.Value, Fields(dto.DisciplineIds),
+                dto.LogoId is null ? null : new MediaId(dto.LogoId.Value));
         });
         if (entries.IsFailure) return entries;
 

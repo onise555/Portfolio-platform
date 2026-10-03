@@ -67,11 +67,11 @@ public static class PortfolioProjection
             p.Experience
                 .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
                     e.Type.ToString(), e.Summary, e.Highlights, e.CompanyUrl?.Value,
-                    e.Disciplines.Select(d => d.Value).ToList()))
+                    e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value))
                 .ToList(),
             p.Education
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End,
-                    e.Description, e.Disciplines.Select(d => d.Value).ToList()))
+                    e.Description, e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value))
                 .ToList(),
             p.Professions.Select(pr => new ProfessionDto(
                     pr.Slug.Value, pr.Title, pr.Headline, pr.Disciplines.Select(d => d.Value).ToList(), pr.IsDefault))

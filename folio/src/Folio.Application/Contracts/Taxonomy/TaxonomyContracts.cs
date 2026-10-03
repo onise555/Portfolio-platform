@@ -1,6 +1,8 @@
 namespace Folio.Application.Contracts;
 
-public sealed record TechnologyDto(Guid Id, string Name, string Category);
+/// <summary><c>Icon</c> is the owner's key for the mark - "dotnet", "unity" - which the
+/// renderer resolves; <c>WebsiteUrl</c> the technology's own site.</summary>
+public sealed record TechnologyDto(Guid Id, string Name, string Category, string? Icon = null, string? WebsiteUrl = null);
 
 /// <summary>A field of practice: "Storyboard", "Shader Work", "Backend".</summary>
 public sealed record DisciplineDto(Guid Id, string Name, string Slug, int Order);

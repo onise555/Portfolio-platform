@@ -10,12 +10,14 @@ import { AVAILABILITY, label } from './labels';
 /**
  * The opening of Home - FRONTEND-DESIGN §8.
  *
- * The most characteristic thing in this portfolio is that it has faces, so the opening is the
- * switch: the name, then the owner's professions as a column of statements, the chosen one in
- * ink. Under it, that face's headline. Choosing another face rewrites the headline, the work,
- * the skills - the whole page - which is the platform's reason to exist, shown rather than
- * described. Then a line of facts, two ways onward, and one line of proof: this page runs on
- * its own platform, and the checks that say so are counted by the API, not typed here.
+ * The most characteristic thing in this portfolio is that it has faces, so the opening says
+ * which one this is: the name, the chosen profession as one statement under it, and the
+ * switch as a row of pills beside it. Choosing another face rewrites the statement, the
+ * headline, the work, the skills - the whole page - which is the platform's reason to exist,
+ * shown rather than described. The column of all four faces that stood here before read as a
+ * list of jobs; a reader wants to see the one they chose. Then a line of facts, two ways
+ * onward, and one line of proof: this page runs on its own platform, and the checks that say
+ * so are counted by the API, not typed here.
  *
  * No pictures. The wheel is the picture, and it is one screen down.
  */
@@ -32,7 +34,11 @@ import { AVAILABILITY, label } from './labels';
       <h1 class="hero__name">{{ p.fullName }}</h1>
     </div>
 
-    <folio-profession-switch class="hero__faces" [big]="true" label="Which of my faces to show" ngSkipHydration />
+    @if (site.profession(); as face) {
+      <p class="hero__role" [style.view-transition-name]="'profession-role'">{{ face.title }}</p>
+    }
+
+    <folio-profession-switch class="hero__faces" [short]="true" label="Which of my faces to show" ngSkipHydration />
 
     @if (headline(); as line) {
       <p class="hero__headline" [style.view-transition-name]="'profession-headline'">{{ line }}</p>
@@ -74,7 +80,17 @@ import { AVAILABILITY, label } from './labels';
     .hero__avatar { inline-size: 64px; border-radius: 50%; box-shadow: 0 0 0 1px var(--folio-border); }
     .hero__name { font-size: var(--folio-step-5); font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
 
-    .hero__faces { margin-block: var(--folio-space-2) 0; }
+    /* The chosen face, as one statement in the display face: what this page is, today. */
+    .hero__role {
+      margin: 0;
+      font-family: var(--folio-font-display);
+      font-size: var(--folio-step-3);
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: var(--folio-text);
+    }
+    .hero__faces { margin-block: var(--folio-space-1) var(--folio-space-1); }
 
     /* The face's headline, at reading size: it is a sentence, not a slogan. */
     .hero__headline {

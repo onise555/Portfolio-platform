@@ -32,7 +32,7 @@ public static class EngagementProjection
             m.Variants.Select(v => new MediaVariantDto(
                 v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList());
 
-    public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString());
+    public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value);
 
     public static ToolDto ToDto(Tool t) => new(t.Id.Value, t.Name, t.Category.ToString());
 

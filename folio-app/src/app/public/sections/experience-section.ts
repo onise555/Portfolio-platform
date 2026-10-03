@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
+import { Media } from '../media/media';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labels';
@@ -12,7 +13,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
  */
 @Component({
   selector: 'folio-experience-section',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -25,7 +26,13 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
       <ol class="rows timeline">
         @for (e of shown(); track $index) {
           <li class="row row--logo">
-            <span class="row__logo" aria-hidden="true">{{ initial(e.company) }}</span>
+            <span class="row__logo" aria-hidden="true">
+              @if (logo(e); as mark) {
+                <folio-media [ref]="mark" sizes="44px" crop="1 / 1" />
+              } @else {
+                {{ initial(e.company) }}
+              }
+            </span>
             <p class="meta">
               <span>{{ years(e) }}</span>
               <span>{{ type(e) }}</span>
@@ -113,7 +120,12 @@ export class ExperienceSection {
     return label(EMPLOYMENT, e.type);
   }
 
-  /** The mark on the tile: the company's first letter. */
+  /** The company's mark from the owner's library - `logoId` - when there is one. */
+  logo(e: ExperienceEntry) {
+    return e.logoId ? this.site.media().get(e.logoId) ?? null : null;
+  }
+
+  /** The mark on the tile when there is no logo: the company's first letter. */
   initial(name: string): string {
     return (name.trim()[0] ?? '').toUpperCase();
   }

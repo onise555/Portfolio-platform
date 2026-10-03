@@ -2928,6 +2928,8 @@ export interface components {
             end?: string | null;
             description?: string | null;
             disciplineIds?: string[] | null;
+            /** Format: uuid */
+            logoId?: string | null;
         };
         EducationRequest: {
             entries: components["schemas"]["EducationDto"][];
@@ -2957,6 +2959,8 @@ export interface components {
             highlights: string[];
             companyUrl?: string | null;
             disciplineIds?: string[] | null;
+            /** Format: uuid */
+            logoId?: string | null;
         };
         ExperienceRequest: {
             entries: components["schemas"]["ExperienceDto"][];
@@ -3977,6 +3981,8 @@ export interface components {
             id: string;
             name: string;
             category: string;
+            icon?: string | null;
+            websiteUrl?: string | null;
         };
         TelegramRequest: {
             chatId: string;

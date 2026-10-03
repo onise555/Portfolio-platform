@@ -1,0 +1,92 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  siAngular, siBlender, siCss, siDavinciresolve, siDocker, siDotnet, siFigma, siGit, siGithub,
+  siGodotengine, siHtml5, siJavascript, siNodedotjs, siPostgresql, siPython, siRedis, siSqlite,
+  siTypescript, siUnity, siUnrealengine, type SimpleIcon
+} from 'simple-icons';
+
+/**
+ * A technology's mark: the brand glyph when the set has one, the first letter on a tile when
+ * it does not.
+ *
+ * The key comes from the API - `TechnologyDto.icon`, an owner-set name such as "dotnet" - and
+ * the domain is explicit that which icon set resolves it is a presentation decision. This is
+ * that decision: Simple Icons (CC0), imported one glyph at a time so only the brands this
+ * portfolio names ship. A key the set does not know - "csharp" is one; the mark was withdrawn
+ * from the set at the brand's request - falls back to the letter, the same tile the history
+ * rows use for a company without a logo, so the list never has a hole where a brand should be.
+ *
+ * Monochrome, in the current colour: brand colours on a list of twelve skills is a sticker
+ * sheet, and the page's accent is one red, not twelve.
+ */
+@Component({
+  selector: 'folio-brand',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.brand--letter]': '!glyph()', '[attr.title]': 'name()' },
+  template: `
+    @if (glyph(); as g) {
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="g.path" /></svg>
+    } @else {
+      <span aria-hidden="true">{{ letter() }}</span>
+    }
+  `,
+  styles: `
+    :host {
+      display: inline-grid;
+      place-items: center;
+      inline-size: var(--brand-size, 28px);
+      block-size: var(--brand-size, 28px);
+      border-radius: var(--folio-radius-1);
+      border: 1px solid var(--folio-border);
+      background: var(--folio-surface);
+      color: var(--folio-text);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
+    :host(.brand--letter) span {
+      font-family: var(--folio-font-display);
+      font-weight: 600;
+      font-size: calc(var(--brand-size, 28px) * 0.5);
+      line-height: 1;
+      color: var(--folio-text-muted);
+    }
+  `
+})
+export class Brand {
+  /** The API's icon key, or null for a technology without one. */
+  readonly icon = input<string | null>(null);
+  /** The technology's name - the tooltip, and the letter when there is no glyph. */
+  readonly name = input.required<string>();
+
+  readonly glyph = computed(() => {
+    const key = this.icon();
+    return key ? GLYPHS[key.toLowerCase()] ?? null : null;
+  });
+
+  readonly letter = computed(() => (this.name().trim()[0] ?? '').toUpperCase());
+}
+
+/** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */
+const GLYPHS: Record<string, SimpleIcon> = {
+  angular: siAngular,
+  blender: siBlender,
+  css: siCss,
+  davinciresolve: siDavinciresolve,
+  docker: siDocker,
+  dotnet: siDotnet,
+  figma: siFigma,
+  git: siGit,
+  github: siGithub,
+  godotengine: siGodotengine,
+  html5: siHtml5,
+  javascript: siJavascript,
+  nodedotjs: siNodedotjs,
+  postgresql: siPostgresql,
+  python: siPython,
+  redis: siRedis,
+  sqlite: siSqlite,
+  typescript: siTypescript,
+  unity: siUnity,
+  unrealengine: siUnrealengine
+};

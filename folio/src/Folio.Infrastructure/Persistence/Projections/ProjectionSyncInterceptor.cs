@@ -375,6 +375,10 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
 
         foreach (var certificate in portfolio.Certificates)
             if (certificate.Image is { } image) yield return image;
+        foreach (var job in portfolio.Experience)
+            if (job.Logo is { } logo) yield return logo;
+        foreach (var degree in portfolio.Education)
+            if (degree.Logo is { } logo) yield return logo;
     }
 
     /// <summary>

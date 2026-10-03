@@ -29,9 +29,9 @@ public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool I
 /// </summary>
 public sealed record ExperienceSnap(string Role, string Company, DateRangeSnap Period, string? Summary,
     EmploymentType Type, IReadOnlyList<string> Highlights, string? CompanyUrl,
-    IReadOnlyList<Guid>? Disciplines = null);
+    IReadOnlyList<Guid>? Disciplines = null, Guid? Logo = null);
 public sealed record EducationSnap(string Institution, string Program, DateRangeSnap Period, string? Description,
-    IReadOnlyList<Guid>? Disciplines = null);
+    IReadOnlyList<Guid>? Disciplines = null, Guid? Logo = null);
 public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl,
     Guid? Image, IReadOnlyList<Guid>? Disciplines = null);
 public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
@@ -137,20 +137,20 @@ public static class PortfolioMap
 
     public static ExperienceSnap From(ExperienceEntry e) =>
         new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value,
-            e.Disciplines.Select(d => d.Value).ToList());
+            e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value);
 
     public static ExperienceEntry To(ExperienceSnap s) =>
         ExperienceEntry.Create(s.Role, s.Company, ContentMap.To(s.Period), s.Summary, s.Type, s.Highlights,
             s.CompanyUrl is null ? null : WebUrl.Create(s.CompanyUrl).Value,
-            Fields(s.Disciplines)).Value;
+            Fields(s.Disciplines), s.Logo is null ? null : new MediaId(s.Logo.Value)).Value;
 
     public static EducationSnap From(EducationEntry e) =>
         new(e.Institution, e.Program, ContentMap.From(e.Period), e.Description,
-            e.Disciplines.Select(d => d.Value).ToList());
+            e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value);
 
     public static EducationEntry To(EducationSnap s) =>
         EducationEntry.Create(s.Institution, s.Program, ContentMap.To(s.Period), s.Description,
-            Fields(s.Disciplines)).Value;
+            Fields(s.Disciplines), s.Logo is null ? null : new MediaId(s.Logo.Value)).Value;
 
     public static CertificateSnap From(CertificateEntry c) =>
         new(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value,

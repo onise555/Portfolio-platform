@@ -282,10 +282,17 @@ one unblocks a page.
    the two numbers an owner asks about first; the outbox and the audit log are the place to
    put them.
 10. **A `Model` media kind** for stage 6's glTF turntable. Not urgent.
-11. **`logoId` on `ExperienceDto` and `EducationDto`.** The About rows carry a 44px tile at the
-    left; a certificate puts its image there, a company or a school can only offer its first
-    letter. One nullable media id on each, with the two migration sets, and the tile shows the
-    logo the owner uploaded.
+11. ~~**`logoId` on `ExperienceDto` and `EducationDto`.**~~ Done 2026-10-03: an optional
+    `Logo` media id on both entries, in the portfolio's JSON columns (no migration), guarded by
+    ReferenceGuard, resolved into the public media list; the About tile shows it, else the
+    initial. The admin profile editor does not set it yet - see §7.
+12. ~~**`icon` and `websiteUrl` on the public `TechnologyDto`.**~~ Done 2026-10-03: the domain
+    already held both; the vocabulary now says them, and `folio-brand` resolves the key to a
+    Simple Icons glyph or the first letter. The admin taxonomy screen that sets the key is §7.
+13. **Who opened a share link.** `ShareLinkDto` carries a view count; the owner asked for the
+    list - when, from where (country from the address, never the address itself), which lens -
+    and a Telegram message on each first open. The outbox already notifies on feedback; a
+    `ShareLinkOpened` event through the same channel is one handler and one row per view.
 
 None of these change the domain's rules; all are additive on the contract. The guardrails that
 hold the documents to the code (`OpenApiSnapshotRules`, `FieldCoverageIsBuilt`) will name every
@@ -303,5 +310,15 @@ new field until a page reads it, which is the point.
 5. Search overlay.
 6. Index rows past nine pieces; `?tag=`.
 7. The route-coverage guardrail, per-component states, Playwright against the dev API.
-8. Admin: share links (create, revoke, view counts), feedback moderation, taxonomy, pages,
-   threads; then themes, redirects, notifications, audit, revisions, the assistant.
+8. Admin: share links (create with label, lens, pitch, highlighted pieces, expiry; revoke; the
+   opens list from §6.13), feedback moderation (approve, reply, withdraw, export), taxonomy
+   (technologies with icon key and site, tools, tags, disciplines), the history editors with the
+   logo picker (experience, education, certificates), pages, threads; then themes (the
+   owner's palette and type within the system), notifications (Telegram and email channels,
+   which events), redirects, audit, revisions, the assistant, passkey registration.
+9. Motion: one specification for how things arrive - the view transition on the face switch
+   (done), covers that fade from the blurhash (done), the Orbit's turn, section reveal on scroll
+   (opacity and 8px, 300ms, once, never on reduced motion), the index cards staggering 40ms.
+   Nothing bounces; nothing moves that the reader did not ask to move.
+10. Covers: one style rule for every cover - 3:2 on cards, 16:10 on the lead, the owner's focal
+    point honoured by `framing`, no text on images, the kind said by the card not the picture.

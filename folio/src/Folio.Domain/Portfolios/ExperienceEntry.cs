@@ -7,7 +7,7 @@ public sealed record ExperienceEntry
     private ExperienceEntry(
         string role, string company, DateRange period, string? summary,
         EmploymentType type, IReadOnlyList<string> highlights, WebUrl? companyUrl,
-        IReadOnlyList<DisciplineId> disciplines)
+        IReadOnlyList<DisciplineId> disciplines, MediaId? logo)
     {
         Role = role;
         Company = company;
@@ -17,6 +17,7 @@ public sealed record ExperienceEntry
         Highlights = highlights;
         CompanyUrl = companyUrl;
         Disciplines = disciplines;
+        Logo = logo;
     }
 
     public string Role { get; }
@@ -26,6 +27,10 @@ public sealed record ExperienceEntry
     public EmploymentType Type { get; }
     public IReadOnlyList<string> Highlights { get; }
     public WebUrl? CompanyUrl { get; }
+
+    /// <summary>The company's mark, from the owner's media library, for the tile beside the
+    /// row. Optional: without it the page shows the company's initial.</summary>
+    public MediaId? Logo { get; }
 
     /// <summary>
     /// The practices this job belongs to. Empty means unattributed, not universal - the same
@@ -48,7 +53,7 @@ public sealed record ExperienceEntry
         string role, string company, DateRange period, string? summary = null,
         EmploymentType type = EmploymentType.FullTime,
         IReadOnlyList<string>? highlights = null, WebUrl? companyUrl = null,
-        IReadOnlyList<DisciplineId>? disciplines = null)
+        IReadOnlyList<DisciplineId>? disciplines = null, MediaId? logo = null)
     {
         if (string.IsNullOrWhiteSpace(role) || role.Trim().Length > 100 ||
             string.IsNullOrWhiteSpace(company) || company.Trim().Length > 100)
@@ -72,6 +77,6 @@ public sealed record ExperienceEntry
 
         return Result<ExperienceEntry>.Ok(new ExperienceEntry(
             role.Trim(), company.Trim(), period, summary?.Trim(), type,
-            points.Select(h => h.Trim()).ToList(), companyUrl, fields.ToList()));
+            points.Select(h => h.Trim()).ToList(), companyUrl, fields.ToList(), logo));
     }
 }

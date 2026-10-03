@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { PortfolioSection, Skill } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label, SECTION_ICONS } from './labels';
-import { Icon } from 'design';
+import { Brand, Icon } from 'design';
 
 /**
  * `SectionKind.Skills`. Every field of `SkillDto`: the name, the tier, the level, the note,
@@ -16,9 +16,9 @@ import { Icon } from 'design';
  */
 @Component({
   selector: 'folio-skills-section',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'tiers().length === 0 && !!site.profession()' },
+  host: { '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'groups().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
     <h2 class="section__heading" [id]="'section-' + section().key">
@@ -45,28 +45,34 @@ import { Icon } from 'design';
           <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All skills</a>
         }
       } @else {
-        @for (tier of tiers(); track tier.name) {
-          <h3 class="skills__tier">{{ tier.label }}</h3>
-          <ul class="rows">
-            @for (s of tier.skills; track s.technologyId) {
-              <li class="row skills__row">
-                <p class="row__title">{{ s.technologyName }}</p>
-                <p class="meta">
-                  <span>{{ level(s) }}</span>
-                  @for (d of disciplines(s); track d) {
-                    <span>{{ d }}</span>
+        <!-- About: the skills by practice, one line each - the name, how well, and the piece
+             that proves it. Core skills carry the word; nothing is a bar or a percentage. -->
+        @for (g of groups(); track g.name) {
+          <h3 class="skills__group">{{ g.name }}</h3>
+          <ul class="skills__list">
+            @for (s of g.skills; track s.technologyId) {
+              <li class="skills__item">
+                <span class="skills__name">
+                  @if (tech(s)?.websiteUrl; as site) {
+                    <a class="skills__mark" [href]="site" rel="noopener" target="_blank"><folio-brand [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" /></a>
+                  } @else {
+                    <folio-brand class="skills__mark" [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" />
                   }
-                </p>
-                @if (s.note) {
-                  <p class="row__text">{{ s.note }}</p>
-                }
-                @if (s.evidenceWork?.length) {
-                  <p class="skills__evidence">
-                    Proved in
+                  <span class="skills__word">
+                    {{ s.technologyName }}
+                    @if (s.tier === 'Primary') { <span class="skills__core">Core</span> }
+                  </span>
+                </span>
+                <span class="skills__level">{{ level(s) }}</span>
+                <span class="skills__proof">
+                  @if (s.evidenceWork?.length) {
                     @for (w of s.evidenceWork; track w.id; let last = $last) {
                       <a [routerLink]="['/work', w.slug]">{{ w.title }}</a>{{ last ? '' : ', ' }}
                     }
-                  </p>
+                  }
+                </span>
+                @if (s.note) {
+                  <p class="skills__note">{{ s.note }}</p>
                 }
               </li>
             }
@@ -78,16 +84,48 @@ import { Icon } from 'design';
     </div>
   `,
   styles: `
-    .skills__tier {
+    /* About: a practice, then its skills as lines on a ruled list. */
+    .skills__group {
       font-family: var(--folio-font-text);
       font-size: var(--folio-step--1);
       font-weight: 500;
       color: var(--folio-text-muted);
-      margin: 0 0 var(--folio-space-3);
+      margin: 0;
+      padding-block-end: var(--folio-space-2);
+      border-block-end: 1px solid var(--folio-text);
     }
-    .skills__tier + .rows { margin-block-end: var(--folio-space-5); }
-    .skills__row { grid-template-columns: minmax(0, 1fr); }
-    .skills__evidence { margin: var(--folio-space-1) 0 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .skills__list { list-style: none; margin: 0 0 var(--folio-space-5); padding: 0; }
+    .skills__list:last-child { margin-block-end: 0; }
+    .skills__item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--folio-space-4);
+      row-gap: 2px;
+      align-items: baseline;
+      padding-block: var(--folio-space-2);
+      border-block-end: 1px solid var(--folio-border);
+    }
+    @media (min-width: 640px) {
+      .skills__item { grid-template-columns: minmax(10rem, 2fr) 7rem minmax(0, 3fr); }
+    }
+    .skills__name { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); }
+    .skills__mark { --brand-size: 28px; text-decoration: none; display: inline-grid; }
+    a.skills__mark:hover folio-brand { border-color: var(--folio-text); }
+    .skills__core {
+      margin-inline-start: 0.5em;
+      font-family: var(--folio-font-text);
+      font-size: var(--folio-step--1);
+      font-weight: 500;
+      color: var(--folio-accent);
+      vertical-align: 0.05em;
+    }
+    .skills__level { color: var(--folio-text-muted); font-size: var(--folio-step--1); text-align: end; }
+    @media (min-width: 640px) { .skills__level { text-align: start; } }
+    .skills__proof { grid-column: 1 / -1; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .skills__proof:empty { display: none; }
+    @media (min-width: 640px) { .skills__proof { grid-column: auto; } }
+    .skills__proof a { color: var(--folio-text); }
+    .skills__note { grid-column: 1 / -1; margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
 
     /* Home: one line per practice - the practice, then its names; the core ones in ink. */
     .skills__lines { display: grid; gap: var(--folio-space-2); margin: 0; }
@@ -116,11 +154,24 @@ export class SkillsSection {
 
   readonly primary = computed(() => this.ordered().filter(s => s.tier === 'Primary'));
 
-  readonly tiers = computed(() =>
-    (['Primary', 'Secondary'] as const)
-      .map(name => ({ name, label: label(SKILL_TIER, name), skills: this.ordered().filter(s => s.tier === name) }))
-      .filter(t => t.skills.length > 0)
-  );
+  /**
+   * About: every skill once, under the first practice it is filed under in the face's order;
+   * the ones filed under none close the list as "Also". Core first within a practice, then by
+   * level - the owner's order, which `ordered` already is.
+   */
+  readonly groups = computed(() => {
+    const all = this.site.vocabulary()?.disciplines ?? [];
+    const face = this.site.disciplineIds();
+    const order = face ? face.map(id => all.find(d => d.id === id)).filter((d): d is (typeof all)[number] => !!d) : all;
+    const placed = new Set<string>();
+    const groups = order.map(d => ({
+      name: d.name,
+      skills: this.ordered().filter(s => s.disciplineIds?.includes(d.id) && !placed.has(s.technologyId) && placed.add(s.technologyId))
+    })).filter(g => g.skills.length > 0);
+    const loose = this.ordered().filter(s => !placed.has(s.technologyId));
+    if (loose.length > 0) groups.push({ name: groups.length > 0 ? 'Also' : label(SKILL_TIER, 'Primary'), skills: loose });
+    return groups;
+  });
 
   /**
    * The skills by practice, in the face's order of disciplines - or the vocabulary's when the
@@ -153,6 +204,11 @@ export class SkillsSection {
     }
     return skills;
   });
+
+  /** The technology behind the skill, from the vocabulary: its mark and its site. */
+  tech(s: Skill) {
+    return this.site.vocabulary()?.technologies.find(t => t.id === s.technologyId) ?? null;
+  }
 
   level(s: Skill): string {
     return label(SKILL_LEVEL, s.level);

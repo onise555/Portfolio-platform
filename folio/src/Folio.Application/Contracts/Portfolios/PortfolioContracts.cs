@@ -87,10 +87,10 @@ public sealed record CertificateDto(string Title, string Issuer, DateOnly Issued
 public sealed record ExperienceDto(
     string Role, string Company, DateOnly Start, DateOnly? End, string Type,
     string? Summary, IReadOnlyList<string> Highlights, string? CompanyUrl,
-    IReadOnlyList<Guid>? DisciplineIds = null);
+    IReadOnlyList<Guid>? DisciplineIds = null, Guid? LogoId = null);
 
 public sealed record EducationDto(string Institution, string Program, DateOnly Start, DateOnly? End,
-    string? Description, IReadOnlyList<Guid>? DisciplineIds = null);
+    string? Description, IReadOnlyList<Guid>? DisciplineIds = null, Guid? LogoId = null);
 
 public sealed record FeedbackPolicyDto(bool AcceptsFeedback, bool RequiresApproval, bool AllowsAnonymous, bool RequiresRating);
 
