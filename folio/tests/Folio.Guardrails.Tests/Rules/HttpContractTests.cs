@@ -3425,6 +3425,540 @@ public static class HttpContractTests
         await Last("disconnecting it", HttpMethod.Delete,
             $"/api/v1/portfolios/{portfolioId}/notifications/telegram");
 
+        Check.Section("HTTP / moderating from a phone");
+
+        // SPEC 5 chose Telegram for the buttons: [Approve] [Reject] [Reply] in the message, and
+        // feedback moderated without opening the admin. The notice goes out with them and the
+        // webhook answers them, through the same use cases the admin runs. Driven end to end
+        // here with only the wire replaced: the real sender, the real processor, the real
+        // moderation, and a notebook where Telegram would be.
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/telegram", new { chatId = "424242" }))
+            .IsSuccessStatusCode, "the owner connects their Telegram chat");
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback",
+                new
+                {
+                    channels = new[] { "Telegram" },
+                    quietFrom = (string?)null,
+                    quietTo = (string?)null,
+                    minimumUrgency = "Low",
+                }))
+            .IsSuccessStatusCode, "and routes new feedback to it");
+
+        async Task<Guid> Pending(string body)
+        {
+            var left = await visitor.PostAsJsonAsync($"/api/v1/public/portfolios/{portfolioId}/feedback",
+                new
+                {
+                    kind = "Question",
+                    authorName = "Dato",
+                    authorEmail = "dato@example.com",
+                    authorContext = (string?)null,
+                    rating = (int?)null,
+                    body,
+                    consentsToPublication = false,
+                });
+
+            if (left.StatusCode != HttpStatusCode.Created)
+            {
+                Check.True(false, $"a visitor leaves a question ({(int)left.StatusCode} {await CodeOf(left)})");
+                return Guid.Empty;
+            }
+
+            Check.True(true, "a visitor leaves a question");
+            return await left.Content.ReadFromJsonAsync<Guid>();
+        }
+
+        async Task<string?> StatusOf(Guid id) =>
+            (await client.GetFromJsonAsync<FeedbackAdminRow>($"/api/v1/feedback/{id}"))?.Status;
+
+        async Task<(HttpResponseMessage Response, string? Outcome)> Webhook(string? secret, object update)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/telegram/webhook")
+            {
+                Content = JsonContent.Create(update),
+            };
+
+            if (secret is not null)
+                request.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", secret);
+
+            var response = await visitor.SendAsync(request);
+
+            var outcome = response.IsSuccessStatusCode
+                ? (await response.Content.ReadFromJsonAsync<WebhookReceiptRow>())?.Outcome
+                : null;
+
+            return (response, outcome);
+        }
+
+        // An update the way Telegram writes one, extra members and all - the API refuses unknown
+        // members on every body it binds, and this is the one body it must not bind.
+        static object Press(string id, long chat, Guid feedback, string action) => new
+        {
+            update_id = 100,
+            callback_query = new
+            {
+                id,
+                from = new { id = chat, is_bot = false, first_name = "Onise" },
+                message = new
+                {
+                    message_id = 10,
+                    date = 1_700_000_000,
+                    chat = new { id = chat, type = "private" },
+                    text = "New feedback",
+                },
+                chat_instance = "irrelevant",
+                data = $"fb:{action}:{feedback:N}",
+            },
+        };
+
+        static object Answer(long chat, string prompt, string text) => new
+        {
+            update_id = 101,
+            message = new
+            {
+                message_id = 11,
+                date = 1_700_000_001,
+                chat = new { id = chat, type = "private" },
+                text,
+                reply_to_message = new { message_id = 10, text = prompt },
+            },
+        };
+
+        var toApprove = await Pending("Is the ledger project open source, and where is the repository?");
+
+        // The notice itself, driven the way the dispatcher would drive it, so the keyboard can be
+        // read off the notebook.
+        var noticesBefore = app.Telegram.Sent.Count;
+
+        using (var notifyScope = app.Services.CreateScope())
+        {
+            var handler = notifyScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.EventType == nameof(Folio.Domain.Feedbacks.FeedbackSubmitted));
+
+            await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Feedbacks.FeedbackSubmitted),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Feedbacks.FeedbackSubmitted(
+                        new Folio.Domain.Common.FeedbackId(toApprove),
+                        new Folio.Domain.Common.PortfolioId(portfolioId),
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+        }
+
+        var notice = app.Telegram.Sent.Skip(noticesBefore).LastOrDefault();
+
+        Check.True(notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3,
+            notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3
+                ? "the notice reaches the owner's chat with three buttons under it"
+                : $"the notice went to '{notice.ChatId}' with {notice.Markup?.Buttons?.Count ?? 0} button(s)");
+
+        Check.True(notice.Markup?.Buttons?.Any(b => b.CallbackData == $"fb:approve:{toApprove:N}") == true,
+            "one of which approves exactly this feedback");
+
+        // ---- the door ----
+        var wrongSecret = await Webhook("not-the-secret", Press("cb-1", 424242, toApprove, "approve"));
+
+        Check.True(wrongSecret.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"a wrong secret token is refused ({(int)wrongSecret.Response.StatusCode})");
+        Check.True(await CodeOf(wrongSecret.Response) == "telegram.webhook_refused",
+            "with its own code, so a misconfigured setWebhook is a sentence in the log rather than a mystery");
+
+        var noSecret = await Webhook(null, Press("cb-1", 424242, toApprove, "approve"));
+
+        Check.True(noSecret.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"and so is a missing one ({(int)noSecret.Response.StatusCode})");
+        Check.True(await StatusOf(toApprove) == "Pending", "and neither touched the feedback");
+
+        // ---- a stranger's chat ----
+        var stranger = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-2", 999999, toApprove, "approve"));
+
+        Check.True(stranger.Response.StatusCode == HttpStatusCode.OK && stranger.Outcome == "Ignored",
+            $"a press from a chat the owner never connected is ignored with 200 "
+            + $"({(int)stranger.Response.StatusCode} {stranger.Outcome})");
+        Check.True(await StatusOf(toApprove) == "Pending", "and changes nothing");
+
+        // ---- the owner approves ----
+        var approved = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-3", 424242, toApprove, "approve"));
+
+        Check.True(approved.Outcome == "Approved",
+            $"the owner's press approves it ({(int)approved.Response.StatusCode} {approved.Outcome})");
+        Check.True(await StatusOf(toApprove) == "Published", "and the feedback is published");
+        Check.True(app.Telegram.Answered.Any(a => a.CallbackId == "cb-3"),
+            "the press is answered, so the phone stops spinning");
+        Check.True(app.Telegram.Edited.Any(e => e.ChatId == "424242" && e.MessageId == 10
+                                                && e.Html.Contains("Approved", StringComparison.Ordinal)),
+            "and the message is edited to say what happened to it");
+
+        var twice = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-4", 424242, toApprove, "approve"));
+
+        Check.True(twice.Outcome == "Refused"
+                   && app.Telegram.Answered.Any(a => a.CallbackId == "cb-4"
+                                                     && a.Text == "Only pending feedback can be approved."),
+            "pressing it again is refused with the domain's own sentence");
+
+        // ---- and replies ----
+        var asked = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-5", 424242, toApprove, "reply"));
+        var prompt = app.Telegram.Sent.LastOrDefault();
+
+        Check.True(asked.Outcome == "ReplyRequested" && prompt.Markup?.ForceReply == true
+                   && prompt.Html.Contains(toApprove.ToString("N"), StringComparison.Ordinal),
+            $"the reply button asks for the text with a forced reply that names the feedback ({asked.Outcome})");
+
+        var replied = await Webhook(FolioAppFactory.TelegramWebhookSecret,
+            Answer(424242, prompt.Html, "Thank you - the repository is linked from the case study."));
+
+        Check.True(replied.Outcome == "Replied", $"answering the prompt posts the reply ({replied.Outcome})");
+
+        using (var repliedDoc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{toApprove}")))
+        {
+            var reply = repliedDoc.RootElement.GetProperty("content").TryGetProperty("reply", out var r)
+                        && r.ValueKind == JsonValueKind.Object
+                ? r.GetProperty("text").GetString()
+                : null;
+
+            Check.True(reply == "Thank you - the repository is linked from the case study.",
+                $"and it is the owner's reply on the record ({reply ?? "none"})");
+        }
+
+        var chatter = await Webhook(FolioAppFactory.TelegramWebhookSecret,
+            new { update_id = 102, message = new { message_id = 12, chat = new { id = 424242 }, text = "hello?" } });
+
+        Check.True(chatter.Outcome == "Ignored", "a message that answers no prompt is ordinary chatter and is ignored");
+
+        // ---- and rejects ----
+        var toReject = await Pending("Can you build my whole startup for free this weekend?");
+        var rejectedPress = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-6", 424242, toReject, "reject"));
+
+        Check.True(rejectedPress.Outcome == "Rejected" && await StatusOf(toReject) == "Rejected",
+            $"the reject button rejects ({rejectedPress.Outcome}, {await StatusOf(toReject)})");
+
+        // ---- what is not an update ----
+        var malformed = await visitor.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/telegram/webhook")
+        {
+            Content = new StringContent("not json", System.Text.Encoding.UTF8, "application/json"),
+            Headers = { { "X-Telegram-Bot-Api-Secret-Token", FolioAppFactory.TelegramWebhookSecret } },
+        });
+
+        Check.True(malformed.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(malformed) == "telegram.update_malformed",
+            $"a body that is not JSON is refused as such ({(int)malformed.StatusCode})");
+
+        var nothing = await Webhook(FolioAppFactory.TelegramWebhookSecret, new { update_id = 103, edited_message = new { } });
+
+        Check.True(nothing.Outcome == "Ignored", "and an update of a kind this bot does not read is ignored, not thrown on");
+
+        // Left as it was found, so nothing later depends on a chat being connected.
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback");
+
+        Check.Section("HTTP / where SMS and web push go");
+
+        // Both channels could be chosen on the settings page from the day it existed, and both
+        // were dropped on every notice: the senders had an address parameter and the settings had
+        // nowhere to keep a phone number or a browser.
+
+        var badPhone = await client.PutAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "555 12 34 56" });
+
+        Check.True(badPhone.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(badPhone) == "notification.phone",
+            $"a number without a country code is refused ({(int)badPhone.StatusCode} {await CodeOf(badPhone)})");
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "+995 555 12 34 56" }))
+            .StatusCode == HttpStatusCode.NoContent, "the owner sets the number SMS goes to");
+
+        var subscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd…", auth = "tBHI…" });
+
+        Check.True(subscribed.StatusCode == HttpStatusCode.Created,
+            $"a browser subscribes to web push ({(int)subscribed.StatusCode} {await CodeOf(subscribed)})");
+
+        var subscriptionId = subscribed.StatusCode == HttpStatusCode.Created
+            ? await subscribed.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        var resubscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd-new", auth = "tBHI-new" });
+
+        Check.True(resubscribed.StatusCode == HttpStatusCode.Created
+                   && await resubscribed.Content.ReadFromJsonAsync<Guid>() == subscriptionId,
+            "the same browser subscribing again gets the same id back rather than a second row");
+
+        using (var settingsDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            var root = settingsDoc.RootElement;
+            var phone = root.GetProperty("phoneNumber").GetString();
+            var browsers = root.GetProperty("pushSubscriptions").EnumerateArray().ToList();
+
+            Check.True(phone == "+995555123456",
+                $"the settings show the number, stored the way a gateway dials it ({phone})");
+            Check.True(browsers.Count == 1 && browsers[0].GetProperty("id").GetGuid() == subscriptionId
+                       && !browsers[0].TryGetProperty("p256dh", out _),
+                "and the one browser, by id and endpoint - its keys stay on the server");
+        }
+
+        Check.True((await client.DeleteAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}"))
+            .StatusCode == HttpStatusCode.NoContent, "the browser can be removed");
+
+        var removedTwice = await client.DeleteAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}");
+
+        Check.True(removedTwice.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(removedTwice) == "notification.push_not_found",
+            $"and removing it again is a 404 that names what is missing ({(int)removedTwice.StatusCode})");
+
+        Check.True((await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/phone"))
+            .StatusCode == HttpStatusCode.NoContent, "the number can be cleared");
+
+        using (var clearedDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            // Omitted rather than null on the wire: the API leaves out what it has nothing to say.
+            Check.True(!clearedDoc.RootElement.TryGetProperty("phoneNumber", out var cleared)
+                       || cleared.ValueKind == JsonValueKind.Null,
+                "after which the settings show none");
+        }
+
+        Check.Section("HTTP / a visitor asks the assistant for a person");
+
+        // SPEC 3.3's last row, and SPEC 5's ChatHandoff, which until now had an allowance saying
+        // nothing decided that a handoffConversation should reach a person. The visitor decides.
+
+        var handoffStart = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "handoff-session" });
+
+        Check.True(handoffStart.StatusCode == HttpStatusCode.Created,
+            $"a visitor starts a conversation ({(int)handoffStart.StatusCode})");
+
+        var handoffConversation = handoffStart.StatusCode == HttpStatusCode.Created
+            ? (await handoffStart.Content.ReadFromJsonAsync<TranscriptRow>())!.Id
+            : Guid.Empty;
+
+        await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/messages",
+            new { sessionKey = "handoff-session", text = "Do you take Unity contracts?" });
+
+        var handoffWrongKey = await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/handoff",
+            new { sessionKey = "not-the-key", message = "Could you call me about a Unity contract?" });
+
+        Check.True(handoffWrongKey.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(handoffWrongKey) == "conversation.not_found",
+            $"without the session key the conversation does not exist ({(int)handoffWrongKey.StatusCode})");
+
+        var handedOff = await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/handoff",
+            new
+            {
+                sessionKey = "handoff-session",
+                message = "Could you call me about a Unity contract?",
+                name = "Nino",
+                email = "nino@studio.example",
+            });
+
+        Check.True(handedOff.StatusCode == HttpStatusCode.Created,
+            $"the visitor asks for a person ({(int)handedOff.StatusCode} {await CodeOf(handedOff)})");
+
+        var noteId = handedOff.StatusCode == HttpStatusCode.Created
+            ? await handedOff.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        using (var noteDoc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{noteId}")))
+        {
+            var root = noteDoc.RootElement;
+            var noteContent = root.GetProperty("content");
+
+            Check.True(root.GetProperty("status").GetString() == "Pending"
+                       && root.GetProperty("source").GetString() == "Assistant"
+                       && noteContent.GetProperty("kind").GetString() == "PrivateNote",
+                "and a private note from the assistant waits in the owner's queue");
+
+            var noteBody = noteContent.GetProperty("body").GetString() ?? string.Empty;
+
+            Check.True(noteBody.Contains("Unity contract", StringComparison.Ordinal)
+                       && noteBody.Contains("Do you take Unity contracts?", StringComparison.Ordinal),
+                "carrying the message and the conversation that led to it");
+            Check.True(noteContent.GetProperty("authorName").GetString() == "Nino"
+                       && root.GetProperty("authorEmail").GetString() == "nino@studio.example",
+                "and the name and address the visitor chose to leave");
+        }
+
+        var handoffTranscript = await visitor.GetFromJsonAsync<TranscriptRow>(
+            $"/api/v1/assistant/conversations/{handoffConversation}?sessionKey=handoff-session");
+
+        Check.True(handoffTranscript?.Turns.Any(t => t.Role == "System") == true,
+            "while the visitor's transcript says it was passed on");
+
+        // The owner's own copilot has nobody to hand off to.
+        var ownerChat = await client.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "owner-session" });
+        var ownerConversation = (await ownerChat.Content.ReadFromJsonAsync<TranscriptRow>())!.Id;
+
+        var ownerHandoff = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{ownerConversation}/handoff",
+            new { sessionKey = "owner-session", message = "Pass this on to me, apparently." });
+
+        Check.True(ownerHandoff.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(ownerHandoff) == "conversation.visitor_only",
+            $"the owner's copilot cannot hand off ({(int)ownerHandoff.StatusCode} {await CodeOf(ownerHandoff)})");
+
+        Check.Section("HTTP / the pipeline says a build broke");
+
+        // GitHub signs a delivery with an HMAC of the body under the webhook secret, in
+        // X-Hub-Signature-256. The same signature under this system's own header name serves a
+        // pipeline that is not GitHub. The body is signed as bytes, so it is sent as the string
+        // that was signed and not re-serialised on the way.
+        async Task<(HttpResponseMessage Response, string? Outcome)> Ops(string body, string? signature, string header = "X-Hub-Signature-256")
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/ops/build-failed")
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+
+            if (signature is not null) request.Headers.TryAddWithoutValidation(header, signature);
+
+            var response = await visitor.SendAsync(request);
+            var outcome = response.IsSuccessStatusCode
+                ? (await response.Content.ReadFromJsonAsync<WebhookReceiptRow>())?.Outcome
+                : null;
+
+            return (response, outcome);
+        }
+
+        static string Signed(string body) =>
+            "sha256=" + Folio.Infrastructure.Notifications.OpsWebhookGate.Sign(FolioAppFactory.OpsWebhookSecret, body);
+
+        const string failedRun =
+            "{\"action\":\"completed\",\"workflow_run\":{\"name\":\"verify\",\"conclusion\":\"failure\","
+            + "\"html_url\":\"https://github.com/onise/folio/actions/runs/42\"},\"repository\":{\"full_name\":\"onise/folio\"}}";
+
+        var unsigned = await Ops(failedRun, null);
+        Check.True(unsigned.Response.StatusCode == HttpStatusCode.Unauthorized
+                   && await CodeOf(unsigned.Response) == "ops.webhook_refused",
+            $"an unsigned delivery is refused ({(int)unsigned.Response.StatusCode})");
+
+        var forgedDelivery = await Ops(failedRun, "sha256=" + new string('0', 64));
+        Check.True(forgedDelivery.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"and so is one with the wrong signature ({(int)forgedDelivery.Response.StatusCode})");
+
+        int buildFailuresBefore;
+
+        using (var countScope = app.Services.CreateScope())
+        {
+            var db = countScope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            buildFailuresBefore = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m => m.Type == nameof(Folio.Domain.Site.BuildFailed)));
+        }
+
+        var raisedRun = await Ops(failedRun, Signed(failedRun));
+
+        Check.True(raisedRun.Response.StatusCode == HttpStatusCode.Accepted && raisedRun.Outcome == "Raised",
+            $"a signed GitHub delivery about a failed run is accepted and raised "
+            + $"({(int)raisedRun.Response.StatusCode} {raisedRun.Outcome ?? await CodeOf(raisedRun.Response)})");
+
+        using (var countScope = app.Services.CreateScope())
+        {
+            var db = countScope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var portfolios = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.Portfolios);
+            var now = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m => m.Type == nameof(Folio.Domain.Site.BuildFailed)));
+
+            Check.True(now - buildFailuresBefore == portfolios,
+                $"into the outbox, once per portfolio ({now - buildFailuresBefore} for {portfolios}) - "
+                + "with the same delivery guarantee every other notice has");
+        }
+
+        const string greenRun =
+            "{\"action\":\"completed\",\"workflow_run\":{\"name\":\"verify\",\"conclusion\":\"success\","
+            + "\"html_url\":\"https://github.com/onise/folio/actions/runs/43\"}}";
+
+        var ignoredRun = await Ops(greenRun, Signed(greenRun));
+        Check.True(ignoredRun.Outcome == "Ignored", $"a green run is accepted and ignored ({ignoredRun.Outcome})");
+
+        const string ownShape = "{\"workflow\":\"deploy\",\"runUrl\":\"https://ci.example/runs/7\"}";
+        var ownRun = await Ops(ownShape, Signed(ownShape), header: "X-Folio-Signature");
+        Check.True(ownRun.Outcome == "Raised",
+            $"a pipeline that is not GitHub says it in two words under its own header ({ownRun.Outcome})");
+
+        const string garbage = "{\"hello\":\"world\"}";
+        var garbageRun = await Ops(garbage, Signed(garbage));
+        Check.True(garbageRun.Response.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(garbageRun.Response) == "ops.payload_malformed",
+            $"a signed body that says nothing about a build is refused as such ({(int)garbageRun.Response.StatusCode})");
+
+        Check.Section("HTTP / three kinds reach the phone");
+
+        // The handlers the container registers for the three kinds, driven the way the
+        // dispatcher would drive them, with the notes routed to the Telegram notebook. This is
+        // the half the allowances said was missing: a routed kind that something raises.
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/telegram", new { chatId = "424242" }))
+            .IsSuccessStatusCode, "the owner connects Telegram again");
+
+        foreach (var kind in new[] { "ChatHandoff", "BuildFailed", "HighIntentVisitor" })
+            Check.True((await client.PutAsJsonAsync(
+                    $"/api/v1/portfolios/{portfolioId}/notifications/{kind}",
+                    new { channels = new[] { "Telegram" }, quietFrom = (string?)null, quietTo = (string?)null, minimumUrgency = "Low" }))
+                .IsSuccessStatusCode, $"and routes {kind} to it");
+
+        async Task<string?> Drive(string eventType, object payload)
+        {
+            using var kindScope = app.Services.CreateScope();
+
+            var kindHandler = kindScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .SingleOrDefault(h => h.EventType == eventType);
+
+            if (kindHandler is null) return null;
+
+            var sentBefore = app.Telegram.Sent.Count;
+
+            await kindHandler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = eventType,
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(payload),
+                OccurredAt = DateTimeOffset.UtcNow,
+            }, CancellationToken.None);
+
+            return app.Telegram.Sent.Count > sentBefore ? app.Telegram.Sent[^1].Html : null;
+        }
+
+        var portfolioRef = new Folio.Domain.Common.PortfolioId(portfolioId);
+
+        var handoffNote = await Drive(nameof(Folio.Domain.Assistant.ConversationHandedOff),
+            new Folio.Domain.Assistant.ConversationHandedOff(
+                new Folio.Domain.Common.ConversationId(handoffConversation), portfolioRef,
+                new Folio.Domain.Common.FeedbackId(noteId), DateTimeOffset.UtcNow));
+
+        Check.True(handoffNote?.Contains("Nino asked the assistant", StringComparison.Ordinal) == true,
+            $"the handoff reaches the phone with the visitor's name and words ({handoffNote?.Split('\n')[0]})");
+
+        var buildNote = await Drive(nameof(Folio.Domain.Site.BuildFailed),
+            new Folio.Domain.Site.BuildFailed(portfolioRef, "verify", "https://github.com/onise/folio/actions/runs/42", DateTimeOffset.UtcNow));
+
+        Check.True(buildNote?.Contains("actions/runs/42", StringComparison.Ordinal) == true,
+            "the build failure reaches the phone with the run to open");
+
+        var intentNote = await Drive(nameof(Folio.Domain.Visits.HighIntentVisitor),
+            new Folio.Domain.Visits.HighIntentVisitor(
+                portfolioRef, "guardrail-tab", "DE", "www.linkedin.com", 8, 3, true, "/work/subtitle-translator", DateTimeOffset.UtcNow));
+
+        Check.True(intentNote?.Contains("High interest — DE, from www.linkedin.com, 8 min, 3 case studies, CV downloaded, now on /work/subtitle-translator", StringComparison.Ordinal) == true,
+            $"and a visitor with high intent reaches it as SPEC 4.2's sentence ({intentNote})");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+        foreach (var kind in new[] { "ChatHandoff", "BuildFailed", "HighIntentVisitor" })
+            await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/{kind}");
+
         Check.Section("HTTP / a portfolio's own revision history");
 
         // The portfolio snapshot writer, driven the way the dispatcher would drive it.
@@ -5051,6 +5585,11 @@ public static class HttpContractTests
         if (string.IsNullOrWhiteSpace(body)) return null;
 
         using var document = JsonDocument.Parse(body);
+
+        // A success body - an id, a list - carries no code, and asking it for one inside an
+        // interpolated message used to throw past every assertion after it.
+        if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
@@ -5106,6 +5645,12 @@ public static class HttpContractTests
     private sealed record FeedbackRow(Guid Id, string Kind, string AuthorName, string Body);
 
     private sealed record FeedbackAdminRow(FeedbackRow Content, string Status, string Source);
+
+    private sealed record WebhookReceiptRow(string Outcome);
+
+    private sealed record TranscriptTurnRow(int Order, string Role, string Text);
+
+    private sealed record TranscriptRow(Guid Id, string Face, IReadOnlyList<TranscriptTurnRow> Turns);
 
     private sealed record PageRow<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int Size);
 

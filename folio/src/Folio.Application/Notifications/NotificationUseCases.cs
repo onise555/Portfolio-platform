@@ -23,6 +23,21 @@ public sealed record ConnectTelegramCommand(
 
 public sealed record DisconnectTelegramCommand(Guid ActorId, Guid PortfolioId) : ICommand<bool>;
 
+public sealed record SetPhoneNumberCommand(Guid ActorId, Guid PortfolioId, string PhoneNumber) : ICommand<bool>;
+
+public sealed record ClearPhoneNumberCommand(Guid ActorId, Guid PortfolioId) : ICommand<bool>;
+
+/// <summary>
+/// A browser's <c>PushSubscription</c>, as <c>toJSON()</c> gives it: the endpoint and the two
+/// keys under <c>keys</c>. Answers with the subscription's id, which is what a later removal
+/// names - and the same id again when the same endpoint re-subscribes.
+/// </summary>
+public sealed record AddPushSubscriptionCommand(
+    Guid ActorId, Guid PortfolioId, string Endpoint, string P256dh, string Auth) : ICommand<Guid>;
+
+public sealed record RemovePushSubscriptionCommand(
+    Guid ActorId, Guid PortfolioId, Guid SubscriptionId) : ICommand<bool>;
+
 public sealed class GetNotificationSettingsHandler
     : IQueryHandler<GetNotificationSettingsQuery, NotificationSettingsDto>
 {
@@ -47,7 +62,8 @@ public sealed class GetNotificationSettingsHandler
         // No row yet answers with an empty set rather than a 404: "I have configured nothing" is
         // the honest answer to "what have I configured", and it is also the starting state.
         return Result<NotificationSettingsDto>.Ok(settings is null
-            ? new NotificationSettingsDto(null, Array.Empty<NotificationPreferenceDto>())
+            ? new NotificationSettingsDto(
+                null, null, Array.Empty<PushSubscriptionDto>(), Array.Empty<NotificationPreferenceDto>())
             : NotificationMapper.FromDomain(settings));
     }
 }
@@ -196,10 +212,100 @@ public sealed class DisconnectTelegramHandler : NotificationCommandHandler<Disco
         settings.DisconnectTelegram();
 }
 
+public sealed class SetPhoneNumberHandler : NotificationCommandHandler<SetPhoneNumberCommand>
+{
+    public SetPhoneNumberHandler(
+        INotificationSettingsRepository settings, IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(settings, portfolios, uow) { }
+
+    protected override Guid ActorOf(SetPhoneNumberCommand c) => c.ActorId;
+    protected override Guid PortfolioOf(SetPhoneNumberCommand c) => c.PortfolioId;
+
+    protected override Result Apply(NotificationSettings settings, SetPhoneNumberCommand c) =>
+        settings.SetPhoneNumber(c.PhoneNumber);
+}
+
+public sealed class ClearPhoneNumberHandler : NotificationCommandHandler<ClearPhoneNumberCommand>
+{
+    public ClearPhoneNumberHandler(
+        INotificationSettingsRepository settings, IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(settings, portfolios, uow) { }
+
+    protected override Guid ActorOf(ClearPhoneNumberCommand c) => c.ActorId;
+    protected override Guid PortfolioOf(ClearPhoneNumberCommand c) => c.PortfolioId;
+
+    protected override Result Apply(NotificationSettings settings, ClearPhoneNumberCommand c) =>
+        settings.ClearPhoneNumber();
+}
+
+/// <summary>
+/// Not on the shared base because it answers with an id rather than a yes: the id is what a
+/// client keeps to unsubscribe this browser later. Otherwise the same shape - the owner's
+/// portfolio, the row created on first write, one change, one save.
+/// </summary>
+public sealed class AddPushSubscriptionHandler : ICommandHandler<AddPushSubscriptionCommand, Guid>
+{
+    private readonly INotificationSettingsRepository _settings;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public AddPushSubscriptionHandler(
+        INotificationSettingsRepository settings, IPortfolioRepository portfolios,
+        IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _settings = settings;
+        _portfolios = portfolios;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<Guid>> Handle(AddPushSubscriptionCommand c, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, c.PortfolioId, c.ActorId, ct);
+        if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
+
+        var settings = await _settings.ForPortfolio(portfolio.Value.Id, ct);
+
+        if (settings is null)
+        {
+            var created = NotificationSettings.Create(portfolio.Value.Id);
+            if (created.IsFailure) return Result<Guid>.Fail(created.Error);
+
+            settings = created.Value;
+            _settings.Add(settings);
+        }
+
+        var added = settings.AddPushSubscription(c.Endpoint, c.P256dh, c.Auth, _clock);
+        if (added.IsFailure) return Result<Guid>.Fail(added.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<Guid>.Ok(added.Value.Value);
+    }
+}
+
+public sealed class RemovePushSubscriptionHandler : NotificationCommandHandler<RemovePushSubscriptionCommand>
+{
+    public RemovePushSubscriptionHandler(
+        INotificationSettingsRepository settings, IPortfolioRepository portfolios, IUnitOfWork uow)
+        : base(settings, portfolios, uow) { }
+
+    protected override Guid ActorOf(RemovePushSubscriptionCommand c) => c.ActorId;
+    protected override Guid PortfolioOf(RemovePushSubscriptionCommand c) => c.PortfolioId;
+
+    protected override Result Apply(NotificationSettings settings, RemovePushSubscriptionCommand c) =>
+        settings.RemovePushSubscription(new PushSubscriptionId(c.SubscriptionId));
+}
+
 public static class NotificationMapper
 {
     public static NotificationSettingsDto FromDomain(NotificationSettings s) =>
         new(s.TelegramChatId,
+            s.PhoneNumber,
+            s.PushSubscriptions
+                .OrderBy(p => p.AddedAt)
+                .Select(p => new PushSubscriptionDto(p.Id.Value, p.Endpoint, p.AddedAt))
+                .ToList(),
             s.Preferences
                 .OrderBy(p => p.Kind)
                 .Select(p => new NotificationPreferenceDto(

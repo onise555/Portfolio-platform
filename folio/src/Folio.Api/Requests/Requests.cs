@@ -158,6 +158,9 @@ public sealed record ConversationMessageRequest(string SessionKey, string Text);
 
 public sealed record ConversationActionRequest(string SessionKey);
 
+/// <summary>The visitor's message for the owner, and - if they chose to give one - a name and an address to be reached at.</summary>
+public sealed record HandoffRequest(string SessionKey, string Message, string? Name = null, string? Email = null);
+
 public sealed record TranslationRequest(string Title, string Summary);
 
 /// <summary>SPEC 19. Every field optional but one has to be given; section titles are keyed by section key.</summary>
@@ -172,6 +175,11 @@ public sealed record NotificationPreferenceRequest(
     IReadOnlyList<string>? Channels, string? QuietFrom, string? QuietTo, string? MinimumUrgency);
 
 public sealed record TelegramRequest(string ChatId);
+
+public sealed record PhoneNumberRequest(string PhoneNumber);
+
+/// <summary>The three fields of a browser's <c>PushSubscription.toJSON()</c>: the endpoint, and <c>keys.p256dh</c> and <c>keys.auth</c>.</summary>
+public sealed record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
 
 public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson, string? Name);
 

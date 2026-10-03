@@ -1,0 +1,103 @@
+using Folio.Application.Abstractions;
+using Folio.Domain.Notifications;
+using Folio.Domain.Users;
+using Folio.Infrastructure.Outbox;
+using Folio.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Folio.Infrastructure.Notifications;
+
+/// <summary>
+/// The welcome note, which closes the last gap in "every event is heard".
+///
+/// <para><c>UserRegistered</c> was raised from the first day and carried an allowance in
+/// <c>ContainerRules</c> for as long: the means existed - the reset mail already went out through
+/// the same sender - and the message did not. It is short on purpose. A new owner has one thing to
+/// do next, and that is to sign in; everything else they will find on the other side of the
+/// door.</para>
+///
+/// <para>Not a <see cref="NotificationHandler"/>, for the same reason the reset mail is not: it is
+/// addressed to the account holder, not routed through a portfolio's preferences, and there is no
+/// portfolio yet to have any. Unlike the reset mail it carries no secret, so it is at-least-once
+/// like everything else - a welcome that arrives twice costs a shrug, and one that never arrives
+/// because SMTP was restarting is the outbox's job to prevent.</para>
+///
+/// <para>Quiet when SMTP is absent (ADR-25): the sender answers success without connecting, and
+/// the log says so once per message rather than parking anything.</para>
+/// </summary>
+public sealed class WelcomeEmailHandler : IOutboxMessageHandler
+{
+    private readonly FolioDbContext _db;
+    private readonly IEnumerable<INotificationSender> _senders;
+    private readonly ILogger<WelcomeEmailHandler> _logger;
+
+    public WelcomeEmailHandler(
+        FolioDbContext db,
+        IEnumerable<INotificationSender> senders,
+        ILogger<WelcomeEmailHandler> logger)
+    {
+        _db = db;
+        _senders = senders;
+        _logger = logger;
+    }
+
+    public string EventType => nameof(UserRegistered);
+
+    public async Task Handle(OutboxMessage message, CancellationToken ct)
+    {
+        var payload = JsonStore.Read<UserRegistered>(message.Payload);
+
+        var user = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == payload.UserId)
+            .Select(u => new { Email = u.Email.Value, u.DisplayName })
+            .FirstOrDefaultAsync(ct);
+
+        // Registered and gone again before the message was delivered. At-least-once means a
+        // handler meets a world that has moved on, and there is nobody left to welcome.
+        if (user is null)
+        {
+            _logger.LogInformation(
+                "User {UserId} no longer exists; no welcome email was sent.", payload.UserId.Value);
+            return;
+        }
+
+        var email = _senders.FirstOrDefault(s => s.Channel == Channel.Email);
+
+        if (email is null)
+        {
+            _logger.LogError("No email sender is registered, so welcome emails cannot be sent.");
+            return;
+        }
+
+        var host = await _db.SiteSettings.AsNoTracking()
+            .Select(s => s.CanonicalHost)
+            .FirstOrDefaultAsync(ct);
+
+        // A relative path rather than a guessed host, for the same reason the reset link is: a
+        // link to the wrong domain is a link that does not work.
+        var admin = string.IsNullOrWhiteSpace(host)
+            ? "/admin"
+            : $"https://{host.Trim().TrimEnd('/')}/admin";
+
+        var body =
+            $"Welcome to Folio, {user.DisplayName}.\n\n"
+            + $"Your account is ready. Sign in at {admin} to set up your portfolio: your profile, "
+            + "your work, and who gets told when somebody reads it.\n\n"
+            + "---\n\n"
+            + $"კეთილი იყოს თქვენი მობრძანება Folio-ში, {user.DisplayName}.\n\n"
+            + $"თქვენი ანგარიში მზადაა. შედით {admin}-ზე და მოაწყვეთ პორტფოლიო: პროფილი, "
+            + "ნამუშევრები და ვის ეცნობოს, როცა ვინმე მათ კითხულობს.";
+
+        var sent = await email.Send(user.Email, "Welcome to Folio", body, ct);
+
+        // Thrown so the outbox retries: there is nothing secret in this message, and a mail server
+        // that was restarting is exactly what the backoff exists for.
+        if (sent.IsFailure)
+            throw new InvalidOperationException(
+                $"The welcome email for {payload.UserId.Value} was not sent: "
+                + $"{sent.Error.Code} - {sent.Error.Message}");
+
+        _logger.LogInformation("A welcome email was sent for {UserId}.", payload.UserId.Value);
+    }
+}

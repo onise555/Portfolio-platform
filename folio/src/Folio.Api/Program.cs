@@ -386,6 +386,8 @@ try
     app.MapErrorCatalogue();
     app.MapSearchEndpoints();
     app.MapVisitEndpoints();
+    app.MapTelegramEndpoints();
+    app.MapOpsEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);
     app.Run();

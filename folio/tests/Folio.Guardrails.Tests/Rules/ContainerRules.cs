@@ -67,11 +67,8 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unheard = new(StringComparer.Ordinal)
     {
-        ["UserRegistered"] =
-            "There is a sender - the password reset goes out by mail - so what is missing is not "
-            + "the means but the message: no specification says what a welcome note should say, "
-            + "and inventing one is not this file's decision. Raised now so the history is "
-            + "complete rather than starting on the day someone writes the handler.",
+        // Empty, and kept: the day an event is added with nothing listening, this is where the
+        // reason goes, and a list that has to be recreated is a list that gets skipped.
     };
 
     /// <summary>
@@ -95,12 +92,8 @@ public static class ContainerRules
     /// </summary>
     private static readonly Dictionary<string, string> Unraisable = new(StringComparer.Ordinal)
     {
-        ["ChatHandoff"] =
-            "The assistant can record a pending action, but nothing yet decides that a "
-            + "conversation should reach a person.",
-        ["BuildFailed"] =
-            "About the deployment pipeline rather than the portfolio, and this application is not "
-            + "the thing that knows a build failed.",
+        // Empty, and kept: every one of SPEC 5's seven kinds now has a handler that produces it.
+        // The next kind added without one goes here with its reason, not nowhere.
     };
 
     /// <summary>

@@ -58,6 +58,7 @@ public static class AuthorizationRules
         "api/v1/assistant/conversations/{conversationId:guid}/messages/stream",
         "api/v1/assistant/conversations/{conversationId:guid}/confirm",
         "api/v1/assistant/conversations/{conversationId:guid}/reject",
+        "api/v1/assistant/conversations/{conversationId:guid}/handoff",
 
         // Signing in with a passkey. Anonymous by necessity - it is the call that establishes who
         // the caller is - and it names no account on purpose, so it cannot be used to probe which
@@ -75,6 +76,17 @@ public static class AuthorizationRules
         // silently exempted PUT and DELETE on the same path - an exception that covered three
         // times what it was meant to.
         "GET api/v1/themes/{themeId:guid}",
+
+        // Telegram's webhook. Telegram holds no session here, so the authorization is the secret
+        // token it was given at setWebhook and echoes on every update: a missing or wrong one is
+        // refused 401, and no token configured means the route answers 404. Whatever gets past
+        // that is still only honoured when it comes from the chat the owner connected.
+        "POST api/v1/telegram/webhook",
+
+        // The pipeline's webhook. A GitHub Actions runner holds no session; the authorization is
+        // an HMAC of the body under Ops:WebhookSecret, the way GitHub signs its own deliveries.
+        // Refused 401 without it, 404 when no secret is configured.
+        "POST api/v1/ops/build-failed",
 
         // The error catalogue. Anonymous because it is the contract, not the data: it lists the
         // codes the API can answer with and what each means, and a caller learns nothing from the

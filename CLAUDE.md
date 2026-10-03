@@ -17,10 +17,10 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 187 types, 67 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 211 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 192 types, 67 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 216 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 222 Minimal API endpoints, 483 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 229 Minimal API endpoints, 495 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -129,8 +129,10 @@ have rather than more code:
 3. **77 of 82 identifier columns have no foreign key.** Aggregates reference each other by id
    only; the five FKs that exist are the projection tables cascading from `WorkItems`.
    Referential integrity lives in `ReferenceGuard`, which loads the tables it checks into memory.
-4. **Three domain events have no subscriber**: `ShareLinkOpened` (SPEC 5 names it as a
-   notification kind), `PasswordResetRequested` (should send mail), `UserRegistered`.
+4. **Every domain event now has a subscriber and every notification kind a raiser**, but three
+   of the raisers are seams rather than pipelines: `BuildFailed` waits for a signed delivery at
+   `/api/v1/ops/build-failed`, `HighIntentVisitorDetected` for the visitor module to raise it,
+   and the Telegram webhook for `setWebhook` to be pointed at `/api/v1/telegram/webhook`.
 5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
    proved by `CacheTests`; the rest waits for Docker.
 6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages

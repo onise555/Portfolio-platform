@@ -36,6 +36,7 @@ TotpTests.Run();
 ManagementTests.Run();
 MarkdownSafetyTests.Run();
 ConversationTests.Run();
+HandoffTests.Run();
 NotificationTests.Run();
 VisitSessionTests.Run();
 PasskeyTests.Run();

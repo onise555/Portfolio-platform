@@ -109,6 +109,31 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         return Result<Feedback>.Ok(feedback);
     }
 
+    /// <summary>
+    /// SPEC 3.3's last row: "I'll pass this on" creates a feedback record.
+    ///
+    /// <para>A private note, because nothing a visitor said to the assistant is for the page; in
+    /// the queue, because that is where the owner reads what visitors wrote; and marked as having
+    /// come through the assistant, so it is not mistaken for a form. The policy's one rule that
+    /// applies is whether feedback is accepted at all - a rating is for a testimonial and there
+    /// is nothing here to rate, and "anonymous" means a visitor who gave no address, which is
+    /// precisely the visitor who most needs the assistant to carry the message.</para>
+    ///
+    /// <para>Raises nothing. The conversation that decided to hand off raises
+    /// <c>ConversationHandedOff</c>, and that is the owner's one notice; a <c>FeedbackSubmitted</c>
+    /// here as well would tell them twice about one message.</para>
+    /// </summary>
+    public static Result<Feedback> HandOff(
+        PortfolioId portfolioId, FeedbackPolicy policy, Author author, FeedbackBody body, IDateTimeProvider clock)
+    {
+        if (!policy.AcceptsFeedback)
+            return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
+
+        return Result<Feedback>.Ok(new Feedback(
+            FeedbackId.New(), portfolioId, FeedbackTarget.ForPortfolio(), FeedbackKind.PrivateNote,
+            author, null, body, clock.UtcNow, FeedbackSource.Assistant));
+    }
+
     public static Result<Feedback> Import(
         PortfolioId portfolioId, FeedbackTarget target, FeedbackKind kind,
         Author author, Rating? rating, FeedbackBody body, IDateTimeProvider clock,

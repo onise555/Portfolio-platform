@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Folio.Domain.Common;
 
 namespace Folio.Domain.Notifications;
@@ -99,7 +100,20 @@ public sealed class NotificationSettings : AggregateRoot<NotificationSettingsId>
 
     public const int MaxTelegramChatIdLength = 40;
 
+    /// <summary>E.164: a plus sign and at most fifteen digits.</summary>
+    public const int MaxPhoneNumberLength = 16;
+
+    /// <summary>
+    /// Enough for every browser one person uses and then some. A push subscription is a browser
+    /// profile on a device, and a list that grows with every reinstall is a list of dead
+    /// addresses the handler posts to on every notice.
+    /// </summary>
+    public const int MaxPushSubscriptions = 10;
+
+    private static readonly Regex E164 = new(@"^\+[1-9][0-9]{1,14}$", RegexOptions.Compiled);
+
     private readonly List<NotificationPreference> _preferences = new();
+    private readonly List<PushSubscription> _pushSubscriptions = new();
 
     private NotificationSettings(NotificationSettingsId id, PortfolioId portfolioId)
         : base(id) => PortfolioId = portfolioId;
@@ -112,7 +126,40 @@ public sealed class NotificationSettings : AggregateRoot<NotificationSettingsId>
     /// </summary>
     public string? TelegramChatId { get; private set; }
 
+    /// <summary>
+    /// Where SMS goes, in E.164, or null until the owner gives one. The SMS sender had an
+    /// address parameter and nothing anywhere that could fill it: the channel could be chosen
+    /// on the settings page, was dropped with a warning on every notice, and no number of
+    /// retries could have made it deliver.
+    /// </summary>
+    public string? PhoneNumber { get; private set; }
+
     public IReadOnlyList<NotificationPreference> Preferences => _preferences;
+
+    /// <summary>Every browser that asked to be woken. Web push goes to all of them.</summary>
+    public IReadOnlyList<PushSubscription> PushSubscriptions => _pushSubscriptions;
+
+    /// <summary>
+    /// The three parts above as one document, which is how the row stores them.
+    ///
+    /// <para>Private, and read and written only by persistence: the preferences have been one
+    /// JSON column since the row existed, and the phone and the browsers joined that column
+    /// rather than the table, so two addresses did not cost a migration. The getter composes,
+    /// the setter decomposes, and the aggregate's own members stay the only way to change
+    /// anything.</para>
+    /// </summary>
+    private NotificationDocument Stored
+    {
+        get => new(_preferences.ToList(), PhoneNumber, _pushSubscriptions.ToList());
+        set
+        {
+            _preferences.Clear();
+            _preferences.AddRange(value.Preferences);
+            PhoneNumber = value.PhoneNumber;
+            _pushSubscriptions.Clear();
+            _pushSubscriptions.AddRange(value.PushSubscriptions);
+        }
+    }
 
     public static Result<NotificationSettings> Create(PortfolioId portfolioId) =>
         Result<NotificationSettings>.Ok(new NotificationSettings(NotificationSettingsId.New(), portfolioId));
@@ -152,6 +199,65 @@ public sealed class NotificationSettings : AggregateRoot<NotificationSettingsId>
     }
 
     /// <summary>
+    /// The number SMS goes to. Spaces, dashes, dots and brackets are the ways people write a
+    /// number and are dropped; what is kept has to be E.164, because that is the only shape a
+    /// gateway dials without guessing a country.
+    /// </summary>
+    public Result SetPhoneNumber(string? number)
+    {
+        var compact = new string((number ?? string.Empty)
+            .Where(c => c is not (' ' or '-' or '.' or '(' or ')'))
+            .ToArray());
+
+        if (compact.Length > MaxPhoneNumberLength || !E164.IsMatch(compact))
+            return Result.Fail(new Error("notification.phone",
+                "A phone number is E.164: a plus sign, a country code and the digits, such as +995555123456."));
+
+        PhoneNumber = compact;
+        return Result.Ok();
+    }
+
+    public Result ClearPhoneNumber()
+    {
+        PhoneNumber = null;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// A browser that asked to be woken. The same endpoint again is the same browser
+    /// re-subscribing - a service worker does that after an update - so its keys are replaced
+    /// and its id kept, rather than a second row that would be posted to twice.
+    /// </summary>
+    public Result<PushSubscriptionId> AddPushSubscription(
+        string? endpoint, string? p256dh, string? auth, IDateTimeProvider clock)
+    {
+        var created = PushSubscription.Create(endpoint, p256dh, auth, clock.UtcNow);
+        if (created.IsFailure) return Result<PushSubscriptionId>.Fail(created.Error);
+
+        var existing = _pushSubscriptions.FindIndex(s =>
+            string.Equals(s.Endpoint, created.Value.Endpoint, StringComparison.Ordinal));
+
+        if (existing >= 0)
+        {
+            var kept = _pushSubscriptions[existing];
+            _pushSubscriptions[existing] = created.Value with { Id = kept.Id, AddedAt = kept.AddedAt };
+            return Result<PushSubscriptionId>.Ok(kept.Id);
+        }
+
+        if (_pushSubscriptions.Count >= MaxPushSubscriptions)
+            return Result<PushSubscriptionId>.Fail(new Error("notification.push_limit",
+                $"At most {MaxPushSubscriptions} browsers can be subscribed; remove one first."));
+
+        _pushSubscriptions.Add(created.Value);
+        return Result<PushSubscriptionId>.Ok(created.Value.Id);
+    }
+
+    public Result RemovePushSubscription(PushSubscriptionId id) =>
+        _pushSubscriptions.RemoveAll(s => s.Id == id) == 0
+            ? Result.Fail(new Error("notification.push_not_found", "There is no push subscription with that id."))
+            : Result.Ok();
+
+    /// <summary>
     /// The channels an event of this kind and urgency should reach right now, at the site's own
     /// local time. Empty when nothing is configured, when the urgency is below the floor, or
     /// when it is the middle of the owner's night and the event can wait.
@@ -163,11 +269,19 @@ public sealed class NotificationSettings : AggregateRoot<NotificationSettingsId>
         if (preference is null || !preference.ShouldDeliver(urgency, localTime))
             return Array.Empty<Channel>();
 
-        // Telegram is dropped rather than attempted when the bot was never connected. Handing an
-        // unroutable message to the outbox would retry it five times and park it, which reads in
-        // the log as a broken integration rather than an unfinished setup.
+        // A channel with no address is dropped rather than attempted. Handing an unroutable
+        // message to the outbox would retry it five times and park it, which reads in the log as
+        // a broken integration rather than an unfinished setup. Telegram was always treated this
+        // way; SMS and web push are now, for the same reason, instead of being skipped one layer
+        // down with a warning about an address nothing could set.
         return preference.Channels
-            .Where(c => c != Channel.Telegram || TelegramChatId is not null)
+            .Where(c => c switch
+            {
+                Channel.Telegram => TelegramChatId is not null,
+                Channel.Sms => PhoneNumber is not null,
+                Channel.WebPush => _pushSubscriptions.Count > 0,
+                _ => true,
+            })
             .ToList();
     }
 }

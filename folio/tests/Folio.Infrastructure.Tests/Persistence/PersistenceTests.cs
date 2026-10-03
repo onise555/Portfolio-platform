@@ -43,7 +43,12 @@ public static class PersistenceTests
         await CvRequestedNotificationTests.Run(harness, clock);
         await VisitPersistenceTests.Run(harness, clock, portfolioId);
         await HighIntentVisitorNotificationTests.Run(harness, clock);
+        await TelegramFallbackTests.Run(harness, clock);
+        await TelegramButtonsTests.Run(harness, clock);
+        await SmsAndPushDeliveryTests.Run(harness, clock);
+        await RaisedKindsTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
+        await WelcomeEmailTests.Run(harness, clock);
         await OutboxResilienceTests.Redaction(harness, clock);
         await LinkRotTests.Run(harness, clock, portfolioId);
         await LinkRotTests.Rotates(harness, clock);

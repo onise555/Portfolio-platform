@@ -10,6 +10,8 @@ DELETE /api/v1/pages/{pageId}/translations/{language} -> 204,400,401,403,404,409
 DELETE /api/v1/portfolios/{id} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{id}/translations/{language} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/feedback/authors/{email} -> 200,400,401,403,404,409,500
+DELETE /api/v1/portfolios/{portfolioId}/notifications/phone -> 204,400,401,403,404,409,500
+DELETE /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/notifications/telegram -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/notifications/{kind} -> 204,400,401,403,404,409,500
 DELETE /api/v1/presets/{presetId} -> 204,400,401,403,404,409,500
@@ -108,6 +110,7 @@ GET /s/{token}/work -> 200
 GET /s/{token}/work/{workSlug} -> 200
 POST /api/v1/assistant/conversations -> 201,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/confirm -> 200,400,404,409,500
+POST /api/v1/assistant/conversations/{conversationId}/handoff -> 201,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/messages -> 200,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/messages/stream -> 200,400,404,409,500
 POST /api/v1/assistant/conversations/{conversationId}/reject -> 204,400,404,409,500
@@ -129,12 +132,14 @@ POST /api/v1/feedback/{feedbackId}/withdraw -> 204,400,401,403,404,409,500
 POST /api/v1/media -> 201,400,401,403,404,409,500
 POST /api/v1/media/collections -> 201,400,401,403,404,409,500
 POST /api/v1/media/upload -> 201,400,401,403,404,409,500
+POST /api/v1/ops/build-failed -> 202,400,401,404,409,500
 POST /api/v1/pages/{pageId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/pages -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/presets -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/redirects -> 201,400,401,403,404,409,500
@@ -150,6 +155,7 @@ POST /api/v1/share-links/{shareLinkId}/revoke -> 204,400,401,403,404,409,500
 POST /api/v1/suppressions -> 204,400,401,403,404,409,500
 POST /api/v1/tags -> 201,400,401,403,404,409,500
 POST /api/v1/technologies -> 201,400,401,403,404,409,500
+POST /api/v1/telegram/webhook -> 200,400,401,404,409,500
 POST /api/v1/themes/{themeId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/tools -> 201,400,401,403,404,409,500
 POST /api/v1/users -> 201,400,401,403,404,409,500
@@ -188,6 +194,7 @@ PUT /api/v1/portfolios/{id}/skills -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/slug -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/theme -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/translations/{language} -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{portfolioId}/notifications/phone -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/notifications/telegram -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/notifications/{kind} -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/revisions/{snapshotId}/label -> 204,400,401,403,404,409,500

@@ -10,6 +10,21 @@ using Microsoft.Extensions.Options;
 
 namespace Folio.Infrastructure.Notifications;
 
+/// <summary>
+/// A sender that can be switched off by configuration, and says so.
+///
+/// <para>ADR-25 has every integration disable itself when its section is absent, and the email
+/// sender does that by answering success - a notification routed to unconfigured SMTP is not a
+/// failure the outbox should retry. That answer is right for a routed channel and wrong for a
+/// fallback: when Telegram is down and the message is handed to email instead, "sent" has to
+/// mean somebody will read it. This is how the handler tells the two apart without asking the
+/// options of a sender it is not supposed to know the type of.</para>
+/// </summary>
+public interface IOptionalSender
+{
+    bool IsConfigured { get; }
+}
+
 public sealed class EmailOptions
 {
     public string Host { get; set; } = string.Empty;
@@ -37,7 +52,7 @@ public sealed class EmailOptions
 /// again to an address that already hard-bounced makes every later message less likely to
 /// arrive, including the ones somebody asked for.</para>
 /// </summary>
-public sealed class EmailSender : INotificationSender
+public sealed class EmailSender : INotificationSender, IOptionalSender
 {
     private readonly FolioDbContext _db;
     private readonly IOptions<EmailOptions> _options;
@@ -55,6 +70,8 @@ public sealed class EmailSender : INotificationSender
     }
 
     public Channel Channel => Channel.Email;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {
@@ -171,7 +188,7 @@ public sealed class SmsOptions
 /// <para>Deliberately terse: an SMS is charged per segment and read on a lock screen, so the body
 /// is truncated to one message rather than split into four that arrive out of order.</para>
 /// </summary>
-public sealed class SmsSender : INotificationSender
+public sealed class SmsSender : INotificationSender, IOptionalSender
 {
     private const int SingleMessageLength = 160;
 
@@ -187,6 +204,8 @@ public sealed class SmsSender : INotificationSender
     }
 
     public Channel Channel => Channel.Sms;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {
@@ -267,7 +286,7 @@ public sealed class WebPushOptions
 /// uninstalled or the permission revoked - and that is reported as success, because retrying a
 /// subscription that no longer exists can never work.</para>
 /// </summary>
-public sealed class WebPushSender : INotificationSender
+public sealed class WebPushSender : INotificationSender, IOptionalSender
 {
     private readonly HttpClient _http;
     private readonly IOptions<WebPushOptions> _options;
@@ -281,6 +300,8 @@ public sealed class WebPushSender : INotificationSender
     }
 
     public Channel Channel => Channel.WebPush;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {

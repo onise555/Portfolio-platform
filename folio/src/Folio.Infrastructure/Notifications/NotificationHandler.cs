@@ -77,6 +77,19 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         var subject = notice.Subject.For(recipient.Locale);
         var body = notice.Body.For(recipient.Locale);
 
+        var actions = (notice.Actions ?? Array.Empty<NoticeAction>())
+            .Select(a => new NotificationAction(a.Label.For(recipient.Locale), a.Data))
+            .ToList();
+
+        // SPEC 9's degradation row for Telegram reads "switch to mail", and until this it read
+        // "retry five times and park": a Telegram outage threw on the first channel, the outbox
+        // backed off for half an hour, and the owner - whose email address was known the whole
+        // time - heard nothing. The failure is still recorded; what changes is that the same
+        // notice goes by email in the same pass, and only when that fails too does the outbox
+        // get the message back.
+        Error? telegramFailure = null;
+        var emailDelivered = false;
+
         foreach (var channel in channels)
         {
             var sender = Senders.FirstOrDefault(s => s.Channel == channel);
@@ -89,41 +102,128 @@ public abstract class NotificationHandler : IOutboxMessageHandler
                 continue;
             }
 
-            // Every channel except Telegram was handed an empty address. EmailSender refuses one,
-            // the refusal is thrown below, the outbox retries it five times and parks it - so an
-            // email notification never arrived once, and the log read like a broken SMTP server
-            // rather than a missing line. Everything else was built: the SMTP client, StartTLS,
-            // the suppression list, the options, the registration, the routing, the quiet hours.
-            // Only the recipient was never looked up.
-            var address = channel switch
-            {
-                Channel.Telegram => settings.TelegramChatId ?? string.Empty,
-                Channel.Email => recipient.Email,
-
-                // Sms and WebPush have senders and nowhere to read an address from. That is a
-                // field on the settings and a decision, not something to paper over here.
-                _ => string.Empty,
-            };
+            // Every channel except Telegram was once handed an empty address. EmailSender refused
+            // it, the refusal was thrown, the outbox retried it five times and parked it - so an
+            // email notification never arrived, and the log read like a broken SMTP server rather
+            // than a missing line. The recipient is looked up now; the phone and the browsers
+            // live on the settings, and web push is one address per browser.
+            var addresses = Addresses(channel, settings, recipient.Email);
 
             // A channel with no address cannot deliver, and no number of retries will give it
             // one: parking the message would fill the outbox with work that a deploy, not a
-            // retry, is needed to fix. Skipped and logged, exactly as a channel with no sender
-            // registered is skipped one branch above - the outbox is for what might yet succeed.
-            if (address.Length == 0)
+            // retry, is needed to fix. Routing already drops these; this is the second net.
+            if (addresses.Count == 0)
             {
                 Logger.LogWarning(
                     "{Channel} has no address for portfolio {PortfolioId}; {Subject} was not sent.",
                     channel, notice.PortfolioId.Value, subject);
                 continue;
             }
-            var sent = await sender.Send(address, subject, body, ct);
 
-            // Thrown so the outbox retries with backoff and eventually parks. Swallowing it here
-            // would mark the message delivered and nobody would learn it never arrived.
-            if (sent.IsFailure)
+            foreach (var address in addresses)
+            {
+                var sent = await Deliver(sender, address, subject, body, actions, ct);
+
+                if (sent.IsSuccess)
+                {
+                    if (channel == Channel.Email) emailDelivered = true;
+                    continue;
+                }
+
+                if (channel == Channel.Telegram)
+                {
+                    // Not thrown yet. The outbox is the last resort, not the first: the owner
+                    // has an email address and this pass is still running.
+                    telegramFailure = sent.Error;
+
+                    Logger.LogWarning(
+                        "Telegram delivery of {Subject} failed: {Code} - {Message}.",
+                        subject, sent.Error.Code, sent.Error.Message);
+
+                    continue;
+                }
+
+                // Thrown so the outbox retries with backoff and eventually parks. Swallowing it
+                // here would mark the message delivered and nobody would learn it never arrived.
                 throw new InvalidOperationException(
                     $"{channel} delivery failed: {sent.Error.Code} - {sent.Error.Message}");
+            }
         }
+
+        if (telegramFailure is null) return;
+
+        // Email was one of the routed channels and it went: the owner has the notice, and
+        // retrying would only send it to them again.
+        if (emailDelivered)
+        {
+            Logger.LogInformation(
+                "{Subject} did not reach Telegram ({Code}) but went by email in the same pass.",
+                subject, telegramFailure.Code);
+            return;
+        }
+
+        await FallBackToEmail(recipient.Email, subject, body, telegramFailure, ct);
+    }
+
+    /// <summary>
+    /// Where a channel delivers for this owner. One address for Telegram, email and SMS; one per
+    /// subscribed browser for web push, because a phone and a laptop are two subscriptions and
+    /// a notice is for the person, not the device.
+    /// </summary>
+    private static IReadOnlyList<string> Addresses(Channel channel, NotificationSettings settings, string email) =>
+        channel switch
+        {
+            Channel.Telegram => One(settings.TelegramChatId),
+            Channel.Email => One(email),
+            Channel.Sms => One(settings.PhoneNumber),
+            Channel.WebPush => settings.PushSubscriptions.Select(s => s.Endpoint).ToList(),
+            _ => Array.Empty<string>(),
+        };
+
+    private static IReadOnlyList<string> One(string? address) =>
+        string.IsNullOrWhiteSpace(address) ? Array.Empty<string>() : new[] { address };
+
+    /// <summary>
+    /// The actions go to a sender that can show them; everybody else gets the words. The plain
+    /// path is untouched, so a channel that cannot draw a button never learns there was one.
+    /// </summary>
+    private static Task<Result> Deliver(
+        INotificationSender sender, string address, string subject, string body,
+        IReadOnlyList<NotificationAction> actions, CancellationToken ct) =>
+        sender is IActionableNotificationSender able && actions.Count > 0
+            ? able.Send(address, subject, body, actions, ct)
+            : sender.Send(address, subject, body, ct);
+
+    /// <summary>
+    /// The Telegram row of SPEC 9's degradation matrix: the same notice, by mail, now.
+    ///
+    /// <para>Thrown through when nothing can take it - no email sender, no address, SMTP not
+    /// configured, or the mail refused as well - because then the outbox's retry is the only
+    /// thing left that might still reach somebody. An unconfigured email sender answers success
+    /// by design (ADR-25), which is right for a routed channel and would here mark a message
+    /// delivered that nobody is going to read; <see cref="IOptionalSender"/> is how the two are
+    /// told apart.</para>
+    /// </summary>
+    private async Task FallBackToEmail(
+        string address, string subject, string body, Error telegramFailure, CancellationToken ct)
+    {
+        var email = Senders.FirstOrDefault(s => s.Channel == Channel.Email);
+
+        if (email is null || address.Length == 0 || email is IOptionalSender { IsConfigured: false })
+            throw new InvalidOperationException(
+                $"Telegram delivery failed: {telegramFailure.Code} - {telegramFailure.Message}; "
+                + "there is no configured email to fall back to.");
+
+        var mailed = await email.Send(address, subject, body, ct);
+
+        if (mailed.IsFailure)
+            throw new InvalidOperationException(
+                $"Telegram delivery failed: {telegramFailure.Code} - {telegramFailure.Message}; "
+                + $"the email fallback failed too: {mailed.Error.Code} - {mailed.Error.Message}");
+
+        Logger.LogWarning(
+            "{Subject} went by email to {Address} because Telegram failed ({Code}).",
+            subject, address, telegramFailure.Code);
     }
 
     /// <summary>
@@ -194,7 +294,17 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         return (owner?.Email.Value ?? string.Empty, locale);
     }
 
-    /// <summary>One thing worth telling somebody, and who it concerns.</summary>
+    /// <summary>
+    /// Something the reader can do about a notice, in both languages, with the data that comes
+    /// back when they do. Resolved to one language alongside the subject and body.
+    /// </summary>
+    protected sealed record NoticeAction(Text Label, string Data);
+
+    /// <summary>
+    /// One thing worth telling somebody, who it concerns, and - when there is something to be
+    /// done about it from where it is read - what.
+    /// </summary>
     protected sealed record Notice(
-        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body);
+        PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body,
+        IReadOnlyList<NoticeAction>? Actions = null);
 }
