@@ -30,6 +30,7 @@ public sealed class Page : AggregateRoot<PageId>
     public const int MaxBlocks = 60;
 
     private readonly List<ContentBlock> _blocks = new();
+    private readonly List<PageTranslation> _translations = new();
 
     private Page(PageId id, PortfolioId portfolioId, PageKind kind, Slug slug, string title) : base(id)
     {
@@ -51,13 +52,52 @@ public sealed class Page : AggregateRoot<PageId>
     /// <summary>Whether it appears in the footer, which is where a policy is looked for.</summary>
     public bool ShowInFooter { get; private set; }
 
+    /// <summary>
+    /// Whether it appears in the header, in the owner's order, beside Work and About. Off by
+    /// default: a privacy notice belongs in the footer, and a header that lists every page is a
+    /// header nobody reads. UI-PLAN §6.3.
+    /// </summary>
+    public bool ShowInHeader { get; private set; }
+
     public int Order { get; private set; }
 
     public IReadOnlyList<ContentBlock> Blocks => _blocks;
 
+    public IReadOnlyList<PageTranslation> Translations => _translations;
+
+    /// <summary>Upsert: translating again replaces the previous version rather than adding one.</summary>
+    public Result SetTranslation(PageTranslation translation)
+    {
+        _translations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _translations.Add(translation);
+        return Result.Ok();
+    }
+
+    public Result RemoveTranslation(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return removed == 0
+            ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
+            : Result.Ok();
+    }
+
+    /// <summary>
+    /// The title and blocks in a language, or the page's own when there is no translation.
+    /// Language is null for the page's own text: a page does not know the portfolio's locale,
+    /// and the caller that does fills it in.
+    /// </summary>
+    public (string Title, IReadOnlyList<ContentBlock> Blocks, string? Language) InLanguage(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var match = code.Length == 0 ? null
+            : _translations.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return match is null ? (Title, Blocks, null) : (match.Title, match.Blocks, match.Language);
+    }
+
     public static Result<Page> Create(
         PortfolioId portfolioId, PageKind kind, Slug slug, string title,
-        bool showInFooter = true, int order = 0)
+        bool showInFooter = true, int order = 0, bool showInHeader = false)
     {
         var check = Validate(title, order);
         if (check.IsFailure) return Result<Page>.Fail(check.Error);
@@ -65,13 +105,14 @@ public sealed class Page : AggregateRoot<PageId>
         var page = new Page(PageId.New(), portfolioId, kind, slug, title.Trim())
         {
             ShowInFooter = showInFooter,
+            ShowInHeader = showInHeader,
             Order = order
         };
 
         return Result<Page>.Ok(page);
     }
 
-    public Result Rename(string title, int order, bool showInFooter)
+    public Result Rename(string title, int order, bool showInFooter, bool showInHeader = false)
     {
         var check = Validate(title, order);
         if (check.IsFailure) return check;
@@ -79,6 +120,7 @@ public sealed class Page : AggregateRoot<PageId>
         Title = title.Trim();
         Order = order;
         ShowInFooter = showInFooter;
+        ShowInHeader = showInHeader;
         return Result.Ok();
     }
 

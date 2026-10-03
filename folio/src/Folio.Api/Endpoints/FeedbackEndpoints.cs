@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Application.Copilot;
 using Folio.Application.Feedbacks;
 
 namespace Folio.Api.Endpoints;
@@ -12,17 +13,23 @@ public static class FeedbackEndpoints
 {
     public static IEndpointRouteBuilder MapFeedbackEndpoints(this IEndpointRouteBuilder app)
     {
+        // Where it came from, to the visit module's rule: the country is CF-IPCountry as the
+        // edge sets it, the referrer is a host, the page is the path when the referrer is this
+        // site. No address is read and none is stored.
         app.MapPost("/api/v1/public/portfolios/{portfolioId:guid}/feedback", async (
-                Guid portfolioId, SubmitFeedbackRequest r,
+                Guid portfolioId, SubmitFeedbackRequest r, HttpContext http,
                 ICommandHandler<SubmitFeedbackCommand, Guid> h, CancellationToken ct) =>
             ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
-                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication), ct),
+                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication,
+                http.Request.Headers["CF-IPCountry"].ToString(), http.Request.Headers.Referer.ToString(),
+                http.Request.Host.Host), ct),
                 id => $"/api/v1/feedback/{id}"))
             .WithTags("Feedback (public)")
             .WithName("SubmitFeedback")
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("The portfolio's FeedbackPolicy decides whether it lands pending or published.")
-            .RequireRateLimiting(RateLimitPolicies.PublicWrite);
+            .RequireRateLimiting(RateLimitPolicies.Feedback)
+            .GuardedAgainstBots();
 
         app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
                 int? page, int? size, HttpContext http,
@@ -31,6 +38,7 @@ public static class FeedbackEndpoints
             CachedResults.Public(http,
                 await h.Handle(new ListPublishedFeedbackQuery(portfolioSlug, page, size), ct), 30))
             .WithTags("Feedback (public)")
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName)
             .WithName("ListPublishedFeedback")
             .Produces<Page<FeedbackPublicDto>>(StatusCodes.Status200OK)
             .WithSummary("Published testimonials only; author emails are never projected.");
@@ -101,6 +109,22 @@ public static class FeedbackEndpoints
             user.Guarded(actor => h.SendNoContent(new ModerateFeedbackCommand(actor, feedbackId, r.Approve, r.RejectionReason), ct)))
             .WithName("ModerateFeedback")
             .Produces(StatusCodes.Status204NoContent);
+
+        single.MapGet("/reply-draft", (Guid feedbackId, ICurrentUser user,
+                IQueryHandler<DraftFeedbackReplyQuery, ReplyDraftDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new DraftFeedbackReplyQuery(actor, feedbackId), ct)))
+            .WithName("DraftFeedbackReply")
+            .Produces<ReplyDraftDto>(StatusCodes.Status200OK)
+            .WithSummary("A reply in the owner's voice to edit and post; by the model when there is one, "
+                         + "by a template when not. Nothing is posted here.");
+
+        single.MapPost("/screen", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<ScreenFeedbackCommand, FeedbackAdminDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new ScreenFeedbackCommand(actor, feedbackId), ct)))
+            .WithName("ScreenFeedback")
+            .Produces<FeedbackAdminDto>(StatusCodes.Status200OK)
+            .WithSummary("Has the model read one pending item: published, rejected with its reason, "
+                         + "or escalated with a note. Without a model the queue stays a person's.");
 
         single.MapPost("/consent", (Guid feedbackId, ICurrentUser user,
                 ICommandHandler<RecordFeedbackConsentCommand, bool> h, CancellationToken ct) =>

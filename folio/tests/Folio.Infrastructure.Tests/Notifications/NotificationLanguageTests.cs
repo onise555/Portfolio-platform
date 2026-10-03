@@ -1,6 +1,7 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
+using Folio.Domain.Feedbacks;
 using Folio.Domain.Notifications;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Users;
@@ -97,6 +98,32 @@ public static class NotificationLanguageTests
         await db.SaveChangesAsync();
 
         return portfolio.Id;
+    }
+
+    /// <summary>What the owner reads before the text: who, the stars, the piece, where from, how to reach them.</summary>
+    public static void NoticeDetails()
+    {
+        Check.Section("Notifications / the feedback notice says who, what, where from");
+
+        var clock = new FixedClock();
+        var feedback = Feedback.Submit(PortfolioId.New(), FeedbackPolicy.Default, FeedbackTarget.ForPortfolio(),
+            FeedbackKind.Testimonial, Author.Create("Nino", EmailAddress.Create("nino@example.com").Value, context: "Client").Value,
+            Rating.Create(4).Value, FeedbackBody.Create("Delivered on time.").Value, clock,
+            origin: FeedbackOrigin.From("DE", "https://www.linkedin.com/feed/", "folio.example")).Value;
+
+        var english = FeedbackNotificationHandler.English(feedback, "Signal Loss (/work/signal-loss)");
+        Check.True(english == "Nino (Client) · ★★★★☆ · testimonial\nAbout: Signal Loss (/work/signal-loss)\nFrom DE, via www.linkedin.com\nContact: nino@example.com\n\nDelivered on time.",
+            $"the English notice ({english.Replace("\n", " | ")})");
+        var georgian = FeedbackNotificationHandler.Georgian(feedback, null);
+        Check.True(georgian.StartsWith("Nino (Client) · ★★★★☆ · რეკომენდაცია\nDE-დან, www.linkedin.com-ით\nკონტაქტი: nino@example.com", StringComparison.Ordinal),
+            $"and the Georgian one, without a piece when there is none ({georgian.Split('\n')[0]})");
+
+        var bare = Feedback.Submit(PortfolioId.New(), FeedbackPolicy.Default, FeedbackTarget.ForPortfolio(),
+            FeedbackKind.Question, Author.Create("Anon").Value, null, FeedbackBody.Create("Which renderer?").Value, clock).Value;
+        Check.True(FeedbackNotificationHandler.English(bare, null) == "Anon · question\n\nWhich renderer?",
+            "a bare question says only what it knows");
+        Check.True(FeedbackNotificationHandler.Origin(FeedbackOrigin.From(null, "https://folio.example/work/folio", "folio.example"), english: true) == "On /work/folio",
+            "a form on this site names the page");
     }
 
     /// <summary>Drives the real handler the way the dispatcher would, and records what went out.</summary>

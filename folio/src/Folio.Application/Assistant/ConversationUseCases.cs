@@ -1,8 +1,11 @@
+using System.Text;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Application.Portfolios;
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
+using Folio.Domain.Feedbacks;
 
 namespace Folio.Application.Assistant;
 
@@ -23,6 +26,13 @@ public sealed record ConfirmActionCommand(Guid ConversationId, string SessionKey
 public sealed record RejectActionCommand(Guid ConversationId, string SessionKey) : ICommand<bool>;
 
 public sealed record EndConversationCommand(Guid ConversationId, string SessionKey) : ICommand<bool>;
+
+/// <summary>
+/// "I'll pass this on": the visitor's message, with whatever they gave to be reached at, becomes
+/// a private note in the owner's queue, and the owner is told. Answers with the note's id.
+/// </summary>
+public sealed record HandOffConversationCommand(
+    Guid ConversationId, string SessionKey, string? Name, string? Email, string Message) : ICommand<Guid>;
 
 public sealed class StartConversationHandler : ICommandHandler<StartConversationCommand, ConversationDto>
 {
@@ -79,15 +89,17 @@ public sealed class SendMessageHandler : ICommandHandler<SendMessageCommand, Con
 {
     private readonly IConversationRepository _conversations;
     private readonly IAssistantResponder _responder;
+    private readonly IToolExecutor _tools;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public SendMessageHandler(
-        IConversationRepository conversations, IAssistantResponder responder,
+        IConversationRepository conversations, IAssistantResponder responder, IToolExecutor tools,
         IUnitOfWork uow, IDateTimeProvider clock)
     {
         _conversations = conversations;
         _responder = responder;
+        _tools = tools;
         _uow = uow;
         _clock = clock;
     }
@@ -110,16 +122,37 @@ public sealed class SendMessageHandler : ICommandHandler<SendMessageCommand, Con
         var answered = conversation.AddTurn(TurnRole.Assistant, reply.Value.Text, _clock);
         if (answered.IsFailure) return Result<ConversationDto>.Fail(answered.Error);
 
-        // A proposal only ever reaches the owner's face; the aggregate refuses it on a visitor's,
-        // so a responder that misbehaved could not turn a visitor session into a write path.
+        // A tool that reaches nobody - open a piece, hand over the CV file - runs at once and
+        // its sentence joins the transcript. Everything that reaches out waits for the person
+        // to say yes (SPEC §15.7), which is what Propose records; and the aggregate, not the
+        // responder, decides which tools a visitor's face may ask for at all.
+        ToolOutcomeDto? outcome = null;
         if (reply.Value.Proposal is { } proposal)
         {
-            var proposed = conversation.Propose(proposal.Tool, proposal.Arguments, _clock);
-            if (proposed.IsFailure) return Result<ConversationDto>.Fail(proposed.Error);
+            var definition = Tools.AssistantTools.Find(proposal.Tool);
+            if (definition is { Confirm: false })
+            {
+                var action = PendingAction.Create(proposal.Tool, proposal.Arguments, _clock.UtcNow);
+                if (action.IsFailure) return Result<ConversationDto>.Fail(action.Error);
+                var ran = await _tools.Execute(conversation, action.Value, ct);
+                var note = conversation.AddTurn(TurnRole.System,
+                    ran.IsSuccess ? ran.Value.Summary : $"Could not {definition.Name}: {ran.Error.Message}", _clock);
+                if (note.IsFailure) return Result<ConversationDto>.Fail(note.Error);
+                if (ran.IsSuccess) outcome = new ToolOutcomeDto(ran.Value.Tool, ran.Value.Summary, ran.Value.Url, ran.Value.Id);
+            }
+            else
+            {
+                var proposed = conversation.Propose(proposal.Tool, proposal.Arguments, _clock);
+                if (proposed.IsFailure) return Result<ConversationDto>.Fail(proposed.Error);
+            }
         }
 
         await _uow.SaveChangesAsync(ct);
-        return Result<ConversationDto>.Ok(ConversationMapper.FromDomain(conversation));
+        return Result<ConversationDto>.Ok(ConversationMapper.FromDomain(conversation) with
+        {
+            Citations = reply.Value.Citations ?? [],
+            Outcome = outcome,
+        });
     }
 }
 
@@ -147,13 +180,15 @@ public sealed class GetConversationHandler : IQueryHandler<GetConversationQuery,
 public sealed class ConfirmActionHandler : ICommandHandler<ConfirmActionCommand, PendingActionDto>
 {
     private readonly IConversationRepository _conversations;
+    private readonly IToolExecutor _tools;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public ConfirmActionHandler(
-        IConversationRepository conversations, IUnitOfWork uow, IDateTimeProvider clock)
+        IConversationRepository conversations, IToolExecutor tools, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _conversations = conversations;
+        _tools = tools;
         _uow = uow;
         _clock = clock;
     }
@@ -166,12 +201,79 @@ public sealed class ConfirmActionHandler : ICommandHandler<ConfirmActionCommand,
         var action = found.Value.Confirm(_clock);
         if (action.IsFailure) return Result<PendingActionDto>.Fail(action.Error);
 
+        // Confirmed means done - through the ordinary use case for the tool, with the ordinary
+        // authorization, never a second way into the domain. The outcome, or the refusal with
+        // its stable code, is written into the transcript either way, so a transcript never
+        // shows a yes with nothing after it.
+        var ran = await _tools.Execute(found.Value, action.Value, ct);
+        found.Value.AddTurn(TurnRole.System,
+            ran.IsSuccess ? ran.Value.Summary : $"Could not {action.Value.Tool}: {ran.Error.Message}", _clock);
         await _uow.SaveChangesAsync(ct);
 
-        // Handed back rather than executed here. The caller runs it through the ordinary handler,
-        // with the ordinary authorization - the assistant never gets a second way into the domain.
-        return Result<PendingActionDto>.Ok(
-            new PendingActionDto(action.Value.Tool, action.Value.Arguments, action.Value.RequestedAt));
+        if (ran.IsFailure) return Result<PendingActionDto>.Fail(ran.Error);
+        return Result<PendingActionDto>.Ok(new PendingActionDto(
+            action.Value.Tool, action.Value.Arguments, action.Value.RequestedAt,
+            new ToolOutcomeDto(ran.Value.Tool, ran.Value.Summary, ran.Value.Url, ran.Value.Id)));
+    }
+}
+
+/// <summary>
+/// The owner's list of transcripts (SPEC §3.2: "every conversation is kept, reviewable in the
+/// admin"). Visitor conversations are anonymous by construction, so what the owner reads is
+/// what was asked and answered, never who asked.
+/// </summary>
+public sealed record ListConversationsQuery(Guid ActorId, Guid PortfolioId, int Take = 50)
+    : IQuery<IReadOnlyList<ConversationSummaryDto>>;
+
+public sealed record ReadConversationQuery(Guid ActorId, Guid PortfolioId, Guid ConversationId) : IQuery<ConversationDto>;
+
+public sealed class ListConversationsHandler : IQueryHandler<ListConversationsQuery, IReadOnlyList<ConversationSummaryDto>>
+{
+    public const int MaxTake = 200;
+
+    private readonly IConversationRepository _conversations;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListConversationsHandler(IConversationRepository conversations, IPortfolioRepository portfolios)
+    {
+        _conversations = conversations;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<ConversationSummaryDto>>> Handle(ListConversationsQuery q, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        if (portfolio.IsFailure) return Result<IReadOnlyList<ConversationSummaryDto>>.Fail(portfolio.Error);
+
+        var list = await _conversations.ListByPortfolio(portfolio.Value.Id, Math.Clamp(q.Take, 1, MaxTake), ct);
+        return Result<IReadOnlyList<ConversationSummaryDto>>.Ok(list.Select(c => new ConversationSummaryDto(
+            c.Id.Value, c.Face.ToString(), c.StartedAt, c.LastActivityAt, c.ExpiresAt, c.Turns.Count,
+            c.Turns.OrderBy(t => t.Order).FirstOrDefault(t => t.Role is TurnRole.Visitor or TurnRole.Owner)?.Text,
+            c.Pending is not null)).ToList());
+    }
+}
+
+public sealed class ReadConversationHandler : IQueryHandler<ReadConversationQuery, ConversationDto>
+{
+    private readonly IConversationRepository _conversations;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ReadConversationHandler(IConversationRepository conversations, IPortfolioRepository portfolios)
+    {
+        _conversations = conversations;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<ConversationDto>> Handle(ReadConversationQuery q, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        if (portfolio.IsFailure) return Result<ConversationDto>.Fail(portfolio.Error);
+
+        var conversation = await _conversations.GetById(new ConversationId(q.ConversationId), ct);
+        if (conversation is null || conversation.PortfolioId != portfolio.Value.Id)
+            return Result<ConversationDto>.Fail(ApplicationErrors.ConversationNotFound);
+
+        return Result<ConversationDto>.Ok(ConversationMapper.FromDomain(conversation));
     }
 }
 
@@ -226,6 +328,94 @@ public sealed class EndConversationHandler : ICommandHandler<EndConversationComm
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>
+/// SPEC 3.3's human handoff, as the two aggregates agreeing: the feedback is the note, the
+/// conversation is what decided and what raises the event. The session key is the authorization,
+/// as on every other conversation route; nothing here needs an account, because the visitor
+/// has none and the whole point is that they can still reach a person.
+/// </summary>
+public sealed class HandOffConversationHandler : ICommandHandler<HandOffConversationCommand, Guid>
+{
+    private readonly IConversationRepository _conversations;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IFeedbackRepository _feedback;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public HandOffConversationHandler(
+        IConversationRepository conversations, IPortfolioRepository portfolios,
+        IFeedbackRepository feedback, IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _conversations = conversations;
+        _portfolios = portfolios;
+        _feedback = feedback;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<Guid>> Handle(HandOffConversationCommand c, CancellationToken ct)
+    {
+        var found = await ConversationAccess.Open(_conversations, c.ConversationId, c.SessionKey, _clock, ct);
+        if (found.IsFailure) return Result<Guid>.Fail(found.Error);
+
+        var conversation = found.Value;
+
+        var portfolio = await _portfolios.GetById(conversation.PortfolioId, ct);
+        if (portfolio is null) return Result<Guid>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var email = Mapping.Optional(c.Email, EmailAddress.Create);
+        if (email.IsFailure) return Result<Guid>.Fail(email.Error);
+
+        var author = Author.Create(c.Name, email.Value, null, "Asked through the assistant");
+        if (author.IsFailure) return Result<Guid>.Fail(author.Error);
+
+        var body = FeedbackBody.Create(Compose(c.Message, conversation));
+        if (body.IsFailure) return Result<Guid>.Fail(body.Error);
+
+        var note = Feedback.HandOff(portfolio.Id, portfolio.FeedbackPolicy, author.Value, body.Value, _clock);
+        if (note.IsFailure) return Result<Guid>.Fail(note.Error);
+
+        var handed = conversation.HandOff(note.Value.Id, _clock);
+        if (handed.IsFailure) return Result<Guid>.Fail(handed.Error);
+
+        _feedback.Add(note.Value);
+        await _uow.SaveChangesAsync(ct);
+
+        return Result<Guid>.Ok(note.Value.Id.Value);
+    }
+
+    /// <summary>
+    /// The visitor's message first, then the tail of the conversation, within what a note holds.
+    /// The owner reads this in the queue with no transcript beside it, and "could you call me?"
+    /// means something different after six turns about a Unity contract.
+    /// </summary>
+    private static string Compose(string message, Conversation conversation)
+    {
+        var text = new StringBuilder((message ?? string.Empty).Trim());
+
+        var recent = conversation.Turns
+            .Where(t => t.Role is TurnRole.Visitor or TurnRole.Assistant)
+            .OrderByDescending(t => t.Order)
+            .Take(6)
+            .Reverse()
+            .ToList();
+
+        if (recent.Count == 0) return text.ToString();
+
+        text.Append("\n\n— the conversation so far —");
+
+        foreach (var turn in recent)
+        {
+            var line = $"\n{turn.Role}: {turn.Text}";
+            if (text.Length + line.Length > FeedbackBody.MaxLength) break;
+
+            text.Append(line);
+        }
+
+        return text.ToString();
     }
 }
 

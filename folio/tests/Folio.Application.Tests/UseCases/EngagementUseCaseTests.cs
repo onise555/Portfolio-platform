@@ -3,6 +3,7 @@ using Folio.Application.Portfolios;
 using Folio.Application.Sharing;
 using Folio.Application.Work;
 using Folio.Domain.Common;
+using Folio.Domain.Feedbacks;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Work;
 using Folio.TestKit;
@@ -58,10 +59,65 @@ public static class EngagementUseCaseTests
             "feedback.consent_required",
             "a testimonial whose author never consented cannot be published, however the owner feels");
 
+        var placed = await submit.Handle(new SubmitFeedbackCommand(portfolioId, projectId, "Question",
+            "Lika", "lika@example.com", null, 5, "Where was the lighthouse scene shot?",
+            Country: "de", Referer: "https://www.linkedin.com/feed/", OwnHost: "folio.example"), default);
+        Check.Ok(placed, "a question arrives with the headers the edge and the browser sent");
+        var placedRow = w.Feedback.Items[new FeedbackId(placed.Value)];
+        Check.True(placedRow.Origin.Country == "DE" && placedRow.Origin.ReferrerHost == "www.linkedin.com",
+            "and keeps where it came from, as a country and a host");
+        w.Feedback.Items.Remove(placedRow.Id);
+
         var list = new ListFeedbackHandler(w.Feedback, w.Portfolios);
         var queue = await list.Handle(new ListFeedbackQuery(owner, portfolioId, "Pending", null, null), default);
         Check.True(queue.Value.TotalCount == 2,
             "the moderation queue shows both pending items, consented or not");
+
+        Check.Section("Feedback / screened by the model, as the owner");
+
+        var moderator = new ScriptedModerator();
+        var screen = new ScreenFeedbackHandler(w.Feedback, w.Portfolios, moderator, w.Uow, w.Clock);
+
+        var spam = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Bot", "bot@example.com", null, 5, "Buy followers now, best prices."), default);
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(Guid.NewGuid(), spam.Value), default),
+            "portfolio.forbidden", "a stranger cannot have the model screen somebody's queue");
+
+        var rejected = await screen.Handle(new ScreenFeedbackCommand(owner, spam.Value), default);
+        Check.Ok(rejected, "the owner can");
+        Check.True(rejected.Value.Status == "Rejected" && rejected.Value.Screening == "Rejected"
+                   && rejected.Value.RejectionReason == "Advertising, not feedback." && rejected.Value.ScreenedAt is not null,
+            "spam is rejected with the model's sentence as the reason");
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, spam.Value), default),
+            "feedback.not_pending", "and is not screened twice");
+
+        var escalated = await screen.Handle(new ScreenFeedbackCommand(owner, withoutConsent.Value), default);
+        Check.Ok(escalated, "a testimonial the model would publish");
+        Check.True(escalated.Value.Status == "Pending" && escalated.Value.Screening == "Escalated"
+                   && escalated.Value.ScreeningNote!.Contains("consents", StringComparison.Ordinal),
+            "is escalated instead when its author has not consented, with the reason in the note");
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, withoutConsent.Value), default),
+            "feedback.screened", "and an escalated item is not screened again");
+
+        var legal = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Sam", "sam@example.com", null, 5, "My lawyer will be in touch about the footage."), default);
+        var unsure = await screen.Handle(new ScreenFeedbackCommand(owner, legal.Value), default);
+        Check.True(unsure.IsSuccess && unsure.Value.Status == "Pending" && unsure.Value.Screening == "Escalated",
+            "what the model is unsure of waits for a person");
+
+        var fine = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Lee", "lee@example.com", null, 5, "Which renderer did the short use?"), default);
+        moderator.Answers = false;
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default),
+            "moderation.unavailable", "a model that cannot answer leaves the item pending");
+        moderator.Answers = true;
+        moderator.Available = false;
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default),
+            "moderation.unavailable", "and so does a deployment with no model at all");
+        moderator.Available = true;
+        var published = await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default);
+        Check.True(published.IsSuccess && published.Value.Status == "Published" && published.Value.Screening == "Published",
+            "a plain question is published outright");
         Check.Fails(await list.Handle(new ListFeedbackQuery(Guid.NewGuid(), portfolioId, null, null, null), default),
             "portfolio.forbidden", "a stranger cannot read the moderation queue");
 
@@ -169,6 +225,7 @@ public static class EngagementUseCaseTests
             .Handle(new DeleteFeedbackCommand(owner, note.Value), default), "feedback deleted");
 
         Check.Section("Share links");
+        var stranger = Guid.NewGuid();
 
         var create = new CreateShareLinkHandler(w.Portfolios, w.Links, w.Disciplines, w.Work, w.Uow, w.Clock);
         Check.Fails(await create.Handle(new CreateShareLinkCommand(owner, portfolioId, "Bad lens",
@@ -181,9 +238,30 @@ public static class EngagementUseCaseTests
         Check.True(link.Value.Url == $"/s/{link.Value.Token}", "the caller gets a ready-to-send path");
 
         var open = new OpenShareLinkHandler(w.Links, w.Portfolios, w.Uow, w.Clock);
-        var opened = await open.Handle(new OpenShareLinkCommand(link.Value.Token), default);
+        var opened = await open.Handle(new OpenShareLinkCommand(link.Value.Token,
+            Country: "de", Referrer: "https://www.linkedin.com/feed/?trk=abc"), default);
         Check.True(opened.Value.Lens == "Recruiter" && opened.Value.ViewCount == 1,
             "opening records the view and returns the lens");
+
+        // The view log: one row per opening, with where it came from reduced to what SPEC §4.4
+        // allows - a country code and a host, never a path and never an address.
+        var views = new ListShareLinkViewsHandler(w.Links, w.Portfolios);
+        var logged = await views.Handle(new ListShareLinkViewsQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(logged.IsSuccess && logged.Value.Count == 1, "an opening is one row in the view log");
+        Check.True(logged.Value[0] is { Country: "DE", ReferrerHost: "www.linkedin.com", WorkSlug: null, Lens: "Recruiter" },
+            "the row keeps the country as a code, the referrer as a host, and names no piece");
+        Check.Fails(await views.Handle(new ListShareLinkViewsQuery(stranger, link.Value.ShareLinkId), default),
+            "portfolio.forbidden", "a stranger cannot read another owner's view log");
+
+        var piece = new RecordShareLinkPieceViewHandler(w.Links, w.Uow, w.Clock);
+        Check.Ok(await piece.Handle(new RecordShareLinkPieceViewCommand(link.Value.Token, "ledger", "XX", "not a url"), default),
+            "a piece read through the link is logged");
+        logged = await views.Handle(new ListShareLinkViewsQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(logged.Value.Count == 2 && logged.Value.Any(v => v is { WorkSlug: "ledger", Country: "XX", ReferrerHost: null }),
+            "the piece row names the slug, keeps the edge's unknown-country code and drops a referrer that is not a URL");
+        var reread = await new GetShareLinkHandler(w.Links, w.Portfolios, w.Clock)
+            .Handle(new GetShareLinkQuery(owner, link.Value.ShareLinkId), default);
+        Check.True(reread.Value.ViewCount == 1, "reading a piece does not count as another opening of the link");
         Check.Fails(await open.Handle(new OpenShareLinkCommand("not-a-real-token-value-at-all-here"), default),
             "sharelink.not_found", "an unknown token answers not_found");
 

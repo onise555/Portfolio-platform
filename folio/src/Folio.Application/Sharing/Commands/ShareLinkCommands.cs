@@ -170,7 +170,45 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
     }
 }
 
-public sealed record OpenShareLinkCommand(string Token) : ICommand<ShareLinkOpenedDto>;
+/// <summary>
+/// Country and referrer are what the edge and the browser said, raw; the aggregate reduces them
+/// to a code and a host. Both are optional because a request can carry neither.
+/// </summary>
+public sealed record OpenShareLinkCommand(string Token, string? Country = null, string? Referrer = null)
+    : ICommand<ShareLinkOpenedDto>;
+
+/// <summary>
+/// A piece read through a link. Logged on its own row without touching the link's view count:
+/// "opened three times" should mean three visits, not three pages of one visit.
+/// </summary>
+public sealed record RecordShareLinkPieceViewCommand(
+    string Token, string WorkSlug, string? Country = null, string? Referrer = null) : ICommand<bool>;
+
+public sealed class RecordShareLinkPieceViewHandler : ICommandHandler<RecordShareLinkPieceViewCommand, bool>
+{
+    private readonly IShareLinkRepository _links;
+    private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
+
+    public RecordShareLinkPieceViewHandler(IShareLinkRepository links, IUnitOfWork uow, IDateTimeProvider clock)
+    {
+        _links = links;
+        _uow = uow;
+        _clock = clock;
+    }
+
+    public async Task<Result<bool>> Handle(RecordShareLinkPieceViewCommand c, CancellationToken ct)
+    {
+        var link = await _links.GetByToken(c.Token, ct);
+        if (link is null) return Result<bool>.Fail(ApplicationErrors.ShareLinkNotFound);
+        if (!link.IsActive(_clock))
+            return Result<bool>.Fail(new Error("sharelink.inactive", "This link is expired or revoked."));
+
+        _links.AddView(link.ViewOf(_clock, c.Country, c.Referrer, c.WorkSlug));
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
 
 public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand, ShareLinkOpenedDto>
 {
@@ -193,11 +231,15 @@ public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand,
         var link = await _links.GetByToken(c.Token, ct);
         if (link is null) return Result<ShareLinkOpenedDto>.Fail(ApplicationErrors.ShareLinkNotFound);
 
-        var viewed = link.RecordView(_clock);
+        var viewed = link.RecordView(_clock, c.Country, c.Referrer);
         if (viewed.IsFailure) return Result<ShareLinkOpenedDto>.Fail(viewed.Error);
 
         var portfolio = await _portfolios.GetById(link.PortfolioId, ct);
         if (portfolio is null) return Result<ShareLinkOpenedDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        // The log row and the count go in the same save: a view the count knows and the log does
+        // not would be the first thing an owner noticed.
+        _links.AddView(link.ViewOf(_clock, c.Country, c.Referrer));
 
         await _uow.SaveChangesAsync(ct);
         return Result<ShareLinkOpenedDto>.Ok(new ShareLinkOpenedDto(

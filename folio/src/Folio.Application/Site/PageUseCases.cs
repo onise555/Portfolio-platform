@@ -10,22 +10,99 @@ namespace Folio.Application.Site;
 // Standing pages: privacy, imprint, "uses", "now". Reading is public because a privacy notice
 // nobody can read is not a privacy notice; everything else is the owner's.
 
-public sealed record ListPagesQuery(string PortfolioSlug) : IQuery<IReadOnlyList<PageSummaryDto>>;
+public sealed record ListPagesQuery(string PortfolioSlug, string? Language = null) : IQuery<IReadOnlyList<PageSummaryDto>>;
 
-public sealed record GetPageQuery(string PortfolioSlug, string PageSlug) : IQuery<PageDto>;
+public sealed record GetPageQuery(string PortfolioSlug, string PageSlug, string? Language = null) : IQuery<PageDto>;
 
 public sealed record CreatePageCommand(
     Guid ActorId, Guid PortfolioId, string Kind, string Slug, string Title,
-    bool ShowInFooter, int Order) : ICommand<Guid>;
+    bool ShowInFooter, int Order, bool ShowInHeader = false) : ICommand<Guid>;
 
 public sealed record UpdatePageCommand(
     Guid ActorId, Guid PageId, string Title, string Slug, int Order, bool ShowInFooter,
-    string? MetaTitle, string? MetaDescription, Guid? OgImageId = null) : ICommand<bool>;
+    string? MetaTitle, string? MetaDescription, Guid? OgImageId = null,
+    bool ShowInHeader = false) : ICommand<bool>;
 
 public sealed record ReplacePageBlocksCommand(
     Guid ActorId, Guid PageId, IReadOnlyList<BlockDto> Blocks) : ICommand<int>;
 
 public sealed record PublishPageCommand(Guid ActorId, Guid PageId) : ICommand<bool>;
+
+/// <summary>SPEC 19: a page in another language, title and blocks together. Upsert.</summary>
+public sealed record SetPageTranslationCommand(
+    Guid ActorId, Guid PageId, string Language, string Title, IReadOnlyList<BlockDto> Blocks) : ICommand<bool>;
+
+public sealed record RemovePageTranslationCommand(Guid ActorId, Guid PageId, string Language) : ICommand<bool>;
+
+public sealed class SetPageTranslationHandler : ICommandHandler<SetPageTranslationCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public SetPageTranslationHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(SetPageTranslationCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        // The page's own language is the portfolio's: a page does not carry one, and a
+        // translation into it would be a second page in the same language.
+        var portfolio = await _portfolios.GetById(page.Value.PortfolioId, ct);
+        if (portfolio is not null && Translation.Normalise(c.Language) == portfolio.DefaultLocale)
+            return Result<bool>.Fail(new Error("translation.primary",
+                $"{portfolio.DefaultLocale} is this portfolio's own language and the page is written in it."));
+
+        var blocks = new List<ContentBlock>();
+        for (var i = 0; i < c.Blocks.Count; i++)
+        {
+            var built = BlockMapper.ToDomain(i, c.Blocks[i]);
+            if (built.IsFailure) return Result<bool>.Fail(built.Error);
+            blocks.Add(built.Value);
+        }
+
+        var translation = PageTranslation.Create(c.Language, c.Title, blocks);
+        if (translation.IsFailure) return Result<bool>.Fail(translation.Error);
+
+        var set = page.Value.SetTranslation(translation.Value);
+        if (set.IsFailure) return Result<bool>.Fail(set.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class RemovePageTranslationHandler : ICommandHandler<RemovePageTranslationCommand, bool>
+{
+    private readonly IPageRepository _pages;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IUnitOfWork _uow;
+
+    public RemovePageTranslationHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    {
+        _pages = pages;
+        _portfolios = portfolios;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RemovePageTranslationCommand c, CancellationToken ct)
+    {
+        var page = await PageAccess.ForOwner(_pages, _portfolios, c.PageId, c.ActorId, ct);
+        if (page.IsFailure) return Result<bool>.Fail(page.Error);
+
+        var removed = page.Value.RemoveTranslation(c.Language);
+        if (removed.IsFailure) return Result<bool>.Fail(removed.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
 
 public sealed record UnpublishPageCommand(Guid ActorId, Guid PageId) : ICommand<bool>;
 
@@ -50,7 +127,8 @@ public sealed class ListPagesHandler : IQueryHandler<ListPagesQuery, IReadOnlyLi
 
         var pages = await _pages.ListByPortfolio(portfolio.Id, publishedOnly: true, ct);
 
-        return Result<IReadOnlyList<PageSummaryDto>>.Ok(pages.Select(PageMapper.ToSummary).ToList());
+        return Result<IReadOnlyList<PageSummaryDto>>.Ok(
+            pages.Select(p => PageMapper.ToSummary(p, q.Language, portfolio.DefaultLocale)).ToList());
     }
 }
 
@@ -81,7 +159,7 @@ public sealed class GetPageHandler : IQueryHandler<GetPageQuery, PageDto>
             return Result<PageDto>.Fail(ApplicationErrors.PageNotFound);
 
         var media = await MediaRefs.Resolve(_media, page.MediaReferences(), ct);
-        return Result<PageDto>.Ok(PageMapper.ToDto(page, media));
+        return Result<PageDto>.Ok(PageMapper.ToDto(page, media, q.Language, portfolio.DefaultLocale));
     }
 }
 
@@ -112,7 +190,7 @@ public sealed class CreatePageHandler : ICommandHandler<CreatePageCommand, Guid>
         if (await _pages.SlugExists(portfolio.Value.Id, slug.Value.Value, ct))
             return Result<Guid>.Fail(new Error("page.slug_taken", "That page address is already used."));
 
-        var page = Page.Create(portfolio.Value.Id, kind.Value, slug.Value, c.Title, c.ShowInFooter, c.Order);
+        var page = Page.Create(portfolio.Value.Id, kind.Value, slug.Value, c.Title, c.ShowInFooter, c.Order, c.ShowInHeader);
         if (page.IsFailure) return Result<Guid>.Fail(page.Error);
 
         _pages.Add(page.Value);
@@ -146,7 +224,7 @@ public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
             && await _pages.SlugExists(page.Value.PortfolioId, slug.Value.Value, ct))
             return Result<bool>.Fail(new Error("page.slug_taken", "That page address is already used."));
 
-        var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter);
+        var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter, c.ShowInHeader);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
         var moved = page.Value.ChangeSlug(slug.Value);
@@ -295,14 +373,26 @@ internal static class PageAccess
 
 public static class PageMapper
 {
-    public static PageSummaryDto ToSummary(Page p) =>
-        new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
-            p.ShowInFooter, p.Order);
+    /// <summary>
+    /// <paramref name="language"/> picks a translation when the page has one; the page's own
+    /// text otherwise, reported as <paramref name="defaultLocale"/>, which is the portfolio's.
+    /// </summary>
+    public static PageSummaryDto ToSummary(Page p, string? language = null, string? defaultLocale = null)
+    {
+        var text = p.InLanguage(language);
+        return new(p.Id.Value, p.Slug.Value, text.Title, p.Kind.ToString(), p.State.ToString(),
+            p.ShowInFooter, p.Order, p.ShowInHeader, text.Language ?? defaultLocale);
+    }
 
-    public static PageDto ToDto(Page p, IReadOnlyList<MediaRefDto>? media = null) =>
-        new(p.Id.Value, p.Slug.Value, p.Title, p.Kind.ToString(), p.State.ToString(),
-            p.ShowInFooter, p.Order,
+    public static PageDto ToDto(
+        Page p, IReadOnlyList<MediaRefDto>? media = null, string? language = null, string? defaultLocale = null)
+    {
+        var text = p.InLanguage(language);
+        return new(p.Id.Value, p.Slug.Value, text.Title, p.Kind.ToString(), p.State.ToString(),
+            p.ShowInFooter, p.Order, p.ShowInHeader,
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
-            p.Blocks.Select(BlockMapper.FromDomain).ToList(),
-            media ?? []);
+            text.Blocks.Select(BlockMapper.FromDomain).ToList(),
+            media ?? [],
+            text.Language ?? defaultLocale);
+    }
 }

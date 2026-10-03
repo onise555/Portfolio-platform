@@ -82,7 +82,29 @@ public static class DependencyInjection
         // addressed to the account holder, and nobody opts out of being able to get back into
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
+
+        // The last event that was raised with nothing listening. A welcome note, sent through the
+        // same sender as the reset mail and quiet when SMTP is absent.
+        services.AddScoped<IOutboxMessageHandler, Notifications.WelcomeEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
+
+        // SPEC 4: visitor intelligence. The weights and the threshold come from the Visits
+        // section; the live stream is one in-process channel per open dashboard; the aggregate
+        // raises HighIntentVisitor once per session and this is what hears it.
+        services.AddScoped<IVisitSessionRepository, Visits.VisitSessionRepository>();
+        services.AddScoped<IVisitRollupRepository, Visits.VisitRollupRepository>();
+        services.AddSingleton<IEngagementPolicy, Visits.ConfiguredEngagementPolicy>();
+        services.AddSingleton<IVisitStream, Visits.VisitStream>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.HighIntentVisitorNotificationHandler>();
+        // The last three of SPEC 5's seven kinds. A conversation raises the handoff, the ops
+        // webhook writes the build failure, and the visitor module will raise the high-intent
+        // event; each had a handler-shaped hole and an allowance saying so.
+        services.AddScoped<IOutboxMessageHandler, Notifications.ChatHandoffNotificationHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.BuildFailedNotificationHandler>();
+        services.AddScoped<Notifications.BuildFailureReporter>();
+        // SPEC 10.5: publish → OG image. A page that names no picture gets one drawn.
+        services.AddScoped<IOutboxMessageHandler, Seo.WorkItemOpenGraphCard>();
+        services.AddScoped<IOutboxMessageHandler, Seo.PortfolioOpenGraphCard>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
@@ -95,7 +117,44 @@ public static class DependencyInjection
         // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
         // second key: there is one model for this deployment or there is none.
         services.AddHttpClient<IAltTextSuggester, Media.ModelAltTextSuggester>().AddFolioResilience();
-        services.AddHttpClient<INotificationSender, Notifications.TelegramSender>().AddFolioResilience();
+
+        // SPEC §3.5: the same model screens feedback, on the owner's button and - opted into -
+        // on every submission. Without a key the moderator says so and the queue is a person's.
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<IFeedbackModerator, Moderation.ModelFeedbackModerator>().AddFolioResilience();
+        else
+            services.AddSingleton<IFeedbackModerator, Moderation.NoFeedbackModerator>();
+        services.AddScoped<IOutboxMessageHandler, Moderation.FeedbackScreeningHandler>();
+
+        // SPEC 16.3: the owner's copilot. The digest is due weekly through the outbox and goes by
+        // the notice channel; reply drafts come from the model when there is one.
+        services.AddScoped<IOutboxMessageHandler, Notifications.WeeklyDigestNotificationHandler>();
+        services.AddHostedService<Copilot.WeeklyDigestJob>();
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<IReplyDrafter, Copilot.ModelReplyDrafter>().AddFolioResilience();
+        else
+            services.AddSingleton<IReplyDrafter, Copilot.NoReplyDrafter>();
+
+        // SPEC §3.5: a CV in, a draft out. PdfPig reads the words; the model reads them into the
+        // profile's shapes when there is one, and the headings and dates are read by rule when not.
+        services.AddSingleton<IDocumentTextExtractor, Cv.PdfTextExtractor>();
+        // SPEC §3.5: a repository address in, a draft of the piece out. Public repositories need
+        // no key; GitHub:Token raises the limit and opens the owner's private ones.
+        services.AddHttpClient<IRepositoryReader, Repositories.GitHubRepositoryReader>().AddFolioResilience();
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<ICvParser, Cv.ModelCvParser>().AddFolioResilience();
+        else
+            services.AddSingleton<ICvParser, Cv.NoCvParser>();
+        // One Bot API client, two callers: the sender that carries a notice out and the webhook
+        // processor that answers what the owner pressed under it.
+        services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();
+        services.AddScoped<INotificationSender, Notifications.TelegramSender>();
+        services.AddScoped<Notifications.TelegramWebhookProcessor>();
+        // SPEC 7.3: the challenge on public forms. Off without a secret, like every integration.
+        services.AddHttpClient<ITurnstileVerifier, Security.TurnstileVerifier>().AddFolioResilience();
+
+        // SPEC 6.1's last step: purge-by-tag at the edge. Off without a zone and a token.
+        services.AddHttpClient<ICdnPurger, Caching.CloudflarePurger>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.SmsSender>().AddFolioResilience();
         services.AddHttpClient<INotificationSender, Notifications.WebPushSender>().AddFolioResilience();
         services.AddScoped<INotificationSender, Notifications.EmailSender>();
@@ -121,6 +180,10 @@ public static class DependencyInjection
         // Retrieval always. The model is layered on top of it only when a key exists, so an
         // unconfigured deployment gets a plainer assistant rather than a broken one.
         services.AddScoped<Assistant.GroundedResponder>();
+        services.AddScoped<IToolExecutor, Folio.Application.Assistant.Tools.ToolExecutor>();
+        services.AddScoped<IBookingService, Assistant.NoBookingService>();
+        services.AddSingleton<Assistant.AnswerCache>();
+        services.AddSingleton<Assistant.ModelBudget>();
 
         if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
         {
@@ -154,7 +217,23 @@ public static class DependencyInjection
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<ISlugRedirectStore, SlugRedirectStore>();
-        services.AddScoped<ISearchIndex, SqlSearchIndex>();
+        // SPEC §18: exact matches from SQL, then meaning from an in-memory cosine corpus - when
+        // an Embeddings section exists. Without one the provider says so and search is the scan.
+        services.AddScoped<SqlSearchIndex>();
+        services.AddScoped<ISearchIndex, SemanticSearchIndex>();
+        services.AddSingleton<EmbeddingCorpus>();
+        services.AddSingleton<QueryEmbeddingCache>();
+        services.AddSingleton<EmbeddingBudget>();
+        services.AddScoped<CorpusBuilder>();
+        services.AddScoped<IOutboxMessageHandler, PublishedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, UnpublishedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, ArchivedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, DeletedCorpusRefresher>();
+
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Embeddings")["ApiKey"]))
+            services.AddHttpClient<IEmbeddingProvider, ModelEmbeddingProvider>().AddFolioResilience();
+        else
+            services.AddSingleton<IEmbeddingProvider, NoEmbeddingProvider>();
         services.AddScoped<IReferenceGuard, ReferenceGuard>();
         services.AddScoped<IPortfolioCascade, PortfolioCascade>();
         services.AddScoped<IOutboxReader, OutboxReader>();
@@ -174,12 +253,20 @@ public static class DependencyInjection
             services.Configure<MediaStorageOptions>(configuration.GetSection("Media"));
             services.Configure<IdempotencyOptions>(configuration.GetSection("Idempotency"));
             services.Configure<Notifications.TelegramOptions>(configuration.GetSection("Telegram"));
+            services.Configure<Notifications.OpsOptions>(configuration.GetSection("Ops"));
             services.Configure<Passkeys.PasskeyOptions>(configuration.GetSection("Passkeys"));
             services.Configure<Notifications.EmailOptions>(configuration.GetSection("Email"));
             services.Configure<Notifications.SmsOptions>(configuration.GetSection("Sms"));
             services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+            services.Configure<EmbeddingOptions>(configuration.GetSection("Embeddings"));
+            services.Configure<Moderation.ModerationOptions>(configuration.GetSection("Moderation"));
+            services.Configure<Repositories.GitHubOptions>(configuration.GetSection("GitHub"));
+            services.Configure<Copilot.CopilotOptions>(configuration.GetSection("Copilot"));
+            services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
+            services.Configure<Security.TurnstileOptions>(configuration.GetSection("Turnstile"));
+            services.Configure<Caching.CloudflareOptions>(configuration.GetSection("Cloudflare"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
             if (!string.IsNullOrWhiteSpace(redis))
@@ -194,18 +281,29 @@ public static class DependencyInjection
             services.Configure<MediaStorageOptions>(_ => { });
             services.Configure<IdempotencyOptions>(_ => { });
             services.Configure<Notifications.TelegramOptions>(_ => { });
+            services.Configure<Notifications.OpsOptions>(_ => { });
             services.Configure<Passkeys.PasskeyOptions>(_ => { });
             services.Configure<Notifications.EmailOptions>(_ => { });
             services.Configure<Notifications.SmsOptions>(_ => { });
             services.Configure<Notifications.WebPushOptions>(_ => { });
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
+            services.Configure<EmbeddingOptions>(_ => { });
+            services.Configure<Moderation.ModerationOptions>(_ => { });
+            services.Configure<Repositories.GitHubOptions>(_ => { });
+            services.Configure<Copilot.CopilotOptions>(_ => { });
+            services.Configure<Visits.VisitOptions>(_ => { });
+            services.Configure<Security.TurnstileOptions>(_ => { });
+            services.Configure<Caching.CloudflareOptions>(_ => { });
         }
 
         services.AddHostedService<OutboxDispatcher>();
         services.AddHostedService<IdempotencySweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
         services.AddHostedService<Seo.LinkRotChecker>();
+
+        // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
+        services.AddHostedService<Visits.VisitRollupJob>();
 
         // The resizer and the worker that feeds it. The queue is the database: an image asset
         // with no variants is the work item, so nothing is lost to a crash and nothing needs an

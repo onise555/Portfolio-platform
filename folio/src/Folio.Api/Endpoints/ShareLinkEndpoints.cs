@@ -70,21 +70,47 @@ public static class ShareLinkEndpoints
             .WithName("DeleteShareLink")
             .Produces(StatusCodes.Status204NoContent);
 
-        app.MapGet("/s/{token}", async (string token,
+        single.MapGet("/views", (Guid shareLinkId, int? take, ICurrentUser user,
+                IQueryHandler<ListShareLinkViewsQuery, IReadOnlyList<ShareLinkViewDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListShareLinkViewsQuery(actor, shareLinkId, take ?? 200), ct)))
+            .WithName("ListShareLinkViews")
+            .Produces<IReadOnlyList<ShareLinkViewDto>>(StatusCodes.Status200OK)
+            .WithSummary("Every opening, newest first: when, the country code the edge reported, "
+                         + "the lens, the referring host, and which piece was read. No address "
+                         + "is kept, so none is shown.");
+
+        // The visitor's side, twice: at /s/{token}, which is the address the owner sends and the
+        // page the frontend owns, and at /api/v1/public/share/{token}, which is where the JSON
+        // belongs. The first stays because sent URLs do not expire with a refactor; the second
+        // exists so the browser reaches the API without an edge rewrite (UI-PLAN §6.5).
+        MapVisitorRoutes(app, "/s", "");
+        MapVisitorRoutes(app, "/api/v1/public/share", "Api");
+        return app;
+    }
+
+    /// <summary>The edge's country header and the browser's referrer, raw; the domain reduces both.</summary>
+    private static (string? Country, string? Referrer) Origin(HttpContext http) =>
+        (http.Request.Headers["CF-IPCountry"].FirstOrDefault(),
+         http.Request.Headers.Referer.FirstOrDefault());
+
+    private static IEndpointRouteBuilder MapVisitorRoutes(IEndpointRouteBuilder app, string prefix, string nameSuffix)
+    {
+        app.MapGet(prefix + "/{token}", async (string token,
             ICommandHandler<OpenShareLinkCommand, ShareLinkOpenedDto> h, HttpContext http, CancellationToken ct) =>
         {
             // Targeted links carry attribution, not public content — they must never be indexed.
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-            return ApiResults.Ok(await h.Handle(new OpenShareLinkCommand(token), ct));
+            var (country, referrer) = Origin(http);
+            return ApiResults.Ok(await h.Handle(new OpenShareLinkCommand(token, country, referrer), ct));
         })
             .WithTags("Sharing")
-            .WithName("OpenShareLink")
+            .WithName("OpenShareLink" + nameSuffix)
             .Produces<ShareLinkOpenedDto>(StatusCodes.Status200OK)
             .WithSummary("Records a view. 410 Gone when expired or revoked.");
 
         // Preview. Never cached and never indexed: the content behind these is unpublished, and
         // a cached copy would outlive the link's own expiry - which is the point of the expiry.
-        app.MapGet("/s/{token}/work", async (string token, HttpContext http,
+        app.MapGet(prefix + "/{token}/work", async (string token, HttpContext http,
             IQueryHandler<PreviewPortfolioQuery, IReadOnlyList<WorkItemSummaryDto>> h,
             CancellationToken ct) =>
         {
@@ -93,11 +119,11 @@ public static class ShareLinkEndpoints
             return ApiResults.Ok(await h.Handle(new PreviewPortfolioQuery(token), ct));
         })
             .WithTags("Sharing")
-            .WithName("PreviewWork")
+            .WithName("PreviewWork" + nameSuffix)
             .Produces<IReadOnlyList<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("What this link may reach - drafts included only when it says so.");
 
-        app.MapGet("/s/{token}/portfolio", async (string token, HttpContext http,
+        app.MapGet(prefix + "/{token}/portfolio", async (string token, HttpContext http,
             IQueryHandler<PreviewProfileQuery, PortfolioPublicDto> h, CancellationToken ct) =>
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
@@ -105,24 +131,36 @@ public static class ShareLinkEndpoints
             return ApiResults.Ok(await h.Handle(new PreviewProfileQuery(token), ct));
         })
             .WithTags("Sharing")
-            .WithName("PreviewProfile")
+            .WithName("PreviewProfile" + nameSuffix)
             .Produces<PortfolioPublicDto>(StatusCodes.Status200OK)
             .WithSummary("The page this link presents: sections its lens admits, skills and "
                          + "showcase narrowed to the practices it is about. The public portfolio "
                          + "route answers the same person with none of that applied, which is "
                          + "where a recipient landed before this existed.");
 
-        app.MapGet("/s/{token}/work/{workSlug}", async (string token, string workSlug, HttpContext http,
-            IQueryHandler<PreviewWorkItemQuery, WorkItemDto> h, CancellationToken ct) =>
+        app.MapGet(prefix + "/{token}/work/{workSlug}", async (string token, string workSlug, HttpContext http,
+            IQueryHandler<PreviewWorkItemQuery, WorkItemDto> h,
+            ICommandHandler<RecordShareLinkPieceViewCommand, bool> log, CancellationToken ct) =>
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             http.Response.Headers.CacheControl = "no-store";
-            return ApiResults.Ok(await h.Handle(new PreviewWorkItemQuery(token, workSlug), ct));
+            var item = await h.Handle(new PreviewWorkItemQuery(token, workSlug), ct);
+
+            // Logged after the read succeeds, and its own failure never turns a page into an
+            // error: the recipient came to read, and the owner's log is the owner's concern.
+            if (item.IsSuccess)
+            {
+                var (country, referrer) = Origin(http);
+                await log.Handle(new RecordShareLinkPieceViewCommand(token, workSlug, country, referrer), ct);
+            }
+
+            return ApiResults.Ok(item);
         })
             .WithTags("Sharing")
-            .WithName("PreviewWorkItem")
+            .WithName("PreviewWorkItem" + nameSuffix)
             .Produces<WorkItemDto>(StatusCodes.Status200OK)
-            .WithSummary("Reads an unpublished case study, which is what a draft state is for.");
+            .WithSummary("Reads an unpublished case study, which is what a draft state is for; "
+                         + "the read is logged against the link as which piece was opened.");
 
         return app;
     }

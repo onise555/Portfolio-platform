@@ -61,6 +61,23 @@ jobs:
             exit 1
           fi
 
+      # SPEC 7.4: an SBOM on every run, so what a release contains is a list rather than a
+      # recollection. CycloneDX, read from the restored solution: every package the build pulled,
+      # transitive ones included, which is the set the vulnerable-package gate above checks and
+      # the set a reader of the artifact can check again later against a newer advisory.
+      - name: Software bill of materials
+        working-directory: folio
+        run: |
+          dotnet tool install --global CycloneDX
+          dotnet CycloneDX Folio.sln --output sbom --filename folio.cdx.json --json
+
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: folio/sbom/folio.cdx.json
+          if-no-files-found: error
+
       # BUILD-PLAN H14. A ratchet, not a wall: the repository carries analyser suggestions that
       # predate this pipeline, and failing on all of them would make the first honest run red for
       # reasons unrelated to the change. The count may fall and may not rise.

@@ -31,6 +31,9 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+    // SPEC 9: error tracking, only when a DSN says where to send it.
+    builder.AddFolioSentry();
+
     // ---- Composition root ---------------------------------------------------
     builder.Services.AddFolioApplication();
 
@@ -148,6 +151,7 @@ try
     // Computed public responses are cached server-side and evicted by domain events rather
     // than by a timer, so they are both fast and never stale.
     builder.Services.AddOutputCache(options =>
+    {
         options.AddPolicy(PublishedContentPolicy, policy => policy
             .Expire(TimeSpan.FromMinutes(10))
             // Every query key any cached route reads. SetVaryByQuery REPLACES the default "*",
@@ -156,7 +160,20 @@ try
             // body for ten minutes - the focus feature was invisible over HTTP while passing
             // every handler-level test.
             .SetVaryByQuery("lens", "focus", "lang")
-            .Tag(PublishedContentCacheEviction.PublicContentTag)));
+            .Tag(PublishedContentCacheEviction.PublicContentTag)
+            // And the miss, last, so its word on a 404 is the last word. An endpoint carries one
+            // policy - the middleware reads one - so the two are composed here, not stacked there.
+            .AddPolicy<NegativeCachePolicy>());
+
+        // SPEC 6.2: public 404s for a minute, against scanners. For every public group that caches
+        // nothing else; the default policy is excluded so a 200 is left to its ETag. Zero switches
+        // it off.
+        options.AddPolicy(NegativeCachePolicy.PolicyName,
+            policy => policy.AddPolicy<NegativeCachePolicy>(), excludeDefaultPolicy: true);
+    });
+
+    // The policy above is activated by type, so its length reaches it as bound options.
+    builder.Services.Configure<NegativeCacheOptions>(builder.Configuration.GetSection("OutputCache"));
 
     builder.Services.AddScoped<IOutboxMessageHandler, WorkItemSnapshotWriter>();
     builder.Services.AddScoped<IOutboxMessageHandler, PortfolioSnapshotWriter>();
@@ -235,6 +252,7 @@ try
         options.SupportNonNullableReferenceTypes();
         options.SchemaFilter<NonNullableIsRequiredFilter>();
     });
+    builder.Services.AddSingleton<CompositionSchema>();
 
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
         .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
@@ -364,6 +382,7 @@ try
 
     app.MapUserEndpoints();
     app.MapPortfolioEndpoints();
+    app.MapSchemaEndpoints();
     app.MapWorkEndpoints();
     app.MapFeedbackEndpoints();
     app.MapShareLinkEndpoints();
@@ -373,6 +392,7 @@ try
     app.MapContentSnapshotEndpoints();
     app.MapSiteEndpoints();
     app.MapAssistantEndpoints();
+    app.MapCopilotEndpoints();
     app.MapCvRequestEndpoints();
     app.MapThemeEndpoints();
     app.MapTagEndpoints();
@@ -383,6 +403,9 @@ try
     app.MapMediaFiles();
     app.MapErrorCatalogue();
     app.MapSearchEndpoints();
+    app.MapVisitEndpoints();
+    app.MapTelegramEndpoints();
+    app.MapOpsEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);
     app.Run();

@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 168 domain types, 63 enums, 202 endpoints,
-196 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 195 domain types, 70 enums, 238 endpoints,
+225 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -52,6 +52,7 @@ enum LayoutPrimitive { Stack, Grid, Masonry, Split, Carousel, Scene3D, Marquee, 
 enum MediaFit { Cover, Contain, Fill }
 enum MediaKind { Image, Video }
 enum MediaLayout { Inline, Wide, FullBleed }
+enum MediaStatus { Processing, Ready, Failed }
 enum ModerationStatus { Pending, Published, Rejected }
 enum MotionIntensity { Minimal, Standard, Expressive }
 enum MotionTrigger { OnLoad, OnScrollEnter, OnScrollProgress, OnHover, OnPress, OnInView, Continuous }
@@ -156,7 +157,7 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-100 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+225 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
@@ -194,11 +195,11 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-104 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+238 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|
-| Errors | 461 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 513 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
@@ -214,14 +215,29 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Infrastructure | 49 | Round trips, TPH, outbox, concurrency, slug history |
 | Guardrails | 82 | Dependency direction, aggregate shape, EF model, DI container, live HTTP |
 
-Run them with `run-tests.ps1` or `run-tests.sh`. **`dotnet test` reports success while running
-zero tests** — the four suites are `OutputType=Exe` console applications with no VSTest adapter,
-so `dotnet test` finds no test projects. The same choice blocks `dotnet stryker`.
+Run them with `run-tests.ps1` or `run-tests.sh`, or with `dotnet test`, which runs the same four
+suites through the xUnit adapter in `Folio.Suites.Tests`.
 
-Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`. A clean build
-emits 66 warnings — 24 in `src/` (mostly CA1305, missing `IFormatProvider`) and 42 in the test
-projects. An incremental build reports fewer because up-to-date projects are skipped; this file
-previously claimed zero on that basis.
+**Mutation testing (BUILD-PLAN H9).** `dotnet stryker` runs from `folio/` against `Folio.Domain`
+with the adapter as its test project; `stryker-config.json` is the configuration, and its `mutate`
+globs are relative to the mutated project, not the solution - written the other way they match
+nothing, and the first run tested zero mutants. The adapter carries the mutated `Folio.Domain.dll`
+into each suite's own output before starting it, because Stryker injects it into the adapter's
+output and the suites load their own; without that step the second run scored 0.00 % with every
+mutant surviving unloaded. First recorded score, 2026-10-03, `--mutate "**/Slug.cs"`: **17 of 17
+mutants killed, 100.00 %** (16 string mutants ignored by configuration), 15 minutes at
+concurrency 1. The domain as a whole is 4270 mutants - 470 that do not compile, 1350 strings
+ignored, about 2450 to test - and every mutant runs all four suites, about 45 seconds each, so a
+full run is on the order of thirty hours on one core. Cutting that to minutes means an adapter
+variant that runs the Domain suite alone; until then the score is per file, on request.
+
+Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`, and SonarAnalyzer,
+Meziantou and Roslynator run beside them on every project (BUILD-PLAN H16). A clean build emits
+1324 warnings across 63 distinct rules — 402 in `src/` and 910 in the test projects; the largest
+groups are MA0006 (`string.Equals` over `==`), MA0051 (method length) and CA1861 (constant arrays).
+`analyzer-ceiling.txt` holds the distinct-rule count and CI refuses a rise. An incremental build
+reports fewer because up-to-date projects are skipped; this file previously claimed zero on that
+basis.
 
 ## 10. What is not built
 
@@ -234,7 +250,29 @@ previously claimed zero on that basis.
 | EXIF stripping | A phone photo carries GPS |
 | Localization | Not started. `LocalizedText` does not exist — earlier revisions of this file said it did |
 | Email, Telegram | Declined and deferred |
-| Visitor analytics, assistant | Deliberate: both need a frontend to exist at all |
+| Assistant | Deliberate: needs a frontend to exist at all. Visitor analytics is built; see §11 |
 | Redis, OpenTelemetry | Only matter beyond one instance |
 | Load and mutation testing | Never run. `dotnet stryker` is the honest measure |
+
+## 11. Visitor intelligence (SPEC §4, §23)
+
+The invariant is privacy, and it is held by shape rather than by policy: no IP, no fingerprint,
+no cookie, no recording. The country is the two letters of `CF-IPCountry` (or null; `XX` and `T1`
+read as unknown), the referrer is reduced to its host, the device and viewport are buckets, the
+session id is a random string the browser keeps in `sessionStorage`. `VisitRules` in the
+guardrails suite reads the EF model, the endpoint's source, the event and the request contract,
+and fails on any column, header read or field that could hold an address.
+
+| Piece | What |
+|---|---|
+| **VisitSession** (aggregate, `VisitSessions`) | One browser tab on one portfolio: `SessionId` (≤ 64), `StartedAt`, `LastSeenAt`, `Country` (2), `Device`, `Viewport`, `Connection`, `ReferrerHost` (≤ 253), `UtmJson`, `IsReturning`, `PathJson` (≤ 200 page visits: path, dwell, max scroll, time), `EventsJson` (≤ 500 events: kind, subject, value, time), `TotalDwellMs`, `Score`, `HighIntentRaisedAt`. Unique on `(PortfolioId, SessionId)`, which is the upsert key |
+| **VisitDailyRollup** (entity, `VisitDailyRollups`) | One portfolio, one UTC day: `Visits`, `UniqueSessions`, `TopPagesJson`, `TopReferrersJson`, `CountriesJson` (ten each), `CvDownloads`, `AvgDwellMs`, `ComputedAt`. Unique on `(PortfolioId, Date)`. Built by a pure function on the domain type, so the arithmetic is tested without a database |
+| **Score** | SPEC 4.2: `w1·dwell(min) + w2·caseStudiesRead + w3·cvDownload + w4·repeatVisit + w5·chatEngaged`. Weights from `Visits:Weights` (defaults 1, 3, 10, 5, 4), threshold from `Visits:HighIntentThreshold` (default 20). Recomputed on every batch by the aggregate |
+| **HighIntentVisitor** (event) | Raised once per session, the first time the threshold is crossed. Outbox → `HighIntentVisitorNotificationHandler` → `NotificationKind.HighIntentVisitor`, with SPEC 4.2's sentence: *High interest — DE, from www.linkedin.com, 8 min, 3 case studies, CV downloaded, now on /work/…* |
+| **VisitRollupJob** (hosted) | Every `Visits:RollupInterval` (1 h): recomputes every (portfolio, day) touched since the last pass, then deletes sessions last seen before `Visits:RetentionDays` (90) in batches. Rollups first, retention second, so a session is always counted before it is forgotten. `Visits:Enabled: false` switches the job off; ingestion stays on |
+| **VisitStream** (singleton) | SPEC 4.3: an in-process channel per open dashboard. Every ingested batch publishes `(path, country, device, score, highIntent)`; nothing is stored or replayed |
+| `POST /api/v1/public/portfolios/{slug}/visits` | Anonymous, rate limited (`RateLimits:Visits`, 120 per 10 min per address), exempt from antiforgery and sets no cookie (`CookielessAttribute`). Body: session id, start, device, viewport width, connection, UTM, `returning`, pages, events. A member named `ip` is refused as `request.malformed` |
+| `GET /api/v1/portfolios/{id}/visits/summary?days=30` | Owner. Totals and merged top lists from the rollups, plus the per-day series |
+| `GET /api/v1/portfolios/{id}/visits/sessions?take=50` | Owner. The most recent sessions, newest first: buckets, counts and paths |
+| `GET /api/v1/portfolios/{id}/visits/stream` | Owner. `text/event-stream`: `: connected`, one `visit` event per batch, a `: heartbeat` comment every `Visits:HeartbeatInterval` (15 s), closed cleanly when the client goes away |
 

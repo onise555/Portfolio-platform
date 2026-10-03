@@ -16,7 +16,8 @@ public static class EngagementProjection
 
     public static FeedbackAdminDto ToAdmin(Feedback f) =>
         new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason,
-            f.ConsentedAt, f.ConsentText);
+            f.ConsentedAt, f.ConsentText, f.Screening?.ToString(), f.ScreeningNote, f.ScreenedAt,
+            f.Origin.Country, f.Origin.ReferrerHost, f.Origin.Page);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,
@@ -30,7 +31,8 @@ public static class EngagementProjection
         new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height,
             m.FocalX, m.FocalY, m.DurationMs, m.Placeholder, m.Bytes, m.ContentType,
             m.Variants.Select(v => new MediaVariantDto(
-                v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList());
+                v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList(),
+            m.Status.ToString(), m.StatusReason);
 
     public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value);
 

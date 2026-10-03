@@ -34,6 +34,13 @@ import { IconName } from './icon';
               }
               @if (kinds().length === 0) { {{ kind() }} }
             </span>
+            @if (facts().length > 0) {
+              <span class="card__facts">
+                @for (f of facts(); track f) {
+                  <span class="card__fact">{{ f }}</span>
+                }
+              </span>
+            }
             @if (publishedAt(); as when) {
               <time [attr.datetime]="when">{{ when | date: 'yyyy' }}</time>
             }
@@ -105,6 +112,10 @@ import { IconName } from './icon';
 
     .card__kind { display: inline; }
     .card__facet + .card__facet::before { content: ', '; }
+    /* The three facts the server chose - "Unity 6 · Web, Windows · 15 minutes" - as one quiet
+       run after the kind; a middle dot between them, never a pictogram. */
+    .card__facts { display: inline; }
+    .card__fact + .card__fact::before { content: ' · '; }
     .card__title {
       font-size: var(--folio-step-1);
       font-weight: 600;
@@ -125,6 +136,8 @@ export class WorkCard {
   readonly kind = input.required<string>();
   /** The kinds with their icons; when given, drawn instead of the plain `kind` text. */
   readonly kinds = input<readonly { icon: IconName; label: string }[]>([]);
+  /** Up to three facts the API chose from the facets (`WorkItemSummaryDto.facts`); shown after the kind. */
+  readonly facts = input<readonly string[]>([]);
   readonly href = input.required<string>();
   readonly coverUrl = input<string | null>(null);
   readonly coverAlt = input<string>('');

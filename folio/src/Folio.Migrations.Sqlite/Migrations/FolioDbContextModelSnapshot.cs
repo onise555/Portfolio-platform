@@ -170,6 +170,12 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid?>("ModeratedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("OriginJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("TEXT");
 
@@ -186,6 +192,17 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<string>("Reply")
                         .HasColumnType("TEXT")
                         .HasColumnName("ReplyJson");
+
+                    b.Property<long?>("ScreenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Screening")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScreeningNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Source")
                         .HasColumnType("INTEGER");
@@ -284,7 +301,7 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<int?>("Width")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("_variants")
+                    b.Property<string>("_rendition")
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("VariantsJson");
@@ -397,17 +414,17 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Stored")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("PreferencesJson");
+
                     b.Property<string>("TelegramChatId")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("_preferences")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("PreferencesJson");
 
                     b.HasKey("Id");
 
@@ -446,6 +463,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<bool>("ShowInFooter")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("ShowInHeader")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -467,12 +487,19 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("BlocksJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Slug")
                         .IsUnique();
 
                     b.HasIndex("PortfolioId", "ShowInFooter", "Order");
+
+                    b.HasIndex("PortfolioId", "ShowInHeader", "Order");
 
                     b.ToTable("Pages", (string)null);
                 });
@@ -558,6 +585,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("ProfessionsJson");
+
+                    b.Property<string>("_profileTranslations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ProfileTranslationsJson");
 
                     b.Property<string>("_sections")
                         .IsRequired()
@@ -742,6 +774,46 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("ShareLinks", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Sharing.ShareLinkView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT")
+                        .IsFixedLength();
+
+                    b.Property<int>("Lens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("OpenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ShareLinkId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WorkSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId");
+
+                    b.HasIndex("ShareLinkId", "OpenedAt");
+
+                    b.ToTable("ShareLinkViews", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Site.Redirect", b =>
@@ -1088,6 +1160,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("EvidenceJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Order");
@@ -1188,6 +1265,145 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.HasIndex("SecurityStamp");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Visits.VisitDailyRollup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AvgDwellMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ComputedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Countries")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CountriesJson");
+
+                    b.Property<int>("CvDownloads")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TopPages")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TopPagesJson");
+
+                    b.Property<string>("TopReferrers")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TopReferrersJson");
+
+                    b.Property<int>("UniqueSessions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("VisitDailyRollups", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Visits.VisitSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Connection")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT")
+                        .IsFixedLength();
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("HighIntentRaisedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsReturning")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("LastSeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalDwellMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Utm")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("UtmJson");
+
+                    b.Property<string>("Viewport")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("_events")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("EventsJson");
+
+                    b.Property<string>("_path")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("PathJson");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastSeenAt");
+
+                    b.HasIndex("PortfolioId", "LastSeenAt");
+
+                    b.HasIndex("PortfolioId", "SessionId")
+                        .IsUnique();
+
+                    b.ToTable("VisitSessions", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Work.WorkItem", b =>

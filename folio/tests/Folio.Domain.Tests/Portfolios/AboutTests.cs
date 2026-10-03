@@ -49,6 +49,32 @@ public static class AboutTests
         Check.Ok(portfolio.ReplaceLanguages(new[] { ka, en }, clock), "languages replaced");
         Check.Ok(portfolio.ReplaceCertificates(new[] { cert }, clock), "certificates replaced");
 
+        Check.Section("About me / in another language");
+        Check.Fails(ProfileTranslation.Create("fr", "x", null, null), "translation.language",
+            "a language the platform does not write in is refused");
+        Check.Fails(portfolio.SetProfileTranslation(ProfileTranslation.Create("en", "Backend engineer", null, null).Value, clock),
+            "translation.primary", "the portfolio's own language is not a translation");
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null), "translation.empty", "an empty translation is refused");
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null, new Dictionary<string, string> { ["about"] = "" }),
+            "translation.section_title", "a blank section title is refused");
+        var kaProfile = ProfileTranslation.Create("ka", "  ბექენდ ინჟინერი  ", null, "ღიაა შემოთავაზებებისთვის",
+            new Dictionary<string, string> { ["about"] = "ჩემ შესახებ" }).Value;
+        Check.Ok(portfolio.SetProfileTranslation(kaProfile, clock), "a Georgian profile is attached");
+        var text = portfolio.ProfileIn("ka");
+        Check.True(text is { Headline: "ბექენდ ინჟინერი", Language: "ka" } && text.Bio == portfolio.Profile.Bio,
+            "asked for in Georgian: the translated headline, the original bio where none was given, and the language served");
+        Check.True(portfolio.ProfileIn(null).Language == portfolio.DefaultLocale && portfolio.ProfileIn("fr").Headline == portfolio.Profile.Headline,
+            "unasked or unknown, the profile is its own");
+        var about = portfolio.Sections.First(s => s.Kind == SectionKind.About);
+        Check.True(portfolio.SectionTitleIn(about, "ka") == "ჩემ შესახებ" && portfolio.SectionTitleIn(about, null) == about.CustomTitle,
+            "a section's title follows the language, and falls back to the owner's own title");
+        Check.True(portfolio.TranslationLanguages.SequenceEqual(new[] { "ka" }), "the portfolio knows which languages it exists in");
+        Check.Fails(portfolio.SetDefaultLocale("ka", clock), "translation.primary",
+            "the default cannot move onto a language the profile is translated into");
+        Check.True(portfolio.DomainEvents.OfType<ProfileUpdated>().Any(), "translating the profile announces a profile change");
+        Check.Ok(portfolio.RemoveProfileTranslation("KA", clock), "a translation can be removed, whatever the case of the code");
+        Check.Fails(portfolio.RemoveProfileTranslation("ka", clock), "translation.not_found", "but only once");
+
         // The bug this was written after. The public CV is built from exactly these lists and is
         // cached for ten minutes under one tag; the mutators that write them announced nothing, so
         // editing a job title left the published CV serving the previous one until the entry

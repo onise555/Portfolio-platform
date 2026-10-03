@@ -175,6 +175,12 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("ModeratedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)")
+                        .HasColumnName("OriginJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
 
@@ -191,6 +197,17 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<string>("Reply")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ReplyJson");
+
+                    b.Property<DateTimeOffset?>("ScreenedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Screening")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("ScreeningNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("Source")
                         .HasColumnType("int");
@@ -289,7 +306,7 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<int?>("Width")
                         .HasColumnType("int");
 
-                    b.Property<string>("_variants")
+                    b.Property<string>("_rendition")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("VariantsJson");
@@ -402,17 +419,17 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Stored")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PreferencesJson");
+
                     b.Property<string>("TelegramChatId")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("_preferences")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("PreferencesJson");
 
                     b.HasKey("Id");
 
@@ -451,6 +468,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<bool>("ShowInFooter")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ShowInHeader")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -472,12 +492,19 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("BlocksJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Slug")
                         .IsUnique();
 
                     b.HasIndex("PortfolioId", "ShowInFooter", "Order");
+
+                    b.HasIndex("PortfolioId", "ShowInHeader", "Order");
 
                     b.ToTable("Pages", (string)null);
                 });
@@ -563,6 +590,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ProfessionsJson");
+
+                    b.Property<string>("_profileTranslations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ProfileTranslationsJson");
 
                     b.Property<string>("_sections")
                         .IsRequired()
@@ -747,6 +779,46 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsUnique();
 
                     b.ToTable("ShareLinks", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Sharing.ShareLinkView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<int>("Lens")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
+
+                    b.Property<Guid>("ShareLinkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WorkSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId");
+
+                    b.HasIndex("ShareLinkId", "OpenedAt");
+
+                    b.ToTable("ShareLinkViews", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Site.Redirect", b =>
@@ -1093,6 +1165,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("EvidenceJson");
 
+                    b.Property<string>("_translations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TranslationsJson");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PortfolioId", "Order");
@@ -1193,6 +1270,145 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.HasIndex("SecurityStamp");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Visits.VisitDailyRollup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AvgDwellMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Countries")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("CountriesJson");
+
+                    b.Property<int>("CvDownloads")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TopPages")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TopPagesJson");
+
+                    b.Property<string>("TopReferrers")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("TopReferrersJson");
+
+                    b.Property<int>("UniqueSessions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("VisitDailyRollups", (string)null);
+                });
+
+            modelBuilder.Entity("Folio.Domain.Visits.VisitSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Connection")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTimeOffset?>("HighIntentRaisedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsReturning")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("float");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("TotalDwellMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Utm")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("UtmJson");
+
+                    b.Property<string>("Viewport")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("_events")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("EventsJson");
+
+                    b.Property<string>("_path")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PathJson");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastSeenAt");
+
+                    b.HasIndex("PortfolioId", "LastSeenAt");
+
+                    b.HasIndex("PortfolioId", "SessionId")
+                        .IsUnique();
+
+                    b.ToTable("VisitSessions", (string)null);
                 });
 
             modelBuilder.Entity("Folio.Domain.Work.WorkItem", b =>

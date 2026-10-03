@@ -16,11 +16,12 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**514 fields** on **81 schemas** from **23 public GET routes**: 390 shown, 76 spec, 7 head, 41 mechanics.
+**531 fields** on **82 schemas** from **27 public GET routes**: 399 shown, 76 spec, 13 head, 43 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
 | `PortfolioPublicDto` | `fullName`, `headline`, `location`, `availability`, `availabilityNote`, `avatarId` | Home › `folio-hero` |
+| `PortfolioPublicDto` | `language`, `translations` | head — `folio-seo` writes `<html lang>` from the language served and an hreflang alternate per translation |
 | `PortfolioPublicDto` | `feedbackPolicy` | Contact › `folio-contact-forms` — the policy that shapes the note form |
 | `FeedbackPolicyDto` | `acceptsFeedback`, `requiresApproval`, `allowsAnonymous`, `requiresRating` | Contact › `folio-contact-forms` — the form is removed, the name made optional, a rating asked for, and "after approval" said, as the policy says |
 | `PortfolioPublicDto` | `bio` | About › `folio-about-section` (Home shows the first paragraph) |
@@ -69,6 +70,7 @@ Four destinations:
 | `WorkItemSummaryDto` | `title`, `summary`, `slug`, `facets`, `coverImage`, `publishedAt`, `start`, `end`, `primaryLanguage` | Work, Home › `folio-work-index`, `folio-work-section` — each hands the card its title, summary, link, kind, cover, date and `lang` |
 | `WorkItemSummaryDto` | `disciplineIds` | Work › `folio-work-index` — filter chips and the lens |
 | `WorkItemSummaryDto` | `tagIds` | Work › `folio-work-index` — the tag chips, and the tag a card is filed under |
+| `WorkItemSummaryDto` | `facts` | Work, Home › `folio-work-index`, `folio-work-section` — the card's meta line: up to three facts the server chose from the facets ("Unity 6 · Web, Windows · 15 minutes") |
 | `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt` | mechanics — identity; state is always Published on a public route; deletedAt is never set there |
 | `WorkItemSummaryDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Work › `folio-pager` |
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
@@ -126,18 +128,25 @@ Four destinations:
 | `FeedbackPublicDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | About › `folio-pager` |
 | `OwnerReplyDto` | `text`, `at` | `folio-testimonials-section` — the reply, indented |
 | `ThreadDto` | `title`, `claim`, `evidence`, `order` | Throughline › `folio-thread` — title, claim, evidence; the list is ordered by order |
+| `ThreadDto` | `language` | head — `folio-seo` sets `<html lang>` from it |
 | `ThreadDto` | `id`, `slug` | mechanics — routing, identity |
 | `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
 | `ThreadEvidenceDto` | `work` | Throughline › `folio-thread` — the card itself, a `folio-work-card` from the summary; null when the work is not published |
+| `ShareLinkOpenedDto` | `label`, `headline`, `introMessage`, `highlighted`, `expiresAt` | Share › `folio-share` — "Sent by … for {label}", the pitch's headline, the letter, the pieces shown first, and until when the page stays open |
+| `ShareLinkOpenedDto` | `lens` | spec — `folio-share` sets the site's lens from it; the lens is never shown as text |
+| `ShareLinkOpenedDto` | `portfolioSlug`, `viewCount` | mechanics — which portfolio the page is, and the count the owner sees elsewhere |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
+| `PageDto` | `language` | head — `folio-seo` sets `<html lang>` from it |
+| `PageSummaryDto` | `language` | head — the `lang` attribute on the link, written by `folio-seo`'s page head |
 | `PageDto` | `media` | `folio-media` — the resolved assets behind the blocks and the og:image |
-| `PageDto` | `showInFooter`, `order` | `folio-site` decides whether and where it is linked; `folio-footer` links it |
+| `PageDto` | `showInFooter`, `showInHeader`, `order` | `folio-site` decides whether and where it is linked; `folio-footer` links it, `folio-header` when the owner put it there |
 | `PageDto` | `id`, `slug`, `state` | mechanics — routing, identity; state is Published on a public route |
 | `PageSummaryDto` | `title`, `slug` | `folio-footer` — the owner's pages, as links |
-| `PageSummaryDto` | `showInFooter`, `order` | `folio-site` — which pages are linked, and in what order |
+| `PageSummaryDto` | `showInFooter`, `showInHeader`, `order` | `folio-site` — which pages are linked, where, and in what order |
 | `PageSummaryDto` | `id`, `kind`, `state` | mechanics — identity; kind and state are not shown on a link |
 | `CvDto` | `lens`, `fullName`, `headline`, `location`, `availability`, `email`, `phone`, `links`, `summary`, `skills`, `projects`, `experience`, `education`, `certificates`, `languages` | CV › `folio-cv` |
+| `CvDto` | `language` | head — the print view's `<html lang>`, written by `folio-seo` |
 | `CvProjectDto` | `title`, `summary`, `link`, `technologies`, `period`, `client`, `disciplines` | CV › `folio-cv` — one project line |
 | `SearchHitDto` | `kind`, `title`, `snippet`, `path` | ⌘K › `folio-search` — grouped by kind; path is the link |
 | `SearchHitDto` | `id` | mechanics — identity |

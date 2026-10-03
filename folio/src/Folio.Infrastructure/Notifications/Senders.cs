@@ -37,7 +37,7 @@ public sealed class EmailOptions
 /// again to an address that already hard-bounced makes every later message less likely to
 /// arrive, including the ones somebody asked for.</para>
 /// </summary>
-public sealed class EmailSender : INotificationSender
+public sealed class EmailSender : INotificationSender, IOptionalSender
 {
     private readonly FolioDbContext _db;
     private readonly IOptions<EmailOptions> _options;
@@ -55,6 +55,8 @@ public sealed class EmailSender : INotificationSender
     }
 
     public Channel Channel => Channel.Email;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {
@@ -171,7 +173,7 @@ public sealed class SmsOptions
 /// <para>Deliberately terse: an SMS is charged per segment and read on a lock screen, so the body
 /// is truncated to one message rather than split into four that arrive out of order.</para>
 /// </summary>
-public sealed class SmsSender : INotificationSender
+public sealed class SmsSender : INotificationSender, IOptionalSender
 {
     private const int SingleMessageLength = 160;
 
@@ -187,6 +189,8 @@ public sealed class SmsSender : INotificationSender
     }
 
     public Channel Channel => Channel.Sms;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {
@@ -267,7 +271,7 @@ public sealed class WebPushOptions
 /// uninstalled or the permission revoked - and that is reported as success, because retrying a
 /// subscription that no longer exists can never work.</para>
 /// </summary>
-public sealed class WebPushSender : INotificationSender
+public sealed class WebPushSender : INotificationSender, IOptionalSender
 {
     private readonly HttpClient _http;
     private readonly IOptions<WebPushOptions> _options;
@@ -281,6 +285,8 @@ public sealed class WebPushSender : INotificationSender
     }
 
     public Channel Channel => Channel.WebPush;
+
+    public bool IsConfigured => _options.Value.IsConfigured;
 
     public async Task<Result> Send(string address, string subject, string body, CancellationToken ct)
     {

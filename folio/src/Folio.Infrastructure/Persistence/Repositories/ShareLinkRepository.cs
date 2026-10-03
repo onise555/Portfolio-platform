@@ -42,5 +42,20 @@ public sealed class ShareLinkRepository : IShareLinkRepository
         PortfolioId portfolioId, CancellationToken ct) =>
         await _db.ShareLinks.Where(x => x.PortfolioId == portfolioId).ToListAsync(ct);
 
-    public void Remove(ShareLink link) => _db.ShareLinks.Remove(link);
+    public void Remove(ShareLink link)
+    {
+        // The view log goes with its link: the rows are the link's history and mean nothing
+        // without it. No foreign key does this (ARCHITECTURE 05), so the repository does.
+        _db.ShareLinkViews.RemoveRange(_db.ShareLinkViews.Where(v => v.ShareLinkId == link.Id));
+        _db.ShareLinks.Remove(link);
+    }
+
+    public void AddView(ShareLinkView view) => _db.ShareLinkViews.Add(view);
+
+    public async Task<IReadOnlyList<ShareLinkView>> ListViews(ShareLinkId id, int take, CancellationToken ct) =>
+        await _db.ShareLinkViews.AsNoTracking()
+            .Where(v => v.ShareLinkId == id)
+            .OrderByDescending(v => v.OpenedAt)
+            .Take(take)
+            .ToListAsync(ct);
 }

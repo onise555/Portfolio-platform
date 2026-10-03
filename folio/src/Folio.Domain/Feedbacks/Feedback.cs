@@ -34,6 +34,9 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     public FeedbackBody Body { get; private set; }
     public DateTimeOffset SubmittedAt { get; private set; }
     public FeedbackSource Source { get; private set; }
+
+    /// <summary>Where it came from: country, referrer host, the page on this site. Never who.</summary>
+    public FeedbackOrigin Origin { get; private set; } = FeedbackOrigin.Unknown;
     public ModerationStatus Status { get; private set; }
     public string? RejectionReason { get; private set; }
     public OwnerReply? Reply { get; private set; }
@@ -69,10 +72,20 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
 
     public DateTimeOffset? ModeratedAt { get; private set; }
 
+    public const int MaxScreeningNote = 500;
+
+    /// <summary>SPEC §3.5: what the automatic screening decided, when, and in a sentence why.
+    /// Null until something screened it; a feedback no model ever saw says so by saying nothing.</summary>
+    public ScreeningOutcome? Screening { get; private set; }
+
+    public string? ScreeningNote { get; private set; }
+
+    public DateTimeOffset? ScreenedAt { get; private set; }
+
     public static Result<Feedback> Submit(
         PortfolioId portfolioId, FeedbackPolicy policy, FeedbackTarget target, FeedbackKind kind,
         Author author, Rating? rating, FeedbackBody body, IDateTimeProvider clock,
-        bool consentsToPublication = false, string? consentText = null)
+        bool consentsToPublication = false, string? consentText = null, FeedbackOrigin? origin = null)
     {
         if (!policy.AcceptsFeedback)
             return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
@@ -82,7 +95,10 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
             return Result<Feedback>.Fail(new Error("feedback.rating_required", "A rating is required."));
 
         var feedback = new Feedback(FeedbackId.New(), portfolioId, target, kind, author, rating, body,
-            clock.UtcNow, FeedbackSource.Visitor);
+            clock.UtcNow, FeedbackSource.Visitor)
+        {
+            Origin = origin ?? FeedbackOrigin.Unknown,
+        };
 
 
         // Consent belongs to the author and is given on the form, not granted by the owner at
@@ -107,6 +123,31 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         }
 
         return Result<Feedback>.Ok(feedback);
+    }
+
+    /// <summary>
+    /// SPEC 3.3's last row: "I'll pass this on" creates a feedback record.
+    ///
+    /// <para>A private note, because nothing a visitor said to the assistant is for the page; in
+    /// the queue, because that is where the owner reads what visitors wrote; and marked as having
+    /// come through the assistant, so it is not mistaken for a form. The policy's one rule that
+    /// applies is whether feedback is accepted at all - a rating is for a testimonial and there
+    /// is nothing here to rate, and "anonymous" means a visitor who gave no address, which is
+    /// precisely the visitor who most needs the assistant to carry the message.</para>
+    ///
+    /// <para>Raises nothing. The conversation that decided to hand off raises
+    /// <c>ConversationHandedOff</c>, and that is the owner's one notice; a <c>FeedbackSubmitted</c>
+    /// here as well would tell them twice about one message.</para>
+    /// </summary>
+    public static Result<Feedback> HandOff(
+        PortfolioId portfolioId, FeedbackPolicy policy, Author author, FeedbackBody body, IDateTimeProvider clock)
+    {
+        if (!policy.AcceptsFeedback)
+            return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
+
+        return Result<Feedback>.Ok(new Feedback(
+            FeedbackId.New(), portfolioId, FeedbackTarget.ForPortfolio(), FeedbackKind.PrivateNote,
+            author, null, body, clock.UtcNow, FeedbackSource.Assistant));
     }
 
     public static Result<Feedback> Import(
@@ -191,6 +232,62 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         Raise(new FeedbackPublished(Id, PortfolioId, clock.UtcNow));
         return Result.Ok();
     }
+
+    /// <summary>
+    /// SPEC §3.5's row: new feedback → Published | Rejected | Escalated, and when the model is
+    /// down → Pending, which is the state this is never called in. Once per item: a second
+    /// screening would overwrite the note the owner may already be reading.
+    ///
+    /// <para>A verdict to publish is still the ordinary approval, with the ordinary refusals: a
+    /// testimonial whose author has not consented cannot be put under their name by a model any
+    /// more than by the owner, so it is escalated instead, with the reason spelled out. A
+    /// verdict to reject is the ordinary rejection with the screening's sentence as the reason,
+    /// which is what the owner sees next to it and what the author is told if they ask.</para>
+    /// </summary>
+    public Result Screen(ScreeningVerdict verdict, string note, IDateTimeProvider clock)
+    {
+        if (Status != ModerationStatus.Pending)
+            return Result.Fail(new Error("feedback.not_pending", "Only pending feedback can be screened."));
+        if (Screening is not null)
+            return Result.Fail(new Error("feedback.screened", "This feedback has already been screened."));
+        if (string.IsNullOrWhiteSpace(note))
+            return Result.Fail(new Error("feedback.screening_note", "A screening needs a sentence saying why."));
+
+        var trimmed = note.Trim();
+        if (trimmed.Length > MaxScreeningNote) trimmed = trimmed[..MaxScreeningNote];
+
+        switch (verdict)
+        {
+            case ScreeningVerdict.Publish:
+                var approved = Approve(clock);
+                if (approved.IsSuccess)
+                {
+                    Screening = ScreeningOutcome.Published;
+                    break;
+                }
+
+                Screening = ScreeningOutcome.Escalated;
+                trimmed = Shorten($"{trimmed} Not published automatically: {approved.Error.Message}");
+                break;
+
+            case ScreeningVerdict.Reject:
+                var rejected = Reject(trimmed);
+                if (rejected.IsFailure) return rejected;
+                Screening = ScreeningOutcome.Rejected;
+                break;
+
+            default:
+                Screening = ScreeningOutcome.Escalated;
+                break;
+        }
+
+        ScreeningNote = trimmed;
+        ScreenedAt = clock.UtcNow;
+        return Result.Ok();
+    }
+
+    private static string Shorten(string text) =>
+        text.Length <= MaxScreeningNote ? text : text[..MaxScreeningNote];
 
     public Result Reject(string reason)
     {

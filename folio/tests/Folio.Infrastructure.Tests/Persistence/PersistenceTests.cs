@@ -39,13 +39,29 @@ public static class PersistenceTests
         await ManagementPersistenceTests.Run(harness, clock, portfolioId);
         await AuditContentTests.Run(harness);
         await SearchTests.Run(harness, clock, portfolioId);
+        await SemanticSearchTests.Run(harness, clock, portfolioId);
         await NotificationLanguageTests.Run(harness, clock);
+        NotificationLanguageTests.NoticeDetails();
         await CvRequestedNotificationTests.Run(harness, clock);
+        await VisitPersistenceTests.Run(harness, clock, portfolioId);
+        await HighIntentVisitorNotificationTests.Run(harness, clock);
+        await TelegramFallbackTests.Run(harness, clock);
+        await TelegramButtonsTests.Run(harness, clock);
+        await SmsAndPushDeliveryTests.Run(harness, clock);
+        await RaisedKindsTests.Run(harness, clock);
+        await SenderErrorTests.Run(harness, clock);
+        await PasskeyCeremonyTests.Run(harness);
+        await SnapshotErrorTests.Run(harness, clock);
+        await FeedbackScreeningTests.Run(harness, clock);
+        await WeeklyDigestTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
+        await WelcomeEmailTests.Run(harness, clock);
         await OutboxResilienceTests.Redaction(harness, clock);
         await LinkRotTests.Run(harness, clock, portfolioId);
         await LinkRotTests.Rotates(harness, clock);
         await ReferenceCleanupTests.Run(harness, clock);
+        await MediaStatusTests.Run(harness);
+        await OpenGraphCardTests.Run(harness, clock);
 
         // Genuinely last, because "every work item agrees with its own JSON" is only worth
         // asserting once every stage has finished writing work items. It used to run thirteen

@@ -62,6 +62,13 @@ public interface IBinnedWorkItems
 {
     Task<Folio.Domain.Work.WorkItem?> GetById(Folio.Domain.Common.WorkItemId id, CancellationToken ct);
 
+    /// <summary>
+    /// A binned item by the address it had, for the public read that has to tell "taken down"
+    /// from "never existed". Null when nothing in the bin answers to the slug.
+    /// </summary>
+    Task<Folio.Domain.Work.WorkItem?> GetBySlug(
+        Folio.Domain.Common.PortfolioId portfolioId, string slug, CancellationToken ct);
+
     Task<IReadOnlyList<Folio.Domain.Work.WorkItem>> ListForPortfolio(
         Folio.Domain.Common.PortfolioId portfolioId, CancellationToken ct);
 }
@@ -84,4 +91,7 @@ public sealed record WorkItemListRow(
     // a correct lang attribute per card, so a screen reader read Georgian with an English voice.
     string PrimaryLanguage,
     // The tags, from the projection table, so the card can carry them and the index narrow by one.
-    IReadOnlyList<Guid>? Tags = null);
+    IReadOnlyList<Guid>? Tags = null,
+    // Up to three short facts chosen from the facets (see WorkFacts): what a card says on its
+    // meta line without a request per card.
+    IReadOnlyList<string>? Facts = null);

@@ -18,14 +18,23 @@ public sealed record RedirectDto(
 public sealed record SpecPresetDto(
     Guid Id, string Name, string Kind, string Spec, DateTimeOffset CreatedAt);
 
+/// <summary>
+/// One page in a list. <c>ShowInHeader</c> and <c>ShowInFooter</c> are independent: a page can
+/// sit in both, in either, or in neither and be reached by its address alone.
+/// </summary>
 public sealed record PageSummaryDto(
-    Guid Id, string Slug, string Title, string Kind, string State, bool ShowInFooter, int Order);
+    Guid Id, string Slug, string Title, string Kind, string State, bool ShowInFooter, int Order,
+    bool ShowInHeader,
+    // The language the title is in: the portfolio's own, or the translation ?lang= asked for.
+    string? Language = null);
 
 public sealed record PageDto(
     Guid Id, string Slug, string Title, string Kind, string State,
-    bool ShowInFooter, int Order, SeoDto Seo, IReadOnlyList<BlockDto> Blocks,
+    bool ShowInFooter, int Order, bool ShowInHeader, SeoDto Seo, IReadOnlyList<BlockDto> Blocks,
     // Every asset the blocks and the og:image point at, resolved once. See MediaRefDto.
-    IReadOnlyList<MediaRefDto> Media);
+    IReadOnlyList<MediaRefDto> Media,
+    // The language the title and blocks are in; see PageSummaryDto.
+    string? Language = null);
 
 public sealed record MediaCollectionDto(
     Guid Id, string Name, string Kind, Guid? WorkItemId, IReadOnlyList<Guid> MediaIds);

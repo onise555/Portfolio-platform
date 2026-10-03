@@ -165,7 +165,12 @@ hiccuped, which turns a brief outage into a crash loop.
    | `Cache:RedisConnection` | The L2 cache | Runs on the in-memory L1 alone |
    | `OpenTelemetry:Endpoint` | Traces and metrics | No instrumentation is registered at all |
    | `Passkeys:ServerDomain`, `Origins` | WebAuthn | Defaults to localhost, which will refuse a real origin |
-   | `Model:ApiKey` | The generative assistant | Retrieval-only answers |
+   | `Model:ApiKey` | The generative assistant, feedback screening, CV reading, reply drafts | Retrieval-only answers; the queue is a person's; the CV is read by headings and dates; replies come from a template |
+   | `Embeddings:ApiKey` | Semantic search behind `/search` and the assistant's retrieval | The SQL scan alone |
+   | `Moderation:Automatic` | Screening every submission as it lands (needs `Model:ApiKey`) | Screening only on the owner's button |
+   | `GitHub:Token` | Private repositories and a higher rate limit for repository drafts | Public repositories at the anonymous limit |
+   | `Copilot:DigestDay`, `DigestHourUtc` | When the weekly digest is written | Monday, 07:00 UTC |
+   | `Visits:*` | Engagement weights, threshold, rollup interval and retention | The defaults in SPEC 4.2 and ninety days |
    | `Features:*` | Feature flags | Every flag is off |
 
    **Mail DNS is not application configuration and has to be done separately.** SPEC 20 asks for
@@ -237,7 +242,7 @@ is.
 - **Share tokens are hashed at rest.** `ShareToken` holds a SHA-256 digest and nothing else; the
   plaintext exists once, on the way out of `ShareLink.Create`, and is never stored or logged. A
   database leak is no longer replayable.
-- **CI runs on push.** `.github/workflows/verify.yml` runs all four suites through both
+- **CI is written, and has never run.** `.github/workflows/verify.yml` runs all four suites through both
   `dotnet test` and the runner, fails on a vulnerable package, fails when `docs/VERIFICATION.md`
   disagrees with the run, and uploads a TRX report. Warnings are deliberately not errors — the
   repository carries analyser suggestions that predate the pipeline, and failing on them would
@@ -245,4 +250,9 @@ is.
   the number of distinct analyser rules firing is compared against `folio/analyzer-ceiling.txt`,
   so the count may fall and may not rise.
   `.github/workflows/restore-drill.yml` restores a backup into a fresh SQL Server weekly and
-  reads a marker row back out, so recovery is tested rather than assumed.
+  reads a marker row back out, so recovery is tested rather than assumed. Neither workflow has
+  executed on a runner: every push since September answers `startup_failure` under a synthetic
+  workflow GitHub names `BuildFailed`, before either file is read, which is what a private
+  repository with Actions disabled or over its spending limit looks like. The owner enables
+  Actions for the repository (Settings → Actions → General) or raises the limit (Settings →
+  Billing); nothing in the repository can change it (BUILD-PLAN C46).

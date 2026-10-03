@@ -128,6 +128,43 @@ public static class PortfolioUseCaseTests
         var page = view.Value.Portfolio!;
         Check.True(page.Experience.Count == 1 && page.Languages.Count == 2 && page.Certificates.Count == 1,
             "the about-me data reaches the public read model");
+
+        Check.Section("The profile in another language");
+
+        var translate = new SetProfileTranslationHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
+        Check.Fails(await translate.Handle(new SetProfileTranslationCommand(
+                owner.Value, pf.Value, "en", "A second English headline", null, null, null), default),
+            "translation.primary", "the portfolio's own language is not a translation");
+        Check.Fails(await translate.Handle(new SetProfileTranslationCommand(
+                owner.Value, pf.Value, "ka", null, null, null, null), default),
+            "translation.empty", "an empty translation says nothing and is refused");
+        Check.Ok(await translate.Handle(new SetProfileTranslationCommand(
+                owner.Value, pf.Value, "ka", "ბექენდ ინჟინერი", null, null,
+                new Dictionary<string, string> { ["about"] = "ჩემ შესახებ" }), default),
+            "a Georgian headline and a section title are attached");
+
+        var inGeorgian = (await query.Handle(new GetPublicPortfolioQuery("onise", "ka"), default)).Value.Portfolio!;
+        Check.True(inGeorgian.Headline == "ბექენდ ინჟინერი" && inGeorgian.Language == "ka",
+            "asked for in Georgian, the page answers in Georgian and says so");
+        Check.True(inGeorgian.Bio == page.Bio, "a field the translation left out falls back to the original");
+        Check.True(inGeorgian.Sections.First(s => s.Key == "about").Title == "ჩემ შესახებ",
+            "and the section carries the title the owner gave it in that language");
+        Check.True(inGeorgian.Translations is { Count: 1 } && inGeorgian.Translations[0] == "ka",
+            "the response lists the languages the profile exists in, for hreflang and a switch");
+
+        var inEnglish = (await query.Handle(new GetPublicPortfolioQuery("onise"), default)).Value.Portfolio!;
+        Check.True(inEnglish.Headline == page.Headline && inEnglish.Language == "en",
+            "unasked, the page is in the language it was written in");
+
+        var locale = new SetPortfolioLocaleHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
+        Check.Fails(await locale.Handle(new SetPortfolioLocaleCommand(owner.Value, pf.Value, "ka"), default),
+            "translation.primary", "the default cannot move onto a language the profile is translated into");
+
+        var untranslate = new RemoveProfileTranslationHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
+        Check.Ok(await untranslate.Handle(new RemoveProfileTranslationCommand(owner.Value, pf.Value, "ka"), default),
+            "a translation can be removed");
+        Check.Fails(await untranslate.Handle(new RemoveProfileTranslationCommand(owner.Value, pf.Value, "ka"), default),
+            "translation.not_found", "but only once");
         Check.True(page.Skills.Count == 1 && page.Skills[0].TechnologyName == "C#",
             "skill ids are resolved to technology names");
 

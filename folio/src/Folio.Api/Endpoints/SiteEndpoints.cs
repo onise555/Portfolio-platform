@@ -40,17 +40,18 @@ public static class SiteEndpoints
 
         // Pages are read publicly. A privacy notice nobody can read is not a privacy notice.
         var publicPages = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/pages")
-            .WithTags("Pages (public)").WithFolioProblems(ownerOnly: false);
+            .WithTags("Pages (public)").WithFolioProblems(ownerOnly: false)
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
-        publicPages.MapGet("/", async (string portfolioSlug, HttpContext http,
+        publicPages.MapGet("/", async (string portfolioSlug, string? lang, HttpContext http,
                 IQueryHandler<ListPagesQuery, IReadOnlyList<PageSummaryDto>> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new ListPagesQuery(portfolioSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new ListPagesQuery(portfolioSlug, lang), ct)))
             .WithName("ListPages")
             .Produces<IReadOnlyList<PageSummaryDto>>(StatusCodes.Status200OK);
 
-        publicPages.MapGet("/{pageSlug}", async (string portfolioSlug, string pageSlug, HttpContext http,
+        publicPages.MapGet("/{pageSlug}", async (string portfolioSlug, string pageSlug, string? lang, HttpContext http,
                 IQueryHandler<GetPageQuery, PageDto> h, CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new GetPageQuery(portfolioSlug, pageSlug), ct)))
+            CachedResults.Public(http, await h.Handle(new GetPageQuery(portfolioSlug, pageSlug, lang), ct)))
             .WithName("GetPage")
             .Produces<PageDto>(StatusCodes.Status200OK)
             .WithSummary("A draft page answers not-found: to a visitor it does not exist.");
@@ -64,7 +65,7 @@ public static class SiteEndpoints
             if (!user.TryActor(out var actor, out var deny)) return deny!;
             return ApiResults.Created(
                 await h.Handle(new CreatePageCommand(actor, portfolioId, r.Kind, r.Slug, r.Title,
-                    r.ShowInFooter, r.Order), ct),
+                    r.ShowInFooter, r.Order, r.ShowInHeader), ct),
                 id => $"/api/v1/pages/{id}");
         }).WithName("CreatePage")
         .Produces<Guid>(StatusCodes.Status201Created);
@@ -75,10 +76,25 @@ public static class SiteEndpoints
                 ICommandHandler<UpdatePageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdatePageCommand(
                 actor, pageId, r.Title, r.Slug, r.Order, r.ShowInFooter,
-                r.MetaTitle, r.MetaDescription), ct)))
+                r.MetaTitle, r.MetaDescription, ShowInHeader: r.ShowInHeader), ct)))
             .WithName("UpdatePage")
             .Produces(StatusCodes.Status204NoContent)
             .RequiresIfMatch(EntityKind.Page, "pageId");
+
+        // SPEC 19: a page in another language, title and blocks together.
+        page.MapPut("/translations/{language}", (Guid pageId, string language, PageTranslationRequest r,
+                ICurrentUser user, ICommandHandler<SetPageTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetPageTranslationCommand(
+                actor, pageId, language, r.Title, r.Blocks ?? Array.Empty<Folio.Application.Contracts.BlockDto>()), ct)))
+            .WithName("SetPageTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");
+
+        page.MapDelete("/translations/{language}", (Guid pageId, string language, ICurrentUser user,
+                ICommandHandler<RemovePageTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemovePageTranslationCommand(actor, pageId, language), ct)))
+            .WithName("RemovePageTranslation")
+            .Produces(StatusCodes.Status204NoContent);
 
         page.MapPut("/blocks", (Guid pageId, PageBlocksRequest r, ICurrentUser user,
                 ICommandHandler<ReplacePageBlocksCommand, int> h, CancellationToken ct) =>
@@ -232,6 +248,44 @@ public static class SiteEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new DisconnectTelegramCommand(actor, portfolioId), ct)))
             .WithName("DisconnectTelegram")
+            .Produces(StatusCodes.Status204NoContent);
+
+        // The two addresses the other two channels never had. SMS and web push could be chosen
+        // on the settings page from the day it existed and were dropped on every notice with a
+        // warning about an address nothing could set.
+        notifications.MapPut("/phone", (Guid portfolioId, PhoneNumberRequest r, ICurrentUser user,
+                ICommandHandler<SetPhoneNumberCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new SetPhoneNumberCommand(actor, portfolioId, r.PhoneNumber), ct)))
+            .WithName("SetNotificationPhone")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("E.164. Until this is set, SMS is dropped from routing rather than attempted.");
+
+        notifications.MapDelete("/phone", (Guid portfolioId, ICurrentUser user,
+                ICommandHandler<ClearPhoneNumberCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ClearPhoneNumberCommand(actor, portfolioId), ct)))
+            .WithName("ClearNotificationPhone")
+            .Produces(StatusCodes.Status204NoContent);
+
+        notifications.MapPost("/push-subscriptions", async (Guid portfolioId, PushSubscriptionRequest r,
+            ICurrentUser user, ICommandHandler<AddPushSubscriptionCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            return ApiResults.Created(
+                await h.Handle(new AddPushSubscriptionCommand(actor, portfolioId, r.Endpoint, r.P256dh, r.Auth), ct),
+                id => $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{id}");
+        })
+            .WithName("AddPushSubscription")
+            .Produces<Guid>(StatusCodes.Status201Created)
+            .WithSummary("A browser's PushSubscription: the endpoint and its two keys. The same "
+                         + "endpoint again replaces the keys and answers with the same id.");
+
+        notifications.MapDelete("/push-subscriptions/{subscriptionId:guid}", (Guid portfolioId, Guid subscriptionId,
+                ICurrentUser user, ICommandHandler<RemovePushSubscriptionCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RemovePushSubscriptionCommand(actor, portfolioId, subscriptionId), ct)))
+            .WithName("RemovePushSubscription")
             .Produces(StatusCodes.Status204NoContent);
 
         var collections = app.MapGroup("/api/v1/media/collections").WithTags("Media").WithFolioProblems();

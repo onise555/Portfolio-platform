@@ -89,6 +89,16 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
             ? $"CV request - {address}"
             : $"CV request - {c.Name!.Trim()} ({address})";
 
+        // The channel is checked before anything is written: a request nothing can mail must not
+        // mint a link, tell the owner somebody asked, or count toward the daily cap.
+        var sender = _senders.FirstOrDefault(s => s.Channel == Channel.Email);
+
+        // A sender that is registered but unconfigured answers success to the outbox, which is
+        // right for a routed notice and wrong here: "sent" to a visitor has to mean a mail left.
+        if (sender is null || sender is IOptionalSender { IsConfigured: false })
+            return Result<bool>.Fail(new Error("cv.no_email_channel",
+                "This portfolio cannot send email."));
+
         var link = ShareLink.Create(
             portfolio.Id, label, _clock.UtcNow.Add(LinkLifetime), _clock,
             Array.Empty<Domain.Common.WorkItemId>(),
@@ -106,12 +116,6 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
         portfolio.RecordCvRequest(address, c.Name?.Trim(), c.Context?.Trim(), _clock);
 
         await _uow.SaveChangesAsync(ct);
-
-        var sender = _senders.FirstOrDefault(s => s.Channel == Channel.Email);
-
-        if (sender is null)
-            return Result<bool>.Fail(new Error("cv.no_email_channel",
-                "This portfolio cannot send email."));
 
         var body =
             $"{portfolio.Profile.FullName} shared their CV with you.\n\n"

@@ -47,6 +47,9 @@ public sealed record SetLocaleRequest(string Locale);
 // Work items
 public sealed record UpdateWorkBasicsRequest(string Title, string Summary, DateOnly Start, DateOnly? End);
 public sealed record SeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
+public sealed record RepositoryDraftRequest(string RepositoryUrl);
+public sealed record InterviewPrepRequest(string JobText, string? Label = null, bool Create = true, int? Days = null);
+public sealed record ConfirmRepositoryDraftRequest(RepositoryDraftDto Draft, IReadOnlyList<Guid>? DisciplineIds);
 public sealed record CreateWorkItemRequest(
     string Title, string Summary, string Slug, DateOnly Start, DateOnly? End,
     IReadOnlyList<Guid>? DisciplineIds);
@@ -64,7 +67,10 @@ public sealed record ScheduleRequest(DateTimeOffset At);
 public sealed record SubmitFeedbackRequest(
     Guid? WorkItemId, string Kind, string? AuthorName, string? AuthorEmail,
     string? AuthorContext, int? Rating, string Body,
-    bool ConsentsToPublication = false);
+    bool ConsentsToPublication = false,
+    // SPEC 7.3's guard fields; see IFormGuarded.
+    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)
+    : Folio.Api.Infrastructure.IFormGuarded;
 public sealed record ImportTestimonialRequest(
     Guid? WorkItemId, string? AuthorName, string? AuthorContext, int? Rating,
     string Body, DateTimeOffset? OriginalDate);
@@ -107,10 +113,12 @@ public sealed record SiteSettingsRequest(
     Guid? DefaultOgImageId, Guid? FaviconId,
     string? Robots, bool IndexingEnabled, string? CanonicalHost, string? TimeZone);
 
-public sealed record PageRequest(string Kind, string Slug, string Title, bool ShowInFooter, int Order);
+public sealed record PageRequest(
+    string Kind, string Slug, string Title, bool ShowInFooter, int Order, bool ShowInHeader = false);
 
 public sealed record UpdatePageRequest(
-    string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription);
+    string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription,
+    bool ShowInHeader = false);
 
 public sealed record PageBlocksRequest(IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 
@@ -156,21 +164,56 @@ public sealed record ConversationMessageRequest(string SessionKey, string Text);
 
 public sealed record ConversationActionRequest(string SessionKey);
 
+/// <summary>The visitor's message for the owner, and - if they chose to give one - a name and an address to be reached at.</summary>
+public sealed record HandoffRequest(string SessionKey, string Message, string? Name = null, string? Email = null);
+
 public sealed record TranslationRequest(string Title, string Summary);
+
+/// <summary>SPEC 19. Every field optional but one has to be given; section titles are keyed by section key.</summary>
+public sealed record ProfileTranslationRequest(
+    string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles);
+
+public sealed record PageTranslationRequest(string Title, IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
+
+public sealed record ThreadTranslationRequest(string Title, string Claim);
 
 public sealed record NotificationPreferenceRequest(
     IReadOnlyList<string>? Channels, string? QuietFrom, string? QuietTo, string? MinimumUrgency);
 
 public sealed record TelegramRequest(string ChatId);
 
+public sealed record PhoneNumberRequest(string PhoneNumber);
+
+/// <summary>The three fields of a browser's <c>PushSubscription.toJSON()</c>: the endpoint, and <c>keys.p256dh</c> and <c>keys.auth</c>.</summary>
+public sealed record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
+
 public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson, string? Name);
 
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
 
-public sealed record CvRequestRequest(string Email, string? Name, string? Context);
+public sealed record CvRequestRequest(
+    string Email, string? Name, string? Context,
+    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)
+    : Folio.Api.Infrastructure.IFormGuarded;
+public sealed record ConfirmCvImportRequest(
+    CvImportDraftDto Draft, bool Profile = true, bool Experience = true, bool Education = true, bool Skills = true);
 
 public sealed record SuppressionRequest(string Address, string? Reason, string? Detail);
 
 public sealed record PresentationRequest(string? WebsiteUrl, string? Icon);
 
 public sealed record UserPreferencesRequest(string? TimeZone, string? Locale, Guid? AvatarId);
+
+// Visits
+/// <summary>
+/// One batch from the browser. Read the parameter list as the contract SPEC 4.1 makes: a random
+/// session id the tab made up, a start time, a device class, a viewport width (bucketed on the
+/// server), what was read and what was done. There is no field for an address, a fingerprint or a
+/// user agent, and the unknown-member rule refuses a body that tries to send one. The country and
+/// the referrer are read from headers the edge sets, never from the body.
+/// </summary>
+public sealed record VisitBatchRequest(
+    string SessionId, DateTimeOffset StartedAt, string Device, int ViewportWidth,
+    IReadOnlyList<PageVisitDto>? Pages, IReadOnlyList<InteractionEventDto>? Events,
+    string? Connection = null, bool Returning = false,
+    string? UtmSource = null, string? UtmMedium = null, string? UtmCampaign = null);

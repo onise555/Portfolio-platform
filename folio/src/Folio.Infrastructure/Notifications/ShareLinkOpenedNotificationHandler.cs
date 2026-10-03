@@ -53,13 +53,24 @@ public sealed class ShareLinkOpenedNotificationHandler : NotificationHandler
         // was for, so "Studio X — Unity Gameplay Programmer" is the notification.
         // The label stays as the owner wrote it, in both languages. It is their own note about who
         // the link was for, so translating it would be translating their handwriting.
+        // Where from, when the edge said: "From DE, via linkedin.com." A code rather than a
+        // name on purpose - a name needs a table and a language, a code needs neither and the
+        // owner reads it at a glance. Nothing finer than that is known or kept (SPEC §4.4).
+        var origin = (payload.Country, payload.ReferrerHost) switch
+        {
+            ({ } c, { } r) => new Text($" From {c}, via {r}.", $" {c}-დან, {r}-ით."),
+            ({ } c, null) => new Text($" From {c}.", $" {c}-დან."),
+            (null, { } r) => new Text($" Via {r}.", $" {r}-ით."),
+            _ => new Text(string.Empty, string.Empty),
+        };
+
         var body = link.ViewCount <= 1
             ? new Text(
-                $"\"{link.Label}\" was opened for the first time.",
-                $"„{link.Label}“ პირველად გაიხსნა.")
+                $"\"{link.Label}\" was opened for the first time.{origin.En}",
+                $"„{link.Label}“ პირველად გაიხსნა.{origin.Ka}")
             : new Text(
-                $"\"{link.Label}\" was opened again — {link.ViewCount} times now.",
-                $"„{link.Label}“ კვლავ გაიხსნა — სულ {link.ViewCount}-ჯერ.");
+                $"\"{link.Label}\" was opened again — {link.ViewCount} times now.{origin.En}",
+                $"„{link.Label}“ კვლავ გაიხსნა — სულ {link.ViewCount}-ჯერ.{origin.Ka}");
 
         return new Notice(
             payload.PortfolioId,

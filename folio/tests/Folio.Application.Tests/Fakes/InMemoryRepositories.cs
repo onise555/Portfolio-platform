@@ -7,6 +7,7 @@ using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
+using Folio.Domain.Assistant;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
@@ -296,6 +297,14 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
 
     public void Add(ShareLink link) => Items[link.Id] = link;
     public void Remove(ShareLink link) => Items.Remove(link.Id);
+
+    public readonly List<ShareLinkView> Views = new();
+
+    public void AddView(ShareLinkView view) => Views.Add(view);
+
+    public Task<IReadOnlyList<ShareLinkView>> ListViews(ShareLinkId id, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ShareLinkView>>(
+            Views.Where(v => v.ShareLinkId == id).OrderByDescending(v => v.OpenedAt).Take(take).ToList());
 }
 
 public sealed class FakePresentationProfileRepository : IPresentationProfileRepository
@@ -537,6 +546,10 @@ public sealed class FakeBinnedWorkItems : IBinnedWorkItems
     public Task<WorkItem?> GetById(WorkItemId id, CancellationToken ct) =>
         Task.FromResult(_work.Items.TryGetValue(id, out var item) ? item : null);
 
+    public Task<WorkItem?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct) =>
+        Task.FromResult(_work.Items.Values.FirstOrDefault(w =>
+            w.PortfolioId == portfolioId && w.Slug.Value == slug && w.DeletedAt != null));
+
     public Task<IReadOnlyList<WorkItem>> ListForPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<WorkItem>>(_work.Items.Values
             .Where(w => w.PortfolioId == portfolioId && w.DeletedAt != null)
@@ -649,4 +662,84 @@ public sealed class FakeEntityVersions : IEntityVersions
         Task.FromResult<string?>(Version);
 
     public string? Of(object aggregate) => Version;
+}
+
+public sealed class FakeConversationRepository : IConversationRepository
+{
+    public readonly Dictionary<ConversationId, Conversation> Items = new();
+
+    public Task<Conversation?> GetById(ConversationId id, CancellationToken ct) =>
+        Task.FromResult<Conversation?>(Items.TryGetValue(id, out var c) ? c : null);
+
+    public Task<IReadOnlyList<Conversation>> ListByPortfolio(PortfolioId portfolioId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Conversation>>(Items.Values
+            .Where(c => c.PortfolioId == portfolioId)
+            .OrderByDescending(c => c.LastActivityAt)
+            .Take(take)
+            .ToList());
+
+    public void Add(Conversation conversation) => Items[conversation.Id] = conversation;
+    public void Remove(Conversation conversation) => Items.Remove(conversation.Id);
+}
+
+/// <summary>Answers with whatever the test scripted for the message, so the use case is tested and not the prose.</summary>
+public sealed class ScriptedResponder : IAssistantResponder
+{
+    public Func<string, AssistantReply> Script { get; set; } = m => new AssistantReply($"You said: {m}", null, []);
+
+    public Task<Result<AssistantReply>> Respond(Conversation conversation, string message, CancellationToken ct) =>
+        Task.FromResult(Result<AssistantReply>.Ok(Script(message)));
+}
+
+public sealed class RecordingToolExecutor : IToolExecutor
+{
+    public readonly List<PendingAction> Ran = new();
+    public Result<ToolOutcome>? Next { get; set; }
+
+    public Task<Result<ToolOutcome>> Execute(Conversation conversation, PendingAction action, CancellationToken ct)
+    {
+        Ran.Add(action);
+        return Task.FromResult(Next ?? Result<ToolOutcome>.Ok(new ToolOutcome(action.Tool, $"ran {action.Tool}", "/somewhere")));
+    }
+}
+
+public sealed class NoBooking : IBookingService
+{
+    public Task<Result<string>> Book(PortfolioId portfolioId, string? slot, string? name, string? email, CancellationToken ct) =>
+        Task.FromResult(Result<string>.Fail(new Error("booking.unavailable", "No calendar.")));
+}
+
+public sealed class CannedHandler<TCommand, TResult> : ICommandHandler<TCommand, TResult> where TCommand : ICommand<TResult>
+{
+    private readonly Func<TCommand, Result<TResult>> _answer;
+    public readonly List<TCommand> Received = new();
+    public CannedHandler(Func<TCommand, Result<TResult>> answer) => _answer = answer;
+    public Task<Result<TResult>> Handle(TCommand command, CancellationToken ct)
+    {
+        Received.Add(command);
+        return Task.FromResult(_answer(command));
+    }
+}
+
+/// <summary>A moderator that answers what the test says: spam when the body says so, otherwise fine, or nothing at all.</summary>
+public sealed class ScriptedModerator : IFeedbackModerator
+{
+    public bool Available { get; set; } = true;
+    public bool Answers { get; set; } = true;
+    public int Calls { get; private set; }
+
+    public bool IsAvailable => Available;
+
+    public Task<ModerationVerdict?> Screen(Feedback feedback, CancellationToken ct)
+    {
+        Calls++;
+        if (!Answers) return Task.FromResult<ModerationVerdict?>(null);
+        var body = feedback.Body.Value;
+        var verdict = body.Contains("buy", StringComparison.OrdinalIgnoreCase)
+            ? new ModerationVerdict(ScreeningVerdict.Reject, "Advertising, not feedback.")
+            : body.Contains("lawyer", StringComparison.OrdinalIgnoreCase)
+                ? new ModerationVerdict(ScreeningVerdict.Escalate, "Mentions legal action; a person should read it.")
+                : new ModerationVerdict(ScreeningVerdict.Publish, "An ordinary note from a visitor.");
+        return Task.FromResult<ModerationVerdict?>(verdict);
+    }
 }

@@ -22,6 +22,15 @@ public sealed class BinnedWorkItems : IBinnedWorkItems
     public Task<WorkItem?> GetById(WorkItemId id, CancellationToken ct) =>
         _db.WorkItems.IgnoreQueryFilters().FirstOrDefaultAsync(w => w.Id == id, ct);
 
+    public Task<WorkItem?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct)
+    {
+        var parsed = Slug.Create(slug);
+        if (parsed.IsFailure) return Task.FromResult<WorkItem?>(null);
+
+        return _db.WorkItems.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(w => w.PortfolioId == portfolioId && w.Slug == parsed.Value && w.DeletedAt != null, ct);
+    }
+
     public async Task<IReadOnlyList<WorkItem>> ListForPortfolio(
         PortfolioId portfolioId, CancellationToken ct) =>
         await _db.WorkItems.IgnoreQueryFilters()

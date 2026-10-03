@@ -151,19 +151,17 @@ public static class OpenApiSnapshotRules
     /// Endpoints nothing can drive from this suite, and why. Anything else that goes untouched
     /// fails the run.
     ///
-    /// <para>These three need a real authenticator. WebAuthn completion is a signed attestation
-    /// from hardware or a platform keystore; there is nothing to sign with here, and a stub that
-    /// accepted an unsigned one would be worse than no test - it would assert that the check this
-    /// endpoint exists to perform can be skipped.</para>
+    /// <para>WebAuthn completion is a signed attestation from hardware or a platform keystore;
+    /// there is nothing to sign with here, and a stub that accepted an unsigned one would be
+    /// worse than no test - it would assert that the check this endpoint exists to perform can
+    /// be skipped. The registration and removal routes are owner-scoped and so are reached by
+    /// the authorization matrix (refused, as they should be); the anonymous sign-in completion is
+    /// the one nothing drives.</para>
     /// </summary>
     private static readonly Dictionary<string, string> Undrivable = new(StringComparer.Ordinal)
     {
-        ["CompletePasskeyRegistration"] =
-            "Needs a signed WebAuthn attestation from a real authenticator.",
         ["CompletePasskeyAuthentication"] =
-            "Needs a signed assertion; the same reason, on the way back in.",
-        ["RemovePasskey"] =
-            "Needs a registered passkey, which needs the two above.",
+            "Needs a signed assertion from a real authenticator.",
     };
 
     /// <summary>

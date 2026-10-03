@@ -1,4 +1,5 @@
 using Folio.Domain.Common;
+using Folio.Domain.Work;
 
 namespace Folio.Domain.Threads;
 
@@ -30,6 +31,8 @@ public sealed class Thread : AggregateRoot<ThreadId>
     public const int MaxEvidence = 12;
 
     private readonly List<ThreadEvidence> _evidence = new();
+
+    private readonly List<ThreadTranslation> _translations = new();
 
     private Thread(ThreadId id, PortfolioId portfolioId, Slug slug, string title, string claim, int order)
         : base(id)
@@ -113,6 +116,34 @@ public sealed class Thread : AggregateRoot<ThreadId>
         if (proved.IsFailure) return Result<Thread>.Fail(proved.Error);
 
         return Result<Thread>.Ok(thread);
+    }
+
+    public IReadOnlyList<ThreadTranslation> Translations => _translations;
+
+    /// <summary>Upsert: translating again replaces the previous version rather than adding one.</summary>
+    public Result SetTranslation(ThreadTranslation translation)
+    {
+        _translations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _translations.Add(translation);
+        return Result.Ok();
+    }
+
+    public Result RemoveTranslation(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return removed == 0
+            ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
+            : Result.Ok();
+    }
+
+    /// <summary>The title and claim in a language, or the thread's own; language null means its own.</summary>
+    public (string Title, string Claim, string? Language) InLanguage(string? language)
+    {
+        var code = Translation.Normalise(language);
+        var match = code.Length == 0 ? null
+            : _translations.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        return match is null ? (Title, Claim, null) : (match.Title, match.Claim, match.Language);
     }
 
     public Result Rename(string title, string claim)

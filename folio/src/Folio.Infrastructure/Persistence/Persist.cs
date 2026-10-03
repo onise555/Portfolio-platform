@@ -1,5 +1,7 @@
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
+using Folio.Domain.Threads;
+using Folio.Domain.Pages;
 using Folio.Domain.Composition;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Media;
@@ -67,6 +69,11 @@ public static class Persist
         new ValueConverter<Author, string>(
             v => JsonStore.Write(PortfolioMap.From(v)),
             v => PortfolioMap.To(JsonStore.Read<AuthorSnap>(v)));
+
+    public static readonly ValueConverter<FeedbackOrigin, string> Origin =
+        new ValueConverter<FeedbackOrigin, string>(
+            v => JsonStore.Write(v),
+            v => string.IsNullOrWhiteSpace(v) ? FeedbackOrigin.Unknown : JsonStore.Read<FeedbackOrigin>(v));
 
     public static readonly ValueConverter<FeedbackTarget, string> Target =
         new ValueConverter<FeedbackTarget, string>(
@@ -143,6 +150,29 @@ public static class Persist
     private static PendingAction Rehydrate(ActionSnap snap) =>
         new(snap.Tool, snap.Arguments, snap.RequestedAt);
 
+    public static readonly ValueConverter<List<ProfileTranslation>, string> ProfileTranslations =
+        new ValueConverter<List<ProfileTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new ProfileTranslationSnap(
+                t.Language, t.Headline, t.Bio, t.AvailabilityNote,
+                t.SectionTitles.ToDictionary(kv => kv.Key, kv => kv.Value))).ToList()),
+            v => JsonStore.Read<List<ProfileTranslationSnap>>(v)
+                .Select(t => new ProfileTranslation(t.Language, t.Headline, t.Bio, t.AvailabilityNote,
+                    t.SectionTitles ?? new Dictionary<string, string>())).ToList());
+
+    public static readonly ValueConverter<List<PageTranslation>, string> PageTranslations =
+        new ValueConverter<List<PageTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new PageTranslationSnap(
+                t.Language, t.Title, t.Blocks.Select(b => ContentMap.From(b)).ToList())).ToList()),
+            v => JsonStore.Read<List<PageTranslationSnap>>(v)
+                .Select(t => new PageTranslation(t.Language, t.Title,
+                    t.Blocks.Select(b => ContentMap.To(b)).ToList())).ToList());
+
+    public static readonly ValueConverter<List<ThreadTranslation>, string> ThreadTranslations =
+        new ValueConverter<List<ThreadTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new ThreadTranslationSnap(t.Language, t.Title, t.Claim)).ToList()),
+            v => JsonStore.Read<List<ThreadTranslationSnap>>(v)
+                .Select(t => new ThreadTranslation(t.Language, t.Title, t.Claim)).ToList());
+
     public static readonly ValueConverter<List<Translation>, string> Translations =
         new ValueConverter<List<Translation>, string>(
             v => JsonStore.Write(v.Select(t => new TranslationSnap(t.Language, t.Title, t.Summary)).ToList()),
@@ -150,26 +180,67 @@ public static class Persist
                 .Select(t => new Translation(t.Language, t.Title, t.Summary)).ToList());
 
     /// <summary>
-    /// Written through helper methods rather than inline lambdas: a value converter is compiled
-    /// as an expression tree, and expression trees admit neither null-propagation nor pattern
-    /// matching. Keeping the logic in ordinary methods is the only way to write it readably.
+    /// The notification settings row's one JSON column: the rules, the phone and the browsers.
+    ///
+    /// <para>Written through helper methods rather than inline lambdas: a value converter is
+    /// compiled as an expression tree, and expression trees admit neither null-propagation nor
+    /// pattern matching. Keeping the logic in ordinary methods is the only way to write it
+    /// readably.</para>
+    ///
+    /// <para>The column held a bare list of preferences before the two addresses joined it. The
+    /// reader tells the shapes apart by their first character, so every row written before
+    /// still reads - with no phone and no browsers, which is what those rows meant.</para>
     /// </summary>
-    public static readonly ValueConverter<List<NotificationPreference>, string> Preferences =
-        new ValueConverter<List<NotificationPreference>, string>(
-            v => WritePreferences(v),
-            v => ReadPreferences(v));
+    public static readonly ValueConverter<NotificationDocument, string> NotificationDocument =
+        new ValueConverter<NotificationDocument, string>(
+            v => WriteDocument(v),
+            v => ReadDocument(v));
 
-    private static string WritePreferences(List<NotificationPreference> preferences) =>
-        JsonStore.Write(preferences.Select(p => new PreferenceSnap(
+    /// <summary>
+    /// Equal when they store the same, snapshotted by a round trip through the store shape. The
+    /// aggregate composes the document on every read of its property, so reference equality
+    /// would report every loaded row as changed.
+    /// </summary>
+    public static ValueComparer<NotificationDocument> NotificationDocumentComparer =>
+        new ValueComparer<NotificationDocument>(
+            (a, b) => a == null ? b == null : b != null && WriteDocument(a) == WriteDocument(b),
+            v => WriteDocument(v).GetHashCode(StringComparison.Ordinal),
+            v => ReadDocument(WriteDocument(v)));
+
+    private static string WriteDocument(NotificationDocument document) =>
+        JsonStore.Write(new NotificationDocumentSnap(
+            PreferenceSnaps(document.Preferences),
+            document.PhoneNumber,
+            document.PushSubscriptions
+                .Select(s => new PushSubscriptionSnap(s.Id.Value, s.Endpoint, s.P256dh, s.Auth, s.AddedAt))
+                .ToList()));
+
+    private static NotificationDocument ReadDocument(string json)
+    {
+        if (json.TrimStart().StartsWith('['))
+            return new NotificationDocument(
+                Preferences(JsonStore.Read<List<PreferenceSnap>>(json)), null, Array.Empty<PushSubscription>());
+
+        var snap = JsonStore.Read<NotificationDocumentSnap>(json);
+
+        return new NotificationDocument(
+            Preferences(snap.Preferences),
+            snap.PhoneNumber,
+            snap.PushSubscriptions
+                .Select(s => new PushSubscription(new PushSubscriptionId(s.Id), s.Endpoint, s.P256dh, s.Auth, s.AddedAt))
+                .ToList());
+    }
+
+    private static List<PreferenceSnap> PreferenceSnaps(IReadOnlyList<NotificationPreference> preferences) =>
+        preferences.Select(p => new PreferenceSnap(
             p.Kind.ToString(),
             p.Channels.Select(c => c.ToString()).ToList(),
             p.QuietHours == null ? null : p.QuietHours.From.ToString("HH:mm"),
             p.QuietHours == null ? null : p.QuietHours.To.ToString("HH:mm"),
-            p.MinimumUrgency.ToString())).ToList());
+            p.MinimumUrgency.ToString())).ToList();
 
-    private static List<NotificationPreference> ReadPreferences(string json) =>
-        JsonStore.Read<List<PreferenceSnap>>(json)
-            .Select(p => new NotificationPreference(
+    private static List<NotificationPreference> Preferences(List<PreferenceSnap> snaps) =>
+        snaps.Select(p => new NotificationPreference(
                 Enum.Parse<NotificationKind>(p.Kind),
                 p.Channels.Select(Enum.Parse<Channel>).ToList(),
                 p.QuietFrom == null || p.QuietTo == null
@@ -209,11 +280,57 @@ public static class Persist
             })
             .ToList();
 
-    public static readonly ValueConverter<List<MediaVariant>, string> MediaVariants =
-        new ValueConverter<List<MediaVariant>, string>(
-            v => JsonStore.Write(v.Select(x => new MediaVariantSnap(x.Format, x.Width, x.StorageKey, x.Bytes)).ToList()),
-            v => JsonStore.Read<List<MediaVariantSnap>>(v)
-                .Select(x => MediaVariant.Create(x.Format, x.Width, x.StorageKey, x.Bytes).Value).ToList());
+    /// <summary>
+    /// The pipeline's record on an asset - status, reason, ladder - in the column that used to
+    /// hold the ladder alone.
+    ///
+    /// <para>Reads both shapes. A row written before the status existed is a bare JSON array, and
+    /// it is read as the state the old code implied: an image with no variants is still waiting,
+    /// anything with a ladder is done. Nothing has to be migrated for the column to mean the new
+    /// thing, and the first save after a read writes the new shape.</para>
+    /// </summary>
+    public static readonly ValueConverter<MediaRendition, string> MediaRendition =
+        new ValueConverter<MediaRendition, string>(
+            v => JsonStore.Write(new MediaRenditionSnap(
+                v.Status, v.Reason,
+                v.Variants.Select(x => new MediaVariantSnap(x.Format, x.Width, x.StorageKey, x.Bytes)).ToList())),
+            v => ReadRendition(v));
+
+    public static readonly ValueComparer<MediaRendition> MediaRenditionComparer =
+        new ValueComparer<MediaRendition>(
+            (a, b) => a == null ? b == null : b != null && SameRendition(a, b),
+            v => HashCode.Combine(v.Status, v.Reason, v.Variants.Count),
+            v => v);
+
+    private static bool SameRendition(MediaRendition a, MediaRendition b) =>
+        a.Status == b.Status
+        && a.Reason == b.Reason
+        && a.Variants.Count == b.Variants.Count
+        && a.Variants.Zip(b.Variants).All(pair =>
+            pair.First.Format == pair.Second.Format
+            && pair.First.Width == pair.Second.Width
+            && pair.First.StorageKey == pair.Second.StorageKey
+            && pair.First.Bytes == pair.Second.Bytes);
+
+    private static MediaRendition ReadRendition(string json)
+    {
+        // The shape written before the status existed.
+        if (json.TrimStart().StartsWith('['))
+        {
+            var ladder = ReadLadder(JsonStore.Read<List<MediaVariantSnap>>(json));
+            return ladder.Count > 0
+                ? Folio.Domain.Media.MediaRendition.Served(ladder)
+                : Folio.Domain.Media.MediaRendition.Pending();
+        }
+
+        var snap = JsonStore.Read<MediaRenditionSnap>(json);
+        return new MediaRendition(snap.Status, snap.Reason, ReadLadder(snap.Variants));
+    }
+
+    private static List<MediaVariant> ReadLadder(List<MediaVariantSnap> snaps) =>
+        snaps.Select(x => MediaVariant.Create(x.Format, x.Width, x.StorageKey, x.Bytes).Value).ToList();
+
+    private sealed record MediaRenditionSnap(MediaStatus Status, string? Reason, List<MediaVariantSnap> Variants);
 
     public static readonly ValueConverter<List<TagId>, string> Tags =
         new ValueConverter<List<TagId>, string>(

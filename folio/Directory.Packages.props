@@ -5,6 +5,13 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <!-- BUILD-PLAN H16: three analysers beside the compiler's own, on every project. Global so a
+         new project cannot forget them; findings stay warnings, counted by the ceiling in CI. -->
+    <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
+    <GlobalPackageReference Include="Meziantou.Analyzer" Version="3.0.293" />
+    <GlobalPackageReference Include="Roslynator.Analyzers" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="8.0.11" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
@@ -19,6 +26,7 @@
     <!-- Image resizing. MIT, cross-platform, and the reason AVIF is not produced: no .NET
          imaging library encodes it without a large native dependency, and WebP - which every
          current browser reads - buys most of the same saving for none of that cost. -->
+    <PackageVersion Include="PdfPig" Version="0.1.9" />
     <PackageVersion Include="SkiaSharp" Version="2.88.8" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
@@ -44,6 +52,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.0.0-beta.12" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0" />
 
+    <!-- SPEC 9: error tracking. Registered only when a DSN is configured - see SentryGate. -->
+    <PackageVersion Include="Sentry.AspNetCore" Version="6.12.0" />
+
     <PackageVersion Include="Fido2" Version="4.0.1" />
     <!-- 9.0.x because Fido2 4.0.1 requires it. The package still targets net8.0, so this is a
          version bump rather than a framework change. -->
@@ -53,6 +64,11 @@
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="8.0.3" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <!-- SPEC 21: fault injection against a real Redis and a real SQL Server, each stopped under
+         the code that depends on it. Skipped where there is no Docker. -->
+    <PackageVersion Include="Testcontainers.Redis" Version="4.15.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.15.0" />
+
     <!-- The adapter that makes `dotnet test` run the four suites instead of finding nothing. -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageVersion Include="xunit" Version="2.9.2" />

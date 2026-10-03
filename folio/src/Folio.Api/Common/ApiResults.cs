@@ -62,6 +62,11 @@ public static class ApiResults
         "auth.required" => StatusCodes.Status401Unauthorized,
         "user.suspended" => StatusCodes.Status403Forbidden,
 
+        // A webhook whose shared secret was missing or wrong. 401 because the caller failed to
+        // say who they are, which is what the status means; the suffix convention has no word
+        // for it because every other refusal here is about a session.
+        "telegram.webhook_refused" or "ops.webhook_refused" => StatusCodes.Status401Unauthorized,
+
         // Matched on the end of the reason rather than the whole of it, so a compound reason
         // lands where its suffix says. `work.block_not_found` answered 400 while the convention
         // promised 404; anything ending in a known suffix now keeps that promise.
@@ -70,6 +75,11 @@ public static class ApiResults
             var r when r.EndsWith("not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
             var r when r.EndsWith("forbidden", StringComparison.Ordinal) => StatusCodes.Status403Forbidden,
             var r when r.EndsWith("inactive", StringComparison.Ordinal) => StatusCodes.Status410Gone,
+            var r when r.EndsWith("gone", StringComparison.Ordinal) => StatusCodes.Status410Gone,
+
+            // SPEC 9: the one failure a client should wait out. Only the exception handler sends
+            // it today, but the catalogue has to describe it with the status it really carries.
+            var r when r.EndsWith("unavailable", StringComparison.Ordinal) => StatusCodes.Status503ServiceUnavailable,
 
             // A conditional write whose version had moved. 412 rather than the 409 the conflicts
             // below get, because the client sent a precondition and it failed - which is what 412
@@ -104,6 +114,7 @@ public static class ApiResults
         StatusCodes.Status403Forbidden => "Forbidden.",
         StatusCodes.Status410Gone => "No longer available.",
         StatusCodes.Status409Conflict => "Conflict.",
+        StatusCodes.Status503ServiceUnavailable => "Temporarily unavailable.",
         _ => "Invalid request."
     };
 

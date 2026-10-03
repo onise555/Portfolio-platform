@@ -266,12 +266,32 @@ public sealed record ActionSnap(string Tool, string Arguments, DateTimeOffset Re
 
 public sealed record TranslationSnap(string Language, string Title, string Summary);
 
+public sealed record ProfileTranslationSnap(
+    string Language, string? Headline, string? Bio, string? AvailabilityNote,
+    Dictionary<string, string>? SectionTitles);
+
+/// <summary>A translated page: the blocks ride as the same BlockSnap list the page's own use.</summary>
+public sealed record PageTranslationSnap(string Language, string Title, List<BlockSnap> Blocks);
+
+public sealed record ThreadTranslationSnap(string Language, string Title, string Claim);
+
 /// <summary>
 /// A notification rule as stored. Enums travel as names so a stored rule stays meaningful after
 /// somebody inserts a value in the middle of the enum.
 /// </summary>
 public sealed record PreferenceSnap(
     string Kind, List<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
+
+public sealed record PushSubscriptionSnap(
+    Guid Id, string Endpoint, string P256dh, string Auth, DateTimeOffset AddedAt);
+
+/// <summary>
+/// The notification settings row's one JSON column, as stored now. It held a bare list of
+/// <see cref="PreferenceSnap"/> before the phone and the browsers joined it; the reader still
+/// accepts that shape, so no row had to be rewritten.
+/// </summary>
+public sealed record NotificationDocumentSnap(
+    List<PreferenceSnap> Preferences, string? PhoneNumber, List<PushSubscriptionSnap> PushSubscriptions);
 
 /// <summary>
 /// A registered authenticator as stored. The binary fields travel base64: JSON has no byte array,

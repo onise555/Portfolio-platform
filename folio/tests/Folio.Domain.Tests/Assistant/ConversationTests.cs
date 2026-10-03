@@ -73,7 +73,18 @@ public static class ConversationTests
         // The whole policy in one assertion: a visitor's assistant is read-only, because there
         // is no confirmation a visitor could give that would make publishing acceptable.
         Check.Fails(visitor.Propose("PublishWorkItem", "{}", clock),
-            "conversation.visitor_readonly", "a visitor conversation cannot propose an action");
+            "conversation.visitor_readonly", "a visitor conversation cannot propose an owner's action");
+
+        // SPEC 3.3's visitor tools are the exception the aggregate itself names: done for the
+        // visitor, touching nothing of the owner's that was not already public.
+        Check.Ok(visitor.Propose("send_cv", "{\"email\":\"jane@example.com\"}", clock),
+            "a visitor may ask for the CV to be sent to their own address");
+        Check.True(visitor.Pending is { Tool: "send_cv" }, "and it waits for the visitor's own confirmation");
+        Check.Ok(visitor.Reject(clock), "which they can withdraw");
+        Check.Fails(visitor.Propose("publish_work", "{\"slug\":\"x\"}", clock),
+            "conversation.visitor_readonly", "but never an owner's tool, however it is spelled");
+        Check.True(AssistantToolNames.IsVisitorTool(" Leave_Message ") && !AssistantToolNames.IsVisitorTool("create_share_link"),
+            "the list of visitor tools is the aggregate's, case-insensitively");
 
         Check.Fails(copilot.Propose("  ", "{}", clock), "action.tool", "an action names a tool");
         Check.Ok(copilot.Propose("CreateShareLink", "{\"label\":\"TBC\"}", clock),

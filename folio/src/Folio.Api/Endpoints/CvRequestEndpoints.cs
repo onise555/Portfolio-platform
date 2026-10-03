@@ -34,7 +34,8 @@ public static class CvRequestEndpoints
             .WithName("RequestCv")
             .Produces(StatusCodes.Status202Accepted)
             .WithSummary("Sends a signed, expiring link - not an attachment. MX checked, capped daily.")
-            .RequireRateLimiting(RateLimitPolicies.CvRequest);
+            .RequireRateLimiting(RateLimitPolicies.CvRequest)
+            .GuardedAgainstBots();
 
         var suppressions = app.MapGroup("/api/v1/suppressions")
             .WithTags("Notifications").WithFolioProblems();
@@ -60,6 +61,35 @@ public static class CvRequestEndpoints
             .WithName("LiftSuppression")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("A complaint cannot be lifted - that signal is the one that must stick.");
+
+        // SPEC 3.5: the owner's CV in, a draft of the profile out, and their yes writes it. The
+        // upload is a form post for the same reason media is: a browser sends a file that way.
+        var import = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/cv/import")
+            .WithTags("SEO & CV")
+            .WithFolioProblems();
+
+        import.MapPost("/", async (Guid portfolioId, Microsoft.AspNetCore.Http.IFormFile file, ICurrentUser user,
+            ICommandHandler<ImportCvCommand, CvImportDraftDto> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            await using var stream = file.OpenReadStream();
+            return ApiResults.Ok(await h.Handle(new ImportCvCommand(actor, portfolioId, stream), ct));
+        })
+            .WithName("ImportCv")
+            .Produces<CvImportDraftDto>(StatusCodes.Status200OK)
+            .WithSummary("Reads a PDF CV into a draft: profile, experience, education, skills. "
+                         + "Nothing is written until the draft is confirmed.")
+            .DisableAntiforgery();
+
+        import.MapPost("/confirm", (Guid portfolioId, ConfirmCvImportRequest r, ICurrentUser user,
+                ICommandHandler<ConfirmCvImportCommand, CvImportResultDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new ConfirmCvImportCommand(
+                actor, portfolioId, r.Draft, r.Profile, r.Experience, r.Education, r.Skills), ct)))
+            .WithName("ConfirmCvImport")
+            .Produces<CvImportResultDto>(StatusCodes.Status200OK)
+            .WithSummary("Writes the draft, corrected or not, through the profile's own commands; "
+                         + "skills become technologies, created where the taxonomy lacks them.");
 
         return app;
     }

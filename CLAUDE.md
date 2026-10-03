@@ -17,15 +17,23 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 
 ## Backend, already built
 
-- **Domain**: 168 types, 63 enums. Twenty-one aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 196 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 195 types, 70 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 225 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 202 Minimal API endpoints, 461 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 238 Minimal API endpoints, 513 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
+  an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
+  `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
+  retention sweep (`Visits:RollupInterval`, `Visits:RetentionDays`), owner summary and sessions
+  reads, and an SSE live stream. No IP, no cookie, no fingerprint: the country is `CF-IPCountry`,
+  the referrer is a host, the viewport is a bucket; `VisitRules` holds the tables to that.
 - **Verification**: four suites, all passing; per-suite counts in `docs/VERIFICATION.md`. Guardrails
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own
   process; `run-tests.ps1` / `run-tests.sh` is what writes `docs/VERIFICATION.md`.
-  A clean build emits 66 analyzer warnings: 24 in `src/`, 42 in the test projects.
+  A clean build emits 1324 analyzer warnings across 63 distinct rules: 402 in `src/`, 910 in the
+  test projects. Three third-party analyzers (Sonar, Meziantou, Roslynator) run beside the
+  compiler's own; `folio/analyzer-ceiling.txt` is the ratchet.
 
 Full inventory in `BACKEND-MAP.md`.
 
@@ -107,7 +115,7 @@ No exclamation marks. Errors name the cause and the remedy in one sentence.
 is stale — not up for discussion. `DocumentationRules` enforces this on every run.
 
 **One question, one document.** Structure → `ARCHITECTURE.html`. Behaviour → `SPEC.md`. Order →
-`BUILD-PLAN.html` (88 tasks, S0–S7). Reality → the code and `/api/v1/public/architecture`.
+`BUILD-PLAN.html` (134 tasks, S0–S7; S7 is the closing stage that took the backend to the whole of both plans). Reality → the code and `/api/v1/public/architecture`.
 `SCHEMA.html` is a record of intent, superseded by ARCHITECTURE where they disagree.
 
 ## Known gaps, in priority order
@@ -115,23 +123,31 @@ is stale — not up for discussion. `DocumentationRules` enforces this on every 
 The backend is closed against both plans. What remains needs something this repository does not
 have rather than more code:
 
-1. **Never run on CI.** No remote, so `verify.yml` has never executed on a real runner. "Green"
-   means green on one machine.
-2. **Every integration is unexercised.** Telegram, SMTP, Twilio, web push, Redis, OTLP and the
-   model each read a configuration section and disable themselves when it is absent (ADR-25).
-   None has spoken to a real endpoint.
+1. **Never run on CI.** The remote exists and `verify.yml` is pushed on every commit, and every
+   run since September has ended in `startup_failure` under a synthetic workflow GitHub names
+   `BuildFailed` - before the file is read, which is what Actions disabled for the repository or a
+   spending limit looks like. Only the owner can switch it on (DEPLOYMENT.md §10, BUILD-PLAN C46).
+   "Green" means green on one machine.
+2. **Every integration is unexercised.** Telegram, SMTP, Twilio, web push, Redis, OTLP, Sentry,
+   Turnstile, Cloudflare, GitHub, the embeddings endpoint and the model each read a configuration
+   section and disable themselves when it is absent (ADR-25). Each is proved against a scripted
+   transport; none has spoken to a real endpoint.
 3. **77 of 82 identifier columns have no foreign key.** Aggregates reference each other by id
    only; the five FKs that exist are the projection tables cascading from `WorkItems`.
    Referential integrity lives in `ReferenceGuard`, which loads the tables it checks into memory.
-4. **Three domain events have no subscriber**: `ShareLinkOpened` (SPEC 5 names it as a
-   notification kind), `PasswordResetRequested` (should send mail), `UserRegistered`.
-5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
-   proved by `CacheTests`; the rest waits for Docker.
+4. **Every domain event has a subscriber and every notification kind a raiser.** Two of them
+   still wait on the outside world: `BuildFailed` on a signed delivery at
+   `/api/v1/ops/build-failed`, and the Telegram webhook on `setWebhook` being pointed at
+   `/api/v1/telegram/webhook`. `HighIntentVisitor` is raised by the visitor module itself.
+5. **Fault injection runs only where Docker is.** `FaultInjectionTests` stops a real Redis and a
+   real SQL Server in containers and proves the degradation SPEC 9 names; without a Docker endpoint
+   it prints `SKIPPED` and passes, so a run on this machine proves the Redis row through
+   `CacheTests` alone.
 6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
    (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
    in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,
    threads, share links (creating them), feedback moderation, redirects, notifications, audit,
-   revisions, the assistant - about 125 of the 174.
+   revisions, the assistant, the copilot, the imports - most of the 182 owner routes.
 
 ## Next work on the frontend
 
@@ -157,6 +173,10 @@ taxonomy.
   names to the fields it lists. Keep it green; run `folio/run-tests.ps1`.
 - Dev data is `folio/src/Folio.Api/folio-dev.db` (SQLite); the dev server needs
   `--environment Development` or the startup preflight refuses to run (see `.claude/launch.json`).
+  A fresh database is empty: `node folio/scripts/seed-dev.mjs` (API running) creates the first
+  account, the portfolio `onise`, three faces, the taxonomy and seven published pieces across every
+  facet kind, with covers it draws itself. It refuses a database that already has the portfolio;
+  `--add-missing` adds only what is absent.
 
 ## Conventions
 

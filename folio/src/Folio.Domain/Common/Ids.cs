@@ -120,6 +120,12 @@ public readonly record struct ConversationId(Guid Value)
     public override string ToString() => Value.ToString("N");
 }
 
+public readonly record struct PushSubscriptionId(Guid Value)
+{
+    public static PushSubscriptionId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
 public readonly record struct NotificationSettingsId(Guid Value)
 {
     public static NotificationSettingsId New() => new(Guid.NewGuid());
@@ -129,5 +135,17 @@ public readonly record struct NotificationSettingsId(Guid Value)
 public readonly record struct EmailSuppressionId(Guid Value)
 {
     public static EmailSuppressionId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct VisitSessionId(Guid Value)
+{
+    public static VisitSessionId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
+public readonly record struct VisitRollupId(Guid Value)
+{
+    public static VisitRollupId New() => new(Guid.NewGuid());
     public override string ToString() => Value.ToString("N");
 }

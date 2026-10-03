@@ -202,11 +202,13 @@ public sealed class Conversation : AggregateRoot<ConversationId>
         if (IsExpired(clock))
             return Result.Fail(new Error("conversation.expired", "This conversation has ended."));
 
-        // A visitor's assistant is read-only. There is no confirm step available to a visitor
-        // that would make publishing somebody else's portfolio acceptable.
-        if (Face == ConversationFace.Visitor)
+        // A visitor's assistant does things for the visitor and nothing to the owner's site: it
+        // may propose the visitor tools (a CV to their own address, a message, a call, a link
+        // made for them) and never an owner's action - there is no confirm step available to a
+        // visitor that would make publishing somebody else's portfolio acceptable.
+        if (Face == ConversationFace.Visitor && !AssistantToolNames.IsVisitorTool(tool))
             return Result.Fail(new Error("conversation.visitor_readonly",
-                "A visitor conversation cannot propose an action."));
+                "A visitor conversation can only ask for what the assistant does for visitors."));
 
         if (Pending is not null)
             return Result.Fail(new Error("conversation.action_pending",
@@ -247,6 +249,29 @@ public sealed class Conversation : AggregateRoot<ConversationId>
 
         Pending = null;
         LastActivityAt = clock.UtcNow;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The visitor asked for a person, and the assistant has written it down as <paramref name="feedbackId"/>.
+    ///
+    /// <para>The transcript gets a line, so the visitor sees that it happened rather than wondering,
+    /// and the event goes out, so the owner hears now rather than when they next open the queue.
+    /// Only a visitor's conversation: the owner's copilot has nobody to hand off to.</para>
+    /// </summary>
+    public Result HandOff(FeedbackId feedbackId, IDateTimeProvider clock)
+    {
+        if (IsExpired(clock))
+            return Result.Fail(new Error("conversation.expired", "This conversation has ended."));
+
+        if (Face != ConversationFace.Visitor)
+            return Result.Fail(new Error("conversation.visitor_only",
+                "Only a visitor's conversation can be handed off; the owner is already here."));
+
+        var noted = AddTurn(TurnRole.System, "Passed on to the owner.", clock);
+        if (noted.IsFailure) return noted;
+
+        Raise(new ConversationHandedOff(Id, PortfolioId, feedbackId, clock.UtcNow));
         return Result.Ok();
     }
 

@@ -121,7 +121,12 @@ public sealed record PortfolioPublicDto(
     // a name is needed, whether a rating is. It lived on the owner's DTO only, so a visitor's
     // form could not shape itself and asked the same four things of everybody - FRONTEND-DESIGN
     // §15 had promised a form "shaped by the policy" against a contract that never said it.
-    FeedbackPolicyDto? FeedbackPolicy = null);
+    FeedbackPolicyDto? FeedbackPolicy = null,
+    // The language this response is in: the default locale, or the translation ?lang= asked
+    // for when the profile has one. A renderer sets <html lang> from it, not from a guess.
+    string? Language = null,
+    // The languages the profile is translated into, for the hreflang alternates and a switch.
+    IReadOnlyList<string>? Translations = null);
 
 /// <summary>The owner's view: adds state, ownership and the feedback policy.</summary>
 public sealed record PortfolioAdminDto(

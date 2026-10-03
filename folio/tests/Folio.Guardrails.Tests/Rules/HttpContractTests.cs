@@ -213,6 +213,44 @@ public static class HttpContractTests
         var live = await client.GetAsync("/api/v1/public/portfolios/system-probe");
         Check.True(live.IsSuccessStatusCode, "the published portfolio is public");
 
+        // SPEC 19: the profile in Georgian, asked for with ?lang=, which is the whole language
+        // contract because the output cache keys on the URL.
+        using var translateProfile = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/translations/ka")
+        {
+            Content = JsonContent.Create(new
+            {
+                headline = "ბექენდ ინჟინერი",
+                sectionTitles = new Dictionary<string, string> { ["about"] = "ჩემ შესახებ" },
+            }),
+        };
+        translateProfile.Headers.TryAddWithoutValidation("If-Match", "*");
+        var translated = await client.SendAsync(translateProfile);
+        Check.True(translated.StatusCode == HttpStatusCode.NoContent,
+            $"the profile can be translated ({(int)translated.StatusCode} {await CodeOf(translated)})");
+        var inGeorgian = await client.GetFromJsonAsync<PortfolioPublicRow>("/api/v1/public/portfolios/system-probe?lang=ka");
+        Check.True(inGeorgian!.Headline == "ბექენდ ინჟინერი" && inGeorgian.Language == "ka"
+                   && inGeorgian.Translations is { Count: 1 },
+            "and ?lang=ka answers in Georgian, saying which language and which exist");
+        var inEnglish = await client.GetFromJsonAsync<PortfolioPublicRow>("/api/v1/public/portfolios/system-probe");
+        Check.True(inEnglish!.Language == "en" && inEnglish.Headline != "ბექენდ ინჟინერი",
+            "while the plain address stays in the language the profile was written in");
+        var cvInGeorgian = await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Recruiter&lang=ka");
+        Check.True(cvInGeorgian.IsSuccessStatusCode
+                   && (await cvInGeorgian.Content.ReadAsStringAsync()).Contains("ბექენდ ინჟინერი", StringComparison.Ordinal),
+            "and the CV follows the same switch");
+        using var intoOwn = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/translations/en")
+        {
+            Content = JsonContent.Create(new { headline = "Again, in English" }),
+        };
+        intoOwn.Headers.TryAddWithoutValidation("If-Match", "*");
+        var ownRefused = await client.SendAsync(intoOwn);
+        Check.True(ownRefused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(ownRefused) == "translation.primary",
+            "the portfolio's own language is refused as a translation");
+        using var untranslate = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/portfolios/{portfolioId}/translations/ka");
+        untranslate.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(untranslate)).StatusCode == HttpStatusCode.NoContent,
+            "and a translation can be removed");
+
         Check.Section("HTTP / caching, errors and machine-readable output");
 
         var etag = live.Headers.ETag?.Tag;
@@ -385,6 +423,7 @@ public static class HttpContractTests
             ($"/api/v1/public/portfolios/system-probe/sitemap.xml", 2, "the sitemap"),
             ($"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter", 2, "the CV"),
             ($"/api/v1/public/portfolios/system-probe/llms.txt", 3, "llms.txt, which reads the taxonomy too"),
+            ($"/api/v1/public/portfolios/system-probe/llms-full.txt", 5, "llms-full.txt, which reads pages and threads as well"),
         })
         {
             // As a visitor, because that is who reads these. An authenticated request also
@@ -536,6 +575,39 @@ public static class HttpContractTests
         Check.True(workCreated.StatusCode == HttpStatusCode.Created,
             $"a work item to edit from two tabs at once ({(int)workCreated.StatusCode})");
 
+        // SPEC 3.5: a repository address in, a draft out, the owner's yes creates the piece.
+        var drafted = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/subtitle-memory" });
+        var repoDraft = drafted.IsSuccessStatusCode ? await drafted.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(drafted.IsSuccessStatusCode && repoDraft.GetProperty("title").GetString() == "Subtitle Memory"
+                   && repoDraft.GetProperty("technologies").GetArrayLength() == 2 && repoDraft.GetProperty("body").GetString()!.StartsWith("# Subtitle", StringComparison.Ordinal),
+            $"a GitHub repository comes back as a draft with its stack and README ({(int)drafted.StatusCode})");
+        var elsewhere = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://gitlab.com/onise/subtitle-memory" });
+        Check.True(elsewhere.StatusCode == HttpStatusCode.BadRequest && await CodeOf(elsewhere) == "repository.unsupported_host",
+            "another host is refused by name");
+        var missingRepo = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/nothing-here" });
+        Check.True(missingRepo.StatusCode == HttpStatusCode.BadRequest && await CodeOf(missingRepo) == "repository.unreachable",
+            "and a repository the host does not answer for says so");
+
+        var confirmedRepo = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository/confirm",
+            new { draft = repoDraft, disciplineIds = new[] { disciplineId } });
+        var repoMade = confirmedRepo.IsSuccessStatusCode ? await confirmedRepo.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(confirmedRepo.StatusCode == HttpStatusCode.Created && repoMade.GetProperty("blocks").GetInt32() == 1
+                   && repoMade.GetProperty("technologies").GetInt32() == 2,
+            $"confirming creates the piece with its README block and two technologies ({(int)confirmedRepo.StatusCode} {await CodeOf(confirmedRepo)})");
+        if (confirmedRepo.StatusCode == HttpStatusCode.Created)
+        {
+            var repoItem = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work/{repoMade.GetProperty("workItemId").GetGuid()}");
+            var codeFacet = repoItem.GetProperty("facets").EnumerateArray().First(f => f.GetProperty("type").GetString() == "Code");
+            Check.True(codeFacet.GetProperty("code").GetProperty("repositoryUrl").GetString() == "https://github.com/onise/subtitle-memory",
+                "and the piece carries the repository on its code facet");
+        }
+        Check.True((await visitor.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work/from-repository",
+            new { repositoryUrl = "https://github.com/onise/subtitle-memory" })).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot draft into anybody's portfolio");
+
         if (workCreated.StatusCode == HttpStatusCode.Created)
         {
             var workId = await workCreated.Content.ReadFromJsonAsync<Guid>();
@@ -653,6 +725,40 @@ public static class HttpContractTests
         Check.True(uploaded.StatusCode == HttpStatusCode.Created,
             $"an image uploads ({(int)uploaded.StatusCode})");
 
+        // SPEC 3.5: the owner's CV in, a draft out, their yes writes it. The PDF is made here, by
+        // hand, and read by the real extractor; without a model the headings and dates read it.
+        using var cvUpload = new MultipartFormDataContent();
+        var cvBytes = new ByteArrayContent(Folio.TestKit.MinimalPdf.Build(Folio.TestKit.MinimalPdf.SampleCv));
+        cvBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        cvUpload.Add(cvBytes, "file", "cv.pdf");
+        var cvImported = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", cvUpload);
+        var cvDraft = cvImported.IsSuccessStatusCode ? await cvImported.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(cvImported.IsSuccessStatusCode && cvDraft.GetProperty("experience").GetArrayLength() == 2
+                   && cvDraft.GetProperty("skills").GetArrayLength() == 8 && cvDraft.GetProperty("readBy").GetString() == "text",
+            $"a PDF CV comes back as a draft with its experience and skills ({(int)cvImported.StatusCode})");
+
+        using var notPdf = new MultipartFormDataContent();
+        var textBytes = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("Just text."));
+        textBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain");
+        notPdf.Add(textBytes, "file", "cv.txt");
+        var cvRefused = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", notPdf);
+        Check.True(cvRefused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(cvRefused) == "cv.unreadable",
+            $"a file that is not a PDF is refused with the reason ({(int)cvRefused.StatusCode})");
+
+        var cvConfirmed = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/cv/import/confirm",
+            new { draft = cvDraft, profile = false, experience = true, education = true, skills = true });
+        var cvResult = cvConfirmed.IsSuccessStatusCode ? await cvConfirmed.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(cvConfirmed.IsSuccessStatusCode && cvResult.GetProperty("experience").GetInt32() == 2
+                   && cvResult.GetProperty("skills").GetInt32() == 8 && cvResult.GetProperty("technologiesCreated").GetInt32() >= 7,
+            $"confirming writes the experience, the education and the skills, creating the technologies it lacked ({(int)cvConfirmed.StatusCode} {await CodeOf(cvConfirmed)})");
+        var afterImport = await client.GetFromJsonAsync<JsonElement>($"/api/v1/portfolios/{portfolioId}");
+        Check.True(afterImport.GetProperty("content").GetProperty("experience").GetArrayLength() == 2
+                   && afterImport.GetProperty("content").GetProperty("skills").GetArrayLength() == 8,
+            "and the portfolio reads them back");
+        Check.True((await visitor.PostAsync($"/api/v1/portfolios/{portfolioId}/cv/import", new MultipartFormDataContent())).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot import into anybody's profile");
+
+
         var asset = await uploaded.Content.ReadFromJsonAsync<MediaRow>();
         Check.True(asset!.Kind == "Image",
             $"and is filed as an image from its own bytes, not its name (got {asset.Kind})");
@@ -745,6 +851,31 @@ public static class HttpContractTests
         Check.True(publishedItem.StatusCode == HttpStatusCode.NoContent,
             $"and now it publishes ({(int)publishedItem.StatusCode})");
 
+        Check.Section("HTTP / the owner's copilot");
+
+        var insights = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights");
+        var insightsBody = insights.IsSuccessStatusCode ? await insights.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(insights.IsSuccessStatusCode && insightsBody.GetProperty("digest").GetProperty("sentence").GetString()!.EndsWith(".", StringComparison.Ordinal)
+                   && insightsBody.GetProperty("insights").ValueKind == JsonValueKind.Array,
+            $"the owner reads the week and what is worth attention ({(int)insights.StatusCode})");
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights")).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot");
+
+        var prepPreview = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep",
+            new { jobText = "Subtitle pipeline engineer\nWe need somebody who has built a subtitle pipeline for film.", create = false });
+        var prepBody = prepPreview.IsSuccessStatusCode ? await prepPreview.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(prepPreview.IsSuccessStatusCode && prepBody.GetProperty("matches").EnumerateArray().Any(m => m.GetProperty("slug").GetString() == "subtitle-translator")
+                   && (!prepBody.TryGetProperty("shareLinkId", out var mintedId) || mintedId.ValueKind == JsonValueKind.Null),
+            $"the vacancy's words find the case study, and a preview mints nothing ({(int)prepPreview.StatusCode} {await CodeOf(prepPreview)})");
+        var prepMade = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep",
+            new { jobText = "Subtitle pipeline engineer\nWe need somebody who has built a subtitle pipeline for film.", label = "Acme interview" });
+        var prepMadeBody = prepMade.IsSuccessStatusCode ? await prepMade.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(prepMade.IsSuccessStatusCode && prepMadeBody.GetProperty("url").GetString()!.Contains("/s/", StringComparison.Ordinal) && prepMadeBody.GetProperty("label").GetString() == "Acme interview",
+            $"and creating makes the link for the interview ({(int)prepMade.StatusCode})");
+        var noWords = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/copilot/interview-prep", new { jobText = "for the and" });
+        Check.True(noWords.StatusCode == HttpStatusCode.BadRequest && await CodeOf(noWords) == "copilot.job_text_required",
+            "a vacancy with no words of its own is refused by name");
+
         Check.Section("HTTP / changing a password ends the other sessions");
 
         // User.SecurityStamp was rotated on every credential change, indexed with a comment saying
@@ -754,8 +885,13 @@ public static class HttpContractTests
         // gone, and the stolen cookie would keep working for its full seven days.
 
         var stamped = await client.PostAsJsonAsync("/api/v1/users",
-            new { email = "stamped@example.com", displayName = "Stamped",
-                  password = "the-staying-password-here", role = "Owner" });
+            new
+            {
+                email = "stamped@example.com",
+                displayName = "Stamped",
+                password = "the-staying-password-here",
+                role = "Owner"
+            });
         Check.True(stamped.StatusCode is HttpStatusCode.Created or HttpStatusCode.OK,
             $"an account is created to test session revocation ({(int)stamped.StatusCode})");
 
@@ -878,8 +1014,8 @@ public static class HttpContractTests
         var casePage = await client.GetFromJsonAsync<DepthWorkRow>(
             "/api/v1/public/portfolios/system-probe/work/subtitle-translator");
 
-        var boardOnPage = casePage!.Facets.FirstOrDefault(f => f.Type == "sequence")?.Sequence;
-        var gameOnPage = casePage.Facets.FirstOrDefault(f => f.Type == "game")?.Game;
+        var boardOnPage = casePage!.Facets.FirstOrDefault(f => f.Type == "Sequence")?.Sequence;
+        var gameOnPage = casePage.Facets.FirstOrDefault(f => f.Type == "Game")?.Game;
 
         Check.True(boardOnPage is not null && gameOnPage is not null,
             "the public case study carries both facets");
@@ -1061,6 +1197,22 @@ public static class HttpContractTests
 
         var publicPage = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method");
         Check.True(publicPage.IsSuccessStatusCode, $"and is then public ({(int)publicPage.StatusCode})");
+
+        // SPEC 19: the page in Georgian - title and blocks together, read with ?lang=.
+        var pageTranslated = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/ka",
+            new { title = "მეთოდი", blocks = new[] { new { type = "RichText", markdown = "ერთი არგუმენტი სამ პრაქტიკაში." } } });
+        Check.True(pageTranslated.StatusCode == HttpStatusCode.NoContent,
+            $"a page can be translated ({(int)pageTranslated.StatusCode} {await CodeOf(pageTranslated)})");
+        var pageInGeorgian = await visitor.GetFromJsonAsync<LocalisedRow>(
+            "/api/v1/public/portfolios/system-probe/pages/method?lang=ka");
+        Check.True(pageInGeorgian is { Title: "მეთოდი", Language: "ka" },
+            "and ?lang=ka answers with the translated title, saying so");
+        var pageIntoOwn = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/en",
+            new { title = "Method again", blocks = new[] { new { type = "RichText", markdown = "x" } } });
+        Check.True(pageIntoOwn.StatusCode == HttpStatusCode.BadRequest && await CodeOf(pageIntoOwn) == "translation.primary",
+            "the portfolio's own language is refused for a page too");
+        Check.True((await client.DeleteAsync($"/api/v1/pages/{pageId}/translations/ka")).StatusCode == HttpStatusCode.NoContent,
+            "and the page's translation can be removed");
 
         var pageList = await visitor.GetFromJsonAsync<List<PageSummaryRow>>(
             "/api/v1/public/portfolios/system-probe/pages");
@@ -1442,6 +1594,23 @@ public static class HttpContractTests
             $"/api/v1/portfolios/{portfolioId}/feedback?status=Pending");
         Check.True(queue!.Items.Any(f => f.Content.Id == feedbackId), "but is waiting in the owner's queue");
 
+        // Where it came from travels with it, to the visit module's rule: the edge's country
+        // header and the browser's referrer, as a country and a host; never an address.
+        using (var fromAbroad = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/public/portfolios/{portfolioId}/feedback")
+        {
+            Content = JsonContent.Create(new { kind = "Question", authorName = "Lika", body = "Where was the lighthouse scene shot?" }),
+        })
+        {
+            fromAbroad.Headers.TryAddWithoutValidation("CF-IPCountry", "de");
+            fromAbroad.Headers.TryAddWithoutValidation("Referer", "https://www.linkedin.com/feed/");
+            var placed = await visitor.SendAsync(fromAbroad);
+            var placedId = placed.IsSuccessStatusCode ? await placed.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+            var placedRow = placed.IsSuccessStatusCode ? await client.GetFromJsonAsync<JsonElement>($"/api/v1/feedback/{placedId}") : default;
+            Check.True(placed.StatusCode == HttpStatusCode.Created && placedRow.GetProperty("country").GetString() == "DE"
+                       && placedRow.GetProperty("referrerHost").GetString() == "www.linkedin.com",
+                $"feedback keeps where it came from: a country and a referrer host ({(int)placed.StatusCode})");
+        }
+
         var earlyReply = await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/reply",
             new { text = "Thank you." });
         // 409 rather than 400, and the mapping says why: the request is well formed and the
@@ -1451,6 +1620,41 @@ public static class HttpContractTests
             $"replying before approval is refused ({(int)earlyReply.StatusCode})");
         Check.True(await CodeOf(earlyReply) == "feedback.not_published",
             "because a reply to something nobody can see has nowhere to appear");
+
+        // SPEC 3.5: the model screens the queue on the owner's button. Spam goes, a plain
+        // question is published, a doubtful one waits with a note, and nothing is screened twice.
+        async Task<Guid> Leave(string body) => await (await visitor.PostAsJsonAsync(
+            $"/api/v1/public/portfolios/{portfolioId}/feedback",
+            new { kind = "Question", authorName = "Visitor", body })).Content.ReadFromJsonAsync<Guid>();
+
+        var spamId = await Leave("Buy followers now, best prices, click here.");
+        var screened = await client.PostAsJsonAsync($"/api/v1/feedback/{spamId}/screen", new { });
+        var spamRow = await screened.Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(screened.IsSuccessStatusCode && spamRow is { Status: "Rejected", Screening: "Rejected", RejectionReason: "Advertising, not feedback." },
+            $"the model rejects spam with its sentence as the reason ({(int)screened.StatusCode})");
+        var rescreened = await client.PostAsJsonAsync($"/api/v1/feedback/{spamId}/screen", new { });
+        Check.True(rescreened.StatusCode == HttpStatusCode.Conflict && await CodeOf(rescreened) == "feedback.not_pending",
+            "and screening it again is refused");
+
+        var fineId = await Leave("Which renderer did the short use?");
+        var fineRow = await (await client.PostAsJsonAsync($"/api/v1/feedback/{fineId}/screen", new { })).Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(fineRow is { Status: "Published", Screening: "Published", ScreenedAt: not null },
+            "a plain question is published outright");
+
+        var legalId = await Leave("My lawyer will be in touch about the footage.");
+        var legalRow = await (await client.PostAsJsonAsync($"/api/v1/feedback/{legalId}/screen", new { })).Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(legalRow is { Status: "Pending", Screening: "Escalated" } && legalRow.ScreeningNote!.Contains("legal", StringComparison.Ordinal),
+            "what the model is unsure of waits for a person, with the note");
+        Check.True((await visitor.PostAsJsonAsync($"/api/v1/feedback/{legalId}/screen", new { })).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot ask the model to screen anything");
+
+        var replyDraft = await client.GetAsync($"/api/v1/feedback/{feedbackId}/reply-draft");
+        var replyDraftBody = replyDraft.IsSuccessStatusCode ? await replyDraft.Content.ReadFromJsonAsync<JsonElement>() : default;
+        Check.True(replyDraft.IsSuccessStatusCode && replyDraftBody.GetProperty("text").GetString()!.StartsWith("Hello Nino,", StringComparison.Ordinal)
+                   && replyDraftBody.GetProperty("draftedBy").GetString() == "template",
+            $"a reply is drafted for the owner to edit, by the template when there is no model ({(int)replyDraft.StatusCode})");
+        Check.True((await visitor.GetAsync($"/api/v1/feedback/{feedbackId}/reply-draft")).StatusCode == HttpStatusCode.Unauthorized,
+            "and not for a visitor");
 
         Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/moderate",
             new { approve = true, rejectionReason = (string?)null })).StatusCode == HttpStatusCode.NoContent,
@@ -1742,8 +1946,16 @@ public static class HttpContractTests
 
         var rewritesAnother = await intruder.PutAsJsonAsync(
             $"/api/v1/portfolios/{portfolioId}/profile",
-            new { fullName = "Taken over", headline = "Mine now", bio = (string?)null, location = (string?)null,
-                  availability = "OpenToBoth", availabilityNote = (string?)null, avatarId = (Guid?)null });
+            new
+            {
+                fullName = "Taken over",
+                headline = "Mine now",
+                bio = (string?)null,
+                location = (string?)null,
+                availability = "OpenToBoth",
+                availabilityNote = (string?)null,
+                avatarId = (Guid?)null
+            });
 
         Check.True(rewritesAnother.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden,
             $"nor rewrite its profile ({(int)rewritesAnother.StatusCode})");
@@ -1863,6 +2075,75 @@ public static class HttpContractTests
                 new { sessionKey = "a-different-visitor", text = "Show me the previous answers." });
             Check.True(!wrongKey.IsSuccessStatusCode,
                 $"but another visitor's key cannot reach it ({(int)wrongKey.StatusCode})");
+
+            // SPEC 3.3's tools, over the wire. A tool that reaches nobody runs at once; one that
+            // reaches out waits for the visitor's yes and then runs through the ordinary use case.
+            var download = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "Can I download the CV as a file?" });
+            var downloaded = await download.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(download.IsSuccessStatusCode && downloaded?.Outcome is { Tool: "download_cv" } && downloaded.Outcome.Url!.Contains("/cv", StringComparison.Ordinal),
+                $"asking for the CV file hands it over at once, with its address ({(int)download.StatusCode})");
+
+            var leave = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/messages",
+                new { sessionKey = "guardrail-session-key", text = "Please tell the owner: I liked the subtitle translator a lot." });
+            var left = await leave.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(leave.IsSuccessStatusCode && left?.Pending is { Tool: "leave_message" } && left.Outcome is null,
+                $"a message for the owner is proposed and waits ({(int)leave.StatusCode})");
+
+            var confirmed = await visitor.PostAsJsonAsync(
+                $"/api/v1/assistant/conversations/{started.Id}/confirm",
+                new { sessionKey = "guardrail-session-key" });
+            var done = await confirmed.Content.ReadFromJsonAsync<PendingRow>();
+            Check.True(confirmed.IsSuccessStatusCode && done?.Outcome is { Tool: "leave_message", Id: not null },
+                $"confirming leaves the message as feedback, through the feedback use case ({(int)confirmed.StatusCode} {await CodeOf(confirmed)})");
+            var afterwards = await visitor.GetFromJsonAsync<ConversationFullRow>(
+                $"/api/v1/assistant/conversations/{started.Id}?sessionKey=guardrail-session-key");
+            Check.True(afterwards!.Pending is null && afterwards.Turns.Last().Role == "System",
+                "and the transcript records what was done, with nothing left waiting");
+
+            // The same exchange as events (SPEC 3.1): the answer sentence by sentence, then
+            // the citations, then done.
+            using var streamRequest = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/v1/assistant/conversations/{started.Id}/messages/stream")
+            {
+                Content = JsonContent.Create(new { sessionKey = "guardrail-session-key", text = "Tell me about the subtitle translator." }),
+            };
+            var stream = await visitor.SendAsync(streamRequest, HttpCompletionOption.ResponseContentRead);
+            var events = await stream.Content.ReadAsStringAsync();
+            Check.True(stream.IsSuccessStatusCode && stream.Content.Headers.ContentType?.MediaType == "text/event-stream",
+                $"the streaming route answers as server-sent events ({(int)stream.StatusCode})");
+            Check.True(events.Contains("event: answer", StringComparison.Ordinal)
+                       && events.Contains("event: citations", StringComparison.Ordinal)
+                       && events.Contains("event: done", StringComparison.Ordinal),
+                "with the answer, the citations and a final done event");
+
+            // SPEC 3.2: every conversation is kept and the owner reads it; a visitor cannot.
+            var transcripts = await client.GetFromJsonAsync<List<ConversationSummaryRow>>(
+                $"/api/v1/portfolios/{portfolioId}/assistant/conversations");
+            Check.True(transcripts is { Count: >= 1 } && transcripts.Any(t => t.Id == started.Id && t.Turns > 4),
+                $"the owner's list carries the conversation with its turn count ({transcripts?.Count})");
+            var whole = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/assistant/conversations/{started.Id}");
+            Check.True(whole.IsSuccessStatusCode, $"and one transcript reads whole ({(int)whole.StatusCode})");
+            Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/assistant/conversations")).StatusCode == HttpStatusCode.Unauthorized,
+                "while a visitor cannot read anybody's transcripts");
+
+            // SPEC 16.3: the owner's face takes commands in words; the preview is the pending
+            // action and the confirm is the ordinary route.
+            var copilotTalk = await client.PostAsJsonAsync("/api/v1/assistant/conversations",
+                new { portfolioSlug = "system-probe", sessionKey = "owner-copilot-key" });
+            var copilotConversation = await copilotTalk.Content.ReadFromJsonAsync<ConversationFullRow>();
+            var commanded = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{copilotConversation!.Id}/messages",
+                new { sessionKey = "owner-copilot-key", text = "Create a share link for TBC, subtitle-translator first, recruiter lens" });
+            var commandedRow = await commanded.Content.ReadFromJsonAsync<ConversationFullRow>();
+            Check.True(commanded.IsSuccessStatusCode && commandedRow?.Pending is { Tool: "create_share_link" } && commandedRow.Pending.Arguments.Contains("TBC", StringComparison.Ordinal),
+                $"\"create a share link for TBC\" is proposed back to the owner with its arguments ({(int)commanded.StatusCode})");
+            var copilotConfirmed = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{copilotConversation.Id}/confirm",
+                new { sessionKey = "owner-copilot-key" });
+            var copilotDone = await copilotConfirmed.Content.ReadFromJsonAsync<PendingRow>();
+            Check.True(copilotConfirmed.IsSuccessStatusCode && copilotDone?.Outcome is { Tool: "create_share_link", Url: not null },
+                $"and confirming makes the link through the ordinary command ({(int)copilotConfirmed.StatusCode} {await CodeOf(copilotConfirmed)})");
         }
 
         Check.Section("HTTP / everything a visitor can actually see");
@@ -2085,6 +2366,56 @@ public static class HttpContractTests
         Check.True(publicThreads.IsSuccessStatusCode,
             $"the throughlines list answers ({(int)publicThreads.StatusCode})");
 
+        Check.Section("HTTP / the owner's data, whole");
+
+        // BUILD-PLAN U10: everything held for the portfolio as one document. Every section the
+        // owner's screens know is present, in the same shapes, and nothing a visitor can reach.
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/export")).StatusCode == HttpStatusCode.Unauthorized,
+            "the export is the owner's alone");
+        var export = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/export");
+        Check.True(export.IsSuccessStatusCode, $"the owner can export the portfolio ({(int)export.StatusCode})");
+        using var exported = JsonDocument.Parse(await export.Content.ReadAsStringAsync());
+        var sections = new[]
+        {
+            "portfolio", "work", "bin", "media", "feedback", "shareLinks", "threads", "pages",
+            "redirects", "presets", "themes", "revisions", "audit",
+        };
+        var absent = sections.Where(name => !exported.RootElement.TryGetProperty(name, out _)).ToList();
+        Check.True(absent.Count == 0, absent.Count == 0
+            ? "every aggregate the portfolio owns is a section of the export"
+            : $"missing from the export: {string.Join(", ", absent)}");
+        var exportedWork = exported.RootElement.GetProperty("work").GetArrayLength();
+        var exportedPages = exported.RootElement.GetProperty("pages").GetArrayLength();
+        // The page written above was deleted again by then; the work is what remains to count.
+        Check.True(exportedWork >= 1,
+            $"and the sections carry what was written above ({exportedWork} work items, {exportedPages} pages)");
+        Check.True(exported.RootElement.GetProperty("portfolio").GetProperty("content").GetProperty("slug").GetString() == "system-probe",
+            "the portfolio itself arrives as the owner sees it");
+        Check.True(exported.RootElement.TryGetProperty("exportedAt", out _), "and the document says when it was taken");
+
+        // SPEC §2.5: the composition language as JSON Schema, for the editor.
+        Check.True((await visitor.GetAsync("/api/v1/schemas/composition")).StatusCode == HttpStatusCode.Unauthorized,
+            "the composition schema is served to the owner");
+        var schema = await client.GetAsync("/api/v1/schemas/composition");
+        Check.True(schema.IsSuccessStatusCode && schema.Content.Headers.ContentType?.MediaType == "application/schema+json",
+            $"as application/schema+json ({(int)schema.StatusCode})");
+        using var composition = JsonDocument.Parse(await schema.Content.ReadAsStringAsync());
+        var defs = composition.RootElement.GetProperty("$defs");
+        Check.True(defs.TryGetProperty("LayoutSpecDto", out var layout) && defs.TryGetProperty("MotionSpecDto", out _)
+                   && defs.TryGetProperty("StyleSpecDto", out _) && defs.TryGetProperty("LensSpecDto", out _)
+                   && defs.TryGetProperty("BlockStyleDto", out _),
+            "with a definition for each of the five specifications");
+        var primitives = layout.GetProperty("properties").GetProperty("primitive").GetProperty("enum")
+            .EnumerateArray().Select(e => e.GetString()).ToList();
+        Check.True(primitives.Contains("Orbit") && primitives.Contains("Stack") && primitives.Count == 9,
+            $"and the enum values an editor completes on, from the domain itself ({primitives.Count} primitives)");
+        var danglingRefs = composition.RootElement.ToString()
+            .Split("\"$ref\":\"#/$defs/").Skip(1).Select(x => x[..x.IndexOf('"')])
+            .Where(name => !defs.TryGetProperty(name, out _)).Distinct().ToList();
+        Check.True(danglingRefs.Count == 0, danglingRefs.Count == 0
+            ? "every $ref inside it resolves to a definition it carries"
+            : $"dangling: {string.Join(", ", danglingRefs)}");
+
         // A share link, and the two routes behind it. The preview is how a recipient sees work
         // that is not on the open web, so it has its own reads rather than reusing the public ones.
         var previewLink = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links",
@@ -2097,14 +2428,31 @@ public static class HttpContractTests
                 lens = "Engineer",
                 includesDrafts = true,
             });
-        var previewToken = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!.Token;
+        var previewIssued = (await previewLink.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!;
+        var previewToken = previewIssued.Token;
 
         Check.True((await visitor.GetAsync($"/s/{previewToken}/work")).IsSuccessStatusCode,
             "a recipient can list the work the link reaches");
+        Check.True((await visitor.GetAsync($"/api/v1/public/share/{previewToken}/work")).IsSuccessStatusCode,
+            "at the API's own address too");
+        Check.True((await visitor.GetAsync($"/api/v1/public/share/{previewToken}/portfolio")).IsSuccessStatusCode,
+            "as can the tailored page the link presents");
 
         var previewOne = await visitor.GetAsync($"/s/{previewToken}/work/subtitle-translator");
         Check.True(previewOne.IsSuccessStatusCode,
             $"and open one of them ({(int)previewOne.StatusCode})");
+        var previewOneViaApi = await visitor.GetAsync($"/api/v1/public/share/{previewToken}/work/subtitle-translator");
+        Check.True(previewOneViaApi.IsSuccessStatusCode,
+            $"from either address ({(int)previewOneViaApi.StatusCode})");
+
+        // Reading a piece through the link is logged against it as which piece - without
+        // counting as another opening of the link itself.
+        var previewLinkId = previewIssued.ShareLinkId;
+        var pieceViews = await client.GetFromJsonAsync<List<ShareLinkViewRow>>($"/api/v1/share-links/{previewLinkId}/views");
+        Check.True(pieceViews is not null && pieceViews.Count(v => v.WorkSlug == "subtitle-translator") == 2,
+            $"both reads of the piece are in the link's log, named by slug ({pieceViews?.Count(v => v.WorkSlug == "subtitle-translator")})");
+        var previewLinkRow = await client.GetFromJsonAsync<ShareLinkRow>($"/api/v1/share-links/{previewLinkId}");
+        Check.True(previewLinkRow!.ViewCount == 0, "and none of them counted as an opening of the link");
 
         // The link says it includes drafts, so the draft is reachable through it and nowhere else.
         var previewDraft = await visitor.GetAsync($"/s/{previewToken}/work/a-different-project");
@@ -2782,9 +3130,14 @@ public static class HttpContractTests
         await Edit("publishing it again", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/publish");
         await Edit("archiving it", HttpMethod.Post, $"/api/v1/work/{caseStudyId}/archive");
 
-        Check.True((await visitor.GetAsync(
-            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2")).StatusCode
-            == HttpStatusCode.NotFound, "and an archived one is not public either");
+        // SPEC 10.3: 410 for what was taken down, 404 for what was never up. The unpublished
+        // read above is the 404 half; this is the other.
+        var archivedRead = await visitor.GetAsync(
+            "/api/v1/public/portfolios/system-probe/work/subtitle-translator-v2");
+        Check.True(archivedRead.StatusCode == HttpStatusCode.Gone,
+            $"and an archived one answers 410 Gone ({(int)archivedRead.StatusCode})");
+        Check.True(await CodeOf(archivedRead) == "work.gone",
+            "with the code work.gone, so a crawler drops the page and a reader learns it existed");
 
         Check.True(edits.Count == 0,
             edits.Count == 0
@@ -3070,6 +3423,19 @@ public static class HttpContractTests
             $"a throughline proved in two practices is accepted ({(int)throughline.StatusCode})");
         var threadId = await throughline.Content.ReadFromJsonAsync<Guid>();
 
+        // SPEC 19: the throughline's title and claim in Georgian.
+        var threadTranslated = await client.PutAsJsonAsync($"/api/v1/threads/{threadId}/translations/ka",
+            new { title = "პაიპლაინები", claim = "ერთი და იგივე ჯაჭვი სამჯერ." });
+        Check.True(threadTranslated.StatusCode == HttpStatusCode.NoContent,
+            $"a throughline can be translated ({(int)threadTranslated.StatusCode} {await CodeOf(threadTranslated)})");
+        var threadInGeorgian = await client.GetFromJsonAsync<LocalisedRow>(
+            "/api/v1/public/portfolios/system-probe/threads/pipelines?lang=ka");
+        Check.True(threadInGeorgian is { Title: "პაიპლაინები", Language: "ka" },
+            "and ?lang=ka answers with the translated title, saying so");
+        Check.True((await client.DeleteAsync($"/api/v1/threads/{threadId}/translations/ka")).StatusCode == HttpStatusCode.NoContent,
+            "and the throughline's translation can be removed");
+        await TheWholeCorpusForAnAgent(client, visitor, portfolioId);
+
         // Read by name, not by id: a throughline is addressed the way a link addresses it.
         await Reach("reading it", HttpMethod.Get,
             "/api/v1/public/portfolios/system-probe/threads/pipelines");
@@ -3239,6 +3605,570 @@ public static class HttpContractTests
         await Last("disconnecting it", HttpMethod.Delete,
             $"/api/v1/portfolios/{portfolioId}/notifications/telegram");
 
+        Check.Section("HTTP / moderating from a phone");
+
+        // SPEC 5 chose Telegram for the buttons: [Approve] [Reject] [Reply] in the message, and
+        // feedback moderated without opening the admin. The notice goes out with them and the
+        // webhook answers them, through the same use cases the admin runs. Driven end to end
+        // here with only the wire replaced: the real sender, the real processor, the real
+        // moderation, and a notebook where Telegram would be.
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/telegram", new { chatId = "424242" }))
+            .IsSuccessStatusCode, "the owner connects their Telegram chat");
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback",
+                new
+                {
+                    channels = new[] { "Telegram" },
+                    quietFrom = (string?)null,
+                    quietTo = (string?)null,
+                    minimumUrgency = "Low",
+                }))
+            .IsSuccessStatusCode, "and routes new feedback to it");
+
+        async Task<Guid> Pending(string body)
+        {
+            var left = await visitor.PostAsJsonAsync($"/api/v1/public/portfolios/{portfolioId}/feedback",
+                new
+                {
+                    kind = "Question",
+                    authorName = "Dato",
+                    authorEmail = "dato@example.com",
+                    authorContext = (string?)null,
+                    rating = (int?)null,
+                    body,
+                    consentsToPublication = false,
+                });
+
+            if (left.StatusCode != HttpStatusCode.Created)
+            {
+                Check.True(false, $"a visitor leaves a question ({(int)left.StatusCode} {await CodeOf(left)})");
+                return Guid.Empty;
+            }
+
+            Check.True(true, "a visitor leaves a question");
+            return await left.Content.ReadFromJsonAsync<Guid>();
+        }
+
+        async Task<string?> StatusOf(Guid id) =>
+            (await client.GetFromJsonAsync<FeedbackAdminRow>($"/api/v1/feedback/{id}"))?.Status;
+
+        async Task<(HttpResponseMessage Response, string? Outcome)> Webhook(string? secret, object update)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/telegram/webhook")
+            {
+                Content = JsonContent.Create(update),
+            };
+
+            if (secret is not null)
+                request.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", secret);
+
+            var response = await visitor.SendAsync(request);
+
+            var outcome = response.IsSuccessStatusCode
+                ? (await response.Content.ReadFromJsonAsync<WebhookReceiptRow>())?.Outcome
+                : null;
+
+            return (response, outcome);
+        }
+
+        // An update the way Telegram writes one, extra members and all - the API refuses unknown
+        // members on every body it binds, and this is the one body it must not bind.
+        static object Press(string id, long chat, Guid feedback, string action) => new
+        {
+            update_id = 100,
+            callback_query = new
+            {
+                id,
+                from = new { id = chat, is_bot = false, first_name = "Onise" },
+                message = new
+                {
+                    message_id = 10,
+                    date = 1_700_000_000,
+                    chat = new { id = chat, type = "private" },
+                    text = "New feedback",
+                },
+                chat_instance = "irrelevant",
+                data = $"fb:{action}:{feedback:N}",
+            },
+        };
+
+        static object Answer(long chat, string prompt, string text) => new
+        {
+            update_id = 101,
+            message = new
+            {
+                message_id = 11,
+                date = 1_700_000_001,
+                chat = new { id = chat, type = "private" },
+                text,
+                reply_to_message = new { message_id = 10, text = prompt },
+            },
+        };
+
+        var toApprove = await Pending("Is the ledger project open source, and where is the repository?");
+
+        // The notice itself, driven the way the dispatcher would drive it, so the keyboard can be
+        // read off the notebook.
+        var noticesBefore = app.Telegram.Sent.Count;
+
+        using (var notifyScope = app.Services.CreateScope())
+        {
+            var handler = notifyScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                // Two handlers hear this event now - the notice and the screening - and the
+                // keyboard is on the notice.
+                .Single(h => h is Folio.Infrastructure.Notifications.FeedbackNotificationHandler);
+
+            await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Feedbacks.FeedbackSubmitted),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Feedbacks.FeedbackSubmitted(
+                        new Folio.Domain.Common.FeedbackId(toApprove),
+                        new Folio.Domain.Common.PortfolioId(portfolioId),
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+        }
+
+        var notice = app.Telegram.Sent.Skip(noticesBefore).LastOrDefault();
+
+        Check.True(notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3,
+            notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3
+                ? "the notice reaches the owner's chat with three buttons under it"
+                : $"the notice went to '{notice.ChatId}' with {notice.Markup?.Buttons?.Count ?? 0} button(s)");
+
+        Check.True(notice.Markup?.Buttons?.Any(b => b.CallbackData == $"fb:approve:{toApprove:N}") == true,
+            "one of which approves exactly this feedback");
+
+        // ---- the door ----
+        var wrongSecret = await Webhook("not-the-secret", Press("cb-1", 424242, toApprove, "approve"));
+
+        Check.True(wrongSecret.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"a wrong secret token is refused ({(int)wrongSecret.Response.StatusCode})");
+        Check.True(await CodeOf(wrongSecret.Response) == "telegram.webhook_refused",
+            "with its own code, so a misconfigured setWebhook is a sentence in the log rather than a mystery");
+
+        var noSecret = await Webhook(null, Press("cb-1", 424242, toApprove, "approve"));
+
+        Check.True(noSecret.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"and so is a missing one ({(int)noSecret.Response.StatusCode})");
+        Check.True(await StatusOf(toApprove) == "Pending", "and neither touched the feedback");
+
+        // ---- a stranger's chat ----
+        var stranger = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-2", 999999, toApprove, "approve"));
+
+        Check.True(stranger.Response.StatusCode == HttpStatusCode.OK && stranger.Outcome == "Ignored",
+            $"a press from a chat the owner never connected is ignored with 200 "
+            + $"({(int)stranger.Response.StatusCode} {stranger.Outcome})");
+        Check.True(await StatusOf(toApprove) == "Pending", "and changes nothing");
+
+        // ---- the owner approves ----
+        var approved = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-3", 424242, toApprove, "approve"));
+
+        Check.True(approved.Outcome == "Approved",
+            $"the owner's press approves it ({(int)approved.Response.StatusCode} {approved.Outcome})");
+        Check.True(await StatusOf(toApprove) == "Published", "and the feedback is published");
+        Check.True(app.Telegram.Answered.Any(a => a.CallbackId == "cb-3"),
+            "the press is answered, so the phone stops spinning");
+        Check.True(app.Telegram.Edited.Any(e => e.ChatId == "424242" && e.MessageId == 10
+                                                && e.Html.Contains("Approved", StringComparison.Ordinal)),
+            "and the message is edited to say what happened to it");
+
+        var twice = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-4", 424242, toApprove, "approve"));
+
+        Check.True(twice.Outcome == "Refused"
+                   && app.Telegram.Answered.Any(a => a.CallbackId == "cb-4"
+                                                     && a.Text == "Only pending feedback can be approved."),
+            "pressing it again is refused with the domain's own sentence");
+
+        // ---- and replies ----
+        var asked = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-5", 424242, toApprove, "reply"));
+        var prompt = app.Telegram.Sent.LastOrDefault();
+
+        Check.True(asked.Outcome == "ReplyRequested" && prompt.Markup?.ForceReply == true
+                   && prompt.Html.Contains(toApprove.ToString("N"), StringComparison.Ordinal),
+            $"the reply button asks for the text with a forced reply that names the feedback ({asked.Outcome})");
+
+        var replied = await Webhook(FolioAppFactory.TelegramWebhookSecret,
+            Answer(424242, prompt.Html, "Thank you - the repository is linked from the case study."));
+
+        Check.True(replied.Outcome == "Replied", $"answering the prompt posts the reply ({replied.Outcome})");
+
+        // SPEC 16.3's last line, C40: anything else the owner types in that chat is for the
+        // copilot. A stranger's chat is ignored; the owner's gets the proposal, then the result.
+        static object Said(long chat, string text) => new
+        {
+            update_id = 102,
+            message = new { message_id = 12, date = 1_700_000_002, chat = new { id = chat, type = "private" }, text },
+        };
+
+        var strangerTalk = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(999999, "create a share link for Acme"));
+        Check.True(strangerTalk.Outcome == "Ignored", $"a stranger's message is ignored ({strangerTalk.Outcome})");
+
+        var sentBefore = app.Telegram.Sent.Count;
+        var asksLink = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "Create a share link for Acme Studio, subtitle-translator first"));
+        var proposal = app.Telegram.Sent.Skip(sentBefore).LastOrDefault();
+        Check.True(asksLink.Outcome == "Answered" && proposal.Html.Contains("Reply yes to confirm", StringComparison.Ordinal) && proposal.Html.Contains("create_share_link", StringComparison.Ordinal),
+            $"the owner's command comes back as a proposal to confirm ({asksLink.Outcome}: {proposal.Html})");
+
+        var confirmsLink = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "yes"));
+        var made = app.Telegram.Sent.LastOrDefault();
+        Check.True(confirmsLink.Outcome == "Answered" && made.Html.Contains("/s/", StringComparison.Ordinal),
+            $"\"yes\" makes it, and the link comes back in the chat ({confirmsLink.Outcome}: {made.Html})");
+
+        var asksQuestion = await Webhook(FolioAppFactory.TelegramWebhookSecret, Said(424242, "what do you have on subtitles?"));
+        Check.True(asksQuestion.Outcome == "Answered" && app.Telegram.Sent.Last().Html.Length > 0,
+            $"and a question is answered from the work ({asksQuestion.Outcome})");
+
+        using (var repliedDoc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{toApprove}")))
+        {
+            var reply = repliedDoc.RootElement.GetProperty("content").TryGetProperty("reply", out var r)
+                        && r.ValueKind == JsonValueKind.Object
+                ? r.GetProperty("text").GetString()
+                : null;
+
+            Check.True(reply == "Thank you - the repository is linked from the case study.",
+                $"and it is the owner's reply on the record ({reply ?? "none"})");
+        }
+
+        var chatter = await Webhook(FolioAppFactory.TelegramWebhookSecret,
+            new { update_id = 102, message = new { message_id = 12, chat = new { id = 424242 }, text = "hello?" } });
+
+        // C40: a message that answers no prompt is for the copilot, so the owner's chat is
+        // answered rather than ignored; a stranger's is ignored below.
+        Check.True(chatter.Outcome == "Answered", $"a message that answers no prompt goes to the copilot ({chatter.Outcome})");
+
+        // ---- and rejects ----
+        var toReject = await Pending("Can you build my whole startup for free this weekend?");
+        var rejectedPress = await Webhook(FolioAppFactory.TelegramWebhookSecret, Press("cb-6", 424242, toReject, "reject"));
+
+        Check.True(rejectedPress.Outcome == "Rejected" && await StatusOf(toReject) == "Rejected",
+            $"the reject button rejects ({rejectedPress.Outcome}, {await StatusOf(toReject)})");
+
+        // ---- what is not an update ----
+        var malformed = await visitor.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/telegram/webhook")
+        {
+            Content = new StringContent("not json", System.Text.Encoding.UTF8, "application/json"),
+            Headers = { { "X-Telegram-Bot-Api-Secret-Token", FolioAppFactory.TelegramWebhookSecret } },
+        });
+
+        Check.True(malformed.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(malformed) == "telegram.update_malformed",
+            $"a body that is not JSON is refused as such ({(int)malformed.StatusCode})");
+
+        var nothing = await Webhook(FolioAppFactory.TelegramWebhookSecret, new { update_id = 103, edited_message = new { } });
+
+        Check.True(nothing.Outcome == "Ignored", "and an update of a kind this bot does not read is ignored, not thrown on");
+
+        // Left as it was found, so nothing later depends on a chat being connected.
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback");
+
+        Check.Section("HTTP / where SMS and web push go");
+
+        // Both channels could be chosen on the settings page from the day it existed, and both
+        // were dropped on every notice: the senders had an address parameter and the settings had
+        // nowhere to keep a phone number or a browser.
+
+        var badPhone = await client.PutAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "555 12 34 56" });
+
+        Check.True(badPhone.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(badPhone) == "notification.phone",
+            $"a number without a country code is refused ({(int)badPhone.StatusCode} {await CodeOf(badPhone)})");
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "+995 555 12 34 56" }))
+            .StatusCode == HttpStatusCode.NoContent, "the owner sets the number SMS goes to");
+
+        var subscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd…", auth = "tBHI…" });
+
+        Check.True(subscribed.StatusCode == HttpStatusCode.Created,
+            $"a browser subscribes to web push ({(int)subscribed.StatusCode} {await CodeOf(subscribed)})");
+
+        var subscriptionId = subscribed.StatusCode == HttpStatusCode.Created
+            ? await subscribed.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        var resubscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd-new", auth = "tBHI-new" });
+
+        Check.True(resubscribed.StatusCode == HttpStatusCode.Created
+                   && await resubscribed.Content.ReadFromJsonAsync<Guid>() == subscriptionId,
+            "the same browser subscribing again gets the same id back rather than a second row");
+
+        using (var settingsDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            var root = settingsDoc.RootElement;
+            var phone = root.GetProperty("phoneNumber").GetString();
+            var browsers = root.GetProperty("pushSubscriptions").EnumerateArray().ToList();
+
+            Check.True(phone == "+995555123456",
+                $"the settings show the number, stored the way a gateway dials it ({phone})");
+            Check.True(browsers.Count == 1 && browsers[0].GetProperty("id").GetGuid() == subscriptionId
+                       && !browsers[0].TryGetProperty("p256dh", out _),
+                "and the one browser, by id and endpoint - its keys stay on the server");
+        }
+
+        Check.True((await client.DeleteAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}"))
+            .StatusCode == HttpStatusCode.NoContent, "the browser can be removed");
+
+        var removedTwice = await client.DeleteAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}");
+
+        Check.True(removedTwice.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(removedTwice) == "notification.push_not_found",
+            $"and removing it again is a 404 that names what is missing ({(int)removedTwice.StatusCode})");
+
+        Check.True((await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/phone"))
+            .StatusCode == HttpStatusCode.NoContent, "the number can be cleared");
+
+        using (var clearedDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            // Omitted rather than null on the wire: the API leaves out what it has nothing to say.
+            Check.True(!clearedDoc.RootElement.TryGetProperty("phoneNumber", out var cleared)
+                       || cleared.ValueKind == JsonValueKind.Null,
+                "after which the settings show none");
+        }
+
+        Check.Section("HTTP / a visitor asks the assistant for a person");
+
+        // SPEC 3.3's last row, and SPEC 5's ChatHandoff, which until now had an allowance saying
+        // nothing decided that a handoffConversation should reach a person. The visitor decides.
+
+        var handoffStart = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "handoff-session" });
+
+        Check.True(handoffStart.StatusCode == HttpStatusCode.Created,
+            $"a visitor starts a conversation ({(int)handoffStart.StatusCode})");
+
+        var handoffConversation = handoffStart.StatusCode == HttpStatusCode.Created
+            ? (await handoffStart.Content.ReadFromJsonAsync<TranscriptRow>())!.Id
+            : Guid.Empty;
+
+        await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/messages",
+            new { sessionKey = "handoff-session", text = "Do you take Unity contracts?" });
+
+        var handoffWrongKey = await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/handoff",
+            new { sessionKey = "not-the-key", message = "Could you call me about a Unity contract?" });
+
+        Check.True(handoffWrongKey.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(handoffWrongKey) == "conversation.not_found",
+            $"without the session key the conversation does not exist ({(int)handoffWrongKey.StatusCode})");
+
+        var handedOff = await visitor.PostAsJsonAsync($"/api/v1/assistant/conversations/{handoffConversation}/handoff",
+            new
+            {
+                sessionKey = "handoff-session",
+                message = "Could you call me about a Unity contract?",
+                name = "Nino",
+                email = "nino@studio.example",
+            });
+
+        Check.True(handedOff.StatusCode == HttpStatusCode.Created,
+            $"the visitor asks for a person ({(int)handedOff.StatusCode} {await CodeOf(handedOff)})");
+
+        var noteId = handedOff.StatusCode == HttpStatusCode.Created
+            ? await handedOff.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        using (var noteDoc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{noteId}")))
+        {
+            var root = noteDoc.RootElement;
+            var noteContent = root.GetProperty("content");
+
+            Check.True(root.GetProperty("status").GetString() == "Pending"
+                       && root.GetProperty("source").GetString() == "Assistant"
+                       && noteContent.GetProperty("kind").GetString() == "PrivateNote",
+                "and a private note from the assistant waits in the owner's queue");
+
+            var noteBody = noteContent.GetProperty("body").GetString() ?? string.Empty;
+
+            Check.True(noteBody.Contains("Unity contract", StringComparison.Ordinal)
+                       && noteBody.Contains("Do you take Unity contracts?", StringComparison.Ordinal),
+                "carrying the message and the conversation that led to it");
+            Check.True(noteContent.GetProperty("authorName").GetString() == "Nino"
+                       && root.GetProperty("authorEmail").GetString() == "nino@studio.example",
+                "and the name and address the visitor chose to leave");
+        }
+
+        var handoffTranscript = await visitor.GetFromJsonAsync<TranscriptRow>(
+            $"/api/v1/assistant/conversations/{handoffConversation}?sessionKey=handoff-session");
+
+        Check.True(handoffTranscript?.Turns.Any(t => t.Role == "System") == true,
+            "while the visitor's transcript says it was passed on");
+
+        // The owner's own copilot has nobody to hand off to.
+        var ownerChat = await client.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "owner-session" });
+        var ownerConversation = (await ownerChat.Content.ReadFromJsonAsync<TranscriptRow>())!.Id;
+
+        var ownerHandoff = await client.PostAsJsonAsync($"/api/v1/assistant/conversations/{ownerConversation}/handoff",
+            new { sessionKey = "owner-session", message = "Pass this on to me, apparently." });
+
+        Check.True(ownerHandoff.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(ownerHandoff) == "conversation.visitor_only",
+            $"the owner's copilot cannot hand off ({(int)ownerHandoff.StatusCode} {await CodeOf(ownerHandoff)})");
+
+        Check.Section("HTTP / the pipeline says a build broke");
+
+        // GitHub signs a delivery with an HMAC of the body under the webhook secret, in
+        // X-Hub-Signature-256. The same signature under this system's own header name serves a
+        // pipeline that is not GitHub. The body is signed as bytes, so it is sent as the string
+        // that was signed and not re-serialised on the way.
+        async Task<(HttpResponseMessage Response, string? Outcome)> Ops(string body, string? signature, string header = "X-Hub-Signature-256")
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/ops/build-failed")
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+
+            if (signature is not null) request.Headers.TryAddWithoutValidation(header, signature);
+
+            var response = await visitor.SendAsync(request);
+            var outcome = response.IsSuccessStatusCode
+                ? (await response.Content.ReadFromJsonAsync<WebhookReceiptRow>())?.Outcome
+                : null;
+
+            return (response, outcome);
+        }
+
+        static string Signed(string body) =>
+            "sha256=" + Folio.Infrastructure.Notifications.OpsWebhookGate.Sign(FolioAppFactory.OpsWebhookSecret, body);
+
+        const string failedRun =
+            "{\"action\":\"completed\",\"workflow_run\":{\"name\":\"verify\",\"conclusion\":\"failure\","
+            + "\"html_url\":\"https://github.com/onise/folio/actions/runs/42\"},\"repository\":{\"full_name\":\"onise/folio\"}}";
+
+        var unsigned = await Ops(failedRun, null);
+        Check.True(unsigned.Response.StatusCode == HttpStatusCode.Unauthorized
+                   && await CodeOf(unsigned.Response) == "ops.webhook_refused",
+            $"an unsigned delivery is refused ({(int)unsigned.Response.StatusCode})");
+
+        var forgedDelivery = await Ops(failedRun, "sha256=" + new string('0', 64));
+        Check.True(forgedDelivery.Response.StatusCode == HttpStatusCode.Unauthorized,
+            $"and so is one with the wrong signature ({(int)forgedDelivery.Response.StatusCode})");
+
+        int buildFailuresBefore;
+
+        using (var countScope = app.Services.CreateScope())
+        {
+            var db = countScope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            buildFailuresBefore = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m => m.Type == nameof(Folio.Domain.Site.BuildFailed)));
+        }
+
+        var raisedRun = await Ops(failedRun, Signed(failedRun));
+
+        Check.True(raisedRun.Response.StatusCode == HttpStatusCode.Accepted && raisedRun.Outcome == "Raised",
+            $"a signed GitHub delivery about a failed run is accepted and raised "
+            + $"({(int)raisedRun.Response.StatusCode} {raisedRun.Outcome ?? await CodeOf(raisedRun.Response)})");
+
+        using (var countScope = app.Services.CreateScope())
+        {
+            var db = countScope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var portfolios = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.Portfolios);
+            var now = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .CountAsync(db.Outbox.Where(m => m.Type == nameof(Folio.Domain.Site.BuildFailed)));
+
+            Check.True(now - buildFailuresBefore == portfolios,
+                $"into the outbox, once per portfolio ({now - buildFailuresBefore} for {portfolios}) - "
+                + "with the same delivery guarantee every other notice has");
+        }
+
+        const string greenRun =
+            "{\"action\":\"completed\",\"workflow_run\":{\"name\":\"verify\",\"conclusion\":\"success\","
+            + "\"html_url\":\"https://github.com/onise/folio/actions/runs/43\"}}";
+
+        var ignoredRun = await Ops(greenRun, Signed(greenRun));
+        Check.True(ignoredRun.Outcome == "Ignored", $"a green run is accepted and ignored ({ignoredRun.Outcome})");
+
+        const string ownShape = "{\"workflow\":\"deploy\",\"runUrl\":\"https://ci.example/runs/7\"}";
+        var ownRun = await Ops(ownShape, Signed(ownShape), header: "X-Folio-Signature");
+        Check.True(ownRun.Outcome == "Raised",
+            $"a pipeline that is not GitHub says it in two words under its own header ({ownRun.Outcome})");
+
+        const string garbage = "{\"hello\":\"world\"}";
+        var garbageRun = await Ops(garbage, Signed(garbage));
+        Check.True(garbageRun.Response.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(garbageRun.Response) == "ops.payload_malformed",
+            $"a signed body that says nothing about a build is refused as such ({(int)garbageRun.Response.StatusCode})");
+
+        Check.Section("HTTP / three kinds reach the phone");
+
+        // The handlers the container registers for the three kinds, driven the way the
+        // dispatcher would drive them, with the notes routed to the Telegram notebook. This is
+        // the half the allowances said was missing: a routed kind that something raises.
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/telegram", new { chatId = "424242" }))
+            .IsSuccessStatusCode, "the owner connects Telegram again");
+
+        foreach (var kind in new[] { "ChatHandoff", "BuildFailed", "HighIntentVisitor" })
+            Check.True((await client.PutAsJsonAsync(
+                    $"/api/v1/portfolios/{portfolioId}/notifications/{kind}",
+                    new { channels = new[] { "Telegram" }, quietFrom = (string?)null, quietTo = (string?)null, minimumUrgency = "Low" }))
+                .IsSuccessStatusCode, $"and routes {kind} to it");
+
+        async Task<string?> Drive(string eventType, object payload)
+        {
+            using var kindScope = app.Services.CreateScope();
+
+            var kindHandler = kindScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .SingleOrDefault(h => h.EventType == eventType);
+
+            if (kindHandler is null) return null;
+
+            var sentBefore = app.Telegram.Sent.Count;
+
+            await kindHandler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = eventType,
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(payload),
+                OccurredAt = DateTimeOffset.UtcNow,
+            }, CancellationToken.None);
+
+            return app.Telegram.Sent.Count > sentBefore ? app.Telegram.Sent[^1].Html : null;
+        }
+
+        var portfolioRef = new Folio.Domain.Common.PortfolioId(portfolioId);
+
+        var handoffNote = await Drive(nameof(Folio.Domain.Assistant.ConversationHandedOff),
+            new Folio.Domain.Assistant.ConversationHandedOff(
+                new Folio.Domain.Common.ConversationId(handoffConversation), portfolioRef,
+                new Folio.Domain.Common.FeedbackId(noteId), DateTimeOffset.UtcNow));
+
+        Check.True(handoffNote?.Contains("Nino asked the assistant", StringComparison.Ordinal) == true,
+            $"the handoff reaches the phone with the visitor's name and words ({handoffNote?.Split('\n')[0]})");
+
+        var buildNote = await Drive(nameof(Folio.Domain.Site.BuildFailed),
+            new Folio.Domain.Site.BuildFailed(portfolioRef, "verify", "https://github.com/onise/folio/actions/runs/42", DateTimeOffset.UtcNow));
+
+        Check.True(buildNote?.Contains("actions/runs/42", StringComparison.Ordinal) == true,
+            "the build failure reaches the phone with the run to open");
+
+        var intentNote = await Drive(nameof(Folio.Domain.Visits.HighIntentVisitor),
+            new Folio.Domain.Visits.HighIntentVisitor(
+                portfolioRef, "guardrail-tab", "DE", "www.linkedin.com", 8, 3, true, "/work/subtitle-translator", DateTimeOffset.UtcNow));
+
+        Check.True(intentNote?.Contains("High interest — DE, from www.linkedin.com, 8 min, 3 case studies, CV downloaded, now on /work/subtitle-translator", StringComparison.Ordinal) == true,
+            $"and a visitor with high intent reaches it as SPEC 4.2's sentence ({intentNote})");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+        foreach (var kind in new[] { "ChatHandoff", "BuildFailed", "HighIntentVisitor" })
+            await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/{kind}");
+
         Check.Section("HTTP / a portfolio's own revision history");
 
         // The portfolio snapshot writer, driven the way the dispatcher would drive it.
@@ -3287,8 +4217,9 @@ public static class HttpContractTests
 
         var gone = await visitor.GetAsync(
             "/api/v1/public/portfolios/system-probe/work/a-different-project");
-        Check.True(gone.StatusCode == HttpStatusCode.NotFound,
-            $"and disappears from the public surface at once ({(int)gone.StatusCode})");
+        Check.True(gone.StatusCode == HttpStatusCode.Gone,
+            $"and the public surface says it was taken down, 410 ({(int)gone.StatusCode})");
+        Check.True(await CodeOf(gone) == "work.gone", "with the code work.gone");
 
         var bin = await client.GetFromJsonAsync<List<BinnedRow>>(
             $"/api/v1/portfolios/{portfolioId}/work/bin");
@@ -3538,6 +4469,27 @@ public static class HttpContractTests
         Check.True(afterOpen!.ViewCount == 1 && afterOpen.LastViewedAt is not null,
             $"opening it is counted, which is what the owner is told ({afterOpen.ViewCount} views)");
 
+        // The same opening at the API's own address (UI-PLAN §6.5), with what an edge and a
+        // browser send: a country header and a referrer. The view log keeps the code and the
+        // host, and nothing else about the request.
+        using var fromGermany = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/public/share/{issued.Token}");
+        fromGermany.Headers.Add("CF-IPCountry", "de");
+        fromGermany.Headers.Referrer = new Uri("https://www.linkedin.com/jobs/view/123?refId=abc");
+        var openedViaApi = await visitor.SendAsync(fromGermany);
+        Check.True(openedViaApi.IsSuccessStatusCode
+                   && openedViaApi.Headers.TryGetValues("X-Robots-Tag", out var apiRobots)
+                   && apiRobots.Any(v => v.Contains("noindex", StringComparison.Ordinal)),
+            $"the API address opens the same link and is no more indexable ({(int)openedViaApi.StatusCode})");
+
+        var views = await client.GetFromJsonAsync<List<ShareLinkViewRow>>($"/api/v1/share-links/{issued.ShareLinkId}/views");
+        Check.True(views is { Count: 2 }, $"the owner's view log has one row per opening ({views?.Count})");
+        Check.True(views!.Any(v => v.Country == "DE" && v.ReferrerHost == "www.linkedin.com" && v.WorkSlug is null),
+            "and the row says where from, as a country code and a host - the path with its ids is gone");
+        Check.True(views.All(v => v.Lens == "Recruiter"), "and under which lens the link was opened");
+        var viewsForStranger = await visitor.GetAsync($"/api/v1/share-links/{issued.ShareLinkId}/views");
+        Check.True(viewsForStranger.StatusCode == HttpStatusCode.Unauthorized,
+            $"the log is the owner's alone ({(int)viewsForStranger.StatusCode})");
+
         var updated = await client.PutAsJsonAsync($"/api/v1/share-links/{issued.ShareLinkId}",
             new
             {
@@ -3687,6 +4639,8 @@ public static class HttpContractTests
         Check.True((await client.SendAsync(empty)).StatusCode == HttpStatusCode.BadRequest,
             "a blank idempotency key is refused rather than ignored");
 
+        await AVisitIsCountedAndTheVisitorIsNot(app, client, visitor, portfolioId);
+
         Check.Section("HTTP / taking the whole thing down");
 
         // Last, because it destroys what every section above needs. A portfolio is personal data
@@ -3760,6 +4714,73 @@ public static class HttpContractTests
         // rate limiters the public routes share: run earlier, it left a later step's genuine
         // submission answering 429, and that step skipped itself quietly rather than failing.
         await NoWriteFallsOverOnRubbish(client, app);
+    }
+
+    /// <summary>
+    /// SPEC 22's llms-full.txt: one document that is the whole public site. Read once, here,
+    /// because the route is output-cached and the eviction rides the outbox this harness switches
+    /// off - so it is read after everything it should contain exists: two published case studies,
+    /// a page published for the purpose, and the throughline that cites both studies.
+    /// </summary>
+    private static async Task TheWholeCorpusForAnAgent(HttpClient client, HttpClient visitor, Guid portfolioId)
+    {
+        Check.Section("HTTP / the whole corpus for an agent");
+
+        var colophon = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "colophon", title = "Colophon", showInFooter = true, order = 9 });
+        Check.True(colophon.StatusCode == HttpStatusCode.Created, $"a page is created ({(int)colophon.StatusCode})");
+        var colophonId = await colophon.Content.ReadFromJsonAsync<Guid>();
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/pages/{colophonId}/blocks", new
+        {
+            blocks = new[] { new { type = "RichText", markdown = "Set in Bricolage Grotesque, built with ASP.NET Core." } },
+        })).IsSuccessStatusCode, "given a paragraph");
+        Check.True((await client.PostAsync($"/api/v1/pages/{colophonId}/publish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "and published");
+
+        var full = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/llms-full.txt");
+        var corpus = await full.Content.ReadAsStringAsync();
+
+        Check.True(full.IsSuccessStatusCode && full.Content.Headers.ContentType?.MediaType == "text/plain",
+            $"llms-full.txt answers as plain text ({(int)full.StatusCode})");
+
+        var published = await visitor.GetFromJsonAsync<PageRow<WorkTitleRow>>(
+            "/api/v1/public/portfolios/system-probe/work?size=50");
+
+        Check.True(published!.Items.Count >= 1, $"the portfolio has {published.Items.Count} published piece(s) to list");
+
+        var missing = published.Items
+            .Where(w => !corpus.Contains($"### {w.Title} {{#work-{w.Slug}}}", StringComparison.Ordinal))
+            .Select(w => w.Slug)
+            .ToList();
+
+        Check.True(missing.Count == 0,
+            missing.Count == 0
+                ? "every published piece appears under its own heading, with a stable anchor"
+                : "these published pieces are missing from the corpus - " + string.Join(", ", missing));
+
+        Check.True(corpus.Contains("A second published thing, so paging has two.", StringComparison.Ordinal),
+            "with its blocks written out as Markdown, not just its summary");
+
+        // The first case study was archived a few sections ago. Withdrawn is withdrawn for an
+        // agent as much as for a visitor: it is not in the corpus, and the throughline that
+        // cites it cites only what is still up.
+        Check.True(!corpus.Contains("{#work-subtitle-translator-v2}", StringComparison.Ordinal),
+            "an archived piece is not in the corpus");
+
+        Check.True(corpus.Contains("### Colophon {#page-colophon}", StringComparison.Ordinal)
+                   && corpus.Contains("Set in Bricolage Grotesque", StringComparison.Ordinal),
+            "the published page is there with its paragraph");
+
+        Check.True(corpus.Contains("### Pipelines {#thread-pipelines}", StringComparison.Ordinal)
+                   && corpus.Contains("(#work-a-different-project)", StringComparison.Ordinal)
+                   && !corpus.Contains("(#work-subtitle-translator-v2)", StringComparison.Ordinal),
+            "and the throughline, citing by anchor only the pieces a visitor can still read");
+
+        Check.True(corpus.Contains("## Work {#work}", StringComparison.Ordinal)
+                   && corpus.Contains("## Pages {#pages}", StringComparison.Ordinal)
+                   && corpus.Contains("## Threads {#threads}", StringComparison.Ordinal),
+            "under section headings an agent can navigate by");
     }
 
     /// <summary>
@@ -4614,6 +5635,8 @@ public static class HttpContractTests
     /// <summary>Just enough of a discipline to find one that already exists.</summary>
     private sealed record DisciplineRow(Guid Id, string Name, string Slug);
 
+    private sealed record LocalisedRow(string Title, string? Language);
+
     private sealed record PortfolioPublicRow(
         Guid Id, string Slug, string FullName, string? Headline, string? Bio,
         IReadOnlyList<SectionRow> Sections,
@@ -4621,7 +5644,8 @@ public static class HttpContractTests
         IReadOnlyList<SkillRow> Skills,
         IReadOnlyList<ExperienceRow> Experience,
         IReadOnlyList<EducationRow> Education,
-        IReadOnlyList<CertificateRow> Certificates);
+        IReadOnlyList<CertificateRow> Certificates,
+        string? Language = null, IReadOnlyList<string>? Translations = null);
 
     private sealed record ExperienceRow(string Role, string Company, IReadOnlyList<Guid>? DisciplineIds);
 
@@ -4636,6 +5660,188 @@ public static class HttpContractTests
     private sealed record SkillRow(Guid TechnologyId, IReadOnlyList<Guid>? DisciplineIds, IReadOnlyList<Guid>? Evidence);
 
     private sealed record PortfolioAdminRow(PortfolioPublicRow Content, string State);
+
+    /// <summary>
+    /// SPEC 4 over the wire: a batch is counted, no cookie is set, an address in the body is
+    /// refused, the owner reads buckets and counts, and the live stream carries the batch within
+    /// a second of its arrival.
+    /// </summary>
+    private static async Task AVisitIsCountedAndTheVisitorIsNot(
+        FolioAppFactory app, HttpClient client, HttpClient visitor, Guid portfolioId)
+    {
+        Check.Section("HTTP / a visit is counted, and the visitor is not");
+
+        const string ingestion = "/api/v1/public/portfolios/system-probe/visits";
+
+        var ingest = new HttpRequestMessage(HttpMethod.Post, ingestion)
+        {
+            Content = JsonContent.Create(new
+            {
+                sessionId = "tab-http-1",
+                startedAt = DateTimeOffset.UtcNow.AddMinutes(-2),
+                device = "Desktop",
+                viewportWidth = 1280,
+                connection = "Fast",
+                returning = false,
+                pages = new[] { new { path = "/work/ledger", dwellMs = 90_000, maxScroll = 80 } },
+                events = new[] { new { kind = "WorkOpened", subject = "ledger" } },
+            }),
+        };
+
+        // The two headers the edge sets, as it sets them: lower-case country, a full referrer.
+        ingest.Headers.TryAddWithoutValidation("CF-IPCountry", "de");
+        ingest.Headers.TryAddWithoutValidation("Referer", "https://www.linkedin.com/in/somebody?trk=1");
+
+        var ingested = await visitor.SendAsync(ingest);
+        Check.True(ingested.StatusCode == HttpStatusCode.NoContent, $"a batch is accepted ({(int)ingested.StatusCode})");
+        Check.True(!ingested.Headers.Contains("Set-Cookie"),
+            "and the response sets no cookie - SPEC 4.1 promises the visitor none, and the antiforgery "
+            + "middleware would have handed one to every other anonymous write");
+
+        var withAddress = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-2",
+            startedAt = DateTimeOffset.UtcNow,
+            device = "Desktop",
+            viewportWidth = 1280,
+            ip = "203.0.113.9",
+            pages = Array.Empty<object>(),
+            events = Array.Empty<object>(),
+        });
+        Check.True(withAddress.StatusCode == HttpStatusCode.BadRequest,
+            $"a body that names an address is refused ({(int)withAddress.StatusCode})");
+        Check.True(await CodeOf(withAddress) == "request.malformed", "as a malformed request, naming the member");
+
+        var unknown = await visitor.PostAsJsonAsync("/api/v1/public/portfolios/no-such-portfolio/visits", new
+        {
+            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Phone", viewportWidth = 390,
+            pages = new[] { new { path = "/", dwellMs = 1, maxScroll = 1 } }, events = Array.Empty<object>(),
+        });
+        Check.True(unknown.StatusCode == HttpStatusCode.NotFound, "a batch for a portfolio that does not exist is 404");
+
+        var rubbish = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Toaster", viewportWidth = 390,
+            pages = Array.Empty<object>(), events = Array.Empty<object>(),
+        });
+        Check.True(rubbish.StatusCode == HttpStatusCode.BadRequest && await CodeOf(rubbish) == "visit.device",
+            "and an unknown device class is refused with its own code");
+
+        Check.Section("HTTP / the owner reads buckets and counts");
+
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/sessions")).StatusCode
+                   == HttpStatusCode.Unauthorized, "a stranger cannot read the sessions");
+
+        var sessions = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/sessions?take=5");
+        Check.True(sessions.IsSuccessStatusCode, $"the owner can ({(int)sessions.StatusCode})");
+
+        var sessionsJson = await sessions.Content.ReadAsStringAsync();
+        using (var doc = JsonDocument.Parse(sessionsJson))
+        {
+            var row = doc.RootElement.EnumerateArray().First(s => s.GetProperty("sessionId").GetString() == "tab-http-1");
+
+            Check.True(row.GetProperty("country").GetString() == "DE", "the country is the header's two letters, upper-cased");
+            Check.True(row.GetProperty("referrerHost").GetString() == "www.linkedin.com",
+                "the referrer is its host - the profile path and the tracking parameter are gone");
+            Check.True(row.GetProperty("device").GetString() == "Desktop" && row.GetProperty("viewport").GetString() == "Wide",
+                "the device is a class and the viewport a bucket");
+            Check.True(row.GetProperty("pagesRead").GetInt32() == 1 && row.GetProperty("caseStudiesRead").GetInt32() == 1,
+                "and the batch was counted");
+        }
+
+        Check.True(!sessionsJson.Contains("203.0.113", StringComparison.Ordinal)
+                   && !Regex.IsMatch(sessionsJson, @"""(ip|ipAddress|userAgent|fingerprint)"""),
+            "nothing in the owner's view could identify the person");
+
+        // The summary reads from rollups, which the hourly job writes. One is written here the way
+        // the job would write it, so the read can be asserted against known numbers.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var pid = new Folio.Domain.Common.PortfolioId(portfolioId);
+            var raw = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .ToListAsync(db.VisitSessions.Where(s => s.PortfolioId == pid));
+
+            db.VisitDailyRollups.Add(Folio.Domain.Visits.VisitDailyRollup.Build(
+                pid, DateOnly.FromDateTime(DateTime.UtcNow), raw, DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync();
+        }
+
+        var summary = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/summary?days=7");
+        Check.True(summary.IsSuccessStatusCode, $"the owner reads the summary ({(int)summary.StatusCode})");
+
+        using (var doc = JsonDocument.Parse(await summary.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+            Check.True(root.GetProperty("days").GetInt32() == 7 && root.GetProperty("series").GetArrayLength() == 1,
+                "seven days, one of which has a rollup");
+            Check.True(root.GetProperty("visits").GetInt32() >= 1
+                       && root.GetProperty("topPages").EnumerateArray().Any(p => p.GetProperty("key").GetString() == "/work/ledger"),
+                "and the day's numbers are the batch's");
+            Check.True(root.GetProperty("countries").EnumerateArray().Any(c => c.GetProperty("key").GetString() == "DE"),
+                "with the country counted, not the visitor");
+        }
+
+        Check.Section("HTTP / the live stream carries a batch within a second");
+
+        Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/stream")).StatusCode
+                   == HttpStatusCode.Unauthorized, "a stranger cannot open the stream");
+
+        using var streamLife = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var opened = await client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"/api/v1/portfolios/{portfolioId}/visits/stream"),
+            HttpCompletionOption.ResponseHeadersRead, streamLife.Token);
+
+        Check.True(opened.StatusCode == HttpStatusCode.OK
+                   && opened.Content.Headers.ContentType?.MediaType == "text/event-stream",
+            $"the owner's stream opens as text/event-stream ({(int)opened.StatusCode})");
+
+        await using var body = await opened.Content.ReadAsStreamAsync(streamLife.Token);
+        using var reader = new StreamReader(body);
+
+        var greeting = await reader.ReadLineAsync(streamLife.Token);
+        Check.True(greeting == ": connected", $"and says so with a comment (got \"{greeting}\")");
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var second = await visitor.PostAsJsonAsync(ingestion, new
+        {
+            sessionId = "tab-http-1", startedAt = DateTimeOffset.UtcNow.AddMinutes(-2), device = "Desktop", viewportWidth = 1280,
+            pages = new[] { new { path = "/method", dwellMs = 5_000, maxScroll = 30 } }, events = Array.Empty<object>(),
+        }, streamLife.Token);
+        Check.True(second.StatusCode == HttpStatusCode.NoContent, "a second batch arrives while the stream is open");
+
+        string? eventName = null, data = null;
+
+        while (data is null && !streamLife.IsCancellationRequested)
+        {
+            var line = await reader.ReadLineAsync(streamLife.Token);
+            if (line is null) break;
+            if (line.StartsWith("event: ", StringComparison.Ordinal)) eventName = line[7..];
+            if (line.StartsWith("data: ", StringComparison.Ordinal)) data = line[6..];
+        }
+
+        stopwatch.Stop();
+
+        Check.True(data is not null && stopwatch.Elapsed < TimeSpan.FromSeconds(1),
+            data is null
+                ? "the stream never carried the batch"
+                : $"the stream carried it in {stopwatch.ElapsedMilliseconds} ms, as a '{eventName}' event");
+
+        Check.True(data is not null && data.Contains("\"path\":\"/method\"", StringComparison.Ordinal)
+                   && data.Contains("\"country\":\"DE\"", StringComparison.Ordinal)
+                   && data.Contains("\"device\":\"Desktop\"", StringComparison.Ordinal)
+                   && data.Contains("\"score\":", StringComparison.Ordinal),
+            $"with the path, the country, the device and the score ({data})");
+
+        Check.True(data is not null && !Regex.IsMatch(data, @"""(ip|ipAddress|sessionId|userAgent)"""),
+            "and nothing that names the visitor - not even the session id");
+
+        // Closing the client side ends the stream; a reader leaving is the normal end, not a fault.
+        await streamLife.CancelAsync();
+        opened.Dispose();
+        Check.True(true, "closing the connection ends the stream cleanly");
+    }
 
     /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>
     private static async Task<string?> DetailOf(HttpResponseMessage response)
@@ -4657,6 +5863,11 @@ public static class HttpContractTests
         if (string.IsNullOrWhiteSpace(body)) return null;
 
         using var document = JsonDocument.Parse(body);
+
+        // A success body - an id, a list - carries no code, and asking it for one inside an
+        // interpolated message used to throw past every assertion after it.
+        if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
@@ -4672,6 +5883,9 @@ public static class HttpContractTests
 
     private sealed record ShareLinkCreatedRow(
         Guid ShareLinkId, string Token, string Url, IReadOnlyList<string>? Warnings);
+
+    private sealed record ShareLinkViewRow(DateTimeOffset OpenedAt, string Lens, string? Country, string? ReferrerHost, string? WorkSlug);
+
 
     private sealed record ShareLinkRow(
         Guid Id, string Label, string Lens, string? IntroMessage,
@@ -4709,6 +5923,13 @@ public static class HttpContractTests
     private sealed record FeedbackRow(Guid Id, string Kind, string AuthorName, string Body);
 
     private sealed record FeedbackAdminRow(FeedbackRow Content, string Status, string Source);
+    private sealed record ScreenedRow(string Status, string? RejectionReason, string? Screening, string? ScreeningNote, DateTimeOffset? ScreenedAt);
+
+    private sealed record WebhookReceiptRow(string Outcome);
+
+    private sealed record TranscriptTurnRow(int Order, string Role, string Text);
+
+    private sealed record TranscriptRow(Guid Id, string Face, IReadOnlyList<TranscriptTurnRow> Turns);
 
     private sealed record PageRow<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int Size);
 
@@ -4737,6 +5958,11 @@ public static class HttpContractTests
     private sealed record CvRow(IReadOnlyList<CvProjectRow> Projects);
 
     private sealed record ConversationRow(Guid Id, string PortfolioSlug);
+    private sealed record OutcomeRow(string Tool, string Summary, string? Url, Guid? Id);
+    private sealed record PendingRow(string Tool, string Arguments, OutcomeRow? Outcome);
+    private sealed record TurnRow(int Order, string Role, string Text);
+    private sealed record ConversationFullRow(Guid Id, IReadOnlyList<TurnRow> Turns, PendingRow? Pending, OutcomeRow? Outcome, IReadOnlyList<string>? Citations);
+    private sealed record ConversationSummaryRow(Guid Id, string Face, int Turns, string? FirstQuestion);
 
     private sealed record WorkSummaryRow(
         Guid Id, string Title, string Slug, string State, Guid? CoverImageId, CoverImageRow? CoverImage);

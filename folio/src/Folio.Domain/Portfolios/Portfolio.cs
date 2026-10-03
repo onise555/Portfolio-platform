@@ -21,6 +21,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     private readonly List<LanguageSkill> _languages = new();
     private readonly List<SkillEmphasis> _skills = new();
     private readonly List<Profession> _professions = new();
+    private readonly List<ProfileTranslation> _profileTranslations = new();
 
     private Portfolio(PortfolioId id, UserId ownerId, Slug slug, Profile profile, ContactInfo contact) : base(id)
     {
@@ -75,6 +76,12 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public SeoMetadata Seo { get; private set; }
 
     public IReadOnlyList<PortfolioSection> Sections => _sections;
+
+    /// <summary>The profile in other languages; see <see cref="ProfileTranslation"/>.</summary>
+    public IReadOnlyList<ProfileTranslation> ProfileTranslations => _profileTranslations;
+
+    /// <summary>The languages this portfolio can be read in besides its own, for hreflang and a switch.</summary>
+    public IReadOnlyList<string> TranslationLanguages => _profileTranslations.Select(t => t.Language).ToList();
     public IReadOnlyList<WorkItemId> Showcase => _showcase;
     public IReadOnlyList<ExperienceEntry> Experience => _experience;
     public IReadOnlyList<EducationEntry> Education => _education;
@@ -114,6 +121,61 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Upsert, as for a work item: translating again replaces the previous version. A
+    /// translation into the portfolio's own language is refused for the same reason there.
+    /// </summary>
+    public Result SetProfileTranslation(ProfileTranslation translation, IDateTimeProvider clock)
+    {
+        if (string.Equals(translation.Language, DefaultLocale, StringComparison.Ordinal))
+            return Result.Fail(new Error("translation.primary",
+                $"{DefaultLocale} is this portfolio's own language and is written on the profile itself."));
+        _profileTranslations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _profileTranslations.Add(translation);
+        Raise(new ProfileUpdated(Id, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    public Result RemoveProfileTranslation(string? language, IDateTimeProvider clock)
+    {
+        var code = Translation.Normalise(language);
+        var removed = _profileTranslations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        if (removed == 0)
+            return Result.Fail(new Error("translation.not_found", "There is no translation in that language."));
+        Raise(new ProfileUpdated(Id, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The headline, bio and availability note in a language, falling back field by field to
+    /// the profile's own text, with the language actually served. A half-translated profile
+    /// never shows a Georgian headline over an empty bio: the bio comes from the original.
+    /// </summary>
+    public (string? Headline, string? Bio, string? AvailabilityNote, string Language) ProfileIn(string? language)
+    {
+        var match = TranslationFor(language);
+        return match is null
+            ? (Profile.Headline, Profile.Bio, Profile.AvailabilityNote, DefaultLocale)
+            : (match.Headline ?? Profile.Headline, match.Bio ?? Profile.Bio,
+               match.AvailabilityNote ?? Profile.AvailabilityNote, match.Language);
+    }
+
+    /// <summary>A section's title in a language, or the owner's own custom title, or null for the kind's default.</summary>
+    public string? SectionTitleIn(PortfolioSection section, string? language)
+    {
+        var match = TranslationFor(language);
+        return match is not null && match.SectionTitles.TryGetValue(section.Key.Value, out var title)
+            ? title
+            : section.CustomTitle;
+    }
+
+    private ProfileTranslation? TranslationFor(string? language)
+    {
+        var code = Translation.Normalise(language);
+        return code.Length == 0 ? null
+            : _profileTranslations.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+    }
+
     public Result UpdateContact(ContactInfo contact, IDateTimeProvider clock)
     {
         Contact = contact;
@@ -145,6 +207,12 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         if (!Translation.IsSupported(locale))
             return Result.Fail(new Error("portfolio.locale",
                 $"Supported languages are {string.Join(", ", Translation.Supported)}."));
+
+        // A translation into the new default would be a second profile in the same language
+        // that nothing knows how to choose between - the rule a work item applies to its own.
+        if (_profileTranslations.Any(t => t.Language == Translation.Normalise(locale)))
+            return Result.Fail(new Error("translation.primary",
+                "The profile is translated into that language; remove the translation first."));
 
         DefaultLocale = Translation.Normalise(locale);
         Raise(new PortfolioContentChanged(Id, "DefaultLocale", clock.UtcNow));

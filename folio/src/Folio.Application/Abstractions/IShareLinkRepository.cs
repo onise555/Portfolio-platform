@@ -25,4 +25,10 @@ public interface IShareLinkRepository
 
     void Add(ShareLink link);
     void Remove(ShareLink link);
+
+    /// <summary>One row per opening; appended, never updated. See <see cref="ShareLinkView"/>.</summary>
+    void AddView(ShareLinkView view);
+
+    /// <summary>Newest first, at most <paramref name="take"/> rows.</summary>
+    Task<IReadOnlyList<ShareLinkView>> ListViews(ShareLinkId id, int take, CancellationToken ct);
 }

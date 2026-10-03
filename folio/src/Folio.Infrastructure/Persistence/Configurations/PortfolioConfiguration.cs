@@ -33,6 +33,9 @@ public sealed class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         Persisted<LanguageSkill>(b, "_languages", "LanguagesJson", Persist.Languages);
         Persisted<SkillEmphasis>(b, "_skills", "SkillsJson", Persist.Skills);
         Persisted<Profession>(b, "_professions", "ProfessionsJson", Persist.Professions);
+        Persisted<ProfileTranslation>(b, "_profileTranslations", "ProfileTranslationsJson", Persist.ProfileTranslations);
+        b.Ignore(x => x.ProfileTranslations);
+        b.Ignore(x => x.TranslationLanguages);
 
         b.Ignore(x => x.Sections);
         b.Ignore(x => x.Showcase);

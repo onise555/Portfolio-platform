@@ -25,4 +25,7 @@ public sealed record CvDto(
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
     IReadOnlyList<CertificateDto> Certificates,
-    IReadOnlyList<LanguageDto> Languages);
+    IReadOnlyList<LanguageDto> Languages,
+    // The language the CV is written in - SPEC 19 asks for one per language, and this is how
+    // the print view knows which it was handed.
+    string? Language = null);

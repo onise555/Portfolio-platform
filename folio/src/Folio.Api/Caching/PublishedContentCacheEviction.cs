@@ -20,14 +20,16 @@ public abstract class PublishedContentCacheEviction : IOutboxMessageHandler
     private readonly IOutputCacheStore _cache;
     private readonly IFolioCache _readThrough;
     private readonly FolioDbContext _db;
+    private readonly ICdnPurger _edge;
     private readonly ILogger _logger;
 
     protected PublishedContentCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ILogger logger)
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge, ILogger logger)
     {
         _cache = cache;
         _readThrough = readThrough;
         _db = db;
+        _edge = edge;
         _logger = logger;
     }
 
@@ -41,6 +43,11 @@ public abstract class PublishedContentCacheEviction : IOutboxMessageHandler
         // evicting only one leaves the other answering with content from before the publish -
         // which is the failure that hides behind "I cleared the cache".
         await EvictReadThrough(ct);
+
+        // And the edge, by the same tag. SPEC 6.1 ends every row of its table here: event → tag
+        // evict → Cloudflare purge-by-tag. A CDN that is not told goes on serving the old page
+        // for the rest of its five minutes, which is the same failure one layer further out.
+        await _edge.PurgeTags(new[] { PublicContentTag }, ct);
 
         _logger.LogInformation("Public content cache evicted after {EventType}.", message.Type);
     }
@@ -85,8 +92,8 @@ public abstract class PublishedContentCacheEviction : IOutboxMessageHandler
 public sealed class WorkItemPublishedCacheEviction : PublishedContentCacheEviction
 {
     public WorkItemPublishedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<WorkItemPublishedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<WorkItemPublishedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(WorkItemPublished);
 }
@@ -94,8 +101,8 @@ public sealed class WorkItemPublishedCacheEviction : PublishedContentCacheEvicti
 public sealed class PortfolioPublishedCacheEviction : PublishedContentCacheEviction
 {
     public PortfolioPublishedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<PortfolioPublishedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<PortfolioPublishedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(PortfolioPublished);
 }
@@ -103,8 +110,8 @@ public sealed class PortfolioPublishedCacheEviction : PublishedContentCacheEvict
 public sealed class PortfolioSlugChangedCacheEviction : PublishedContentCacheEviction
 {
     public PortfolioSlugChangedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<PortfolioSlugChangedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<PortfolioSlugChangedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(PortfolioSlugChanged);
 }
@@ -116,8 +123,8 @@ public sealed class PortfolioSlugChangedCacheEviction : PublishedContentCacheEvi
 public sealed class FeedbackPublishedCacheEviction : PublishedContentCacheEviction
 {
     public FeedbackPublishedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<FeedbackPublishedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<FeedbackPublishedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(Domain.Feedbacks.FeedbackPublished);
 }
@@ -125,8 +132,8 @@ public sealed class FeedbackPublishedCacheEviction : PublishedContentCacheEvicti
 public sealed class ThemeChangedCacheEviction : PublishedContentCacheEviction
 {
     public ThemeChangedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<ThemeChangedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<ThemeChangedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(PortfolioThemeChanged);
 }
@@ -134,8 +141,8 @@ public sealed class ThemeChangedCacheEviction : PublishedContentCacheEviction
 public sealed class PresentationChangedCacheEviction : PublishedContentCacheEviction
 {
     public PresentationChangedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<PresentationChangedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<PresentationChangedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(Domain.Presentation.PresentationProfileChanged);
 }
@@ -143,8 +150,8 @@ public sealed class PresentationChangedCacheEviction : PublishedContentCacheEvic
 public sealed class ProfileUpdatedCacheEviction : PublishedContentCacheEviction
 {
     public ProfileUpdatedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<ProfileUpdatedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<ProfileUpdatedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(ProfileUpdated);
 }
@@ -158,8 +165,8 @@ public sealed class ProfileUpdatedCacheEviction : PublishedContentCacheEviction
 public sealed class PortfolioUnpublishedCacheEviction : PublishedContentCacheEviction
 {
     public PortfolioUnpublishedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<PortfolioUnpublishedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<PortfolioUnpublishedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(PortfolioUnpublished);
 }
@@ -167,8 +174,8 @@ public sealed class PortfolioUnpublishedCacheEviction : PublishedContentCacheEvi
 public sealed class WorkItemUnpublishedCacheEviction : PublishedContentCacheEviction
 {
     public WorkItemUnpublishedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<WorkItemUnpublishedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<WorkItemUnpublishedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(WorkItemUnpublished);
 }
@@ -176,8 +183,8 @@ public sealed class WorkItemUnpublishedCacheEviction : PublishedContentCacheEvic
 public sealed class WorkItemArchivedCacheEviction : PublishedContentCacheEviction
 {
     public WorkItemArchivedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<WorkItemArchivedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<WorkItemArchivedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(WorkItemArchived);
 }
@@ -191,8 +198,8 @@ public sealed class WorkItemArchivedCacheEviction : PublishedContentCacheEvictio
 public sealed class PortfolioContentChangedCacheEviction : PublishedContentCacheEviction
 {
     public PortfolioContentChangedCacheEviction(
-        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db,
-        ILogger<PortfolioContentChangedCacheEviction> logger) : base(cache, readThrough, db, logger) { }
+        IOutputCacheStore cache, IFolioCache readThrough, FolioDbContext db, ICdnPurger edge,
+        ILogger<PortfolioContentChangedCacheEviction> logger) : base(cache, readThrough, db, edge, logger) { }
 
     public override string EventType => nameof(PortfolioContentChanged);
 }

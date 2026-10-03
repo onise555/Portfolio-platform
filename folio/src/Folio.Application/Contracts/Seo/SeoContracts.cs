@@ -39,7 +39,11 @@ public sealed record VideoSiteMapDto(IReadOnlyList<VideoSiteMapEntryDto> Entries
 
 public sealed record ConversationTurnDto(int Order, string Role, string Text, DateTimeOffset At);
 
-public sealed record PendingActionDto(string Tool, string Arguments, DateTimeOffset RequestedAt);
+/// <summary>What a tool did when it ran: the sentence the transcript records, and a link when there is one.</summary>
+public sealed record ToolOutcomeDto(string Tool, string Summary, string? Url = null, Guid? Id = null);
+
+public sealed record PendingActionDto(
+    string Tool, string Arguments, DateTimeOffset RequestedAt, ToolOutcomeDto? Outcome = null);
 
 /// <summary>
 /// The session as a caller sees it. The session key is deliberately absent: the caller already
@@ -47,13 +51,39 @@ public sealed record PendingActionDto(string Tool, string Arguments, DateTimeOff
 /// </summary>
 public sealed record ConversationDto(
     Guid Id, string Face, DateTimeOffset ExpiresAt,
-    IReadOnlyList<ConversationTurnDto> Turns, PendingActionDto? Pending);
+    IReadOnlyList<ConversationTurnDto> Turns, PendingActionDto? Pending,
+    // The paths the last answer was grounded in, for the links under it (SPEC §3.2). Empty
+    // when the answer cited nothing, which is itself something a reader should see.
+    IReadOnlyList<string>? Citations = null,
+    // What a confirmation-free tool just did (show_project, download_cv): the renderer acts on
+    // it - opens the piece, offers the file - and the transcript keeps the sentence.
+    ToolOutcomeDto? Outcome = null);
+
+/// <summary>One conversation in the owner's list of transcripts (SPEC §3.2, §11).</summary>
+public sealed record ConversationSummaryDto(
+    Guid Id, string Face, DateTimeOffset StartedAt, DateTimeOffset LastActivityAt, DateTimeOffset ExpiresAt,
+    int Turns, string? FirstQuestion, bool HasPending);
 
 public sealed record NotificationPreferenceDto(
     string Kind, IReadOnlyList<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
 
+/// <summary>A subscribed browser. The keys stay on the server; a client needs the id to remove it.</summary>
+public sealed record PushSubscriptionDto(Guid Id, string Endpoint, DateTimeOffset AddedAt);
+
 public sealed record NotificationSettingsDto(
-    string? TelegramChatId, IReadOnlyList<NotificationPreferenceDto> Preferences);
+    string? TelegramChatId,
+    string? PhoneNumber,
+    IReadOnlyList<PushSubscriptionDto> PushSubscriptions,
+    IReadOnlyList<NotificationPreferenceDto> Preferences);
+
+/// <summary>
+/// What the Telegram webhook did with an update. Telegram itself reads only the status; the
+/// body is for the person debugging why a press did nothing.
+/// </summary>
+public sealed record TelegramWebhookReceiptDto(string Outcome);
+
+/// <summary>What the ops webhook did with a delivery: raised, ignored, or could not read it.</summary>
+public sealed record OpsWebhookReceiptDto(string Outcome);
 
 public sealed record SuppressionDto(
     string Address, string Reason, string? Detail,

@@ -1,4 +1,5 @@
 using Folio.Api.Common;
+using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
@@ -103,7 +104,10 @@ public static class MediaEndpoints
             .WithSummary("The type is read from the file's own bytes, never from its name or extension.")
             // Cross-site posts are already blocked by the auth cookie's SameSite=Strict policy;
             // a token is the next layer, not the only one.
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            // SPEC 7.3: a concurrency limit, because the cost of an upload is how many images are
+            // being decoded at once, not how often one arrives.
+            .RequireRateLimiting(RateLimitPolicies.Upload);
 
         group.MapDelete("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 ICommandHandler<DeleteMediaAssetCommand, bool> h, CancellationToken ct) =>

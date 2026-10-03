@@ -26,6 +26,7 @@ public static class MediaFileEndpoints
                 ".gif" => "image/gif",
                 ".webp" => "image/webp",
                 ".mp4" => "video/mp4",
+                ".glb" => "model/gltf-binary",
                 _ => "application/octet-stream"
             };
 

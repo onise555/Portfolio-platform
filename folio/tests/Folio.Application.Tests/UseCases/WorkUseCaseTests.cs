@@ -131,7 +131,8 @@ public static class WorkUseCaseTests
                     new[] { openStep, heldStep }, "Written, then framed."))), default),
             "a provenance facet with one open and one withheld step is stored");
 
-        var visitorRead = new GetPublishedWorkItemHandler(w.Portfolios, w.Work, w.Redirects, w.Media);
+        var visitorRead = new GetPublishedWorkItemHandler(
+            w.Portfolios, w.Work, w.Redirects, w.Media, new FakeBinnedWorkItems(w.Work));
         var portfolioSlugForWork = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
         var projectSlug = (await w.Work.GetById(new Folio.Domain.Common.WorkItemId(project.Value), default))!.Slug.Value;
 
@@ -140,7 +141,7 @@ public static class WorkUseCaseTests
         Check.Ok(seenByVisitor, "a visitor can read the published case study");
 
         var visitorSteps = seenByVisitor.Value.Item!.Facets
-            .Single(f => f.Type == "provenance").Provenance!.Steps;
+            .Single(f => f.Type == "Provenance").Provenance!.Steps;
 
         var visitorHeld = visitorSteps.Single(x => x.Order == 1);
         Check.True(visitorHeld.Prompt is null && visitorHeld.NegativePrompt is null && visitorHeld.Seed is null,
@@ -159,12 +160,42 @@ public static class WorkUseCaseTests
                    && visitorOpen.Notes == "Third draft kept.",
             "a step that was not withheld is untouched");
 
+        // SPEC 10.3: gone is not the same as never there. An item of its own, moved through its
+        // withdrawn states directly, because what is under test is the read's answer to each -
+        // and the case study above is still needed published by what follows.
+        var withdrawn = Some.WorkItem()
+            .In(new Folio.Domain.Common.PortfolioId(portfolioId)).At("gone-probe").Published(w.Clock).Build();
+        w.Work.Items[withdrawn.Id] = withdrawn;
+
+        Check.Ok(await visitorRead.Handle(new GetPublishedWorkItemQuery(portfolioSlugForWork, "gone-probe"), default),
+            "a published item answers");
+
+        Check.Ok(withdrawn.Archive(w.Clock), "it is archived");
+        Check.Fails(await visitorRead.Handle(new GetPublishedWorkItemQuery(portfolioSlugForWork, "gone-probe"), default),
+            "work.gone", "an archived case study answers gone, not not-found");
+
+        Check.Ok(withdrawn.Bin(w.Clock), "and then binned");
+        Check.Fails(await visitorRead.Handle(new GetPublishedWorkItemQuery(portfolioSlugForWork, "gone-probe"), default),
+            "work.gone", "a binned case study that was once public answers gone too");
+
+        var neverPublic = Some.WorkItem()
+            .In(new Folio.Domain.Common.PortfolioId(portfolioId)).At("never-shown").Build();
+        Check.Ok(neverPublic.Bin(w.Clock), "a draft nobody ever saw is binned");
+        w.Work.Items[neverPublic.Id] = neverPublic;
+
+        Check.Fails(await visitorRead.Handle(new GetPublishedWorkItemQuery(portfolioSlugForWork, "never-shown"), default),
+            "work.not_found", "and answers not-found - to a visitor it never existed");
+
+        // The fake has no query filter, so the two probes would count as the owner's items below.
+        w.Work.Items.Remove(withdrawn.Id);
+        w.Work.Items.Remove(neverPublic.Id);
+
         // And the owner, who is looking at their own copy, loses nothing.
         var ownerRead = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
         var seenByOwner = await ownerRead.Handle(new GetWorkItemByIdQuery(owner, project.Value), default);
 
         var ownerHeld = seenByOwner.Value.Facets
-            .Single(f => f.Type == "provenance").Provenance!.Steps.Single(x => x.Order == 1);
+            .Single(f => f.Type == "Provenance").Provenance!.Steps.Single(x => x.Order == 1);
 
         Check.True(ownerHeld.Prompt == "Lighthouse at dusk, 35mm, hard side light."
                    && ownerHeld.Seed == 8842119L && ownerHeld.Notes == "Held back.",
@@ -244,7 +275,7 @@ public static class WorkUseCaseTests
 
         var detail = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
         var dto = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
-        var filmDto = dto.Value.Facets.Single(f => f.Type == "film").Film!;
+        var filmDto = dto.Value.Facets.Single(f => f.Type == "Film").Film!;
         Check.True(filmDto.DurationSeconds == 300 && filmDto.Role == "Editor",
             "the projection carries the facet's own shape, not a flattened union of every kind");
 
@@ -268,7 +299,7 @@ public static class WorkUseCaseTests
         Check.Ok(credited, "a film can carry its credits");
 
         var withCredits = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
-        var credits = withCredits.Value.Facets.Single(f => f.Type == "film").Film!.Credits;
+        var credits = withCredits.Value.Facets.Single(f => f.Type == "Film").Film!.Credits;
 
         Check.True(credits is { Count: 2 }, $"and they come back ({credits?.Count ?? 0})");
         Check.True(credits!.Any(c => c.Role == "Music" && c.Name == "A composer"

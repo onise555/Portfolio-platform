@@ -16,7 +16,7 @@ namespace Folio.Application.Tests;
 /// <summary>Themes, composition, and everything a visitor or an agent reads.</summary>
 public static class PresentationUseCaseTests
 {
-    private static ThemePayload Payload(string text = "#1A1A1A") => new(
+    internal static ThemePayload Payload(string text = "#1A1A1A") => new(
         new PaletteDto("#FFFFFF", "#FFFFFF", text, "#949494", "#949494", "#E2E2E2"),
         null,
         new FontDto("Space Grotesk", "Sans"),

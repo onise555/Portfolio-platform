@@ -17,4 +17,8 @@ public sealed record FeedbackPublicDto(
 public sealed record FeedbackAdminDto(
     FeedbackPublicDto Content, string Status, string Source,
     string? AuthorEmail, string? RejectionReason,
-    DateTimeOffset? ConsentedAt = null, string? ConsentText = null);
+    DateTimeOffset? ConsentedAt = null, string? ConsentText = null,
+    // SPEC §3.5: what the automatic screening decided and why, or nothing if nothing screened it.
+    string? Screening = null, string? ScreeningNote = null, DateTimeOffset? ScreenedAt = null,
+    // Where it came from (SPEC §4.4's rule): a country, a referrer host, the page on this site.
+    string? Country = null, string? ReferrerHost = null, string? Page = null);

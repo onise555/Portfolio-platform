@@ -100,6 +100,7 @@ public static class ManagementTests
         var page = Page.Create(pid, PageKind.Privacy, slug, "Privacy").Value;
         Check.True(page.State == PublicationState.Draft, "a page starts as a draft");
         Check.True(page.ShowInFooter, "a page shows in the footer by default");
+        Check.True(!page.ShowInHeader, "a page stays out of the header unless asked");
 
         // A privacy notice with no text is not a privacy notice, so publishing one is refused.
         Check.Fails(page.Publish(), "page.blocks_required", "publishing an empty page rejected");
@@ -120,6 +121,27 @@ public static class ManagementTests
 
         Check.Fails(page.Rename("Privacy", -3, true), "page.order", "negative order on rename rejected");
         Check.Ok(page.Rename("  Privacy notice  ", 2, false), "rename accepted");
+
+        Check.Section("Pages / in another language");
+        var enBlock = RichTextBlock.Create(0, Markdown.Create("We keep no analytics.").Value).Value;
+        var kaBlock = RichTextBlock.Create(0, Markdown.Create("ანალიტიკას არ ვინახავთ.").Value).Value;
+        Check.Ok(page.ReplaceBlocks(new[] { enBlock }), "the page has its own content");
+        Check.Fails(PageTranslation.Create("fr", "Confidentialité", new[] { kaBlock }), "translation.language",
+            "a language the platform does not write in is refused");
+        Check.Fails(PageTranslation.Create("ka", "კონფიდენციალურობა", Array.Empty<ContentBlock>()), "page.blocks_required",
+            "a translated page needs content, as the page itself does to publish");
+        var ka = PageTranslation.Create("ka", "  კონფიდენციალურობა  ", new[] { kaBlock }).Value;
+        Check.Ok(page.SetTranslation(ka), "a translation is attached");
+        Check.True(page.InLanguage("ka") is { Title: "კონფიდენციალურობა", Language: "ka" } && page.InLanguage("ka").Blocks.Count == 1,
+            "asking for it gives the translated title and the translated blocks");
+        Check.True(page.InLanguage("en") is { Title: "Privacy notice", Language: null } && page.InLanguage(null).Blocks[0] == enBlock,
+            "asking for a language it has not got gives the page's own text, marked as its own");
+        Check.Ok(page.SetTranslation(PageTranslation.Create("ka", "სხვა სათაური", new[] { kaBlock }).Value),
+            "translating again replaces rather than adds");
+        Check.True(page.Translations.Count == 1 && page.InLanguage("KA").Title == "სხვა სათაური",
+            "one version per language, and the code is read case-insensitively");
+        Check.Ok(page.RemoveTranslation("ka"), "a translation can be removed");
+        Check.Fails(page.RemoveTranslation("ka"), "translation.not_found", "but only once");
         Check.True(page.Title == "Privacy notice" && page.Order == 2 && !page.ShowInFooter,
             "rename trims the title and carries order and footer flag");
 

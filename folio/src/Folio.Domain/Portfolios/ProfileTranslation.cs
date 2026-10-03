@@ -1,0 +1,65 @@
+using Folio.Domain.Common;
+using Folio.Domain.Work;
+
+namespace Folio.Domain.Portfolios;
+
+/// <summary>
+/// The profile said again in another language: the headline, the bio, the availability note,
+/// and the titles the owner gave their sections. Per portfolio and optional, in the shape
+/// <see cref="Translation"/> set for work items (SPEC 19): a missing one is normal and the
+/// page falls back to the language the profile was written in.
+///
+/// <para>Not the name, not the location, not the contact: those are the same in every
+/// language, and a field that is translated is a field that can drift.</para>
+/// </summary>
+public sealed record ProfileTranslation(
+    string Language, string? Headline, string? Bio, string? AvailabilityNote,
+    IReadOnlyDictionary<string, string> SectionTitles)
+{
+    public const int MaxSectionTitle = 80;
+    public const int MaxSectionTitles = 20;
+
+    public static Result<ProfileTranslation> Create(
+        string? language, string? headline, string? bio, string? availabilityNote,
+        IReadOnlyDictionary<string, string>? sectionTitles = null)
+    {
+        var code = Translation.Normalise(language);
+        if (!Translation.IsSupported(code))
+            return Result<ProfileTranslation>.Fail(new Error("translation.language",
+                $"Supported languages are {string.Join(", ", Translation.Supported)}."));
+
+        // The same ceilings as the profile itself, so a translation can never say more than the
+        // original was allowed to.
+        if (headline is { Length: > 120 })
+            return Result<ProfileTranslation>.Fail(new Error("profile.headline", "Headline exceeds 120 characters."));
+        if (bio is { Length: > 2000 })
+            return Result<ProfileTranslation>.Fail(new Error("profile.bio", "Bio exceeds 2000 characters."));
+        if (availabilityNote is { Length: > 140 })
+            return Result<ProfileTranslation>.Fail(new Error("profile.availability_note",
+                "Availability note exceeds 140 characters."));
+
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, title) in sectionTitles ?? new Dictionary<string, string>())
+        {
+            if (string.IsNullOrWhiteSpace(key)) continue;
+            if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > MaxSectionTitle)
+                return Result<ProfileTranslation>.Fail(new Error("translation.section_title",
+                    $"A section title is required (max {MaxSectionTitle} chars)."));
+            titles[key.Trim()] = title.Trim();
+        }
+        if (titles.Count > MaxSectionTitles)
+            return Result<ProfileTranslation>.Fail(new Error("translation.section_titles",
+                $"At most {MaxSectionTitles} section titles."));
+
+        var empty = string.IsNullOrWhiteSpace(headline) && string.IsNullOrWhiteSpace(bio)
+                    && string.IsNullOrWhiteSpace(availabilityNote) && titles.Count == 0;
+        if (empty)
+            return Result<ProfileTranslation>.Fail(new Error("translation.empty",
+                "A translation has to say something: a headline, a bio, a note or a section title."));
+
+        return Result<ProfileTranslation>.Ok(new ProfileTranslation(
+            code, Trimmed(headline), Trimmed(bio), Trimmed(availabilityNote), titles));
+    }
+
+    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

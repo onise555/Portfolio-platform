@@ -25,18 +25,19 @@ public static class PortfolioProjection
         IReadOnlyDictionary<Guid, string>? technologyNames = null,
         AudienceLens? lens = null,
         IReadOnlyList<MediaRefDto>? media = null,
-        IReadOnlyDictionary<Guid, WorkRefDto>? work = null) =>
+        IReadOnlyDictionary<Guid, WorkRefDto>? work = null,
+        string? language = null) =>
         new(
-            p.Id.Value, p.Slug.Value, p.Profile.FullName, p.Profile.Headline, p.Profile.Bio,
+            p.Id.Value, p.Slug.Value, p.Profile.FullName, p.ProfileIn(language).Headline, p.ProfileIn(language).Bio,
             p.Profile.Location, p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
-            p.Profile.AvailabilityNote, p.ThemeId?.Value,
+            p.ProfileIn(language).AvailabilityNote, p.ThemeId?.Value,
             new ContactDto(
                 p.Contact.Email.Value, p.Contact.Phone?.Value, p.Contact.BookingUrl?.Value,
                 p.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList()),
             p.Sections
                 .Where(s => lens is not { } who || s.Lens is null || s.Lens.IsVisibleTo(who))
                 .Select(s => new SectionDto(
-                    s.Kind.ToString(), s.Key.Value, s.Order, s.IsVisible, s.CustomTitle,
+                    s.Kind.ToString(), s.Key.Value, s.Order, s.IsVisible, p.SectionTitleIn(s, language),
                     WorkFilterMapper.FromDomain(s.Filter),
                     CompositionMapper.FromDomain(s.Layout),
                     CompositionMapper.FromDomain(s.Motion),
@@ -79,7 +80,9 @@ public static class PortfolioProjection
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             media ?? [],
             p.DefaultLocale,
-            ToDto(p.FeedbackPolicy));
+            ToDto(p.FeedbackPolicy),
+            p.ProfileIn(language).Language,
+            p.TranslationLanguages);
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,
