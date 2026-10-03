@@ -716,3 +716,26 @@ public sealed class CannedHandler<TCommand, TResult> : ICommandHandler<TCommand,
         return Task.FromResult(_answer(command));
     }
 }
+
+/// <summary>A moderator that answers what the test says: spam when the body says so, otherwise fine, or nothing at all.</summary>
+public sealed class ScriptedModerator : IFeedbackModerator
+{
+    public bool Available { get; set; } = true;
+    public bool Answers { get; set; } = true;
+    public int Calls { get; private set; }
+
+    public bool IsAvailable => Available;
+
+    public Task<ModerationVerdict?> Screen(Feedback feedback, CancellationToken ct)
+    {
+        Calls++;
+        if (!Answers) return Task.FromResult<ModerationVerdict?>(null);
+        var body = feedback.Body.Value;
+        var verdict = body.Contains("buy", StringComparison.OrdinalIgnoreCase)
+            ? new ModerationVerdict(ScreeningVerdict.Reject, "Advertising, not feedback.")
+            : body.Contains("lawyer", StringComparison.OrdinalIgnoreCase)
+                ? new ModerationVerdict(ScreeningVerdict.Escalate, "Mentions legal action; a person should read it.")
+                : new ModerationVerdict(ScreeningVerdict.Publish, "An ordinary note from a visitor.");
+        return Task.FromResult<ModerationVerdict?>(verdict);
+    }
+}

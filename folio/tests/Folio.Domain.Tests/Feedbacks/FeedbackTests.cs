@@ -60,6 +60,46 @@ public static class FeedbackTests
         var note = Feedback.Submit(pid, open, target, FeedbackKind.PrivateNote, author, null, body, clock).Value;
         Check.True(note.Status == ModerationStatus.Pending, "private note never auto-publishes");
 
+        Check.Section("Feedback / screened by a model, decided by the aggregate");
+
+        var spam = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,
+            FeedbackBody.Create("Buy followers now, best prices, click here.").Value, clock).Value;
+        Check.Fails(spam.Screen(ScreeningVerdict.Reject, " ", clock), "feedback.screening_note",
+            "a screening without a sentence is refused");
+        Check.Ok(spam.Screen(ScreeningVerdict.Reject, "Advertising, not feedback.", clock), "spam is rejected");
+        Check.True(spam.Status == ModerationStatus.Rejected && spam.Screening == ScreeningOutcome.Rejected
+                   && spam.RejectionReason == "Advertising, not feedback." && spam.ScreenedAt == clock.UtcNow,
+            "with the screening's sentence as the rejection reason");
+        Check.Fails(spam.Screen(ScreeningVerdict.Publish, "On second thought.", clock), "feedback.not_pending",
+            "and is not screened again");
+
+        var question = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,
+            FeedbackBody.Create("Which renderer did the short use?").Value, clock).Value;
+        Check.Ok(question.Screen(ScreeningVerdict.Publish, "A plain question about the work.", clock), "a plain question is published");
+        Check.True(question.Status == ModerationStatus.Published && question.Screening == ScreeningOutcome.Published
+                   && question.DomainEvents.Any(e => e is FeedbackPublished),
+            "through the ordinary approval, event included");
+        Check.Fails(question.Screen(ScreeningVerdict.Escalate, "Again.", clock), "feedback.not_pending",
+            "once is the rule");
+
+        var unconsented = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Testimonial, author,
+            Rating.Create(5).Value, body, clock).Value;
+        Check.Ok(unconsented.Screen(ScreeningVerdict.Publish, "A genuine testimonial.", clock),
+            "a verdict to publish a testimonial nobody consented to is accepted");
+        Check.True(unconsented.Status == ModerationStatus.Pending && unconsented.Screening == ScreeningOutcome.Escalated
+                   && unconsented.ScreeningNote!.Contains("consents", StringComparison.Ordinal),
+            "but it is escalated, not published, and the note says why");
+        Check.Fails(unconsented.Screen(ScreeningVerdict.Escalate, "Again.", clock), "feedback.screened",
+            "an escalated item is pending and already screened");
+
+        var unsure = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,
+            FeedbackBody.Create("Can you tell me what my ex-colleague said about me?").Value, clock).Value;
+        Check.Ok(unsure.Screen(ScreeningVerdict.Escalate, new string('x', 700), clock), "escalation stays pending");
+        Check.True(unsure.Status == ModerationStatus.Pending && unsure.Screening == ScreeningOutcome.Escalated
+                   && unsure.ScreeningNote!.Length == Feedback.MaxScreeningNote,
+            "with the note capped rather than refused");
+        Check.Ok(unsure.Reject("Not something to answer in public."), "and the owner still decides");
+
         Check.Section("Feedback / imported testimonials");
 
         var importedAuthor = Author.Create("Chris Berkenkamp", context: "Client — CEO series").Value;

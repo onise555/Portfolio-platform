@@ -187,6 +187,17 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("ReplyJson");
 
+                    b.Property<long?>("ScreenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Screening")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScreeningNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Source")
                         .HasColumnType("INTEGER");
 
@@ -397,17 +408,17 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Stored")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("PreferencesJson");
+
                     b.Property<string>("TelegramChatId")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("_preferences")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("PreferencesJson");
 
                     b.HasKey("Id");
 

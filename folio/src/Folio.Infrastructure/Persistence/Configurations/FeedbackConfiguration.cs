@@ -18,6 +18,8 @@ public sealed class FeedbackConfiguration : IEntityTypeConfiguration<Feedback>
         b.Property(x => x.Reply).HasConversion(Persist.Reply).HasColumnName("ReplyJson");
         b.Property(x => x.RejectionReason).HasMaxLength(2000);
         b.Property(x => x.ConsentText).HasMaxLength(Feedback.MaxConsentText);
+        b.Property(x => x.Screening).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.ScreeningNote).HasMaxLength(Feedback.MaxScreeningNote);
 
         b.Ignore(x => x.DomainEvents);
     }

@@ -1506,6 +1506,33 @@ public static class HttpContractTests
         Check.True(await CodeOf(earlyReply) == "feedback.not_published",
             "because a reply to something nobody can see has nowhere to appear");
 
+        // SPEC 3.5: the model screens the queue on the owner's button. Spam goes, a plain
+        // question is published, a doubtful one waits with a note, and nothing is screened twice.
+        async Task<Guid> Leave(string body) => await (await visitor.PostAsJsonAsync(
+            $"/api/v1/public/portfolios/{portfolioId}/feedback",
+            new { kind = "Question", authorName = "Visitor", body })).Content.ReadFromJsonAsync<Guid>();
+
+        var spamId = await Leave("Buy followers now, best prices, click here.");
+        var screened = await client.PostAsJsonAsync($"/api/v1/feedback/{spamId}/screen", new { });
+        var spamRow = await screened.Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(screened.IsSuccessStatusCode && spamRow is { Status: "Rejected", Screening: "Rejected", RejectionReason: "Advertising, not feedback." },
+            $"the model rejects spam with its sentence as the reason ({(int)screened.StatusCode})");
+        var rescreened = await client.PostAsJsonAsync($"/api/v1/feedback/{spamId}/screen", new { });
+        Check.True(rescreened.StatusCode == HttpStatusCode.Conflict && await CodeOf(rescreened) == "feedback.not_pending",
+            "and screening it again is refused");
+
+        var fineId = await Leave("Which renderer did the short use?");
+        var fineRow = await (await client.PostAsJsonAsync($"/api/v1/feedback/{fineId}/screen", new { })).Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(fineRow is { Status: "Published", Screening: "Published", ScreenedAt: not null },
+            "a plain question is published outright");
+
+        var legalId = await Leave("My lawyer will be in touch about the footage.");
+        var legalRow = await (await client.PostAsJsonAsync($"/api/v1/feedback/{legalId}/screen", new { })).Content.ReadFromJsonAsync<ScreenedRow>();
+        Check.True(legalRow is { Status: "Pending", Screening: "Escalated" } && legalRow.ScreeningNote!.Contains("legal", StringComparison.Ordinal),
+            "what the model is unsure of waits for a person, with the note");
+        Check.True((await visitor.PostAsJsonAsync($"/api/v1/feedback/{legalId}/screen", new { })).StatusCode == HttpStatusCode.Unauthorized,
+            "a visitor cannot ask the model to screen anything");
+
         Check.True((await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/moderate",
             new { approve = true, rejectionReason = (string?)null })).StatusCode == HttpStatusCode.NoContent,
             "the owner approves it");
@@ -3538,7 +3565,9 @@ public static class HttpContractTests
         {
             var handler = notifyScope.ServiceProvider
                 .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
-                .Single(h => h.EventType == nameof(Folio.Domain.Feedbacks.FeedbackSubmitted));
+                // Two handlers hear this event now - the notice and the screening - and the
+                // keyboard is on the notice.
+                .Single(h => h is Folio.Infrastructure.Notifications.FeedbackNotificationHandler);
 
             await handler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
             {
@@ -5645,6 +5674,7 @@ public static class HttpContractTests
     private sealed record FeedbackRow(Guid Id, string Kind, string AuthorName, string Body);
 
     private sealed record FeedbackAdminRow(FeedbackRow Content, string Status, string Source);
+    private sealed record ScreenedRow(string Status, string? RejectionReason, string? Screening, string? ScreeningNote, DateTimeOffset? ScreenedAt);
 
     private sealed record WebhookReceiptRow(string Outcome);
 

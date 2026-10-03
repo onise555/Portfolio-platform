@@ -114,6 +114,14 @@ public static class DependencyInjection
         // ARCHITECTURE 14. Shares the assistant's model configuration rather than adding a
         // second key: there is one model for this deployment or there is none.
         services.AddHttpClient<IAltTextSuggester, Media.ModelAltTextSuggester>().AddFolioResilience();
+
+        // SPEC §3.5: the same model screens feedback, on the owner's button and - opted into -
+        // on every submission. Without a key the moderator says so and the queue is a person's.
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Model")["ApiKey"]))
+            services.AddHttpClient<IFeedbackModerator, Moderation.ModelFeedbackModerator>().AddFolioResilience();
+        else
+            services.AddSingleton<IFeedbackModerator, Moderation.NoFeedbackModerator>();
+        services.AddScoped<IOutboxMessageHandler, Moderation.FeedbackScreeningHandler>();
         // One Bot API client, two callers: the sender that carries a notice out and the webhook
         // processor that answers what the owner pressed under it.
         services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();
@@ -225,6 +233,7 @@ public static class DependencyInjection
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
             services.Configure<EmbeddingOptions>(configuration.GetSection("Embeddings"));
+            services.Configure<Moderation.ModerationOptions>(configuration.GetSection("Moderation"));
             services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
@@ -248,6 +257,7 @@ public static class DependencyInjection
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
             services.Configure<EmbeddingOptions>(_ => { });
+            services.Configure<Moderation.ModerationOptions>(_ => { });
             services.Configure<Visits.VisitOptions>(_ => { });
         }
 

@@ -102,6 +102,14 @@ public static class FeedbackEndpoints
             .WithName("ModerateFeedback")
             .Produces(StatusCodes.Status204NoContent);
 
+        single.MapPost("/screen", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<ScreenFeedbackCommand, FeedbackAdminDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new ScreenFeedbackCommand(actor, feedbackId), ct)))
+            .WithName("ScreenFeedback")
+            .Produces<FeedbackAdminDto>(StatusCodes.Status200OK)
+            .WithSummary("Has the model read one pending item: published, rejected with its reason, "
+                         + "or escalated with a note. Without a model the queue stays a person's.");
+
         single.MapPost("/consent", (Guid feedbackId, ICurrentUser user,
                 ICommandHandler<RecordFeedbackConsentCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new RecordFeedbackConsentCommand(actor, feedbackId), ct)))

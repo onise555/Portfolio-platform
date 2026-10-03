@@ -42,6 +42,10 @@ public sealed class FolioAppFactory : WebApplicationFactory<ApiAssemblyMarker>
             // The real sender, the real processor, the real use cases; only the wire is a notebook.
             services.RemoveAll<Folio.Infrastructure.Notifications.ITelegramClient>();
             services.AddSingleton<Folio.Infrastructure.Notifications.ITelegramClient>(Telegram);
+
+            // The screening use case and endpoint are real; the model's judgement is a script.
+            services.RemoveAll<Folio.Application.Abstractions.IFeedbackModerator>();
+            services.AddSingleton<Folio.Application.Abstractions.IFeedbackModerator, ScriptedFeedbackModerator>();
         });
 
         // Open, so the webhook can be driven. The gate's other two answers are proved without a

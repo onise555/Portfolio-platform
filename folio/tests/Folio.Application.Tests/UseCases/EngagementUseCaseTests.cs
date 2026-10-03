@@ -62,6 +62,52 @@ public static class EngagementUseCaseTests
         var queue = await list.Handle(new ListFeedbackQuery(owner, portfolioId, "Pending", null, null), default);
         Check.True(queue.Value.TotalCount == 2,
             "the moderation queue shows both pending items, consented or not");
+
+        Check.Section("Feedback / screened by the model, as the owner");
+
+        var moderator = new ScriptedModerator();
+        var screen = new ScreenFeedbackHandler(w.Feedback, w.Portfolios, moderator, w.Uow, w.Clock);
+
+        var spam = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Bot", "bot@example.com", null, 5, "Buy followers now, best prices."), default);
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(Guid.NewGuid(), spam.Value), default),
+            "portfolio.forbidden", "a stranger cannot have the model screen somebody's queue");
+
+        var rejected = await screen.Handle(new ScreenFeedbackCommand(owner, spam.Value), default);
+        Check.Ok(rejected, "the owner can");
+        Check.True(rejected.Value.Status == "Rejected" && rejected.Value.Screening == "Rejected"
+                   && rejected.Value.RejectionReason == "Advertising, not feedback." && rejected.Value.ScreenedAt is not null,
+            "spam is rejected with the model's sentence as the reason");
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, spam.Value), default),
+            "feedback.not_pending", "and is not screened twice");
+
+        var escalated = await screen.Handle(new ScreenFeedbackCommand(owner, withoutConsent.Value), default);
+        Check.Ok(escalated, "a testimonial the model would publish");
+        Check.True(escalated.Value.Status == "Pending" && escalated.Value.Screening == "Escalated"
+                   && escalated.Value.ScreeningNote!.Contains("consents", StringComparison.Ordinal),
+            "is escalated instead when its author has not consented, with the reason in the note");
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, withoutConsent.Value), default),
+            "feedback.screened", "and an escalated item is not screened again");
+
+        var legal = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Sam", "sam@example.com", null, 5, "My lawyer will be in touch about the footage."), default);
+        var unsure = await screen.Handle(new ScreenFeedbackCommand(owner, legal.Value), default);
+        Check.True(unsure.IsSuccess && unsure.Value.Status == "Pending" && unsure.Value.Screening == "Escalated",
+            "what the model is unsure of waits for a person");
+
+        var fine = await submit.Handle(new SubmitFeedbackCommand(portfolioId, null, "Question",
+            "Lee", "lee@example.com", null, 5, "Which renderer did the short use?"), default);
+        moderator.Answers = false;
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default),
+            "moderation.unavailable", "a model that cannot answer leaves the item pending");
+        moderator.Answers = true;
+        moderator.Available = false;
+        Check.Fails(await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default),
+            "moderation.unavailable", "and so does a deployment with no model at all");
+        moderator.Available = true;
+        var published = await screen.Handle(new ScreenFeedbackCommand(owner, fine.Value), default);
+        Check.True(published.IsSuccess && published.Value.Status == "Published" && published.Value.Screening == "Published",
+            "a plain question is published outright");
         Check.Fails(await list.Handle(new ListFeedbackQuery(Guid.NewGuid(), portfolioId, null, null, null), default),
             "portfolio.forbidden", "a stranger cannot read the moderation queue");
 
