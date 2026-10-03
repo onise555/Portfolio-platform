@@ -101,7 +101,7 @@ import { PageState } from './page-state';
   `,
   styles: `
     :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); }
-    .index__head { display: flex; align-items: baseline; gap: var(--folio-space-4); padding-block: var(--folio-space-6) var(--folio-space-4); }
+    .index__head { display: flex; align-items: baseline; gap: var(--folio-space-4); padding-block: var(--folio-space-5) var(--folio-space-4); }
     .index__title { font-size: var(--folio-step-4); }
     .index__count { color: var(--folio-text-muted); margin: 0; font-variant-numeric: tabular-nums; }
 
@@ -144,7 +144,7 @@ import { PageState } from './page-state';
     .index__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
     .index__empty { color: var(--folio-text-muted); grid-column: 1 / -1; padding-block: var(--folio-space-5); }
     .index__empty a { color: var(--folio-text); margin-inline-start: var(--folio-space-2); }
-    .index__pager { display: flex; justify-content: center; gap: var(--folio-space-4); margin-block-start: var(--folio-space-6); color: var(--folio-text-muted); }
+    .index__pager { display: flex; justify-content: center; gap: var(--folio-space-4); margin-block-start: var(--folio-space-5); color: var(--folio-text-muted); }
   `
 })
 export class WorkIndex {

@@ -309,16 +309,16 @@ import { PageState } from './page-state';
   styles: `
     :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); }
 
-    .study__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-6) var(--folio-space-5); max-inline-size: 60ch; }
+    .study__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-4); max-inline-size: 60ch; }
     .study__meta { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .study__title { font-size: var(--folio-step-4); }
     .study__summary { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.45; }
 
-    .study__cover { border-radius: var(--folio-radius-2); margin-block-end: var(--folio-space-6); }
+    .study__cover { border-radius: var(--folio-radius-2); margin-block-end: var(--folio-space-5); }
 
     /* Two tracks: the blocks at the measure, the facet's rail beside them from 1024. */
-    .study__body { display: grid; gap: var(--folio-space-6); align-items: start; }
-    @media (min-width: 1024px) { .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--folio-space-7); } }
+    .study__body { display: grid; gap: var(--folio-space-5); align-items: start; }
+    @media (min-width: 1024px) { .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--folio-space-6); } }
     .study__blocks { display: grid; gap: var(--folio-space-4); min-inline-size: 0; }
     .block--prose + .block--prose { margin-block-start: calc(-1 * var(--folio-space-2)); }
     .block { max-inline-size: var(--folio-measure); }
@@ -415,7 +415,7 @@ import { PageState } from './page-state';
     .study__gallery figure { margin: 0; }
     .study__gallery folio-media { border-radius: var(--folio-radius-2); }
 
-    .study__related { margin-block-start: var(--folio-space-7); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
+    .study__related { margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
     .study__related-title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
     .study__related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
 

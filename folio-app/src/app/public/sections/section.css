@@ -9,7 +9,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--folio-space-3) var(--folio-space-6);
-  padding-block: var(--folio-space-6);
+  padding-block: var(--folio-space-5);
   border-block-start: 1px solid var(--folio-border);
 }
 
@@ -17,6 +17,7 @@
   :host { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); }
 }
 
+/* Teasers keep the same rhythm as full sections: one rule, so Home and About scroll alike. */
 :host(.section--teaser) { padding-block: var(--folio-space-5); }
 
 /* A section whose body wants the whole width - the wheel of work - stacks the heading above

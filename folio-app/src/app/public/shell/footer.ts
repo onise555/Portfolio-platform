@@ -61,8 +61,8 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
     :host {
       display: block;
       border-block-start: 1px solid var(--folio-border);
-      margin-block-start: var(--folio-space-7);
-      padding-block: var(--folio-space-6) var(--folio-space-5);
+      margin-block-start: var(--folio-space-5);
+      padding-block: var(--folio-space-5) var(--folio-space-4);
       font-size: var(--folio-step--1);
     }
 
@@ -101,7 +101,7 @@ import { SOCIAL, SOCIAL_ICON, label } from '../sections/labels';
       display: flex;
       justify-content: space-between;
       gap: var(--folio-space-4);
-      margin-block: var(--folio-space-6) 0;
+      margin-block: var(--folio-space-5) 0;
       color: var(--folio-text-muted);
     }
     .footer__colophon a { color: inherit; }

@@ -16,18 +16,24 @@ import {
  * from the set at the brand's request - falls back to the letter, the same tile the history
  * rows use for a company without a logo, so the list never has a hole where a brand should be.
  *
- * Each glyph in its brand colour - the set carries the hex - on a paper tile in both themes,
- * because a logo is drawn for white and a dark page would swallow GitHub's near-black. The
- * tile keeps the colours contained: a 28px square of blue or purple reads as a badge, not as a
- * second palette on the page.
+ * Each glyph in its brand colour - the set carries the hex - on the page's own surface tile,
+ * in both themes. A mark that is near-black (GitHub, Unity) would vanish on the dark surface,
+ * so under the dark scheme a glyph whose luminance is low is drawn in the page's ink instead;
+ * the blues and purples stay theirs. The tile keeps the colours contained: a 28px square of
+ * colour reads as a badge, not as a second palette on the page.
  */
 @Component({
   selector: 'folio-brand',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.brand--letter]': '!glyph()', '[attr.title]': 'name()' },
+  host: {
+    '[class.brand--letter]': '!glyph()',
+    '[attr.title]': 'name()',
+    '[style.--brand-ink]': 'ink()',
+    '[style.--brand-ink-dark]': 'inkDark()'
+  },
   template: `
     @if (glyph(); as g) {
-      <svg viewBox="0 0 24 24" aria-hidden="true" [style.color]="'#' + g.hex"><path [attr.d]="g.path" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="g.path" /></svg>
     } @else {
       <span aria-hidden="true">{{ letter() }}</span>
     }
@@ -40,17 +46,18 @@ import {
       block-size: var(--brand-size, 28px);
       border-radius: var(--folio-radius-1);
       border: 1px solid var(--folio-border);
-      background: #ffffff;
-      color: var(--folio-text);
+      background: var(--folio-surface);
+      color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;
       overflow: hidden;
     }
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
-    :host(.brand--letter) { background: var(--folio-surface); }
+    @media (prefers-color-scheme: dark) { :host { color: var(--brand-ink-dark, var(--folio-text)); } }
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
       font-weight: 600;
-      font-size: calc(var(--brand-size, 28px) * 0.5);
+      font-size: calc(var(--brand-size, 28px) * 0.42);
+      letter-spacing: -0.02em;
       line-height: 1;
       color: var(--folio-text-muted);
     }
@@ -67,7 +74,20 @@ export class Brand {
     return key ? GLYPHS[key.toLowerCase()] ?? null : null;
   });
 
-  readonly letter = computed(() => (this.name().trim()[0] ?? '').toUpperCase());
+  /** A short name is its own mark - "C#" - a longer one gives its first letter. */
+  readonly letter = computed(() => { const n = this.name().trim(); return n.length <= 3 ? n : (n[0] ?? '').toUpperCase(); });
+
+  /** The brand's own colour, as CSS. */
+  readonly ink = computed(() => { const g = this.glyph(); return g ? '#' + g.hex : null; });
+
+  /** The same, unless it would sink into a dark surface: then the page's ink. */
+  readonly inkDark = computed(() => {
+    const g = this.glyph();
+    if (!g) return null;
+    const n = parseInt(g.hex, 16);
+    const lum = (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
+    return lum < 0.2 ? 'var(--folio-text)' : '#' + g.hex;
+  });
 }
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */

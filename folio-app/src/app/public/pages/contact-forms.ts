@@ -104,8 +104,8 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
   `,
   styles: `
     :host { display: block; }
-    .forms { display: grid; gap: var(--folio-space-6); }
-    @media (min-width: 900px) { .forms { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-6) var(--folio-space-7); } }
+    .forms { display: grid; gap: var(--folio-space-5); }
+    @media (min-width: 900px) { .forms { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-5) var(--folio-space-6); } }
 
     .form {
       display: grid;

@@ -55,7 +55,9 @@ import { IconName } from './icon';
     /* The lead card is wider and taller. The asymmetry is the point: a grid where every cell
        is identical is the single strongest tell of a generated portfolio. */
     :host { display: block; min-inline-size: 0; }
-    :host(.lead) { grid-column: span 2; }
+    /* Only where the grid has the tracks: on one column a span of two made an empty track
+       and a screen of nothing under the lead card on a phone. */
+    @media (min-width: 768px) { :host(.lead) { grid-column: span 2; } }
     :host(.lead) .card__title { font-size: var(--folio-step-2); }
     .card--lead { --cover-ratio: 16 / 10; }
     .card--lead .card__title { font-size: var(--folio-step-2); }

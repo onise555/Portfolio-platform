@@ -43,10 +43,10 @@ import { PageState } from './page-state';
       margin-inline: auto;
       padding-inline: var(--folio-space-4);
     }
-    .contact__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-6) var(--folio-space-5); }
+    .contact__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-4); }
     .contact__title { font-size: var(--folio-step-4); }
     .contact__lead { margin: 0; font-size: var(--folio-step-0); color: var(--folio-text-muted); max-inline-size: 52ch; }
-    .contact__ways { margin-block-end: var(--folio-space-6); }
+    .contact__ways { margin-block-end: var(--folio-space-5); }
   `
 })
 export class ContactPage {

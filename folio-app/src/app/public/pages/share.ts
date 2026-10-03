@@ -103,11 +103,11 @@ import { PageState } from './page-state';
     :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); }
 
     /* The letter: the owner's words to this reader, before anything else. */
-    .share__letter { max-inline-size: 52ch; padding-block: var(--folio-space-6) 0; }
+    .share__letter { max-inline-size: 52ch; padding-block: var(--folio-space-5) 0; }
     .share__letter p { margin: 0 0 var(--folio-space-3); font-size: var(--folio-step-1); line-height: 1.5; }
     .share__from { color: var(--folio-text-muted); font-size: var(--folio-step-0); }
 
-    .share__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-6) var(--folio-space-5); max-inline-size: 60ch; }
+    .share__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-5); max-inline-size: 60ch; }
     .share__name { font-size: var(--folio-step-4); }
     .share__headline { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); }
     .share__facts { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
@@ -120,7 +120,7 @@ import { PageState } from './page-state';
       .share__grid > .lead { grid-column: span 2; grid-row: span 2; }
     }
 
-    .share__foot { padding-block: var(--folio-space-6); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .share__foot { padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .share__foot p { margin: 0; }
 
     .share__gone { padding-block: var(--folio-space-7); max-inline-size: 48ch; display: grid; gap: var(--folio-space-3); }

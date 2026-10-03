@@ -41,7 +41,7 @@ import { PageState } from './page-state';
       align-items: baseline;
       justify-content: space-between;
       gap: var(--folio-space-4);
-      padding-block: var(--folio-space-6) var(--folio-space-5);
+      padding-block: var(--folio-space-5) var(--folio-space-4);
     }
     .about__title { font-size: var(--folio-step-4); }
     /* The way a recruiter takes the page with them: a button, beside the title, not a whisper

@@ -69,9 +69,10 @@ import { AVAILABILITY, label } from './labels';
     :host {
       display: grid;
       gap: var(--folio-space-4);
-      align-content: center;
-      min-block-size: calc(90svh - 56px);
-      padding-block: var(--folio-space-6) var(--folio-space-6);
+      align-content: start;
+      /* Its own height, not the screen's: a hero padded to 90vh left a third of a desktop
+         screen empty under the buttons. 64px above, 40 below, and the work follows. */
+      padding-block: var(--folio-space-6) var(--folio-space-5);
       max-inline-size: 60ch;
     }
 
