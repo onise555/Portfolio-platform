@@ -3472,6 +3472,79 @@ public static class HttpContractTests
         await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
         await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/NewFeedback");
 
+        Check.Section("HTTP / where SMS and web push go");
+
+        // Both channels could be chosen on the settings page from the day it existed, and both
+        // were dropped on every notice: the senders had an address parameter and the settings had
+        // nowhere to keep a phone number or a browser.
+
+        var badPhone = await client.PutAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "555 12 34 56" });
+
+        Check.True(badPhone.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(badPhone) == "notification.phone",
+            $"a number without a country code is refused ({(int)badPhone.StatusCode} {await CodeOf(badPhone)})");
+
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/phone", new { phoneNumber = "+995 555 12 34 56" }))
+            .StatusCode == HttpStatusCode.NoContent, "the owner sets the number SMS goes to");
+
+        var subscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd…", auth = "tBHI…" });
+
+        Check.True(subscribed.StatusCode == HttpStatusCode.Created,
+            $"a browser subscribes to web push ({(int)subscribed.StatusCode} {await CodeOf(subscribed)})");
+
+        var subscriptionId = subscribed.StatusCode == HttpStatusCode.Created
+            ? await subscribed.Content.ReadFromJsonAsync<Guid>()
+            : Guid.Empty;
+
+        var resubscribed = await client.PostAsJsonAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions",
+            new { endpoint = "https://push.example/browser-1", p256dh = "BNcRd-new", auth = "tBHI-new" });
+
+        Check.True(resubscribed.StatusCode == HttpStatusCode.Created
+                   && await resubscribed.Content.ReadFromJsonAsync<Guid>() == subscriptionId,
+            "the same browser subscribing again gets the same id back rather than a second row");
+
+        using (var settingsDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            var root = settingsDoc.RootElement;
+            var phone = root.GetProperty("phoneNumber").GetString();
+            var browsers = root.GetProperty("pushSubscriptions").EnumerateArray().ToList();
+
+            Check.True(phone == "+995555123456",
+                $"the settings show the number, stored the way a gateway dials it ({phone})");
+            Check.True(browsers.Count == 1 && browsers[0].GetProperty("id").GetGuid() == subscriptionId
+                       && !browsers[0].TryGetProperty("p256dh", out _),
+                "and the one browser, by id and endpoint - its keys stay on the server");
+        }
+
+        Check.True((await client.DeleteAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}"))
+            .StatusCode == HttpStatusCode.NoContent, "the browser can be removed");
+
+        var removedTwice = await client.DeleteAsync(
+            $"/api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId}");
+
+        Check.True(removedTwice.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(removedTwice) == "notification.push_not_found",
+            $"and removing it again is a 404 that names what is missing ({(int)removedTwice.StatusCode})");
+
+        Check.True((await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/phone"))
+            .StatusCode == HttpStatusCode.NoContent, "the number can be cleared");
+
+        using (var clearedDoc = JsonDocument.Parse(
+                   await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+        {
+            // Omitted rather than null on the wire: the API leaves out what it has nothing to say.
+            Check.True(!clearedDoc.RootElement.TryGetProperty("phoneNumber", out var cleared)
+                       || cleared.ValueKind == JsonValueKind.Null,
+                "after which the settings show none");
+        }
+
         Check.Section("HTTP / a portfolio's own revision history");
 
         // The portfolio snapshot writer, driven the way the dispatcher would drive it.
@@ -4890,6 +4963,11 @@ public static class HttpContractTests
         if (string.IsNullOrWhiteSpace(body)) return null;
 
         using var document = JsonDocument.Parse(body);
+
+        // A success body - an id, a list - carries no code, and asking it for one inside an
+        // interpolated message used to throw past every assertion after it.
+        if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 

@@ -52,8 +52,14 @@ public sealed record ConversationDto(
 public sealed record NotificationPreferenceDto(
     string Kind, IReadOnlyList<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
 
+/// <summary>A subscribed browser. The keys stay on the server; a client needs the id to remove it.</summary>
+public sealed record PushSubscriptionDto(Guid Id, string Endpoint, DateTimeOffset AddedAt);
+
 public sealed record NotificationSettingsDto(
-    string? TelegramChatId, IReadOnlyList<NotificationPreferenceDto> Preferences);
+    string? TelegramChatId,
+    string? PhoneNumber,
+    IReadOnlyList<PushSubscriptionDto> PushSubscriptions,
+    IReadOnlyList<NotificationPreferenceDto> Preferences);
 
 /// <summary>
 /// What the Telegram webhook did with an update. Telegram itself reads only the status; the

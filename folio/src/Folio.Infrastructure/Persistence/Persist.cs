@@ -150,26 +150,67 @@ public static class Persist
                 .Select(t => new Translation(t.Language, t.Title, t.Summary)).ToList());
 
     /// <summary>
-    /// Written through helper methods rather than inline lambdas: a value converter is compiled
-    /// as an expression tree, and expression trees admit neither null-propagation nor pattern
-    /// matching. Keeping the logic in ordinary methods is the only way to write it readably.
+    /// The notification settings row's one JSON column: the rules, the phone and the browsers.
+    ///
+    /// <para>Written through helper methods rather than inline lambdas: a value converter is
+    /// compiled as an expression tree, and expression trees admit neither null-propagation nor
+    /// pattern matching. Keeping the logic in ordinary methods is the only way to write it
+    /// readably.</para>
+    ///
+    /// <para>The column held a bare list of preferences before the two addresses joined it. The
+    /// reader tells the shapes apart by their first character, so every row written before
+    /// still reads - with no phone and no browsers, which is what those rows meant.</para>
     /// </summary>
-    public static readonly ValueConverter<List<NotificationPreference>, string> Preferences =
-        new ValueConverter<List<NotificationPreference>, string>(
-            v => WritePreferences(v),
-            v => ReadPreferences(v));
+    public static readonly ValueConverter<NotificationDocument, string> NotificationDocument =
+        new ValueConverter<NotificationDocument, string>(
+            v => WriteDocument(v),
+            v => ReadDocument(v));
 
-    private static string WritePreferences(List<NotificationPreference> preferences) =>
-        JsonStore.Write(preferences.Select(p => new PreferenceSnap(
+    /// <summary>
+    /// Equal when they store the same, snapshotted by a round trip through the store shape. The
+    /// aggregate composes the document on every read of its property, so reference equality
+    /// would report every loaded row as changed.
+    /// </summary>
+    public static ValueComparer<NotificationDocument> NotificationDocumentComparer =>
+        new ValueComparer<NotificationDocument>(
+            (a, b) => a == null ? b == null : b != null && WriteDocument(a) == WriteDocument(b),
+            v => WriteDocument(v).GetHashCode(StringComparison.Ordinal),
+            v => ReadDocument(WriteDocument(v)));
+
+    private static string WriteDocument(NotificationDocument document) =>
+        JsonStore.Write(new NotificationDocumentSnap(
+            PreferenceSnaps(document.Preferences),
+            document.PhoneNumber,
+            document.PushSubscriptions
+                .Select(s => new PushSubscriptionSnap(s.Id.Value, s.Endpoint, s.P256dh, s.Auth, s.AddedAt))
+                .ToList()));
+
+    private static NotificationDocument ReadDocument(string json)
+    {
+        if (json.TrimStart().StartsWith('['))
+            return new NotificationDocument(
+                Preferences(JsonStore.Read<List<PreferenceSnap>>(json)), null, Array.Empty<PushSubscription>());
+
+        var snap = JsonStore.Read<NotificationDocumentSnap>(json);
+
+        return new NotificationDocument(
+            Preferences(snap.Preferences),
+            snap.PhoneNumber,
+            snap.PushSubscriptions
+                .Select(s => new PushSubscription(new PushSubscriptionId(s.Id), s.Endpoint, s.P256dh, s.Auth, s.AddedAt))
+                .ToList());
+    }
+
+    private static List<PreferenceSnap> PreferenceSnaps(IReadOnlyList<NotificationPreference> preferences) =>
+        preferences.Select(p => new PreferenceSnap(
             p.Kind.ToString(),
             p.Channels.Select(c => c.ToString()).ToList(),
             p.QuietHours == null ? null : p.QuietHours.From.ToString("HH:mm"),
             p.QuietHours == null ? null : p.QuietHours.To.ToString("HH:mm"),
-            p.MinimumUrgency.ToString())).ToList());
+            p.MinimumUrgency.ToString())).ToList();
 
-    private static List<NotificationPreference> ReadPreferences(string json) =>
-        JsonStore.Read<List<PreferenceSnap>>(json)
-            .Select(p => new NotificationPreference(
+    private static List<NotificationPreference> Preferences(List<PreferenceSnap> snaps) =>
+        snaps.Select(p => new NotificationPreference(
                 Enum.Parse<NotificationKind>(p.Kind),
                 p.Channels.Select(Enum.Parse<Channel>).ToList(),
                 p.QuietFrom == null || p.QuietTo == null

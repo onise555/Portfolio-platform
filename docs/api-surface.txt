@@ -8,6 +8,8 @@ DELETE /api/v1/media/{mediaId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/pages/{pageId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{id} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/feedback/authors/{email} -> 200,400,401,403,404,409,500
+DELETE /api/v1/portfolios/{portfolioId}/notifications/phone -> 204,400,401,403,404,409,500
+DELETE /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions/{subscriptionId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/notifications/telegram -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/notifications/{kind} -> 204,400,401,403,404,409,500
 DELETE /api/v1/presets/{presetId} -> 204,400,401,403,404,409,500
@@ -119,6 +121,7 @@ POST /api/v1/portfolios -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/pages -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/presets -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/redirects -> 201,400,401,403,404,409,500
@@ -170,6 +173,7 @@ PUT /api/v1/portfolios/{id}/showcase -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/skills -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/slug -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/theme -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{portfolioId}/notifications/phone -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/notifications/telegram -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/notifications/{kind} -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{portfolioId}/revisions/{snapshotId}/label -> 204,400,401,403,404,409,500

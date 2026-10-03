@@ -163,6 +163,11 @@ public sealed record NotificationPreferenceRequest(
 
 public sealed record TelegramRequest(string ChatId);
 
+public sealed record PhoneNumberRequest(string PhoneNumber);
+
+/// <summary>The three fields of a browser's <c>PushSubscription.toJSON()</c>: the endpoint, and <c>keys.p256dh</c> and <c>keys.auth</c>.</summary>
+public sealed record PushSubscriptionRequest(string Endpoint, string P256dh, string Auth);
+
 public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson, string? Name);
 
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);

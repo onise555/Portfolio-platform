@@ -110,6 +110,92 @@ public static class NotificationTests
             "notification.not_configured", "removing a preference that was never set is refused");
         Check.Ok(settings.Remove(NotificationKind.NewFeedback), "an existing one is removed");
         Check.True(settings.Preferences.Count == 0, "and is gone");
+
+        Addresses();
+    }
+
+    /// <summary>
+    /// The two addresses SMS and web push never had. Both channels could be chosen on the
+    /// settings page from the day it existed and were dropped on every notice, because the
+    /// settings had nowhere to keep a phone number or a browser.
+    /// </summary>
+    private static void Addresses()
+    {
+        Check.Section("Notifications / a phone number for SMS");
+
+        var clock = new FixedClock();
+        var settings = NotificationSettings.Create(new PortfolioId(Guid.NewGuid())).Value;
+
+        Check.Fails(settings.SetPhoneNumber("0555 12 34 56"), "notification.phone",
+            "a number without a country code is refused - a gateway would have to guess one");
+        Check.Fails(settings.SetPhoneNumber("+0995555123456"), "notification.phone",
+            "and so is one whose country code starts with a zero");
+        Check.Fails(settings.SetPhoneNumber("+995 555 12 34 56 78 90"), "notification.phone",
+            "and one with more digits than E.164 allows");
+        Check.Fails(settings.SetPhoneNumber(null), "notification.phone", "and no number at all");
+
+        Check.Ok(settings.SetPhoneNumber("+995 (555) 12-34-56"), "a number written the way people write them is accepted");
+        Check.True(settings.PhoneNumber == "+995555123456",
+            $"and stored the way a gateway dials it ({settings.PhoneNumber})");
+
+        Check.Ok(settings.ClearPhoneNumber(), "it can be cleared");
+        Check.True(settings.PhoneNumber is null, "after which there is none");
+        Check.Ok(settings.ClearPhoneNumber(), "and clearing twice is not an error");
+
+        Check.Section("Notifications / the browsers web push goes to");
+
+        Check.Fails(settings.AddPushSubscription("http://push.example/abc", "key", "auth", clock),
+            "notification.push_endpoint", "an endpoint that is not https is refused");
+        Check.Fails(settings.AddPushSubscription("not a url", "key", "auth", clock),
+            "notification.push_endpoint", "and so is one that is not a URL");
+        Check.Fails(settings.AddPushSubscription("https://push.example/abc", "", "auth", clock),
+            "notification.push_keys", "a subscription without its keys cannot carry a payload later, so it is refused now");
+
+        var first = settings.AddPushSubscription("https://push.example/abc", "p256dh-1", "auth-1", clock);
+        Check.Ok(first, "a browser subscribes");
+        Check.True(settings.PushSubscriptions.Count == 1
+                   && settings.PushSubscriptions[0].Endpoint == "https://push.example/abc"
+                   && settings.PushSubscriptions[0].P256dh == "p256dh-1",
+            "and is kept with its endpoint and keys");
+
+        var again = settings.AddPushSubscription("https://push.example/abc", "p256dh-2", "auth-2", clock);
+        Check.Ok(again, "the same endpoint subscribing again is accepted");
+        Check.True(again.Value == first.Value && settings.PushSubscriptions.Count == 1
+                   && settings.PushSubscriptions[0].P256dh == "p256dh-2",
+            "as the same browser: the keys are replaced, the id is kept, and there is still one");
+
+        Check.Ok(settings.AddPushSubscription("https://push.example/def", "k", "a", clock), "a second browser subscribes");
+        Check.True(settings.PushSubscriptions.Count == 2, "and both are kept");
+
+        for (var i = settings.PushSubscriptions.Count; i < NotificationSettings.MaxPushSubscriptions; i++)
+            settings.AddPushSubscription($"https://push.example/{i}", "k", "a", clock);
+
+        Check.Fails(settings.AddPushSubscription("https://push.example/one-too-many", "k", "a", clock),
+            "notification.push_limit", $"the {NotificationSettings.MaxPushSubscriptions + 1}th is refused");
+
+        Check.Ok(settings.RemovePushSubscription(first.Value), "a browser can be removed by its id");
+        Check.True(settings.PushSubscriptions.All(s => s.Id != first.Value), "and is gone");
+        Check.Fails(settings.RemovePushSubscription(first.Value), "notification.push_not_found",
+            "removing it again names what is missing");
+
+        Check.Section("Notifications / a channel with no address is not routed");
+
+        var routed = NotificationSettings.Create(new PortfolioId(Guid.NewGuid())).Value;
+        routed.Set(NotificationPreference.Create(
+            NotificationKind.NewFeedback, new[] { Channel.Sms, Channel.WebPush, Channel.Email }, null, Urgency.Low).Value);
+
+        var noon = new TimeOnly(12, 0);
+
+        Check.True(routed.Route(NotificationKind.NewFeedback, Urgency.Normal, noon).SequenceEqual(new[] { Channel.Email }),
+            "with no phone and no browser, only email is routed");
+
+        routed.SetPhoneNumber("+995555123456");
+        Check.True(routed.Route(NotificationKind.NewFeedback, Urgency.Normal, noon).Contains(Channel.Sms),
+            "SMS joins once there is a number");
+
+        routed.AddPushSubscription("https://push.example/abc", "k", "a", clock);
+        Check.True(routed.Route(NotificationKind.NewFeedback, Urgency.Normal, noon).Contains(Channel.WebPush),
+            "and web push once there is a browser");
     }
 }
 
@@ -363,4 +449,5 @@ public static class PlannedFieldTests
         Check.Ok(user.SetPreferences("Europe/London", "en-GB", null),
             "a regional locale is accepted, because en-GB is a real answer");
     }
+
 }

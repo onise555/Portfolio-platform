@@ -273,6 +273,17 @@ public sealed record TranslationSnap(string Language, string Title, string Summa
 public sealed record PreferenceSnap(
     string Kind, List<string> Channels, string? QuietFrom, string? QuietTo, string MinimumUrgency);
 
+public sealed record PushSubscriptionSnap(
+    Guid Id, string Endpoint, string P256dh, string Auth, DateTimeOffset AddedAt);
+
+/// <summary>
+/// The notification settings row's one JSON column, as stored now. It held a bare list of
+/// <see cref="PreferenceSnap"/> before the phone and the browsers joined it; the reader still
+/// accepts that shape, so no row had to be rewritten.
+/// </summary>
+public sealed record NotificationDocumentSnap(
+    List<PreferenceSnap> Preferences, string? PhoneNumber, List<PushSubscriptionSnap> PushSubscriptions);
+
 /// <summary>
 /// A registered authenticator as stored. The binary fields travel base64: JSON has no byte array,
 /// and a credential id that went through a string encoding would stop matching on lookup.
