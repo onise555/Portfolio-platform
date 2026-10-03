@@ -151,6 +151,64 @@ kind (work, page, thread) with the snippet, ↑ ↓ ⏎. The API's `/search` ans
 **404** — the name, "Nothing at this address.", three links. *Next:* ask `/redirects/resolve`
 first and answer 301 before admitting 404 - the API carries it.
 
+## 3a. Navigation, end to end
+
+Three levels and no breadcrumbs: Home → a page or an index → an item. Every move has one way
+back that is a word, not an icon.
+
+| From | To | How |
+|---|---|---|
+| anywhere | Home | the name in the header |
+| anywhere | Work · About · Contact | the three words in the header, the current one underlined |
+| anywhere | another face | the switch (header pill; the column on Home); `?as=` travels with every link |
+| Home teaser | its page | "All work", "More about me", "All skills", "Write to me" — underlined words under the section |
+| Work index | a case study | the card; the cover carries into the page (View Transition) |
+| case study | the index | "Back to the work" in the foot; the header's Work stays underlined |
+| case study | the next piece | three related cards; later "Next in the index" in the foot |
+| About | the CV | "Print CV" at the top right |
+| share page | a case study | the card; "Back to the work" returns to the letter |
+| footer | the owner's pages, CV, llms.txt | the lists on the right |
+| any address that moved | its new address | `redirects/resolve` before 404 (next) |
+
+**On a phone** (<768): the header keeps the name and the three words; the switch takes a second
+row of pills. When the owner's pages join the header (`showInHeader`), the words fold into one
+"Menu" that opens a sheet: the links, the faces, the email. No bottom bar: the site has three
+pages, and a bar would promise more.
+
+**Search** (next): ⌘K anywhere, and a "Search" word in the header on ≥1024; an overlay over the
+page, the query at step 1, hits grouped by kind (work, page, thread) with a snippet, ↑ ↓ ⏎.
+
+**Admin**: a 220px sidebar (Work, Media, Profile; later Share links, Feedback, Pages, Threads,
+Taxonomy, Themes, Settings), who is signed in, "View the site", "Sign out". The public header and
+footer do not appear in the workroom. Every list row opens its editor; every editor has "All …"
+back to its list at the top right.
+
+## 3b. Feedback and testimonials, end to end
+
+The API has two kinds in one aggregate - a **Note** (private, from the Contact form) and a
+**Testimonial** (public, with consent) - and one state machine: Pending → Published, or
+Rejected, or Withdrawn by the author. The frontend shows it in four places:
+
+| Where | What shows | From |
+|---|---|---|
+| **Home**, "What people say" | one testimonial, the highest-rated: the body at step 2 in quotation marks, the author at step 0 / 500, their context, five marks for the rating, the month, the owner's reply as one quiet line | `GET /public/.../feedback`, published only |
+| **About** | every published testimonial, newest first, in the same shape; "about *Signal Loss*" links to the piece when `workItemId` is set | same |
+| **Case study** (next) | the testimonials about *this* piece under the related cards: "What was said about it" | same, filtered by `workItemId` on the client |
+| **Contact** | the form that creates one: name, email, message, the consent box ("You may quote this on the site, with my name"); with consent it is a Testimonial, without it a Note; the policy (once on the public DTO) hides the name for anonymous, requires a rating when asked, or removes the form when feedback is off | `POST /public/portfolios/{id}/feedback` |
+
+What a visitor never sees: a pending item, a rejected one, an email address, the private note.
+What the author can do: withdraw (the API has the route; the link in the confirmation mail is
+the owner's side to send). What the owner does, in the admin (next): a Feedback screen with
+Pending / Published / Rejected tabs, each row the body, the author, the kind, the consent text
+and when; Approve, Reject with a reason, Reply (shown under the quote on the site), and the
+GDPR pair - export an author's entries, delete an author's entries by email. The moderation
+routes exist (`/feedback/{id}/moderate`, `/reply`, `/withdraw`, `/consent`, the author export and
+delete); only the screen is missing.
+
+Nothing is a comment thread. A testimonial is a quotation the owner chose to publish; the
+reply is the owner's one line under it. There is no public posting, no voting, no avatars from
+a third party - which is also why the page has nothing to moderate in public.
+
 ## 4. Categories, as the reader meets them
 
 Three vocabularies, each shown as words and never as a code:
