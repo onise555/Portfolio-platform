@@ -39,6 +39,7 @@ public static class PersistenceTests
         await ManagementPersistenceTests.Run(harness, clock, portfolioId);
         await AuditContentTests.Run(harness);
         await SearchTests.Run(harness, clock, portfolioId);
+        await SemanticSearchTests.Run(harness, clock, portfolioId);
         await NotificationLanguageTests.Run(harness, clock);
         await CvRequestedNotificationTests.Run(harness, clock);
         await VisitPersistenceTests.Run(harness, clock, portfolioId);

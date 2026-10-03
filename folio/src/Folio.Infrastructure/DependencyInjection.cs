@@ -181,7 +181,23 @@ public static class DependencyInjection
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<ISlugRedirectStore, SlugRedirectStore>();
-        services.AddScoped<ISearchIndex, SqlSearchIndex>();
+        // SPEC §18: exact matches from SQL, then meaning from an in-memory cosine corpus - when
+        // an Embeddings section exists. Without one the provider says so and search is the scan.
+        services.AddScoped<SqlSearchIndex>();
+        services.AddScoped<ISearchIndex, SemanticSearchIndex>();
+        services.AddSingleton<EmbeddingCorpus>();
+        services.AddSingleton<QueryEmbeddingCache>();
+        services.AddSingleton<EmbeddingBudget>();
+        services.AddScoped<CorpusBuilder>();
+        services.AddScoped<IOutboxMessageHandler, PublishedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, UnpublishedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, ArchivedCorpusRefresher>();
+        services.AddScoped<IOutboxMessageHandler, DeletedCorpusRefresher>();
+
+        if (!string.IsNullOrWhiteSpace(configuration?.GetSection("Embeddings")["ApiKey"]))
+            services.AddHttpClient<IEmbeddingProvider, ModelEmbeddingProvider>().AddFolioResilience();
+        else
+            services.AddSingleton<IEmbeddingProvider, NoEmbeddingProvider>();
         services.AddScoped<IReferenceGuard, ReferenceGuard>();
         services.AddScoped<IPortfolioCascade, PortfolioCascade>();
         services.AddScoped<IOutboxReader, OutboxReader>();
@@ -208,6 +224,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(configuration.GetSection("WebPush"));
             services.Configure<Caching.CacheOptions>(configuration.GetSection("Cache"));
             services.Configure<Assistant.ModelOptions>(configuration.GetSection("Model"));
+            services.Configure<EmbeddingOptions>(configuration.GetSection("Embeddings"));
             services.Configure<Visits.VisitOptions>(configuration.GetSection("Visits"));
 
             var redis = configuration.GetSection("Cache")["RedisConnection"];
@@ -230,6 +247,7 @@ public static class DependencyInjection
             services.Configure<Notifications.WebPushOptions>(_ => { });
             services.Configure<Caching.CacheOptions>(_ => { });
             services.Configure<Assistant.ModelOptions>(_ => { });
+            services.Configure<EmbeddingOptions>(_ => { });
             services.Configure<Visits.VisitOptions>(_ => { });
         }
 
