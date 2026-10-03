@@ -131,9 +131,9 @@ public static class ErrorCodeTests
             last = await withMail.Handle(new RequestCvCommand("error-codes", $"flood{i}@example.com", null, null), default);
             if (last.IsSuccess) issued++;
         }
-        Check.Fails(last, "cv.daily_cap", $"the day's cap closes the door after {issued} more links");
-        Check.True(issued == RequestCvHandler.DailyCap - 1 && mailbox.Sent == issued,
-            "counting the link minted before the sender was missing, and mailing each of the rest");
+        Check.Fails(last, "cv.daily_cap", $"the day's cap closes the door after {issued} links");
+        Check.True(issued == RequestCvHandler.DailyCap && mailbox.Sent == issued,
+            "and the request nothing could mail minted no link and counted for nothing");
 
         Check.Section("Error codes / the assistant and the passkey ceremony");
 

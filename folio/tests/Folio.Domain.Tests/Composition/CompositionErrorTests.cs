@@ -84,6 +84,12 @@ public static class CompositionErrorTests
         Check.Fails(SpacingScale.Create(new[] { 4, 8, 16 }), "spacing.count", "3-step spacing scale rejected");
         Check.Fails(SpacingScale.Create(new[] { 4, 8, 16, 201 }), "spacing.range", "spacing past 200px rejected");
         Check.Fails(TypeScale.Create(new[] { 8, 12, 16, 20, 24 }), "typescale.range", "type size under 10px rejected");
+
+        // The wheel behaviour was accepted, validated and then dropped on the floor: the private
+        // constructor took it and never assigned it, so every carousel scrolled the page.
+        var advancing = CarouselSpec.Create(CarouselAxis.Horizontal, loop: true, SnapAlign.Center, 1200, 0.5m, null, 0.5m, 10m, WheelBehavior.AdvanceSlides);
+        Check.True(advancing.IsSuccess && advancing.Value.Wheel == WheelBehavior.AdvanceSlides,
+            "a carousel keeps the wheel behaviour its owner chose");
     }
 
     private static Folio.Domain.Common.Result<CarouselSpec> Carousel(

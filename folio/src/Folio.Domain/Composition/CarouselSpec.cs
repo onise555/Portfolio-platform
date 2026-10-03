@@ -20,6 +20,7 @@ public sealed record CarouselSpec
         AutoplayMs = autoplayMs;
         DragInertia = dragInertia;
         TiltDeg = tiltDeg;
+        Wheel = wheel;
     }
 
     public CarouselAxis Axis { get; }
