@@ -3,6 +3,7 @@ using Folio.Application.Portfolios;
 using Folio.Application.Sharing;
 using Folio.Application.Work;
 using Folio.Domain.Common;
+using Folio.Domain.Feedbacks;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Work;
 using Folio.TestKit;
@@ -57,6 +58,15 @@ public static class EngagementUseCaseTests
                 new ModerateFeedbackCommand(owner, withoutConsent.Value, Approve: true, null), default),
             "feedback.consent_required",
             "a testimonial whose author never consented cannot be published, however the owner feels");
+
+        var placed = await submit.Handle(new SubmitFeedbackCommand(portfolioId, projectId, "Question",
+            "Lika", "lika@example.com", null, 5, "Where was the lighthouse scene shot?",
+            Country: "de", Referer: "https://www.linkedin.com/feed/", OwnHost: "folio.example"), default);
+        Check.Ok(placed, "a question arrives with the headers the edge and the browser sent");
+        var placedRow = w.Feedback.Items[new FeedbackId(placed.Value)];
+        Check.True(placedRow.Origin.Country == "DE" && placedRow.Origin.ReferrerHost == "www.linkedin.com",
+            "and keeps where it came from, as a country and a host");
+        w.Feedback.Items.Remove(placedRow.Id);
 
         var list = new ListFeedbackHandler(w.Feedback, w.Portfolios);
         var queue = await list.Handle(new ListFeedbackQuery(owner, portfolioId, "Pending", null, null), default);

@@ -16,7 +16,8 @@ public static class EngagementProjection
 
     public static FeedbackAdminDto ToAdmin(Feedback f) =>
         new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason,
-            f.ConsentedAt, f.ConsentText, f.Screening?.ToString(), f.ScreeningNote, f.ScreenedAt);
+            f.ConsentedAt, f.ConsentText, f.Screening?.ToString(), f.ScreeningNote, f.ScreenedAt,
+            f.Origin.Country, f.Origin.ReferrerHost, f.Origin.Page);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,

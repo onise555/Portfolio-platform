@@ -1594,6 +1594,23 @@ public static class HttpContractTests
             $"/api/v1/portfolios/{portfolioId}/feedback?status=Pending");
         Check.True(queue!.Items.Any(f => f.Content.Id == feedbackId), "but is waiting in the owner's queue");
 
+        // Where it came from travels with it, to the visit module's rule: the edge's country
+        // header and the browser's referrer, as a country and a host; never an address.
+        using (var fromAbroad = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/public/portfolios/{portfolioId}/feedback")
+        {
+            Content = JsonContent.Create(new { kind = "Question", authorName = "Lika", body = "Where was the lighthouse scene shot?" }),
+        })
+        {
+            fromAbroad.Headers.TryAddWithoutValidation("CF-IPCountry", "de");
+            fromAbroad.Headers.TryAddWithoutValidation("Referer", "https://www.linkedin.com/feed/");
+            var placed = await visitor.SendAsync(fromAbroad);
+            var placedId = placed.IsSuccessStatusCode ? await placed.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+            var placedRow = placed.IsSuccessStatusCode ? await client.GetFromJsonAsync<JsonElement>($"/api/v1/feedback/{placedId}") : default;
+            Check.True(placed.StatusCode == HttpStatusCode.Created && placedRow.GetProperty("country").GetString() == "DE"
+                       && placedRow.GetProperty("referrerHost").GetString() == "www.linkedin.com",
+                $"feedback keeps where it came from: a country and a referrer host ({(int)placed.StatusCode})");
+        }
+
         var earlyReply = await client.PostAsJsonAsync($"/api/v1/feedback/{feedbackId}/reply",
             new { text = "Thank you." });
         // 409 rather than 400, and the mapping says why: the request is well formed and the

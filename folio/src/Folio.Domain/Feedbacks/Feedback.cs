@@ -34,6 +34,9 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     public FeedbackBody Body { get; private set; }
     public DateTimeOffset SubmittedAt { get; private set; }
     public FeedbackSource Source { get; private set; }
+
+    /// <summary>Where it came from: country, referrer host, the page on this site. Never who.</summary>
+    public FeedbackOrigin Origin { get; private set; } = FeedbackOrigin.Unknown;
     public ModerationStatus Status { get; private set; }
     public string? RejectionReason { get; private set; }
     public OwnerReply? Reply { get; private set; }
@@ -82,7 +85,7 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     public static Result<Feedback> Submit(
         PortfolioId portfolioId, FeedbackPolicy policy, FeedbackTarget target, FeedbackKind kind,
         Author author, Rating? rating, FeedbackBody body, IDateTimeProvider clock,
-        bool consentsToPublication = false, string? consentText = null)
+        bool consentsToPublication = false, string? consentText = null, FeedbackOrigin? origin = null)
     {
         if (!policy.AcceptsFeedback)
             return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
@@ -92,7 +95,10 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
             return Result<Feedback>.Fail(new Error("feedback.rating_required", "A rating is required."));
 
         var feedback = new Feedback(FeedbackId.New(), portfolioId, target, kind, author, rating, body,
-            clock.UtcNow, FeedbackSource.Visitor);
+            clock.UtcNow, FeedbackSource.Visitor)
+        {
+            Origin = origin ?? FeedbackOrigin.Unknown,
+        };
 
 
         // Consent belongs to the author and is given on the form, not granted by the owner at

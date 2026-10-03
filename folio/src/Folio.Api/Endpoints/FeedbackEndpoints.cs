@@ -13,11 +13,16 @@ public static class FeedbackEndpoints
 {
     public static IEndpointRouteBuilder MapFeedbackEndpoints(this IEndpointRouteBuilder app)
     {
+        // Where it came from, to the visit module's rule: the country is CF-IPCountry as the
+        // edge sets it, the referrer is a host, the page is the path when the referrer is this
+        // site. No address is read and none is stored.
         app.MapPost("/api/v1/public/portfolios/{portfolioId:guid}/feedback", async (
-                Guid portfolioId, SubmitFeedbackRequest r,
+                Guid portfolioId, SubmitFeedbackRequest r, HttpContext http,
                 ICommandHandler<SubmitFeedbackCommand, Guid> h, CancellationToken ct) =>
             ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
-                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication), ct),
+                r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication,
+                http.Request.Headers["CF-IPCountry"].ToString(), http.Request.Headers.Referer.ToString(),
+                http.Request.Host.Host), ct),
                 id => $"/api/v1/feedback/{id}"))
             .WithTags("Feedback (public)")
             .WithName("SubmitFeedback")

@@ -42,13 +42,22 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
 
         // The feedback itself is never translated - it is what somebody wrote, and rewriting it
         // would be putting words in their mouth. Only what this system says around it changes.
+        // What the owner wants to know before the text: who, how many stars, about which piece,
+        // from where, and how to reach them. The feedback's own origin is kept to the visit
+        // module's rule - a country, a host, a page - so this says "from DE, via linkedin.com"
+        // and never an address.
+        string? piece = null;
+        if (feedback?.Target.WorkItemId is { } workItemId)
+            piece = await Db.WorkItems.AsNoTracking()
+                .Where(w => w.Id == workItemId)
+                .Select(w => w.Title + " (/work/" + w.Slug.Value + ")")
+                .FirstOrDefaultAsync(ct);
+
         var body = feedback is null
             ? new Text(
                 "A new piece of feedback is waiting for moderation.",
                 "ახალი გამოხმაურება მოდერაციას ელოდება.")
-            : new Text(
-                $"{feedback.Author.DisplayName} wrote:\n\n{feedback.Body.Value}",
-                $"{feedback.Author.DisplayName} წერს:\n\n{feedback.Body.Value}");
+            : new Text(English(feedback, piece), Georgian(feedback, piece));
 
         return new Notice(
             payload.PortfolioId,
@@ -57,6 +66,53 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
             new Text("New feedback", "ახალი გამოხმაურება"),
             body,
             Actions(feedback));
+    }
+
+    internal static string English(Feedback f, string? piece)
+    {
+        var lines = new List<string>();
+        var who = f.Author.DisplayName + (f.Author.Context is { } c ? $" ({c})" : string.Empty);
+        var stars = f.Rating is { } r ? " · " + new string('★', r.Value) + new string('☆', 5 - r.Value) : string.Empty;
+        lines.Add($"{who}{stars} · {Kind(f.Kind, english: true)}");
+        if (piece is not null) lines.Add($"About: {piece}");
+        if (Origin(f.Origin, english: true) is { } from) lines.Add(from);
+        if (f.Author.Email is { } email) lines.Add($"Contact: {email.Value}");
+        lines.Add(string.Empty);
+        lines.Add(f.Body.Value);
+        return string.Join('\n', lines);
+    }
+
+    internal static string Georgian(Feedback f, string? piece)
+    {
+        var lines = new List<string>();
+        var who = f.Author.DisplayName + (f.Author.Context is { } c ? $" ({c})" : string.Empty);
+        var stars = f.Rating is { } r ? " · " + new string('★', r.Value) + new string('☆', 5 - r.Value) : string.Empty;
+        lines.Add($"{who}{stars} · {Kind(f.Kind, english: false)}");
+        if (piece is not null) lines.Add($"რაზე: {piece}");
+        if (Origin(f.Origin, english: false) is { } from) lines.Add(from);
+        if (f.Author.Email is { } email) lines.Add($"კონტაქტი: {email.Value}");
+        lines.Add(string.Empty);
+        lines.Add(f.Body.Value);
+        return string.Join('\n', lines);
+    }
+
+    private static string Kind(FeedbackKind kind, bool english) => kind switch
+    {
+        FeedbackKind.Testimonial => english ? "testimonial" : "რეკომენდაცია",
+        FeedbackKind.Question => english ? "question" : "კითხვა",
+        _ => english ? "private note" : "პირადი შენიშვნა",
+    };
+
+    /// <summary>"From DE, via linkedin.com, on /work/signal-loss" - every part only when known.</summary>
+    internal static string? Origin(FeedbackOrigin origin, bool english)
+    {
+        if (origin.IsUnknown) return null;
+        var parts = new List<string>();
+        if (origin.Country is not null) parts.Add(english ? $"from {origin.Country}" : $"{origin.Country}-დან");
+        if (origin.ReferrerHost is not null) parts.Add(english ? $"via {origin.ReferrerHost}" : $"{origin.ReferrerHost}-ით");
+        if (origin.Page is not null) parts.Add(english ? $"on {origin.Page}" : $"{origin.Page}-ზე");
+        var sentence = string.Join(", ", parts);
+        return english ? char.ToUpperInvariant(sentence[0]) + sentence[1..] : sentence;
     }
 
     /// <summary>

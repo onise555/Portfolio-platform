@@ -60,6 +60,22 @@ public static class FeedbackTests
         var note = Feedback.Submit(pid, open, target, FeedbackKind.PrivateNote, author, null, body, clock).Value;
         Check.True(note.Status == ModerationStatus.Pending, "private note never auto-publishes");
 
+        Check.Section("Feedback / where it came from, to the visit module's rule");
+
+        var origin = FeedbackOrigin.From("de", "https://www.linkedin.com/in/someone?x=1", "folio.example");
+        Check.True(origin.Country == "DE" && origin.ReferrerHost == "www.linkedin.com" && origin.Page is null,
+            "a country is two upper-case letters and a referrer is its host, never its path");
+        var own = FeedbackOrigin.From("GE", "https://folio.example/work/signal-loss?lens=client", "folio.example");
+        Check.True(own.Country == "GE" && own.ReferrerHost is null && own.Page == "/work/signal-loss",
+            "a referrer on this site is the page the form was on, not a referrer");
+        Check.True(FeedbackOrigin.From("Germany", "not a url", null).IsUnknown && FeedbackOrigin.From(null, null, null).IsUnknown,
+            "and what does not parse is unknown rather than wrong");
+        var placed = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,
+            FeedbackBody.Create("Where was this shot?").Value, clock, origin: own).Value;
+        Check.True(placed.Origin == own, "the submission keeps its origin");
+        Check.True(Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,
+            FeedbackBody.Create("Where was this shot?").Value, clock).Value.Origin.IsUnknown, "and one with none says so");
+
         Check.Section("Feedback / screened by a model, decided by the aggregate");
 
         var spam = Feedback.Submit(pid, FeedbackPolicy.Default, target, FeedbackKind.Question, author, null,

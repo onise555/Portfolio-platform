@@ -175,6 +175,12 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("ModeratedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)")
+                        .HasColumnName("OriginJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uniqueidentifier");
 

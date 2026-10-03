@@ -70,6 +70,11 @@ public static class Persist
             v => JsonStore.Write(PortfolioMap.From(v)),
             v => PortfolioMap.To(JsonStore.Read<AuthorSnap>(v)));
 
+    public static readonly ValueConverter<FeedbackOrigin, string> Origin =
+        new ValueConverter<FeedbackOrigin, string>(
+            v => JsonStore.Write(v),
+            v => string.IsNullOrWhiteSpace(v) ? FeedbackOrigin.Unknown : JsonStore.Read<FeedbackOrigin>(v));
+
     public static readonly ValueConverter<FeedbackTarget, string> Target =
         new ValueConverter<FeedbackTarget, string>(
             v => JsonStore.Write(PortfolioMap.From(v)),

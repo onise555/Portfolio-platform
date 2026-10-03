@@ -170,6 +170,12 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid?>("ModeratedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("OriginJson");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("TEXT");
 
