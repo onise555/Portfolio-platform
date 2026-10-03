@@ -47,6 +47,7 @@ public static class PersistenceTests
         await LinkRotTests.Rotates(harness, clock);
         await ReferenceCleanupTests.Run(harness, clock);
         await MediaStatusTests.Run(harness);
+        await OpenGraphCardTests.Run(harness, clock);
 
         // Genuinely last, because "every work item agrees with its own JSON" is only worth
         // asserting once every stage has finished writing work items. It used to run thirteen

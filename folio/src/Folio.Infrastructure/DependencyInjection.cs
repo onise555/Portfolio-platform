@@ -83,6 +83,10 @@ public static class DependencyInjection
         // their own account.
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
+
+        // SPEC 10.5: publish → OG image. A page that names no picture gets one drawn.
+        services.AddScoped<IOutboxMessageHandler, Seo.WorkItemOpenGraphCard>();
+        services.AddScoped<IOutboxMessageHandler, Seo.PortfolioOpenGraphCard>();
         // SPEC 9: retry with jitter, a circuit breaker and a timeout on every outbound call.
         // Applied to the client rather than written into each sender, so a new integration
         // inherits it instead of having to remember it.
