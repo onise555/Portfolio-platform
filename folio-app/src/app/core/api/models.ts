@@ -101,6 +101,7 @@ export type Technology = Schemas['TechnologyDto'];
 export type Tool = Schemas['ToolDto'];
 export type Tag = Schemas['TagDto'];
 export type Architecture = Schemas['ArchitectureDto'];
+export type ShareLinkOpened = Schemas['ShareLinkOpenedDto'];
 export type Redirect = Schemas['RedirectDto'];
 
 /** The server's paged shape. Generic over the row for the callers. */

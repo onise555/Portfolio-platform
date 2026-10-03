@@ -78,6 +78,23 @@ and swapping it for an overlapping one is a change to this constraint, not to th
 is read from configuration with the defaults cleared - so the proxy's address must be listed there
 or the forwarded headers are ignored, which is the safe failure rather than the convenient one.
 
+**What the reverse proxy routes where.** The site (Angular SSR) and the API share one origin,
+which is what lets the `SameSite=Strict` cookie reach the API at all. Four prefixes go to the
+API, everything else to the site:
+
+| Prefix | Goes to | Note |
+|---|---|---|
+| `/api/` | API | everything the pages and the admin read and write |
+| `/media/` | API | the bytes behind every picture |
+| `/share-api/` | API, **rewritten to `/s/`** | the share link's data routes, as the browser calls them |
+| `/s/{token}` | **site** | the share link as sent: a page, rendered on the server |
+
+The last two exist because the API and the page both answer `/s/{token}` - the API with JSON
+that records the view, the page with the tailored portfolio - and the address the owner sends
+is the page's. The site's own server render talks to the API directly and uses the API's `/s`;
+only the browser goes through `/share-api`. The dev proxy (`folio-app/proxy.conf.json`) does the
+same rewrite.
+
 ## 3. Database
 
 The application supports two providers today, selected by `Database:Provider`: `Sqlite` and

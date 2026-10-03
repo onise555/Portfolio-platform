@@ -127,19 +127,25 @@ have rather than more code:
    notification kind), `PasswordResetRequested` (should send mail), `UserRegistered`.
 5. **Fault injection needs a container runtime.** The Redis row of SPEC 9's degradation matrix is
    proved by `CacheTests`; the rest waits for Docker.
-6. **Public routes not built yet:** `/threads`, `/cv`, `/s/{token}` (share links), search, the
-   owner's pages (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They
-   answer with the in-shell 404. **Owner routes not in the admin yet:** media library and
-   framing, taxonomy, themes and presets, pages, threads, share links, feedback moderation,
-   redirects, notifications, audit, revisions, the assistant - about 140 of the 174.
+6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
+   (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
+   in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,
+   threads, share links (creating them), feedback moderation, redirects, notifications, audit,
+   revisions, the assistant - about 125 of the 174.
 
 ## Next work on the frontend
 
-`docs/FRONTEND-DESIGN.md` §20 is the order; steps 1 and 2 are done (the case study lives in
-`src/app/public/pages/case-study.ts`; the blocks are drawn there, not as library components).
-Next: **step 3, share links** (`/s/{token}`), then step 4 (throughlines, pages, CV with print,
-404 with redirect resolution), then the admin's second half - media library, feedback
-moderation, share links, taxonomy.
+`docs/FRONTEND-DESIGN.md` §20 is the order; steps 1, 2 and 3 are done (the case study lives in
+`src/app/public/pages/case-study.ts` and the blocks are drawn there, not as library components;
+the share link is `src/app/public/pages/share.ts`, and the case study reads through the token
+on `/s/{token}/work/{slug}`). Next: **step 4** (throughlines, pages, CV with print, 404 with
+redirect resolution), then the admin's second half - creating share links, feedback moderation,
+taxonomy.
+
+- `/s/{token}` is both the API's JSON route and the page. The page owns the address; the
+  browser reaches the API's share routes through `/share-api` (rewritten to `/s` by the dev
+  proxy and, in production, by the reverse proxy - DEPLOYMENT.md §2). The admin media library is
+  `/admin/media`.
 
 - The Orbit wheel on Home (`folio-orbit`) is the composition engine's `Orbit` primitive; it
   draws from five pieces, the lead-and-two grid below that, and an owner who sets the Work

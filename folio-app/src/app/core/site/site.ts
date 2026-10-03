@@ -102,8 +102,17 @@ export class SiteStore {
     return (asked ? all.find(p => p.slug === asked) : null) ?? all.find(p => p.isDefault) ?? all[0];
   });
 
+  /**
+   * A page whose data arrived already tailored - a share link - turns the face off: the API
+   * narrowed the skills and the history to what the link is about, and narrowing again by the
+   * default face would hide what the owner chose to send.
+   */
+  readonly unfaced = signal(false);
+
   /** The disciplines the face shows, the leading one first. Null means no filter. */
-  readonly disciplineIds = computed<readonly string[] | null>(() => this.profession()?.disciplineIds ?? null);
+  readonly disciplineIds = computed<readonly string[] | null>(() =>
+    this.unfaced() ? null : this.profession()?.disciplineIds ?? null
+  );
 
   /**
    * Whether something filed under these disciplines belongs to the current face. Anything filed

@@ -9,9 +9,10 @@
     "secure": false,
     "changeOrigin": true
   },
-  "/s": {
+  "/share-api": {
     "target": "http://localhost:5133",
     "secure": false,
-    "changeOrigin": true
+    "changeOrigin": true,
+    "pathRewrite": { "^/share-api": "/s" }
   }
 }

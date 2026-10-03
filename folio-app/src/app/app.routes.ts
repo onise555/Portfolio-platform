@@ -15,6 +15,9 @@ export const routes: Routes = [
   { path: '', loadComponent: () => import('./public/pages/home').then(m => m.Home) },
   { path: 'work', loadComponent: () => import('./public/pages/work-index').then(m => m.WorkIndex) },
   { path: 'work/:slug', loadComponent: () => import('./public/pages/case-study').then(m => m.CaseStudy) },
+  // A share link: the portfolio tailored for one reader, and its case studies through the same token.
+  { path: 's/:token', loadComponent: () => import('./public/pages/share').then(m => m.SharePage) },
+  { path: 's/:token/work/:slug', loadComponent: () => import('./public/pages/case-study').then(m => m.CaseStudy) },
   { path: 'about', loadComponent: () => import('./public/pages/about').then(m => m.About) },
   { path: 'contact', loadComponent: () => import('./public/pages/contact').then(m => m.ContactPage) },
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) },

@@ -299,7 +299,7 @@ import { PageState } from './page-state';
         }
 
         <footer class="study__foot">
-          <a routerLink="/work" queryParamsHandling="preserve">Back to the work</a>
+          <a [routerLink]="back()" queryParamsHandling="preserve">Back to the work</a>
         </footer>
       </article>
     } @else {
@@ -429,13 +429,15 @@ export class CaseStudy {
   private readonly seo = inject(SeoWriter);
 
   private readonly slug = toSignal(this.route.paramMap.pipe(map(p => p.get('slug') ?? '')), { initialValue: '' });
+  /** On `/s/{token}/work/{slug}` the same page reads the piece through the link - drafts included when it says so. */
+  private readonly token = toSignal(this.route.paramMap.pipe(map(p => p.get('token'))), { initialValue: null as string | null });
 
   /** The piece, or the server's problem with it. */
   private readonly loaded = toSignal(
-    toObservable(this.slug).pipe(
-      switchMap(slug =>
+    toObservable(computed(() => ({ slug: this.slug(), token: this.token() }))).pipe(
+      switchMap(({ slug, token }) =>
         slug
-          ? this.api.workItem(this.site.slug, slug).pipe(
+          ? (token ? this.api.shareWorkItem(token, slug) : this.api.workItem(this.site.slug, slug)).pipe(
               map(item => ({ item, problem: null as ApiProblem | null })),
               catchError((problem: ApiProblem) => of({ item: null as WorkItem | null, problem }))
             )
@@ -444,6 +446,9 @@ export class CaseStudy {
     ),
     { initialValue: { item: null as WorkItem | null, problem: null as ApiProblem | null } }
   );
+
+  /** The way back: the index, or the share page this piece was opened from. */
+  readonly back = computed(() => (this.token() ? ['/s', this.token()] : ['/work']));
 
   readonly item = computed(() => this.loaded().item);
   readonly problem = computed(() => this.loaded().problem);
@@ -454,7 +459,9 @@ export class CaseStudy {
 
   /** The three the API ranks beside it, the playable and the systems - only when the facet asks. */
   readonly related = toSignal(
-    toObservable(this.slug).pipe(switchMap(s => (s ? this.api.related(this.site.slug, s).pipe(catchError(() => of([] as RelatedWork[]))) : of([] as RelatedWork[])))),
+    toObservable(computed(() => ({ slug: this.slug(), token: this.token() }))).pipe(
+      switchMap(({ slug, token }) => (slug && !token ? this.api.related(this.site.slug, slug).pipe(catchError(() => of([] as RelatedWork[]))) : of([] as RelatedWork[])))
+    ),
     { initialValue: [] as RelatedWork[] }
   );
   private readonly game = computed(() => this.item()?.facets.some(f => kind(f.type) === 'Game') ?? false);
@@ -483,6 +490,7 @@ export class CaseStudy {
       const p = this.site.portfolio();
       if (!w || !p) return;
       this.seo.write(w.seo, { title: `${w.title} – ${p.fullName}`, description: w.summary }, this.mediaById());
+      this.seo.noindex(this.token() !== null);
     });
   }
 

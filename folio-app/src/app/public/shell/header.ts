@@ -23,7 +23,7 @@ import { ProfessionSwitch } from './profession-switch';
   selector: 'folio-header',
   imports: [RouterLink, RouterLinkActive, ProfessionSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--home-top]': 'onHome() && !scrolled()' },
+  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--home-top]': '(onHome() && !scrolled()) || onShare()' },
   template: `
     <div class="header__inner">
       <a class="header__name" routerLink="/" queryParamsHandling="preserve">{{ site.portfolio()?.fullName ?? 'Folio' }}</a>
@@ -137,6 +137,8 @@ export class Header {
   );
 
   readonly onHome = computed(() => (this.url().split('?')[0] || '/') === '/');
+  /** A share link has its face chosen by the owner; the switch stays away. */
+  readonly onShare = computed(() => this.url().startsWith('/s/'));
 
   constructor() {
     // Only a browser scrolls; the server renders the top of the page, where the line is off.

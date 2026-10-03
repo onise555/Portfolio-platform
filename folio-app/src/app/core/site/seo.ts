@@ -40,4 +40,10 @@ export class SeoWriter {
   language(locale: string | null | undefined): void {
     if (locale) this.document.documentElement.setAttribute('lang', locale);
   }
+
+  /** A page that was sent to one person is not for the index. */
+  noindex(on: boolean): void {
+    if (on) this.meta.updateTag({ name: 'robots', content: 'noindex, nofollow' });
+    else this.meta.removeTag("name='robots'");
+  }
 }

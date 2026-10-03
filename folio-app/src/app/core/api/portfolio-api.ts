@@ -5,7 +5,7 @@ import { API_ORIGIN } from './api-origin';
 import {
   ApiProblem, Architecture, AudienceLens, Cv, CvRequest, CursorPage, Feedback, FeedbackSubmission, OwnerPage,
   Page, PageSummary, Panel, Playable, PortfolioAward, PublicPortfolio, RelatedWork, SearchHit,
-  SystemNote, Thread, Vocabulary, WorkItem, WorkItemSummary
+  ShareLinkOpened, SystemNote, Thread, Vocabulary, WorkItem, WorkItemSummary
 } from './models';
 
 /**
@@ -34,6 +34,36 @@ export class PortfolioApi {
 
   portfolio(slug: string): Observable<PublicPortfolio> {
     return this.get<PublicPortfolio>(`${this.base}/${slug}`);
+  }
+
+  // --- share links: the whole portfolio, tailored for whoever was sent the token ------------------
+
+  /**
+   * The API answers `/s/{token}` with JSON and the site answers it with a page - the same
+   * address, because the address is the one the owner sends. The server render talks to the
+   * API directly, so it uses the API's path; the browser, on the site's origin, goes through
+   * `/share-api`, which the dev proxy and the production reverse proxy rewrite to the API's
+   * `/s`. That leaves `/s/{token}` itself to the page. See DEPLOYMENT.md.
+   */
+  private readonly share = this.origin ? `${this.origin}/s` : '/share-api';
+
+  /** Opens the link: records a view, says which lens and which pieces it leads with. 410 when gone. */
+  shareOpen(token: string): Observable<ShareLinkOpened> {
+    return this.get<ShareLinkOpened>(`${this.share}/${token}`);
+  }
+
+  /** The same DTO as Home, with the link's lens and filter applied and its own headline and bio. */
+  sharePortfolio(token: string): Observable<PublicPortfolio> {
+    return this.get<PublicPortfolio>(`${this.share}/${token}/portfolio`);
+  }
+
+  /** What this link may reach - drafts included only when it says so. */
+  shareWork(token: string): Observable<WorkItemSummary[]> {
+    return this.get<WorkItemSummary[]>(`${this.share}/${token}/work`);
+  }
+
+  shareWorkItem(token: string, workSlug: string): Observable<WorkItem> {
+    return this.get<WorkItem>(`${this.share}/${token}/work/${workSlug}`);
   }
 
   /** The backend describing itself: layers, enforced rules, the suites and their counts. */
