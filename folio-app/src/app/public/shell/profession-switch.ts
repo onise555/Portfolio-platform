@@ -41,6 +41,7 @@ import { SiteStore } from '../../core/site/site';
             [class.faces__option--active]="site.profession()?.slug === p.slug"
             [attr.aria-pressed]="site.profession()?.slug === p.slug"
             [attr.data-slug]="p.slug"
+            [style.view-transition-name]="big() ? 'face-' + p.slug : null"
             (click)="site.chooseProfession(p.slug)">
             @if (big()) { <span class="faces__dot" aria-hidden="true"></span> }
             {{ big() || !short() ? p.title : shortTitle(p.title) }}

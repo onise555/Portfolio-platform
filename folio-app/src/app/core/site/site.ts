@@ -115,26 +115,18 @@ export class SiteStore {
     return ids.some(id => face.includes(id));
   }
 
-  /** Switch face: the address changes, so the choice is a link and the back button undoes it. */
+  /**
+   * Switch face: the address changes, so the choice is a link and the back button undoes it.
+   * The router runs the navigation inside a View Transition (`withViewTransitions`), and the
+   * elements that carry a `view-transition-name` - the faces, the headline, the cards - move
+   * from where they were to where they are. Starting a second transition here, as the first
+   * version did, only aborted the router's.
+   */
   chooseProfession(slug: string): void {
-    const doc = this.document as Document & {
-      startViewTransition?: (cb: () => void) => { ready: Promise<void>; updateCallbackDone: Promise<void> };
-    };
-    const go = () => {
-      void this.router.navigate([], {
-        queryParams: { [PROFESSION_PARAM]: slug },
-        queryParamsHandling: 'merge'
-      });
-    };
-    if (typeof doc.startViewTransition === 'function') {
-      // A transition the browser skips - a second click before the first settled, a hidden tab -
-      // rejects `ready` with an AbortError. That is not an error here: the navigation still ran.
-      const t = doc.startViewTransition(go);
-      t.ready.catch(() => undefined);
-      t.updateCallbackDone.catch(() => undefined);
-    } else {
-      go();
-    }
+    void this.router.navigate([], {
+      queryParams: { [PROFESSION_PARAM]: slug },
+      queryParamsHandling: 'merge'
+    });
   }
 
   // --- the work, narrowed to the face ---------------------------------------------------------

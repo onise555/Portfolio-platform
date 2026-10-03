@@ -17,6 +17,7 @@ import { AdminSession } from './admin-session';
         <a class="shell__brand" routerLink="/admin">Folio</a>
         <nav class="shell__nav" aria-label="Admin">
           <a routerLink="/admin/work" routerLinkActive="on">Work</a>
+          <a routerLink="/admin/media" routerLinkActive="on">Media</a>
           <a routerLink="/admin/profile" routerLinkActive="on">Profile</a>
         </nav>
         <div class="shell__foot">

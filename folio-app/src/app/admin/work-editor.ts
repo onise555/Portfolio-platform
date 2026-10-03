@@ -114,6 +114,14 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
           </div>
           <div class="actions">
             <button class="button button--quiet" type="button" (click)="uploadCover()" [disabled]="!file() || !alt() || busy()">Upload and set as cover</button>
+            @if (library().length) {
+              <span class="note">or</span>
+              <select class="input" style="inline-size:auto" [value]="pickedCover()" (change)="pickedCover.set(asInput($event).value)">
+                <option value="">Choose from the library…</option>
+                @for (m of library(); track m.id) { @if (m.kind !== 'Video') { <option [value]="m.id">{{ m.altText || m.storageKey }}</option> } }
+              </select>
+              <button class="button button--quiet" type="button" (click)="useCover()" [disabled]="!pickedCover() || busy()">Use as cover</button>
+            }
           </div>
         </section>
 
@@ -258,6 +266,7 @@ export class WorkEditor {
   readonly newKind = signal<string>('RichText');
   readonly file = signal<File | null>(null);
   readonly alt = signal('');
+  readonly pickedCover = signal('');
 
   readonly basics = this.fb.group({
     title: ['', Validators.required],
@@ -342,6 +351,17 @@ export class WorkEditor {
       this.library.update(l => [asset, ...l]);
       await this.load(w.id);
       this.file.set(null);
+      this.ok('The cover is set.');
+    });
+  }
+
+  async useCover(): Promise<void> {
+    const w = this.item();
+    const id = this.pickedCover();
+    if (!w || !id) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.setCover(w.id, id));
+      await this.load(w.id);
       this.ok('The cover is set.');
     });
   }

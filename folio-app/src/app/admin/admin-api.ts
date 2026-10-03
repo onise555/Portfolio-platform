@@ -128,6 +128,26 @@ export class AdminApi {
     return this.http.get<Page<MediaAsset>>(`${this.base}/media`, { params }).pipe(catchError(toProblem));
   }
 
+  /** The alt text is the one thing an image cannot be without; this is where it is corrected. */
+  updateMedia(id: string, altText: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/media/${id}`, { altText }).pipe(catchError(toProblem));
+  }
+
+  /** Where the subject is, 0..1 each way, so a crop keeps it. */
+  setFraming(id: string, focalX: number, focalY: number): Observable<void> {
+    return this.http.put<void>(`${this.base}/media/${id}/framing`, { focalX, focalY }).pipe(catchError(toProblem));
+  }
+
+  /** A proposed sentence for the owner to correct. Empty when no model is configured. */
+  suggestAlt(id: string): Observable<{ text?: string | null }> {
+    return this.http.get<{ text?: string | null }>(`${this.base}/media/${id}/alt-text/suggestion`).pipe(catchError(toProblem));
+  }
+
+  /** Refused with a count while anything still refers to it (409). */
+  deleteMedia(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/media/${id}`).pipe(catchError(toProblem));
+  }
+
   /** An asset's address, from its storage key. */
   mediaUrl(storageKey: string): string {
     return storageKey.startsWith('/') ? storageKey : `/media/${storageKey}`;

@@ -13,3 +13,28 @@
   img, svg, video { display: block; max-inline-size: 100%; }
   button { font: inherit; }
 }
+
+/*
+ * The one page-level motion, FRONTEND-DESIGN §12: a navigation is a View Transition. The page
+ * itself cross-fades quickly; anything with a `view-transition-name` - a face in the switch, the
+ * headline under it, a card of work, a cover opening into its case study - keeps its identity
+ * and travels from where it was to where it is, so a change of face reads as the page
+ * recomposing rather than being replaced. Under reduced motion the tokens make every duration
+ * 1ms, which here is a cut.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--folio-duration-medium);
+  animation-timing-function: var(--folio-ease);
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--folio-duration-large);
+  animation-timing-function: var(--folio-ease);
+}
+
+/* A face that leaves or arrives (a card the new face does not show) fades rather than flies. */
+::view-transition-old(*):only-child,
+::view-transition-new(*):only-child {
+  animation-duration: var(--folio-duration-medium);
+}
