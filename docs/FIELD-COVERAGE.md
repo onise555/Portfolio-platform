@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**514 fields** on **81 schemas** from **23 public GET routes**: 390 shown, 76 spec, 7 head, 41 mechanics.
+**514 fields** on **81 schemas** from **24 public GET routes**: 390 shown, 76 spec, 7 head, 41 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|

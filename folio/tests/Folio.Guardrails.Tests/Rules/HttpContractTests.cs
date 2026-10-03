@@ -385,6 +385,7 @@ public static class HttpContractTests
             ($"/api/v1/public/portfolios/system-probe/sitemap.xml", 2, "the sitemap"),
             ($"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter", 2, "the CV"),
             ($"/api/v1/public/portfolios/system-probe/llms.txt", 3, "llms.txt, which reads the taxonomy too"),
+            ($"/api/v1/public/portfolios/system-probe/llms-full.txt", 5, "llms-full.txt, which reads pages and threads as well"),
         })
         {
             // As a visitor, because that is who reads these. An authenticated request also
@@ -3075,6 +3076,8 @@ public static class HttpContractTests
             $"a throughline proved in two practices is accepted ({(int)throughline.StatusCode})");
         var threadId = await throughline.Content.ReadFromJsonAsync<Guid>();
 
+        await TheWholeCorpusForAnAgent(client, visitor, portfolioId);
+
         // Read by name, not by id: a throughline is addressed the way a link addresses it.
         await Reach("reading it", HttpMethod.Get,
             "/api/v1/public/portfolios/system-probe/threads/pipelines");
@@ -3766,6 +3769,73 @@ public static class HttpContractTests
         // rate limiters the public routes share: run earlier, it left a later step's genuine
         // submission answering 429, and that step skipped itself quietly rather than failing.
         await NoWriteFallsOverOnRubbish(client, app);
+    }
+
+    /// <summary>
+    /// SPEC 22's llms-full.txt: one document that is the whole public site. Read once, here,
+    /// because the route is output-cached and the eviction rides the outbox this harness switches
+    /// off - so it is read after everything it should contain exists: two published case studies,
+    /// a page published for the purpose, and the throughline that cites both studies.
+    /// </summary>
+    private static async Task TheWholeCorpusForAnAgent(HttpClient client, HttpClient visitor, Guid portfolioId)
+    {
+        Check.Section("HTTP / the whole corpus for an agent");
+
+        var colophon = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "colophon", title = "Colophon", showInFooter = true, order = 9 });
+        Check.True(colophon.StatusCode == HttpStatusCode.Created, $"a page is created ({(int)colophon.StatusCode})");
+        var colophonId = await colophon.Content.ReadFromJsonAsync<Guid>();
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/pages/{colophonId}/blocks", new
+        {
+            blocks = new[] { new { type = "RichText", markdown = "Set in Bricolage Grotesque, built with ASP.NET Core." } },
+        })).IsSuccessStatusCode, "given a paragraph");
+        Check.True((await client.PostAsync($"/api/v1/pages/{colophonId}/publish", null)).StatusCode
+                   == HttpStatusCode.NoContent, "and published");
+
+        var full = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/llms-full.txt");
+        var corpus = await full.Content.ReadAsStringAsync();
+
+        Check.True(full.IsSuccessStatusCode && full.Content.Headers.ContentType?.MediaType == "text/plain",
+            $"llms-full.txt answers as plain text ({(int)full.StatusCode})");
+
+        var published = await visitor.GetFromJsonAsync<PageRow<WorkTitleRow>>(
+            "/api/v1/public/portfolios/system-probe/work?size=50");
+
+        Check.True(published!.Items.Count >= 1, $"the portfolio has {published.Items.Count} published piece(s) to list");
+
+        var missing = published.Items
+            .Where(w => !corpus.Contains($"### {w.Title} {{#work-{w.Slug}}}", StringComparison.Ordinal))
+            .Select(w => w.Slug)
+            .ToList();
+
+        Check.True(missing.Count == 0,
+            missing.Count == 0
+                ? "every published piece appears under its own heading, with a stable anchor"
+                : "these published pieces are missing from the corpus - " + string.Join(", ", missing));
+
+        Check.True(corpus.Contains("A second published thing, so paging has two.", StringComparison.Ordinal),
+            "with its blocks written out as Markdown, not just its summary");
+
+        // The first case study was archived a few sections ago. Withdrawn is withdrawn for an
+        // agent as much as for a visitor: it is not in the corpus, and the throughline that
+        // cites it cites only what is still up.
+        Check.True(!corpus.Contains("{#work-subtitle-translator-v2}", StringComparison.Ordinal),
+            "an archived piece is not in the corpus");
+
+        Check.True(corpus.Contains("### Colophon {#page-colophon}", StringComparison.Ordinal)
+                   && corpus.Contains("Set in Bricolage Grotesque", StringComparison.Ordinal),
+            "the published page is there with its paragraph");
+
+        Check.True(corpus.Contains("### Pipelines {#thread-pipelines}", StringComparison.Ordinal)
+                   && corpus.Contains("(#work-a-different-project)", StringComparison.Ordinal)
+                   && !corpus.Contains("(#work-subtitle-translator-v2)", StringComparison.Ordinal),
+            "and the throughline, citing by anchor only the pieces a visitor can still read");
+
+        Check.True(corpus.Contains("## Work {#work}", StringComparison.Ordinal)
+                   && corpus.Contains("## Pages {#pages}", StringComparison.Ordinal)
+                   && corpus.Contains("## Threads {#threads}", StringComparison.Ordinal),
+            "under section headings an agent can navigate by");
     }
 
     /// <summary>
