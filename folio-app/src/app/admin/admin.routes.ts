@@ -20,7 +20,8 @@ export const routes: Routes = [
       { path: 'media', loadComponent: () => import('./media-library').then(m => m.MediaLibrary), title: 'Media' },
       { path: 'profile', loadComponent: () => import('./profile-editor').then(m => m.ProfileEditor), title: 'Profile' },
       { path: '', loadChildren: () => import('./audience/audience.routes').then(m => m.routes) },
-      { path: '', loadChildren: () => import('./site/site.routes').then(m => m.routes) }
+      { path: '', loadChildren: () => import('./site/site.routes').then(m => m.routes) },
+      { path: '', loadChildren: () => import('./system/system.routes').then(m => m.routes) }
     ]
   }
 ];

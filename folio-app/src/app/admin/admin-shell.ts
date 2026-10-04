@@ -117,6 +117,7 @@ export class AdminShell {
       { path: '/admin/revisions', label: 'Revisions' },
       { path: '/admin/audit', label: 'Audit' },
       { path: '/admin/account', label: 'Account' },
+      { path: '/admin/users', label: 'Users' },
       { path: '/admin/export', label: 'Export' }
     ] }
   ];

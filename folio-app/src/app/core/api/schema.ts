@@ -3614,6 +3614,9 @@ export interface components {
             screeningNote?: string | null;
             /** Format: date-time */
             screenedAt?: string | null;
+            country?: string | null;
+            referrerHost?: string | null;
+            page?: string | null;
         };
         FeedbackAdminDtoPage: {
             items: components["schemas"]["FeedbackAdminDto"][];
