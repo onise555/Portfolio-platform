@@ -7,5 +7,9 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   { path: 'notifications', loadComponent: () => import('./notifications').then(m => m.Notifications), title: 'Notifications' },
   { path: 'copilot', loadComponent: () => import('./copilot').then(m => m.Copilot), title: 'Copilot' },
-  { path: 'imports', loadComponent: () => import('./imports').then(m => m.Imports), title: 'Imports' }
+  { path: 'imports', loadComponent: () => import('./imports').then(m => m.Imports), title: 'Imports' },
+  { path: 'revisions', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'portfolio' } },
+  { path: 'revisions/work/:id', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'work' } },
+  { path: 'revisions/theme/:id', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'theme' } },
+  { path: 'audit', loadComponent: () => import('./audit').then(m => m.Audit), title: 'Audit and outbox' }
 ];
