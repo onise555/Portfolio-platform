@@ -1,0 +1,114 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError } from 'rxjs';
+import { API_ORIGIN } from '../../core/api/api-origin';
+import type { components } from '../../core/api/schema';
+import { toProblem } from '../admin-api';
+
+type Schemas = components['schemas'];
+export type FeedbackAdmin = Schemas['FeedbackAdminDto'];
+export type FeedbackPage = Schemas['FeedbackAdminDtoPage'];
+export type ImportTestimonial = Schemas['ImportTestimonialRequest'];
+export type ModerateFeedback = Schemas['ModerateFeedbackRequest'];
+export type ReplyDraft = Schemas['ReplyDraftDto'];
+export type FeedbackAuthorExport = Schemas['FeedbackAuthorExportDto'];
+export type FeedbackPolicy = Schemas['FeedbackPolicyRequest'];
+
+/** The moderation states the list filters by. Withdrawal lands in Rejected, with its reason. */
+export const FEEDBACK_STATUSES = ['Pending', 'Published', 'Rejected'] as const;
+export const FEEDBACK_KINDS = ['Testimonial', 'Question', 'PrivateNote'] as const;
+
+/** The domain's limits, so the forms refuse what the API would. */
+export const FEEDBACK_LIMITS = { bodyMin: 10, bodyMax: 2000, authorName: 80, authorContext: 120, reply: 2000 } as const;
+
+/**
+ * The owner's side of feedback: the inbox, one item, what can be decided about it, and the two
+ * rights the person who wrote it has over what is held about them.
+ *
+ * Every write that the API answers with 204 is a `void` here; the screens re-read the item
+ * afterwards rather than guessing what changed, because a moderation can be refused for a
+ * reason the screen did not anticipate (a testimonial without consent, an item no longer
+ * pending) and the record is the only honest account of where it ended up.
+ */
+@Injectable({ providedIn: 'root' })
+export class FeedbackApi {
+  private readonly http = inject(HttpClient);
+  private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
+  private readonly base = `${this.origin}/api/v1`;
+
+  // --- the inbox ------------------------------------------------------------------------------
+
+  /** `status` empty is everything; `Pending` is the moderation queue. */
+  list(portfolioId: string, status: string | null, page = 1, size = 20): Observable<FeedbackPage> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (status) params = params.set('status', status);
+    return this.http.get<FeedbackPage>(`${this.base}/portfolios/${portfolioId}/feedback`, { params }).pipe(catchError(toProblem));
+  }
+
+  /** Published straight away and flagged Imported. Answers the new id. */
+  importTestimonial(portfolioId: string, body: ImportTestimonial): Observable<string> {
+    return this.http.post<string>(`${this.base}/portfolios/${portfolioId}/feedback/import`, body).pipe(catchError(toProblem));
+  }
+
+  updatePolicy(portfolioId: string, body: FeedbackPolicy): Observable<void> {
+    return this.http.put<void>(`${this.base}/portfolios/${portfolioId}/feedback-policy`, body).pipe(catchError(toProblem));
+  }
+
+  // --- the author's rights --------------------------------------------------------------------
+
+  /** Holding nothing is a successful answer with a count of 0, not a 404. */
+  exportAuthor(portfolioId: string, email: string): Observable<FeedbackAuthorExport> {
+    return this.http
+      .get<FeedbackAuthorExport>(`${this.base}/portfolios/${portfolioId}/feedback/authors/${encodeURIComponent(email)}/export`)
+      .pipe(catchError(toProblem));
+  }
+
+  /** Erasure: the records go. Answers how many. */
+  eraseAuthor(portfolioId: string, email: string): Observable<number> {
+    return this.http
+      .delete<number>(`${this.base}/portfolios/${portfolioId}/feedback/authors/${encodeURIComponent(email)}`)
+      .pipe(catchError(toProblem));
+  }
+
+  // --- one item -------------------------------------------------------------------------------
+
+  get(id: string): Observable<FeedbackAdmin> {
+    return this.http.get<FeedbackAdmin>(`${this.base}/feedback/${id}`).pipe(catchError(toProblem));
+  }
+
+  moderate(id: string, body: ModerateFeedback): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/moderate`, body).pipe(catchError(toProblem));
+  }
+
+  /** Once per pending item; refused with `moderation.unavailable` when no model is configured. */
+  screen(id: string): Observable<FeedbackAdmin> {
+    return this.http.post<FeedbackAdmin>(`${this.base}/feedback/${id}/screen`, {}).pipe(catchError(toProblem));
+  }
+
+  /** A proposal to edit; nothing is posted. */
+  replyDraft(id: string): Observable<ReplyDraft> {
+    return this.http.get<ReplyDraft>(`${this.base}/feedback/${id}/reply-draft`).pipe(catchError(toProblem));
+  }
+
+  reply(id: string, text: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/reply`, { text }).pipe(catchError(toProblem));
+  }
+
+  /** Recorded once; the date cannot be moved afterwards. */
+  recordConsent(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/consent`, {}).pipe(catchError(toProblem));
+  }
+
+  withdraw(id: string, reason: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/withdraw`, { reason }).pipe(catchError(toProblem));
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/feedback/${id}`).pipe(catchError(toProblem));
+  }
+}
+
+/** "PrivateNote" reads as "Private note". */
+export function kindLabel(kind: string): string {
+  return kind === 'PrivateNote' ? 'Private note' : kind;
+}

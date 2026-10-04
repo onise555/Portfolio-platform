@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiProblem } from '../core/api/models';
+import { PasskeySignIn } from './account/passkey-sign-in';
 import { AdminSession } from './admin-session';
 
 /**
@@ -11,7 +12,7 @@ import { AdminSession } from './admin-session';
  */
 @Component({
   selector: 'folio-admin-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PasskeySignIn],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -42,6 +43,7 @@ import { AdminSession } from './admin-session';
         <div class="actions">
           <button class="button" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
         </div>
+        <folio-passkey-sign-in (signedIn)="landed()" />
       </form>
     </div>
   `,
@@ -74,8 +76,7 @@ export class AdminLogin {
     this.problem.set(null);
     try {
       await this.session.signIn(v.email, v.password, v.code || null);
-      const to = this.route.snapshot.queryParamMap.get('to');
-      await this.router.navigateByUrl(to && to.startsWith('/admin') ? to : '/admin/work');
+      await this.landed();
     } catch (e) {
       const p = e as ApiProblem;
       if (p.code?.includes('two_factor') || p.code?.includes('2fa') || p.code?.includes('code')) this.needsCode.set(true);
@@ -83,6 +84,12 @@ export class AdminLogin {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Back where the owner was sent from, or the overview. */
+  async landed(): Promise<void> {
+    const to = this.route.snapshot.queryParamMap.get('to');
+    await this.router.navigateByUrl(to && to.startsWith('/admin') ? to : '/admin');
   }
 
   message(p: ApiProblem): string {

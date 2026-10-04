@@ -67,7 +67,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
         <div class="row row--3">
           <label class="field">
             <span class="field__label">Address <em>/work/…</em></span>
-            <input class="input" formControlName="slug" [readonly]="!!item()" pattern="[a-z0-9-]+" required />
+            <input class="input" formControlName="slug" [readonly]="!!item()" pattern="[a-z0-9\-]+" required />
           </label>
           <label class="field">
             <span class="field__label">Started</span>

@@ -1,0 +1,117 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError } from 'rxjs';
+import { API_ORIGIN } from '../../core/api/api-origin';
+import type { components } from '../../core/api/schema';
+import { toProblem } from '../admin-api';
+
+type Schemas = components['schemas'];
+export type SetPassword = Schemas['SetPasswordRequest'];
+export type CeremonyStart = Schemas['CeremonyStartDto'];
+export type PasskeyItem = Schemas['PasskeyDto'];
+export type PasskeyRegistration = Schemas['PasskeyRegistrationRequest'];
+export type PasskeyAssertion = Schemas['PasskeyAssertionRequest'];
+export type UserPreferences = Schemas['UserPreferencesRequest'];
+export type UserRecord = Schemas['UserDto'];
+export type RegisterUser = Schemas['RegisterUserRequest'];
+export type UpdateUser = Schemas['UpdateUserRequest'];
+export type SuspendUser = Schemas['SuspendUserRequest'];
+export type SignedInUser = Schemas['CurrentUserDto'];
+
+/**
+ * The account's routes: the signed-in person's own credentials and preferences, and - for an
+ * administrator - everybody else's account.
+ *
+ * Credentials live under `/auth`, people under `/users`, because that is how the API splits
+ * them. Every credential change rotates the security stamp on the server and re-issues this
+ * session's cookie in the same response, so nothing here has to sign anybody back in.
+ */
+@Injectable({ providedIn: 'root' })
+export class AccountApi {
+  private readonly http = inject(HttpClient);
+  private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
+  private readonly base = `${this.origin}/api/v1`;
+
+  // --- password -------------------------------------------------------------------------------
+
+  /** Your own (with the current one), or - as an administrator - somebody else's by `userId`. */
+  setPassword(body: SetPassword): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/password`, body).pipe(catchError(toProblem));
+  }
+
+  // --- authenticator app ------------------------------------------------------------------------
+
+  /** Refused as `user.totp_enrolled` when one is already set up. */
+  enableTwoFactor(secret: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/two-factor`, { secret }).pipe(catchError(toProblem));
+  }
+
+  /** Refused as `user.totp_absent` when none is set up. */
+  disableTwoFactor(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/auth/two-factor`).pipe(catchError(toProblem));
+  }
+
+  // --- passkeys ---------------------------------------------------------------------------------
+
+  passkeys(): Observable<PasskeyItem[]> {
+    return this.http.get<PasskeyItem[]>(`${this.base}/auth/passkeys`).pipe(catchError(toProblem));
+  }
+
+  /** The id is standard base64, so it is escaped: a `/` in it would otherwise split the route. */
+  removePasskey(credentialId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/auth/passkeys/${encodeURIComponent(credentialId)}`).pipe(catchError(toProblem));
+  }
+
+  beginPasskeyRegistration(): Observable<CeremonyStart> {
+    return this.http.post<CeremonyStart>(`${this.base}/auth/passkeys/register/begin`, {}).pipe(catchError(toProblem));
+  }
+
+  completePasskeyRegistration(body: PasskeyRegistration): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/passkeys/register/complete`, body).pipe(catchError(toProblem));
+  }
+
+  beginPasskeySignIn(): Observable<CeremonyStart> {
+    return this.http.post<CeremonyStart>(`${this.base}/auth/passkeys/login/begin`, {}).pipe(catchError(toProblem));
+  }
+
+  completePasskeySignIn(body: PasskeyAssertion): Observable<SignedInUser> {
+    return this.http.post<SignedInUser>(`${this.base}/auth/passkeys/login/complete`, body).pipe(catchError(toProblem));
+  }
+
+  // --- preferences ------------------------------------------------------------------------------
+
+  setPreferences(body: UserPreferences): Observable<void> {
+    return this.http.put<void>(`${this.base}/users/me/preferences`, body).pipe(catchError(toProblem));
+  }
+
+  // --- people (administrators only) -------------------------------------------------------------
+
+  users(): Observable<UserRecord[]> {
+    return this.http.get<UserRecord[]>(`${this.base}/users`).pipe(catchError(toProblem));
+  }
+
+  user(id: string): Observable<UserRecord> {
+    return this.http.get<UserRecord>(`${this.base}/users/${id}`).pipe(catchError(toProblem));
+  }
+
+  /** Answers the new account's id. */
+  createUser(body: RegisterUser): Observable<string> {
+    return this.http.post<string>(`${this.base}/users`, body).pipe(catchError(toProblem));
+  }
+
+  updateUser(id: string, body: UpdateUser): Observable<void> {
+    return this.http.put<void>(`${this.base}/users/${id}`, body).pipe(catchError(toProblem));
+  }
+
+  suspendUser(id: string, body: SuspendUser): Observable<void> {
+    return this.http.post<void>(`${this.base}/users/${id}/suspend`, body).pipe(catchError(toProblem));
+  }
+
+  reactivateUser(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/users/${id}/reactivate`, {}).pipe(catchError(toProblem));
+  }
+
+  unlockUser(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/users/${id}/unlock`, {}).pipe(catchError(toProblem));
+  }
+}

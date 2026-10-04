@@ -1,0 +1,339 @@
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Subscription, firstValueFrom } from 'rxjs';
+import { AdminSession } from '../admin-session';
+import { AudienceApi, SHARE_LIMITS, StreamState, VisitPulse, VisitSession, VisitSummary } from './audience-api';
+import { countryName, dwell, problemText } from './audience-format';
+
+interface Bar { date: string; visits: number; unique: number; cv: number; x: number; h: number }
+
+/**
+ * Who came to the public site: a summary of the window the owner picks, the recent sessions,
+ * and a live feed while the screen is open.
+ *
+ * The summary is built on the server from daily rollups, so it answers the same after the raw
+ * sessions have passed retention; its day series is drawn as a row of bars with every day in the
+ * window present, a quiet day as a quiet bar rather than a gap that shortens the axis. Sessions
+ * are what the API keeps of a visit - buckets, counts and paths, nothing a person could be
+ * recognised by - so that is all the table shows.
+ *
+ * The live feed is the API's server-sent stream: one row per batch a browser reports, prepended
+ * as it arrives. It is opened when the screen opens and closed when it is left, because the
+ * server holds a connection for every listener; the browser's own reconnect handles a drop, and
+ * the screen says whether it is live so a quiet feed is not mistaken for a quiet site.
+ */
+@Component({
+  selector: 'folio-admin-visits',
+  imports: [DatePipe, DecimalPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../admin.css',
+  template: `
+    <div class="screen">
+      <header class="screen__head">
+        <div>
+          <h1 class="screen__title">Visits</h1>
+          <p class="screen__lead">Who came to the public site. No addresses and no cookies: countries, devices, pages, time spent.</p>
+        </div>
+        <label class="field window"><span class="field__label">Window</span>
+          <select class="input" (change)="setDays($event)">
+            @for (d of windows; track d) { <option [value]="d" [selected]="d === days()">Last {{ d }} days</option> }
+          </select></label>
+      </header>
+
+      <section class="panel">
+        <div class="screen__head">
+          <h2 class="panel__title">Live</h2>
+          <span class="state" [class.state--published]="stream() === 'open'" role="status">{{ streamLabel() }}</span>
+        </div>
+        @if (live().length) {
+          <div class="scroll">
+            <table class="table">
+              <thead><tr><th>At</th><th>Page</th><th>Where</th><th>Device</th><th>Score</th></tr></thead>
+              <tbody>
+                @for (p of live(); track $index) {
+                  <tr [class.hot]="p.highIntent">
+                    <td>{{ p.at | date: 'HH:mm:ss' }}</td>
+                    <td class="mono">{{ p.path }}</td>
+                    <td>{{ country(p.country) }}</td>
+                    <td>{{ p.device }}</td>
+                    <td>{{ p.score | number: '1.0-1' }} @if (p.highIntent) { <span class="state state--published">high intent</span> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="note">{{ stream() === 'open' ? 'Nobody has arrived since this screen opened.' : 'The feed shows visits as they arrive while this screen is open.' }}</p>
+        }
+      </section>
+
+      @if (summaryError(); as e) {
+        <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="loadSummary()">Try again</button></p>
+      } @else if (summary(); as s) {
+        <section class="panel">
+          <div class="screen__head">
+            <h2 class="panel__title">{{ s.from | date: 'd MMM' }} – {{ s.to | date: 'd MMM yyyy' }}</h2>
+            <span class="note">{{ s.days }} days</span>
+          </div>
+          <dl class="stats">
+            <div><dt>Visits</dt><dd>{{ s.visits | number }}</dd></div>
+            <div><dt>Sessions</dt><dd>{{ s.uniqueSessions | number }}</dd></div>
+            <div><dt>CV downloads</dt><dd>{{ s.cvDownloads | number }}</dd></div>
+            <div><dt>Average time</dt><dd>{{ dwellOf(s.avgDwellMs) }}</dd></div>
+          </dl>
+
+          @if (bars().length) {
+            <figure class="bars">
+              <svg [attr.viewBox]="'0 0 ' + bars().length * 10 + ' 60'" preserveAspectRatio="none" role="img"
+                [attr.aria-label]="'Visits per day, ' + s.from + ' to ' + s.to + ', highest ' + peak()">
+                @for (b of bars(); track b.date) {
+                  <rect [attr.x]="b.x + 1" [attr.y]="60 - b.h" width="8" [attr.height]="b.h" [class.zero]="b.visits === 0">
+                    <title>{{ b.date }}: {{ b.visits }} visits, {{ b.unique }} sessions, {{ b.cv }} CV downloads</title>
+                  </rect>
+                }
+              </svg>
+              <figcaption class="axis note"><span>{{ bars()[0].date | date: 'd MMM' }}</span><span>peak {{ peak() }}</span><span>{{ bars()[bars().length - 1].date | date: 'd MMM' }}</span></figcaption>
+            </figure>
+          }
+
+          <div class="tops">
+            <div>
+              <h3 class="field__label">Pages</h3>
+              @if (s.topPages.length) {
+                <table class="table"><tbody>
+                  @for (e of s.topPages; track e.key) { <tr><td class="mono">{{ e.key }}</td><td class="n">{{ e.count | number }}</td></tr> }
+                </tbody></table>
+              } @else { <p class="note">None in this window.</p> }
+            </div>
+            <div>
+              <h3 class="field__label">Came from</h3>
+              @if (s.topReferrers.length) {
+                <table class="table"><tbody>
+                  @for (e of s.topReferrers; track e.key) { <tr><td>{{ e.key }}</td><td class="n">{{ e.count | number }}</td></tr> }
+                </tbody></table>
+              } @else { <p class="note">None in this window.</p> }
+            </div>
+            <div>
+              <h3 class="field__label">Countries</h3>
+              @if (s.countries.length) {
+                <table class="table"><tbody>
+                  @for (e of s.countries; track e.key) { <tr><td>{{ country(e.key) }}</td><td class="n">{{ e.count | number }}</td></tr> }
+                </tbody></table>
+              } @else { <p class="note">None in this window.</p> }
+            </div>
+          </div>
+        </section>
+      } @else {
+        <p class="empty">Loading…</p>
+      }
+
+      <section class="panel">
+        <div class="screen__head">
+          <h2 class="panel__title">Recent sessions</h2>
+          <button class="button button--quiet" type="button" (click)="loadSessions()" [disabled]="sessionsBusy()">Refresh</button>
+        </div>
+        @if (sessionsError(); as e) {
+          <p class="note note--bad" role="alert">{{ e }}</p>
+        } @else if (sessions(); as all) {
+          @if (all.length) {
+            <div class="scroll">
+              <table class="table">
+                <thead><tr><th>Started</th><th>Where</th><th>Device</th><th>Came from</th><th>Pages</th><th>Time</th><th>Did</th><th>Score</th><th></th></tr></thead>
+                <tbody>
+                  @for (v of all; track v.id) {
+                    <tr [class.hot]="!!v.highIntentRaisedAt">
+                      <td>{{ v.startedAt | date: 'd MMM, HH:mm' }}@if (v.isReturning) { <br /><small class="note">returning</small> }</td>
+                      <td>{{ country(v.country) }}</td>
+                      <td>{{ v.device }}<br /><small class="note">{{ v.viewport }}{{ v.connection ? ' · ' + v.connection : '' }}</small></td>
+                      <td>
+                        {{ v.referrerHost || 'direct' }}
+                        @if (v.utm; as u) { @if (u.source || u.medium || u.campaign) { <br /><small class="note">{{ utm(u) }}</small> } }
+                      </td>
+                      <td class="n">{{ v.pagesRead }}</td>
+                      <td>{{ dwellOf(v.totalDwellMs) }}</td>
+                      <td>{{ did(v) }}</td>
+                      <td>{{ v.score | number: '1.0-1' }} @if (v.highIntentRaisedAt) { <br /><small class="note">high intent {{ v.highIntentRaisedAt | date: 'HH:mm' }}</small> }</td>
+                      <td><button class="button button--quiet" type="button" (click)="toggleOpen(v.id)" [attr.aria-expanded]="open() === v.id">Path</button></td>
+                    </tr>
+                    @if (open() === v.id) {
+                      <tr class="path">
+                        <td colspan="9">
+                          @if (v.path.length) {
+                            <ol>
+                              @for (p of v.path; track $index) {
+                                <li><span class="mono">{{ p.path }}</span> · {{ dwellOf(p.dwellMs) }} · scrolled {{ p.maxScroll }}%@if (p.at) { · {{ p.at | date: 'HH:mm:ss' }} }</li>
+                              }
+                            </ol>
+                          } @else { <span class="note">No pages recorded.</span> }
+                          <small class="note">Last seen {{ v.lastSeenAt | date: 'd MMM, HH:mm:ss' }}</small>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (all.length === take() && take() < limits.sessionsMax) {
+              <div class="actions"><button class="button button--quiet" type="button" (click)="more()" [disabled]="sessionsBusy()">Show more</button></div>
+            }
+          } @else {
+            <p class="empty">No sessions yet.</p>
+          }
+        } @else {
+          <p class="empty">Loading…</p>
+        }
+      </section>
+    </div>
+  `,
+  styles: `
+    .window { min-inline-size: 12rem; }
+    .scroll { overflow-x: auto; }
+    .mono { font-family: var(--folio-font-mono); font-size: var(--folio-step--1); word-break: break-all; }
+    .n { text-align: end; font-variant-numeric: tabular-nums; }
+    .hot td:first-child { box-shadow: inset 2px 0 0 var(--folio-text); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--folio-space-3); margin: 0; }
+    .stats dt { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .stats dd { margin: 0; font-size: var(--folio-step-2); font-variant-numeric: tabular-nums; }
+    .bars { margin: 0; display: grid; gap: var(--folio-space-1); }
+    .bars svg { inline-size: 100%; block-size: 64px; display: block; }
+    .bars rect { fill: var(--folio-text); opacity: 0.75; }
+    .bars rect:hover { opacity: 1; }
+    .bars rect.zero { fill: var(--folio-border); opacity: 1; }
+    .axis { display: flex; justify-content: space-between; }
+    .tops { display: grid; gap: var(--folio-space-4); }
+    @media (min-width: 720px) { .tops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .tops h3 { margin: 0 0 var(--folio-space-1); }
+    .path td { background: color-mix(in oklab, var(--folio-text) 3%, transparent); }
+    .path ol { margin: 0 0 var(--folio-space-2); padding-inline-start: 1.25rem; display: grid; gap: var(--folio-space-1); }
+  `
+})
+export class VisitsDashboard {
+  private readonly api = inject(AudienceApi);
+  private readonly session = inject(AdminSession);
+
+  readonly limits = SHARE_LIMITS;
+  readonly windows = [7, 30, 90, 365];
+  private readonly liveCap = 50;
+
+  readonly days = signal(30);
+  readonly summary = signal<VisitSummary | null>(null);
+  readonly summaryError = signal<string | null>(null);
+
+  readonly take = signal(50);
+  readonly sessions = signal<VisitSession[] | null>(null);
+  readonly sessionsError = signal<string | null>(null);
+  readonly sessionsBusy = signal(false);
+  readonly open = signal<string | null>(null);
+
+  readonly live = signal<VisitPulse[]>([]);
+  readonly stream = signal<StreamState>('closed');
+  private streamSub: Subscription | null = null;
+  private streamFor: string | null = null;
+
+  readonly streamLabel = computed(() => ({ connecting: 'Connecting…', open: 'Live', retrying: 'Reconnecting…', closed: 'Not live' })[this.stream()]);
+
+  /** Every day from `from` to `to`, a missing rollup counted as zero. */
+  readonly bars = computed<Bar[]>(() => {
+    const s = this.summary();
+    if (!s) return [];
+    const byDate = new Map(s.series.map(d => [d.date, d]));
+    const start = Date.parse(`${s.from}T00:00:00Z`);
+    const end = Date.parse(`${s.to}T00:00:00Z`);
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return [];
+    const days: Omit<Bar, 'x' | 'h'>[] = [];
+    for (let t = start; t <= end && days.length <= SHARE_LIMITS.daysMax; t += 86_400_000) {
+      const date = new Date(t).toISOString().slice(0, 10);
+      const d = byDate.get(date);
+      days.push({ date, visits: d?.visits ?? 0, unique: d?.uniqueSessions ?? 0, cv: d?.cvDownloads ?? 0 });
+    }
+    const max = Math.max(1, ...days.map(d => d.visits));
+    return days.map((d, i) => ({ ...d, x: i * 10, h: d.visits === 0 ? 1 : Math.max(2, Math.round((d.visits / max) * 58)) }));
+  });
+  readonly peak = computed(() => Math.max(0, ...this.bars().map(b => b.visits)));
+
+  constructor() {
+    effect(() => {
+      const id = this.session.portfolio()?.id;
+      if (!id) return;
+      void this.loadSummaryFor(id, this.days());
+    });
+    effect(() => {
+      const id = this.session.portfolio()?.id;
+      if (!id) return;
+      void this.loadSessionsFor(id, this.take());
+      this.openStream(id);
+    });
+    inject(DestroyRef).onDestroy(() => this.closeStream());
+  }
+
+  setDays(e: Event): void {
+    const n = Number((e.target as HTMLSelectElement).value);
+    if (Number.isFinite(n) && n > 0) this.days.set(Math.min(n, SHARE_LIMITS.daysMax));
+  }
+
+  loadSummary(): void {
+    const id = this.session.portfolio()?.id;
+    if (id) void this.loadSummaryFor(id, this.days());
+  }
+
+  loadSessions(): void {
+    const id = this.session.portfolio()?.id;
+    if (id) void this.loadSessionsFor(id, this.take());
+  }
+
+  more(): void { this.take.update(n => Math.min(n * 2, SHARE_LIMITS.sessionsMax)); }
+
+  private async loadSummaryFor(id: string, days: number): Promise<void> {
+    this.summaryError.set(null);
+    try {
+      this.summary.set(await firstValueFrom(this.api.visitSummary(id, days)));
+    } catch (e) {
+      this.summaryError.set(problemText(e));
+    }
+  }
+
+  private async loadSessionsFor(id: string, take: number): Promise<void> {
+    this.sessionsBusy.set(true);
+    this.sessionsError.set(null);
+    try {
+      this.sessions.set(await firstValueFrom(this.api.visitSessions(id, take)));
+    } catch (e) {
+      this.sessionsError.set(problemText(e));
+    } finally {
+      this.sessionsBusy.set(false);
+    }
+  }
+
+  private openStream(portfolioId: string): void {
+    if (this.streamFor === portfolioId && this.streamSub) return;
+    this.closeStream();
+    this.streamFor = portfolioId;
+    this.streamSub = this.api.visitStream(portfolioId, s => this.stream.set(s)).subscribe(pulse => {
+      if (pulse.portfolioId && pulse.portfolioId !== portfolioId) return;
+      this.live.update(l => [pulse, ...l].slice(0, this.liveCap));
+    });
+  }
+
+  private closeStream(): void {
+    this.streamSub?.unsubscribe();
+    this.streamSub = null;
+    this.streamFor = null;
+  }
+
+  toggleOpen(id: string): void { this.open.update(o => (o === id ? null : id)); }
+
+  country(code: string | null | undefined): string { return countryName(code); }
+  dwellOf(ms: number): string { return dwell(ms); }
+
+  utm(u: { source?: string | null; medium?: string | null; campaign?: string | null }): string {
+    return [u.source, u.medium, u.campaign].filter(Boolean).join(' / ');
+  }
+
+  did(v: VisitSession): string {
+    const parts: string[] = [];
+    if (v.caseStudiesRead) parts.push(`${v.caseStudiesRead} case ${v.caseStudiesRead === 1 ? 'study' : 'studies'}`);
+    if (v.cvDownloaded) parts.push('CV');
+    if (v.chatEngaged) parts.push('chat');
+    return parts.join(', ') || '—';
+  }
+}

@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ApiProblem } from '../core/api/models';
 import { AdminApi, CurrentUser, PortfolioSummary } from './admin-api';
 
 /**
@@ -29,8 +30,12 @@ export class AdminSession {
       this.user.set(me);
       await this.pickPortfolio();
       return true;
-    } catch {
+    } catch (e) {
       this.user.set(null);
+      // Only a 401 is an answer. Anything else - the API restarting, a proxy hiccup - is not,
+      // and remembering it would lock the owner out until a hard reload; the next navigation
+      // asks again.
+      if ((e as ApiProblem)?.status !== 401) this.asked = false;
       return false;
     }
   }

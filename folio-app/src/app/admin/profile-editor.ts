@@ -57,7 +57,7 @@ import { AdminSession } from './admin-session';
           <div class="face">
             <div class="row row--2">
               <label class="field"><span class="field__label">Title <em>"Fullstack developer"</em></span><input class="input" [value]="f.title" (input)="setFace(i, 'title', asInput($event).value)" /></label>
-              <label class="field"><span class="field__label">Address <em>?as=…</em></span><input class="input" [value]="f.slug" (input)="setFace(i, 'slug', asInput($event).value)" pattern="[a-z0-9-]+" /></label>
+              <label class="field"><span class="field__label">Address <em>?as=…</em></span><input class="input" [value]="f.slug" (input)="setFace(i, 'slug', asInput($event).value)" pattern="[a-z0-9\-]+" /></label>
             </div>
             <label class="field"><span class="field__label">Headline</span><input class="input" [value]="f.headline ?? ''" (input)="setFace(i, 'headline', asInput($event).value || null)" /></label>
             <div class="actions">

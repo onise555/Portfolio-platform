@@ -8,8 +8,22 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
   {
     // The owner's zone is behind a cookie the server render does not carry: rendered in the
-    // browser only, where the session is.
+    // browser only, where the session is. `admin/**` does not match `/admin` itself, which is
+    // the overview the owner lands on, so it is named on its own.
+    path: 'admin',
+    renderMode: RenderMode.Client
+  },
+  {
     path: 'admin/**',
+    renderMode: RenderMode.Client
+  },
+  {
+    // A share link is opened once per reading, and the opening is what the owner's view log
+    // counts. Rendered on the server too, it was opened twice - once by the renderer, with no
+    // referrer, and once by the browser - and the log showed every visit double. The page is
+    // noindex and sent to one person; it loses nothing by rendering in the browser alone, and
+    // the one request that records the view is the visitor's own, with their referrer.
+    path: 's/**',
     renderMode: RenderMode.Client
   },
   {

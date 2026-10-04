@@ -154,7 +154,7 @@ export class AdminApi {
   }
 }
 
-function toProblem(error: HttpErrorResponse) {
+export function toProblem(error: HttpErrorResponse) {
   const body = (error.error ?? {}) as Partial<ApiProblem> & { title?: string };
   const problem: ApiProblem = {
     status: error.status,
