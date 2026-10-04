@@ -11,5 +11,9 @@ export const routes: Routes = [
   { path: 'revisions', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'portfolio' } },
   { path: 'revisions/work/:id', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'work' } },
   { path: 'revisions/theme/:id', loadComponent: () => import('./revisions').then(m => m.Revisions), title: 'Revisions', data: { subject: 'theme' } },
-  { path: 'audit', loadComponent: () => import('./audit').then(m => m.Audit), title: 'Audit and outbox' }
+  { path: 'audit', loadComponent: () => import('./audit').then(m => m.Audit), title: 'Audit and outbox' },
+  { path: 'account', loadComponent: () => import('./account').then(m => m.Account), title: 'Account' },
+  { path: 'users', loadComponent: () => import('./users').then(m => m.Users), title: 'Users' },
+  { path: 'media-collections', loadComponent: () => import('./media-collections').then(m => m.MediaCollections), title: 'Media collections' },
+  { path: 'export', loadComponent: () => import('./export').then(m => m.Export), title: 'Export and schemas' }
 ];
