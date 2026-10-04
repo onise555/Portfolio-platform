@@ -5,5 +5,6 @@ import { Routes } from '@angular/router';
  * `/admin/`; the shell mounts them beside the editor's screens.
  */
 export const routes: Routes = [
-  { path: 'notifications', loadComponent: () => import('./notifications').then(m => m.Notifications), title: 'Notifications' }
+  { path: 'notifications', loadComponent: () => import('./notifications').then(m => m.Notifications), title: 'Notifications' },
+  { path: 'copilot', loadComponent: () => import('./copilot').then(m => m.Copilot), title: 'Copilot' }
 ];
