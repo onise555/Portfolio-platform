@@ -322,3 +322,34 @@ new field until a page reads it, which is the point.
    Nothing bounces; nothing moves that the reader did not ask to move.
 10. Covers: one style rule for every cover - 3:2 on cards, 16:10 on the lead, the owner's focal
     point honoured by `framing`, no text on images, the kind said by the card not the picture.
+
+## 8. What the admin found the backend still lacks (2026-10-05)
+
+The admin now reaches every owner route. Building it turned up these gaps; none blocks a
+screen, each makes one worse than it could be. Fixed already: a page save cleared its social
+image (31b0913).
+
+- **Reads the owner lacks.** No owner GET lists or reads pages and threads (the admin uses the
+  heavy `/export`); no per-list read for history; no read of saved preferences or of whether
+  two-factor is on; no read of existing translations (the admin falls back to public `?lang=`).
+- **Fields the DTOs drop.** `FeedbackAdminDto`: publishedAt, moderatedAt/By, the work title, a
+  way to tell withdrawn from rejected. `ShareLinkDto`: the practice/kind/tag filter;
+  update has no privateNote; views give a slug, not a title. `TechnologyDto` has no slug;
+  `ToolDto` no slug/icon/site. `UserDto` no lock state; `CurrentUserDto` no role.
+  `WorkItemSummaryDto` no award count, no SEO.
+- **Enums nobody lists.** TechCategory, ToolCategory, FacetKind, AudienceLens, PageKind,
+  EmploymentType, LanguageProficiency, SkillTier/Level, notification kinds/channels/urgencies,
+  supported languages - all copied into the admin by hand, all able to drift.
+- **Behaviour.** Quiet hours drop notices rather than holding them; POST two-factor enrols
+  without checking a code; PUT pages needs If-Match but no read gives an ETag; sections PUT
+  cannot clear a layout/motion/style; a preset cannot be applied and its shape differs from a
+  section's; old-slug redirects cover only the portfolio and work lookups; the public site never
+  calls `redirects/resolve`, so owner redirects do nothing yet; site settings (robots,
+  canonical host, favicon…) are stored but nothing public reads them.
+- **Notifications plumbing.** No service worker and no VAPID key endpoint, and `WebPushSender`
+  does not sign with VAPID, so web push cannot work end to end; no `/start` flow to link a
+  Telegram chat (the chat id is pasted by hand); no report of which channels the server has
+  configured.
+- **Assistant.** Conversations are keyed by a session key the DTO does not carry, so one
+  started in another tab can be read but not continued; older turns lose their citations.
+- **Frontend.** The public site has no routes for owner pages or throughlines yet.
