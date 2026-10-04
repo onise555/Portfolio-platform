@@ -108,7 +108,7 @@ export class AdminShell {
     { name: 'Site', links: [
       { path: '/admin/profile', label: 'Profile' },
       { path: '/admin/settings', label: 'Settings' },
-      { path: '/admin/taxonomy', label: 'Taxonomy' },
+      { path: '/admin/taxonomy', label: 'Vocabulary' },
       { path: '/admin/themes', label: 'Themes' },
       { path: '/admin/redirects', label: 'Redirects' }
     ] },
