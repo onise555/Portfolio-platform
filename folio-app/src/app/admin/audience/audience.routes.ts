@@ -8,5 +8,8 @@ export const routes: Routes = [
   { path: 'feedback', loadComponent: () => import('./feedback-list').then(m => m.FeedbackList), title: 'Feedback' },
   { path: 'feedback/authors', loadComponent: () => import('./feedback-authors').then(m => m.FeedbackAuthors), title: 'Feedback authors' },
   { path: 'feedback/import', loadComponent: () => import('./feedback-import').then(m => m.FeedbackImport), title: 'Import a testimonial' },
-  { path: 'feedback/:id', loadComponent: () => import('./feedback-detail').then(m => m.FeedbackDetail), title: 'Feedback' }
+  { path: 'feedback/:id', loadComponent: () => import('./feedback-detail').then(m => m.FeedbackDetail), title: 'Feedback' },
+  { path: 'share-links', loadComponent: () => import('./share-links').then(m => m.ShareLinks), title: 'Share links' },
+  { path: 'share-links/new', loadComponent: () => import('./share-link-form').then(m => m.ShareLinkForm), title: 'New share link' },
+  { path: 'share-links/:id', loadComponent: () => import('./share-link-detail').then(m => m.ShareLinkDetail), title: 'Share link' }
 ];
