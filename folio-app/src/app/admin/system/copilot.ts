@@ -63,8 +63,8 @@ const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
                 <div><dt>Change</dt><dd>{{ i.digest.changePercent != null ? i.digest.changePercent + '%' : '—' }}</dd></div>
                 <div><dt>CV downloads</dt><dd>{{ i.digest.cvDownloads }}</dd></div>
                 <div><dt>Feedback waiting</dt><dd>{{ i.digest.pendingFeedback }}</dd></div>
-                <div><dt>Top source</dt><dd>{{ i.digest.topReferrer || '—' }}</dd></div>
-                <div><dt>Top page</dt><dd>{{ i.digest.topPage || '—' }}</dd></div>
+                <div><dt>Top source</dt><dd class="numbers__text">{{ i.digest.topReferrer || '—' }}</dd></div>
+                <div><dt>Top page</dt><dd class="numbers__text">{{ i.digest.topPage || '—' }}</dd></div>
               </dl>
               <h3 class="sub">Worth attention</h3>
               @if (i.insights.length) {
@@ -206,6 +206,7 @@ const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
     .numbers div { display: grid; gap: 2px; }
     .numbers dt { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .numbers dd { margin: 0; font-size: var(--folio-step-2); font-weight: 500; overflow-wrap: anywhere; }
+    .numbers dd.numbers__text { font-size: var(--folio-step-0); align-self: center; }
     .sub { font-size: var(--folio-step-0); margin: 0; }
     .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); }
     .card { display: grid; gap: var(--folio-space-1); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); justify-items: start; }
