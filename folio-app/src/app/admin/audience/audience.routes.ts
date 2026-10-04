@@ -11,5 +11,6 @@ export const routes: Routes = [
   { path: 'feedback/:id', loadComponent: () => import('./feedback-detail').then(m => m.FeedbackDetail), title: 'Feedback' },
   { path: 'share-links', loadComponent: () => import('./share-links').then(m => m.ShareLinks), title: 'Share links' },
   { path: 'share-links/new', loadComponent: () => import('./share-link-form').then(m => m.ShareLinkForm), title: 'New share link' },
-  { path: 'share-links/:id', loadComponent: () => import('./share-link-detail').then(m => m.ShareLinkDetail), title: 'Share link' }
+  { path: 'share-links/:id', loadComponent: () => import('./share-link-detail').then(m => m.ShareLinkDetail), title: 'Share link' },
+  { path: 'visitors', loadComponent: () => import('./visitors').then(m => m.Visitors), title: 'Visitors' }
 ];
