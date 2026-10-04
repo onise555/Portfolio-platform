@@ -5,9 +5,9 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
 import { Remote, RemoteNote, asProblem, load, loading, ready, say } from './remote';
-import { Conversation, CopilotInsights, InterviewPrep, SystemApi, ToolOutcome } from './system-api';
+import { Conversation, ConversationSummary, CopilotInsights, InterviewPrep, SystemApi, ToolOutcome } from './system-api';
 
-type Tab = 'insights' | 'prep' | 'chat';
+type Tab = 'insights' | 'prep' | 'chat' | 'transcripts';
 
 const SESSION_KEY = 'folio.admin.assistant.sessionKey';
 const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
@@ -37,6 +37,7 @@ const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
         <button type="button" role="tab" class="tab" [attr.aria-selected]="tab() === 'insights'" (click)="tab.set('insights')">Insights</button>
         <button type="button" role="tab" class="tab" [attr.aria-selected]="tab() === 'prep'" (click)="tab.set('prep')">Interview prep</button>
         <button type="button" role="tab" class="tab" [attr.aria-selected]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
+        <button type="button" role="tab" class="tab" [attr.aria-selected]="tab() === 'transcripts'" (click)="openTranscripts()">Transcripts</button>
       </div>
 
       @switch (tab()) {
@@ -177,6 +178,20 @@ const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
                   @if (o.url) { <a [href]="o.url" target="_blank" rel="noopener">{{ o.url }}</a> }
                 </div>
               }
+              @if (c.turns.length) {
+                <details class="handoff">
+                  <summary>Leave this for later</summary>
+                  <p class="note">A visitor's "pass this on": the message and the tail of the conversation become a private note in the feedback queue. The API accepts it for a visitor's conversation only; in the owner's face it answers with its refusal, shown here.</p>
+                  <label class="field">
+                    <span class="field__label">The note</span>
+                    <input class="input" [value]="handoffText()" (input)="handoffText.set(val($event))" />
+                  </label>
+                  <div class="actions">
+                    <button class="button button--quiet" type="button" (click)="handoff()" [disabled]="busy() || !handoffText().trim()">Pass it on</button>
+                    @if (handoffNote(); as n) { <span class="note" [class.note--bad]="!n.startsWith('Noted')" [class.note--ok]="n.startsWith('Noted')" role="status">{{ n }}</span> }
+                  </div>
+                </details>
+              }
               <form class="ask" (submit)="send($event)">
                 <label class="field">
                   <span class="field__label">Your message</span>
@@ -191,10 +206,60 @@ const CONVERSATION_KEY = 'folio.admin.assistant.conversationId';
             }
           </section>
         }
+
+        @case ('transcripts') {
+          <section class="panel" role="tabpanel">
+            <h2 class="panel__title">Every conversation with the assistant</h2>
+            <p class="note">Visitors' and yours, for the time they are kept. Open one to read it whole.</p>
+            <folio-remote-note [remote]="transcripts()" what="the conversations" (retry)="loadTranscripts()" />
+            @if (ready(transcripts()); as list) {
+              @if (list.length) {
+                <table class="table">
+                  <thead><tr><th>Started</th><th>Face</th><th>First question</th><th>Turns</th><th></th></tr></thead>
+                  <tbody>
+                    @for (t of list; track t.id) {
+                      <tr>
+                        <td class="nowrap">{{ t.startedAt | date: 'd MMM, HH:mm' }}</td>
+                        <td>{{ t.face }}</td>
+                        <td>{{ t.firstQuestion || '—' }}@if (t.hasPending) { <span class="state">action waiting</span> }</td>
+                        <td>{{ t.turns }}</td>
+                        <td><button class="button button--quiet" type="button" (click)="openTranscript(t)" [disabled]="busy()">Read</button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <p class="empty">Nobody has talked to the assistant yet.</p>
+              }
+            }
+            @if (transcript(); as r) {
+              <folio-remote-note [remote]="r" what="the transcript" (retry)="transcript.set(null)" />
+            }
+            @if (transcript(); as r) {
+              @if (ready(r); as c) {
+                <h3 class="sub">{{ c.face }} · expires {{ c.expiresAt | date: 'd MMM, HH:mm' }}</h3>
+                <ol class="turns">
+                  @for (t of c.turns; track t.order) {
+                    <li class="turn" [class.turn--you]="t.role !== 'Assistant'">
+                      <span class="turn__who">{{ t.role }} · {{ t.at | date: 'HH:mm' }}</span>
+                      <p class="turn__text">{{ t.text }}</p>
+                    </li>
+                  }
+                </ol>
+                @if (c.pending; as p) { <p class="note">A pending action: <code>{{ p.tool }}</code> {{ p.arguments }}</p> }
+                @if (c.outcome; as o) { <p class="note">Outcome: {{ o.summary }}</p> }
+              }
+            }
+          </section>
+        }
       }
     </div>
   `,
   styles: `
+    .nowrap { white-space: nowrap; }
+    .handoff summary { cursor: pointer; min-block-size: 44px; display: flex; align-items: center; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .handoff summary:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .handoff { display: grid; gap: var(--folio-space-2); }
     .tabs { display: flex; gap: var(--folio-space-1); border-block-end: 1px solid var(--folio-border); }
     .tab { font: inherit; font-size: var(--folio-step--1); background: none; border: 0; border-block-end: 2px solid transparent; padding: 0 var(--folio-space-3); min-block-size: 44px; color: var(--folio-text-muted); cursor: pointer; }
     .tab[aria-selected="true"] { color: var(--folio-text); border-block-end-color: var(--folio-text); font-weight: 500; }
@@ -259,6 +324,12 @@ export class Copilot {
   readonly conversation = signal<Remote<Conversation>>(loading);
   readonly draft = signal('');
   readonly chatNote = signal('');
+  readonly handoffText = signal('');
+  readonly handoffNote = signal('');
+
+  // --- transcripts, the owner's view
+  readonly transcripts = signal<Remote<ConversationSummary[]>>(loading);
+  readonly transcript = signal<Remote<Conversation> | null>(null);
   readonly outcome = computed<ToolOutcome | null>(() => {
     const c = ready(this.conversation());
     return c?.outcome ?? c?.pending?.outcome ?? null;
@@ -383,6 +454,39 @@ export class Copilot {
       this.busy.set(false);
     }
   }
+  async handoff(): Promise<void> {
+    const c = ready(this.conversation());
+    const text = this.handoffText().trim();
+    if (!c || !text) return;
+    this.busy.set(true);
+    this.handoffNote.set('');
+    try {
+      await firstValueFrom(this.api.handoff(c.id, this.sessionKey, text));
+      this.handoffText.set('');
+      this.handoffNote.set('Noted in the feedback queue.');
+    } catch (e) {
+      this.handoffNote.set(say(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // --- transcripts -----------------------------------------------------------------------------
+
+  openTranscripts(): void {
+    this.tab.set('transcripts');
+    if (this.transcripts().state !== 'ready') this.loadTranscripts();
+  }
+  loadTranscripts(): void {
+    void load(this.transcripts, this.api.conversations(this.portfolioId));
+  }
+  async openTranscript(t: ConversationSummary): Promise<void> {
+    const box = signal<Remote<Conversation>>(loading);
+    this.transcript.set(box());
+    await load(box, this.api.transcript(this.portfolioId, t.id));
+    this.transcript.set(box());
+  }
+
   pretty(args: string): string {
     try { return JSON.stringify(JSON.parse(args), null, 2); } catch { return args; }
   }

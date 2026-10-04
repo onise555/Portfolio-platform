@@ -24,6 +24,8 @@ export type Conversation = Schemas['ConversationDto'];
 export type ConversationTurn = Schemas['ConversationTurnDto'];
 export type PendingAction = Schemas['PendingActionDto'];
 export type ToolOutcome = Schemas['ToolOutcomeDto'];
+export type ConversationSummary = Schemas['ConversationSummaryDto'];
+export type FeedbackAuthorExport = Schemas['FeedbackAuthorExportDto'];
 
 // --- imports ----------------------------------------------------------------------------------
 export type CvDraft = Schemas['CvImportDraftDto'];
@@ -149,6 +151,18 @@ export class SystemApi {
   }
   rejectAction(id: string, sessionKey: string): Observable<void> {
     return this.post(`/assistant/conversations/${id}/reject`, { sessionKey });
+  }
+  /** "I'll pass this on": the message and the transcript's tail become a private note in the queue. */
+  handoff(id: string, sessionKey: string, message: string): Observable<string> {
+    return this.post(`/assistant/conversations/${id}/handoff`, { sessionKey, message });
+  }
+  /** The owner's view: every conversation visitors and the owner have had with the assistant. */
+  conversations(portfolioId: string): Observable<ConversationSummary[]> {
+    return this.get(`/portfolios/${portfolioId}/assistant/conversations`);
+  }
+  /** One transcript, whole, without a session key: the owner's right to read. */
+  transcript(portfolioId: string, conversationId: string): Observable<Conversation> {
+    return this.get(`/portfolios/${portfolioId}/assistant/conversations/${conversationId}`);
   }
   dropConversation(id: string, sessionKey: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/assistant/conversations/${id}`, { params: new HttpParams().set('sessionKey', sessionKey) }).pipe(catchError(toProblem));
@@ -303,6 +317,10 @@ export class SystemApi {
 
   export(portfolioId: string): Observable<PortfolioExport> {
     return this.get(`/portfolios/${portfolioId}/export`);
+  }
+  /** Everything held about one feedback author, for a subject access request; nothing held is a success. */
+  feedbackAuthor(portfolioId: string, email: string): Observable<FeedbackAuthorExport> {
+    return this.get(`/portfolios/${portfolioId}/feedback/authors/${encodeURIComponent(email)}/export`);
   }
   compositionSchema(): Observable<string> {
     return this.http.get(`${this.base}/schemas/composition`, { responseType: 'text' }).pipe(catchError(toProblem));

@@ -169,13 +169,14 @@ export class Users {
     }
   }
 
-  /** One write against one account; the refusal lands on that row; success reloads the list. */
+  /** One write against one account; the refusal lands on that row; success re-reads that account. */
   async act(id: string, call: Observable<void>): Promise<boolean> {
     this.busy.set(true);
     this.note(id, '');
     try {
       await firstValueFrom(call);
-      await load(this.users, this.api.users());
+      const fresh = await firstValueFrom(this.api.user(id));
+      this.users.update(r => (r.state === 'ready' ? { state: 'ready', value: r.value.map(u => (u.id === id ? fresh : u)) } : r));
       this.note(id, 'Done.');
       return true;
     } catch (err) {
