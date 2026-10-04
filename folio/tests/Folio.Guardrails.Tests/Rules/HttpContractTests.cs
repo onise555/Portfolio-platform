@@ -1198,6 +1198,26 @@ public static class HttpContractTests
         var publicPage = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/pages/method");
         Check.True(publicPage.IsSuccessStatusCode, $"and is then public ({(int)publicPage.StatusCode})");
 
+        // A page keeps its social image when its title is saved. The command always took the
+        // image; the request had no field for it, so the endpoint passed null and every save of a
+        // page's basics cleared the picture its shared link showed.
+        var pageWithImage = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/pages/{pageId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                title = "Method", slug = "method", order = 0, showInFooter = true,
+                metaTitle = (string?)null, metaDescription = (string?)null, ogImageId = asset!.Id,
+            }),
+        };
+        pageWithImage.Headers.TryAddWithoutValidation("If-Match", "*");
+        var pageImageSaved = await client.SendAsync(pageWithImage);
+        Check.True(pageImageSaved.StatusCode == HttpStatusCode.NoContent,
+            $"a page's basics are saved with its social image ({(int)pageImageSaved.StatusCode})");
+        var pageShared = await visitor.GetFromJsonAsync<SeoCarrierRow>(
+            "/api/v1/public/portfolios/system-probe/pages/method");
+        Check.True(pageShared!.Seo.OgImageId == asset.Id,
+            $"and the image is the one its shared link shows (got {pageShared.Seo.OgImageId})");
+
         // SPEC 19: the page in Georgian - title and blocks together, read with ?lang=.
         var pageTranslated = await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/ka",
             new { title = "მეთოდი", blocks = new[] { new { type = "RichText", markdown = "ერთი არგუმენტი სამ პრაქტიკაში." } } });

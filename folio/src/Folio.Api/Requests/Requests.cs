@@ -116,9 +116,13 @@ public sealed record SiteSettingsRequest(
 public sealed record PageRequest(
     string Kind, string Slug, string Title, bool ShowInFooter, int Order, bool ShowInHeader = false);
 
+/// <summary>
+/// <c>OgImageId</c> is the page's social image. The command always took it; the request did
+/// not, so the endpoint passed null and every save of a page's title cleared its image.
+/// </summary>
 public sealed record UpdatePageRequest(
     string Title, string Slug, int Order, bool ShowInFooter, string? MetaTitle, string? MetaDescription,
-    bool ShowInHeader = false);
+    bool ShowInHeader = false, Guid? OgImageId = null);
 
 public sealed record PageBlocksRequest(IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 

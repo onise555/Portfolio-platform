@@ -76,7 +76,7 @@ public static class SiteEndpoints
                 ICommandHandler<UpdatePageCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UpdatePageCommand(
                 actor, pageId, r.Title, r.Slug, r.Order, r.ShowInFooter,
-                r.MetaTitle, r.MetaDescription, ShowInHeader: r.ShowInHeader), ct)))
+                r.MetaTitle, r.MetaDescription, OgImageId: r.OgImageId, ShowInHeader: r.ShowInHeader), ct)))
             .WithName("UpdatePage")
             .Produces(StatusCodes.Status204NoContent)
             .RequiresIfMatch(EntityKind.Page, "pageId");

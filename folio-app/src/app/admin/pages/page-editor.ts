@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
+import { MediaPicker } from '../shared/media-picker';
 import { BlockEditor } from './block-editor';
 import { Block, OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
 
@@ -27,7 +28,7 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
  */
 @Component({
   selector: 'folio-admin-page-editor',
-  imports: [ReactiveFormsModule, RouterLink, BlockEditor],
+  imports: [ReactiveFormsModule, RouterLink, BlockEditor, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -108,9 +109,8 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
             <input class="input" formControlName="metaTitle" maxlength="70" /></label>
           <label class="field"><span class="field__label">Search description <em>{{ basics.controls.metaDescription.value.length }} of 160</em></span>
             <textarea class="input input--area" rows="2" formControlName="metaDescription" maxlength="160"></textarea></label>
-          @if (p.seo.ogImageId) {
-            <p class="field__help">This page has a social image. The update request has no field for it, so saving here clears it and the site default takes over.</p>
-          }
+          <div class="field"><span class="field__label">Social image <em>the picture a shared link shows; none uses the site default</em></span>
+            <folio-media-picker [value]="ogImage()" label="Social image for this page" (picked)="ogImage.set($event?.id ?? null)" /></div>
           @if (notes()['basics']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
           <div class="actions"><button class="button" type="submit" [disabled]="basics.invalid || busy()">Save</button></div>
         </form>
@@ -188,6 +188,7 @@ export class PageEditor {
         title: p.title, slug: p.slug, order: p.order, showInHeader: p.showInHeader, showInFooter: p.showInFooter,
         metaTitle: p.seo.metaTitle ?? '', metaDescription: p.seo.metaDescription ?? ''
       });
+      this.ogImage.set(p.seo.ogImageId ?? null);
     } catch (e) {
       this.say('head', e);
     }
@@ -203,6 +204,9 @@ export class PageEditor {
     });
   }
 
+  /** The page's social image, kept apart from the form because the picker is not a form control. */
+  readonly ogImage = signal<string | null>(null);
+
   async saveBasics(): Promise<void> {
     const p = this.page();
     if (!p || this.basics.invalid) return;
@@ -210,7 +214,8 @@ export class PageEditor {
     await this.run('basics', async () => {
       await firstValueFrom(this.api.updatePage(p.id, {
         title: v.title, slug: v.slug, order: Number(v.order), showInHeader: v.showInHeader, showInFooter: v.showInFooter,
-        metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null
+        metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null,
+        ogImageId: this.ogImage()
       }));
       await this.reload();
       this.ok('basics', 'Saved.');

@@ -4893,6 +4893,8 @@ export interface components {
             metaTitle?: string | null;
             metaDescription?: string | null;
             showInHeader: boolean;
+            /** Format: uuid */
+            ogImageId?: string | null;
         };
         UpdateProfileRequest: {
             fullName: string;
