@@ -145,9 +145,8 @@ have rather than more code:
    `CacheTests` alone.
 6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
    (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
-   in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,
-   threads, share links (creating them), feedback moderation, redirects, notifications, audit,
-   revisions, the assistant, the copilot, the imports - most of the 182 owner routes.
+   in-shell 404. **The admin now covers the 182 owner routes** (see "The admin" below); what it
+   cannot do is add a browser push subscription (the API publishes no VAPID key).
 
 ## Next work on the frontend
 
@@ -158,6 +157,18 @@ on `/s/{token}/work/{slug}`). Next: **step 4** (throughlines, pages, CV with pri
 redirect resolution), then the admin's second half - creating share links, feedback moderation,
 taxonomy.
 
+- **The admin** is hidden rather than secret: nothing on the public site links to `/admin`,
+  `robots.txt` disallows it, the server adds `X-Robots-Tag: noindex` to every `/admin` response
+  and the shell and sign-in pages write `<meta name="robots" content="noindex">`. Only the owner's
+  cookie opens it. Six groups in one sidebar: Overview (digest, tiles, visits by day); Content
+  (work, pages, throughlines, media, collections); Audience (feedback moderation with the policy,
+  authors export and erase, imports; share links with views; visitors with the live stream;
+  the assistant's conversations and the owner's copilot chat); Copilot (insights, interview prep,
+  CV and repository imports); Site (profile, settings with sections, showcase, language, contact,
+  slug, SEO and the site record, CV, vocabulary, themes and presets, redirects); System
+  (notifications and suppressions, revisions, audit and outbox, account with two-factor and
+  passkeys, users, export). Each area owns its API client (`audience/audience-api.ts`,
+  `site/site-api.ts`, `system/system-api.ts`) and its routes file, mounted from `admin.routes.ts`.
 - `/s/{token}` is both the API's JSON route and the page. The page owns the address; the
   browser reaches the API's share routes through `/share-api` (rewritten to `/s` by the dev
   proxy and, in production, by the reverse proxy - DEPLOYMENT.md §2). The admin media library is
