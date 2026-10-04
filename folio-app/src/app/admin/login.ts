@@ -82,7 +82,7 @@ export class AdminLogin {
     try {
       await this.session.signIn(v.email, v.password, v.code || null);
       const to = this.route.snapshot.queryParamMap.get('to');
-      await this.router.navigateByUrl(to && to.startsWith('/admin') ? to : '/admin/work');
+      await this.router.navigateByUrl(to && to.startsWith('/admin') ? to : '/admin');
     } catch (e) {
       const p = e as ApiProblem;
       if (p.code?.includes('two_factor') || p.code?.includes('2fa') || p.code?.includes('code')) this.needsCode.set(true);
