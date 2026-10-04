@@ -13,7 +13,7 @@ export const routes: Routes = [
     canActivate: [adminGuard],
     loadComponent: () => import('./admin-shell').then(m => m.AdminShell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'work' },
+      { path: '', pathMatch: 'full', loadComponent: () => import('./overview').then(m => m.AdminOverview), title: 'Overview' },
       { path: 'work', loadComponent: () => import('./work-list').then(m => m.WorkList), title: 'Work' },
       { path: 'work/new', loadComponent: () => import('./work-editor').then(m => m.WorkEditor), title: 'New piece' },
       { path: 'work/:id', loadComponent: () => import('./work-editor').then(m => m.WorkEditor), title: 'Edit piece' },

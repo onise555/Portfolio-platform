@@ -16,6 +16,9 @@ export type WorkBasics = Schemas['UpdateWorkBasicsRequest'];
 export type MediaAsset = Schemas['MediaAssetDto'];
 export type UpdateProfile = Schemas['UpdateProfileRequest'];
 export type Discipline = Schemas['DisciplineDto'];
+export type CopilotInsights = Schemas['CopilotInsightsDto'];
+export type VisitSummary = Schemas['VisitSummaryDto'];
+export type FeedbackAdmin = Schemas['FeedbackAdminDto'];
 
 /**
  * The owner's side of the API - the routes behind the cookie.
@@ -67,6 +70,26 @@ export class AdminApi {
 
   disciplines(): Observable<Discipline[]> {
     return this.http.get<Discipline[]>(`${this.base}/disciplines`).pipe(catchError(toProblem));
+  }
+
+  // --- the overview ---------------------------------------------------------------------------
+
+  /** SPEC 16.3: this week against last, and what is worth attention. */
+  insights(portfolioId: string, days?: number): Observable<CopilotInsights> {
+    const params = days ? new HttpParams().set('days', days) : undefined;
+    return this.http.get<CopilotInsights>(`${this.base}/portfolios/${portfolioId}/copilot/insights`, { params }).pipe(catchError(toProblem));
+  }
+
+  /** The last `days` from the daily rollups: totals, top lists, a per-day series. */
+  visitSummary(portfolioId: string, days = 7): Observable<VisitSummary> {
+    const params = new HttpParams().set('days', days);
+    return this.http.get<VisitSummary>(`${this.base}/portfolios/${portfolioId}/visits/summary`, { params }).pipe(catchError(toProblem));
+  }
+
+  /** The moderation queue is `status=Pending`; one row is enough to learn the count. */
+  feedback(portfolioId: string, status: string, page = 1, size = 20): Observable<Page<FeedbackAdmin>> {
+    const params = new HttpParams().set('status', status).set('page', page).set('size', size);
+    return this.http.get<Page<FeedbackAdmin>>(`${this.base}/portfolios/${portfolioId}/feedback`, { params }).pipe(catchError(toProblem));
   }
 
   // --- the work -------------------------------------------------------------------------------

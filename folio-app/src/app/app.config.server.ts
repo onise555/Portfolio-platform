@@ -1,8 +1,9 @@
 import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
-import { provideServerRendering } from '@angular/ssr';
+import { provideServerRendering, withRoutes } from '@angular/ssr';
 
 import { appConfig } from './app.config';
 import { API_ORIGIN } from './core/api/api-origin';
+import { serverRoutes } from './app.routes.server';
 
 /**
  * Declared locally instead of pulling in @types/node: this file compiles with the application's
@@ -22,7 +23,10 @@ declare const process: { env: Record<string, string | undefined> } | undefined;
  */
 const serverConfig: ApplicationConfig = {
   providers: [
-    provideServerRendering(),
+    // The server routes were written and never handed over: without `withRoutes` every route
+    // defaulted to prerendering, which a parameterised route cannot do, so the build failed and
+    // the admin was rendered on the server it is meant to stay off.
+    provideServerRendering(withRoutes(serverRoutes)),
     { provide: API_ORIGIN, useValue: process?.env['FOLIO_API_ORIGIN'] ?? 'http://127.0.0.1:5133' }
   ]
 };

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiProblem } from '../core/api/models';
+import { SeoWriter } from '../core/site/seo';
 import { AdminSession } from './admin-session';
 
 /**
@@ -56,6 +57,12 @@ export class AdminLogin {
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly seo = inject(SeoWriter);
+
+  constructor() {
+    // The door is not advertised: no index, no follow, on the sign-in page too.
+    this.seo.noindex(true);
+  }
 
   readonly form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],

@@ -25,6 +25,15 @@ const angularApp = new AngularNodeAppEngine();
  */
 
 /**
+ * The owner's zone is not for crawlers: the pages say so in a meta tag once they render in the
+ * browser, and the server says so first, on the path, before any byte of the app is sent.
+ */
+app.use('/admin', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
+
+/**
  * Serve static files from /browser
  */
 app.use(
