@@ -27,7 +27,7 @@ import { Brand, Icon } from 'design';
 
     <div class="section__body">
       @if (teaser()) {
-        <dl class="skills__lines">
+        <dl class="skills__lines spec-items">
           @for (col of columns(); track col.name) {
             <div class="skills__line">
               <dt>{{ col.name }}</dt>
@@ -51,7 +51,7 @@ import { Brand, Icon } from 'design';
              that proves it. Core skills carry the word; nothing is a bar or a percentage. -->
         @for (g of groups(); track g.name) {
           <h3 class="skills__group">{{ g.name }}</h3>
-          <ul class="skills__list">
+          <ul class="skills__list spec-items">
             @for (s of g.skills; track s.technologyId) {
               <li class="skills__item">
                 <span class="skills__name">

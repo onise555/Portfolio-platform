@@ -30,7 +30,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS } f
       }
 
       @if (!teaser()) {
-        <ul class="contact__ways">
+        <ul class="contact__ways spec-items">
           @if (contact().phone; as phone) {
             <li><a [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a></li>
           }

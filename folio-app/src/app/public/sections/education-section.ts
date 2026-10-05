@@ -22,7 +22,7 @@ import { SECTION_TITLES, period, SECTION_ICONS } from './labels';
     </h2>
 
     <div class="section__body">
-      <ol class="rows rows--grid">
+      <ol class="rows rows--grid spec-items">
         @for (e of shown(); track $index) {
           <li class="row row--logo">
             @if (logo(e); as mark) {

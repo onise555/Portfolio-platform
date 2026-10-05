@@ -109,3 +109,10 @@ body {
     radial-gradient(48rem 32rem at 100% 40%, color-mix(in oklab, var(--folio-accent) 5%, transparent), transparent 70%);
   background-attachment: fixed;
 }
+
+/*
+ * A lens spec's emphasis and a block's emphasis, as the owner set them for the reader the lens
+ * is for: muted steps back, strong steps forward with the accent's hairline. Never colour alone.
+ */
+[data-emphasis="Muted"] { opacity: 0.72; }
+[data-emphasis="Strong"] { box-shadow: inset 2px 0 0 var(--folio-accent); padding-inline-start: var(--folio-space-3); }

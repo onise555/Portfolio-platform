@@ -24,7 +24,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
     </h2>
 
     <div class="section__body">
-      <ul class="rows rows--grid">
+      <ul class="rows rows--grid spec-items">
         @for (c of shown(); track $index) {
           <li class="row row--logo">
             @if (image(c); as img) {

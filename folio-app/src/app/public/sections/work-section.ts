@@ -9,6 +9,7 @@ import { averageColor } from '../../core/media/blurhash';
 import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { leadFirst } from '../../core/site/lens';
 import { SiteStore } from '../../core/site/site';
+import { FolioMotion } from '../composition/motion';
 import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels';
 
 /**
@@ -16,8 +17,10 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
  *
  * With five pieces or more the face's work stands on the Orbit primitive: up to nine on a
  * ring, the lead in front, turned by the reader. With fewer, a wheel would show the same
- * covers twice round, so the lead-and-two grid draws them instead - and an owner who sets the
- * section's layout to `Grid` gets the grid regardless. The section's `filter` is the query it
+ * covers twice round, so the lead-and-two grid draws them instead. An owner who composes the
+ * section - a grid with span rules, a carousel, a masonry, a scene - gets exactly that: the
+ * cards are the section's items, laid out by the host's stylesheet, drawn on the section's
+ * card spec, and played with its enter, hover and press motions. The section's `filter` is the query it
  * runs - an owner can make this section "Game work only" from the admin and nothing here
  * changes. The full index with its chips and paging is the Work page, not this component.
  *
@@ -26,7 +29,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, Orbit, RouterLink, Icon],
+  imports: [WorkCard, Orbit, RouterLink, Icon, FolioMotion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': 'wheel()' },
   styleUrl: './section.css',
@@ -40,7 +43,7 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
         @if (wheel()) {
           <folio-orbit [items]="orbit()" [label]="heading()" />
         } @else {
-          <div class="work__grid">
+          <div class="work__grid spec-items" [class.work__grid--default]="!composed()">
             @for (item of ordered(); track item.id; let first = $first) {
               <folio-work-card
                 [title]="item.title"
@@ -53,7 +56,8 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
                 [coverAlt]="item.coverImage?.altText ?? ''"
                 [publishedAt]="item.publishedAt ?? null"
                 [language]="item.primaryLanguage"
-                [lead]="first"
+                [lead]="first && !composed()"
+                [folioMotion]="cardMotion()"
                 [style.view-transition-name]="'work-' + item.id" />
             } @empty {
               <p class="section__empty">Nothing published yet.</p>
@@ -81,8 +85,8 @@ import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels
       gap: var(--folio-space-5) var(--folio-space-4);
     }
     @media (min-width: 768px) {
-      .work__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; }
-      .work__grid > .lead { grid-row: span 2; }
+      .work__grid--default { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; }
+      .work__grid--default > .lead { grid-row: span 2; }
     }
   `
 })
@@ -97,25 +101,34 @@ export class WorkSection {
 
   readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
 
-  /** The owner asked for the grid; anything else - and the default - is the ring. */
-  readonly grid = computed(() => this.section().layout?.primitive === 'Grid');
+  /** The owner laid the section out with a primitive other than the ring. */
+  readonly composed = computed(() => {
+    const p = this.section().layout?.primitive;
+    return !!p && p !== 'Orbit';
+  });
 
-  /** The ring, when there is enough to turn: five pieces, and the owner has not asked for the grid. */
-  readonly wheel = computed(() => !this.grid() && this.available().length >= 3);
+  /** The ring, when there is enough to turn and the owner has not composed something else. */
+  readonly wheel = computed(() => !this.composed() && this.available().length >= 3);
+
+  /** The card spec's own motions, each with its trigger: the entrance, the hover, the press. */
+  readonly cardMotion = computed(() => {
+    const c = this.section().card;
+    return c ? [c.enter, c.hover, c.press] : null;
+  });
 
   /**
    * The section's own query when the owner narrowed it (`filter`); the store's first page
    * otherwise, which the hero already loaded - one request, not two for the same six.
    */
   readonly page = toSignal(
-    toObservable(this.section).pipe(
-      switchMap(s => {
+    toObservable(computed(() => ({ s: this.section(), lang: this.site.language() }))).pipe(
+      switchMap(({ s, lang }) => {
         const f = s.filter;
         const narrowed = !!(f?.facets?.length || f?.disciplineIds?.length || f?.tagIds?.length);
         return narrowed
           ? this.api.work(this.site.slug, {
               facets: f?.facets, disciplineIds: f?.disciplineIds, tagIds: f?.tagIds
-            }, 1, 9).pipe(catchError(() => of(null)))
+            }, 1, 9, lang).pipe(catchError(() => of(null)))
           : of(null);
       })
     ),

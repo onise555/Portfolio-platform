@@ -19,7 +19,7 @@ import { Icon } from 'design';
     </h2>
 
     <div class="section__body">
-      <ul class="languages">
+      <ul class="languages spec-items">
         @for (l of ordered(); track l.name) {
           <li class="languages__item">
             <span class="row__logo languages__code" aria-hidden="true">{{ code(l.name) }}</span>

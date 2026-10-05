@@ -23,7 +23,7 @@ import { Icon } from 'design';
     </h2>
 
     <div class="section__body">
-      <ul class="rows">
+      <ul class="rows spec-items">
         @for (f of shown(); track f.id) {
           <li class="row quote">
             <blockquote class="quote__body">

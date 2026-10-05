@@ -23,7 +23,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
     </h2>
 
     <div class="section__body">
-      <ol class="rows timeline">
+      <ol class="rows timeline spec-items">
         @for (e of shown(); track $index) {
           <li class="row row--logo">
             @if (logo(e); as mark) {
