@@ -1,12 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { catchError, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
+import { ThemeApplier } from 'design';
+import { catchError, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
   ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, Profession,
-  PublicPortfolio, Vocabulary, WorkItemSummary
+  PublicPortfolio, PublicSite, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
 
@@ -21,6 +22,9 @@ export const PORTFOLIO_SLUG = new InjectionToken<string>('PORTFOLIO_SLUG', {
 
 /** The query parameter that names a face: `/?as=game`. */
 export const PROFESSION_PARAM = 'as';
+
+/** The query parameter that names a language: `/work/signal-loss?lang=ka`. Absent is the owner's own. */
+export const LANGUAGE_PARAM = 'lang';
 
 /**
  * What every page needs and nothing should fetch twice.
@@ -41,17 +45,89 @@ export class SiteStore {
   private readonly api = inject(PortfolioApi);
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
+  private readonly themes = inject(ThemeApplier);
   readonly slug = inject(PORTFOLIO_SLUG);
 
-  private readonly portfolio$ = this.api.portfolio(this.slug).pipe(shareReplay(1));
+  /** The address, after redirects - the one source the face and the language are read from. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map(e => e.urlAfterRedirects),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+
+  private param(name: string): string | null {
+    return new URL(this.url(), 'http://folio.local').searchParams.get(name);
+  }
+
+  // --- the language ----------------------------------------------------------------------------
+
+  /**
+   * The language the visitor asked for, `?lang=ka`, or null for the owner's own. In the address so
+   * a link carries it and the server renders it; every read that has a translation asks in it.
+   */
+  readonly language = computed<string | null>(() => this.param(LANGUAGE_PARAM)?.trim().toLowerCase() || null);
+
+  private readonly language$ = toObservable(this.language).pipe(distinctUntilChanged());
+
+  private readonly loaded$ = this.language$.pipe(
+    switchMap(lang =>
+      this.api.portfolio(this.slug, lang).pipe(
+        map(portfolio => ({ portfolio: portfolio as PublicPortfolio | null, problem: null as ApiProblem | null })),
+        catchError((problem: ApiProblem) => of({ portfolio: null as PublicPortfolio | null, problem }))
+      )
+    ),
+    shareReplay(1)
+  );
   private readonly vocabulary$ = this.api.vocabulary().pipe(shareReplay(1));
 
   /** `null` until it arrives; `problem` when the API said no, so a page can say why. */
-  readonly portfolio = toSignal(this.portfolio$.pipe(catchError(() => of(null))), { initialValue: null });
-  readonly problem = toSignal(
-    this.portfolio$.pipe(
-      map((): ApiProblem | null => null),
-      catchError((p: ApiProblem) => of(p))
+  readonly portfolio = toSignal(this.loaded$.pipe(map(l => l.portfolio)), { initialValue: null as PublicPortfolio | null });
+  readonly problem = toSignal(this.loaded$.pipe(map(l => l.problem)), { initialValue: null as ApiProblem | null });
+
+  /** The owner's language and every one the profile is translated into, the owner's first. */
+  readonly languages = computed<readonly string[]>(() => {
+    const p = this.portfolio();
+    if (!p) return [];
+    return [...new Set([p.defaultLocale, ...(p.translations ?? [])].filter(Boolean).map(l => l.toLowerCase()))];
+  });
+
+  /**
+   * The languages the page on screen exists in and the one it was served in, when the page knows
+   * better than the portfolio - a case study with no Georgian version has no Georgian alternate.
+   * Set by such a page, cleared when it goes; the shell writes the head from it.
+   */
+  readonly pageLanguages = signal<{ languages: readonly string[]; served: string | null } | null>(null);
+
+  /** The language the profile was served in: the translation asked for, else the owner's. */
+  readonly served = computed(() => this.portfolio()?.language || this.portfolio()?.defaultLocale || null);
+
+  /**
+   * Switch language. The address changes, so the choice is a link, the back button undoes it and
+   * the server renders it; the owner's own language is the address without the parameter.
+   */
+  chooseLanguage(code: string): void {
+    const own = this.portfolio()?.defaultLocale?.toLowerCase();
+    void this.router.navigate([], {
+      queryParams: { [LANGUAGE_PARAM]: code.toLowerCase() === own ? null : code.toLowerCase() },
+      queryParamsHandling: 'merge',
+      state: { language: true }
+    });
+  }
+
+  // --- the theme -------------------------------------------------------------------------------
+
+  /**
+   * The owner's theme, by the id the portfolio names, inlined into the head as a stylesheet. On the
+   * server this is part of the render, so the first paint is already in it; without a theme the
+   * built-in tokens stand.
+   */
+  readonly theme = toSignal(
+    toObservable(computed(() => this.portfolio()?.themeId ?? null)).pipe(
+      distinctUntilChanged(),
+      switchMap(id => (id ? this.api.theme(id).pipe(catchError(() => of(null))) : of(null)))
     ),
     { initialValue: null }
   );
@@ -69,8 +145,17 @@ export class SiteStore {
     { initialValue: null }
   );
 
-  readonly pages = toSignal(this.api.pages(this.slug).pipe(catchError(() => of([]))), {
-    initialValue: [] as PageSummary[]
+  readonly pages = toSignal(
+    this.language$.pipe(switchMap(lang => this.api.pages(this.slug, lang).pipe(catchError(() => of([] as PageSummary[]))))),
+    { initialValue: [] as PageSummary[] }
+  );
+
+  /**
+   * The owner's site settings as a visitor's page honours them. Null until it arrives, and null
+   * when it cannot: every reader of it falls back to what the page would do without it.
+   */
+  readonly settings = toSignal(this.api.site(this.slug).pipe(catchError(() => of(null))), {
+    initialValue: null as PublicSite | null
   });
 
   /** The platform describing itself - the hero's line of proof and Home's last section. */
@@ -84,15 +169,7 @@ export class SiteStore {
   readonly professions = computed<readonly Profession[]>(() => this.portfolio()?.professions ?? []);
 
   /** `?as=` from the address, or null. Read from the router so a shared link opens on its face. */
-  private readonly requested = toSignal(
-    this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map(e => e.urlAfterRedirects),
-      startWith(this.router.url),
-      map(url => new URL(url, 'http://folio.local').searchParams.get(PROFESSION_PARAM))
-    ),
-    { initialValue: null as string | null }
-  );
+  private readonly requested = computed(() => this.param(PROFESSION_PARAM));
 
   /** The face this visitor sees: the one the address names, else the owner's default. */
   readonly profession = computed<Profession | null>(() => {
@@ -141,17 +218,18 @@ export class SiteStore {
   // --- the work, narrowed to the face ---------------------------------------------------------
 
   /** Undefined until the portfolio is known, so the work is fetched once, already narrowed. */
-  private readonly faceReady = computed<readonly string[] | null | undefined>(() =>
-    this.portfolio() ? this.disciplineIds() : undefined
+  private readonly faceReady = computed<{ ids: readonly string[] | null; lang: string | null } | undefined>(() =>
+    this.portfolio() ? { ids: this.disciplineIds(), lang: this.language() } : undefined,
+    { equal: (a, b) => a?.lang === b?.lang && (a?.ids ?? null)?.join() === (b?.ids ?? null)?.join() && !!a === !!b }
   );
 
   /** The first six published pieces of this face - what the hero fans and the work teaser shows. */
   readonly work = toSignal(
     toObservable(this.faceReady).pipe(
-      switchMap(ids =>
-        ids === undefined
+      switchMap(face =>
+        face === undefined
           ? of([] as WorkItemSummary[])
-          : this.api.work(this.slug, { disciplineIds: ids }, 1, 6).pipe(
+          : this.api.work(this.slug, { disciplineIds: face.ids }, 1, 6, face.lang).pipe(
               map(p => p.items),
               catchError(() => of([] as WorkItemSummary[]))
             )
@@ -218,6 +296,18 @@ export class SiteStore {
 
   disciplineNames(ids: readonly string[] | null | undefined): string[] {
     return (ids ?? []).map(id => this.discipline(id)).filter((n): n is string => n !== null);
+  }
+
+  constructor() {
+    effect(() => {
+      const t = this.theme();
+      if (!t) return;
+      this.themes.inline({
+        light: t.light, dark: t.dark ?? null,
+        typeScale: t.typeScale, spacing: t.spacing, radius: t.radius,
+        motion: t.motion, heading: t.heading, body: t.body
+      });
+    });
   }
 }
 

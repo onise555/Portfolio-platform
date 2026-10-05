@@ -66,7 +66,7 @@ public static class ThreadUseCaseTests
                 "Not mine", "Someone else's claim.", 1, evidence), default),
             "portfolio.forbidden", "a stranger cannot make a claim about somebody else");
 
-        var update = new UpdateThreadHandler(w.Threads, w.Portfolios, w.Uow);
+        var update = new UpdateThreadHandler(w.Threads, w.Portfolios, w.SiteRedirects, w.Uow, w.Clock);
 
         // The refused edit must leave the thread as it was. Replacing evidence first is what
         // makes that true: a rename applied before a rejected replacement would half-land.
@@ -88,6 +88,11 @@ public static class ThreadUseCaseTests
                 "thread-7",
                 "Pipelines", "One shape of thinking, proved in two practices.", 2, evidence), default),
             "a valid edit lands");
+        Check.True(!w.SiteRedirects.Items.Values.Any(r => r.ToPath == "/threads/thread-6"),
+            "the refused edit wrote no redirect to the address it was refused");
+        Check.True(w.SiteRedirects.Items.Values.Any(r =>
+                r.FromPath == "/threads/thread-4" && r.ToPath == "/threads/thread-7" && r.StatusCode == 301),
+            "the old address answers with the new one, so a link already sent keeps working");
 
         Check.Section("Threads / the address a link uses");
 

@@ -5,6 +5,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Media;
 using Folio.Application.Notifications;
+using Folio.Application.Portfolios;
 using Folio.Application.Site;
 
 namespace Folio.Api.Endpoints;
@@ -33,10 +34,21 @@ public static class SiteEndpoints
             user.Guarded(actor => h.SendNoContent(new UpdateSiteSettingsCommand(
                 actor, portfolioId, r.SiteName, r.DefaultMetaTitle, r.DefaultMetaDescription,
                 r.DefaultOgImageId, r.FaviconId, r.Robots ?? "Allow", r.IndexingEnabled,
-                r.CanonicalHost, r.TimeZone ?? "UTC"), ct)))
+                r.CanonicalHost, r.TimeZone ?? "UTC", r.AssistantEnabled), ct)))
             .WithName("UpdateSiteSettings")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("IndexingEnabled is a kill switch, separate from the robots policy.");
+
+        // What a visitor's page honours of the settings: the favicon, the robots policy and the
+        // indexing switch, the canonical host, the assistant's switch. Cached like every public read.
+        app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/site", async (string portfolioSlug, HttpContext http,
+                IQueryHandler<GetPublicSiteQuery, PublicSiteDto> h, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new GetPublicSiteQuery(portfolioSlug), ct)))
+            .WithTags("Site (public)")
+            .WithFolioProblems(ownerOnly: false)
+            .WithName("GetPublicSite")
+            .Produces<PublicSiteDto>(StatusCodes.Status200OK)
+            .WithSummary("The settings a public page honours. The owner's time zone stays out.");
 
         // Pages are read publicly. A privacy notice nobody can read is not a privacy notice.
         var publicPages = app.MapGroup("/api/v1/public/portfolios/{portfolioSlug}/pages")
@@ -70,7 +82,30 @@ public static class SiteEndpoints
         }).WithName("CreatePage")
         .Produces<Guid>(StatusCodes.Status201Created);
 
+        // The owner's list: drafts included, in their order, each whole.
+        pages.MapGet("/", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListOwnerPagesQuery, IReadOnlyList<PageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListOwnerPagesQuery(actor, portfolioId), ct)))
+            .WithName("ListOwnerPages")
+            .Produces<IReadOnlyList<PageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Every page, drafts included, in the owner's order.");
+
         var page = app.MapGroup("/api/v1/pages/{pageId:guid}").WithTags("Pages").WithFolioProblems();
+
+        page.MapGet("/", (Guid pageId, ICurrentUser user,
+                IQueryHandler<ReadPageQuery, PageDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ReadPageQuery(actor, pageId), ct)))
+            .WithName("ReadPage")
+            .Produces<PageDto>(StatusCodes.Status200OK)
+            .EmitsVersion(EntityKind.Page, "pageId")
+            .WithSummary("One page, whatever its state, with its version in the ETag the update's If-Match echoes.");
+
+        page.MapGet("/translations", (Guid pageId, ICurrentUser user,
+                IQueryHandler<ListPageTranslationsQuery, IReadOnlyList<PageTranslationDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListPageTranslationsQuery(actor, pageId), ct)))
+            .WithName("ListPageTranslations")
+            .Produces<IReadOnlyList<PageTranslationDto>>(StatusCodes.Status200OK)
+            .WithSummary("The translations the page has, each with its title and blocks.");
 
         page.MapPut("/", (Guid pageId, UpdatePageRequest r, ICurrentUser user,
                 ICommandHandler<UpdatePageCommand, bool> h, CancellationToken ct) =>

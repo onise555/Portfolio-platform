@@ -137,10 +137,10 @@ public static class Persist
     /// </summary>
     public static readonly ValueConverter<List<ConversationTurn>, string> Turns =
         new ValueConverter<List<ConversationTurn>, string>(
-            v => JsonStore.Write(v.Select(t => new TurnSnap(t.Order, t.Role.ToString(), t.Text, t.At)).ToList()),
+            v => JsonStore.Write(v.Select(t => new TurnSnap(t.Order, t.Role.ToString(), t.Text, t.At, t.Citations == null ? null : t.Citations.ToList())).ToList()),
             v => JsonStore.Read<List<TurnSnap>>(v)
                 .Select(t => new ConversationTurn(
-                    t.Order, Enum.Parse<TurnRole>(t.Role), t.Text, t.At)).ToList());
+                    t.Order, Enum.Parse<TurnRole>(t.Role), t.Text, t.At, t.Citations)).ToList());
 
     public static readonly ValueConverter<PendingAction?, string?> Pending =
         new ValueConverter<PendingAction?, string?>(

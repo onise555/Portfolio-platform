@@ -19,7 +19,7 @@ public sealed record ResetPasswordRequest(string Email, string Token, string New
 public sealed record UpdateShareLinkRequest(
     string Label, DateTimeOffset ExpiresAt, IReadOnlyList<Guid>? HighlightedWorkItems,
     string? IntroMessage, string Lens = "None",
-    string? Headline = null, string? Bio = null);
+    string? Headline = null, string? Bio = null, string? PrivateNote = null);
 public sealed record UpdateUserRequest(string DisplayName, string Role);
 public sealed record SuspendUserRequest(string? Reason);
 
@@ -111,7 +111,8 @@ public sealed record DisciplineRequest(string Name, string Slug, int Order);
 public sealed record SiteSettingsRequest(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     Guid? DefaultOgImageId, Guid? FaviconId,
-    string? Robots, bool IndexingEnabled, string? CanonicalHost, string? TimeZone);
+    string? Robots, bool IndexingEnabled, string? CanonicalHost, string? TimeZone,
+    bool? AssistantEnabled = null);
 
 public sealed record PageRequest(
     string Kind, string Slug, string Title, bool ShowInFooter, int Order, bool ShowInHeader = false);
@@ -130,11 +131,14 @@ public sealed record RedirectRequest(string FromPath, string ToPath, int StatusC
 
 public sealed record SpecPresetRequest(string Name, string Kind, string Spec);
 
+/// <summary>Which section of the preset's own portfolio receives it, by key.</summary>
+public sealed record ApplyPresetRequest(Guid PresetId);
+
 public sealed record MediaCollectionRequest(string Name, string Kind, Guid? WorkItemId);
 
 public sealed record CollectionItemsRequest(IReadOnlyList<Guid>? MediaIds);
 
-public sealed record TwoFactorRequest(string Secret);
+public sealed record TwoFactorRequest(string Secret, string? Code = null);
 
 public sealed record LabelRequest(string? Label);
 

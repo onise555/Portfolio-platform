@@ -19,7 +19,8 @@ namespace Folio.Application.Work;
 /// an all-backend list whenever the backend happened to share more tags, which is exactly the
 /// silo the rule exists to prevent.</para>
 /// </summary>
-public sealed record RelatedWorkQuery(string PortfolioSlug, string WorkSlug, int? Limit)
+/// <summary><paramref name="Language"/> is the language the cards are read in; null is each piece's own.</summary>
+public sealed record RelatedWorkQuery(string PortfolioSlug, string WorkSlug, int? Limit, string? Language = null)
     : IQuery<IReadOnlyList<RelatedWorkDto>>;
 
 public sealed class RelatedWorkHandler : IQueryHandler<RelatedWorkQuery, IReadOnlyList<RelatedWorkDto>>
@@ -102,6 +103,18 @@ public sealed class RelatedWorkHandler : IQueryHandler<RelatedWorkQuery, IReadOn
             picked.RemoveAt(picked.Count - 1);
             picked.Add(Describe(crossAvailable, sourceDisciplines,
                 Score(crossAvailable, sourceDisciplines, takenFromSameDiscipline)));
+        }
+
+        // Last, so the choosing never depends on the language it is read in.
+        var code = (q.Language ?? string.Empty).Trim().ToLowerInvariant();
+        if (code.Length > 0)
+        {
+            var byId = candidates.ToDictionary(c => c.WorkItemId.Value);
+            picked = picked.Select(p =>
+                byId.GetValueOrDefault(p.Id)?.Translations?.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal))
+                    is { } t
+                    ? p with { Title = t.Title, Summary = t.Summary }
+                    : p).ToList();
         }
 
         return Result<IReadOnlyList<RelatedWorkDto>>.Ok(picked);

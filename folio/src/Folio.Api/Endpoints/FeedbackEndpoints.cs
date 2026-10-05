@@ -45,12 +45,12 @@ public static class FeedbackEndpoints
 
         var group = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/feedback").WithTags("Feedback").WithFolioProblems();
 
-        group.MapGet("/", (Guid portfolioId, string? status, int? page, int? size, ICurrentUser user,
+        group.MapGet("/", (Guid portfolioId, string? status, int? page, int? size, string? kind, ICurrentUser user,
                 IQueryHandler<ListFeedbackQuery, Page<FeedbackAdminDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListFeedbackQuery(actor, portfolioId, status, page, size), ct)))
+            user.Guarded(actor => h.Ask(new ListFeedbackQuery(actor, portfolioId, status, page, size, kind), ct)))
             .WithName("ListFeedback")
             .Produces<Page<FeedbackAdminDto>>(StatusCodes.Status200OK)
-            .WithSummary("status=Pending is the moderation queue.");
+            .WithSummary("status=Pending is the moderation queue; kind=Testimonial|Question|PrivateNote narrows by kind.");
 
         group.MapPost("/import", async (Guid portfolioId, ImportTestimonialRequest r, ICurrentUser user,
             ICommandHandler<ImportTestimonialCommand, Guid> h, CancellationToken ct) =>

@@ -9,7 +9,8 @@ public interface IFeedbackRepository
     Task<Feedback?> GetById(FeedbackId id, CancellationToken ct);
 
     Task<Page<Feedback>> ListByPortfolio(
-        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct);
+        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct,
+        FeedbackKind? kind = null);
 
     Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct);
 

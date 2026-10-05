@@ -19,10 +19,18 @@ public sealed class MediaAssetRepository : IMediaAssetRepository
         await _db.MediaAssets.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
 
     public async Task<Page<MediaAsset>> List(
-        UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct)
+        UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct, string? text = null)
     {
         var query = _db.MediaAssets.AsNoTracking().Where(m => m.OwnerId == ownerId);
         if (kind is { } value) query = query.Where(m => m.Kind == value);
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var pattern = LikePattern.Contains(text.Trim());
+            query = query.Where(m => EF.Functions.Like(m.StorageKey, pattern, LikePattern.Escaper)
+                                     || (m.Title != null && EF.Functions.Like(m.Title, pattern, LikePattern.Escaper))
+                                     || (m.OriginalFileName != null && EF.Functions.Like(m.OriginalFileName, pattern, LikePattern.Escaper))
+                                     || (m.AltText != null && EF.Functions.Like(m.AltText, pattern, LikePattern.Escaper)));
+        }
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<MediaAsset>.Empty(page);

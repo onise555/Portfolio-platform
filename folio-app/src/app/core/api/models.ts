@@ -103,6 +103,9 @@ export type Tag = Schemas['TagDto'];
 export type Architecture = Schemas['ArchitectureDto'];
 export type ShareLinkOpened = Schemas['ShareLinkOpenedDto'];
 export type Redirect = Schemas['RedirectDto'];
+export type PublicSite = Schemas['PublicSiteDto'];
+export type Theme = Schemas['ThemeDto'];
+export type Enums = Schemas['EnumsDto'];
 
 /** The server's paged shape. Generic over the row for the callers. */
 export type Page<T> = Omit<Schemas['WorkItemSummaryDtoPage'], 'items'> & { items: T[] };

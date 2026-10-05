@@ -41,7 +41,10 @@ public sealed record WorkItemSummaryDto(
     // Up to three facts a card can say - "Unity 6 · Web, Windows · 15 minutes" - chosen on the
     // server from the facets (WorkFacts), because the summary carries no facet detail and a
     // card should not need a second request to say what a piece is. UI-PLAN §6.6.
-    IReadOnlyList<string>? Facts = null);
+    IReadOnlyList<string>? Facts = null,
+    // When a draft will publish itself. Only the owner's list ever carries one: publishing clears
+    // it, and the public lists hold nothing that is not already published.
+    DateTimeOffset? ScheduledPublishAt = null);
 
 /// <summary>
 /// One work item in full.
@@ -73,4 +76,10 @@ public sealed record WorkItemDto(
     // Set by SchedulePublish, stored, and acted on by ScheduledPublisher - and readable by
     // nobody, so an owner who scheduled a publication could not see that they had. Always null
     // on a published item: Publish clears it, by hand or on schedule.
-    DateTimeOffset? ScheduledPublishAt = null);
+    DateTimeOffset? ScheduledPublishAt = null,
+    // The language this read's title and summary are in: the translation asked for, or the
+    // primary language when there is none. The blocks stay in PrimaryLanguage.
+    string? Language = null,
+    // Every language the piece has a translation in, so a page can write an hreflang alternate
+    // for each address that really answers in another language - and none for one that falls back.
+    IReadOnlyList<string>? Translations = null);

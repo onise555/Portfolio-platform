@@ -87,6 +87,20 @@ public sealed record NotificationPreference(
     public bool ShouldDeliver(Urgency urgency, TimeOnly localTime) =>
         urgency >= MinimumUrgency
         && (urgency == Urgency.High || QuietHours is null || !QuietHours.Covers(localTime));
+
+    /// <summary>
+    /// When a notice that quiet hours alone are holding back may go: the end of the window, or
+    /// null when nothing is holding it - it goes now, or it is below the urgency floor and does
+    /// not go at all.
+    ///
+    /// <para>Quiet hours used to drop what they covered. "Do not disturb me at night" became
+    /// "never tell me about the feedback that arrived at night", which is not what anybody who
+    /// sets quiet hours means: the note should be waiting in the morning.</para>
+    /// </summary>
+    public TimeOnly? HeldUntil(Urgency urgency, TimeOnly localTime) =>
+        urgency >= MinimumUrgency && urgency != Urgency.High && QuietHours is { } quiet && quiet.Covers(localTime)
+            ? quiet.To
+            : null;
 }
 
 /// <summary>
@@ -265,6 +279,10 @@ public sealed class NotificationSettings : AggregateRoot<NotificationSettingsId>
     /// local time. Empty when nothing is configured, when the urgency is below the floor, or
     /// when it is the middle of the owner's night and the event can wait.
     /// </summary>
+    /// <summary>When the preference for this kind holds a notice back for quiet hours, until when.</summary>
+    public TimeOnly? HeldUntil(NotificationKind kind, Urgency urgency, TimeOnly localTime) =>
+        _preferences.FirstOrDefault(p => p.Kind == kind)?.HeldUntil(urgency, localTime);
+
     public IReadOnlyList<Channel> Route(NotificationKind kind, Urgency urgency, TimeOnly localTime)
     {
         var preference = _preferences.FirstOrDefault(p => p.Kind == kind);

@@ -1,5 +1,6 @@
 using System.Text;
 using Folio.Application.Abstractions;
+using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Persistence;
@@ -42,12 +43,7 @@ public sealed class CorpusBuilder
     {
         if (!_embeddings.IsAvailable) return false;
 
-        var portfolioSlug = await _db.Portfolios.AsNoTracking()
-            .Where(p => p.Id == portfolioId)
-            .Select(p => p.Slug.Value)
-            .FirstOrDefaultAsync(ct);
-
-        if (portfolioSlug is null)
+        if (!await _db.Portfolios.AsNoTracking().AnyAsync(p => p.Id == portfolioId, ct))
         {
             _corpus.Forget(portfolioId);
             return true;
@@ -74,7 +70,7 @@ public sealed class CorpusBuilder
         var texts = new List<(Guid Id, string Title, string Snippet, string Path, string Text)>();
         foreach (var item in items)
         {
-            var path = $"/p/{portfolioSlug}/{item.Slug}";
+            var path = PublicPaths.Work(item.Slug);
             var snippet = item.Summary.Length <= 160 ? item.Summary : item.Summary[..157] + "...";
             texts.Add((item.Id.Value, item.Title, snippet, path, $"{item.Title}. {item.Summary}"));
 

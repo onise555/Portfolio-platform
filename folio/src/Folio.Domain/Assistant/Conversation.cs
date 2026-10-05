@@ -17,8 +17,14 @@ public enum TurnRole { Visitor, Assistant, Owner, System }
 /// <summary>
 /// One line of the transcript.
 /// </summary>
-public sealed record ConversationTurn(int Order, TurnRole Role, string Text, DateTimeOffset At)
+public sealed record ConversationTurn(
+    int Order, TurnRole Role, string Text, DateTimeOffset At,
+    // The published paths an assistant answer was grounded in, kept with the answer so a
+    // transcript read later still shows where each one came from - not only the last.
+    IReadOnlyList<string>? Citations = null)
 {
+    public const int MaxCitations = 10;
+
     public const int MaxTextLength = 8_000;
 
     public static Result<ConversationTurn> Create(int order, TurnRole role, string? text, DateTimeOffset at)
@@ -167,7 +173,7 @@ public sealed class Conversation : AggregateRoot<ConversationId>
             clock.UtcNow, clock.UtcNow.Add(lifetime)));
     }
 
-    public Result AddTurn(TurnRole role, string? text, IDateTimeProvider clock)
+    public Result AddTurn(TurnRole role, string? text, IDateTimeProvider clock, IReadOnlyList<string>? citations = null)
     {
         if (IsExpired(clock))
             return Result.Fail(new Error("conversation.expired", "This conversation has ended."));
@@ -189,7 +195,12 @@ public sealed class Conversation : AggregateRoot<ConversationId>
         var turn = ConversationTurn.Create(_turns.Count, role, text, clock.UtcNow);
         if (turn.IsFailure) return Result.Fail(turn.Error);
 
-        _turns.Add(turn.Value);
+        // Only an answer cites anything, and only so many links fit under one.
+        var cited = role == TurnRole.Assistant && citations is { Count: > 0 }
+            ? citations.Distinct(StringComparer.Ordinal).Take(ConversationTurn.MaxCitations).ToList()
+            : null;
+
+        _turns.Add(turn.Value with { Citations = cited });
         LastActivityAt = clock.UtcNow;
         return Result.Ok();
     }

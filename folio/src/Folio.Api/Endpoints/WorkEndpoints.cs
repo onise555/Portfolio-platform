@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Application.Content;
 using Folio.Application.Work;
 
 namespace Folio.Api.Endpoints;
@@ -16,14 +17,15 @@ public static class WorkEndpoints
             .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName);
 
         pub.MapGet("/", async (string portfolioSlug, string? facets, string? disciplines, string? tags,
-                int? page, int? size, HttpContext http,
+                int? page, int? size, string? lang, HttpContext http,
                 IQueryHandler<ListPublishedWorkQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
             CachedResults.Public(http,
                 await h.Handle(
-                    new ListPublishedWorkQuery(portfolioSlug, facets, disciplines, tags, page, size), ct)))
+                    new ListPublishedWorkQuery(portfolioSlug, facets, disciplines, tags, page, size, lang), ct)))
             .WithName("ListPublishedWork")
             .Produces<Page<WorkItemSummaryDto>>(StatusCodes.Status200OK)
-            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
+            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>, narrow with "
+                         + "?state=Draft|Published|Archived and ?q=<words in the title or summary>; omitted means unfiltered.");
 
         pub.MapGet("/{workSlug}", async (string portfolioSlug, string workSlug, string? lang,
             HttpContext http,
@@ -49,23 +51,23 @@ public static class WorkEndpoints
         // BUILD-PLAN A12. Stable where the page/size list is not: publishing while somebody is
         // reading cannot make the next page repeat or skip an item.
         pub.MapGet("/cursor", async (string portfolioSlug, string? facets, string? disciplines,
-                string? tags, string? cursor, int? size, HttpContext http,
+                string? tags, string? cursor, int? size, string? lang, HttpContext http,
                 IQueryHandler<ListPublishedWorkByCursorQuery, CursorPage<WorkItemSummaryDto>> h,
                 CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(
                 new ListPublishedWorkByCursorQuery(
-                    portfolioSlug, facets, disciplines, tags, cursor, size), ct)))
+                    portfolioSlug, facets, disciplines, tags, cursor, size, lang), ct)))
             .WithName("ListPublishedWorkByCursor")
             .Produces<CursorPage<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("nextCursor is null on the last page - no total needed to know when to stop.");
 
         // ARCHITECTURE 02.3. Public and cached: it changes when work is published, not per read.
         pub.MapGet("/{workSlug}/related", async (string portfolioSlug, string workSlug,
-                int? limit, HttpContext http,
+                int? limit, string? lang, HttpContext http,
                 IQueryHandler<RelatedWorkQuery, IReadOnlyList<RelatedWorkDto>> h,
                 CancellationToken ct) =>
             CachedResults.Public(http, await h.Handle(
-                new RelatedWorkQuery(portfolioSlug, workSlug, limit), ct)))
+                new RelatedWorkQuery(portfolioSlug, workSlug, limit, lang), ct)))
             .WithName("GetRelatedWork")
             .Produces<IReadOnlyList<RelatedWorkDto>>(StatusCodes.Status200OK)
             .WithSummary("Inverted similarity: a different discipline is rewarded, and at least "
@@ -120,10 +122,10 @@ public static class WorkEndpoints
                          + "nobody can find the id for.");
 
         scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
-                int? page, int? size, ICurrentUser user,
+                int? page, int? size, string? state, string? q, ICurrentUser user,
                 IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(
-                new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size), ct)))
+                new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size, state, q), ct)))
             .WithName("ListWorkItems")
             .Produces<Page<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
@@ -255,6 +257,13 @@ public static class WorkEndpoints
             .WithName("SetWorkItemTranslation")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Upsert: translating again replaces the previous version rather than adding one.");
+
+        item.MapGet("/translations", (Guid workItemId, ICurrentUser user,
+                IQueryHandler<ListWorkTranslationsQuery, IReadOnlyList<WorkTranslationDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListWorkTranslationsQuery(actor, workItemId), ct)))
+            .WithName("ListWorkItemTranslations")
+            .Produces<IReadOnlyList<WorkTranslationDto>>(StatusCodes.Status200OK)
+            .WithSummary("The translations the piece has, drafts' included - what the public read would fall back past.");
 
         item.MapDelete("/translations/{language}", (Guid workItemId, string language, ICurrentUser user,
                 ICommandHandler<RemoveTranslationCommand, bool> h, CancellationToken ct) =>

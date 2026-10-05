@@ -109,7 +109,20 @@ public static class CompositionMapper
         GridSpec? grid = null;
         if (d.Grid is not null)
         {
-            var built = GridSpec.Create(d.Grid.Columns, d.Grid.GapPx, d.Grid.AutoFit, d.Grid.FlowDense);
+            var spans = Mapping.All(d.Grid.SpanRules, r =>
+            {
+                AspectRatio? aspect = null;
+                if (r.Aspect is not null)
+                {
+                    var made = AspectRatio.Create(r.Aspect.Width, r.Aspect.Height);
+                    if (made.IsFailure) return Result<SpanRule>.Fail(made.Error);
+                    aspect = made.Value;
+                }
+                return SpanRule.Create(r.Index, r.ColumnSpan, r.RowSpan, aspect);
+            });
+            if (spans.IsFailure) return Result<LayoutSpec>.Fail(spans.Error);
+
+            var built = GridSpec.Create(d.Grid.Columns, d.Grid.GapPx, d.Grid.AutoFit, d.Grid.FlowDense, spans.Value);
             if (built.IsFailure) return Result<LayoutSpec>.Fail(built.Error);
             grid = built.Value;
         }
@@ -123,8 +136,11 @@ public static class CompositionMapper
             var align = Mapping.ToEnum<SnapAlign>(d.Carousel.SnapAlign, "carousel.snap_align");
             if (align.IsFailure) return Result<LayoutSpec>.Fail(align.Error);
 
+            var wheel = Mapping.ToEnum<WheelBehavior>(d.Carousel.Wheel, "carousel.wheel");
+            if (wheel.IsFailure) return Result<LayoutSpec>.Fail(wheel.Error);
+
             var built = CarouselSpec.Create(axis.Value, d.Carousel.Loop, align.Value, d.Carousel.PerspectivePx,
-                d.Carousel.Depth, d.Carousel.AutoplayMs, d.Carousel.DragInertia, d.Carousel.TiltDeg);
+                d.Carousel.Depth, d.Carousel.AutoplayMs, d.Carousel.DragInertia, d.Carousel.TiltDeg, wheel.Value);
             if (built.IsFailure) return Result<LayoutSpec>.Fail(built.Error);
             carousel = built.Value;
         }
@@ -132,7 +148,17 @@ public static class CompositionMapper
         Scene3DSpec? scene = null;
         if (d.Scene is not null)
         {
-            var built = Scene3DSpec.Create(d.Scene.Fov, d.Scene.ParallaxDepth, d.Scene.LayerCount, d.Scene.CameraDistance);
+            var lights = Mapping.All(d.Scene.Lights, l =>
+            {
+                var kind = Mapping.ToEnum<LightKind>(l.Kind, "light.kind");
+                if (kind.IsFailure) return Result<SceneLight>.Fail(kind.Error);
+                var colour = Mapping.ToEnum<ColorRole>(l.Colour, "light.colour");
+                if (colour.IsFailure) return Result<SceneLight>.Fail(colour.Error);
+                return SceneLight.Create(kind.Value, colour.Value, l.Intensity, l.X, l.Y, l.Z);
+            });
+            if (lights.IsFailure) return Result<LayoutSpec>.Fail(lights.Error);
+
+            var built = Scene3DSpec.Create(d.Scene.Fov, d.Scene.ParallaxDepth, d.Scene.LayerCount, d.Scene.CameraDistance, lights.Value);
             if (built.IsFailure) return Result<LayoutSpec>.Fail(built.Error);
             scene = built.Value;
         }
@@ -158,6 +184,43 @@ public static class CompositionMapper
         if (responsive.IsFailure) return Result<LayoutSpec>.Fail(responsive.Error);
 
         return LayoutSpec.Create(primitive.Value, grid, carousel, scene, sticky, responsive.Value);
+    }
+
+    public static Result<CardSpec> ToDomain(CardSpecDto d)
+    {
+        var shell = Mapping.ToEnum<CardShell>(d.Shell, "card.shell");
+        if (shell.IsFailure) return Result<CardSpec>.Fail(shell.Error);
+
+        var fit = Mapping.ToEnum<MediaFit>(d.MediaFit, "card.media_fit");
+        if (fit.IsFailure) return Result<CardSpec>.Fail(fit.Error);
+
+        var aspect = AspectRatio.Create(d.Aspect.Width, d.Aspect.Height);
+        if (aspect.IsFailure) return Result<CardSpec>.Fail(aspect.Error);
+
+        var sizing = Sizing.Create(d.Sizing.MinPx, d.Sizing.MaxPx);
+        if (sizing.IsFailure) return Result<CardSpec>.Fail(sizing.Error);
+
+        var slots = Mapping.All(d.Slots, s => Mapping.ToEnum<CardSlot>(s, "card.slot"));
+        if (slots.IsFailure) return Result<CardSpec>.Fail(slots.Error);
+
+        MotionSpec? Motion(MotionSpecDto? m, out Error? error)
+        {
+            error = null;
+            if (m is null) return null;
+            var built = ToDomain(m);
+            if (built.IsFailure) { error = built.Error; return null; }
+            return built.Value;
+        }
+
+        var enter = Motion(d.Enter, out var enterError);
+        if (enterError is not null) return Result<CardSpec>.Fail(enterError);
+        var hover = Motion(d.Hover, out var hoverError);
+        if (hoverError is not null) return Result<CardSpec>.Fail(hoverError);
+        var press = Motion(d.Press, out var pressError);
+        if (pressError is not null) return Result<CardSpec>.Fail(pressError);
+
+        return CardSpec.Create(shell.Value, aspect.Value, fit.Value, slots.Value, sizing.Value,
+            enter, hover, press, d.TitleFontStep);
     }
 
     public static Result<StyleSpec> ToDomain(StyleSpecDto d)
@@ -260,13 +323,22 @@ public static class CompositionMapper
     public static LayoutSpecDto? FromDomain(LayoutSpec? l) => l is null ? null
         : new LayoutSpecDto(
             l.Primitive.ToString(),
-            l.Grid is null ? null : new GridSpecDto(l.Grid.Columns, l.Grid.GapPx, l.Grid.AutoFit, l.Grid.FlowDense),
+            l.Grid is null ? null : new GridSpecDto(l.Grid.Columns, l.Grid.GapPx, l.Grid.AutoFit, l.Grid.FlowDense,
+                l.Grid.SpanRules.Select(r => new SpanRuleDto(r.Index, r.ColumnSpan, r.RowSpan,
+                    r.Aspect is { } a ? new AspectRatioDto(a.Width, a.Height) : null)).ToList()),
             l.Carousel is null ? null : new CarouselSpecDto(l.Carousel.Axis.ToString(), l.Carousel.Loop,
                 l.Carousel.SnapAlign.ToString(), l.Carousel.PerspectivePx, l.Carousel.Depth,
-                l.Carousel.AutoplayMs, l.Carousel.DragInertia, l.Carousel.TiltDeg),
-            l.Scene is null ? null : new Scene3DSpecDto(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount, l.Scene.CameraDistance),
+                l.Carousel.AutoplayMs, l.Carousel.DragInertia, l.Carousel.TiltDeg, l.Carousel.Wheel.ToString()),
+            l.Scene is null ? null : new Scene3DSpecDto(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount, l.Scene.CameraDistance,
+                l.Scene.Lights.Select(g => new SceneLightDto(g.Kind.ToString(), g.Colour.ToString(), g.Intensity, g.X, g.Y, g.Z)).ToList()),
             l.Sticky is null ? null : new StickySpecDto(l.Sticky.TopOffsetPx),
             l.Responsive.Select(r => new ResponsiveOverrideDto(r.Breakpoint.ToString(), FromDomain(r.Layout)!)).ToList());
+
+    public static CardSpecDto? FromDomain(CardSpec? c) => c is null ? null
+        : new CardSpecDto(c.Shell.ToString(), new AspectRatioDto(c.Aspect.Width, c.Aspect.Height),
+            c.MediaFit.ToString(), c.Slots.Select(s => s.ToString()).ToList(),
+            new SizingDto(c.Sizing.MinPx, c.Sizing.MaxPx),
+            FromDomain(c.Enter), FromDomain(c.Hover), FromDomain(c.Press), c.TitleFontStep);
 
     public static StyleSpecDto? FromDomain(StyleSpec? s) => s is null ? null
         : new StyleSpecDto(s.Tag.ToString(), s.FontStep, s.TextRole?.ToString(), s.BackgroundRole?.ToString(),

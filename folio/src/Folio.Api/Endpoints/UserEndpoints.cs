@@ -13,6 +13,13 @@ public static class UserEndpoints
     {
         var group = app.MapGroup("/api/v1/users").WithTags("Users").WithFolioProblems();
 
+        group.MapGet("/me", (ICurrentUser user,
+                IQueryHandler<GetMyAccountQuery, AccountDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetMyAccountQuery(actor), ct)))
+            .WithName("GetMyAccount")
+            .Produces<AccountDto>(StatusCodes.Status200OK)
+            .WithSummary("Your own account: role, whether two-factor is on, and your preferences.");
+
         // Only ever your own: a preference is not a permission, so there is no path here for an
         // administrator to set somebody else's time zone.
         group.MapPut("/me/preferences", (UserPreferencesRequest r, ICurrentUser user,

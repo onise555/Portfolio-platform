@@ -31,6 +31,10 @@ public sealed record SceneSnap(int Fov, decimal ParallaxDepth, int LayerCount, d
 public sealed record StickySnap(int TopOffsetPx);
 public sealed record ResponsiveSnap(Breakpoint Breakpoint, LayoutSnap Layout);
 public sealed record LayoutSnap(LayoutPrimitive Primitive, GridSnap? Grid, CarouselSnap? Carousel, SceneSnap? Scene, StickySnap? Sticky, IReadOnlyList<ResponsiveSnap> Responsive);
+/// <summary>A section's card, stored. Optional on a section, so every section written before it reads as none.</summary>
+public sealed record CardSnap(
+    CardShell Shell, int AspectWidth, int AspectHeight, MediaFit MediaFit, IReadOnlyList<CardSlot> Slots,
+    int MinPx, int MaxPx, MotionSnap? Enter, MotionSnap? Hover, MotionSnap? Press, int? TitleFontStep);
 public sealed record StyleSnap(SemanticTag Tag, int? FontStep, ColorRole? TextRole, ColorRole? BackgroundRole, int? PaddingStep, int? MarginStep, int? RadiusStep, int? ShadowStep, int? MaxWidthPx, Alignment? Align);
 
 public static class CompositionMap
@@ -108,6 +112,14 @@ public static class CompositionMap
                     .ToList()).Value,
             s.Sticky is null ? null : StickySpec.Create(s.Sticky.TopOffsetPx).Value,
             s.Responsive.Select(r => new ResponsiveOverride(r.Breakpoint, To(r.Layout)!)).ToList()).Value;
+
+    public static CardSnap? From(CardSpec? c) => c is null ? null
+        : new CardSnap(c.Shell, c.Aspect.Width, c.Aspect.Height, c.MediaFit, c.Slots.ToList(),
+            c.Sizing.MinPx, c.Sizing.MaxPx, From(c.Enter), From(c.Hover), From(c.Press), c.TitleFontStep);
+
+    public static CardSpec? To(CardSnap? s) => s is null ? null
+        : CardSpec.Create(s.Shell, AspectRatio.Create(s.AspectWidth, s.AspectHeight).Value, s.MediaFit, s.Slots,
+            Sizing.Create(s.MinPx, s.MaxPx).Value, To(s.Enter), To(s.Hover), To(s.Press), s.TitleFontStep).Value;
 
     public static StyleSnap? From(StyleSpec? s) => s is null ? null
         : new StyleSnap(s.Tag, s.FontStep, s.TextRole, s.BackgroundRole, s.PaddingStep, s.MarginStep,

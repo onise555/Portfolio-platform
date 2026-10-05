@@ -58,7 +58,7 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
         var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
 
         var origin = q.Origin.TrimEnd('/');
-        var home = $"{origin}/p/{portfolio.Slug.Value}";
+        var home = PublicPaths.Absolute(origin, PublicPaths.Home);
         var nodes = new List<StructuredDataNodeDto>();
 
         // The person, and the page that is about them. ProfilePage is what tells a search engine
@@ -98,7 +98,7 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
 
         foreach (var item in items)
         {
-            var url = $"{home}/{item.Slug.Value}";
+            var url = PublicPaths.Absolute(origin, PublicPaths.Work(item.Slug.Value));
 
             nodes.Add(new StructuredDataNodeDto(
                 NodeTypeOf(item), Describe(item, url, home)));
@@ -242,7 +242,7 @@ public sealed class GetVideoSiteMapHandler : IQueryHandler<GetVideoSiteMapQuery,
             .Select(w => (Item: w, Film: w.Facet<FilmFacet>()))
             .Where(x => x.Film is not null)
             .Select(x => new VideoSiteMapEntryDto(
-                $"/p/{portfolio.Slug.Value}/{x.Item.Slug.Value}",
+                PublicPaths.Work(x.Item.Slug.Value),
                 x.Item.Title,
                 x.Item.Summary,
                 x.Film!.Poster?.Value,

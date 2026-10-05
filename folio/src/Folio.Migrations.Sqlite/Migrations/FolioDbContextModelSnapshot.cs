@@ -866,6 +866,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AssistantEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CanonicalHost")
                         .HasMaxLength(253)
                         .HasColumnType("TEXT");

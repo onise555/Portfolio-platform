@@ -72,7 +72,7 @@ public static class ManagementUseCaseTests
         Check.Section("Pages / use cases");
 
         var createPage = new CreatePageHandler(w.Pages, w.Portfolios, w.Uow);
-        var updatePage = new UpdatePageHandler(w.Pages, w.Portfolios, w.Uow);
+        var updatePage = new UpdatePageHandler(w.Pages, w.Portfolios, w.SiteRedirects, w.Uow, w.Clock);
         var blocks = new ReplacePageBlocksHandler(w.Pages, w.Portfolios, w.Uow);
         var publish = new PublishPageHandler(w.Pages, w.Portfolios, w.Uow);
         var unpublish = new UnpublishPageHandler(w.Pages, w.Portfolios, w.Uow);
@@ -149,7 +149,11 @@ public static class ManagementUseCaseTests
         Check.True(renamed is { ShowInHeader: true, ShowInFooter: false },
             "the header and footer flags are independent and both round-trip through the update");
         Check.Fails(await getPage.Handle(new GetPageQuery(portfolioSlug, "privacy"), ct),
-            "page.not_found", "the old slug stops resolving once it is changed");
+            "page.not_found", "the old slug stops resolving as a page once it is changed");
+        var kept = w.SiteRedirects.Items.Values.SingleOrDefault(r => r.FromPath == "/privacy");
+        Check.True(kept is { ToPath: "/privacy-notice", StatusCode: 301 },
+            "renaming a published page leaves a 301 from its old address to its new one");
+        if (kept is not null) w.SiteRedirects.Remove(kept);
 
         Check.Ok(await unpublish.Handle(new UnpublishPageCommand(owner, privacy.Value), ct), "a page unpublishes");
         Check.Fails(await deletePage.Handle(new DeletePageCommand(stranger, privacy.Value), ct),
@@ -194,7 +198,9 @@ public static class ManagementUseCaseTests
             "redirect.not_found", "a blank path is not treated as the root");
 
         var listed = await listRedirects.Handle(new ListRedirectsQuery(owner, portfolio), ct);
-        Check.True(listed.IsSuccess && listed.Value.Count == 1 && listed.Value[0].HitCount == 2,
+        // Other redirects are there by now - renaming a throughline or a published page writes
+        // one - so the check finds this one rather than counting the table.
+        Check.True(listed.IsSuccess && listed.Value.SingleOrDefault(r => r.Id == moved.Value) is { HitCount: 2 },
             "the owner's list shows the redirect and what it has counted");
 
         Check.Fails(await updateRedirect.Handle(new UpdateRedirectCommand(owner, moved.Value, "/work", 307), ct),
@@ -205,7 +211,7 @@ public static class ManagementUseCaseTests
             "portfolio.forbidden", "a stranger cannot delete a redirect");
         Check.Ok(await deleteRedirect.Handle(new DeleteRedirectCommand(owner, moved.Value), ct),
             "the owner deletes it");
-        Check.True(w.SiteRedirects.Items.Count == 0, "the redirect is gone");
+        Check.True(!w.SiteRedirects.Items.ContainsKey(new RedirectId(moved.Value)), "the redirect is gone");
 
         Check.Section("Spec presets / use cases");
 

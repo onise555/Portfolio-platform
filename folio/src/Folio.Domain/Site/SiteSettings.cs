@@ -34,6 +34,7 @@ public sealed class SiteSettings : AggregateRoot<SiteSettingsId>
         Robots = RobotsPolicy.Allow;
         IndexingEnabled = true;
         TimeZone = "UTC";
+        AssistantEnabled = true;
     }
 
     public PortfolioId PortfolioId { get; private set; }
@@ -58,6 +59,19 @@ public sealed class SiteSettings : AggregateRoot<SiteSettingsId>
 
     /// <summary>An IANA zone. Dates on the site are the owner's dates, not the server's.</summary>
     public string TimeZone { get; private set; }
+
+    /// <summary>
+    /// Whether visitors are offered the assistant. On by default, because it answers only from
+    /// the published work; the owner who would rather be written to than have questions answered
+    /// for them turns it off, and the site stops showing it.
+    /// </summary>
+    public bool AssistantEnabled { get; private set; }
+
+    public Result SetAssistant(bool enabled)
+    {
+        AssistantEnabled = enabled;
+        return Result.Ok();
+    }
 
     public static Result<SiteSettings> Create(PortfolioId portfolioId, string siteName)
     {

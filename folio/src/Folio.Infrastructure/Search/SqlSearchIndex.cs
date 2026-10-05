@@ -108,13 +108,10 @@ public sealed class SqlSearchIndex : ISearchIndex
             .ThenBy(w => w.Id)
             .Skip(page.Skip)
             .Take(page.Size)
-            // Joined rather than fetched first. The portfolio row was being loaded on its own
-            // beforehand purely to read one string for the result URL, which put every search at
-            // three queries against ARCHITECTURE 06's budget of two - and the caller that had the
-            // slug all along could not hand it over, because the other caller (the assistant) has
-            // only an id. Joining serves both without either paying a round trip.
-            .Join(_db.Portfolios.AsNoTracking(), w => w.PortfolioId, p => p.Id,
-                (w, p) => new { w.Id, w.Title, w.Summary, w.Slug, PortfolioSlug = p.Slug })
+            // Projected, and no longer joined to the portfolio: the join existed to read its
+            // slug for the result URL, and the URL is now the site's own (PublicPaths), which does
+            // not carry one.
+            .Select(w => new { w.Id, w.Title, w.Summary, w.Slug })
             .ToListAsync(ct);
 
         var hits = rows
@@ -122,7 +119,7 @@ public sealed class SqlSearchIndex : ISearchIndex
             // search will grow to cover portfolios and pages, and a result that cannot say what
             // it is cannot be rendered with the right icon.
             .Select(r => new SearchHitDto("work", r.Id.Value, r.Title,
-                Snippet(r.Summary), $"/p/{r.PortfolioSlug.Value}/{r.Slug.Value}"))
+                Snippet(r.Summary), PublicPaths.Work(r.Slug.Value)))
             .ToList();
 
         return new Page<SearchHitDto>(hits, total, page.Number, page.Size);
@@ -134,29 +131,14 @@ public sealed class SqlSearchIndex : ISearchIndex
     /// </summary>
     private const int MaxWords = 6;
 
-    private const string Escaper = "\\";
+    private const string Escaper = LikePattern.Escaper;
 
     /// <summary>
-    /// Makes a search term mean itself.
-    ///
-    /// <para>The term was interpolated straight into <c>%...%</c> and handed to LIKE, so its own
-    /// metacharacters were operators rather than text. <c>%%</c> is two characters, which clears
-    /// the minimum-length guard, and expands to a pattern that matches every published item -
-    /// search became "list everything". <c>_</c> matched any single character, so a term found
-    /// work it does not name. And on SQL Server, but not on SQLite, <c>[</c> opens a character
-    /// class: <c>[a-z]</c> typed into the box was a range, and an unclosed bracket quietly matched
-    /// nothing at all - a difference between the test provider and the deployed one, which is the
-    /// class of bug ADR-19 exists to keep out.</para>
-    ///
-    /// <para>Escaping rather than stripping, because the characters are legitimate in a title: a
-    /// C# project called <c>100% coverage</c> should be findable by typing what it is called. The
-    /// backslash goes first, or it would escape the escapes added after it.</para>
+    /// Makes a search term mean itself: the term was interpolated straight into <c>%...%</c> and
+    /// handed to LIKE, so its own metacharacters were operators rather than text. The rule lives in
+    /// <see cref="LikePattern"/>, which the owner's list narrowing shares.
     /// </summary>
-    private static string Escape(string term) => term
-        .Replace("\\", "\\\\", StringComparison.Ordinal)
-        .Replace("%", "\\%", StringComparison.Ordinal)
-        .Replace("_", "\\_", StringComparison.Ordinal)
-        .Replace("[", "\\[", StringComparison.Ordinal);
+    private static string Escape(string term) => LikePattern.Escape(term);
 
     private static string Snippet(string text) =>
         text.Length <= 160 ? text : text[..157] + "...";

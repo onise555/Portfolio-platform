@@ -5,7 +5,7 @@ import { API_ORIGIN } from './api-origin';
 import {
   ApiProblem, Architecture, AudienceLens, Cv, CvRequest, CursorPage, Feedback, FeedbackSubmission, OwnerPage,
   Page, PageSummary, Panel, Playable, PortfolioAward, PublicPortfolio, Redirect, RelatedWork, SearchHit,
-  ShareLinkOpened, SystemNote, Thread, Vocabulary, WorkItem, WorkItemSummary
+  PublicSite, ShareLinkOpened, SystemNote, Theme, Thread, Vocabulary, WorkItem, WorkItemSummary
 } from './models';
 
 /**
@@ -32,8 +32,17 @@ export class PortfolioApi {
   private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
   private readonly base = `${this.origin}/api/v1/public/portfolios`;
 
-  portfolio(slug: string): Observable<PublicPortfolio> {
-    return this.get<PublicPortfolio>(`${this.base}/${slug}`);
+  /** `language` is the translation asked for; null or absent is the owner's own. */
+  portfolio(slug: string, language?: string | null): Observable<PublicPortfolio> {
+    return this.get<PublicPortfolio>(`${this.base}/${slug}`, lang(language));
+  }
+
+  /**
+   * The owner's theme: palettes, scales, fonts and motion. Public for a published portfolio,
+   * because the page it draws is; the site inlines it into the head of the server render.
+   */
+  theme(themeId: string): Observable<Theme> {
+    return this.get<Theme>(`${this.origin}/api/v1/themes/${themeId}`);
   }
 
   // --- share links: the whole portfolio, tailored for whoever was sent the token ------------------
@@ -66,6 +75,15 @@ export class PortfolioApi {
     return this.get<WorkItem>(`${this.share}/${token}/work/${workSlug}`);
   }
 
+  /**
+   * What every page of the site honours of the owner's settings: the site's name and fallback
+   * description, the favicon and default og:image, the robots policy and the indexing switch, the
+   * canonical host, and whether the visitor assistant is on.
+   */
+  site(slug: string): Observable<PublicSite> {
+    return this.get<PublicSite>(`${this.origin}/api/v1/public/portfolios/${slug}/site`);
+  }
+
   /** The backend describing itself: layers, enforced rules, the suites and their counts. */
   architecture(): Observable<Architecture> {
     return this.get<Architecture>(`${this.origin}/api/v1/public/architecture`);
@@ -82,24 +100,23 @@ export class PortfolioApi {
    * parameter the route does not have; query strings are not refused the way JSON members are,
    * so it was ignored for as long as it existed.
    */
-  work(slug: string, filter: WorkQuery = {}, page = 1, size = 12): Observable<Page<WorkItemSummary>> {
-    const params = withFilter(new HttpParams().set('page', page).set('size', size), filter);
+  work(slug: string, filter: WorkQuery = {}, page = 1, size = 12, language?: string | null): Observable<Page<WorkItemSummary>> {
+    const params = withFilter(lang(language).set('page', page).set('size', size), filter);
     return this.get<Page<WorkItemSummary>>(`${this.base}/${slug}/work`, params);
   }
 
-  workAfter(slug: string, cursor: string | null, filter: WorkQuery = {}, size = 12): Observable<CursorPage<WorkItemSummary>> {
-    let params = withFilter(new HttpParams().set('size', size), filter);
+  workAfter(slug: string, cursor: string | null, filter: WorkQuery = {}, size = 12, language?: string | null): Observable<CursorPage<WorkItemSummary>> {
+    let params = withFilter(lang(language).set('size', size), filter);
     if (cursor) params = params.set('cursor', cursor);
     return this.get<CursorPage<WorkItemSummary>>(`${this.base}/${slug}/work/cursor`, params);
   }
 
-  workItem(slug: string, workSlug: string, language?: string): Observable<WorkItem> {
-    const params = language ? new HttpParams().set('lang', language) : undefined;
-    return this.get<WorkItem>(`${this.base}/${slug}/work/${workSlug}`, params);
+  workItem(slug: string, workSlug: string, language?: string | null): Observable<WorkItem> {
+    return this.get<WorkItem>(`${this.base}/${slug}/work/${workSlug}`, lang(language));
   }
 
-  related(slug: string, workSlug: string, limit = 3): Observable<RelatedWork[]> {
-    return this.get<RelatedWork[]>(`${this.base}/${slug}/work/${workSlug}/related`, new HttpParams().set('limit', limit));
+  related(slug: string, workSlug: string, limit = 3, language?: string | null): Observable<RelatedWork[]> {
+    return this.get<RelatedWork[]>(`${this.base}/${slug}/work/${workSlug}/related`, lang(language).set('limit', limit));
   }
 
   panels(slug: string, workSlug: string, page = 1, size = 24): Observable<Page<Panel>> {
@@ -124,24 +141,25 @@ export class PortfolioApi {
     return this.get<Page<Feedback>>(`${this.base}/${slug}/feedback`, params);
   }
 
-  pages(slug: string): Observable<PageSummary[]> {
-    return this.get<PageSummary[]>(`${this.base}/${slug}/pages`);
+  pages(slug: string, language?: string | null): Observable<PageSummary[]> {
+    return this.get<PageSummary[]>(`${this.base}/${slug}/pages`, lang(language));
   }
 
-  page(slug: string, pageSlug: string): Observable<OwnerPage> {
-    return this.get<OwnerPage>(`${this.base}/${slug}/pages/${pageSlug}`);
+  page(slug: string, pageSlug: string, language?: string | null): Observable<OwnerPage> {
+    return this.get<OwnerPage>(`${this.base}/${slug}/pages/${pageSlug}`, lang(language));
   }
 
-  threads(slug: string): Observable<Thread[]> {
-    return this.get<Thread[]>(`${this.base}/${slug}/threads`);
+  threads(slug: string, language?: string | null): Observable<Thread[]> {
+    return this.get<Thread[]>(`${this.base}/${slug}/threads`, lang(language));
   }
 
-  thread(slug: string, threadSlug: string): Observable<Thread> {
-    return this.get<Thread>(`${this.base}/${slug}/threads/${threadSlug}`);
+  thread(slug: string, threadSlug: string, language?: string | null): Observable<Thread> {
+    return this.get<Thread>(`${this.base}/${slug}/threads/${threadSlug}`, lang(language));
   }
 
-  cv(slug: string, lens: AudienceLens, focus?: string): Observable<Cv> {
-    let params = new HttpParams().set('lens', lens);
+  /** The CV for a lens, optionally narrowed to one discipline's slug, in a language. */
+  cv(slug: string, lens: AudienceLens, focus?: string | null, language?: string | null): Observable<Cv> {
+    let params = lang(language).set('lens', lens);
     if (focus) params = params.set('focus', focus);
     return this.get<Cv>(`${this.base}/${slug}/cv`, params);
   }
@@ -201,6 +219,12 @@ export interface WorkQuery {
   facets?: readonly string[] | null;
   disciplineIds?: readonly string[] | null;
   tagIds?: readonly string[] | null;
+}
+
+/** `?lang=` when a language was asked for, and nothing when it was not: the owner's own needs no parameter. */
+function lang(language: string | null | undefined): HttpParams {
+  const params = new HttpParams();
+  return language ? params.set('lang', language) : params;
 }
 
 function withFilter(params: HttpParams, filter: WorkQuery): HttpParams {

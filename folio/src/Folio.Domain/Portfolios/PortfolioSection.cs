@@ -24,4 +24,4 @@ namespace Folio.Domain.Portfolios;
 public sealed record PortfolioSection(
     SectionKind Kind, Slug Key, int Order, bool IsVisible, string? CustomTitle, WorkFilter Filter,
     LayoutSpec? Layout = null, MotionSpec? Motion = null, StyleSpec? Style = null,
-    LensSpec? Lens = null);
+    LensSpec? Lens = null, CardSpec? Card = null);

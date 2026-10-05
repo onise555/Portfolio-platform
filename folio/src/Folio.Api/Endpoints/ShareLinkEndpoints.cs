@@ -52,7 +52,7 @@ public static class ShareLinkEndpoints
             user.Guarded(actor => h.SendNoContent(new UpdateShareLinkCommand(
                 actor, shareLinkId, r.Label, r.ExpiresAt,
                 r.HighlightedWorkItems ?? Array.Empty<Guid>(), r.IntroMessage, r.Lens,
-                r.Headline, r.Bio), ct)))
+                r.Headline, r.Bio, r.PrivateNote), ct)))
             .WithName("UpdateShareLink")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Keeps the token, so a URL already sent keeps working.");

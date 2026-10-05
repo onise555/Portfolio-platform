@@ -50,7 +50,7 @@ public sealed class GetMediaAssetHandler : IQueryHandler<GetMediaAssetQuery, Med
     }
 }
 
-public sealed record ListMediaAssetsQuery(Guid ActorId, string? Kind, int? Page, int? Size)
+public sealed record ListMediaAssetsQuery(Guid ActorId, string? Kind, int? Page, int? Size, string? Text = null)
     : IQuery<Page<MediaAssetDto>>;
 
 public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery, Page<MediaAssetDto>>
@@ -72,7 +72,11 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
         var kind = Mapping.ToOptionalEnum<MediaKind>(q.Kind, "media.kind");
         if (kind.IsFailure) return Result<Page<MediaAssetDto>>.Fail(kind.Error);
 
-        var page = await _media.List(actor.Value.Id, kind.Value, PageRequest.Of(q.Page, q.Size), ct);
+        // Beyond a hundred characters a search is not a name; the rest is dropped, not refused.
+        var text = q.Text?.Trim();
+        if (text is { Length: > 100 }) text = text[..100];
+
+        var page = await _media.List(actor.Value.Id, kind.Value, PageRequest.Of(q.Page, q.Size), ct, text);
         return Result<Page<MediaAssetDto>>.Ok(page.Map(EngagementProjection.ToDto));
     }
 }

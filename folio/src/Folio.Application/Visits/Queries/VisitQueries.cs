@@ -67,7 +67,7 @@ public sealed class GetVisitSummaryHandler : IQueryHandler<GetVisitSummaryQuery,
 }
 
 /// <summary>The most recent sessions, newest first. Default fifty, at most two hundred.</summary>
-public sealed record ListRecentVisitSessionsQuery(Guid ActorId, Guid PortfolioId, int? Take)
+public sealed record ListRecentVisitSessionsQuery(Guid ActorId, Guid PortfolioId, int? Take, DateTimeOffset? Before = null)
     : IQuery<IReadOnlyList<VisitSessionDto>>;
 
 public sealed class ListRecentVisitSessionsHandler
@@ -92,7 +92,7 @@ public sealed class ListRecentVisitSessionsHandler
         if (portfolio.IsFailure) return Result<IReadOnlyList<VisitSessionDto>>.Fail(portfolio.Error);
 
         var sessions = await _sessions.ListRecent(
-            portfolio.Value.Id, Math.Clamp(q.Take ?? DefaultTake, 1, MaxTake), ct);
+            portfolio.Value.Id, Math.Clamp(q.Take ?? DefaultTake, 1, MaxTake), ct, q.Before);
 
         return Result<IReadOnlyList<VisitSessionDto>>.Ok(sessions.Select(ToDto).ToList());
     }

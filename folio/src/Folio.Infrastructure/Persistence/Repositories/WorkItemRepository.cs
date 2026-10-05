@@ -36,9 +36,18 @@ public sealed class WorkItemRepository : IWorkItemRepository
     }
 
     public async Task<Page<WorkItemListRow>> ListByPortfolio(
-        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct,
+        WorkListNarrowing? narrowing = null)
     {
         var query = Filtered(portfolioId, filter, publishedOnly);
+
+        if (narrowing?.State is { } state) query = query.Where(w => w.State == state);
+        if (!string.IsNullOrWhiteSpace(narrowing?.Text))
+        {
+            var pattern = LikePattern.Contains(narrowing.Text.Trim());
+            query = query.Where(w => EF.Functions.Like(w.Title, pattern, LikePattern.Escaper)
+                                     || EF.Functions.Like(w.Summary, pattern, LikePattern.Escaper));
+        }
 
         var total = await query.CountAsync(ct);
         if (total == 0) return Page<WorkItemListRow>.Empty(page);
@@ -63,11 +72,16 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.PublishedAt,
                 w.Period,
                 w.PrimaryLanguage,
+                w.ScheduledPublishAt,
 
                 // The facets, for the three facts a card says (WorkFacts). FacetsJson is small -
                 // a handful of ids and short strings - where BlocksJson is the case study itself,
                 // and keeping it out of this statement is what the comment above is about.
                 Facets = EF.Property<List<WorkFacet>>(w, "_facets"),
+
+                // The translations, so a card can be read in the language the visitor asked for.
+                // Title and summary per language: as small as the facets, and nothing like blocks.
+                Translations = EF.Property<List<Translation>>(w, "_translations"),
 
                 // The cover, resolved in the same statement. A card used to carry the cover's id
                 // alone, and a visitor cannot turn an id into a file: the media library is the
@@ -139,7 +153,9 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 r.State, r.PublishedAt, r.Period.Start, r.Period.End,
                 r.PrimaryLanguage,
                 tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>(),
-                WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null)))
+                WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null),
+                r.ScheduledPublishAt,
+                r.Translations))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);
@@ -268,6 +284,7 @@ public sealed class WorkItemRepository : IWorkItemRepository
             .Select(w => new
             {
                 w.Id, w.Title, Slug = w.Slug.Value, w.Summary, w.PublishedAt,
+                Translations = EF.Property<List<Translation>>(w, "_translations"),
                 // The same correlated lookup the list uses, for the same reason: see ListByPortfolio.
                 Cover = _db.MediaAssets
                     .Where(m => m.Id == w.CoverImage)
@@ -319,7 +336,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 c.PublishedAt,
                 c.Cover is { } cover
                     ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
-                    : null))
+                    : null,
+                c.Translations))
             .ToList();
     }
 

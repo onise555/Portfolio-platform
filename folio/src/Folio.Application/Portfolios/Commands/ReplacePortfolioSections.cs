@@ -75,9 +75,17 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
                 lens = mapped.Value;
             }
 
+            var card = previous?.Card;
+            if (dto.Card is not null)
+            {
+                var mapped = CompositionMapper.ToDomain(dto.Card);
+                if (mapped.IsFailure) return Result<PortfolioSection>.Fail(mapped.Error);
+                card = mapped.Value;
+            }
+
             return Result<PortfolioSection>.Ok(new PortfolioSection(
                 kind.Value, key.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value,
-                layout, motion, style, lens));
+                layout, motion, style, lens, card));
         });
         if (sections.IsFailure) return sections;
 

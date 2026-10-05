@@ -66,8 +66,18 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
         if (settings is null) return;   // nothing configured is not a failure
 
-        var channels = settings.Route(
-            notice.Kind, notice.Urgency, await LocalTime(notice.PortfolioId, message, ct));
+        // Judged at the moment this pass runs for: when it happened the first time, and the time
+        // it was scheduled for when it comes back after being held.
+        var at = message.NextAttemptAt ?? message.OccurredAt;
+        var zone = await Zone(notice.PortfolioId, ct);
+        var local = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime);
+
+        // Quiet hours hold a notice for the morning rather than dropping it.
+        if (settings.HeldUntil(notice.Kind, notice.Urgency, local) is { } resume)
+            throw new OutboxDeferredException(NextOccurrence(at, resume, zone),
+                $"{notice.Kind} held for the end of quiet hours at {resume:HH\\:mm}");
+
+        var channels = settings.Route(notice.Kind, notice.Urgency, local);
 
         if (channels.Count == 0) return;
 
@@ -227,30 +237,41 @@ public abstract class NotificationHandler : IOutboxMessageHandler
     }
 
     /// <summary>
-    /// The time of day at the site's own time zone. Falls back to UTC when the zone is unset or
-    /// unknown to this machine, rather than throwing: a notification arriving at a slightly wrong
-    /// hour is better than one that never arrives.
+    /// The site's own time zone. Falls back to UTC when it is unset or unknown to this machine,
+    /// rather than throwing: a notification arriving at a slightly wrong hour is better than one
+    /// that never arrives.
     /// </summary>
-    private async Task<TimeOnly> LocalTime(
-        PortfolioId portfolioId, OutboxMessage message, CancellationToken ct)
+    private async Task<TimeZoneInfo> Zone(PortfolioId portfolioId, CancellationToken ct)
     {
         var zone = await Db.SiteSettings.AsNoTracking()
             .Where(s => s.PortfolioId == portfolioId)
             .Select(s => s.TimeZone)
             .FirstOrDefaultAsync(ct);
 
-        if (string.IsNullOrWhiteSpace(zone)) return TimeOnly.FromDateTime(message.OccurredAt.UtcDateTime);
+        if (string.IsNullOrWhiteSpace(zone)) return TimeZoneInfo.Utc;
 
         try
         {
-            var info = TimeZoneInfo.FindSystemTimeZoneById(zone);
-            return TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(message.OccurredAt, info).DateTime);
+            return TimeZoneInfo.FindSystemTimeZoneById(zone);
         }
         catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
             Logger.LogWarning("Unknown time zone {Zone}; quiet hours were judged in UTC.", zone);
-            return TimeOnly.FromDateTime(message.OccurredAt.UtcDateTime);
+            return TimeZoneInfo.Utc;
         }
+    }
+
+    /// <summary>The next moment after <paramref name="after"/> that reads <paramref name="time"/> on the site's clock.</summary>
+    private static DateTimeOffset NextOccurrence(DateTimeOffset after, TimeOnly time, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTime(after, zone).DateTime;
+        var candidate = local.Date.Add(time.ToTimeSpan());
+        if (candidate <= local) candidate = candidate.AddDays(1);
+        // A clock that skips the hour (the spring change) has no such moment that night; the
+        // first one after the gap is when the window has ended.
+        while (zone.IsInvalidTime(candidate)) candidate = candidate.AddMinutes(30);
+        var utc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(candidate, DateTimeKind.Unspecified), zone);
+        return new DateTimeOffset(utc, TimeSpan.Zero);
     }
 
     /// <summary>

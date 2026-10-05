@@ -21,4 +21,10 @@ public sealed record FeedbackAdminDto(
     // SPEC §3.5: what the automatic screening decided and why, or nothing if nothing screened it.
     string? Screening = null, string? ScreeningNote = null, DateTimeOffset? ScreenedAt = null,
     // Where it came from (SPEC §4.4's rule): a country, a referrer host, the page on this site.
-    string? Country = null, string? ReferrerHost = null, string? Page = null);
+    string? Country = null, string? ReferrerHost = null, string? Page = null,
+    // When it went up, and who moderated it when. Withdrawn tells a testimonial taken back down
+    // from one rejected before it was ever shown - the status alone says Rejected for both.
+    DateTimeOffset? PublishedAt = null, DateTimeOffset? ModeratedAt = null, Guid? ModeratedBy = null,
+    bool Withdrawn = false,
+    // The title of the piece it is about; null when it is about the portfolio.
+    string? WorkTitle = null);

@@ -3,6 +3,7 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Site;
+using Folio.Domain.Work;
 
 namespace Folio.Application.Site;
 
@@ -15,7 +16,10 @@ public sealed record UpdateSiteSettingsCommand(
     Guid ActorId, Guid PortfolioId, string SiteName,
     string? DefaultMetaTitle, string? DefaultMetaDescription,
     Guid? DefaultOgImageId, Guid? FaviconId,
-    string Robots, bool IndexingEnabled, string? CanonicalHost, string TimeZone) : ICommand<bool>;
+    string Robots, bool IndexingEnabled, string? CanonicalHost, string TimeZone,
+    // Null leaves the switch as it is, so a client that predates it cannot turn the assistant off
+    // by omission.
+    bool? AssistantEnabled = null) : ICommand<bool>;
 
 public sealed record ListRedirectsQuery(Guid ActorId, Guid PortfolioId) : IQuery<IReadOnlyList<RedirectDto>>;
 
@@ -66,7 +70,7 @@ public sealed class GetSiteSettingsHandler : IQueryHandler<GetSiteSettingsQuery,
         // said should give the honest answer, not an error.
         return Result<SiteSettingsDto>.Ok(settings is null
             ? new SiteSettingsDto(portfolio.Value.Profile.FullName, null, null, null, null,
-                nameof(RobotsPolicy.Allow), true, null, "UTC")
+                nameof(RobotsPolicy.Allow), true, null, "UTC", AssistantEnabled: true)
             : SiteMapper.FromDomain(settings));
     }
 }
@@ -121,6 +125,8 @@ public sealed class UpdateSiteSettingsHandler : ICommandHandler<UpdateSiteSettin
 
         var zone = settings.SetTimeZone(c.TimeZone);
         if (zone.IsFailure) return Result<bool>.Fail(zone.Error);
+
+        if (c.AssistantEnabled is { } assistant) settings.SetAssistant(assistant);
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
@@ -427,11 +433,49 @@ public static class SiteMapper
     public static SiteSettingsDto FromDomain(SiteSettings s) =>
         new(s.SiteName, s.DefaultMetaTitle, s.DefaultMetaDescription,
             s.DefaultOgImage?.Value, s.Favicon?.Value,
-            s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.TimeZone);
+            s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.TimeZone, s.AssistantEnabled);
 
     public static RedirectDto FromDomain(Redirect r) =>
         new(r.Id.Value, r.FromPath, r.ToPath, r.StatusCode, r.CreatedAt, r.HitCount);
 
     public static SpecPresetDto FromDomain(SpecPreset p) =>
         new(p.Id.Value, p.Name, p.Kind.ToString(), p.Spec, p.CreatedAt);
+}
+
+/// <summary>The site settings a visitor's page honours, for a published portfolio.</summary>
+public sealed record GetPublicSiteQuery(string PortfolioSlug) : IQuery<PublicSiteDto>;
+
+public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, PublicSiteDto>
+{
+    private readonly ISiteSettingsRepository _settings;
+    private readonly IPortfolioRepository _portfolios;
+    private readonly IMediaAssetRepository _media;
+
+    public GetPublicSiteHandler(ISiteSettingsRepository settings, IPortfolioRepository portfolios, IMediaAssetRepository media)
+    {
+        _settings = settings;
+        _portfolios = portfolios;
+        _media = media;
+    }
+
+    public async Task<Result<PublicSiteDto>> Handle(GetPublicSiteQuery q, CancellationToken ct)
+    {
+        var portfolio = await _portfolios.GetBySlug(q.PortfolioSlug, ct);
+        if (portfolio is null || portfolio.State != PublicationState.Published)
+            return Result<PublicSiteDto>.Fail(ApplicationErrors.PortfolioNotFound);
+
+        var s = await _settings.ForPortfolio(portfolio.Id, ct);
+        if (s is null)
+            return Result<PublicSiteDto>.Ok(new PublicSiteDto(portfolio.Profile.FullName, null, null,
+                nameof(RobotsPolicy.Allow), true, null, true, null, null));
+
+        var wanted = new[] { s.Favicon, s.DefaultOgImage }.OfType<MediaId>().ToHashSet();
+        var media = (await MediaRefs.Resolve(_media, wanted, ct)).ToDictionary(m => m.Id);
+
+        return Result<PublicSiteDto>.Ok(new PublicSiteDto(
+            s.SiteName, s.DefaultMetaTitle, s.DefaultMetaDescription,
+            s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.AssistantEnabled,
+            s.Favicon is { } f ? media.GetValueOrDefault(f.Value) : null,
+            s.DefaultOgImage is { } o ? media.GetValueOrDefault(o.Value) : null));
+    }
 }

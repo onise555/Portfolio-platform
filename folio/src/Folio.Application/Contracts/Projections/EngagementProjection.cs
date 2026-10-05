@@ -14,10 +14,18 @@ public static class EngagementProjection
             f.Rating?.Value, f.Body.Value, f.SubmittedAt, f.Target.WorkItemId?.Value,
             f.Reply is null ? null : new OwnerReplyDto(f.Reply.Text, f.Reply.At));
 
-    public static FeedbackAdminDto ToAdmin(Feedback f) =>
+    public static FeedbackAdminDto ToAdmin(Feedback f) => ToAdmin(f, null);
+
+    /// <summary>With the title of the piece the feedback is about, which only a list resolves in one read.</summary>
+    public static FeedbackAdminDto ToAdmin(Feedback f, string? workTitle) =>
         new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason,
             f.ConsentedAt, f.ConsentText, f.Screening?.ToString(), f.ScreeningNote, f.ScreenedAt,
-            f.Origin.Country, f.Origin.ReferrerHost, f.Origin.Page);
+            f.Origin.Country, f.Origin.ReferrerHost, f.Origin.Page,
+            f.PublishedAt, f.ModeratedAt, f.ModeratedBy?.Value,
+            // Withdrawn is rejected after having been published: the status is the same, the
+            // history is not, and the owner answering "why did my testimonial disappear" needs it.
+            f.Status == ModerationStatus.Rejected && f.PublishedAt is not null,
+            workTitle);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,
@@ -25,7 +33,7 @@ public static class EngagementProjection
             l.RevokedAt, l.ViewCount, l.LastViewedAt, isActive,
             l.IncludesDrafts, l.ScopedTo?.Value,
             l.Focus?.Value, l.CreatedBy?.Value, l.PrivateNote,
-            l.Pitch.Headline, l.Pitch.Bio);
+            l.Pitch.Headline, l.Pitch.Bio, WorkFilterMapper.FromDomain(l.Filter));
 
     public static MediaAssetDto ToDto(MediaAsset m) => ToDto(m, null);
 
@@ -39,13 +47,20 @@ public static class EngagementProjection
             m.Title, m.OriginalFileName, m.Checksum, m.License, m.Attribution,
             usages);
 
-    public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value);
+    public static TechnologyDto ToDto(Technology t) =>
+        new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value, t.Slug.Value);
 
-    public static ToolDto ToDto(Tool t) => new(t.Id.Value, t.Name, t.Category.ToString());
+    public static ToolDto ToDto(Tool t) =>
+        new(t.Id.Value, t.Name, t.Category.ToString(), t.Slug.Value, t.Icon, t.WebsiteUrl?.Value);
 
     public static UserDto ToDto(User u) =>
         new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),
-            u.RegisteredAt, u.SuspensionReason, u.LastSignInAt);
+            u.RegisteredAt, u.SuspensionReason, u.LastSignInAt, u.LockedUntil);
+
+    public static AccountDto ToAccount(User u) =>
+        new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),
+            u.TwoFactorEnabled, u.PasswordHash is not null, u.TimeZone, u.Locale, u.Avatar?.Value,
+            u.RegisteredAt, u.LastSignInAt);
 
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 

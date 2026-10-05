@@ -47,7 +47,27 @@ public static class ThreadEndpoints
             .Produces<Guid>(StatusCodes.Status201Created)
             .WithSummary("Refused as thread.single_discipline unless the evidence spans two practices.");
 
+        owned.MapGet("/", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListOwnerThreadsQuery, IReadOnlyList<ThreadDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListOwnerThreadsQuery(actor, portfolioId), ct)))
+            .WithName("ListOwnerThreads")
+            .Produces<IReadOnlyList<ThreadDto>>(StatusCodes.Status200OK)
+            .WithSummary("Every throughline, before the portfolio is published too, evidence as cards drafts included.");
+
         var one = app.MapGroup("/api/v1/threads/{threadId:guid}").WithTags("Threads").WithFolioProblems();
+
+        one.MapGet("/", (Guid threadId, ICurrentUser user,
+                IQueryHandler<ReadThreadQuery, ThreadDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ReadThreadQuery(actor, threadId), ct)))
+            .WithName("ReadThread")
+            .Produces<ThreadDto>(StatusCodes.Status200OK)
+            .WithSummary("One throughline as its owner sees it.");
+
+        one.MapGet("/translations", (Guid threadId, ICurrentUser user,
+                IQueryHandler<ListThreadTranslationsQuery, IReadOnlyList<ThreadTranslationDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListThreadTranslationsQuery(actor, threadId), ct)))
+            .WithName("ListThreadTranslations")
+            .Produces<IReadOnlyList<ThreadTranslationDto>>(StatusCodes.Status200OK);
 
         one.MapPut("/", (Guid threadId, ThreadRequest r, ICurrentUser user,
                 ICommandHandler<UpdateThreadCommand, bool> h, CancellationToken ct) =>
