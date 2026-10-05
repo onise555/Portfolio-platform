@@ -11,7 +11,8 @@ import { AdminSession } from './admin-session';
 /**
  * Every piece, published or not, with what can be done to it from a list: open it, publish
  * it, take it down. Publishing needs a cover and a block; the API says so when it refuses, and
- * the refusal is shown beside the row it belongs to.
+ * the refusal is shown beside the row it belongs to. A new piece starts blank or from a
+ * repository; the bin holds what was taken out of this list.
  */
 @Component({
   selector: 'folio-admin-work-list',
@@ -25,7 +26,11 @@ import { AdminSession } from './admin-session';
           <h1 class="screen__title">Work</h1>
           <p class="screen__lead">{{ items().length }} pieces. A piece is on the site once it has a cover, a block and is published.</p>
         </div>
-        <a class="button" routerLink="/admin/work/new">New piece</a>
+        <div class="actions">
+          <a class="button button--quiet" routerLink="/admin/work/bin">Bin</a>
+          <a class="button button--quiet" routerLink="/admin/work/from-repository">From a repository</a>
+          <a class="button" routerLink="/admin/work/new">New piece</a>
+        </div>
       </header>
 
       @if (items().length) {

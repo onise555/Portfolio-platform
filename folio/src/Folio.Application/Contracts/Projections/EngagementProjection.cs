@@ -27,12 +27,17 @@ public static class EngagementProjection
             l.Focus?.Value, l.CreatedBy?.Value, l.PrivateNote,
             l.Pitch.Headline, l.Pitch.Bio);
 
-    public static MediaAssetDto ToDto(MediaAsset m) =>
+    public static MediaAssetDto ToDto(MediaAsset m) => ToDto(m, null);
+
+    /// <summary>With the usage count, which only the single read pays for.</summary>
+    public static MediaAssetDto ToDto(MediaAsset m, int? usages) =>
         new(m.Id.Value, m.Kind.ToString(), m.StorageKey, m.AltText, m.Width, m.Height,
             m.FocalX, m.FocalY, m.DurationMs, m.Placeholder, m.Bytes, m.ContentType,
             m.Variants.Select(v => new MediaVariantDto(
                 v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList(),
-            m.Status.ToString(), m.StatusReason);
+            m.Status.ToString(), m.StatusReason,
+            m.Title, m.OriginalFileName, m.Checksum, m.License, m.Attribution,
+            usages);
 
     public static TechnologyDto ToDto(Technology t) => new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value);
 

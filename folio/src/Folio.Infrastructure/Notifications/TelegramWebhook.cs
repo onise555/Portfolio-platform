@@ -7,6 +7,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Assistant;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
+using Folio.Application.Notifications;
 using Folio.Domain.Common;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,9 @@ public enum TelegramWebhookOutcome
 
     /// <summary>The owner pressed something the domain would not allow; the reason went back to the chat.</summary>
     Refused,
+
+    /// <summary><c>/start</c> with a link code: the chat that sent it is now the portfolio's.</summary>
+    Linked,
 }
 
 /// <summary>
@@ -96,7 +100,9 @@ public enum TelegramWebhookOutcome
 /// <para>Only the owner's chat is honoured. The chat id is looked up against what the owner
 /// connected in their notification settings; an update from any other chat is ignored and
 /// answered 200, because telling a stranger that their press was refused tells them the route
-/// is live and that there is something behind it to refuse.</para>
+/// is live and that there is something behind it to refuse. The one message read from a chat
+/// nobody has connected is <c>/start</c> with a link code, because connecting that chat is what
+/// it is for; the code is what authorizes it.</para>
 ///
 /// <para>The update is read as a <see cref="JsonElement"/> rather than bound to a record. Telegram
 /// sends dozens of members this system has no use for and adds more with every release, and the
@@ -123,6 +129,8 @@ public sealed class TelegramWebhookProcessor
     private readonly ICommandHandler<SendMessageCommand, ConversationDto> _send;
     private readonly ICommandHandler<ConfirmActionCommand, PendingActionDto> _confirm;
     private readonly ICommandHandler<RejectActionCommand, bool> _rejectAction;
+    private readonly ITelegramLinkCodes _linkCodes;
+    private readonly ICommandHandler<ConnectTelegramCommand, bool> _connect;
     private readonly IConversationRepository _conversations;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<TelegramWebhookProcessor> _logger;
@@ -136,6 +144,8 @@ public sealed class TelegramWebhookProcessor
         ICommandHandler<SendMessageCommand, ConversationDto> send,
         ICommandHandler<ConfirmActionCommand, PendingActionDto> confirm,
         ICommandHandler<RejectActionCommand, bool> rejectAction,
+        ITelegramLinkCodes linkCodes,
+        ICommandHandler<ConnectTelegramCommand, bool> connect,
         IConversationRepository conversations,
         IDateTimeProvider clock,
         ILogger<TelegramWebhookProcessor> logger)
@@ -148,6 +158,8 @@ public sealed class TelegramWebhookProcessor
         _send = send;
         _confirm = confirm;
         _rejectAction = rejectAction;
+        _linkCodes = linkCodes;
+        _connect = connect;
         _conversations = conversations;
         _clock = clock;
         _logger = logger;
@@ -251,6 +263,12 @@ public sealed class TelegramWebhookProcessor
 
         if (chatId is null || string.IsNullOrWhiteSpace(text)) return TelegramWebhookOutcome.Ignored;
 
+        // The deep link the owner opened from the notification settings: t.me/<bot>?start=<code>
+        // arrives as "/start <code>" from the chat that pressed Start. Read before anything asks
+        // whether the chat is known, because connecting an unknown chat is what it is for.
+        if (StartCommand.Match(text) is { Success: true } start)
+            return await Link(chatId, start.Groups["code"].Value, ct);
+
         // A reply to the prompt the reply button sent is a reply to that feedback. Anything else
         // the owner types is for the copilot (SPEC 16.3, C40): the same assistant core, the
         // owner's face, from the chat they already read their notices in. A stranger's chat is
@@ -278,6 +296,50 @@ public sealed class TelegramWebhookProcessor
         _logger.LogInformation("Feedback {FeedbackId} was replied to from Telegram.", feedbackId);
 
         return TelegramWebhookOutcome.Replied;
+    }
+
+    /// <summary>"/start", optionally "@bot", then the code; a bare /start carries no code.</summary>
+    private static readonly Regex StartCommand = new(@"^/start(?:@\w{1,64})?(?:\s+(?<code>\S{1,64}))?\s*$",
+        RegexOptions.Compiled | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// Connects the chat that started the bot with a link code. The code was issued to a signed-in
+    /// owner minutes ago and is spent by this one try; the chat is then connected through
+    /// <see cref="ConnectTelegramCommand"/> as that owner, the use case the settings screen runs.
+    /// Whatever the outcome, the chat is told in one sentence, because the person holding the
+    /// phone is the owner looking for confirmation.
+    /// </summary>
+    private async Task<TelegramWebhookOutcome> Link(string chatId, string code, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            await _telegram.SendMessage(chatId,
+                "Open the link from the notification settings in the admin to connect this chat.", null, ct);
+            return TelegramWebhookOutcome.Ignored;
+        }
+
+        var claim = await _linkCodes.Redeem(code, ct);
+        Error? refusal = null;
+        if (claim is null) refusal = IntegrationErrors.LinkUnknown;
+        else if (claim.Expired) refusal = IntegrationErrors.LinkExpired;
+
+        if (refusal is null)
+        {
+            var connected = await _connect.Handle(new ConnectTelegramCommand(claim!.OwnerId, claim.PortfolioId, chatId), ct);
+            if (connected.IsFailure) refusal = connected.Error;
+        }
+
+        if (refusal is not null)
+        {
+            await _telegram.SendMessage(chatId, TelegramText.Escape(refusal.Message), null, ct);
+            _logger.LogInformation("A Telegram link was refused: {Code}.", refusal.Code);
+            return TelegramWebhookOutcome.Refused;
+        }
+
+        await _telegram.SendMessage(chatId,
+            "Connected. Notices for your portfolio will arrive here, with buttons to act on them.", null, ct);
+        _logger.LogInformation("A Telegram chat was connected to portfolio {PortfolioId} by link.", claim!.PortfolioId);
+        return TelegramWebhookOutcome.Linked;
     }
 
     private static readonly HashSet<string> Yes = new(StringComparer.OrdinalIgnoreCase)

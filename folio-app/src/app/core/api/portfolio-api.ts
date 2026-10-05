@@ -4,7 +4,7 @@ import { Observable, catchError, throwError } from 'rxjs';
 import { API_ORIGIN } from './api-origin';
 import {
   ApiProblem, Architecture, AudienceLens, Cv, CvRequest, CursorPage, Feedback, FeedbackSubmission, OwnerPage,
-  Page, PageSummary, Panel, Playable, PortfolioAward, PublicPortfolio, RelatedWork, SearchHit,
+  Page, PageSummary, Panel, Playable, PortfolioAward, PublicPortfolio, Redirect, RelatedWork, SearchHit,
   ShareLinkOpened, SystemNote, Thread, Vocabulary, WorkItem, WorkItemSummary
 } from './models';
 
@@ -39,13 +39,13 @@ export class PortfolioApi {
   // --- share links: the whole portfolio, tailored for whoever was sent the token ------------------
 
   /**
-   * The API answers `/s/{token}` with JSON and the site answers it with a page - the same
-   * address, because the address is the one the owner sends. The server render talks to the
-   * API directly, so it uses the API's path; the browser, on the site's origin, goes through
-   * `/share-api`, which the dev proxy and the production reverse proxy rewrite to the API's
-   * `/s`. That leaves `/s/{token}` itself to the page. See DEPLOYMENT.md.
+   * The API's share routes live under `/api/v1/public/share/{token}`, beside every other public
+   * read, so the browser reaches them through the same `/api` the rest of the site uses and no
+   * proxy has to rewrite anything. `/s/{token}` is the page, the address the owner sends. (The
+   * API still answers `/s/{token}` with JSON for links sent before the page existed; nothing
+   * here calls it.)
    */
-  private readonly share = this.origin ? `${this.origin}/s` : '/share-api';
+  private readonly share = `${this.origin}/api/v1/public/share`;
 
   /** Opens the link: records a view, says which lens and which pieces it leads with. 410 when gone. */
   shareOpen(token: string): Observable<ShareLinkOpened> {
@@ -149,6 +149,26 @@ export class PortfolioApi {
   search(slug: string, query: string, page = 1, size = 10): Observable<Page<SearchHit>> {
     const params = new HttpParams().set('q', query).set('page', page).set('size', size);
     return this.get<Page<SearchHit>>(`${this.base}/${slug}/search`, params);
+  }
+
+  /**
+   * Asked on a miss: where the owner said an old address should now go. Counts the hit, so it is
+   * asked once per miss - by the server render when there is one, which turns the answer into a
+   * real 301 or 302.
+   */
+  resolveRedirect(slug: string, from: string): Observable<Redirect> {
+    return this.get<Redirect>(`${this.base}/${slug}/redirects/resolve`, new HttpParams().set('from', from));
+  }
+
+  /**
+   * The schema.org graph - the person and the published work - as the JSON-LD the head carries.
+   * Text rather than JSON: it goes into a script element as it came, after one origin swap.
+   */
+  structuredData(slug: string): Observable<string> {
+    // Not through the transfer cache: only the server render asks, and the browser would otherwise
+    // be sent the whole graph a second time inside the page's state.
+    return this.http.get(`${this.base}/${slug}/structured-data.json`, { responseType: 'text', transferCache: false })
+      .pipe(catchError(toProblem));
   }
 
   /**

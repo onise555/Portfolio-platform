@@ -55,6 +55,11 @@ export class AdminSession {
     }
   }
 
+  /** After a portfolio is created or deleted: ask again which one is being edited. */
+  async refreshPortfolio(): Promise<void> {
+    await this.pickPortfolio();
+  }
+
   /** One owner, one portfolio: the first the API lists is the one being edited. */
   private async pickPortfolio(): Promise<void> {
     const all = await firstValueFrom(this.api.portfolios());

@@ -9,10 +9,41 @@
     "secure": false,
     "changeOrigin": true
   },
-  "/share-api": {
+  "/robots.txt": {
     "target": "http://localhost:5133",
     "secure": false,
-    "changeOrigin": true,
-    "pathRewrite": { "^/share-api": "/s" }
+    "changeOrigin": false
+  },
+  "/sitemap.xml": {
+    "target": "http://localhost:5133",
+    "secure": false,
+    "changeOrigin": false,
+    "pathRewrite": {
+      "^/sitemap\\.xml": "/api/v1/public/portfolios/onise/sitemap.xml"
+    }
+  },
+  "/video-sitemap.xml": {
+    "target": "http://localhost:5133",
+    "secure": false,
+    "changeOrigin": false,
+    "pathRewrite": {
+      "^/video-sitemap\\.xml": "/api/v1/public/portfolios/onise/video-sitemap.xml"
+    }
+  },
+  "/llms.txt": {
+    "target": "http://localhost:5133",
+    "secure": false,
+    "changeOrigin": false,
+    "pathRewrite": {
+      "^/llms\\.txt": "/api/v1/public/portfolios/onise/llms.txt"
+    }
+  },
+  "/llms-full.txt": {
+    "target": "http://localhost:5133",
+    "secure": false,
+    "changeOrigin": false,
+    "pathRewrite": {
+      "^/llms-full\\.txt": "/api/v1/public/portfolios/onise/llms-full.txt"
+    }
   }
 }

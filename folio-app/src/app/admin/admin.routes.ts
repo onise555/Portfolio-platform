@@ -5,10 +5,12 @@ import { leaveHistory } from './history/list-editor';
 /**
  * The owner's zone. Lazy, so a visitor never downloads a byte of it; client-rendered, because
  * every screen here is behind a cookie the server render does not have. One shell with a
- * sidebar, the screens inside it; the sign-in page stands outside the shell.
+ * sidebar, the screens inside it; the sign-in page and the forgotten-password page stand outside
+ * the shell, because the person on them is not signed in.
  */
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./login').then(m => m.AdminLogin), title: 'Sign in' },
+  { path: 'forgot', loadComponent: () => import('./portfolio/forgot-password').then(m => m.ForgotPassword), title: 'Forgot the password' },
   {
     path: '',
     canActivate: [adminGuard],
@@ -17,9 +19,15 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', loadComponent: () => import('./overview/overview').then(m => m.AdminOverview), title: 'Overview' },
       { path: 'work', loadComponent: () => import('./work-list').then(m => m.WorkList), title: 'Work' },
       { path: 'work/new', loadComponent: () => import('./work-editor').then(m => m.WorkEditor), title: 'New piece' },
+      { path: 'work/bin', loadComponent: () => import('./work/work-bin').then(m => m.WorkBin), title: 'Bin' },
+      { path: 'work/from-repository', loadComponent: () => import('./work/from-repository').then(m => m.FromRepository), title: 'From a repository' },
       { path: 'work/:id', loadComponent: () => import('./work-editor').then(m => m.WorkEditor), title: 'Edit piece' },
       { path: 'media', loadComponent: () => import('./media-library').then(m => m.MediaLibrary), title: 'Media' },
+      { path: 'media/collections', loadComponent: () => import('./media/media-collections').then(m => m.MediaCollections), title: 'Collections' },
+      { path: 'media/register', loadComponent: () => import('./media/media-register').then(m => m.MediaRegister), title: 'Register a stored file' },
+      { path: 'media/:id', loadComponent: () => import('./media/media-detail').then(m => m.MediaDetail), title: 'Media' },
       { path: 'profile', loadComponent: () => import('./profile-editor').then(m => m.ProfileEditor), title: 'Profile' },
+      { path: 'portfolio/new', loadComponent: () => import('./portfolio/new-portfolio').then(m => m.NewPortfolio), title: 'A new portfolio' },
       { path: 'feedback', loadComponent: () => import('./feedback/feedback-inbox').then(m => m.FeedbackInbox), title: 'Feedback' },
       { path: 'feedback/import', loadComponent: () => import('./feedback/feedback-import').then(m => m.FeedbackImport), title: 'Import a testimonial' },
       { path: 'feedback/:id', loadComponent: () => import('./feedback/feedback-detail').then(m => m.FeedbackDetail), title: 'Feedback' },
@@ -53,7 +61,14 @@ export const routes: Routes = [
       { path: 'studio/revisions', loadComponent: () => import('./studio/revisions').then(m => m.Revisions), title: 'Revisions' },
       { path: 'studio/assistant', loadComponent: () => import('./studio/assistant').then(m => m.Assistant), title: 'Assistant' },
       { path: 'studio/copilot', loadComponent: () => import('./studio/copilot').then(m => m.Copilot), title: 'Copilot' },
-      { path: 'studio/cv-import', loadComponent: () => import('./studio/cv-import').then(m => m.CvImport), title: 'Import a CV' }
+      { path: 'studio/cv-import', loadComponent: () => import('./studio/cv-import').then(m => m.CvImport), title: 'Import a CV' },
+      { path: 'system', pathMatch: 'full', redirectTo: 'system/integrations' },
+      { path: 'system/integrations', loadComponent: () => import('./system/integrations').then(m => m.IntegrationsScreen), title: 'Integrations' },
+      { path: 'system/audit', loadComponent: () => import('./system/audit-log').then(m => m.AuditLog), title: 'Audit log' },
+      { path: 'system/outbox', loadComponent: () => import('./system/outbox').then(m => m.Outbox), title: 'Outbox' },
+      { path: 'system/errors', loadComponent: () => import('./system/error-catalogue').then(m => m.ErrorCatalogue), title: 'Error codes' },
+      { path: 'system/schema', loadComponent: () => import('./system/composition-schema').then(m => m.CompositionSchema), title: 'Composition schema' },
+      { path: 'system/architecture', loadComponent: () => import('./system/architecture').then(m => m.ArchitectureScreen), title: 'Architecture' }
     ]
   }
 ];

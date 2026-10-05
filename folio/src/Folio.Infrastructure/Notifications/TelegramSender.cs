@@ -28,10 +28,19 @@ public sealed class TelegramOptions
     /// </summary>
     public string WebhookSecret { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The bot's @username, which a t.me link names. Optional: when it is empty the client asks
+    /// Telegram (getMe), which knows; setting it saves that round trip.
+    /// </summary>
+    public string BotUsername { get; set; } = string.Empty;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BotToken);
 
     public bool AcceptsWebhooks => !string.IsNullOrWhiteSpace(WebhookSecret);
 }
+
+/// <summary>What getWebhookInfo answers: where updates go, how many wait, and the last thing that went wrong.</summary>
+public sealed record TelegramWebhookInfo(string? Url, int PendingUpdateCount, string? LastErrorMessage, DateTimeOffset? LastErrorDate);
 
 /// <summary>One button under a message. <see cref="CallbackData"/> comes back verbatim when it is pressed.</summary>
 public sealed record TelegramButton(string Text, string CallbackData);
@@ -52,12 +61,13 @@ public sealed record TelegramReplyMarkup(
 }
 
 /// <summary>
-/// The three Bot API calls this system makes, behind a port so a test can watch them.
+/// The Bot API calls this system makes, behind a port so a test can watch them.
 ///
 /// <para>Separated from <see cref="TelegramSender"/> when the webhook arrived: the sender is one
 /// channel out, and answering a button press or editing the message it was on are not
 /// notifications. Both halves need the same token, the same base address and the same failure
-/// shape, so there is one client and two callers.</para>
+/// shape, so there is one client and two callers. The three setup calls - who the bot is, and
+/// where its webhook points - joined when the owner stopped copying chat ids by hand.</para>
 /// </summary>
 public interface ITelegramClient
 {
@@ -70,6 +80,15 @@ public interface ITelegramClient
     Task<Result> AnswerCallbackQuery(string callbackQueryId, string? text, CancellationToken ct);
 
     Task<Result> EditMessageText(string chatId, long messageId, string html, CancellationToken ct);
+
+    /// <summary>getMe: the bot's @username.</summary>
+    Task<Result<string>> GetMe(CancellationToken ct);
+
+    /// <summary>setWebhook, with the secret Telegram will echo in every update's header.</summary>
+    Task<Result> SetWebhook(string url, string secretToken, CancellationToken ct);
+
+    /// <summary>getWebhookInfo: Telegram's own account of where updates go.</summary>
+    Task<Result<TelegramWebhookInfo>> GetWebhookInfo(CancellationToken ct);
 }
 
 /// <summary>
@@ -146,6 +165,52 @@ public sealed class TelegramClient : ITelegramClient
             parse_mode = "HTML",
         }, ct);
 
+    public async Task<Result<string>> GetMe(CancellationToken ct)
+    {
+        var configured = _options.Value.BotUsername.Trim().TrimStart('@');
+        if (configured.Length > 0) return Result<string>.Ok(configured);
+
+        var answer = await Read("getMe", new { }, ct);
+        if (answer.IsFailure) return Result<string>.Fail(answer.Error);
+
+        return answer.Value.ValueKind == JsonValueKind.Object
+               && answer.Value.TryGetProperty("username", out var name)
+               && name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } username
+            ? Result<string>.Ok(username)
+            : Result<string>.Fail(new Error("telegram.send_failed", "Telegram answered without the bot's username."));
+    }
+
+    /// <summary>What the processor reads, and nothing else: a message and a button press.</summary>
+    private static readonly string[] AllowedUpdates = ["message", "callback_query"];
+
+    public Task<Result> SetWebhook(string url, string secretToken, CancellationToken ct) =>
+        Call("setWebhook", new
+        {
+            url,
+            secret_token = secretToken,
+            allowed_updates = AllowedUpdates,
+        }, ct);
+
+    public async Task<Result<TelegramWebhookInfo>> GetWebhookInfo(CancellationToken ct)
+    {
+        var answer = await Read("getWebhookInfo", new { }, ct);
+        if (answer.IsFailure) return Result<TelegramWebhookInfo>.Fail(answer.Error);
+
+        var info = answer.Value;
+        if (info.ValueKind != JsonValueKind.Object)
+            return Result<TelegramWebhookInfo>.Fail(new Error("telegram.send_failed", "Telegram answered without the webhook's details."));
+
+        var url = info.TryGetProperty("url", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+        var pending = info.TryGetProperty("pending_update_count", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var n) ? n : 0;
+        var error = info.TryGetProperty("last_error_message", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+        DateTimeOffset? at = info.TryGetProperty("last_error_date", out var d) && d.ValueKind == JsonValueKind.Number && d.TryGetInt64(out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
+
+        return Result<TelegramWebhookInfo>.Ok(new TelegramWebhookInfo(
+            string.IsNullOrWhiteSpace(url) ? null : url, pending, error, at));
+    }
+
     private static object? Markup(TelegramReplyMarkup? markup) => markup switch
     {
         null => null,
@@ -162,6 +227,13 @@ public sealed class TelegramClient : ITelegramClient
 
     private async Task<Result> Call(string method, object payload, CancellationToken ct)
     {
+        var answered = await Read(method, payload, ct);
+        return answered.IsFailure ? Result.Fail(answered.Error) : Result.Ok();
+    }
+
+    /// <summary>One call, and the <c>result</c> member of what Telegram answered.</summary>
+    private async Task<Result<JsonElement>> Read(string method, object payload, CancellationToken ct)
+    {
         var options = _options.Value;
 
         if (!options.IsConfigured)
@@ -169,7 +241,7 @@ public sealed class TelegramClient : ITelegramClient
             // Not an exception: the owner has not finished setting this up, and retrying will
             // not change that. Logged at warning so it is visible without being noise.
             _logger.LogWarning("Telegram is not configured; {Method} was not called.", method);
-            return Result.Fail(new Error("telegram.not_configured", "No Telegram bot token is set."));
+            return Result<JsonElement>.Fail(new Error("telegram.not_configured", "No Telegram bot token is set."));
         }
 
         var url = $"{options.ApiBase.TrimEnd('/')}/bot{options.BotToken}/{method}";
@@ -179,17 +251,32 @@ public sealed class TelegramClient : ITelegramClient
             var response = await _http.PostAsJsonAsync(url, payload, Json, ct);
 
             if (!response.IsSuccessStatusCode)
-                return Result.Fail(new Error("telegram.send_failed",
+                return Result<JsonElement>.Fail(new Error("telegram.send_failed",
                     $"Telegram answered {(int)response.StatusCode}."));
 
-            return Result.Ok();
+            // A body is not required of a send - the status says it went - and an empty or
+            // unreadable one reads as no result rather than as a failure.
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (string.IsNullOrWhiteSpace(text)) return Result<JsonElement>.Ok(default);
+
+            try
+            {
+                using var document = JsonDocument.Parse(text);
+                return document.RootElement.TryGetProperty("result", out var result)
+                    ? Result<JsonElement>.Ok(result.Clone())
+                    : Result<JsonElement>.Ok(default);
+            }
+            catch (JsonException)
+            {
+                return Result<JsonElement>.Ok(default);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             // Returned rather than thrown, so the outbox decides whether to retry - which is
             // the component that knows how many times it has already tried.
             _logger.LogWarning(ex, "Telegram {Method} failed.", method);
-            return Result.Fail(new Error("telegram.unreachable", "Telegram could not be reached."));
+            return Result<JsonElement>.Fail(new Error("telegram.unreachable", "Telegram could not be reached."));
         }
     }
 }

@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon, Brand } from 'design';
-import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
 import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
 
 /**
  * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
- * owner's pages in their order, and a small line for `llms.txt`. No sitemap, no newsletter.
+ * owner's pages in their order, and a small line for the files machines read: `llms.txt`, the
+ * whole corpus in `llms-full.txt`, and `sitemap.xml`. Each is at the site's own origin, where a
+ * crawler looks for it; the reverse proxy hands them to the API (DEPLOYMENT.md §2). No sitemap
+ * page, no newsletter.
  */
 @Component({
   selector: 'folio-footer',
@@ -59,7 +61,9 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
 
     <p class="footer__colophon">
       <span>© {{ year }} {{ p?.fullName }}</span>
-      <a [href]="llms" rel="noopener">llms.txt</a>
+      <span class="footer__files">
+        @for (f of machineFiles; track f) { <a [href]="'/' + f">{{ f }}</a> }
+      </span>
     </p>
   `,
   styles: `
@@ -111,13 +115,14 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
       color: var(--folio-text-muted);
     }
     .footer__colophon a { color: inherit; }
+    .footer__files { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); }
+    .footer__files a { display: inline-flex; align-items: center; min-block-size: 44px; }
   `
 })
 export class Footer {
   readonly site = inject(SiteStore);
-  private readonly api = inject(PortfolioApi);
   readonly year = new Date().getFullYear();
-  readonly llms = this.api.mediaUrl(`/api/v1/public/portfolios/${this.site.slug}/llms.txt`);
+  readonly machineFiles = ['llms.txt', 'llms-full.txt', 'sitemap.xml'] as const;
 
   brandKey = brandKey;
 

@@ -1,0 +1,471 @@
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal, viewChild
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ApiProblem } from '../../core/api/models';
+import { SiteStore } from '../../core/site/site';
+import { VisitBeacon } from '../../core/site/visits';
+import { AssistantClient, Conversation, PendingAction, ToolOutcome } from './assistant-client';
+
+interface Turn {
+  role: 'visitor' | 'assistant';
+  text: string;
+  citations: string[];
+  proposal: PendingAction | null;
+  outcome: ToolOutcome | null;
+  /** What the reader said to the proposal, once they said it. */
+  decided: 'confirmed' | 'declined' | null;
+}
+
+interface Held { id: string; sessionKey: string }
+
+const KEY = 'folio.assistant';
+const MAX_TEXT = 2000;
+
+/**
+ * "Ask about my work": a quiet glass launcher in the corner of the site's pages, and the
+ * conversation it opens.
+ *
+ * The answers come from the published work only - the API's responder retrieves before it
+ * answers and says so when it finds nothing - and arrive a sentence at a time, each with the
+ * pieces it was grounded in as links. When the reader asks for something that is a tool rather
+ * than a question ("send me the CV at …", "leave a message"), the assistant proposes it and
+ * nothing happens until the reader says yes. And when the reader would rather write to the owner
+ * than to the assistant, "Pass a message on" hands the message and the tail of the conversation
+ * to the owner's moderation queue and tells the owner now.
+ *
+ * The conversation lives in this tab: the session key is minted here, kept in sessionStorage so
+ * a reload finds the same conversation, and never sent anywhere but the assistant's own routes.
+ * Nothing is started until the first question - opening the panel costs the API nothing.
+ *
+ * There is no public switch that says the assistant is on, so the launcher appears wherever the
+ * portfolio itself was read, and if the API refuses to start a conversation the panel says why
+ * and the launcher goes for the rest of the visit.
+ */
+@Component({
+  selector: 'folio-assistant-launcher',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'escape()' },
+  template: `
+    @if (visible()) {
+      @if (open()) {
+        <section class="panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+          <header class="panel__head">
+            <h2 class="panel__title" id="assistant-title">Ask about my work</h2>
+            <button class="panel__close" type="button" (click)="close()" aria-label="Close the assistant">Close</button>
+          </header>
+
+          <div class="log" role="log" aria-live="polite" #log>
+            @if (!turns().length) {
+              <p class="hint">Ask about a project, a technology or a way of working. Answers come from the published work, with the pieces they came from.</p>
+            }
+            @for (t of turns(); track $index) {
+              <div class="turn" [class.turn--visitor]="t.role === 'visitor'">
+                @if (t.text) { <p class="turn__text">{{ t.text }}</p> }
+                @else if (busy() && $last) { <p class="turn__text turn__text--wait">Looking through the work…</p> }
+
+                @if (t.citations.length) {
+                  <p class="turn__from">From
+                    @for (c of t.citations; track c; let last = $last) {
+                      <a [routerLink]="c" (click)="close()">{{ titleOf(c) }}</a>@if (!last) {, }
+                    }
+                  </p>
+                }
+
+                @if (t.proposal; as p) {
+                  <div class="proposal">
+                    <p class="proposal__what">{{ describe(p) }}</p>
+                    @if (t.decided === null) {
+                      <div class="proposal__actions">
+                        <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)">Yes, do it</button>
+                        <button class="folio-button folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, false)">No</button>
+                      </div>
+                    } @else if (t.decided === 'declined') {
+                      <p class="proposal__done">Left as it is.</p>
+                    }
+                  </div>
+                }
+
+                @if (t.outcome; as o) {
+                  <p class="proposal__done">{{ o.summary }}@if (o.url) { <a [href]="o.url">Open it</a> }</p>
+                }
+              </div>
+            }
+          </div>
+
+          @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+
+          @if (handoff() === 'closed') {
+            <form class="ask" (submit)="$event.preventDefault(); send()">
+              <label class="sr" for="assistant-question">Your question</label>
+              <textarea id="assistant-question" class="field" rows="2" [attr.maxlength]="maxText" #question
+                [value]="draft()" (input)="draft.set(question.value)" (keydown.enter)="enter($event)"
+                [disabled]="gone()" placeholder="What did you build in Unity?"></textarea>
+              <button class="folio-button folio-button--primary" type="submit" [disabled]="busy() || gone() || !draft().trim()">Ask</button>
+            </form>
+            <p class="foot">
+              <button class="foot__link" type="button" (click)="handoff.set('open')" [disabled]="gone()">Pass a message on to {{ firstName() }}</button>
+              <span>The owner can read what is asked here, never who asked.</span>
+            </p>
+          } @else if (handoff() === 'sent') {
+            <p class="note" role="status">Passed on, with the last few turns of this conversation. {{ firstName() }} reads every message; with an email, the answer comes there.</p>
+            <p class="foot"><button class="foot__link" type="button" (click)="handoff.set('closed')">Back to the questions</button></p>
+          } @else {
+            <form class="handoff" (submit)="$event.preventDefault(); passOn()">
+              <p class="hint">A message for {{ firstName() }}, with this conversation's last few turns attached so it reads in context.</p>
+              <label class="label">Your name <em>optional</em>
+                <input class="field" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
+              </label>
+              <label class="label">Email <em>optional, so the answer can reach you</em>
+                <input class="field" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)" />
+              </label>
+              <label class="label">Message
+                <textarea class="field" rows="3" [attr.maxlength]="maxText" #message [value]="note()" (input)="note.set(message.value)" required></textarea>
+              </label>
+              <div class="proposal__actions">
+                <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()">Pass it on</button>
+                <button class="folio-button" type="button" (click)="handoff.set('closed')">Cancel</button>
+              </div>
+            </form>
+          }
+        </section>
+      } @else if (!gone()) {
+        <button class="launcher" type="button" (click)="show()" #launcher aria-haspopup="dialog">
+          <span class="launcher__dot" aria-hidden="true"></span>Ask about my work
+        </button>
+      }
+    }
+  `,
+  styles: `
+    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-space-3); inset-block-end: calc(var(--folio-space-3) + env(safe-area-inset-bottom, 0px)); }
+    @media (max-width: 767px) { :host { inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+
+    .launcher, .panel {
+      background: var(--folio-panel);
+      backdrop-filter: var(--folio-panel-blur);
+      -webkit-backdrop-filter: var(--folio-panel-blur);
+      box-shadow: var(--folio-panel-edge), 0 8px 24px color-mix(in oklab, var(--folio-text) 10%, transparent);
+      border: 1px solid var(--folio-border);
+      color: var(--folio-text);
+    }
+
+    .launcher {
+      display: inline-flex; align-items: center; gap: var(--folio-space-2);
+      min-block-size: 44px; padding: 0 var(--folio-space-3);
+      border-radius: 999px; font: inherit; font-size: var(--folio-step--1); cursor: pointer;
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .launcher:hover { border-color: var(--folio-text-muted); }
+    .launcher:focus-visible, .panel__close:focus-visible, .foot__link:focus-visible, .field:focus-visible, .turn a:focus-visible, .proposal__done a:focus-visible {
+      outline: 2px solid var(--folio-accent); outline-offset: 2px;
+    }
+    .launcher__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-accent); }
+
+    .panel {
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--folio-space-3);
+      inline-size: min(400px, calc(100vw - 2 * var(--folio-space-3)));
+      max-block-size: min(70vh, 640px);
+      padding: var(--folio-space-3);
+      border-radius: var(--folio-radius-2);
+    }
+    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); }
+    .panel__title { margin: 0; font-size: var(--folio-step-1); }
+    .panel__close, .foot__link {
+      font: inherit; font-size: var(--folio-step--1); color: var(--folio-text-muted); background: none; border: 0;
+      min-block-size: 44px; padding: 0 var(--folio-space-1); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .panel__close:hover, .foot__link:hover:not(:disabled) { color: var(--folio-text); }
+    .foot__link:disabled { cursor: not-allowed; opacity: 0.5; }
+
+    .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; }
+    .hint { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+    .turn { display: grid; gap: var(--folio-space-1); max-inline-size: 92%; }
+    .turn--visitor { justify-self: end; padding: var(--folio-space-2) var(--folio-space-3); background: color-mix(in oklab, var(--folio-text) 6%, transparent); border-radius: var(--folio-radius-2); }
+    .turn__text { margin: 0; line-height: 1.5; white-space: pre-wrap; }
+    .turn__text--wait { color: var(--folio-text-muted); }
+    .turn__from { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .turn__from a, .proposal__done a { color: var(--folio-text); }
+    .turn__from a:hover, .proposal__done a:hover { color: var(--folio-accent); }
+
+    .proposal { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-1); }
+    .proposal__what { margin: 0; font-weight: 500; }
+    .proposal__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .proposal__actions .folio-button--small { min-block-size: 44px; }
+    .proposal__done { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .proposal__done a { margin-inline-start: 0.4em; }
+
+    .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: end; }
+    .handoff { display: grid; gap: var(--folio-space-2); }
+    .label { display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); font-weight: 500; }
+    .label em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); }
+    .field {
+      font: inherit; color: var(--folio-text); background: var(--folio-surface);
+      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
+      padding: var(--folio-space-2) var(--folio-space-3); min-block-size: 44px; inline-size: 100%; resize: none; line-height: 1.4;
+    }
+    .foot { display: grid; gap: var(--folio-space-1); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .foot__link { justify-self: start; padding: 0; }
+    .note { margin: 0; font-size: var(--folio-step--1); }
+    .note--bad { color: var(--folio-accent); }
+    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  `
+})
+export class AssistantLauncher {
+  private readonly site = inject(SiteStore);
+  private readonly client = inject(AssistantClient);
+  private readonly beacon = inject(VisitBeacon);
+  private readonly document = inject(DOCUMENT);
+  /** False through the server render and hydration, so the page the server sent is the page hydrated. */
+  private readonly ready = signal(false);
+
+  private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+  private readonly question = viewChild<ElementRef<HTMLTextAreaElement>>('question');
+  private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
+
+  readonly maxText = MAX_TEXT;
+
+  readonly open = signal(false);
+  readonly turns = signal<Turn[]>([]);
+  readonly draft = signal('');
+  readonly busy = signal(false);
+  readonly deciding = signal(false);
+  readonly problem = signal<string | null>(null);
+  /** The API refused to start: the panel says why, and the launcher does not come back this visit. */
+  readonly gone = signal(false);
+
+  readonly handoff = signal<'closed' | 'open' | 'sending' | 'sent'>('closed');
+  readonly who = signal('');
+  readonly mail = signal('');
+  readonly note = signal('');
+
+  private held: Held | null = null;
+  private restored = false;
+
+  /** Wherever the portfolio was read, which is the only sign there is that the site is up. */
+  readonly visible = computed(() => this.ready() && this.site.portfolio() !== null);
+  readonly firstName = computed(() => this.site.portfolio()?.fullName?.split(' ')[0] || 'the owner');
+
+  constructor() {
+    afterNextRender(() => this.ready.set(true));
+  }
+
+  show(): void {
+    this.open.set(true);
+    this.problem.set(null);
+    if (!this.restored) void this.restore();
+    setTimeout(() => this.question()?.nativeElement.focus());
+  }
+
+  close(): void {
+    this.open.set(false);
+    setTimeout(() => this.launcher()?.nativeElement.focus());
+  }
+
+  escape(): void {
+    if (this.open()) this.close();
+  }
+
+  /** Enter asks; Shift+Enter is a new line. */
+  enter(event: Event): void {
+    if ((event as KeyboardEvent).shiftKey) return;
+    event.preventDefault();
+    void this.send();
+  }
+
+  async send(): Promise<void> {
+    const text = this.draft().trim().slice(0, MAX_TEXT);
+    if (!text || this.busy()) return;
+    this.problem.set(null);
+    this.busy.set(true);
+
+    const held = await this.conversation();
+    if (!held) { this.busy.set(false); return; }
+
+    this.draft.set('');
+    this.turns.update(t => [...t, turn('visitor', text), turn('assistant', '')]);
+    this.scroll();
+
+    try {
+      await this.client.ask(held.id, held.sessionKey, text, {
+        answer: s => this.patchLast(t => ({ ...t, text: t.text ? `${t.text} ${s}` : s })),
+        citations: c => this.patchLast(t => ({ ...t, citations: c })),
+        proposal: p => this.patchLast(t => ({ ...t, proposal: p })),
+        outcome: o => this.patchLast(t => ({ ...t, outcome: o }))
+      });
+    } catch (e) {
+      const p = e as ApiProblem;
+      // The last turn is the empty answer that never came; the question goes back in the box.
+      this.turns.update(t => t.slice(0, -2));
+      this.draft.set(text);
+      if (p.code === 'conversation.not_found' || p.code === 'conversation.expired') {
+        this.forget();
+        this.problem.set('That conversation has ended. Ask again and a new one starts.');
+      } else {
+        this.problem.set(p.detail || p.title);
+      }
+    } finally {
+      this.busy.set(false);
+      this.scroll();
+      setTimeout(() => this.question()?.nativeElement.focus());
+    }
+  }
+
+  async decide(index: number, yes: boolean): Promise<void> {
+    const held = this.held;
+    if (!held || this.deciding()) return;
+    this.deciding.set(true);
+    this.problem.set(null);
+    try {
+      if (yes) {
+        const done = await firstValueFrom(this.client.confirm(held.id, held.sessionKey));
+        this.patch(index, t => ({ ...t, decided: 'confirmed', outcome: done.outcome ?? { tool: done.tool, summary: 'Done.' } }));
+      } else {
+        await firstValueFrom(this.client.reject(held.id, held.sessionKey));
+        this.patch(index, t => ({ ...t, decided: 'declined' }));
+      }
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.problem.set(p.code === 'conversation.no_action' ? 'That has already been answered.' : p.detail || p.title);
+    } finally {
+      this.deciding.set(false);
+    }
+  }
+
+  async passOn(): Promise<void> {
+    const message = this.note().trim();
+    if (!message) return;
+    this.handoff.set('sending');
+    this.problem.set(null);
+
+    const held = await this.conversation();
+    if (!held) { this.handoff.set('open'); return; }
+    try {
+      await firstValueFrom(this.client.handoff(held.id, {
+        sessionKey: held.sessionKey, message, name: this.who().trim() || null, email: this.mail().trim() || null
+      }));
+      this.note.set('');
+      this.handoff.set('sent');
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.problem.set(p.detail || p.title);
+      this.handoff.set('open');
+    }
+  }
+
+  /** A cited path as a reader would name it: the piece's title when the site has it, else its slug in words. */
+  titleOf(path: string): string {
+    const slug = path.split('/').filter(Boolean).pop() ?? path;
+    return this.site.work().find(w => w.slug === slug)?.title ?? slug.replace(/-/g, ' ');
+  }
+
+  /** A proposal in a sentence the reader can say yes to. */
+  describe(p: PendingAction): string {
+    const args = parse(p.arguments);
+    switch (p.tool) {
+      case 'send_cv': return `Send the CV to ${args['email'] ?? 'you'}?`;
+      case 'download_cv': return 'Open the CV?';
+      case 'book_call': return `Ask ${this.firstName()} for a call${args['email'] ? `, answering at ${args['email']}` : ''}?`;
+      case 'leave_message': return `Pass this on to ${this.firstName()}: “${args['body'] ?? ''}”?`;
+      case 'show_project': return `Open ${this.titleOf(`/work/${args['slug'] ?? ''}`)}?`;
+      case 'get_share_link': return 'Make a link to this portfolio for you?';
+      default: return 'Go ahead?';
+    }
+  }
+
+  /** The conversation this tab holds, started on the first question rather than on opening. */
+  private async conversation(): Promise<Held | null> {
+    if (this.held) return this.held;
+    const sessionKey = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '');
+    try {
+      const made = await firstValueFrom(this.client.start(this.site.slug, sessionKey));
+      this.held = { id: made.id, sessionKey };
+      this.keep(this.held);
+      this.beacon.event('ChatStarted');
+      return this.held;
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.problem.set(p.detail || p.title);
+      if (p.code === 'portfolio.not_found' || p.code === 'assistant.unavailable') this.gone.set(true);
+      return null;
+    }
+  }
+
+  /** A reload in the same tab finds the same conversation, if it has not expired. */
+  private async restore(): Promise<void> {
+    this.restored = true;
+    const held = this.stored();
+    if (!held) return;
+    try {
+      const c = await firstValueFrom(this.client.read(held.id, held.sessionKey));
+      this.held = held;
+      this.turns.set(fromConversation(c));
+      this.scroll();
+    } catch {
+      this.forget();
+    }
+  }
+
+  private patchLast(change: (t: Turn) => Turn): void {
+    this.turns.update(t => t.length ? [...t.slice(0, -1), change(t[t.length - 1])] : t);
+    this.scroll();
+  }
+
+  private patch(index: number, change: (t: Turn) => Turn): void {
+    this.turns.update(t => t.map((x, i) => (i === index ? change(x) : x)));
+  }
+
+  private scroll(): void {
+    setTimeout(() => {
+      const el = this.log()?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+  }
+
+  private stored(): Held | null {
+    try {
+      const raw = this.document.defaultView?.sessionStorage.getItem(KEY);
+      const held = raw ? JSON.parse(raw) as Partial<Held> : null;
+      return held?.id && held.sessionKey ? { id: held.id, sessionKey: held.sessionKey } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private keep(held: Held): void {
+    try { this.document.defaultView?.sessionStorage.setItem(KEY, JSON.stringify(held)); } catch { /* a private window: this tab only */ }
+  }
+
+  private forget(): void {
+    this.held = null;
+    try { this.document.defaultView?.sessionStorage.removeItem(KEY); } catch { /* nothing kept */ }
+  }
+}
+
+function turn(role: Turn['role'], text: string): Turn {
+  return { role, text, citations: [], proposal: null, outcome: null, decided: null };
+}
+
+/** The transcript as the API keeps it; the citations and any waiting proposal belong to its last answer. */
+function fromConversation(c: Conversation): Turn[] {
+  const turns = [...c.turns]
+    .sort((a, b) => a.order - b.order)
+    .filter(t => t.role === 'Visitor' || t.role === 'Assistant')
+    .map(t => turn(t.role === 'Visitor' ? 'visitor' : 'assistant', t.text));
+  const last = turns.length - 1;
+  if (last >= 0 && turns[last].role === 'assistant') {
+    turns[last] = { ...turns[last], citations: c.citations ?? [], proposal: c.pending ?? null, outcome: c.outcome ?? null };
+  }
+  return turns;
+}
+
+function parse(json: string): Record<string, string> {
+  try {
+    const v = JSON.parse(json) as unknown;
+    return v && typeof v === 'object' ? v as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}

@@ -3961,6 +3961,8 @@ public static class HttpContractTests
                 "after which the settings show none");
         }
 
+        await TheChannelsAreSetUpWithoutSecrets(client, visitor, portfolioId, app);
+
         Check.Section("HTTP / a visitor asks the assistant for a person");
 
         // SPEC 3.3's last row, and SPEC 5's ChatHandoff, which until now had an allowance saying
@@ -5864,6 +5866,132 @@ public static class HttpContractTests
     }
 
     /// <summary>The human half of a ProblemDetails, for the assertions that care what it says.</summary>
+    /// <summary>
+    /// The setup around the channels, driven over the wire: what the server can send on, the bot's
+    /// webhook registered at the canonical host, a chat connected by a one-time link from
+    /// <c>/start</c> rather than by a pasted id, and the push key a browser subscribes with.
+    /// </summary>
+    private static async Task TheChannelsAreSetUpWithoutSecrets(
+        HttpClient client, HttpClient visitor, Guid portfolioId, FolioAppFactory app)
+    {
+        Check.Section("HTTP / the channels are set up without anybody copying a secret or an id");
+
+        var integrations = await client.GetAsync("/api/v1/integrations");
+        Check.True(integrations.StatusCode == HttpStatusCode.OK, $"the owner reads what the server can send on ({(int)integrations.StatusCode})");
+        var integrationsBody = await integrations.Content.ReadAsStringAsync();
+        using (var doc = JsonDocument.Parse(integrationsBody))
+        {
+            var root = doc.RootElement;
+            var channels = root.GetProperty("channels").EnumerateArray()
+                .ToDictionary(c => c.GetProperty("channel").GetString()!, c => c.GetProperty("configured").GetBoolean());
+            Check.True(channels.Count == 4 && channels["Telegram"],
+                "four channels, each configured or not - Telegram is, through the recording client");
+            Check.True(root.GetProperty("telegramWebhookSecretSet").GetBoolean() && root.GetProperty("opsWebhookSecretSet").GetBoolean(),
+                "and both webhook secrets are reported as set");
+        }
+        Check.True(!integrationsBody.Contains(FolioAppFactory.TelegramWebhookSecret, StringComparison.Ordinal)
+                   && !integrationsBody.Contains(FolioAppFactory.OpsWebhookSecret, StringComparison.Ordinal),
+            "without either secret appearing anywhere in the answer");
+        Check.True((await visitor.GetAsync("/api/v1/integrations")).StatusCode == HttpStatusCode.Unauthorized,
+            "and a visitor reads nothing");
+
+        var webhook = await client.GetAsync("/api/v1/integrations/telegram/webhook");
+        Check.True(webhook.StatusCode == HttpStatusCode.OK, $"the administrator reads Telegram's account of the webhook ({(int)webhook.StatusCode})");
+
+        var registered = await client.PutAsync("/api/v1/integrations/telegram/webhook", null);
+        var registeredBody = registered.IsSuccessStatusCode ? await registered.Content.ReadAsStringAsync() : "{}";
+        using (var doc = JsonDocument.Parse(registeredBody))
+        {
+            var expected = doc.RootElement.TryGetProperty("expectedUrl", out var e) ? e.GetString() : null;
+            Check.True(registered.StatusCode == HttpStatusCode.OK && expected == "https://onise.dev/api/v1/telegram/webhook"
+                       && app.Telegram.Webhooks.LastOrDefault() == (expected!, FolioAppFactory.TelegramWebhookSecret),
+                $"registering points Telegram at the canonical host with the configured secret ({(int)registered.StatusCode} {expected})");
+            Check.True(doc.RootElement.TryGetProperty("registeredUrl", out var r) && r.GetString() == expected,
+                "and the answer is read back from getWebhookInfo, not echoed");
+        }
+
+        // The chat the earlier sections connected by id, put back afterwards: later sections read
+        // their notices off it.
+        string? previousChat;
+        using (var doc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+            previousChat = doc.RootElement.TryGetProperty("telegramChatId", out var chat) ? chat.GetString() : null;
+
+        var link = await client.PostAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram/link", null);
+        var linkBody = link.IsSuccessStatusCode ? await link.Content.ReadAsStringAsync() : "{}";
+        string? url;
+        using (var doc = JsonDocument.Parse(linkBody))
+            url = doc.RootElement.TryGetProperty("url", out var u) ? u.GetString() : null;
+        var prefix = $"https://t.me/{RecordingTelegramClient.Username}?start=";
+        Check.True(link.StatusCode == HttpStatusCode.OK && url is not null && url.StartsWith(prefix, StringComparison.Ordinal),
+            $"the owner gets a t.me link that names the bot and carries a code ({(int)link.StatusCode} {url})");
+        var code = url?[prefix.Length..] ?? string.Empty;
+
+        async Task<string?> Start(long chat, string text)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/telegram/webhook")
+            {
+                Content = JsonContent.Create(new
+                {
+                    update_id = 900,
+                    message = new
+                    {
+                        message_id = 90,
+                        date = 1_700_000_900,
+                        from = new { id = chat, is_bot = false, first_name = "Onise" },
+                        chat = new { id = chat, type = "private" },
+                        text,
+                        entities = new[] { new { offset = 0, length = 6, type = "bot_command" } },
+                    },
+                }),
+            };
+            request.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", FolioAppFactory.TelegramWebhookSecret);
+            var response = await visitor.SendAsync(request);
+            return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<WebhookReceiptRow>())?.Outcome : null;
+        }
+
+        var sentBefore = app.Telegram.Sent.Count;
+        Check.True(await Start(777001, $"/start {code}") == "Linked", "pressing Start in the bot with that link connects the chat");
+        Check.True(app.Telegram.Sent.Skip(sentBefore).Any(m => m.ChatId == "777001" && m.Html.StartsWith("Connected.", StringComparison.Ordinal)),
+            "and the chat is told so");
+        using (var doc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+            Check.True(doc.RootElement.GetProperty("telegramChatId").GetString() == "777001",
+                "the settings show the chat that pressed Start, which the screen polls for");
+
+        sentBefore = app.Telegram.Sent.Count;
+        Check.True(await Start(666666, $"/start {code}") == "Refused", "the same link from another chat is refused: it was spent");
+        Check.True(app.Telegram.Sent.Skip(sentBefore).Any(m => m.ChatId == "666666"
+                && m.Html == Folio.Application.Notifications.IntegrationErrors.LinkUnknown.Message)
+                   && Folio.Application.Notifications.IntegrationErrors.LinkUnknown.Code == "telegram.link_unknown",
+            "and that chat is told why, in telegram.link_unknown's own sentence");
+        using (var doc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/notifications")))
+            Check.True(doc.RootElement.GetProperty("telegramChatId").GetString() == "777001", "and the first chat stays connected");
+        Check.True(await Start(666666, "/start") == "Ignored", "a bare /start from a stranger connects nothing");
+
+        // A link opened after its ten minutes: issued already expired, straight through the store,
+        // because the suite cannot wait ten minutes and the clock here is the real one.
+        Guid ownerId;
+        using (var me = JsonDocument.Parse(await client.GetStringAsync("/api/v1/auth/me")))
+            ownerId = me.RootElement.GetProperty("userId").GetGuid();
+        string late;
+        using (var scope = app.Services.CreateScope())
+            late = await scope.ServiceProvider.GetRequiredService<Folio.Application.Abstractions.ITelegramLinkCodes>()
+                .Issue(ownerId, portfolioId, DateTimeOffset.UtcNow.AddMinutes(-1), CancellationToken.None);
+        sentBefore = app.Telegram.Sent.Count;
+        Check.True(await Start(555555, $"/start {late}") == "Refused", "a link that ran out connects nothing");
+        Check.True(app.Telegram.Sent.Skip(sentBefore).Any(m => m.ChatId == "555555"
+                && m.Html == Folio.Application.Notifications.IntegrationErrors.LinkExpired.Message)
+                   && Folio.Application.Notifications.IntegrationErrors.LinkExpired.Code == "telegram.link_expired",
+            "and says so with telegram.link_expired's sentence, which tells the owner to open a new one");
+
+        if (previousChat is not null)
+            Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram", new { chatId = previousChat }))
+                .IsSuccessStatusCode, "the earlier chat is put back for the sections after this one");
+
+        var key = await visitor.GetAsync("/api/v1/public/push/key");
+        Check.True(key.StatusCode == HttpStatusCode.NotFound && await CodeOf(key) == "webpush.key_not_found",
+            $"with no VAPID pair configured the push key answers 404 and says why ({(int)key.StatusCode} {await CodeOf(key)})");
+    }
+
     private static async Task<string?> DetailOf(HttpResponseMessage response)
     {
         try

@@ -13,11 +13,17 @@ export type PushSubscriptionRow = Schemas['PushSubscriptionDto'];
 export type PushSubscriptionBody = Schemas['PushSubscriptionRequest'];
 export type Suppression = Schemas['SuppressionDto'];
 export type SuppressionBody = Schemas['SuppressionRequest'];
+export type TelegramLink = Schemas['TelegramLinkDto'];
+export type TelegramWebhook = Schemas['TelegramWebhookDto'];
+export type Integrations = Schemas['IntegrationsDto'];
+export type PushKey = Schemas['PushKeyDto'];
 
 /**
  * The notification routes: who hears what and where, the three addresses the channels need
  * (a Telegram chat, a phone, the browsers), and the list of mail addresses this system has
- * stopped writing to.
+ * stopped writing to - with the setup around them: which channels the server can send on, a
+ * one-time t.me link that connects a chat without anybody copying its id, Telegram's webhook,
+ * and the key a browser subscribes to web push with.
  *
  * Settings belong to a portfolio and every route names it; the suppression list belongs to the
  * installation and does not. A kind with no rule is simply not delivered, so "turn a kind off"
@@ -51,8 +57,9 @@ export class NotificationsApi {
 
   // --- addresses ------------------------------------------------------------------------------
 
-  connectTelegram(portfolioId: string, chatId: string): Observable<void> {
-    return this.http.put<void>(`${this.settingsUrl(portfolioId)}/telegram`, { chatId }).pipe(catchError(toProblem));
+  /** A t.me link with a one-time code; starting the bot from it connects that chat. Ten minutes. */
+  telegramLink(portfolioId: string): Observable<TelegramLink> {
+    return this.http.post<TelegramLink>(`${this.settingsUrl(portfolioId)}/telegram/link`, {}).pipe(catchError(toProblem));
   }
 
   disconnectTelegram(portfolioId: string): Observable<void> {
@@ -75,6 +82,28 @@ export class NotificationsApi {
 
   removePushSubscription(portfolioId: string, subscriptionId: string): Observable<void> {
     return this.http.delete<void>(`${this.settingsUrl(portfolioId)}/push-subscriptions/${subscriptionId}`).pipe(catchError(toProblem));
+  }
+
+  // --- the server's side ----------------------------------------------------------------------
+
+  /** Which channels the server can send on; no secrets. */
+  integrations(): Observable<Integrations> {
+    return this.http.get<Integrations>(`${this.base}/integrations`).pipe(catchError(toProblem));
+  }
+
+  /** Telegram's own account of the webhook. Administrators only. */
+  telegramWebhook(): Observable<TelegramWebhook> {
+    return this.http.get<TelegramWebhook>(`${this.base}/integrations/telegram/webhook`).pipe(catchError(toProblem));
+  }
+
+  /** setWebhook at the canonical host with the configured secret, then read back. */
+  registerTelegramWebhook(): Observable<TelegramWebhook> {
+    return this.http.put<TelegramWebhook>(`${this.base}/integrations/telegram/webhook`, {}).pipe(catchError(toProblem));
+  }
+
+  /** The VAPID public key, public by design; 404 `webpush.key_not_found` when the server has none. */
+  pushKey(): Observable<PushKey> {
+    return this.http.get<PushKey>(`${this.base}/public/push/key`).pipe(catchError(toProblem));
   }
 
   // --- suppressions ---------------------------------------------------------------------------

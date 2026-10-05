@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
 import { AdminApi, MediaAsset } from './admin-api';
@@ -14,11 +15,13 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
  * refuses an image without one, and this is the right place to be refused: at the desk, not
  * on the page. Choose an asset to read its facts, correct the alt text (or ask the model for a
  * sentence to correct), click on the picture to say where the subject is so every crop keeps
- * it, or delete it - which the API refuses with a count while a page still shows it.
+ * it, or delete it - which the API refuses with a count while a page still shows it, and which
+ * asks twice. The whole record - renditions, usage, filing, licence - is one click further, on
+ * the asset's own page; collections and registering a file already in storage are beside it.
  */
 @Component({
   selector: 'folio-admin-media',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -28,10 +31,14 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
           <h1 class="screen__title">Media</h1>
           <p class="screen__lead">{{ items().length }} assets. Covers, block pictures, posters, films: everything a page can show starts here.</p>
         </div>
-        <label class="button">
-          Choose files
-          <input type="file" accept="image/*,video/*" multiple hidden (change)="pick($event)" />
-        </label>
+        <div class="actions">
+          <a class="button button--quiet" routerLink="/admin/media/collections">Collections</a>
+          <a class="button button--quiet" routerLink="/admin/media/register">Register a stored file</a>
+          <label class="button">
+            Choose files
+            <input type="file" accept="image/*,video/*" multiple hidden (change)="pick($event)" />
+          </label>
+        </div>
       </header>
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
@@ -67,9 +74,9 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       <div class="library">
         <div class="grid">
           @for (m of items(); track m.id) {
-            <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" (click)="choose(m)" [attr.aria-label]="m.altText || m.storageKey">
+            <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" [class.tile--failed]="m.status === 'Failed'" (click)="choose(m)" [attr.aria-label]="m.altText || m.storageKey">
               @if (m.kind === 'Video') {
-                <span class="tile__video">film</span>
+                <video [src]="url(m.storageKey)" muted preload="metadata"></video>
               } @else {
                 <img [src]="url(m.storageKey)" [alt]="m.altText ?? ''" loading="lazy" />
               }
@@ -93,6 +100,7 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
               <p class="note">Click on the picture where the subject is; every crop will keep that point.</p>
             }
             <dl class="detail__facts">
+              <div><dt>State</dt><dd>{{ m.status }}@if (m.statusReason) { - {{ m.statusReason }} }</dd></div>
               <div><dt>Kind</dt><dd>{{ m.kind }}@if (m.contentType) {, {{ m.contentType }}}</dd></div>
               @if (m.width && m.height) { <div><dt>Size</dt><dd>{{ m.width }} × {{ m.height }}</dd></div> }
               @if (m.bytes) { <div><dt>Bytes</dt><dd>{{ m.bytes / 1024 | number: '1.0-0' }} KB</dd></div> }
@@ -106,7 +114,15 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
             <div class="actions">
               <button class="button" type="button" (click)="saveAlt(m)" [disabled]="busy() || alt() === (m.altText ?? '')">Save alt text</button>
               <button class="button button--quiet" type="button" (click)="suggest(m)" [disabled]="busy()">Suggest a sentence</button>
-              <button class="button button--danger" type="button" (click)="remove(m)" [disabled]="busy()">Delete</button>
+              <a class="button button--quiet" [routerLink]="['/admin/media', m.id]">Everything about it</a>
+            </div>
+            <div class="actions">
+              @if (confirmDelete()) {
+                <button class="button button--danger" type="button" (click)="remove(m)" [disabled]="busy()">Yes, delete it</button>
+                <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
+              } @else {
+                <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
+              }
             </div>
           </aside>
         }
@@ -118,9 +134,9 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
     @media (min-width: 1100px) { .library { grid-template-columns: minmax(0, 1fr) 22rem; } }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--folio-space-2); }
     .tile { padding: 0; border: 2px solid transparent; border-radius: var(--folio-radius-2); background: var(--folio-surface); cursor: pointer; aspect-ratio: 1; overflow: hidden; }
-    .tile img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+    .tile img, .tile video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    .tile--failed { border-color: var(--folio-accent); }
     .tile--on { border-color: var(--folio-text); }
-    .tile__video { display: grid; place-items: center; block-size: 100%; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .detail { position: sticky; inset-block-start: var(--folio-space-4); }
     .detail__frame { position: relative; cursor: crosshair; border-radius: var(--folio-radius-2); overflow: hidden; }
     .detail__media { inline-size: 100%; display: block; }
@@ -146,6 +162,7 @@ export class MediaLibrary {
   readonly pending = signal<Pending[]>([]);
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
+  readonly confirmDelete = signal(false);
 
   readonly waiting = computed(() => this.pending().filter(p => p.status === 'waiting' || p.status === 'failed'));
   readonly canUpload = computed(() => this.waiting().length > 0 && this.waiting().every(p => p.alt.trim().length > 0));
@@ -216,6 +233,7 @@ export class MediaLibrary {
 
   choose(m: MediaAsset): void {
     this.chosen.set(m);
+    this.confirmDelete.set(false);
     this.alt.set(m.altText ?? '');
     this.note.set(null);
   }
@@ -249,7 +267,7 @@ export class MediaLibrary {
   }
 
   async remove(m: MediaAsset): Promise<void> {
-    if (!confirm('Delete this asset? The API refuses while a page still shows it.')) return;
+    this.confirmDelete.set(false);
     await this.run(async () => {
       await firstValueFrom(this.api.deleteMedia(m.id));
       this.items.update(l => l.filter(x => x.id !== m.id));

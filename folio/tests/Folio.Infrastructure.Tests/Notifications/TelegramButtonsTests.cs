@@ -191,5 +191,12 @@ public static class TelegramButtonsTests
 
         public Task<Result> EditMessageText(string chatId, long messageId, string html, CancellationToken ct) =>
             Task.FromResult(Result.Ok());
+
+        public Task<Result<string>> GetMe(CancellationToken ct) => Task.FromResult(Result<string>.Ok("folio_test_bot"));
+
+        public Task<Result> SetWebhook(string url, string secretToken, CancellationToken ct) => Task.FromResult(Result.Ok());
+
+        public Task<Result<TelegramWebhookInfo>> GetWebhookInfo(CancellationToken ct) =>
+            Task.FromResult(Result<TelegramWebhookInfo>.Ok(new TelegramWebhookInfo(null, 0, null, null)));
     }
 }

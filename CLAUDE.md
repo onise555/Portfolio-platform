@@ -13,14 +13,14 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study, all eight block kinds, the facet rail, related) / About / Contact (both forms), the section host and all ten section kinds, the profession switch, the Orbit wheel (from five pieces), the platform section, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): sign in, the work list with publish/take down, the work editor (basics, cover upload, every block kind), the profile and faces editor. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study, all eight block kinds, the facet rail, related) / About / Contact (both forms), the section host and all ten section kinds, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 186 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
 - **Domain**: 195 types, 70 enums. Twenty-two aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 225 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Application**: 230 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 238 Minimal API endpoints, 513 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 243 Minimal API endpoints, 519 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -143,25 +143,24 @@ have rather than more code:
    real SQL Server in containers and proves the degradation SPEC 9 names; without a Docker endpoint
    it prints `SKIPPED` and passes, so a run on this machine proves the Redis row through
    `CacheTests` alone.
-6. **Public routes not built yet:** `/threads`, `/cv`, search, the owner's pages
-   (`/{pageSlug}`), `redirects/resolve`, the sitemaps and structured data. They answer with the
-   in-shell 404. **Owner routes not in the admin yet:** taxonomy, themes and presets, pages,
-   threads, share links (creating them), feedback moderation, redirects, notifications, audit,
-   revisions, the assistant, the copilot, the imports - most of the 182 owner routes.
+6. **Public routes not built yet:** `/threads`, `/cv`, search and the owner's pages (`/{pageSlug}`). They answer
+   with the in-shell 404, after asking `redirects/resolve`. The API names its public URLs `/p/{portfolio}/{piece}`
+   (sitemap, JSON-LD, llms.txt, search, the assistant's citations) while the site serves `/work/{piece}`; the
+   site answers the API's shape with a 301, and the backend should name the site's own addresses.
 
 ## Next work on the frontend
 
 `docs/FRONTEND-DESIGN.md` §20 is the order; steps 1, 2 and 3 are done (the case study lives in
 `src/app/public/pages/case-study.ts` and the blocks are drawn there, not as library components;
 the share link is `src/app/public/pages/share.ts`, and the case study reads through the token
-on `/s/{token}/work/{slug}`). Next: **step 4** (throughlines, pages, CV with print, 404 with
-redirect resolution), then the admin's second half - creating share links, feedback moderation,
-taxonomy.
+on `/s/{token}/work/{slug}`), and so is step 4's 404 with redirect resolution
+(`src/app/public/pages/not-found.ts`). Next: the rest of **step 4** (throughlines, pages, CV with
+print). The admin reaches every operation a browser should (`docs/admin/ROUND2.md`).
 
-- `/s/{token}` is both the API's JSON route and the page. The page owns the address; the
-  browser reaches the API's share routes through `/share-api` (rewritten to `/s` by the dev
-  proxy and, in production, by the reverse proxy - DEPLOYMENT.md §2). The admin media library is
-  `/admin/media`.
+- `/s/{token}` is the page; the browser reads the share data from `/api/v1/public/share/{token}`
+  like any other public read (the API still answers `/s/{token}` with JSON for old links, and
+  nothing calls it). `robots.txt`, the two sitemaps and the two llms files are reachable at the
+  site's origin through the proxy (DEPLOYMENT.md §2). The admin media library is `/admin/media`.
 
 - The Orbit wheel on Home (`folio-orbit`) is the composition engine's `Orbit` primitive; it
   draws from five pieces, the lead-and-two grid below that, and an owner who sets the Work

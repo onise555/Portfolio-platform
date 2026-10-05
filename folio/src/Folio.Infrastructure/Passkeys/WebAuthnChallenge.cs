@@ -9,6 +9,10 @@ namespace Folio.Infrastructure.Passkeys;
 ///
 /// <para>Short-lived, and swept with the other ephemeral rows: a challenge that outlives its
 /// ceremony is a replay window nobody is watching.</para>
+///
+/// <para>The Telegram link ceremony keeps its one-time codes here too, under its own purpose
+/// (<see cref="Notifications.TelegramLinkCodes"/>): the same five columns for the same kind of
+/// thing, and the purpose check keeps either ceremony from completing the other.</para>
 /// </summary>
 public sealed class WebAuthnChallenge
 {
@@ -29,7 +33,7 @@ public sealed class WebAuthnChallenge
     /// <summary>Null while authenticating: at that point nobody has said who they are yet.</summary>
     public Guid? UserId { get; private set; }
 
-    /// <summary>"register" or "authenticate". A registration challenge must not complete a sign-in.</summary>
+    /// <summary>"register", "authenticate" or "telegram-link". A registration challenge must not complete a sign-in.</summary>
     public string Purpose { get; private set; } = string.Empty;
 
     public string OptionsJson { get; private set; } = string.Empty;

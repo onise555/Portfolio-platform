@@ -27,6 +27,19 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client
   },
   {
+    // The reset link carries a credential in its query string; rendered on the server it would
+    // pass through the renderer's logs and caches. The browser alone reads it.
+    path: 'reset-password',
+    renderMode: RenderMode.Client
+  },
+  {
+    // The API's /p/{portfolio}/{piece} addresses, redirected in app.routes.ts: permanent, so a
+    // crawler that found one in the sitemap keeps the site's address instead.
+    path: 'p/**',
+    renderMode: RenderMode.Server,
+    status: 301
+  },
+  {
     path: '**',
     renderMode: RenderMode.Server
   }

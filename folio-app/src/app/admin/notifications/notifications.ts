@@ -1,9 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
+import { encodeQr, qrPath } from '../account/qr';
 import { AdminSession } from '../admin-session';
-import { NotificationPreference, NotificationSettings, NotificationsApi, PushSubscriptionRow, Suppression } from './notifications-api';
+import {
+  Integrations, NotificationPreference, NotificationSettings, NotificationsApi, PushSubscriptionRow, Suppression, TelegramLink, TelegramWebhook
+} from './notifications-api';
 
 type Note = { text: string; bad: boolean };
 type Urgency = 'Low' | 'Normal' | 'High';
@@ -52,17 +55,28 @@ const REASONS = [
 ] as const;
 
 const E164 = /^\+[1-9][0-9]{1,14}$/;
-const MAX_CHAT_ID = 40;
 const MAX_PHONE = 16;
 const MAX_PUSH = 10;
 const MAX_DETAIL = 500;
 
 interface RowDraft { channels: string[]; floor: string; quietFrom: string; quietTo: string }
 
+/** The service worker that shows a push and opens the admin on a click; it serves nothing else. */
+const WORKER = { url: '/sw.js', scope: '/admin/' } as const;
+
+/** How often the screen asks whether the chat has arrived, while a link is open. */
+const POLL_MS = 3000;
+
 /**
  * Where the site reaches the owner. Three things on one page because they are one question -
  * "will I hear about it": the channels and the address each needs, the rule per kind that says
  * which channels it goes to, and the mail addresses the system has stopped writing to.
+ *
+ * Nobody copies an id or a key here. Telegram is connected by a one-time link - shown as a QR
+ * code for the phone - and the screen polls until the chat that pressed Start arrives; the
+ * webhook that makes the buttons answer is registered with one button. A browser subscribes to
+ * push with the server's own public key, through the admin's service worker, which this screen
+ * registers when it is missing.
  *
  * A channel without its address is dropped from routing rather than attempted, so each column
  * of the grid says when its channel is not connected yet. A tick saves at once; unticking the
@@ -108,23 +122,42 @@ interface RowDraft { channels: string[]; floor: string; quietFrom: string; quiet
             <h3 class="channel__name">Telegram
               <span class="state" [class.state--published]="!!s.telegramChatId">{{ s.telegramChatId ? 'Connected' : 'Not connected' }}</span>
             </h3>
-            @if (s.telegramChatId) {
-              <p class="field__help">Notices go to chat <code>{{ s.telegramChatId }}</code>. Paste another id to move them.</p>
-            } @else {
-              <p class="field__help">Until a chat is connected, Telegram is left out of every notice rather than attempted.</p>
-              <ol class="steps">
-                <li>In Telegram, open <strong>&#64;BotFather</strong>, send <code>/newbot</code> and copy the token. The server reads it as <code>Telegram:BotToken</code> (<code>Telegram__BotToken</code> in folio/secrets.local.env).</li>
-                <li>Open your new bot and press <strong>Start</strong>, or send it any message.</li>
-                <li>Run <code>folio/scripts/test-integrations.ps1</code>. It checks the token, reads your chat from the bot's updates, prints <code>telegram chat id: …</code> and sends a test message with the Approve, Reject and Reply buttons.</li>
-                <li>Paste that chat id below and connect.</li>
-              </ol>
+            @if (integrations(); as i) {
+              @if (!channelReady('Telegram')) {
+                <p class="field__help">The server has no bot yet. In Telegram, open <strong>&#64;BotFather</strong>, send <code>/newbot</code>, and give the token to the server as <code>Telegram:BotToken</code>; then come back here.</p>
+              } @else if (!i.telegramWebhookSecretSet) {
+                <p class="field__help">The bot cannot hear anything until the server has <code>Telegram:WebhookSecret</code> set - any long random value. Then register the webhook below and connect.</p>
+              }
             }
-            <div class="row row--2">
-              <label class="field"><span class="field__label">Chat id <em>digits, a minus sign for a group</em></span>
-                <input class="input input--mono" [value]="chatId()" (input)="chatId.set(asInput($event).value)" [attr.maxlength]="maxChatId" autocomplete="off" /></label>
-            </div>
+            @if (s.telegramChatId) {
+              <p class="field__help">Notices arrive in the chat that started the bot, with Approve, Reject and Reply under each piece of feedback. To move them to another chat, connect again from there.</p>
+            } @else {
+              <p class="field__help">Until a chat is connected, Telegram is left out of every notice rather than attempted. Connecting is one tap on the phone: open the link, press <strong>Start</strong>.</p>
+            }
+
+            @if (link(); as l) {
+              <div class="link">
+                @if (linkQr(); as q) {
+                  <svg class="link__qr" [attr.viewBox]="'0 0 ' + q.size + ' ' + q.size" role="img" aria-label="QR code that opens the bot in Telegram" shape-rendering="crispEdges">
+                    <rect [attr.width]="q.size" [attr.height]="q.size" fill="#fff" />
+                    <path [attr.d]="q.path" fill="#000" />
+                  </svg>
+                }
+                <div class="link__text">
+                  <p class="field__help">Scan it with the phone, or open it here, and press <strong>Start</strong> in &#64;{{ l.bot }}. This page notices the moment the chat is connected.</p>
+                  <div class="actions">
+                    <a class="button" [href]="l.url" target="_blank" rel="noopener">Open &#64;{{ l.bot }} in Telegram</a>
+                    <button class="button button--quiet" type="button" (click)="stopLinking()">Cancel</button>
+                  </div>
+                  <p class="note">Waiting for Start… the link works once and runs out {{ l.expiresAt | date: 'HH:mm' }}.</p>
+                </div>
+              </div>
+            }
+
             <div class="actions">
-              <button class="button" type="button" (click)="connectTelegram()" [disabled]="busy() === 'telegram' || !chatId().trim() || chatId().trim() === (s.telegramChatId ?? '')">{{ s.telegramChatId ? 'Change chat' : 'Connect' }}</button>
+              @if (!link()) {
+                <button class="button" type="button" (click)="startLink()" [disabled]="busy() === 'telegram' || !telegramUsable()">{{ s.telegramChatId ? 'Connect another chat' : 'Connect Telegram' }}</button>
+              }
               @if (s.telegramChatId) {
                 @if (confirming() === 'telegram') {
                   <button class="button button--danger" type="button" (click)="disconnectTelegram()" [disabled]="busy() === 'telegram'">Yes, disconnect</button>
@@ -135,7 +168,25 @@ interface RowDraft { channels: string[]; floor: string; quietFrom: string; quiet
               }
               @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
             </div>
-            <p class="field__help">The buttons under a notice answer only once the server has <code>Telegram:WebhookSecret</code> set and Telegram's webhook points at <code>/api/v1/telegram/webhook</code> on a public address.</p>
+
+            @if (webhook(); as w) {
+              <div class="webhook">
+                <p class="field__label">Telegram's webhook <em>where Telegram delivers what you press</em></p>
+                <dl class="facts">
+                  <dt>Should be</dt><dd>{{ w.expectedUrl || 'unknown: set the canonical host under Site & SEO' }}</dd>
+                  <dt>Telegram delivers to</dt><dd>{{ w.registeredUrl || 'nowhere yet' }}
+                    @if (w.registeredUrl && w.registeredUrl === w.expectedUrl) { <span class="state state--published">right</span> }</dd>
+                  @if (w.pendingUpdates) { <dt>Waiting at Telegram</dt><dd>{{ w.pendingUpdates }}</dd> }
+                  @if (w.lastError) { <dt>Last error</dt><dd class="note--bad">{{ w.lastError }}@if (w.lastErrorAt) { , {{ w.lastErrorAt | date: 'd MMM, HH:mm' }} }</dd> }
+                </dl>
+                <div class="actions">
+                  <button class="button button--quiet" type="button" (click)="registerWebhook()" [disabled]="busy() === 'webhook' || !w.expectedUrl || !w.secretSet">{{ w.registeredUrl === w.expectedUrl && w.registeredUrl ? 'Register it again' : 'Register the webhook' }}</button>
+                  @if (note('webhook'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+                </div>
+              </div>
+            } @else if (webhookNote(); as n) {
+              <p class="field__help">{{ n }}</p>
+            }
           </div>
 
           <div class="channel">
@@ -165,7 +216,7 @@ interface RowDraft { channels: string[]; floor: string; quietFrom: string; quiet
             <h3 class="channel__name">Web push
               <span class="state" [class.state--published]="s.pushSubscriptions.length > 0">{{ s.pushSubscriptions.length }} of {{ maxPush }} browsers</span>
             </h3>
-            <p class="field__help">Every subscribed browser is woken for each notice. The notice arrives as a wake-up without its text; open the admin to read it.</p>
+            <p class="field__help">Every subscribed browser shows each notice - its subject and its text - and opens the admin when it is clicked. The notice is encrypted to the browser and signed by the server, so the push service carries it without reading it.</p>
             @if (s.pushSubscriptions.length) {
               <table class="table">
                 <thead><tr><th>Browser</th><th>Added</th><th></th></tr></thead>
@@ -195,14 +246,14 @@ interface RowDraft { channels: string[]; floor: string; quietFrom: string; quiet
             @switch (pushSupport()) {
               @case ('checking') { <p class="note">Checking this browser…</p> }
               @case ('unsupported') { <p class="note">This browser has no Push API, so it cannot be subscribed from here.</p> }
-              @case ('no-worker') { <p class="note">This app registers no service worker, and a browser subscribes to push only through one. Existing subscriptions can still be removed here.</p> }
+              @case ('no-key') { <p class="note">The server has no VAPID key pair, so no browser can subscribe yet. Generate one with <code>node folio/scripts/vapid-keys.mjs</code> and give it to the server as <code>WebPush:PublicKey</code> and <code>WebPush:PrivateKey</code>.</p> }
               @default {
-                <div class="row row--2">
-                  <label class="field"><span class="field__label">Application key <em>the server's WebPush:PublicKey (VAPID)</em></span>
-                    <input class="input input--mono" [value]="vapidKey()" (input)="vapidKey.set(asInput($event).value)" autocomplete="off" /></label>
-                </div>
                 <div class="actions">
-                  <button class="button button--quiet" type="button" (click)="enablePush()" [disabled]="busy() === 'push' || !vapidKey().trim() || s.pushSubscriptions.length >= maxPush">Enable on this browser</button>
+                  @if (currentEndpoint() && subscribedHere()) {
+                    <span class="note note--ok">This browser is subscribed.</span>
+                  } @else {
+                    <button class="button button--quiet" type="button" (click)="enablePush()" [disabled]="busy() === 'push' || s.pushSubscriptions.length >= maxPush">Enable on this browser</button>
+                  }
                 </div>
               }
             }
@@ -370,6 +421,13 @@ interface RowDraft { channels: string[]; floor: string; quietFrom: string; quiet
     .quiet { display: flex; align-items: center; gap: var(--folio-space-1); }
     .quiet .input { inline-size: 7.5rem; }
     .supp-form { display: grid; gap: var(--folio-space-2); }
+    .link { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); align-items: center; padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-bg); }
+    .link__qr { inline-size: 10rem; block-size: 10rem; border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
+    .link__text { display: grid; gap: var(--folio-space-2); flex: 1 1 18rem; }
+    .webhook { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-2); }
+    .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--folio-space-1) var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); }
+    .facts dt { color: var(--folio-text-muted); }
+    .facts dd { margin: 0; overflow-wrap: anywhere; }
   `
 })
 export class NotificationsScreen {
@@ -379,7 +437,6 @@ export class NotificationsScreen {
   readonly channels = CHANNELS;
   readonly urgencies = URGENCIES;
   readonly reasons = REASONS;
-  readonly maxChatId = MAX_CHAT_ID;
   readonly maxPush = MAX_PUSH;
   readonly maxDetail = MAX_DETAIL;
 
@@ -391,17 +448,31 @@ export class NotificationsScreen {
   readonly busy = signal<string | null>(null);
   readonly confirming = signal<string | null>(null);
 
-  readonly chatId = signal('');
   readonly phone = signal('');
-  readonly vapidKey = signal('');
-  readonly pushSupport = signal<'checking' | 'unsupported' | 'no-worker' | 'ready'>('checking');
+  readonly pushSupport = signal<'checking' | 'unsupported' | 'no-key' | 'ready'>('checking');
   readonly currentEndpoint = signal<string | null>(null);
+  /** The server's VAPID public key (`PushKeyDto.publicKey`), which the browser subscribes with. */
+  private readonly publicKey = signal<string | null>(null);
+
+  readonly integrations = signal<Integrations | null>(null);
+  readonly webhook = signal<TelegramWebhook | null>(null);
+  readonly webhookNote = signal<string | null>(null);
+  readonly link = signal<TelegramLink | null>(null);
+  readonly linkQr = computed(() => {
+    const l = this.link();
+    const matrix = l ? encodeQr(l.url) : null;
+    return matrix ? { size: matrix.length + 8, path: qrPath(matrix) } : null;
+  });
+  private poll: ReturnType<typeof setInterval> | null = null;
 
   readonly suppAddress = signal('');
   readonly suppReason = signal<string>('Manual');
   readonly suppDetail = signal('');
 
   readonly email = computed(() => this.session.user()?.email ?? null);
+  readonly subscribedHere = computed(() => (this.settings()?.pushSubscriptions ?? []).some(p => p.endpoint === this.currentEndpoint()));
+  /** A link is worth making only when the server has a bot and the webhook can hear it. */
+  readonly telegramUsable = computed(() => { const i = this.integrations(); return !i || (this.channelReady('Telegram') && i.telegramWebhookSecretSet); });
   readonly compactPhone = computed(() => this.phone().replace(/[\s\-.()]/g, ''));
 
   /** The catalogue, then any kind the API knows that the catalogue does not, each with its draft. */
@@ -425,7 +496,23 @@ export class NotificationsScreen {
       if (p) void this.load(p.id);
     });
     void this.loadSuppressions();
-    void this.checkPush();
+    void this.loadServer();
+    inject(DestroyRef).onDestroy(() => this.stopLinking());
+  }
+
+  /** What the server can send on, Telegram's webhook, and the push key - then whether this browser can subscribe. */
+  private async loadServer(): Promise<void> {
+    firstValueFrom(this.api.integrations()).then(i => this.integrations.set(i), () => { /* the channel notes stay generic */ });
+    firstValueFrom(this.api.telegramWebhook()).then(w => this.webhook.set(w), (e: Partial<ApiProblem>) =>
+      this.webhookNote.set(e.code === 'telegram.not_configured' ? null
+        : e.code === 'user.forbidden' ? 'The webhook is the instance’s; an administrator registers it.'
+        : `Telegram’s account of the webhook could not be read: ${e.detail || e.title}`));
+    try { this.publicKey.set((await firstValueFrom(this.api.pushKey())).publicKey); } catch { this.publicKey.set(null); }
+    await this.checkPush();
+  }
+
+  channelReady(channel: string): boolean {
+    return this.integrations()?.channels.find(c => c.channel === channel)?.configured ?? false;
   }
 
   note(key: string): Note | null { return this.notes()[key] ?? null; }
@@ -449,7 +536,6 @@ export class NotificationsScreen {
   private adopt(s: NotificationSettings): void {
     this.settings.set(s);
     this.drafts.set(Object.fromEntries(s.preferences.map(p => [p.kind, draftOf(p)])));
-    this.chatId.set(s.telegramChatId ?? '');
     this.phone.set(s.phoneNumber ?? '');
   }
 
@@ -466,22 +552,61 @@ export class NotificationsScreen {
 
   // --- Telegram -------------------------------------------------------------------------------
 
-  async connectTelegram(): Promise<void> {
-    const chatId = this.chatId().trim();
-    if (!chatId) return;
-    if (chatId.length > MAX_CHAT_ID) { this.setNote('telegram', { text: `A chat id is at most ${MAX_CHAT_ID} characters.`, bad: true }); return; }
+  /**
+   * A one-time link, then a poll of the settings until the chat that pressed Start arrives. The
+   * poll stops when it does, when the link runs out, or when the owner leaves the screen.
+   */
+  async startLink(): Promise<void> {
+    const before = this.settings()?.telegramChatId ?? null;
     await this.act('telegram', async id => {
-      await firstValueFrom(this.api.connectTelegram(id, chatId));
-      this.patch({ telegramChatId: chatId });
-      return 'Connected. Run the test script, or wait for the next notice, to see it arrive.';
+      const link = await firstValueFrom(this.api.telegramLink(id));
+      this.link.set(link);
+      this.stopPolling();
+      this.poll = setInterval(() => void this.checkLinked(id, before), POLL_MS);
+      return null;
     });
+  }
+
+  stopLinking(): void {
+    this.stopPolling();
+    this.link.set(null);
+  }
+
+  private stopPolling(): void {
+    if (this.poll !== null) clearInterval(this.poll);
+    this.poll = null;
+  }
+
+  private async checkLinked(portfolioId: string, before: string | null): Promise<void> {
+    const link = this.link();
+    if (!link) { this.stopPolling(); return; }
+    if (new Date(link.expiresAt).getTime() <= Date.now()) {
+      this.stopLinking();
+      this.setNote('telegram', { text: 'The link ran out before Start was pressed. Make a new one.', bad: true });
+      return;
+    }
+    try {
+      const s = await firstValueFrom(this.api.settings(portfolioId));
+      if (s.telegramChatId && s.telegramChatId !== before) {
+        this.stopLinking();
+        this.adopt(s);
+        this.setNote('telegram', { text: 'Connected. The bot has said so in the chat too.', bad: false });
+      }
+    } catch { /* the next tick asks again */ }
+  }
+
+  async registerWebhook(): Promise<void> {
+    await this.act('webhook', async () => {
+      const w = await firstValueFrom(this.api.registerTelegramWebhook());
+      this.webhook.set(w);
+      return w.registeredUrl === w.expectedUrl ? 'Registered. Telegram delivers here now.' : 'Telegram answered, but reports another address; see above.';
+    }, undefined, false);
   }
 
   async disconnectTelegram(): Promise<void> {
     await this.act('telegram', async id => {
       await firstValueFrom(this.api.disconnectTelegram(id));
       this.patch({ telegramChatId: null });
-      this.chatId.set('');
       return 'Disconnected. Telegram is left out until a chat is connected again.';
     });
   }
@@ -519,30 +644,35 @@ export class NotificationsScreen {
       this.pushSupport.set('unsupported');
       return;
     }
+    if (!this.publicKey()) { this.pushSupport.set('no-key'); return; }
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) { this.pushSupport.set('no-worker'); return; }
-      const sub = await reg.pushManager.getSubscription();
+      const reg = await navigator.serviceWorker.getRegistration(WORKER.scope);
+      const sub = await reg?.pushManager.getSubscription();
       this.currentEndpoint.set(sub?.endpoint ?? null);
-      this.pushSupport.set('ready');
-    } catch {
-      this.pushSupport.set('no-worker');
-    }
+    } catch { this.currentEndpoint.set(null); }
+    this.pushSupport.set('ready');
   }
 
   async enablePush(): Promise<void> {
-    const key = this.vapidKey().trim();
+    const key = this.publicKey();
+    if (!key) return;
     await this.act('push', async id => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) { this.pushSupport.set('no-worker'); throw problem('This app registers no service worker, so this browser cannot subscribe.'); }
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw problem('The browser was not allowed to show notifications. Allow them in the site settings and try again.');
 
+      // The admin's own worker: registered here the first time, found again afterwards.
+      const reg = await navigator.serviceWorker.register(WORKER.url, { scope: WORKER.scope });
+      await navigator.serviceWorker.ready;
+
       let sub: PushSubscription;
       try {
-        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) });
+        const existing = await reg.pushManager.getSubscription();
+        // A subscription made with another key cannot be signed for; it is replaced.
+        if (existing && !sameKey(existing.options.applicationServerKey, key)) await existing.unsubscribe();
+        sub = (existing && sameKey(existing.options.applicationServerKey, key) ? existing : null)
+          ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) });
       } catch (e) {
-        throw problem(`The browser refused to subscribe${e instanceof Error && e.message ? `: ${e.message}` : ''}. Check the application key.`);
+        throw problem(`The browser refused to subscribe${e instanceof Error && e.message ? `: ${e.message}` : ''}.`);
       }
       const json = sub.toJSON();
       const p256dh = json.keys?.['p256dh'];
@@ -552,7 +682,7 @@ export class NotificationsScreen {
       await firstValueFrom(this.api.addPushSubscription(id, { endpoint: json.endpoint, p256dh, auth }));
       this.currentEndpoint.set(json.endpoint);
       this.adopt(await firstValueFrom(this.api.settings(id)));
-      return 'This browser is subscribed.';
+      return 'This browser is subscribed. The next notice routed to web push appears here.';
     });
   }
 
@@ -564,7 +694,7 @@ export class NotificationsScreen {
       // The server no longer posts to it; this browser should stop holding it too.
       if (p.endpoint === this.currentEndpoint()) {
         try {
-          const reg = await navigator.serviceWorker.getRegistration();
+          const reg = await navigator.serviceWorker.getRegistration(WORKER.scope);
           await (await reg?.pushManager.getSubscription())?.unsubscribe();
         } catch { /* the server side is what matters, and it is done */ }
         this.currentEndpoint.set(null);
@@ -765,6 +895,14 @@ function bad(e: unknown): Note {
 
 function problem(text: string): Partial<ApiProblem> {
   return { title: text, detail: text };
+}
+
+/** Whether a subscription was made with this key - the bytes the browser kept, against the base64url the server gives. */
+function sameKey(held: ArrayBuffer | null, key: string): boolean {
+  if (!held) return false;
+  const a = new Uint8Array(held);
+  const b = base64UrlToBytes(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 /** A VAPID public key arrives base64url-encoded; the Push API wants its bytes. */

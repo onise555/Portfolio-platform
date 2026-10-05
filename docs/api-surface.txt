@@ -38,6 +38,8 @@ GET /api/v1/disciplines/{disciplineId} -> 200,400,401,403,404,409,500
 GET /api/v1/errors -> 200,400,404,409,500
 GET /api/v1/feedback/{feedbackId} -> 200,400,401,403,404,409,500
 GET /api/v1/feedback/{feedbackId}/reply-draft -> 200,400,401,403,404,409,500
+GET /api/v1/integrations -> 200,400,401,403,404,409,500
+GET /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 GET /api/v1/media -> 200,400,401,403,404,409,500
 GET /api/v1/media/collections -> 200,400,401,403,404,409,500
 GET /api/v1/media/{mediaId} -> 200,400,401,403,404,409,500
@@ -86,6 +88,7 @@ GET /api/v1/public/portfolios/{slug}/search -> 200
 GET /api/v1/public/portfolios/{slug}/sitemap.xml -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/structured-data.json -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/video-sitemap.xml -> 200,400,404,409,500
+GET /api/v1/public/push/key -> 200,400,404,409,500
 GET /api/v1/public/share/{token} -> 200
 GET /api/v1/public/share/{token}/portfolio -> 200
 GET /api/v1/public/share/{token}/work -> 200
@@ -147,6 +150,7 @@ POST /api/v1/portfolios/{portfolioId}/cv/import -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/cv/import/confirm -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions -> 201,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/notifications/telegram/link -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/pages -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/presets -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/redirects -> 201,400,401,403,404,409,500
@@ -178,6 +182,7 @@ POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/unpublish -> 204,400,401,403,404,409,500
 PUT /api/v1/disciplines/{disciplineId} -> 204,400,401,403,404,409,500
+PUT /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId} -> 204,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId}/items -> 200,400,401,403,404,409,500
 PUT /api/v1/media/{mediaId} -> 204,400,401,403,404,409,500

@@ -1,9 +1,9 @@
 /**
- * A QR code, drawn as one SVG path, for the authenticator enrolment and nothing else.
+ * A QR code, drawn as one SVG path, for the authenticator enrolment and the Telegram link.
  *
- * Written here rather than installed because the only thing the admin needs to encode is one
- * otpauth:// address of a hundred-odd bytes, and a package for that would be the largest thing
- * on the account screen. It is the standard construction (ISO/IEC 18004, after Project Nayuki's
+ * Written here rather than installed because the only things the admin needs to encode are an
+ * otpauth:// address and a t.me link of a hundred-odd bytes, and a package for that would be the
+ * largest thing on the account screen. It is the standard construction (ISO/IEC 18004, after Project Nayuki's
  * reference implementation): byte mode, error correction level M, the smallest version the text
  * fits, and the mask with the lowest penalty. Anything longer than version 40 holds returns null,
  * and the screen falls back to the secret and the address as text - which every authenticator

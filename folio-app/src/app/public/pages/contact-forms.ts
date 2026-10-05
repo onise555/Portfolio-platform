@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, PublicPortfolio } from '../../core/api/models';
+import { VisitBeacon } from '../../core/site/visits';
 
 type Sent = 'idle' | 'sending' | 'sent' | 'failed';
 
@@ -14,6 +15,10 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
  * server's: success in a sentence, failure by the stable code with the detail the API wrote,
  * never a status number. Nothing is validated twice - the browser checks what a form can
  * (required, email) and the domain checks the rest.
+ *
+ * The visit beacon hears that a form was begun, and - when the reader leaves the page with one
+ * begun and not sent - that it was abandoned: SPEC 4.1's two form events, by the form's name and
+ * nothing that was typed into it.
  */
 @Component({
   selector: 'folio-contact-forms',
@@ -22,7 +27,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
   template: `
     <div class="forms">
       @if (policy().acceptsFeedback) {
-      <form class="form" [formGroup]="note" (ngSubmit)="sendNote()" novalidate>
+      <form class="form" [formGroup]="note" (ngSubmit)="sendNote()" (focusin)="started('note')" novalidate>
         <h2 class="form__title">Write to me</h2>
         <p class="form__lead">A project, a role, a question about a piece of work. I read everything.</p>
 
@@ -73,7 +78,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
         </div>
       }
 
-      <form class="form" [formGroup]="cv" (ngSubmit)="sendCv()" novalidate>
+      <form class="form" [formGroup]="cv" (ngSubmit)="sendCv()" (focusin)="started('cv')" novalidate>
         <h2 class="form__title">Send me the CV</h2>
         <p class="form__lead">The history on the About page, formatted to print, in your inbox.</p>
 
@@ -158,6 +163,10 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
 export class ContactForms {
   private readonly api = inject(PortfolioApi);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly beacon = inject(VisitBeacon);
+  /** The forms begun on this page and not yet sent. */
+  private readonly begun = new Set<'note' | 'cv'>();
+  private readonly sent = new Set<'note' | 'cv'>();
 
   readonly portfolio = input.required<PublicPortfolio>();
 
@@ -180,6 +189,9 @@ export class ContactForms {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      for (const form of this.begun) if (!this.sent.has(form)) this.beacon.event('FormAbandoned', form);
+    });
     effect(() => {
       const p = this.policy();
       const name = this.note.controls.authorName;
@@ -202,6 +214,12 @@ export class ContactForms {
   readonly cvState = signal<Sent>('idle');
   readonly cvProblem = signal<ApiProblem | null>(null);
 
+  started(form: 'note' | 'cv'): void {
+    if (this.begun.has(form)) return;
+    this.begun.add(form);
+    this.beacon.event('FormStarted', form);
+  }
+
   sendNote(): void {
     if (this.note.invalid) return;
     const v = this.note.getRawValue();
@@ -214,7 +232,7 @@ export class ContactForms {
       rating: v.rating ?? null,
       consentsToPublication: v.consentsToPublication
     }).subscribe({
-      next: () => { this.noteState.set('sent'); this.note.reset(); },
+      next: () => { this.noteState.set('sent'); this.sent.add('note'); this.note.reset(); },
       error: (p: ApiProblem) => { this.noteProblem.set(p); this.noteState.set('failed'); }
     });
   }
@@ -228,7 +246,7 @@ export class ContactForms {
       name: v.name || null,
       context: v.context || null
     }).subscribe({
-      next: () => { this.cvState.set('sent'); this.cv.reset(); },
+      next: () => { this.cvState.set('sent'); this.sent.add('cv'); this.cv.reset(); },
       error: (p: ApiProblem) => { this.cvProblem.set(p); this.cvState.set('failed'); }
     });
   }

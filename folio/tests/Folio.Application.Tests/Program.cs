@@ -12,6 +12,7 @@ await ThreadUseCaseTests.Run(world, owner, portfolio, project);
 await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 await ErrorCodeTests.Run(world, owner, portfolio);
+await IntegrationUseCaseTests.Run(world);
 
 // The slug is read rather than assumed: an earlier suite renames the portfolio, and a public
 // route that is asked for the wrong slug answers not-found for the wrong reason.

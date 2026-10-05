@@ -1,20 +1,28 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Header } from './public/shell/header';
 import { Footer } from './public/shell/footer';
 import { TabBar } from './public/shell/tab-bar';
+import { AssistantLauncher } from './public/assistant/assistant-launcher';
+import { PORTFOLIO_SLUG } from './core/site/site';
+import { StructuredData } from './core/site/structured-data';
+import { VisitBeacon } from './core/site/visits';
 
 /**
  * The shell: a skip link, the header, the page, the footer. The header and footer read the
  * site store; a page reads it too, and the first one to ask makes the request for all three.
- * The owner's zone (`/admin`) brings its own shell, so the public header and footer step aside
- * there - a workroom is not a page of the site.
+ * The owner's zone (`/admin`, and the password-reset page its email links to) brings its own
+ * shell, so the public header and footer step aside there - a workroom is not a page of the site.
+ *
+ * Two things start here because they belong to the visit rather than to a page: the JSON-LD the
+ * server render puts in the head, and - in the browser, after the first paint - the visit beacon.
+ * The assistant's launcher sits beside the footer, on the site's pages only.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Header, Footer, TabBar],
+  imports: [RouterOutlet, Header, Footer, TabBar, AssistantLauncher],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip" href="#main">Skip to content</a>
@@ -30,6 +38,7 @@ import { TabBar } from './public/shell/tab-bar';
     @if (!admin()) {
       <folio-footer />
       <folio-tab-bar />
+      <folio-assistant-launcher />
     }
   `,
   styles: `
@@ -63,5 +72,12 @@ export class App {
     { initialValue: this.router.url }
   );
 
-  readonly admin = computed(() => /^\/admin(\/|\?|$)/.test(this.url()));
+  /** The owner's zone, and the reset page the owner reaches from an email: no public chrome. */
+  readonly admin = computed(() => /^\/(admin|reset-password)(\/|\?|$)/.test(this.url()));
+
+  constructor() {
+    inject(StructuredData).write(inject(PORTFOLIO_SLUG));
+    const beacon = inject(VisitBeacon);
+    afterNextRender(() => beacon.start());
+  }
 }

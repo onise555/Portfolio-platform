@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 /**
  * Public routes are eager and server-rendered; admin is lazy, so a visitor never downloads a
@@ -20,7 +21,17 @@ export const routes: Routes = [
   { path: 's/:token/work/:slug', loadComponent: () => import('./public/pages/case-study').then(m => m.CaseStudy) },
   { path: 'about', loadComponent: () => import('./public/pages/about').then(m => m.About) },
   { path: 'contact', loadComponent: () => import('./public/pages/contact').then(m => m.ContactPage) },
+  // The API's own address for a piece is /p/{portfolio}/{piece} - the sitemap, the structured
+  // data, llms.txt, search results and the assistant's citations all name it so. This site shows
+  // one portfolio at its root, so those addresses are permanent redirects to the site's own,
+  // with the query string kept. Functions rather than '/work/:slug': the SSR engine substitutes a
+  // string redirect's parameters by position, which put the portfolio where the piece belongs,
+  // and drops the query.
+  { path: 'p/:portfolio', pathMatch: 'full', redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/'], { queryParams }) },
+  { path: 'p/:portfolio/:slug', redirectTo: ({ params, queryParams }) => inject(Router).createUrlTree(['/work', params['slug']], { queryParams }) },
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) },
+  // The address the password-reset email contains, exactly; the token rides in ?token=.
+  { path: 'reset-password', loadComponent: () => import('./admin/portfolio/reset-password').then(m => m.ResetPassword), title: 'A new password' },
   // Last: anything else is a page that does not exist yet - a case study before step 2, an
   // owner page before step 4 - and it says so inside the shell rather than as a bare "Cannot GET".
   { path: '**', loadComponent: () => import('./public/pages/not-found').then(m => m.NotFound) }

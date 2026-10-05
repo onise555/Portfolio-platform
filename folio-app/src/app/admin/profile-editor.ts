@@ -1,19 +1,28 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { ApiProblem, Profession } from '../core/api/models';
-import { AdminApi, Discipline } from './admin-api';
+import { AdminApi, Discipline, PortfolioAdmin } from './admin-api';
 import { AdminSession } from './admin-session';
+import { ContactPanel } from './portfolio/contact-panel';
+import { DeletePanel } from './portfolio/delete-panel';
+import { LocalePanel } from './portfolio/locale-panel';
+import { MediaPicker } from './shared/media-picker';
 
 /**
  * The profile and the faces. The profile is what the hero and About read: name, headline,
- * bio, where, whether open. The faces are the professions - each a title, a headline and the
- * practices it shows, one of them the default Home opens on. Saved as two calls, because the
- * API keeps them as two things.
+ * bio, where, whether open, and the portrait, chosen from the library. The faces are the
+ * professions - each a title, a headline and the practices it shows, one of them the default
+ * Home opens on. Saved as two calls, because the API keeps them as two things.
+ *
+ * Below them, the rest of the portfolio's own record, each saved on its own: how to reach the
+ * owner, the language it is written in, and - at the bottom, behind a typed confirmation - the
+ * portfolio's deletion. An account with no portfolio is sent to make one.
  */
 @Component({
   selector: 'folio-admin-profile',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink, MediaPicker, ContactPanel, LocalePanel, DeletePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -27,6 +36,12 @@ import { AdminSession } from './admin-session';
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 
+      @if (!session.portfolio()) {
+        <section class="panel">
+          <p class="note">This account has no portfolio yet.</p>
+          <div class="actions"><a class="button" routerLink="/admin/portfolio/new">Create the portfolio</a></div>
+        </section>
+      } @else {
       <form class="panel" [formGroup]="profile" (ngSubmit)="saveProfile()" novalidate>
         <h2 class="panel__title">You</h2>
         <div class="row row--2">
@@ -35,6 +50,8 @@ import { AdminSession } from './admin-session';
         </div>
         <label class="field"><span class="field__label">Headline <em>the one line under the name when no face has its own</em></span><input class="input" formControlName="headline" /></label>
         <label class="field"><span class="field__label">Bio <em>paragraphs, blank line between</em></span><textarea class="input input--area" rows="6" formControlName="bio"></textarea></label>
+        <div class="field"><span class="field__label">Portrait <em>saved with the profile</em></span>
+          <folio-media-picker [value]="avatarId()" label="Portrait" (picked)="avatarId.set($event?.id ?? null)" /></div>
         <div class="row row--2">
           <label class="field"><span class="field__label">Availability</span>
             <select class="input" formControlName="availability">
@@ -75,6 +92,13 @@ import { AdminSession } from './admin-session';
         }
         <div class="actions"><button class="button" type="button" (click)="saveFaces()" [disabled]="busy()">Save the faces</button></div>
       </section>
+
+      @if (admin(); as a) {
+        <folio-portfolio-contact [portfolioId]="a.content.id" [contact]="a.content.contact" (saved)="reload()" />
+        <folio-portfolio-locale [portfolioId]="a.content.id" [current]="a.content.defaultLocale" [translations]="a.content.translations ?? []" (saved)="reload()" />
+        <folio-portfolio-delete [portfolioId]="a.content.id" [slug]="a.content.slug" />
+      }
+      }
     </div>
   `,
   styles: `
@@ -83,7 +107,7 @@ import { AdminSession } from './admin-session';
 })
 export class ProfileEditor {
   private readonly api = inject(AdminApi);
-  private readonly session = inject(AdminSession);
+  readonly session = inject(AdminSession);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly profile = this.fb.group({
@@ -98,7 +122,9 @@ export class ProfileEditor {
   readonly disciplines = signal<Discipline[]>([]);
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
-  private avatarId: string | null = null;
+  readonly avatarId = signal<string | null>(null);
+  /** The whole record as last read, for the panels below the profile. */
+  readonly admin = signal<PortfolioAdmin | null>(null);
 
   constructor() {
     effect(() => {
@@ -111,7 +137,8 @@ export class ProfileEditor {
     try {
       const [admin, disciplines] = await Promise.all([firstValueFrom(this.api.portfolio(id)), firstValueFrom(this.api.disciplines())]);
       const c = admin.content;
-      this.avatarId = c.avatarId ?? null;
+      this.admin.set(admin);
+      this.avatarId.set(c.avatarId ?? null);
       this.profile.reset({
         fullName: c.fullName, headline: c.headline ?? '', bio: c.bio ?? '', location: c.location ?? '',
         availability: c.availability, availabilityNote: c.availabilityNote ?? ''
@@ -123,6 +150,13 @@ export class ProfileEditor {
     }
   }
 
+  /** A panel below saved: read the record again for the others. The profile form keeps its edits. */
+  async reload(): Promise<void> {
+    const id = this.session.portfolio()?.id;
+    if (!id) return;
+    try { this.admin.set(await firstValueFrom(this.api.portfolio(id))); } catch (e) { this.fail(e); }
+  }
+
   async saveProfile(): Promise<void> {
     const id = this.session.portfolio()?.id;
     if (!id || this.profile.invalid) return;
@@ -130,7 +164,7 @@ export class ProfileEditor {
     await this.run(async () => {
       await firstValueFrom(this.api.updateProfile(id, {
         fullName: v.fullName, headline: v.headline || null, bio: v.bio || null, location: v.location || null,
-        availability: v.availability, availabilityNote: v.availabilityNote || null, avatarId: this.avatarId
+        availability: v.availability, availabilityNote: v.availabilityNote || null, avatarId: this.avatarId()
       }));
       this.ok('The profile is saved.');
     });

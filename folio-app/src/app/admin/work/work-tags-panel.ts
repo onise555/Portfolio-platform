@@ -1,0 +1,71 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiProblem } from '../../core/api/models';
+import { ChipOption, ChipPicker } from '../shared/chip-picker';
+import { Tag, WorkApi, WorkItemDto } from './work-api';
+
+/**
+ * A piece's tags, chosen from the shared vocabulary as chips and saved as one list. Tags are what
+ * a Work band filters by and what `?tags=` finds, so they are kept apart from the basics: a
+ * retag does not touch the title somebody else may be editing. A tag that is not in the
+ * vocabulary yet is added under Taxonomy, not here - the list is shared by every piece.
+ */
+@Component({
+  selector: 'folio-work-tags',
+  imports: [ChipPicker],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../admin.css',
+  template: `
+    <section class="panel">
+      <h2 class="panel__title">Tags</h2>
+      @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      <folio-chip-picker [options]="options()" [value]="chosen()" label="Tags" empty="No tags." (changed)="chosen.set($event)" />
+      @if (!tags().length && loaded()) { <p class="note">The vocabulary has no tags yet. Add them under Taxonomy.</p> }
+      @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+      <div class="actions">
+        <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || !changed()">Save the tags</button>
+      </div>
+    </section>
+  `
+})
+export class WorkTagsPanel {
+  private readonly api = inject(WorkApi);
+
+  readonly item = input.required<WorkItemDto>();
+  readonly saved = output<void>();
+
+  readonly tags = signal<Tag[]>([]);
+  readonly loaded = signal(false);
+  readonly problem = signal<string | null>(null);
+  readonly chosen = signal<string[]>([]);
+  readonly busy = signal(false);
+  readonly note = signal<{ text: string; bad: boolean } | null>(null);
+
+  readonly options = computed<ChipOption[]>(() => this.tags().map(t => ({ id: t.id, name: t.name, note: '#' + t.slug })));
+  readonly changed = computed(() => [...this.chosen()].sort().join() !== [...this.item().tagIds].sort().join());
+
+  constructor() {
+    effect(() => this.chosen.set([...this.item().tagIds]));
+    void this.load();
+  }
+
+  async save(): Promise<void> {
+    this.busy.set(true);
+    this.note.set(null);
+    try {
+      await firstValueFrom(this.api.setTags(this.item().id, this.chosen()));
+      this.note.set({ text: 'The tags are saved.', bad: false });
+      this.saved.emit();
+    } catch (e) {
+      const p = e as Partial<ApiProblem>;
+      this.note.set({ text: p.detail || p.title || 'That did not go through.', bad: true });
+    } finally { this.busy.set(false); }
+  }
+
+  private async load(): Promise<void> {
+    try { this.tags.set(await firstValueFrom(this.api.tags())); } catch (e) {
+      const p = e as Partial<ApiProblem>;
+      this.problem.set(`The tags could not be read: ${p.detail || p.title}`);
+    } finally { this.loaded.set(true); }
+  }
+}

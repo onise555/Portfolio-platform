@@ -79,21 +79,27 @@ is read from configuration with the defaults cleared - so the proxy's address mu
 or the forwarded headers are ignored, which is the safe failure rather than the convenient one.
 
 **What the reverse proxy routes where.** The site (Angular SSR) and the API share one origin,
-which is what lets the `SameSite=Strict` cookie reach the API at all. Four prefixes go to the
-API, everything else to the site:
+which is what lets the `SameSite=Strict` cookie reach the API at all. Two prefixes and five files
+go to the API, everything else to the site:
 
-| Prefix | Goes to | Note |
+| Path | Goes to | Note |
 |---|---|---|
-| `/api/` | API | everything the pages and the admin read and write |
+| `/api/` | API | everything the pages and the admin read and write, the share link's data included (`/api/v1/public/share/{token}`) |
 | `/media/` | API | the bytes behind every picture |
-| `/share-api/` | API, **rewritten to `/s/`** | the share link's data routes, as the browser calls them |
-| `/s/{token}` | **site** | the share link as sent: a page, rendered on the server |
+| `/robots.txt` | API | as is; the `Host` header must be passed through, because the file names the sitemap by it |
+| `/sitemap.xml`, `/video-sitemap.xml` | API, **rewritten to `/api/v1/public/portfolios/{slug}/…`** | where a crawler looks for them; `robots.txt` points at the first |
+| `/llms.txt`, `/llms-full.txt` | API, **rewritten the same way** | where an agent looks for them (SPEC §22) |
+| `/s/{token}` | **site** | the share link as sent: a page, rendered in the browser |
 
-The last two exist because the API and the page both answer `/s/{token}` - the API with JSON
-that records the view, the page with the tailored portfolio - and the address the owner sends
-is the page's. The site's own server render talks to the API directly and uses the API's `/s`;
-only the browser goes through `/share-api`. The dev proxy (`folio-app/proxy.conf.json`) does the
-same rewrite.
+`{slug}` is the portfolio this deployment shows - `onise`, the site's `PORTFOLIO_SLUG`. The API
+also still answers `/s/{token}` with JSON, for links sent before the page existed; the browser
+never calls it, so the proxy sends that address to the site. The share data goes through `/api/`
+like every other read, and the `/share-api` rewrite the first version needed is gone. The dev
+proxy (`folio-app/proxy.conf.json`) carries the same rules.
+
+The site's server render talks to the API directly on `FOLIO_API_ORIGIN` (default
+`http://127.0.0.1:5133`) rather than through the proxy. The structured data it puts in the head
+names URLs by the origin it asked on, so the render swaps that internal origin for the reader's.
 
 ## 3. Database
 
