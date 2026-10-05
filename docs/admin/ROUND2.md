@@ -1,9 +1,8 @@
 # Admin round 2 — the last 43 operations
 
 Round 1 (a87b2e7) gave the admin 35 screens and the front end 82% of the API's 236 operations
-(193). Round 2 takes it to every operation a browser should reach. It was started on 2026-10-05
-and paused before any of it was committed; partial, unreviewed files may sit untracked in
-`folio-app/src/app/admin/{media,portfolio,system,work}/` — review or discard them first.
+(193). Round 2 takes it to every operation a browser should reach. It was started and landed on
+2026-10-05; what it could not reach without a backend change is listed at the end.
 
 Every area follows `docs/admin/BRIEF.md` then `docs/admin/BRIEF2.md`. One more rule, from the
 owner: **nobody ever types or pastes an id** — GUID, media id, chat id, block id, snapshot id.
@@ -78,3 +77,27 @@ slot; regenerate `schema.ts`; `npx tsc` and `npx ngc` clean; smoke-test every ad
 verification database (launch config `folio-api-verify`, seeded by `folio/scripts/seed-dev.mjs`,
 signed in with the seed script's own test account — never the owner's); run the full backend
 suite; commit and push.
+
+## Where it landed
+All seven areas and the coordinator's steps, in one commit. Every admin route was opened on a
+verification database seeded by `folio/scripts/seed-dev.mjs`, signed in as the seed's own
+account; the public pieces were driven in a browser (the beacon's batches read back from the
+owner's visit log, a redirect answered 301 by the server render, a redirect loop answered 404,
+the assistant asked, declined and handed off, the share link read through `/api/v1/public/share`).
+
+What is left needs the backend, not the admin:
+- **No public switch for the visitor assistant.** The launcher shows wherever the portfolio was
+  read and goes for the visit when `StartConversation` refuses; a flag on the public portfolio
+  would let it stay away instead.
+- **The API names public URLs `/p/{portfolio}/{piece}`; the site serves `/work/{piece}`.** The
+  sitemap, the JSON-LD, llms.txt, search results, IndexNow and the assistant's citations all use
+  the API's shape (`SeoQueries`, `StructuredDataQueries`, `CorpusBuilder`, `SqlSearchIndex`,
+  `PublishedContentAnnouncer`). The site answers it with a 301, so nothing is broken; a sitemap
+  of redirects is still not what a crawler wants.
+- **`WorkItemSummaryDto` carries no `scheduledPublishAt`,** so the work list cannot mark the
+  pieces that will publish themselves; the editor reads it from the item.
+- **`PUT /portfolios/{id}/notifications/telegram` is no longer reached:** the deep link connects
+  the chat, as this plan asked, and the route that took a typed chat id stays for scripts.
+- **The self-hosted faces `typography.css` names are not in the repository** (`/fonts/*.woff2`
+  answers 404 on every page that sets mono or Georgian); the Google Fonts link in `index.html`
+  is what draws them.

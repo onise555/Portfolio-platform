@@ -40,18 +40,28 @@ public static class SenderErrorTests
                 .Send("+995555123456", "Subject", "Body", default),
             "sms.unreachable", "a gateway that cannot be reached says so, and does not throw");
 
-        var push = new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.Created)), Options.Create(new WebPushOptions()), NullLogger<WebPushSender>.Instance);
-        Check.Fails(await push.Send("https://push.example/phone", "Subject", "Body", default),
+        // Web push needs a subscription the settings hold, with keys a browser could have sent,
+        // before a failure on the wire is the push service's rather than ours.
+        var (vapidPublic, vapidPrivate) = WebPushTests.NewVapidPair();
+        const string endpoint = "https://push.example/sender-errors";
+        await SeedSubscription(harness, clock, endpoint);
+
+        var push = new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.Created)), Options.Create(new WebPushOptions()), db, clock, NullLogger<WebPushSender>.Instance);
+        Check.Fails(await push.Send(endpoint, "Subject", "Body", default),
             "webpush.not_configured", "push without a VAPID pair is refused");
-        var pushOptions = Options.Create(new WebPushOptions { PublicKey = "pub", PrivateKey = "priv" });
-        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.Created)), pushOptions, NullLogger<WebPushSender>.Instance)
+        var pushOptions = Options.Create(new WebPushOptions { PublicKey = vapidPublic, PrivateKey = vapidPrivate });
+        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.Created)), pushOptions, db, clock, NullLogger<WebPushSender>.Instance)
                 .Send("", "Subject", "Body", default),
             "webpush.no_subscription", "push to no subscription is refused");
-        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.TooManyRequests)), pushOptions, NullLogger<WebPushSender>.Instance)
-                .Send("https://push.example/phone", "Subject", "Body", default),
+        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.Created)),
+                    Options.Create(new WebPushOptions { PublicKey = "pub", PrivateKey = "priv" }), db, clock, NullLogger<WebPushSender>.Instance)
+                .Send(endpoint, "Subject", "Body", default),
+            "webpush.keys_invalid", "keys that are not a P-256 pair are refused before anything is signed");
+        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(HttpStatusCode.TooManyRequests)), pushOptions, db, clock, NullLogger<WebPushSender>.Instance)
+                .Send(endpoint, "Subject", "Body", default),
             "webpush.send_failed", "a push service that answers 429 is a failed send");
-        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(null)), pushOptions, NullLogger<WebPushSender>.Instance)
-                .Send("https://push.example/phone", "Subject", "Body", default),
+        Check.Fails(await new WebPushSender(new HttpClient(new Scripted(null)), pushOptions, db, clock, NullLogger<WebPushSender>.Instance)
+                .Send(endpoint, "Subject", "Body", default),
             "webpush.unreachable", "a push service that cannot be reached says so");
 
         var noToken = new TelegramClient(new HttpClient(new Scripted(HttpStatusCode.OK)),
@@ -71,6 +81,24 @@ public static class SenderErrorTests
             "a build-failed delivery with no ops secret configured answers ops.webhook_not_found");
         Check.True(TelegramWebhookGate.NotConfigured.Code == "telegram.webhook_not_found",
             "a Telegram update with no webhook secret configured answers telegram.webhook_not_found");
+    }
+
+    private static async Task SeedSubscription(SqliteHarness harness, FixedClock clock, string endpoint)
+    {
+        await using var db = harness.NewContext();
+        using var browser = System.Security.Cryptography.ECDiffieHellman.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var p = browser.ExportParameters(false);
+        var key = new byte[65];
+        key[0] = 0x04;
+        p.Q.X!.CopyTo(key, 1);
+        p.Q.Y!.CopyTo(key, 33);
+
+        var settings = Domain.Notifications.NotificationSettings.Create(Domain.Common.PortfolioId.New()).Value;
+        Check.Ok(settings.AddPushSubscription(endpoint, Base64Url.Encode(key),
+                Base64Url.Encode(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)), clock),
+            "a browser subscribes, so the push refusals below are the wire's");
+        db.NotificationSettings.Add(settings);
+        await db.SaveChangesAsync();
     }
 
     /// <summary>A wire that answers one status, or, given none, cannot be reached at all.</summary>

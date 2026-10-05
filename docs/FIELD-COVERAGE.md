@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**531 fields** on **82 schemas** from **27 public GET routes**: 399 shown, 76 spec, 13 head, 43 mechanics.
+**532 fields** on **83 schemas** from **28 public GET routes**: 399 shown, 76 spec, 13 head, 44 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -187,3 +187,4 @@ Four destinations:
 | `Scene3DSpecDto` | `fov`, `parallaxDepth`, `layerCount`, `cameraDistance` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `StickySpecDto` | `topOffsetPx` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `ResponsiveOverrideDto` | `breakpoint`, `layout` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `PushKeyDto` | `publicKey` | mechanics — the VAPID key the admin's notifications screen (`folio-admin-notifications`) hands to `PushManager.subscribe`; read by code, shown to nobody |

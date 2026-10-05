@@ -8,6 +8,12 @@ import { map } from 'rxjs';
 import { ApiProblem, Block, WorkItem } from '../core/api/models';
 import { AdminApi, Discipline, MediaAsset } from './admin-api';
 import { AdminSession } from './admin-session';
+import { MediaPicker } from './shared/media-picker';
+import { FacetsEditor } from './work/facets/facets-editor';
+import { WorkApi } from './work/work-api';
+import { WorkLayoutPanel } from './work/work-layout-panel';
+import { WorkSchedulePanel } from './work/work-schedule-panel';
+import { WorkTagsPanel } from './work/work-tags-panel';
 
 type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed' | 'Diagram' | 'Comparison';
 
@@ -20,10 +26,17 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
  * The blocks are edited as their own fields, one panel per block, not as a rich editor: a
  * RichText block is Markdown in a textarea, a Code block is a language and the code, a Metrics
  * block is rows of label and value. What a block cannot hold is not offered.
+ *
+ * Round two added what sits around them. The basics save is a conditional write: the read's
+ * ETag goes back as If-Match, and a save that lost a race is told to read again instead of
+ * overwriting. Every picture and film is chosen by thumbnail, never by id. A stored block can
+ * be removed on its own, and a new block appended on its own when it is the only change, so a
+ * small edit does not re-send the whole list. Below the content: the facets, the tags, the
+ * piece's own layout, publishing later, and moving the piece to the bin.
  */
 @Component({
   selector: 'folio-admin-work-editor',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, MediaPicker, FacetsEditor, WorkTagsPanel, WorkSchedulePanel, WorkLayoutPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -52,6 +65,9 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
       </header>
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+      @if (stale()) {
+        <div class="actions"><button class="button button--quiet" type="button" (click)="reread()" [disabled]="busy()">Read it again</button><span class="note">Your edit to the basics is still in the form; read again, then save it once more.</span></div>
+      }
 
       <!-- The basics -->
       <form class="panel" [formGroup]="basics" (ngSubmit)="saveBasics()" novalidate>
@@ -98,7 +114,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
         <section class="panel">
           <h2 class="panel__title">Cover</h2>
           @if (cover(); as c) {
-            <img class="cover" [src]="url(c.storageKey)" [alt]="c.altText ?? ''" />
+            <img class="cover" [src]="url(c.storageKey)" [alt]="c.altText" />
           } @else {
             <p class="note">No cover yet. A piece cannot be published without one.</p>
           }
@@ -114,14 +130,10 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
           </div>
           <div class="actions">
             <button class="button button--quiet" type="button" (click)="uploadCover()" [disabled]="!file() || !alt() || busy()">Upload and set as cover</button>
-            @if (library().length) {
-              <span class="note">or</span>
-              <select class="input" style="inline-size:auto" [value]="pickedCover()" (change)="pickedCover.set(asInput($event).value)">
-                <option value="">Choose from the library…</option>
-                @for (m of library(); track m.id) { @if (m.kind !== 'Video') { <option [value]="m.id">{{ m.altText || m.storageKey }}</option> } }
-              </select>
-              <button class="button button--quiet" type="button" (click)="useCover()" [disabled]="!pickedCover() || busy()">Use as cover</button>
-            }
+          </div>
+          <div class="field">
+            <span class="field__label">Or choose from the library</span>
+            <folio-media-picker [value]="w.coverImageId ?? null" label="Cover" (picked)="useCover($event)" />
           </div>
         </section>
 
@@ -149,9 +161,18 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
               <div class="block__bar">
                 <span class="state">{{ kindName(b.type) }}</span>
                 <span class="actions">
+                  @if (!b.id) {
+                    <span class="note">not saved</span>
+                    @if (appendable(i)) { <button class="button button--quiet" type="button" (click)="append(i)" [disabled]="busy()">Save this block</button> }
+                  }
                   <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="i === 0">Up</button>
                   <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="i === blocks().length - 1">Down</button>
-                  <button class="button button--danger" type="button" (click)="remove(i)">Remove</button>
+                  @if (b.id && removing() === b.id) {
+                    <button class="button button--danger" type="button" (click)="removeStored(i)" [disabled]="busy()">Yes, remove it now</button>
+                    <button class="button button--quiet" type="button" (click)="removing.set(null)">Keep it</button>
+                  } @else {
+                    <button class="button button--danger" type="button" (click)="b.id ? removing.set(b.id) : remove(i)">Remove</button>
+                  }
                 </span>
               </div>
               @switch (kind(b.type)) {
@@ -161,11 +182,8 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
                 }
                 @case ('Media') {
                   <div class="row row--2">
-                    <label class="field"><span class="field__label">Media</span>
-                      <select class="input" [value]="b.mediaId ?? ''" (change)="set(i, 'mediaId', asInput($event).value || null)">
-                        <option value="">Choose an upload…</option>
-                        @for (m of library(); track m.id) { <option [value]="m.id">{{ m.altText || m.storageKey }}</option> }
-                      </select></label>
+                    <div class="field"><span class="field__label">Picture or film</span>
+                      <folio-media-picker [value]="b.mediaId ?? null" [kinds]="['Image', 'Video']" [label]="'Media for block ' + (i + 1)" (picked)="set(i, 'mediaId', $event?.id ?? null)" /></div>
                     <label class="field"><span class="field__label">Width</span>
                       <select class="input" [value]="b.mediaLayout ?? 'Inline'" (change)="set(i, 'mediaLayout', asInput($event).value)">
                         <option value="Inline">Reading column</option><option value="Wide">Wide</option><option value="FullBleed">Edge to edge</option>
@@ -214,14 +232,10 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
                 }
                 @case ('Comparison') {
                   <div class="row row--3">
-                    <label class="field"><span class="field__label">Before</span>
-                      <select class="input" [value]="b.beforeMediaId ?? ''" (change)="set(i, 'beforeMediaId', asInput($event).value || null)">
-                        <option value="">Choose…</option>@for (m of library(); track m.id) { <option [value]="m.id">{{ m.altText || m.storageKey }}</option> }
-                      </select></label>
-                    <label class="field"><span class="field__label">After</span>
-                      <select class="input" [value]="b.afterMediaId ?? ''" (change)="set(i, 'afterMediaId', asInput($event).value || null)">
-                        <option value="">Choose…</option>@for (m of library(); track m.id) { <option [value]="m.id">{{ m.altText || m.storageKey }}</option> }
-                      </select></label>
+                    <div class="field"><span class="field__label">Before</span>
+                      <folio-media-picker [value]="b.beforeMediaId ?? null" [label]="'Before, block ' + (i + 1)" (picked)="set(i, 'beforeMediaId', $event?.id ?? null)" /></div>
+                    <div class="field"><span class="field__label">After</span>
+                      <folio-media-picker [value]="b.afterMediaId ?? null" [label]="'After, block ' + (i + 1)" (picked)="set(i, 'afterMediaId', $event?.id ?? null)" /></div>
                     <label class="field"><span class="field__label">How</span>
                       <select class="input" [value]="b.comparisonMode ?? 'Slider'" (change)="set(i, 'comparisonMode', asInput($event).value)">
                         <option value="Slider">Slider</option><option value="SideBySide">Side by side</option><option value="Toggle">Toggle</option>
@@ -235,7 +249,27 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
           }
 
           <div class="actions">
-            <button class="button" type="button" (click)="saveBlocks()" [disabled]="busy()">Save the content</button>
+            <button class="button" type="button" (click)="saveBlocks()" [disabled]="busy() || !blocksDirty()">Save the content</button>
+            @if (blocksDirty()) { <span class="note">Unsaved changes to the content.</span> }
+          </div>
+        </section>
+
+        <folio-facets-editor [item]="w" (saved)="refresh()" />
+        <folio-work-tags [item]="w" (saved)="refresh()" />
+        <folio-work-layout [item]="w" (saved)="refresh()" />
+        <folio-work-schedule [item]="w" (saved)="refresh()" />
+
+        <!-- To the bin -->
+        <section class="panel">
+          <h2 class="panel__title">Move to the bin</h2>
+          <p class="note">Hidden everywhere and out of the work list, with its references kept. It can be restored from the bin, or destroyed there for good.</p>
+          <div class="actions">
+            @if (confirmBin()) {
+              <button class="button button--danger" type="button" (click)="toBin()" [disabled]="busy()">Yes, move {{ w.title }} to the bin</button>
+              <button class="button button--quiet" type="button" (click)="confirmBin.set(false)">Keep it</button>
+            } @else {
+              <button class="button button--danger" type="button" (click)="confirmBin.set(true)" [disabled]="busy()">Move to the bin</button>
+            }
           </div>
         </section>
       }
@@ -249,6 +283,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
 })
 export class WorkEditor {
   private readonly api = inject(AdminApi);
+  private readonly work = inject(WorkApi);
   private readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -257,16 +292,21 @@ export class WorkEditor {
   private readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
 
   readonly item = signal<WorkItem | null>(null);
+  /** The version the last read answered; the basics save sends it back as If-Match. */
+  private etag: string | null = null;
   readonly blocks = signal<Block[]>([]);
   readonly disciplines = signal<Discipline[]>([]);
   readonly chosen = signal(new Set<string>());
-  readonly library = signal<MediaAsset[]>([]);
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
+  /** The basics save lost a race: somebody saved the piece after it was read here. */
+  readonly stale = signal(false);
   readonly newKind = signal<string>('RichText');
   readonly file = signal<File | null>(null);
   readonly alt = signal('');
-  readonly pickedCover = signal('');
+  /** The stored block whose removal is waiting for its second click. */
+  readonly removing = signal<string | null>(null);
+  readonly confirmBin = signal(false);
 
   readonly basics = this.fb.group({
     title: ['', Validators.required],
@@ -280,12 +320,16 @@ export class WorkEditor {
     const w = this.item();
     if (!w?.coverImageId) return null;
     const fromItem = w.media.find(m => m.id === w.coverImageId);
-    if (fromItem) return { storageKey: fromItem.url, altText: fromItem.altText ?? '' };
-    const fromLibrary = this.library().find(m => m.id === w.coverImageId);
-    return fromLibrary ? { storageKey: fromLibrary.storageKey, altText: fromLibrary.altText ?? '' } : null;
+    return fromItem ? { storageKey: fromItem.url, altText: fromItem.altText ?? '' } : null;
   });
 
+  /** Whether the list on screen differs from the one stored. */
+  readonly blocksDirty = computed(() => JSON.stringify(this.blocks()) !== JSON.stringify(this.item()?.blocks ?? []));
+
   constructor() {
+    // A piece just created from a repository arrives with what the import did.
+    const arrived = this.router.getCurrentNavigation()?.extras.state?.['note'];
+    if (typeof arrived === 'string') this.note.set({ text: arrived, bad: false });
     effect(() => {
       const id = this.id();
       if (id) void this.load(id);
@@ -294,32 +338,64 @@ export class WorkEditor {
     void this.loadLists();
   }
 
-  private async load(id: string): Promise<void> {
+  /**
+   * Reads the piece. `keepEdits` is for the panels that save on their own: their save re-reads
+   * the piece, and the reading must not throw away what the owner has typed into the basics or
+   * the content and not saved yet.
+   */
+  private async load(id: string, keepEdits = false): Promise<void> {
     try {
-      const w = await firstValueFrom(this.api.workItem(id));
+      const { value: w, etag } = await firstValueFrom(this.work.item(id));
+      const keepBlocks = keepEdits && this.blocksDirty();
+      const keepBasics = keepEdits && this.basics.dirty;
+      this.etag = etag;
       this.item.set(w);
-      this.blocks.set(w.blocks.map(b => ({ ...b })));
-      this.chosen.set(new Set(w.disciplineIds));
-      this.basics.reset({ title: w.title, summary: w.summary, slug: w.slug, start: w.start.slice(0, 10), end: w.end?.slice(0, 10) ?? '' });
+      if (!keepBlocks) this.blocks.set(w.blocks.map(b => ({ ...b })));
+      if (!keepBasics) {
+        this.chosen.set(new Set(w.disciplineIds));
+        this.basics.reset({ title: w.title, summary: w.summary, slug: w.slug, start: w.start.slice(0, 10), end: w.end?.slice(0, 10) ?? '' });
+      }
     } catch (e) {
       this.fail(e);
     }
   }
 
+  /** A panel below saved: read the piece again and keep what is being edited up here. */
+  refresh(): void {
+    const w = this.item();
+    if (w) void this.load(w.id, true);
+  }
+
+  /** After a lost race: the new version, with the owner's unsaved basics left in the form. */
+  async reread(): Promise<void> {
+    const w = this.item();
+    if (!w) return;
+    await this.load(w.id, true);
+    this.stale.set(false);
+    this.note.set(null);
+  }
+
   private async loadLists(): Promise<void> {
     try { this.disciplines.set(await firstValueFrom(this.api.disciplines())); } catch { /* the checkboxes stay away */ }
-    try { this.library.set((await firstValueFrom(this.api.media())).items); } catch { /* no library, no picker */ }
   }
 
   async saveBasics(): Promise<void> {
     if (this.basics.invalid) return;
     const v = this.basics.getRawValue();
     const portfolio = this.session.portfolio();
+    this.stale.set(false);
     await this.run(async () => {
       if (this.item()) {
-        await firstValueFrom(this.api.updateBasics(this.item()!.id, { title: v.title, summary: v.summary, start: v.start, end: v.end || null }));
-        await firstValueFrom(this.api.setDisciplines(this.item()!.id, [...this.chosen()]));
-        await this.load(this.item()!.id);
+        const id = this.item()!.id;
+        try {
+          await firstValueFrom(this.work.updateBasics(id, { title: v.title, summary: v.summary, start: v.start, end: v.end || null }, this.etag));
+        } catch (e) {
+          if ((e as ApiProblem).code === 'concurrency.version_mismatch') this.stale.set(true);
+          throw e;
+        }
+        await firstValueFrom(this.api.setDisciplines(id, [...this.chosen()]));
+        this.basics.markAsPristine();
+        await this.load(id, true);
         this.ok('Saved.');
       } else {
         if (!portfolio) throw { title: 'No portfolio to add to.' };
@@ -341,6 +417,56 @@ export class WorkEditor {
     });
   }
 
+  /** A new block can go on its own when it is last and nothing else in the list has changed. */
+  appendable(i: number): boolean {
+    const list = this.blocks();
+    const stored = this.item()?.blocks ?? [];
+    return i === list.length - 1 && !list[i].id && JSON.stringify(list.slice(0, -1)) === JSON.stringify(stored);
+  }
+
+  async append(i: number): Promise<void> {
+    const w = this.item();
+    const b = this.blocks()[i];
+    if (!w || !b) return;
+    await this.run(async () => {
+      const count = await firstValueFrom(this.work.appendBlock(w.id, b));
+      await this.load(w.id);
+      this.ok(`The block is saved; ${count} in all.`);
+    });
+  }
+
+  /**
+   * A stored block, removed on the server at once. Edits to the other blocks stay on screen: the
+   * server closes the gap, and the list here does the same.
+   */
+  async removeStored(i: number): Promise<void> {
+    const w = this.item();
+    const b = this.blocks()[i];
+    if (!w || !b?.id) return;
+    const blockId = b.id;
+    const clean = !this.blocksDirty();
+    await this.run(async () => {
+      const count = await firstValueFrom(this.work.removeBlock(w.id, blockId));
+      this.removing.set(null);
+      if (clean) {
+        await this.load(w.id);
+      } else {
+        this.blocks.update(list => list.filter(x => x.id !== blockId));
+        this.item.update(x => (x ? { ...x, blocks: x.blocks.filter(y => y.id !== blockId) } : x));
+      }
+      this.ok(`The block is removed; ${count} left.`);
+    });
+  }
+
+  async toBin(): Promise<void> {
+    const w = this.item();
+    if (!w) return;
+    await this.run(async () => {
+      await firstValueFrom(this.work.delete(w.id));
+      await this.router.navigate(['/admin/work/bin']);
+    });
+  }
+
   async uploadCover(): Promise<void> {
     const w = this.item();
     const f = this.file();
@@ -348,20 +474,18 @@ export class WorkEditor {
     await this.run(async () => {
       const asset = await firstValueFrom(this.api.upload(f, this.alt()));
       await firstValueFrom(this.api.setCover(w.id, asset.id));
-      this.library.update(l => [asset, ...l]);
-      await this.load(w.id);
+      await this.load(w.id, true);
       this.file.set(null);
       this.ok('The cover is set.');
     });
   }
 
-  async useCover(): Promise<void> {
+  async useCover(m: MediaAsset | null): Promise<void> {
     const w = this.item();
-    const id = this.pickedCover();
-    if (!w || !id) return;
+    if (!w || !m) return;
     await this.run(async () => {
-      await firstValueFrom(this.api.setCover(w.id, id));
-      await this.load(w.id);
+      await firstValueFrom(this.api.setCover(w.id, m.id));
+      await this.load(w.id, true);
       this.ok('The cover is set.');
     });
   }
@@ -369,13 +493,13 @@ export class WorkEditor {
   async publish(): Promise<void> {
     const w = this.item();
     if (!w) return;
-    await this.run(async () => { await firstValueFrom(this.api.publish(w.id)); await this.load(w.id); this.ok('Published.'); });
+    await this.run(async () => { await firstValueFrom(this.api.publish(w.id)); await this.load(w.id, true); this.ok('Published.'); });
   }
 
   async unpublish(): Promise<void> {
     const w = this.item();
     if (!w) return;
-    await this.run(async () => { await firstValueFrom(this.api.unpublish(w.id)); await this.load(w.id); this.ok('Taken down.'); });
+    await this.run(async () => { await firstValueFrom(this.api.unpublish(w.id)); await this.load(w.id, true); this.ok('Taken down.'); });
   }
 
   // --- blocks -----------------------------------------------------------------------------------

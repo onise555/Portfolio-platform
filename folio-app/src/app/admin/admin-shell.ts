@@ -11,8 +11,8 @@ interface NavGroup { title: string; items: NavItem[]; }
 
 /**
  * The owner's shell: the screens in a sidebar, grouped by what the owner is doing - making the
- * content, seeing who came, shaping the site, the studio, and the settings - who is signed in,
- * and the way out.
+ * content, seeing who came, shaping the site, the studio, the settings, and the system looking at
+ * itself - who is signed in, and the way out.
  *
  * Every owner route the API has is one of these entries; a screen that is not in this list is
  * a screen the owner cannot find. On a narrow screen the sidebar folds behind a "Menu" button
@@ -60,6 +60,9 @@ interface NavGroup { title: string; items: NavItem[]; }
       </aside>
 
       <main class="shell__main">
+        @if (!session.portfolio()) {
+          <p class="shell__first">This account has no portfolio yet. <a routerLink="/admin/portfolio/new">Create it</a>; the other screens fill it in.</p>
+        }
         <router-outlet />
       </main>
     </div>
@@ -120,6 +123,7 @@ interface NavGroup { title: string; items: NavItem[]; }
     .shell__link { font: inherit; color: var(--folio-text); background: none; border: 0; padding: 0; text-align: start; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--folio-text) 30%, transparent); text-underline-offset: 0.18em; }
 
     .shell__main { padding: var(--folio-space-4) var(--folio-space-3); min-inline-size: 0; }
+    .shell__first { margin: 0 0 var(--folio-space-4); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); font-size: var(--folio-step--1); }
     @media (min-width: 960px) { .shell__main { padding: var(--folio-space-5) var(--folio-space-6); } }
   `
 })
@@ -168,6 +172,14 @@ export class AdminShell {
       { label: 'Notifications', path: '/admin/notifications', icon: 'telegram' },
       { label: 'Account & security', path: '/admin/account', icon: 'user', exact: true },
       { label: 'Users', path: '/admin/account/users', icon: 'user' }
+    ] },
+    { title: 'System', items: [
+      { label: 'Integrations', path: '/admin/system/integrations', icon: 'link' },
+      { label: 'Audit log', path: '/admin/system/audit', icon: 'check' },
+      { label: 'Outbox', path: '/admin/system/outbox', icon: 'mail' },
+      { label: 'Error codes', path: '/admin/system/errors', icon: 'wrench' },
+      { label: 'Composition schema', path: '/admin/system/schema', icon: 'layers' },
+      { label: 'Architecture', path: '/admin/system/architecture', icon: 'code' }
     ] }
   ];
 

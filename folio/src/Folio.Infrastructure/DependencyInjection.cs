@@ -150,6 +150,11 @@ public static class DependencyInjection
         services.AddHttpClient<Notifications.ITelegramClient, Notifications.TelegramClient>().AddFolioResilience();
         services.AddScoped<INotificationSender, Notifications.TelegramSender>();
         services.AddScoped<Notifications.TelegramWebhookProcessor>();
+        // The setup around the channels: the bot's name and webhook, the one-time link codes a
+        // t.me link carries, and the no-secrets account of what the server can send on.
+        services.AddScoped<ITelegramBot, Notifications.TelegramBot>();
+        services.AddScoped<ITelegramLinkCodes, Notifications.TelegramLinkCodes>();
+        services.AddScoped<IIntegrationStatus, Notifications.IntegrationStatus>();
         // SPEC 7.3: the challenge on public forms. Off without a secret, like every integration.
         services.AddHttpClient<ITurnstileVerifier, Security.TurnstileVerifier>().AddFolioResilience();
 

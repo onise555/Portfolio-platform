@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Notifications;
@@ -244,14 +245,20 @@ public sealed class SmsSender : INotificationSender, IOptionalSender
 public sealed class WebPushOptions
 {
     /// <summary>
-    /// The VAPID key pair that identifies this application to a push service. Without it a push
+    /// The VAPID key pair that identifies this application to a push service (RFC 8292): the
+    /// public key a browser subscribes with, base64url (a 65-byte uncompressed P-256 point), and
+    /// the private scalar that signs every request, base64url (32 bytes). Without them a push
     /// service refuses the request outright, which is why every send checks first.
+    /// <c>node folio/scripts/vapid-keys.mjs</c> prints a fresh pair.
     /// </summary>
     public string PublicKey { get; set; } = string.Empty;
 
     public string PrivateKey { get; set; } = string.Empty;
 
-    /// <summary>A contact the push service can use if this application starts misbehaving.</summary>
+    /// <summary>
+    /// A contact the push service can use if this application starts misbehaving - a mailto: or an
+    /// https: address. Sent as the token's subject; left out when empty.
+    /// </summary>
     public string Subject { get; set; } = string.Empty;
 
     public bool IsConfigured =>
@@ -259,28 +266,42 @@ public sealed class WebPushOptions
 }
 
 /// <summary>
-/// Web push, the last of SPEC 5's four channels.
+/// Web push, the last of SPEC 5's four channels: signed (RFC 8292) and encrypted (RFC 8291).
 ///
-/// <para>The address here is the browser's push subscription endpoint. This sender posts to it
-/// and reports what happened; it does not encrypt a payload, which means the notification arrives
-/// as a wake-up rather than as content. That is a deliberate limit and it is stated rather than
-/// hidden: a half-implemented encryption would be worse than none, and a wake-up that makes the
-/// owner open the admin is enough for every kind SPEC 5 lists.</para>
+/// <para>The address is the browser's push endpoint. The subscription's two keys never leave the
+/// server, so they are looked up here by that endpoint; the notice is sealed to them and the
+/// request signed with the VAPID key, which is what a push service requires before it will carry
+/// a payload at all. The service worker then shows the subject and the body, and opens the admin
+/// when the notification is clicked.</para>
+///
+/// <para>Earlier this posted an empty, unsigned request and said so: a wake-up with no content.
+/// The push services refuse that from an application that subscribed with a VAPID key, so in
+/// practice nothing arrived. Now a notice arrives as itself.</para>
 ///
 /// <para>A push service answering 404 or 410 means the subscription is dead - the browser was
 /// uninstalled or the permission revoked - and that is reported as success, because retrying a
-/// subscription that no longer exists can never work.</para>
+/// subscription that no longer exists can never work. A subscription the settings no longer hold
+/// is the same case, seen from this side.</para>
 /// </summary>
 public sealed class WebPushSender : INotificationSender, IOptionalSender
 {
+    /// <summary>Where a click lands: the admin, which says what the notice was about.</summary>
+    public const string OpenUrl = "/admin";
+
     private readonly HttpClient _http;
     private readonly IOptions<WebPushOptions> _options;
+    private readonly FolioDbContext _db;
+    private readonly IDateTimeProvider _clock;
     private readonly ILogger<WebPushSender> _logger;
 
-    public WebPushSender(HttpClient http, IOptions<WebPushOptions> options, ILogger<WebPushSender> logger)
+    public WebPushSender(
+        HttpClient http, IOptions<WebPushOptions> options, FolioDbContext db,
+        IDateTimeProvider clock, ILogger<WebPushSender> logger)
     {
         _http = http;
         _options = options;
+        _db = db;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -298,15 +319,35 @@ public sealed class WebPushSender : INotificationSender, IOptionalSender
             return Result.Fail(new Error("webpush.not_configured", "No VAPID key pair is set."));
         }
 
-        if (string.IsNullOrWhiteSpace(address))
+        if (Endpoint(address) is not { } endpoint)
             return Result.Fail(new Error("webpush.no_subscription", "No push subscription to send to."));
+
+        using var vapid = VapidKeys.TryLoad(options.PublicKey, options.PrivateKey);
+        if (vapid is null)
+        {
+            _logger.LogError("WebPush:PublicKey and WebPush:PrivateKey are not a P-256 key pair; {Subject} was not sent.", subject);
+            return Result.Fail(new Error("webpush.keys_invalid",
+                "The VAPID keys are not a P-256 key pair in base64url; generate a pair with folio/scripts/vapid-keys.mjs."));
+        }
+
+        var subscription = await Find(address, ct);
+        if (subscription is null)
+        {
+            _logger.LogInformation("Push subscription is no longer held; {Subject} was dropped.", subject);
+            return Result.Ok();
+        }
+
+        var sealedBody = WebPushCrypto.Encrypt(Payload(subject, body), subscription.P256dh, subscription.Auth);
+        if (sealedBody is null)
+        {
+            // Keys a browser could never decrypt with. Nothing a retry can fix; dropped, loudly.
+            _logger.LogWarning("Push subscription {SubscriptionId} has unusable keys; {Subject} was dropped.", subscription.Id.Value, subject);
+            return Result.Ok();
+        }
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, address);
-            request.Headers.TryAddWithoutValidation("TTL", "3600");
-            request.Headers.TryAddWithoutValidation("Urgency", "normal");
-
+            using var request = Request(endpoint, sealedBody, vapid.Authorization(endpoint, options.Subject, _clock.UtcNow));
             var response = await _http.SendAsync(request, ct);
 
             // The subscription is gone. Reported as success because no number of retries brings
@@ -327,5 +368,51 @@ public sealed class WebPushSender : INotificationSender, IOptionalSender
             _logger.LogWarning(ex, "Web push failed for {Subject}.", subject);
             return Result.Fail(new Error("webpush.unreachable", "The push service could not be reached."));
         }
+    }
+
+    /// <summary>A push endpoint is an absolute http(s) address; anything else, blank included, is no subscription.</summary>
+    private static Uri? Endpoint(string? address) =>
+        !string.IsNullOrWhiteSpace(address) && Uri.TryCreate(address, UriKind.Absolute, out var uri)
+        && (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+            || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal))
+            ? uri
+            : null;
+
+    /// <summary>RFC 8030: the sealed body, how long the service may hold it, and who is asking.</summary>
+    private static HttpRequestMessage Request(Uri endpoint, byte[] sealedBody, string authorization)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = new ByteArrayContent(sealedBody) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        request.Content.Headers.ContentEncoding.Add("aes128gcm");
+        request.Headers.TryAddWithoutValidation("TTL", "3600");
+        request.Headers.TryAddWithoutValidation("Urgency", "normal");
+        request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        return request;
+    }
+
+    /// <summary>
+    /// What the service worker reads: a title, a body and where a click goes. The body is cut to
+    /// fit one record rather than refused - a long notice is still worth its first lines.
+    /// </summary>
+    public static byte[] Payload(string subject, string body)
+    {
+        var text = body;
+        while (true)
+        {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { title = subject, body = text, url = OpenUrl });
+            if (bytes.Length <= WebPushCrypto.MaxPlaintext || text.Length == 0) return bytes;
+            text = text[..Math.Max(0, text.Length - Math.Max(64, text.Length / 4))].TrimEnd() + (text.Length > 1 ? "…" : string.Empty);
+        }
+    }
+
+    /// <summary>
+    /// The subscription behind an endpoint. The browsers live in the settings' document column,
+    /// one row per portfolio, so the rows are read and searched here rather than queried.
+    /// </summary>
+    private async Task<PushSubscription?> Find(string endpoint, CancellationToken ct)
+    {
+        var rows = await _db.NotificationSettings.AsNoTracking().ToListAsync(ct);
+        return rows.SelectMany(r => r.PushSubscriptions)
+            .FirstOrDefault(p => string.Equals(p.Endpoint, endpoint, StringComparison.Ordinal));
     }
 }

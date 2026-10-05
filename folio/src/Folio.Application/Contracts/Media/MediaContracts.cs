@@ -18,4 +18,20 @@ public sealed record MediaAssetDto(
     /// "processing" under a picture that renders fine would be describing the server, not the
     /// image.
     /// </summary>
-    string Status, string? StatusReason);
+    string Status, string? StatusReason,
+
+    /// <summary>
+    /// The filing the library-details route writes - what the owner calls it, what it arrived
+    /// as, its digest, its licence and the attribution the licence asks for. The route replaces
+    /// all five at once, and they were never read back: an editor could not show what was stored,
+    /// so saving one of them blanked the other four.
+    /// </summary>
+    string? Title = null, string? OriginalFileName = null, string? Checksum = null,
+    string? License = null, string? Attribution = null,
+
+    /// <summary>
+    /// How many places point at it - covers, blocks, facets, logos, a page's social image - which
+    /// is the number a delete is refused with. Counted on the single read only; a list leaves it
+    /// null rather than walk every reference once per row.
+    /// </summary>
+    int? Usages = null);

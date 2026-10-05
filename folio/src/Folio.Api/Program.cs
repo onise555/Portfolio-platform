@@ -405,6 +405,7 @@ try
     app.MapSearchEndpoints();
     app.MapVisitEndpoints();
     app.MapTelegramEndpoints();
+    app.MapIntegrationEndpoints();
     app.MapOpsEndpoints();
 
     Log.Information("Folio API starting with the {Provider} provider.", provider);

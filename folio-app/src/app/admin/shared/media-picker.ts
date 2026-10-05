@@ -12,7 +12,9 @@ import { AdminApi, MediaAsset } from '../admin-api';
  * library as a grid of squares with an upload at the front. Choosing emits the asset; "None"
  * emits null, so the field can be cleared. The library is read once, when first opened, and
  * an upload joins it at the front and is chosen at once - the owner who uploads a logo means
- * that logo. Only images are offered: a logo is never a film.
+ * that logo. Only images are offered unless the field says otherwise: a logo is never a film,
+ * but a film facet's video is, and a generation step's output can be either; `kinds` names
+ * which, and a film is shown by its first frame.
  */
 @Component({
   selector: 'folio-media-picker',
@@ -22,7 +24,11 @@ import { AdminApi, MediaAsset } from '../admin-api';
     <div class="picker">
       <div class="picker__current">
         @if (chosen(); as m) {
-          <img class="picker__thumb" [src]="url(m)" [alt]="m.altText || ''" />
+          @if (m.kind === 'Video') {
+            <video class="picker__thumb" [src]="url(m)" muted preload="metadata" [attr.aria-label]="m.altText || 'Film'"></video>
+          } @else {
+            <img class="picker__thumb" [src]="url(m)" [alt]="m.altText || ''" />
+          }
         } @else if (value()) {
           <span class="picker__thumb picker__thumb--blank" aria-hidden="true">?</span>
         } @else {
@@ -37,8 +43,8 @@ import { AdminApi, MediaAsset } from '../admin-api';
       @if (open()) {
         <div class="picker__panel">
           <label class="picker__upload">
-            <input type="file" accept="image/*" (change)="upload($event)" [disabled]="busy()" />
-            <span>{{ busy() ? 'Uploading…' : 'Upload a new image' }}</span>
+            <input type="file" [attr.accept]="accept()" (change)="upload($event)" [disabled]="busy()" />
+            <span>{{ busy() ? 'Uploading…' : uploadLabel() }}</span>
           </label>
           @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p.detail || p.title }}</p> }
           @if (library() === null) {
@@ -48,11 +54,15 @@ import { AdminApi, MediaAsset } from '../admin-api';
               @for (m of images(); track m.id) {
                 <li>
                   <button type="button" class="picker__item" role="option" [attr.aria-selected]="m.id === value()" [class.picker__item--on]="m.id === value()" (click)="choose(m)" [title]="m.altText || ''">
-                    <img [src]="url(m)" [alt]="m.altText || ''" loading="lazy" />
+                    @if (m.kind === 'Video') {
+                      <video [src]="url(m)" muted preload="metadata" [attr.aria-label]="m.altText || 'Film'"></video>
+                    } @else {
+                      <img [src]="url(m)" [alt]="m.altText || ''" loading="lazy" />
+                    }
                   </button>
                 </li>
               } @empty {
-                <li class="empty">The library is empty. Upload the first image above.</li>
+                <li class="empty">Nothing of this kind in the library yet. Upload the first one above.</li>
               }
             </ul>
           }
@@ -70,7 +80,7 @@ import { AdminApi, MediaAsset } from '../admin-api';
     .picker__upload input { font: inherit; }
     .picker__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--folio-space-2); max-block-size: 320px; overflow: auto; }
     .picker__item { display: block; inline-size: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); overflow: hidden; cursor: pointer; }
-    .picker__item img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    .picker__item img, .picker__item video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
     .picker__item:hover { border-color: var(--folio-text); }
     .picker__item--on { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
   `
@@ -82,6 +92,8 @@ export class MediaPicker {
   readonly value = input<string | null | undefined>(null);
   /** What the grid is for, for assistive technology: "Logo for Google". */
   readonly label = input('Choose an image');
+  /** Which kinds of media the field takes: `Image`, `Video`, `Model`. Images unless named. */
+  readonly kinds = input<readonly string[]>(['Image']);
 
   /** The asset chosen, or null when the field is cleared. */
   readonly picked = output<MediaAsset | null>();
@@ -91,7 +103,12 @@ export class MediaPicker {
   readonly problem = signal<ApiProblem | null>(null);
   readonly library = signal<MediaAsset[] | null>(null);
 
-  readonly images = computed(() => (this.library() ?? []).filter(m => m.kind === 'Image'));
+  readonly images = computed(() => { const k = this.kinds(); return (this.library() ?? []).filter(m => k.includes(m.kind)); });
+  readonly accept = computed(() => this.kinds().map(k => k === 'Video' ? 'video/*' : k === 'Model' ? '.glb,.gltf,model/*' : 'image/*').join(','));
+  readonly uploadLabel = computed(() => {
+    const k = this.kinds();
+    return k.length === 1 && k[0] === 'Video' ? 'Upload a new film' : k.length > 1 ? 'Upload a new file' : 'Upload a new image';
+  });
   readonly chosen = computed(() => {
     const id = this.value();
     return id ? (this.library() ?? []).find(m => m.id === id) ?? null : null;
@@ -133,6 +150,7 @@ export class MediaPicker {
   }
 
   url(m: MediaAsset): string {
+    if (m.kind === 'Video') return this.api.mediaUrl(m.storageKey);
     const small = [...(m.variants ?? [])].sort((a, b) => (a.width ?? 0) - (b.width ?? 0))[0];
     return this.api.mediaUrl(small?.storageKey ?? m.storageKey);
   }

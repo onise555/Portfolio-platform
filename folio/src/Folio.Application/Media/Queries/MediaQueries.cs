@@ -27,17 +27,26 @@ public sealed record GetMediaAssetQuery(Guid ActorId, Guid MediaId) : IQuery<Med
 public sealed class GetMediaAssetHandler : IQueryHandler<GetMediaAssetQuery, MediaAssetDto>
 {
     private readonly IMediaAssetRepository _media;
+    private readonly IReferenceGuard _references;
 
-    public GetMediaAssetHandler(IMediaAssetRepository media) => _media = media;
+    public GetMediaAssetHandler(IMediaAssetRepository media, IReferenceGuard references)
+    {
+        _media = media;
+        _references = references;
+    }
 
     public async Task<Result<MediaAssetDto>> Handle(GetMediaAssetQuery q, CancellationToken ct)
     {
         var asset = await _media.GetById(new MediaId(q.MediaId), ct);
         // Not-found rather than forbidden for an asset somebody else owns: whether an id exists
         // is not a signed-in stranger's business either.
-        return asset is null || asset.OwnerId.Value != q.ActorId
-            ? Result<MediaAssetDto>.Fail(ApplicationErrors.MediaNotFound)
-            : Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset));
+        if (asset is null || asset.OwnerId.Value != q.ActorId)
+            return Result<MediaAssetDto>.Fail(ApplicationErrors.MediaNotFound);
+
+        // The same count a delete is refused with, so the detail can say "used in 3 places"
+        // before the owner tries.
+        var usages = await _references.CountUsages(ReferencedResource.Media, q.MediaId, ct);
+        return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset, usages));
     }
 }
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiProblem } from '../core/api/models';
 import { PasskeySignIn } from './account/passkey-sign-in';
 import { AdminSession } from './admin-session';
@@ -8,11 +8,11 @@ import { AdminSession } from './admin-session';
 /**
  * Sign in. Email, password, and the second-factor code when the account asks for one. The
  * API answers one failure code for every reason so the form cannot be used to enumerate
- * accounts; the form says the same thing back.
+ * accounts; the form says the same thing back. A forgotten password is one link away.
  */
 @Component({
   selector: 'folio-admin-login',
-  imports: [ReactiveFormsModule, PasskeySignIn],
+  imports: [ReactiveFormsModule, RouterLink, PasskeySignIn],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -42,6 +42,7 @@ import { AdminSession } from './admin-session';
 
         <div class="actions">
           <button class="button" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
+          <a class="login__forgot" routerLink="/admin/forgot">Forgot the password</a>
         </div>
         <folio-passkey-sign-in (signedIn)="landed()" />
       </form>
@@ -51,6 +52,7 @@ import { AdminSession } from './admin-session';
     .login { min-block-size: 100svh; display: grid; place-items: center; padding: var(--folio-space-4); }
     .login__form { inline-size: min(100%, 26rem); }
     .login__title { font-size: var(--folio-step-3); }
+    .login__forgot { font-size: var(--folio-step--1); color: var(--folio-text-muted); min-block-size: 44px; display: inline-flex; align-items: center; }
   `
 })
 export class AdminLogin {

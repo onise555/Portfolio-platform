@@ -22,6 +22,12 @@ public sealed class RecordingTelegramClient : ITelegramClient
 
     public List<(string ChatId, long MessageId, string Html)> Edited { get; } = new();
 
+    /// <summary>Every setWebhook, in order; getWebhookInfo answers the last one.</summary>
+    public List<(string Url, string Secret)> Webhooks { get; } = new();
+
+    /// <summary>The name getMe answers, which the t.me link names.</summary>
+    public const string Username = "folio_guardrails_bot";
+
     public bool IsConfigured => true;
 
     public Task<Result> SendMessage(string chatId, string html, TelegramReplyMarkup? markup, CancellationToken ct)
@@ -40,5 +46,20 @@ public sealed class RecordingTelegramClient : ITelegramClient
     {
         lock (_gate) Edited.Add((chatId, messageId, html));
         return Task.FromResult(Result.Ok());
+    }
+
+    public Task<Result<string>> GetMe(CancellationToken ct) => Task.FromResult(Result<string>.Ok(Username));
+
+    public Task<Result> SetWebhook(string url, string secretToken, CancellationToken ct)
+    {
+        lock (_gate) Webhooks.Add((url, secretToken));
+        return Task.FromResult(Result.Ok());
+    }
+
+    public Task<Result<TelegramWebhookInfo>> GetWebhookInfo(CancellationToken ct)
+    {
+        lock (_gate)
+            return Task.FromResult(Result<TelegramWebhookInfo>.Ok(
+                new TelegramWebhookInfo(Webhooks.Count == 0 ? null : Webhooks[^1].Url, 0, null, null)));
     }
 }

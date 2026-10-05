@@ -1,3 +1,4 @@
+using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
 using Folio.Application.Media;
@@ -157,11 +158,23 @@ public static class ReachabilityUseCaseTests
                 }), default),
             "transfer details and variants recorded");
 
-        var read = new GetMediaAssetHandler(w.Media);
+        var read = new GetMediaAssetHandler(w.Media, w.Guard);
         var dto = await read.Handle(new GetMediaAssetQuery(owner, asset.Value), default);
         Check.True(dto.Value.FocalX == 0.5m && dto.Value.Placeholder == "LEHV6n"
                    && dto.Value.ContentType == "image/png" && dto.Value.Variants.Count == 2,
             "every one of the new fields reaches the wire");
+
+        // The filing was written and never read back, so an editor saving one field blanked the
+        // other four. Now the single read carries all five, and the count a delete is refused with.
+        Check.Ok(await new SetMediaLibraryDetailsHandler(w.Media, w.Uow).Handle(new SetMediaLibraryDetailsCommand(
+                owner, asset.Value, "Rooftop, night", "IMG_2041.png", null, "CC BY 4.0", "Photo: N. N."), default),
+            "the library details are written");
+        w.Guard.Usages[(ReferencedResource.Media, asset.Value)] = 3;
+        var filed = await read.Handle(new GetMediaAssetQuery(owner, asset.Value), default);
+        Check.True(filed.Value.Title == "Rooftop, night" && filed.Value.OriginalFileName == "IMG_2041.png"
+                   && filed.Value.License == "CC BY 4.0" && filed.Value.Attribution == "Photo: N. N."
+                   && filed.Value.Usages == 3,
+            $"and read back with the usage count ({filed.Value.Title}, {filed.Value.Usages})");
 
         // The read took no actor at all until this was written, and the storage key it returns is
         // the path the file is served from.

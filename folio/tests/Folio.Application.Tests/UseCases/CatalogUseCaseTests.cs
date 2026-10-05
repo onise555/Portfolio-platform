@@ -91,7 +91,7 @@ public static class CatalogUseCaseTests
             new CreateMediaAssetCommand(owner, "Image", "covers/subtitle.png", "Subtitle Translator cover", 1200, 630), default);
         Check.Ok(cover, "image with alt text and dimensions accepted");
 
-        var get = new GetMediaAssetHandler(w.Media);
+        var get = new GetMediaAssetHandler(w.Media, w.Guard);
         var fetched = await get.Handle(new GetMediaAssetQuery(owner, cover.Value), default);
         Check.True(fetched.Value.AltText == "Subtitle Translator cover" && fetched.Value.Width == 1200,
             "media asset round-trips through the projection");
