@@ -127,7 +127,7 @@ export const FONT_CHOICES: readonly FontChoice[] = [
  * The fluid type steps are taken at their largest size.
  */
 const BUILT_IN: ThemePayload = {
-  light: { background: '#F7F5FB', surface: '#FFFFFF', text: '#2B2738', mutedText: '#5A5470', accent: '#5B47B5', border: '#E1DDEA' },
+  light: { background: '#F4F2EE', surface: '#FFFFFF', text: '#2A2926', mutedText: '#5C5852', accent: '#7A5A22', border: '#DAD6CE' },
   dark: null,
   heading: { name: 'Bricolage Grotesque', fallback: 'Sans' },
   body: { name: 'Bricolage Grotesque', fallback: 'Sans' },
@@ -139,7 +139,7 @@ const BUILT_IN: ThemePayload = {
 
 /** The built-in dark palette, as tokens.css declares it, for a theme that adds one. */
 export const BUILT_IN_DARK: ThemePalette = {
-  background: '#0E0C16', surface: '#16131F', text: '#D9D5E8', mutedText: '#A9A3C2', accent: '#C3B5FF', border: '#2C2740'
+  background: '#0B0B0A', surface: '#131311', text: '#D9D4CA', mutedText: '#A9A399', accent: '#C9A46A', border: '#2A2926'
 };
 
 /** Where a new theme starts: a copy of the built-in default. */

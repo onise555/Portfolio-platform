@@ -11,29 +11,28 @@
  */
 
 :root {
-  /* ---- colour: the blue hour -----------------------------------------------------------
-     The minutes after sunset in the owner's own work - Signal Loss's tower, The Quiet Hour's
-     winter Tbilisi. Cool paper and violet-tinted ink carry the page; lilac is action;
-     periwinkle gives a gradient its depth; the horizon is the last light, used only where
-     something is alive (the open-to-work dot, an award, the end of the signal line).
-     Text is a hierarchy of four inks, not one grey. Every pair below is measured, WCAG AA. */
-  --folio-bg: #F7F5FB;
+  /* ---- colour: black, bone and brass ---------------------------------------------------
+     Film titles and printed monographs: a warm black, bone for the words, brass for the one
+     thing that answers a pointer - a link, the active page, the open-to-work dot, an award.
+     No second hue competes with the work; the pictures bring the colour. Text is four inks,
+     title to faint. Every pair is measured (WCAG AA), light and dark. */
+  --folio-bg: #F4F2EE;
   --folio-surface: #FFFFFF;
-  --folio-raised: #F0EDF6;          /* hover, chips, skeletons, table heads */
-  --folio-sunk: #E9E5F1;            /* behind a picture that is still arriving */
-  --folio-border: #E1DDEA;          /* hairlines between things (decorative) */
-  --folio-control: #8D889C;         /* the edge of a field or a quiet button: 3.4:1 on surface */
-  --folio-text-title: #15121F;      /* headings, names: 18.5:1 */
-  --folio-text: #2B2738;            /* reading text: 14.5:1 */
-  --folio-text-muted: #5A5470;      /* secondary lines: 7.2:1 */
-  --folio-text-faint: #6A6480;      /* meta, dates, captions: 5.6:1 */
-  --folio-accent: #5B47B5;          /* lilac - links, active, focus: 7.0:1 */
-  --folio-accent-solid: #654DC4;    /* a filled control under white text: 6.2:1 */
-  --folio-accent-soft: #EFEAFD;     /* a quiet lilac ground for chips and soft buttons */
-  --folio-accent-2: #3F52CF;        /* periwinkle - the second stop of a gradient: 6.3:1 */
-  --folio-horizon: #A84E26;         /* the last light, as text: 5.6:1 */
-  --folio-horizon-glow: #F2A57E;    /* the last light, as a dot or a line */
-  --folio-focus: #9B88EC;
+  --folio-raised: #EAE7E1;          /* hover, chips, skeletons, table heads */
+  --folio-sunk: #E2DED6;            /* behind a picture that is still arriving */
+  --folio-border: #DAD6CE;          /* hairlines between things (decorative) */
+  --folio-control: #85807A;         /* the edge of a field or a quiet button: 3.9:1 on surface */
+  --folio-text-title: #0F0F0E;      /* headings, names: 19.2:1 */
+  --folio-text: #2A2926;            /* reading text: 14.6:1 */
+  --folio-text-muted: #5C5852;      /* secondary lines: 7.1:1 */
+  --folio-text-faint: #6B6760;      /* meta, dates, captions: 5.6:1 */
+  --folio-accent: #7A5A22;          /* brass - links, active, focus: 6.3:1 */
+  --folio-accent-solid: #7A5A22;    /* a filled control under white text: 6.3:1 */
+  --folio-accent-soft: #F1E8D6;     /* a quiet brass ground for chips and soft buttons */
+  --folio-accent-2: #5F5A52;        /* warm grey - the second ink of a rule or a chart: 6.8:1 */
+  --folio-horizon: #7A5A22;         /* brass as text: 6.3:1 */
+  --folio-horizon-glow: #C9A46A;    /* brass as a dot or a line */
+  --folio-focus: #B08A4A;
 
   /* ---- type: a major third (1.25), so five steps stay within reading distance -----
      Body 16-17px, headings from 20 to 48. Nothing on a page is larger than the name. */
@@ -54,9 +53,40 @@
   --folio-space-6: 4rem;
   --folio-space-7: 6.5rem;
 
+  /* ---- shape: small corners, named by role ---------------------------------
+     The numbered scale is what a theme row writes (ThemeApplier: --folio-radius-0..n) and what
+     older components read; the named tokens below are what new code uses. Corners stay small on
+     purpose: a big radius on everything is the quickest way for a page to look generated. */
   --folio-radius-0: 0;
-  --folio-radius-1: 2px;
-  --folio-radius-2: 6px;
+  --folio-radius-1: 4px;            /* tiny things: a focus ring's corner, a tag inside a row */
+  --folio-radius-2: 6px;            /* panels and older controls */
+  --folio-radius-card: 4px;         /* a card's own box, when a CardSpec shell gives it one (0-6) */
+  --folio-radius-media: 6px;        /* a picture or a video: cover, still, poster */
+  --folio-radius-control: 8px;      /* a button, a field, a select, a menu */
+  --folio-radius-tile: 6px;         /* a brand logo tile at 28px (scales with the tile) */
+  --folio-radius-pill: 999px;       /* a chip or a filter: fully round ends */
+
+  /* ---- elevation: only what floats casts a shadow --------------------------
+     A card at rest has none (CardSpec "Elevated" asks for one by name); a menu, a sheet, a toast
+     does. Tinted with the title ink, not black, so it sits in the palette whatever it becomes. */
+  --folio-shadow-card: 0 1px 2px color-mix(in oklab, var(--folio-text-title) 6%, transparent),
+                       0 8px 24px -16px color-mix(in oklab, var(--folio-text-title) 22%, transparent);
+  --folio-shadow-float: 0 2px 6px color-mix(in oklab, var(--folio-text-title) 8%, transparent),
+                        0 16px 40px -16px color-mix(in oklab, var(--folio-text-title) 28%, transparent);
+
+  /* ---- controls: one height everywhere ------------------------------------- */
+  --folio-control-height: 44px;     /* a button, a field, a select, a tab: also the touch target */
+  --folio-control-height-small: 36px; /* small button and filter chip; the hit area stays 44 */
+  --folio-on-accent: #FFFFFF;       /* text on --folio-accent-solid */
+  --folio-error: var(--folio-horizon); /* a field's error edge and message (alias until the palette names one) */
+
+  /* ---- layout: the container, its gutter, and the rhythm between sections ----
+     Gutter 16 / 24 / 32 at 0 / 600 / 960. A section is 64 apart on a phone, 96 from 960; the
+     one big step on Home (hero to the work) is 96 / 128. The header is 60 on a phone, 72 above. */
+  --folio-gutter: 16px;
+  --folio-section: 64px;
+  --folio-section-lead: 96px;
+  --folio-header-height: 60px;
 
   /* ---- motion: mirrors MotionTokens in the domain ------------------------ */
   --folio-duration-small: 150ms;
@@ -66,7 +96,13 @@
 
   /* ---- measure: prose stops where reading gets hard ---------------------- */
   --folio-measure: 66ch;
-  --folio-page: 1200px;
+  --folio-page: 1200px;             /* the content's widest line, gutters not included */
+  --folio-page-narrow: 760px;       /* a reading page: an article, a form, the CV */
+}
+
+@media (min-width: 600px) { :root { --folio-gutter: 24px; } }
+@media (min-width: 960px) {
+  :root { --folio-gutter: 32px; --folio-section: 96px; --folio-section-lead: 128px; --folio-header-height: 72px; }
 }
 
 /*
@@ -78,30 +114,33 @@
  */
 @media (prefers-color-scheme: dark) {
   :root {
-    --folio-bg: #0E0C16;
-    --folio-surface: #16131F;
-    --folio-raised: #1E1A2A;
-    --folio-sunk: #0A0910;
-    --folio-border: #2C2740;
-    --folio-control: #6E6787;       /* 3.5:1 on surface */
-    --folio-text-title: #F4F1FF;    /* 16.5:1 */
-    --folio-text: #D9D5E8;          /* 12.8:1 */
-    --folio-text-muted: #A9A3C2;    /* 7.6:1 */
-    --folio-text-faint: #8F89A8;    /* 5.5:1 */
-    --folio-accent: #C3B5FF;        /* 9.9:1 */
-    --folio-accent-solid: #6E56CF;  /* white text 5.4:1 */
-    --folio-accent-soft: #241D3E;
-    --folio-accent-2: #A9B4FF;      /* 9.3:1 */
-    --folio-horizon: #F3A983;       /* 9.4:1 */
-    --folio-horizon-glow: #F2A57E;
-    --folio-focus: #8B78E0;
+    --folio-bg: #0B0B0A;
+    --folio-surface: #131311;
+    --folio-raised: #1B1A18;
+    --folio-sunk: #070707;
+    --folio-border: #2A2926;
+    --folio-control: #6E6A62;       /* 3.5:1 on surface */
+    --folio-text-title: #F2EEE6;    /* 16.1:1 */
+    --folio-text: #D9D4CA;          /* 12.6:1 */
+    --folio-text-muted: #A9A399;    /* 7.4:1 */
+    --folio-text-faint: #8F8A80;    /* 5.4:1 */
+    --folio-accent: #C9A46A;        /* brass: 8.0:1 */
+    --folio-accent-solid: #7A5A22;  /* white text 6.3:1 */
+    --folio-accent-soft: #231E15;
+    --folio-accent-2: #B9B2A6;      /* warm silver: 8.8:1 */
+    --folio-horizon: #C9A46A;       /* 8.0:1 */
+    --folio-horizon-glow: #C9A46A;
+    --folio-focus: #C9A46A;
+    /* At night edges replace shadows: a card has none, a floating thing a deep, quiet one. */
+    --folio-shadow-card: 0 0 0 1px var(--folio-border);
+    --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
   }
 }
 
 /*
  * The night is the site's own, not an inverted day: the surfaces lighten a step at a time
  * (bg, surface, raised), edges replace shadows, and nothing is pure black - the ink keeps a
- * violet cast so a photograph's own darks read as darker than the page around them.
+ * warm cast so a photograph's own darks read as darker than the page around them.
  */
 
 /*

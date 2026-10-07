@@ -93,7 +93,7 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
 
 /*
  * Glass. A panel is the surface colour at 82% over a blur, with a one-pixel light along its
- * top edge; behind the page the dusk sky - lilac high on the left, periwinkle on the right, the
+ * top edge; behind the page one warm lamp-light from the top left, the
  * last warm light low - so that panels have something to blur as they pass over it. Under
  * reduced transparency the panel is opaque.
  */
@@ -107,10 +107,8 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
 }
 body {
   background-color: var(--folio-bg);
-  background-image:
-    radial-gradient(70rem 42rem at 8% -12%, color-mix(in oklab, var(--folio-accent-solid) 13%, transparent), transparent 68%),
-    radial-gradient(52rem 34rem at 100% 18%, color-mix(in oklab, var(--folio-accent-2) 8%, transparent), transparent 70%),
-    radial-gradient(60rem 30rem at 70% 110%, color-mix(in oklab, var(--folio-horizon-glow) 7%, transparent), transparent 70%);
+  /* One warm light from the top left, the way a page sits under a lamp; nothing coloured. */
+  background-image: radial-gradient(80rem 40rem at 0% -10%, color-mix(in oklab, var(--folio-horizon-glow) 6%, transparent), transparent 70%);
   background-attachment: fixed;
 }
 /* At night a 2% photographic grain, so the dark reads as paper and not as plastic. */
