@@ -36,6 +36,8 @@ import {
   template: `
     @if (glyph(); as g) {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="g.path" /></svg>
+    } @else if (file(); as f) {
+      <img [src]="f" alt="" width="24" height="24" loading="lazy" decoding="async" />
     } @else {
       <span aria-hidden="true">{{ letter() }}</span>
     }
@@ -54,6 +56,7 @@ import {
       overflow: hidden;
     }
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
+    img { inline-size: 64%; block-size: 64%; object-fit: contain; display: block; }
     @media (prefers-color-scheme: dark) {
       :host {
         color: var(--brand-ink-dark, var(--folio-text));
@@ -98,6 +101,15 @@ export class Brand {
   private readonly tint = computed(() => {
     const key = this.icon();
     return key ? COLORS[key.toLowerCase()] ?? null : null;
+  });
+
+  /**
+   * The brand's own full-colour mark as a file, for the brands the glyph set no longer carries
+   * (C#, LinkedIn, SQL Server, AWS, the Adobe tools…): drawn as the real logo, never a letter.
+   */
+  readonly file = computed(() => {
+    const key = this.icon()?.toLowerCase();
+    return key && !this.glyph() && FILES.has(key) ? `/brands/${key}.svg` : null;
   });
 
   /** A short name is its own mark - "C#" - a longer one gives its first letter. */
@@ -204,15 +216,25 @@ function loadExtended(tasks: PendingTasks): void {
  * `tints` as the brand's letters in its colour. Anything else draws the name's first letter.
  */
 export const BRAND_KEYS: { readonly glyphs: readonly string[]; readonly tints: readonly string[] } = {
-  get glyphs() { return [...Object.keys(GLYPHS), ...EXTENDED_BRAND_KEYS].sort(); },
-  get tints() { return Object.keys(COLORS).filter(k => !GLYPHS[k]).sort(); }
+  get glyphs() { return [...Object.keys(GLYPHS), ...EXTENDED_BRAND_KEYS, ...FILES].sort(); },
+  get tints() { return Object.keys(COLORS).filter(k => !GLYPHS[k] && !FILES.has(k)).sort(); }
 };
 
 /** Whether the site draws something for the key beyond the name's first letter. */
 export function isKnownBrandKey(key: string): boolean {
   const k = key.trim().toLowerCase();
-  return !!GLYPHS[k] || EXTENDED.has(k) || !!COLORS[k];
+  return !!GLYPHS[k] || EXTENDED.has(k) || FILES.has(k) || !!COLORS[k];
 }
+
+/**
+ * Marks shipped as files in /brands (from Devicon, MIT): the brands Simple Icons withdrew at the
+ * owners' request, kept here in their own colours because a portfolio names the tools it was made
+ * with, and a letter on a tile does not say "C#" the way the hexagon does.
+ */
+const FILES = new Set<string>([
+  'csharp', 'linkedin', 'sqlserver', 'aws', 'azure', 'java', 'vscode', 'visualstudio',
+  'photoshop', 'premierepro', 'aftereffects', 'illustrator', 'slack', 'windows', 'canva', 'playwright'
+]);
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */
 const GLYPHS: Record<string, SimpleIcon> = {

@@ -200,6 +200,30 @@ async function main() {
   const tag = await findOrCreate('/api/v1/tags', '/api/v1/tags',
     [['open-source', 'Open source'], ['client-work', 'Client work'], ['personal', 'Personal'], ['game-jam', 'Game jam']].map(([slug, name]) => ({ slug, name })),
     'slug', t => t);
+
+  // Each technology and tool with its mark and its own site, so the pages draw real logos rather
+  // than letters. Set on every run: a presentation is a PUT, so running it again changes nothing.
+  const presentation = {
+    technologies: {
+      csharp: ['csharp', 'https://learn.microsoft.com/dotnet/csharp/'], dotnet: ['dotnet', 'https://dotnet.microsoft.com/'],
+      'aspnet-core': ['dotnet', 'https://dotnet.microsoft.com/apps/aspnet'], 'ef-core': ['dotnet', 'https://learn.microsoft.com/ef/core/'],
+      angular: ['angular', 'https://angular.dev/'], typescript: ['typescript', 'https://www.typescriptlang.org/'],
+      postgresql: ['postgresql', 'https://www.postgresql.org/'], sqlite: ['sqlite', 'https://sqlite.org/'],
+      redis: ['redis', 'https://redis.io/'], docker: ['docker', 'https://www.docker.com/'],
+      'github-actions': ['githubactions', 'https://github.com/features/actions'], xunit: [null, 'https://xunit.net/'],
+      unity: ['unity', 'https://unity.com/'], python: ['python', 'https://www.python.org/'],
+    },
+    tools: {
+      runway: [null, 'https://runwayml.com/'], kling: [null, 'https://klingai.com/'], midjourney: ['midjourney', 'https://www.midjourney.com/'],
+      elevenlabs: ['elevenlabs', 'https://elevenlabs.io/'], 'davinci-resolve': ['davinciresolve', 'https://www.blackmagicdesign.com/products/davinciresolve'],
+      figma: ['figma', 'https://www.figma.com/'], blender: ['blender', 'https://www.blender.org/'],
+    },
+  };
+  for (const [kind, ids] of [['technologies', tech], ['tools', tool]]) {
+    for (const [slug, [icon, websiteUrl]] of Object.entries(presentation[kind])) {
+      if (ids[slug]) await put(`/api/v1/${kind}/${ids[slug]}/presentation`, { icon, websiteUrl });
+    }
+  }
   log('Taxonomy: 4 disciplines, 14 technologies, 7 tools, 4 tags.');
 
   // 3. The portfolio and its faces. On a resumed run the profile is left as it is.
