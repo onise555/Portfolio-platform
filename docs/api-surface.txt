@@ -105,6 +105,7 @@ GET /api/v1/public/portfolios/{slug}/video-sitemap.xml -> 200,400,404,409,500
 GET /api/v1/public/push/key -> 200,400,404,409,500
 GET /api/v1/public/share/{token} -> 200
 GET /api/v1/public/share/{token}/portfolio -> 200
+GET /api/v1/public/share/{token}/status -> 200,400,404,409,410,500
 GET /api/v1/public/share/{token}/work -> 200
 GET /api/v1/public/share/{token}/work/{workSlug} -> 200
 GET /api/v1/public/vocabulary -> 200,400,404,409,500
@@ -209,6 +210,7 @@ POST /api/v1/users/{userId}/suspend -> 204,400,401,403,404,409,500
 POST /api/v1/users/{userId}/unlock -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/archive -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/blocks -> 200,400,401,403,404,409,500
+POST /api/v1/work/{workItemId}/preview -> 200,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500

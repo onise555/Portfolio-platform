@@ -41,5 +41,6 @@ await MetricsTests.Run();
 await MessagingUseCaseTests.Run();
 await ReadsUseCaseTests.Run();
 await TaxonomyMaintenanceUseCaseTests.Run();
+await SharingGapUseCaseTests.Run();
 
 return Check.Exit();

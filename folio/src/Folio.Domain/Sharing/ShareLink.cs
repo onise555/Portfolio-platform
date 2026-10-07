@@ -151,6 +151,33 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     /// </summary>
     public WorkItemId? ScopedTo { get; private set; }
 
+    /// <summary>
+    /// A draft preview rather than a link the owner sends: one piece, drafts included, a day
+    /// long, minted from the editor to look at a piece before publishing it. Kept out of the
+    /// owner's share-link list and out of the CV cap, because nobody was sent it - and a list of
+    /// "the links I sent" that filled with every preview the editor opened would stop being one.
+    /// </summary>
+    public bool IsPreview { get; private set; }
+
+    /// <summary>How long a draft preview lasts: long enough to read on a phone, short enough to go stale.</summary>
+    public static readonly TimeSpan PreviewLifetime = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// A preview of one piece, drafts included, for <see cref="PreviewLifetime"/>. Built through
+    /// <see cref="Create"/>, so it is an ordinary link to every route that opens one - the public
+    /// share routes accept it with no second path to keep in step.
+    /// </summary>
+    public static Result<IssuedShareLink> ForPreview(
+        PortfolioId portfolioId, WorkItemId piece, IDateTimeProvider clock, UserId createdBy)
+    {
+        var issued = Create(portfolioId, "Draft preview", clock.UtcNow.Add(PreviewLifetime), clock,
+            includesDrafts: true, scopedTo: piece, createdBy: createdBy);
+        if (issued.IsFailure) return issued;
+
+        issued.Value.Link.IsPreview = true;
+        return issued;
+    }
+
     public IReadOnlyList<WorkItemId> Highlighted => _highlighted;
 
     public static Result<IssuedShareLink> Create(

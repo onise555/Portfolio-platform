@@ -3685,6 +3685,7 @@ public static class HttpContractTests
         await TheAccountLooksAfterItself(client, app);
         await TheReadsTheScreensNeeded(client, portfolioId);
         await TheVocabularyIsKeptTidy(client, portfolioId);
+        await ShareLinksSayWhatTheyAre(client, app, portfolioId);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5633,6 +5634,89 @@ public static class HttpContractTests
     private sealed record TaggedRow(Guid Id, List<Guid>? TagIds);
 
     private sealed record DisciplineOrderRow(Guid Id, string Name, int Order);
+
+    /// <summary>
+    /// Share links, as the screen audit found them: a scope that is not the portfolio's piece is
+    /// refused, a draft preview opens through the public routes without joining the owner's list,
+    /// and the page server can ask whether a token opens without counting a view.
+    /// </summary>
+    private static async Task ShareLinksSayWhatTheyAre(HttpClient client, FolioAppFactory app, Guid portfolioId)
+    {
+        Check.Section("HTTP / share links: a scope checked, a draft previewed, a status asked");
+
+        var visitor = app.CreateClient();
+
+        var scoped = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links", new
+        {
+            label = "Scoped to nothing",
+            expiresAt = DateTimeOffset.UtcNow.AddDays(3),
+            highlightedWorkItems = Array.Empty<Guid>(),
+            lens = "None",
+            scopedTo = Guid.NewGuid(),
+        });
+        Check.True(scoped.StatusCode == HttpStatusCode.BadRequest && await CodeOf(scoped) == "sharelink.scope_unknown",
+            $"a link scoped to a piece that is not this portfolio's is refused ({(int)scoped.StatusCode} {await CodeOf(scoped)})");
+
+        var disciplines = await client.GetFromJsonAsync<List<IdRow>>("/api/v1/disciplines");
+        var draft = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work", new
+        {
+            title = "A draft to preview",
+            summary = "Unfinished, and meant to be looked at before anybody else sees it.",
+            slug = "a-draft-to-preview",
+            start = "2026-01-01",
+            disciplineIds = new[] { disciplines![0].Id },
+        });
+        Check.True(draft.StatusCode == HttpStatusCode.Created, $"a draft to preview ({(int)draft.StatusCode} {await CodeOf(draft)})");
+        var draftId = await draft.Content.ReadFromJsonAsync<Guid>();
+
+        var preview = await client.PostAsync($"/api/v1/work/{draftId}/preview", null);
+        var issued = preview.IsSuccessStatusCode ? await preview.Content.ReadFromJsonAsync<DraftPreviewRow>() : null;
+        Check.True(issued is not null && issued.Url == $"/s/{issued.Token}" && issued.ExpiresAt > DateTimeOffset.UtcNow.AddHours(23),
+            $"the editor mints a day-long preview of the draft ({(int)preview.StatusCode} {await CodeOf(preview)})");
+
+        if (issued is not null)
+        {
+            var reach = await visitor.GetFromJsonAsync<List<IdRow>>($"/api/v1/public/share/{issued.Token}/work");
+            Check.True(reach!.Select(r => r.Id).SequenceEqual(new[] { draftId }),
+                "the public share route opens it, on the draft and nothing else");
+
+            using (var opened = JsonDocument.Parse(await visitor.GetStringAsync($"/api/v1/public/share/{issued.Token}")))
+                Check.True(opened.RootElement.GetProperty("isPreview").GetBoolean(),
+                    "and says it is a preview, so the page does not claim it was sent by anybody");
+
+            var links = await client.GetFromJsonAsync<List<LabelRow>>($"/api/v1/portfolios/{portfolioId}/share-links");
+            Check.True(links!.All(l => l.Label != "Draft preview"), "the owner's list of links they sent does not show it");
+
+            var status = await visitor.GetAsync($"/api/v1/public/share/{issued.Token}/status");
+            var said = status.IsSuccessStatusCode ? await status.Content.ReadFromJsonAsync<StatusRow>() : null;
+            Check.True(said is { Active: true } && status.Headers.CacheControl?.NoStore == true,
+                $"a live token's status is active, and never cached ({(int)status.StatusCode})");
+        }
+
+        var unknown = await visitor.GetAsync("/api/v1/public/share/no-such-token-at-all/status");
+        Check.True(unknown.StatusCode == HttpStatusCode.NotFound, $"a token that never existed answers 404 ({(int)unknown.StatusCode})");
+
+        var doomed = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/share-links", new
+        {
+            label = "To be revoked",
+            expiresAt = DateTimeOffset.UtcNow.AddDays(3),
+            highlightedWorkItems = Array.Empty<Guid>(),
+            lens = "None",
+        });
+        var doomedLink = (await doomed.Content.ReadFromJsonAsync<ShareLinkCreatedRow>())!;
+        await client.PostAsync($"/api/v1/share-links/{doomedLink.ShareLinkId}/revoke", null);
+        var revoked = await visitor.GetAsync($"/api/v1/public/share/{doomedLink.Token}/status");
+        Check.True(revoked.StatusCode == HttpStatusCode.Gone && await CodeOf(revoked) == "sharelink.inactive",
+            $"and a revoked one 410, so the page server can say the link is gone ({(int)revoked.StatusCode})");
+
+        await client.DeleteAsync($"/api/v1/work/{draftId}");
+    }
+
+    private sealed record DraftPreviewRow(string Token, string Url, DateTimeOffset ExpiresAt);
+
+    private sealed record LabelRow(string Label);
+
+    private sealed record StatusRow(bool Active);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

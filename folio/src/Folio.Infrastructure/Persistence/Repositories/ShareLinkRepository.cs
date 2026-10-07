@@ -28,13 +28,14 @@ public sealed class ShareLinkRepository : IShareLinkRepository
 
     public async Task<IReadOnlyList<ShareLink>> ListByPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         await _db.ShareLinks.AsNoTracking()
-            .Where(l => l.PortfolioId == portfolioId)
+            // Draft previews are links nobody was sent; the owner's list is the links they sent.
+            .Where(l => l.PortfolioId == portfolioId && !l.IsPreview)
             .OrderByDescending(l => l.CreatedAt)
             .Take(ReferenceDataCap)
             .ToListAsync(ct);
 
     public Task<int> CountCreatedSince(PortfolioId portfolioId, DateTimeOffset since, CancellationToken ct) =>
-        _db.ShareLinks.CountAsync(l => l.PortfolioId == portfolioId && l.CreatedAt >= since, ct);
+        _db.ShareLinks.CountAsync(l => l.PortfolioId == portfolioId && l.CreatedAt >= since && !l.IsPreview, ct);
 
     public void Add(ShareLink link) => _db.ShareLinks.Add(link);
     /// <summary>Tracked, so the shadow concurrency stamp travels with the row it deletes.</summary>

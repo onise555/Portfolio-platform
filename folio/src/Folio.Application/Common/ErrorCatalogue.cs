@@ -394,6 +394,7 @@ public static class ErrorCatalogue
         new("sharelink.label", "Label is required (max 80 chars)."),
         new("sharelink.not_found", "Share link not found."),
         new("sharelink.revoked", "A revoked link cannot be edited."),
+        new("sharelink.scope_unknown", "A link can only be scoped to one of this portfolio's pieces; that one is not."),
         new("sharelink.token", "Token is too short to be valid."),
         new("sharelink.token_hash", "A stored token hash is {value} hex characters."),
         new("site.canonical_host", "A canonical host is a hostname, without a scheme or a path."),

@@ -5,6 +5,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Content;
 using Folio.Application.Contracts;
+using Folio.Application.Sharing;
 using Folio.Application.Work;
 
 namespace Folio.Api.Endpoints;
@@ -293,6 +294,16 @@ public static class WorkEndpoints
             .WithName("PublishWorkItem")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Needs a cover image and at least one content block.");
+
+        // A look at a draft from outside the editor: a day-long link to this one piece, drafts
+        // included, that the share-link list does not show. The public share routes open it.
+        item.MapPost("/preview", (Guid workItemId, ICurrentUser user,
+                ICommandHandler<CreateDraftPreviewCommand, DraftPreviewDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new CreateDraftPreviewCommand(actor, workItemId), ct)))
+            .WithName("CreateDraftPreview")
+            .Produces<DraftPreviewDto>(StatusCodes.Status200OK)
+            .WithSummary("{token, url, expiresAt}: 24 hours, this piece only, drafts included; not listed "
+                         + "among the share links and not counted against the CV cap.");
 
         // BUILD-PLAN L3. Finished on a Thursday evening, live on Monday morning, without anybody
         // having to be at a keyboard at the right moment.

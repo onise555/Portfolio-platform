@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**583 fields** on **90 schemas** from **31 public GET routes**: 401 shown, 104 spec, 25 head, 53 mechanics.
+**585 fields** on **91 schemas** from **32 public GET routes**: 402 shown, 104 spec, 25 head, 54 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -137,6 +137,7 @@ Four destinations:
 | `ShareLinkOpenedDto` | `label`, `headline`, `introMessage`, `highlighted`, `expiresAt` | Share › `folio-share` — "Sent by … for {label}", the pitch's headline, the letter, the pieces shown first, and until when the page stays open |
 | `ShareLinkOpenedDto` | `lens` | spec — `folio-share` sets the site's lens from it; the lens is never shown as text |
 | `ShareLinkOpenedDto` | `portfolioSlug`, `viewCount` | mechanics — which portfolio the page is, and the count the owner sees elsewhere |
+| `ShareLinkOpenedDto` | `isPreview` | Share › the page, once it reads the flag — a draft preview the owner opened from the editor says "preview" rather than "sent by" |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
 | `PageDto` | `language`, `translations` | head — `folio-seo` sets `<html lang>` from it and writes an hreflang alternate per translation |
@@ -199,6 +200,7 @@ Four destinations:
 | `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
+| `ShareLinkStatusDto` | `active` | mechanics — the server rendering /s/{token} asks first, and answers a real 404 or 410 instead of drawing a page around nothing |
 | `PublicSiteDto` | `cvByEmail` | Contact › the CV request form, once it reads the flag — it hides itself while this server cannot send email, instead of failing after the visitor typed an address |
 | `PublicSiteDto` | `turnstileSiteKey` | Contact › `folio-contact-forms` — the human check: `folio-turnstile` renders Cloudflare's widget with it and each form sends its token; absent while the check is off, and so is the widget |
 | `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |

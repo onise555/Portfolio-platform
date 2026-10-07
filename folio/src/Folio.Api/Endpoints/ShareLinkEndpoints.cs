@@ -85,6 +85,22 @@ public static class ShareLinkEndpoints
         // exists so the browser reaches the API without an edge rewrite (UI-PLAN §6.5).
         MapVisitorRoutes(app, "/s", "");
         MapVisitorRoutes(app, "/api/v1/public/share", "Api");
+
+        // Only under /api: /s/{token} is the page itself, and this is what the server rendering
+        // that page asks first. Never cached - a revoke has to show at once - and never a view.
+        app.MapGet("/api/v1/public/share/{token}/status", async (string token, HttpContext http,
+            IQueryHandler<GetShareLinkStatusQuery, ShareLinkStatusDto> h, CancellationToken ct) =>
+        {
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            http.Response.Headers.CacheControl = "no-store";
+            return ApiResults.Ok(await h.Handle(new GetShareLinkStatusQuery(token), ct));
+        })
+            .WithTags("Sharing")
+            .WithFolioProblems(ownerOnly: false)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithName("GetShareLinkStatus")
+            .Produces<ShareLinkStatusDto>(StatusCodes.Status200OK)
+            .WithSummary("200 {active: true}, 404 never existed, 410 expired or revoked. Records no view.");
         return app;
     }
 

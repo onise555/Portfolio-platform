@@ -57,4 +57,16 @@ public sealed record ShareLinkOpenedDto(
     // What the page says about itself: "Sent by Onise for {Label}", the pitch's headline for
     // the header, and when the link stops working. The page had the lens and the pieces and
     // could not say who it was for.
-    string? Label = null, string? Headline = null, DateTimeOffset? ExpiresAt = null);
+    string? Label = null, string? Headline = null, DateTimeOffset? ExpiresAt = null,
+    // A draft preview the owner opened from the editor, not a link anybody was sent: the page says
+    // "preview" instead of "sent by", and shows the one piece it is scoped to.
+    bool IsPreview = false);
+
+/// <summary>A draft preview: the token, the address to open, and when it stops working (a day after).</summary>
+public sealed record DraftPreviewDto(string Token, string Url, DateTimeOffset ExpiresAt);
+
+/// <summary>
+/// Whether a share token opens, asked without opening it: for the server that renders /s/{token},
+/// so it can answer a real 404 or 410 before drawing a page, without the check counting as a view.
+/// </summary>
+public sealed record ShareLinkStatusDto(bool Active);

@@ -277,7 +277,7 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
 public sealed class FakeShareLinkRepository : IShareLinkRepository
 {
     public Task<int> CountCreatedSince(PortfolioId portfolioId, DateTimeOffset since, CancellationToken ct) =>
-        Task.FromResult(Items.Values.Count(l => l.PortfolioId == portfolioId && l.CreatedAt >= since));
+        Task.FromResult(Items.Values.Count(l => l.PortfolioId == portfolioId && l.CreatedAt >= since && !l.IsPreview));
 
     public readonly Dictionary<ShareLinkId, ShareLink> Items = new();
 
@@ -297,7 +297,7 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
 
     public Task<IReadOnlyList<ShareLink>> ListByPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ShareLink>>(
-            Items.Values.Where(l => l.PortfolioId == portfolioId).ToList());
+            Items.Values.Where(l => l.PortfolioId == portfolioId && !l.IsPreview).ToList());
 
     public Task<IReadOnlyList<ShareLink>> ListAllForDeletion(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ShareLink>>(

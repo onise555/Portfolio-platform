@@ -56,9 +56,14 @@ public sealed class WorkItemRepository : IWorkItemRepository
         // entirely. Strongly-typed ids are selected as they are - unwrapping them inside the
         // expression tree would ask the provider to translate a value converter it cannot see
         // through.
+        // Never-published pieces share a null PublishedAt, so they are ordered by when they were
+        // made, newest first, then by title and id - otherwise two drafts swap places between
+        // two reads of the same page and a paged list repeats one and skips another.
         var rows = await query
             .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
             .ThenBy(w => w.Title)
+            .ThenBy(w => w.Id)
             .Skip(page.Skip)
             .Take(page.Size)
             .Select(w => new
@@ -183,7 +188,12 @@ public sealed class WorkItemRepository : IWorkItemRepository
         PortfolioId portfolioId, bool publishedOnly, CancellationToken ct) =>
         await Filtered(portfolioId, WorkFilter.All, publishedOnly)
             .AsTracking()
+            // The same order the owner's list uses, for the same reason: a share link's preview
+            // is built from this, and drafts with no publication date must not reshuffle.
             .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
+            .ThenBy(w => w.Title)
+            .ThenBy(w => w.Id)
             .ToListAsync(ct);
 
     /// <summary>
