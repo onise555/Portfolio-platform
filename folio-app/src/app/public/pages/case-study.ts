@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { DOCUMENT, DatePipe, ViewportScroller, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -323,6 +323,9 @@ interface Stage { id: string; title: string; detail: string | null }
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-width: thin;
+        /* Room for a focus ring inside the scrolling box, so it is not clipped at the edge. */
+        padding: 4px;
+        margin: -4px;
       }
     }
     .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
@@ -699,6 +702,14 @@ export class CaseStudy {
     });
     // A new piece opens with its rail folded again.
     effect(() => { this.item(); this.railOpen.set(false); });
+    // "On this page" lands a stage under the sticky header, not behind it: the router's anchor
+    // scrolling measures from the top of the window and knows nothing of scroll-margin.
+    const doc = inject(DOCUMENT);
+    inject(ViewportScroller).setOffset(() => {
+      const view = doc.defaultView;
+      const header = view ? parseFloat(view.getComputedStyle(doc.documentElement).getPropertyValue('--folio-header-height')) : NaN;
+      return [0, (Number.isFinite(header) ? header : 64) + 16];
+    });
     inject(DestroyRef).onDestroy(() => {
       this.site.pageLanguages.set(null);
       this.seo.noindex(false);
