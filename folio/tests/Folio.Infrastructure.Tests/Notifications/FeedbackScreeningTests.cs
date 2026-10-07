@@ -26,27 +26,27 @@ public static class FeedbackScreeningTests
 
         var (portfolioId, spamId, fineId) = await Seed(harness, clock);
 
-        var untouched = await Screen(harness, clock, spamId, new Moderator(), automatic: false);
+        var untouched = await ScreenOnce(harness, clock, spamId, new Moderator(), automatic: false);
         Check.True(untouched.Status == ModerationStatus.Pending && untouched.Screening is null,
             "with the switch off a submission is nobody's but the owner's");
 
-        var noModel = await Screen(harness, clock, spamId, new Moderator { Available = false }, automatic: true);
+        var noModel = await ScreenOnce(harness, clock, spamId, new Moderator { Available = false }, automatic: true);
         Check.True(noModel.Status == ModerationStatus.Pending && noModel.Screening is null,
             "and with no model, the same");
 
-        var down = await Screen(harness, clock, spamId, new Moderator { Answers = false }, automatic: true);
+        var down = await ScreenOnce(harness, clock, spamId, new Moderator { Answers = false }, automatic: true);
         Check.True(down.Status == ModerationStatus.Pending && down.Screening is null,
             "a model that is down leaves it pending, with nothing thrown and nothing retried");
 
-        var rejected = await Screen(harness, clock, spamId, new Moderator(), automatic: true);
+        var rejected = await ScreenOnce(harness, clock, spamId, new Moderator(), automatic: true);
         Check.True(rejected.Status == ModerationStatus.Rejected && rejected.Screening == ScreeningOutcome.Rejected
                    && rejected.RejectionReason == "Advertising, not feedback.",
             "switched on, spam is rejected before the owner sees it");
 
-        var again = await Screen(harness, clock, spamId, new Moderator(), automatic: true);
+        var again = await ScreenOnce(harness, clock, spamId, new Moderator(), automatic: true);
         Check.True(again.ScreenedAt == rejected.ScreenedAt, "a redelivered message screens nothing twice");
 
-        var published = await Screen(harness, clock, fineId, new Moderator(), automatic: true);
+        var published = await ScreenOnce(harness, clock, fineId, new Moderator(), automatic: true);
         Check.True(published.Status == ModerationStatus.Published && published.Screening == ScreeningOutcome.Published,
             "and a plain question is published outright");
 
@@ -64,7 +64,7 @@ public static class FeedbackScreeningTests
             "prose is not an answer");
     }
 
-    private static async Task<Feedback> Screen(
+    private static async Task<Feedback> ScreenOnce(
         SqliteHarness harness, FixedClock clock, FeedbackId feedbackId, Moderator moderator, bool automatic)
     {
         await using (var db = harness.NewContext())

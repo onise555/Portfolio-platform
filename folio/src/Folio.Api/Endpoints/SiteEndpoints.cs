@@ -5,7 +5,6 @@ using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Media;
 using Folio.Application.Notifications;
-using Folio.Application.Portfolios;
 using Folio.Application.Site;
 
 namespace Folio.Api.Endpoints;

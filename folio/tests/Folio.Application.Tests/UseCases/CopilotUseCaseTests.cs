@@ -1,7 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Copilot;
-using Folio.Application.Feedbacks;
 using Folio.Application.Sharing;
 using Folio.Domain.Common;
 using Folio.Domain.Feedbacks;

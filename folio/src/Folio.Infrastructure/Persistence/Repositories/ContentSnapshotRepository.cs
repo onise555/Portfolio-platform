@@ -1,7 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Content;
-using Folio.Domain.Presentation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Folio.Infrastructure.Persistence.Repositories;

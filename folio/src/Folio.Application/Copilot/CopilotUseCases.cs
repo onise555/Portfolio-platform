@@ -3,7 +3,6 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Application.Sharing;
 using Folio.Domain.Common;
-using Folio.Domain.Feedbacks;
 using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Copilot;

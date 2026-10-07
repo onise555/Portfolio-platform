@@ -31,7 +31,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
   assert dependency direction, EF model shape, DI resolution and live HTTP reachability.
   `dotnet test` runs all of them through an xUnit adapter that executes each suite as its own
   process; `run-tests.ps1` / `run-tests.sh` is what writes `docs/VERIFICATION.md`.
-  A clean build emits 1324 analyzer warnings across 63 distinct rules: 402 in `src/`, 910 in the
+  A clean build emits 1955 analyzer warnings across 62 distinct rules: 550 in `src/`, 1405 in the
   test projects. Three third-party analyzers (Sonar, Meziantou, Roslynator) run beside the
   compiler's own; `folio/analyzer-ceiling.txt` is the ratchet.
 

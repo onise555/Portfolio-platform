@@ -1,5 +1,4 @@
 using Folio.Domain.Common;
-using Folio.Domain.Composition;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
 using Folio.Domain.Users;

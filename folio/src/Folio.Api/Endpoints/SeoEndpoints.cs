@@ -4,9 +4,9 @@ using Folio.Api.Common;
 using Folio.Application.Abstractions;
 using Folio.Application.Architecture;
 using Folio.Application.Contracts;
-using Folio.Application.Taxonomy;
 using Folio.Application.Cv;
 using Folio.Application.Seo;
+using Folio.Application.Taxonomy;
 
 namespace Folio.Api.Endpoints;
 

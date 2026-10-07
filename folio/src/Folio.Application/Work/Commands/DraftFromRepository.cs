@@ -105,9 +105,9 @@ public sealed class DraftFromRepositoryHandler : ICommandHandler<DraftFromReposi
         foreach (var paragraph in paragraphs)
         {
             if (paragraph.StartsWith('#') || paragraph.StartsWith("![", StringComparison.Ordinal)
-                || paragraph.StartsWith("[![", StringComparison.Ordinal) || paragraph.StartsWith("<", StringComparison.Ordinal)
+                || paragraph.StartsWith("[![", StringComparison.Ordinal) || paragraph.StartsWith('<')
                 || paragraph.StartsWith("```", StringComparison.Ordinal) || paragraph.StartsWith("- ", StringComparison.Ordinal)
-                || paragraph.StartsWith("* ", StringComparison.Ordinal) || paragraph.StartsWith("|", StringComparison.Ordinal))
+                || paragraph.StartsWith("* ", StringComparison.Ordinal) || paragraph.StartsWith('|'))
                 continue;
 
             var plain = Regex.Replace(paragraph, @"!\[[^\]]*\]\([^)]*\)", string.Empty);

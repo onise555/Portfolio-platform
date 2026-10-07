@@ -4,7 +4,6 @@ using Folio.Domain.Common;
 using Folio.Domain.Notifications;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Users;
-using Folio.Domain.Work;
 using Folio.Infrastructure.Assistant;
 using Folio.Infrastructure.Copilot;
 using Folio.Infrastructure.Notifications;

@@ -2,7 +2,6 @@ using System.Text;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
-using Folio.Application.Portfolios;
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
 using Folio.Domain.Feedbacks;

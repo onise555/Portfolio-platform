@@ -2,7 +2,6 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
-using Folio.Domain.Work;
 using Thread = Folio.Domain.Threads.Thread;
 
 namespace Folio.Application.Threads;

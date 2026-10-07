@@ -7,4 +7,10 @@
 # MA0004, the ConfigureAwait twin of CA2007, and MA0048, one type per file - because the premise
 # of each is one this repository decided against before the analyser arrived. The rest is the
 # backlog the ratchet exists for: it may fall and may not rise.
-63
+#
+# Lowered to 62 before the first CI run. Counted on Linux with the 8.0 SDK - the runner's
+# platform and the SDK CI pins - the build had reached 73: nine rules arrived with code written
+# after the raise (CA1720, CA1828, CA1865, CS0618, S1244, S1939, S1994, S3218, S3220), and the
+# raise itself had been counted one short of a Linux build. All nine were fixed rather than
+# admitted, and IsPrivate in HttpLinkProbe made static took CA1822 and S2325 with it.
+62

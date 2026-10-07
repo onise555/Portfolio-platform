@@ -3,8 +3,8 @@ using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Thread = Folio.Domain.Threads.Thread;
-using ThreadTranslation = Folio.Domain.Threads.ThreadTranslation;
 using ThreadEvidence = Folio.Domain.Threads.ThreadEvidence;
+using ThreadTranslation = Folio.Domain.Threads.ThreadTranslation;
 
 namespace Folio.Application.Threads;
 

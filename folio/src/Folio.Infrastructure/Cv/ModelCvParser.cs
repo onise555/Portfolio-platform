@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
-using Folio.Application.Cv;
 using Folio.Infrastructure.Assistant;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

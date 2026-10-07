@@ -1,13 +1,12 @@
 using Folio.Application.Abstractions;
-using Folio.Application.Notifications;
 using Folio.Application.Audit;
 using Folio.Application.Common;
 using Folio.Application.Content;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
 using Folio.Application.Media;
+using Folio.Application.Notifications;
 using Folio.Application.Presentation;
-using Folio.Application.Seo;
 using Folio.Application.Sharing;
 using Folio.Application.Site;
 using Folio.Application.Threads;

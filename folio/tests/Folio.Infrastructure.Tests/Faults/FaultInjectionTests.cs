@@ -25,26 +25,42 @@ namespace Folio.Infrastructure.Tests;
 ///
 /// <para>Skipped, and said so, where there is no Docker: a laptop without it and the sandbox
 /// this was written in both. The skip is on the presence of a daemon endpoint rather than on an
-/// exception, so a Docker that is there and broken fails the run instead of hiding behind it.</para>
+/// exception, so a Docker that is there and broken fails the run instead of hiding behind it.
+/// A skip records each claim by name, so a run counts the same checks with Docker and without
+/// it: docs/VERIFICATION.md is written by both, and CI, which has Docker, fails when its count
+/// differs from the committed one.</para>
 /// </summary>
 public static class FaultInjectionTests
 {
+    private const string BuildsOnce = "with Redis up, a read builds once";
+    private const string WentThroughRedis = "and the value really went through Redis";
+    private const string ServedFromLocal = "with Redis stopped, the key it held is still served from the local layer";
+    private const string BuiltDuringOutage = "and a key nobody held is built and served - the site works, as the matrix says";
+    private const string EvictsAndRebuilds = "evicting during the outage does not throw, and the next read rebuilds";
+    private const string SchemaApplies = "with the server up, the schema applies and a query answers";
+    private const string QueryFails = "with the server stopped, the same query fails";
+    private const string MapsTo503 = "with an exception the API maps to 503 and Retry-After, by the same function the handler asks";
+
+    private static readonly string[] RedisClaims = [BuildsOnce, WentThroughRedis, ServedFromLocal, BuiltDuringOutage, EvictsAndRebuilds];
+    private static readonly string[] DatabaseClaims = [SchemaApplies, QueryFails, MapsTo503];
+
     public static async Task Run()
     {
+        var docker = DockerIsAvailable();
+
         Check.Section("Faults / Redis stops and the site still serves");
-
-        if (!DockerIsAvailable())
-        {
-            Check.True(true, "SKIPPED: no Docker daemon endpoint; the fault injection runs where there is one");
-            Check.Section("Faults / the database stops and the API would answer 503");
-            Check.True(true, "SKIPPED: no Docker daemon endpoint; the fault injection runs where there is one");
-            return;
-        }
-
-        await RedisGoesAway();
+        if (docker) await RedisGoesAway();
+        else Skip(RedisClaims);
 
         Check.Section("Faults / the database stops and the API would answer 503");
-        await DatabaseGoesAway();
+        if (docker) await DatabaseGoesAway();
+        else Skip(DatabaseClaims);
+    }
+
+    private static void Skip(string[] claims)
+    {
+        foreach (var claim in claims)
+            Check.True(true, $"SKIPPED (no Docker daemon endpoint): {claim}");
     }
 
     /// <summary>
@@ -60,7 +76,7 @@ public static class FaultInjectionTests
 
     private static async Task RedisGoesAway()
     {
-        await using var redis = new RedisBuilder().Build();
+        await using var redis = new RedisBuilder("redis:7.0").Build();
         await redis.StartAsync();
 
         // Short timeouts, or an outage costs every read two seconds of waiting before the local
@@ -83,30 +99,28 @@ public static class FaultInjectionTests
         }
 
         var warm = await cache.GetOrCreate("hot", Build, default);
-        Check.True(warm?.Value == "from the database" && built == 1, "with Redis up, a read builds once");
+        Check.True(warm?.Value == "from the database" && built == 1, BuildsOnce);
 
         var viaRedis = await distributed.GetAsync("hot");
-        Check.True(viaRedis is not null, "and the value really went through Redis");
+        Check.True(viaRedis is not null, WentThroughRedis);
 
         await redis.StopAsync();
 
         var fromLocal = await cache.GetOrCreate<Payload>("hot",
             _ => throw new InvalidOperationException("the factory must not run - the value is in L1"), default);
-        Check.True(fromLocal?.Value == "from the database",
-            "with Redis stopped, the key it held is still served from the local layer");
+        Check.True(fromLocal?.Value == "from the database", ServedFromLocal);
 
         var fresh = await cache.GetOrCreate("cold", _ => Task.FromResult(new Payload("built during the outage")), default);
-        Check.True(fresh?.Value == "built during the outage",
-            "and a key nobody held is built and served - the site works, as the matrix says");
+        Check.True(fresh?.Value == "built during the outage", BuiltDuringOutage);
 
         await cache.Evict("hot", default);
         var rebuilt = await cache.GetOrCreate("hot", _ => Task.FromResult(new Payload("rebuilt")), default);
-        Check.True(rebuilt?.Value == "rebuilt", "evicting during the outage does not throw, and the next read rebuilds");
+        Check.True(rebuilt?.Value == "rebuilt", EvictsAndRebuilds);
     }
 
     private static async Task DatabaseGoesAway()
     {
-        await using var server = new MsSqlBuilder().Build();
+        await using var server = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
         await server.StartAsync();
 
         var options = new DbContextOptionsBuilder<FolioDbContext>()
@@ -117,7 +131,7 @@ public static class FaultInjectionTests
         await using (var db = new FolioDbContext(options))
         {
             await db.Database.MigrateAsync();
-            Check.True(await db.Portfolios.CountAsync() == 0, "with the server up, the schema applies and a query answers");
+            Check.True(!await db.Portfolios.AnyAsync(), SchemaApplies);
         }
 
         await server.StopAsync();
@@ -137,12 +151,12 @@ public static class FaultInjectionTests
             }
         }
 
-        Check.True(caught is not null, "with the server stopped, the same query fails");
+        Check.True(caught is not null, QueryFails);
         Check.True(caught is not null && DatabaseUnavailable.Matches(caught),
             caught is null
                 ? "nothing was thrown, so there is nothing to map"
                 : DatabaseUnavailable.Matches(caught)
-                    ? "with an exception the API maps to 503 and Retry-After, by the same function the handler asks"
+                    ? MapsTo503
                     : $"with {caught.GetType().Name}, which the handler would answer 500 to: {caught.Message}");
     }
 

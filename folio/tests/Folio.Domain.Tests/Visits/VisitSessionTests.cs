@@ -109,7 +109,7 @@ public static class VisitSessionTests
             "two minutes across two pages");
 
         Check.True(session.Path.Count == 2 && session.TotalDwellMs == 120_000, "the pages are kept and the dwell summed");
-        Check.True(session.Score == 2.0, $"two minutes at the default weight scores 2 (got {session.Score})");
+        Check.True(Check.Near(session.Score, 2.0), $"two minutes at the default weight scores 2 (got {session.Score})");
         Check.True(session.LastSeenAt == clock.UtcNow, "and last seen moves to now");
         Check.True(session.CurrentPath == "/work", "the current page is the last one read");
         Check.True(session.DomainEvents.Count == 0, "two minutes is a recruiter, not a signal");
@@ -134,7 +134,7 @@ public static class VisitSessionTests
 
         Check.True(keen.CaseStudiesRead == 3, $"a case study opened twice is read once ({keen.CaseStudiesRead})");
         Check.True(keen.CvDownloaded, "the CV download is seen");
-        Check.True(keen.Score == 27.0, $"8·1 + 3·3 + 10 = 27 ({keen.Score})");
+        Check.True(Check.Near(keen.Score, 27.0), $"8·1 + 3·3 + 10 = 27 ({keen.Score})");
         Check.True(keen.HighIntentRaisedAt == clock.UtcNow, "the threshold was crossed and the moment recorded");
 
         var raised = keen.DomainEvents.OfType<HighIntentVisitor>().ToList();
@@ -152,7 +152,7 @@ public static class VisitSessionTests
         Check.Ok(keen.Record(new[] { Page("/method", 5 * 60_000) }, Array.Empty<InteractionEvent>(), weights, threshold, clock),
             "five more minutes arrive");
 
-        Check.True(keen.Score == 32.0, $"the score keeps climbing ({keen.Score})");
+        Check.True(Check.Near(keen.Score, 32.0), $"the score keeps climbing ({keen.Score})");
         Check.True(keen.DomainEvents.OfType<HighIntentVisitor>().Count() == 1,
             "but crossing the threshold is a thing that happens once per session");
         Check.True(keen.HighIntentRaisedAt == firstRaise, "and the moment it happened does not move");
@@ -164,13 +164,13 @@ public static class VisitSessionTests
                 new[] { Page("/", 60_000) }, new[] { Event(InteractionKind.ChatStarted, null) },
                 weights, threshold, clock),
             "a returning visitor who talks to the assistant for a minute");
-        Check.True(returning.Score == 1 + 5 + 4, $"1 min + repeat (5) + chat (4) = 10 ({returning.Score})");
+        Check.True(Check.Near(returning.Score, 1 + 5 + 4), $"1 min + repeat (5) + chat (4) = 10 ({returning.Score})");
 
         var custom = new EngagementWeights(Dwell: 0, CaseStudiesRead: 0, CvDownload: 0, RepeatVisit: 0, ChatEngaged: 50);
         var weighted = Start(portfolio, sessionId: "tab-4").Value;
         Check.Ok(weighted.Record(Array.Empty<PageVisit>(), new[] { Event(InteractionKind.ChatStarted, null) }, custom, 40, clock),
             "weights come from outside the aggregate");
-        Check.True(weighted.Score == 50 && weighted.HighIntentRaisedAt is not null,
+        Check.True(Check.Near(weighted.Score, 50) && weighted.HighIntentRaisedAt is not null,
             "so a deployment that values chat alone can make chat alone the signal");
 
         Check.Section("Visits / both lists are bounded");

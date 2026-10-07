@@ -286,7 +286,7 @@ public sealed class TelegramClient : ITelegramClient
 /// approve/reject buttons that let feedback be moderated from a phone - which it now does: a
 /// notice that names actions goes out with a button per action, and the webhook answers them.
 /// </summary>
-public sealed class TelegramSender : INotificationSender, IActionableNotificationSender, IOptionalSender
+public sealed class TelegramSender : IActionableNotificationSender, IOptionalSender
 {
     private readonly ITelegramClient _client;
     private readonly ILogger<TelegramSender> _logger;

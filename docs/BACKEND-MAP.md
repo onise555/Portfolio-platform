@@ -234,7 +234,7 @@ variant that runs the Domain suite alone; until then the score is per file, on r
 
 Roslyn analyzers run at Recommended with severities chosen in `.editorconfig`, and SonarAnalyzer,
 Meziantou and Roslynator run beside them on every project (BUILD-PLAN H16). A clean build emits
-1324 warnings across 63 distinct rules — 402 in `src/` and 910 in the test projects; the largest
+1955 warnings across 62 distinct rules — 550 in `src/` and 1405 in the test projects; the largest
 groups are MA0006 (`string.Equals` over `==`), MA0051 (method length) and CA1861 (constant arrays).
 `analyzer-ceiling.txt` holds the distinct-rule count and CI refuses a rise. An incremental build
 reports fewer because up-to-date projects are skipped; this file previously claimed zero on that

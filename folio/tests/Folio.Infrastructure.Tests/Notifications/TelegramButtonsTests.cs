@@ -156,7 +156,7 @@ public static class TelegramButtonsTests
     }
 
     /// <summary>A Telegram-shaped sender that records which overload was used, and what with.</summary>
-    private sealed class ActionRecorder : INotificationSender, IActionableNotificationSender
+    private sealed class ActionRecorder : IActionableNotificationSender
     {
         public IReadOnlyList<NotificationAction>? Actions { get; private set; }
 

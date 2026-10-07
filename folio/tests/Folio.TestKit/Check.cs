@@ -56,6 +56,13 @@ public static class Check
         }
     }
 
+    /// <summary>
+    /// Whether two computed numbers are the same, for a check about one. A score is a sum of
+    /// weighted doubles, and exact equality on those holds until a weight changes to a value
+    /// binary fractions cannot spell.
+    /// </summary>
+    public static bool Near(double actual, double expected) => Math.Abs(actual - expected) < 1e-9;
+
     public static int Exit()
     {
         Console.WriteLine($"\n{_pass} passed, {_fail} failed");

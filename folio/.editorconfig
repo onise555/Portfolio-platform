@@ -2,7 +2,9 @@ root = true
 
 [*]
 charset = utf-8
-end_of_line = crlf
+# LF, which is what .gitattributes checks every file out as. CRLF here had the formatter ask
+# for a carriage return at every line it touched, in files git had just written without one.
+end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space

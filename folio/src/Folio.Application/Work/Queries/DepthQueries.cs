@@ -2,7 +2,6 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
-using Folio.Domain.Portfolios;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 

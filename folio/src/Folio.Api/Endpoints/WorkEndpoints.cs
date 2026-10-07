@@ -3,8 +3,8 @@ using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
-using Folio.Application.Contracts;
 using Folio.Application.Content;
+using Folio.Application.Contracts;
 using Folio.Application.Work;
 
 namespace Folio.Api.Endpoints;

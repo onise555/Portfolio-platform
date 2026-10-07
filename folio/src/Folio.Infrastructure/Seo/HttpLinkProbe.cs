@@ -108,7 +108,7 @@ public sealed class HttpLinkProbe : ILinkProbe
     /// <para>Every address it resolves to is checked, not the first: a name that answers with one
     /// public address and one loopback address is exactly how this guard gets walked past.</para>
     /// </summary>
-    private async Task<bool> IsPrivate(string host, CancellationToken ct)
+    private static async Task<bool> IsPrivate(string host, CancellationToken ct)
     {
         IPAddress[] addresses;
 
