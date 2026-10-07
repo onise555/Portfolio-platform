@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PendingTasks, computed, effect, inject, input, signal } from '@angular/core';
 import {
   siAngular, siBehance, siBlender, siCisco, siCodecademy, siCoursera, siCss, siDavinciresolve, siDocker, siDotnet,
   siEdx, siEpicgames, siFigma, siFreecodecamp, siGit, siGithub, siGodotengine, siGoogle, siHackerrank, siHtml5,
@@ -79,9 +79,20 @@ export class Brand {
   readonly name = input.required<string>();
 
   readonly glyph = computed(() => {
-    const key = this.icon();
-    return key ? GLYPHS[key.toLowerCase()] ?? null : null;
+    const key = this.icon()?.toLowerCase();
+    if (!key) return null;
+    return GLYPHS[key] ?? (EXTENDED.has(key) ? extended()?.[key as ExtendedBrandKey] ?? null : null);
   });
+
+  constructor() {
+    // A key from the wider set fetches it once for the whole page. The server render waits for it
+    // (a pending task), so the mark is in the HTML rather than swapped in after hydration.
+    const tasks = inject(PendingTasks);
+    effect(() => {
+      const key = this.icon()?.toLowerCase();
+      if (key && !GLYPHS[key] && EXTENDED.has(key) && !extended()) loadExtended(tasks);
+    });
+  }
 
   /** The brand's colour when the set has no glyph but the colour is known - "C#" in its purple. */
   private readonly tint = computed(() => {
@@ -115,7 +126,26 @@ const COLORS: Record<string, string> = {
   csharp: '512BD4',
   sqlserver: 'CC2927',
   microsoft: '0078D4',
-  linkedin: '0A66C2'
+  linkedin: '0A66C2',
+  java: 'ED8B00',
+  aws: 'FF9900',
+  azure: '0078D4',
+  windows: '0078D4',
+  visualstudio: '5C2D91',
+  vscode: '007ACC',
+  entityframework: '512BD4',
+  playwright: '2EAD33',
+  slack: '4A154B',
+  photoshop: '31A8FF',
+  premierepro: '9999FF',
+  aftereffects: '9999FF',
+  illustrator: 'FF9A00',
+  substance: 'F04E23',
+  canva: '00C4CC',
+  openai: '10A37F',
+  midjourney: '6E6E73',
+  runway: '6E6E73',
+  xbox: '107C10'
 };
 
 /**
@@ -128,7 +158,61 @@ export function brandKeyOf(name: string): string {
 }
 
 /** The letters a withdrawn brand is known by, when its name's first letter is not them. */
-const LETTERS: Record<string, string> = { linkedin: 'in', csharp: 'C#' };
+const LETTERS: Record<string, string> = {
+  linkedin: 'in', csharp: 'C#', sqlserver: 'SQL', aws: 'aws', azure: 'Az', vscode: 'VS', visualstudio: 'VS',
+  entityframework: 'EF', photoshop: 'Ps', premierepro: 'Pr', aftereffects: 'Ae', illustrator: 'Ai', substance: 'Pt'
+};
+
+/**
+ * The wider set's keys. The glyphs themselves are in brand-extended.ts and arrive with the first
+ * page that draws one of these; the list is here so the check costs nothing.
+ */
+export const EXTENDED_BRAND_KEYS = [
+  'android', 'ansible', 'anthropic', 'apachekafka', 'apple', 'artstation', 'autodeskmaya', 'bitbucket',
+  'blackmagicdesign', 'bluesky', 'bootstrap', 'bun', 'c', 'cinema4d', 'claude', 'cloudflare',
+  'confluence', 'cplusplus', 'cypress', 'dart', 'deno', 'devdotto', 'digitalocean', 'discord',
+  'django', 'dribbble', 'elasticsearch', 'elevenlabs', 'express', 'facebook', 'fastapi', 'firebase',
+  'flask', 'flutter', 'fmod', 'framer', 'gamemaker', 'gimp', 'githubactions', 'gitlab', 'gmail', 'go',
+  'googlecloud', 'googlegemini', 'grafana', 'graphql', 'hashnode', 'houdini', 'huggingface', 'imdb',
+  'inkscape', 'instagram', 'itchdotio', 'jenkins', 'jest', 'jira', 'jupyter', 'kdenlive', 'kotlin',
+  'krita', 'kubernetes', 'langchain', 'laravel', 'letterboxd', 'linear', 'linux', 'lua', 'mariadb',
+  'mastodon', 'medium', 'mongodb', 'mysql', 'neovim', 'nestjs', 'netlify', 'nextdotjs', 'nginx',
+  'notion', 'npm', 'nuget', 'nuxt', 'obsstudio', 'oculus', 'ollama', 'opencv', 'openjdk', 'patreon',
+  'php', 'playstation', 'pnpm', 'postman', 'prisma', 'prometheus', 'pytorch', 'rabbitmq', 'react',
+  'rider', 'ruby', 'rubyonrails', 'rust', 'sass', 'selenium', 'sentry', 'sketch', 'soundcloud',
+  'spotify', 'stackoverflow', 'steam', 'substack', 'supabase', 'svelte', 'swagger', 'swift',
+  'tailwindcss', 'tensorflow', 'terraform', 'threads', 'tiktok', 'trello', 'ubuntu', 'vercel', 'vimeo',
+  'vite', 'vitest', 'vuedotjs', 'webpack', 'whatsapp', 'wwise', 'xcode', 'yarn'
+] as const;
+export type ExtendedBrandKey = (typeof EXTENDED_BRAND_KEYS)[number];
+const EXTENDED = new Set<string>(EXTENDED_BRAND_KEYS);
+
+const extended = signal<Readonly<Record<ExtendedBrandKey, SimpleIcon>> | null>(null);
+let extendedLoading: Promise<void> | null = null;
+
+function loadExtended(tasks: PendingTasks): void {
+  if (extendedLoading) return;
+  const done = tasks.add();
+  extendedLoading = import('./brand-extended')
+    .then(m => extended.set(m.EXTENDED_GLYPHS))
+    .catch(() => { extendedLoading = null; }) // the letter stays; the next page asks again
+    .finally(done);
+}
+
+/**
+ * Every key an owner can set, for an editor's picker: `glyphs` are drawn as the brand's mark,
+ * `tints` as the brand's letters in its colour. Anything else draws the name's first letter.
+ */
+export const BRAND_KEYS: { readonly glyphs: readonly string[]; readonly tints: readonly string[] } = {
+  get glyphs() { return [...Object.keys(GLYPHS), ...EXTENDED_BRAND_KEYS].sort(); },
+  get tints() { return Object.keys(COLORS).filter(k => !GLYPHS[k]).sort(); }
+};
+
+/** Whether the site draws something for the key beyond the name's first letter. */
+export function isKnownBrandKey(key: string): boolean {
+  const k = key.trim().toLowerCase();
+  return !!GLYPHS[k] || EXTENDED.has(k) || !!COLORS[k];
+}
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */
 const GLYPHS: Record<string, SimpleIcon> = {

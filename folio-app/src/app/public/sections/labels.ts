@@ -99,10 +99,51 @@ export const SOCIAL_ICON: Record<string, IconName> = {
   Telegram: 'telegram', X: 'x', Website: 'website', Other: 'link'
 };
 
-/** The social kinds that are brands - their mark comes from the brand set; the rest keep a line icon. */
-export function brandKey(kind: string): string | null {
+/**
+ * Sites the social kinds do not name, known by their host. The API's kinds are the nine the domain
+ * has; a link filed under Website or Other to one of these still gets its mark and its name.
+ */
+const SOCIAL_HOSTS: readonly (readonly [host: string, key: string, name: string])[] = [
+  ['vimeo.com', 'vimeo', 'Vimeo'], ['instagram.com', 'instagram', 'Instagram'], ['itch.io', 'itchdotio', 'itch.io'],
+  ['artstation.com', 'artstation', 'ArtStation'], ['imdb.com', 'imdb', 'IMDb'], ['letterboxd.com', 'letterboxd', 'Letterboxd'],
+  ['steampowered.com', 'steam', 'Steam'], ['steamcommunity.com', 'steam', 'Steam'], ['dribbble.com', 'dribbble', 'Dribbble'],
+  ['medium.com', 'medium', 'Medium'], ['dev.to', 'devdotto', 'DEV'], ['hashnode.com', 'hashnode', 'Hashnode'],
+  ['substack.com', 'substack', 'Substack'], ['stackoverflow.com', 'stackoverflow', 'Stack Overflow'],
+  ['discord.gg', 'discord', 'Discord'], ['discord.com', 'discord', 'Discord'], ['tiktok.com', 'tiktok', 'TikTok'],
+  ['facebook.com', 'facebook', 'Facebook'], ['threads.net', 'threads', 'Threads'], ['bsky.app', 'bluesky', 'Bluesky'],
+  ['soundcloud.com', 'soundcloud', 'SoundCloud'], ['spotify.com', 'spotify', 'Spotify'], ['patreon.com', 'patreon', 'Patreon'],
+  ['gitlab.com', 'gitlab', 'GitLab'], ['huggingface.co', 'huggingface', 'Hugging Face'], ['kaggle.com', 'kaggle', 'Kaggle'],
+  ['leetcode.com', 'leetcode', 'LeetCode'], ['github.com', 'github', 'GitHub'], ['linkedin.com', 'linkedin', 'LinkedIn'],
+  ['youtube.com', 'youtube', 'YouTube'], ['youtu.be', 'youtube', 'YouTube'], ['behance.net', 'behance', 'Behance'],
+  ['x.com', 'x', 'X'], ['twitter.com', 'x', 'X'], ['t.me', 'telegram', 'Telegram'], ['upwork.com', 'upwork', 'Upwork']
+];
+
+function hostOf(url: string | null | undefined): string {
+  try { return url ? new URL(url).hostname.toLowerCase().replace(/^www\./, '') : ''; } catch { return ''; }
+}
+
+function byHost(url: string | null | undefined) {
+  const host = hostOf(url);
+  return host ? SOCIAL_HOSTS.find(([h]) => host === h || host.endsWith('.' + h)) ?? null : null;
+}
+
+/**
+ * The brand a social link is drawn with: the kind's own when it is a brand, else the one its
+ * address names. Null keeps the line icon - a personal site, an unknown host.
+ */
+export function brandKey(kind: string, url?: string | null): string | null {
   const key = kind.toLowerCase();
-  return ['github', 'linkedin', 'youtube', 'telegram', 'x', 'upwork', 'behance'].includes(key) ? key : null;
+  if (['github', 'linkedin', 'youtube', 'telegram', 'x', 'upwork', 'behance'].includes(key)) return key;
+  return byHost(url)?.[1] ?? null;
+}
+
+/** A social link's name when the owner gave none: the kind's, or for Website and Other the site's. */
+export function socialName(kind: string, url?: string | null): string {
+  if (kind === 'Website' || kind === 'Other') {
+    const hit = byHost(url);
+    if (hit) return hit[2];
+  }
+  return label(SOCIAL, kind);
 }
 
 /** A work item's facets as icon + label pairs, for a card's meta row. */

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Brand, Icon } from 'design';
 import { Contact, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS } from './labels';
+import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS, socialName } from './labels';
 
 /**
  * `SectionKind.Contact`. The email at a size that says it is the point, the phone and the
@@ -45,12 +45,12 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS } f
           @for (s of contact().socials; track s.url) {
             <li>
               <a class="contact__social" [href]="s.url" rel="me noopener">
-                @if (brandKey(s.kind); as key) {
-                  <folio-brand [icon]="key" [name]="kind(s.kind)" />
+                @if (brandKey(s.kind, s.url); as key) {
+                  <folio-brand [icon]="key" [name]="socialName(s.kind, s.url)" />
                 } @else {
                   <span class="row__logo contact__mark" aria-hidden="true"><folio-icon [name]="icon(s.kind)" /></span>
                 }
-                <span>{{ s.label || kind(s.kind) }}</span>
+                <span>{{ s.label || socialName(s.kind, s.url) }}</span>
               </a>
             </li>
           }
@@ -118,6 +118,7 @@ export class ContactSection {
   }
 
   brandKey = brandKey;
+  socialName = socialName;
 
   icon(kind: string) {
     return SOCIAL_ICON[kind] ?? 'link';

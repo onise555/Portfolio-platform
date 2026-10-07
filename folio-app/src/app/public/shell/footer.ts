@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon, Brand } from 'design';
 import { SiteStore } from '../../core/site/site';
-import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
+import { SOCIAL, SOCIAL_ICON, label, brandKey, socialName } from '../sections/labels';
 
 /**
  * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
@@ -37,8 +37,8 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
           @for (s of p?.contact?.socials ?? []; track s.url) {
             <li>
               <a [href]="s.url" rel="me noopener">
-                @if (brandKey(s.kind); as key) { <folio-brand [icon]="key" [name]="kind(s.kind)" /> } @else { <folio-icon [name]="icon(s.kind)" /> }
-                {{ s.label || kind(s.kind) }}
+                @if (brandKey(s.kind, s.url); as key) { <folio-brand [icon]="key" [name]="socialName(s.kind, s.url)" /> } @else { <folio-icon [name]="icon(s.kind)" /> }
+                {{ s.label || socialName(s.kind, s.url) }}
               </a>
             </li>
           }
@@ -127,6 +127,7 @@ export class Footer {
   readonly machineFiles = ['llms.txt', 'llms-full.txt', 'sitemap.xml'] as const;
 
   brandKey = brandKey;
+  socialName = socialName;
 
   kind(kind: string): string {
     return label(SOCIAL, kind);

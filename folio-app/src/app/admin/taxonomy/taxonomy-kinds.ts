@@ -7,9 +7,7 @@ import { AdminEnums } from '../shared/enums';
  * What differs between the four vocabularies, said once, so the one table and the one form can
  * serve all four. A technology and a tool have a category and a presentation (a site and an icon
  * key); a tag has only a name and an optional address; a discipline has an order. What the API
- * sends back differs too, and the screen has to be honest about it: a technology's and a tool's
- * slug are not in their DTOs, and a tool's site and icon are not either, so the form proposes
- * those rather than pretending to show the stored value.
+ * sends back differs too: a discipline has an order and no presentation, a tag neither.
  */
 
 export type KindKey = 'technologies' | 'tools' | 'tags' | 'disciplines';
@@ -19,11 +17,10 @@ export const KIND_KEYS: readonly KindKey[] = ['technologies', 'tools', 'tags', '
 export interface Row {
   id: string;
   name: string;
-  /** Null where the API does not return it (technologies, tools). */
   slug: string | null;
   category: string | null;
   order: number | null;
-  /** Null where the API does not return it (tools). */
+  /** Null for the kinds without a presentation (tags, disciplines). */
   icon: string | null;
   websiteUrl: string | null;
 }
@@ -78,24 +75,8 @@ export function categoryLabel(value: string | null): string {
   return CATEGORY_LABELS[value] ?? value.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
-/**
- * The keys folio-brand resolves, as in projects/design/src/lib/components/brand.ts: `glyphs` are
- * drawn as the brand's mark, `tints` as the brand's letters in its colour. Kept in step by hand
- * because the design library does not export its tables.
- */
-export const BRAND_KEYS = {
-  glyphs: [
-    'angular', 'behance', 'blender', 'cisco', 'codecademy', 'coursera', 'css', 'davinciresolve', 'docker', 'dotnet',
-    'edx', 'epicgames', 'figma', 'freecodecamp', 'git', 'github', 'godotengine', 'google', 'hackerrank', 'html5',
-    'javascript', 'jetbrains', 'kaggle', 'leetcode', 'meta', 'nodedotjs', 'nvidia', 'pluralsight', 'postgresql',
-    'python', 'redis', 'sololearn', 'sqlite', 'telegram', 'typescript', 'udemy', 'unity', 'unrealengine', 'upwork',
-    'x', 'youtube'
-  ],
-  tints: ['csharp', 'linkedin', 'microsoft', 'sqlserver']
-} as const;
-
-const KNOWN_KEYS = new Set<string>([...BRAND_KEYS.glyphs, ...BRAND_KEYS.tints]);
-export function isKnownBrandKey(key: string): boolean { return KNOWN_KEYS.has(key.trim().toLowerCase()); }
+/** The keys folio-brand draws, from the design library itself so the picker never offers one it cannot. */
+export { BRAND_KEYS, isKnownBrandKey } from 'design';
 
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 80;

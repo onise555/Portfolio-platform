@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, input, linkedSignal, output, signal, viewChild
 } from '@angular/core';
-import { Brand } from 'design';
+import { Brand, brandKeyOf } from 'design';
 import {
   BRAND_KEYS, Draft, FieldKey, FieldProblem, ICON_MAX, KindSpec, SLUG_MAX, SLUG_MIN, categoryLabel, isKnownBrandKey, slugify
 } from './taxonomy-kinds';
@@ -166,11 +166,16 @@ export class TaxonomyForm {
     const q = this.d().icon.trim().toLowerCase();
     return q && !isKnownBrandKey(q) ? q : '';
   });
+  /** What was typed narrows the keys; with nothing typed, the ones the name suggests lead. */
   readonly keys = computed(() => {
     const all = [...BRAND_KEYS.glyphs, ...BRAND_KEYS.tints].sort();
     const q = this.keyFilter();
     const hits = q ? all.filter(k => k.includes(q)) : [];
-    return hits.length ? hits : all;
+    if (hits.length) return hits;
+    const name = brandKeyOf(this.d().name);
+    if (!name || q) return all;
+    const near = all.filter(k => k.startsWith(name.slice(0, 4)) || name.startsWith(k));
+    return [...near, ...all.filter(k => !near.includes(k))];
   });
 
   /** The domain's own checks, run here so a plain mistake never makes a round trip. */
