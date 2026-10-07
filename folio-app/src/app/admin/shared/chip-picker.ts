@@ -20,6 +20,10 @@ export interface ChipOption {
  * ticked and taking it again takes it off. Order is the order of choosing, because a stack reads
  * in the order the owner names it. `max` is the domain's own limit, so the list stops offering
  * before the API would refuse.
+ *
+ * A host that can add to the vocabulary passes `create`: when the filter names something the
+ * list does not have, the picker offers to add it, and what is added is chosen at once. The host
+ * makes the call and puts the new option in its own list; the picker only asks and waits.
  */
 @Component({
   selector: 'folio-chip-picker',
@@ -61,6 +65,12 @@ export interface ChipOption {
               <li class="empty">{{ options().length ? 'Nothing matches the filter.' : 'The vocabulary has nothing of this kind yet.' }}</li>
             }
           </ul>
+          @if (canCreate()) {
+            <div class="actions">
+              <button type="button" class="button button--quiet" (click)="make()" [disabled]="creating() || full()">{{ creating() ? 'Adding…' : 'Add “' + query().trim() + '” as a new ' + noun() }}</button>
+              @if (createProblem(); as p) { <span class="note note--bad" role="alert">{{ p }}</span> }
+            </div>
+          }
         </div>
       }
     </div>
@@ -92,6 +102,10 @@ export class ChipPicker {
   readonly marks = input(false);
   readonly max = input<number | null>(null);
   readonly empty = input('Nothing chosen.');
+  /** Adds a new entry to the vocabulary and answers it, or null; null hides the offer. */
+  readonly create = input<((name: string) => Promise<ChipOption | null>) | null>(null);
+  /** What a new entry is called in the offer: "tag", "tool". */
+  readonly noun = input('entry');
 
   readonly changed = output<string[]>();
 
@@ -111,6 +125,34 @@ export class ChipPicker {
     const all = [...this.options()].sort((a, b) => a.name.localeCompare(b.name));
     return q ? all.filter(o => o.name.toLowerCase().includes(q) || (o.note ?? '').toLowerCase().includes(q)) : all;
   });
+
+  readonly creating = signal(false);
+  readonly createProblem = signal<string | null>(null);
+  /** Offered when the host can create and the filter names nothing the list has. */
+  readonly canCreate = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return !!this.create() && q.length > 0 && !this.options().some(o => o.name.toLowerCase() === q);
+  });
+
+  async make(): Promise<void> {
+    const create = this.create();
+    const name = this.query().trim();
+    if (!create || !name) return;
+    this.creating.set(true);
+    this.createProblem.set(null);
+    try {
+      const made = await create(name);
+      if (made) {
+        this.query.set('');
+        if (!this.isOn(made.id)) this.changed.emit([...this.ids(), made.id]);
+      }
+    } catch (e) {
+      const p = (e ?? {}) as { detail?: string | null; title?: string };
+      this.createProblem.set(p.detail || p.title || 'It could not be added.');
+    } finally {
+      this.creating.set(false);
+    }
+  }
 
   isOn(id: string): boolean { return this.ids().includes(id); }
 

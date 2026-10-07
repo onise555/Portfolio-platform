@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { MediaAsset } from '../../admin-api';
 import { MediaPicker } from '../../shared/media-picker';
+import { AspectField } from './aspect-field';
 import { FACET_STYLES } from './facet-styles';
 import { FACET_LIMITS, FACET_VOCAB, Panel, SequenceFacet, moved, numberOf, textOf, valueOf, words } from './facets-api';
 
@@ -17,7 +18,7 @@ import { FACET_LIMITS, FACET_VOCAB, Panel, SequenceFacet, moved, numberOf, textO
  */
 @Component({
   selector: 'folio-sequence-facet-form',
-  imports: [MediaPicker],
+  imports: [MediaPicker, AspectField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: FACET_STYLES + `
@@ -26,10 +27,7 @@ import { FACET_LIMITS, FACET_VOCAB, Panel, SequenceFacet, moved, numberOf, textO
   `,
   template: `
     <div class="row--4">
-      <label class="field"><span class="field__label">Frame width <em>required</em></span>
-        <input class="input" type="number" min="1" [value]="value().aspect.width" (change)="patch({ aspect: { width: num($event) ?? 0, height: value().aspect.height } })" /></label>
-      <label class="field"><span class="field__label">Frame height <em>required</em></span>
-        <input class="input" type="number" min="1" [value]="value().aspect.height" (change)="patch({ aspect: { width: value().aspect.width, height: num($event) ?? 0 } })" /></label>
+      <folio-aspect-field label="Frame" [required]="true" [value]="value().aspect" (changed)="patch({ aspect: $event ?? { width: 0, height: 0 } })" />
       <label class="field"><span class="field__label">Frame rate <em>12 to 60</em></span>
         <input class="input" type="number" min="12" max="60" [value]="value().frameRate ?? ''" (change)="patch({ frameRate: num($event) })" /></label>
     </div>

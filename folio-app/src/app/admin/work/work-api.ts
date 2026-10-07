@@ -1,10 +1,11 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { toProblem } from '../admin-api';
 import type { SchemaDoc } from '../shared/schema-browser';
+import type { Page } from '../../core/api/models';
 
 type Schemas = components['schemas'];
 export type WorkItemDto = Schemas['WorkItemDto'];
@@ -18,6 +19,16 @@ export type Discipline = Schemas['DisciplineDto'];
 export type SpecPreset = Schemas['SpecPresetDto'];
 export type RepositoryDraft = Schemas['RepositoryDraftDto'];
 export type RepositoryImport = Schemas['RepositoryImportResultDto'];
+export type ShareLinkCreated = Schemas['ShareLinkCreatedDto'];
+
+/** How the work list narrows; every part optional. */
+export interface WorkFilter {
+  q?: string | null;
+  state?: string | null;
+  facets?: readonly string[] | null;
+  tags?: readonly string[] | null;
+  disciplines?: readonly string[] | null;
+}
 
 /** A piece as read, with the version the next conditional write has to name. */
 export interface Versioned<T> { value: T; etag: string | null; }
@@ -37,6 +48,19 @@ export class WorkApi {
   private readonly http = inject(HttpClient);
   private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
   private readonly base = `${this.origin}/api/v1`;
+
+  // --- the list -------------------------------------------------------------------------------
+
+  /** Every piece, drafts included, narrowed by words, state, kind, tags and practices. */
+  list(portfolioId: string, page: number, size: number, filter: WorkFilter = {}): Observable<Page<WorkSummary>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (filter.state) params = params.set('state', filter.state);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    if (filter.facets?.length) params = params.set('facets', filter.facets.join(','));
+    if (filter.tags?.length) params = params.set('tags', filter.tags.join(','));
+    if (filter.disciplines?.length) params = params.set('disciplines', filter.disciplines.join(','));
+    return this.http.get<Page<WorkSummary>>(`${this.base}/portfolios/${portfolioId}/work`, { params }).pipe(catchError(toProblem));
+  }
 
   // --- the piece and its version --------------------------------------------------------------
 
@@ -122,6 +146,24 @@ export class WorkApi {
 
   tags(): Observable<Tag[]> {
     return this.http.get<Tag[]>(`${this.base}/tags`).pipe(catchError(toProblem));
+  }
+
+  /** A new tag in the shared vocabulary; the server makes its slug from the name. Answers the id. */
+  createTag(name: string): Observable<string> {
+    return this.http.post<string>(`${this.base}/tags`, { name }).pipe(catchError(toProblem));
+  }
+
+  // --- a look before publishing ---------------------------------------------------------------
+
+  /**
+   * A draft has no public address yet, so its preview is a private link: one day long, allowed to
+   * see drafts, leading with this piece. It is an ordinary share link and is listed with the others.
+   */
+  previewLink(portfolioId: string, workItemId: string, title: string): Observable<ShareLinkCreated> {
+    const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    return this.http.post<ShareLinkCreated>(`${this.base}/portfolios/${portfolioId}/share-links`, {
+      label: `Preview: ${title}`.slice(0, 80), expiresAt, lens: 'None', includesDrafts: true, highlightedWorkItems: [workItemId]
+    }).pipe(catchError(toProblem));
   }
 
   technologies(): Observable<Technology[]> {

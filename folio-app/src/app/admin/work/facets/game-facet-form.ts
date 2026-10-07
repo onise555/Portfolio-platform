@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MediaPicker } from '../../shared/media-picker';
+import { CODE_LANGUAGES } from '../../shared/content/block-words';
 import { FACET_STYLES } from './facet-styles';
 import { FACET_LIMITS, FACET_VOCAB, GameFacet, SystemNote, checkedOf, moved, numberOf, textOf, valueOf, words } from './facets-api';
 
@@ -23,8 +24,16 @@ type Store = NonNullable<GameFacet['stores']>[number];
   styles: FACET_STYLES,
   template: `
     <div class="row row--3">
-      <label class="field"><span class="field__label">Engine <em>required</em></span>
-        <input class="input" [attr.maxlength]="limits.engine" [value]="value().engine" (change)="patch({ engine: raw($event).trim() })" placeholder="Unity" /></label>
+      <div class="field"><span class="field__label">Engine <em>required</em></span>
+        <select class="input" (change)="chooseEngine(raw($event))" aria-label="Engine">
+          <option value="" [selected]="!value().engine && !otherEngine()" disabled>Choose an engine…</option>
+          @for (e of engines; track e) { <option [value]="e" [selected]="!otherEngine() && e === value().engine">{{ e }}</option> }
+          <option value="other" [selected]="otherEngine()">Another engine…</option>
+        </select>
+        @if (otherEngine()) {
+          <input class="input" [attr.maxlength]="limits.engine" [value]="value().engine" (change)="patch({ engine: raw($event).trim() })" aria-label="The engine's name" placeholder="Its name" />
+        }
+      </div>
       <label class="field"><span class="field__label">Version</span>
         <input class="input" [attr.maxlength]="limits.engineVersion" [value]="value().engineVersion ?? ''" (change)="patch({ engineVersion: text($event) })" placeholder="6000.0" /></label>
       <label class="field"><span class="field__label">Render pipeline</span>
@@ -113,7 +122,10 @@ type Store = NonNullable<GameFacet['stores']>[number];
             <textarea class="input input--area" rows="4" [attr.maxlength]="sys.approach" [value]="n.approach" (change)="setSystem(i, { approach: raw($event).trim() })"></textarea></label>
           <div class="row row--2">
             <label class="field"><span class="field__label">Snippet language <em>with a snippet, or neither</em></span>
-              <input class="input" [value]="n.language ?? ''" (change)="setSystem(i, { language: text($event) })" placeholder="csharp" /></label>
+              <select class="input" (change)="setSystem(i, { language: raw($event) || null })">
+                <option value="" [selected]="!n.language">No snippet</option>
+                @for (l of codeLanguages(n.language); track l.value) { <option [value]="l.value" [selected]="l.value === n.language">{{ l.name }}</option> }
+              </select></label>
             <label class="field"><span class="field__label">Source</span>
               <input class="input" type="url" [value]="n.sourceUrl ?? ''" (change)="setSystem(i, { sourceUrl: text($event) })" /></label>
           </div>
@@ -139,6 +151,23 @@ export class GameFacetForm {
   readonly text = textOf;
   readonly num = numberOf;
   readonly checked = checkedOf;
+
+  /** The engines most games are made in; anything else is named by hand. */
+  readonly engines = ['Unity', 'Unreal Engine', 'Godot', 'GameMaker', 'Bevy', 'Defold', 'Construct', 'RPG Maker', 'PICO-8', 'Phaser', 'MonoGame', 'Own engine'];
+  /** Set when the owner picks "Another engine", so the name field stays open while it is empty. */
+  private readonly otherChosen = signal(false);
+  readonly otherEngine = computed(() => this.otherChosen() || (!!this.value().engine && !this.engines.includes(this.value().engine)));
+
+  /** The code languages, with a stored one that is not on the list kept as an option. */
+  codeLanguages(current: string | null | undefined): readonly { value: string; name: string }[] {
+    return current && !CODE_LANGUAGES.some(l => l.value === current) ? [...CODE_LANGUAGES, { value: current, name: current }] : CODE_LANGUAGES;
+  }
+
+  chooseEngine(v: string): void {
+    if (v === 'other') { this.otherChosen.set(true); this.patch({ engine: '' }); return; }
+    this.otherChosen.set(false);
+    this.patch({ engine: v });
+  }
 
   readonly stores = computed(() => this.value().stores ?? []);
   readonly systems = computed(() => this.value().systems ?? []);

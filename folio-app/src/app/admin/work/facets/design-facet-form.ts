@@ -4,7 +4,7 @@ import { FACET_STYLES } from './facet-styles';
 import { DesignFacet, Discipline, FACET_LIMITS, Tool, linesOf, textOf, valueOf } from './facets-api';
 
 /**
- * Design work: which discipline it is, chosen from the vocabulary by name; who it was for; the
+ * Design work: which practice it is, chosen from the vocabulary by name; who it was for; the
  * tools; and what was handed over - one deliverable per line, ten at most, each named once.
  */
 @Component({
@@ -15,12 +15,12 @@ import { DesignFacet, Discipline, FACET_LIMITS, Tool, linesOf, textOf, valueOf }
   styles: FACET_STYLES,
   template: `
     <div class="row row--2">
-      <label class="field"><span class="field__label">Discipline <em>required</em></span>
+      <label class="field"><span class="field__label">Practice <em>required</em></span>
         <select class="input" (change)="patch({ disciplineId: raw($event) })">
-          @if (!known()) { <option value="" [selected]="true" disabled>Choose a discipline…</option> }
+          @if (!known()) { <option value="" [selected]="true" disabled>Choose a practice…</option> }
           @for (d of disciplines(); track d.id) { <option [value]="d.id" [selected]="d.id === value().disciplineId">{{ d.name }}</option> }
         </select>
-        @if (!disciplines().length) { <span class="field__help">The vocabulary has no disciplines yet; add one under Taxonomy.</span> }</label>
+        @if (!disciplines().length) { <span class="field__help">No practices exist yet; add one under Taxonomy.</span> }</label>
       <label class="field"><span class="field__label">Client</span>
         <input class="input" [attr.maxlength]="limits.client" [value]="value().client ?? ''" (change)="patch({ client: text($event) })" /></label>
     </div>

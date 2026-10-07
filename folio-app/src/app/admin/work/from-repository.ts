@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Brand } from 'design';
 import { ApiProblem } from '../../core/api/models';
@@ -22,7 +22,7 @@ import { Discipline, RepositoryDraft, Technology, WorkApi } from './work-api';
  */
 @Component({
   selector: 'folio-admin-from-repository',
-  imports: [RouterLink, DatePipe, Brand],
+  imports: [DatePipe, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -32,7 +32,6 @@ import { Discipline, RepositoryDraft, Technology, WorkApi } from './work-api';
           <h1 class="screen__title">From a repository</h1>
           <p class="screen__lead">A GitHub address in, a draft of the piece out. Nothing is created until you confirm.</p>
         </div>
-        <a class="button button--quiet" routerLink="/admin/work">All work</a>
       </header>
 
       <form class="panel" (submit)="$event.preventDefault(); read()">

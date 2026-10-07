@@ -10,12 +10,12 @@ import { GameFacetForm } from './game-facet-form';
 import { ProvenanceFacetForm } from './provenance-facet-form';
 import { SequenceFacetForm } from './sequence-facet-form';
 import {
-  CodeFacet, DesignFacet, Discipline, FACET_ABOUT, FACET_KINDS, FacetDto, FacetKind, FacetsApi, FilmFacet, GalleryFacet,
+  CodeFacet, DesignFacet, Discipline, FACET_ABOUT, FACET_KINDS, FACET_NAMES, FacetDto, FacetKind, FacetsApi, FilmFacet, GalleryFacet,
   GameFacet, ProvenanceFacet, SequenceFacet, Technology, Tool, WorkItemDto, payloadKey
 } from './facets-api';
 
 /** Each kind's draft, in the wire shape. */
-interface Drafts {
+export interface Drafts {
   Code?: CodeFacet; Game?: GameFacet; Film?: FilmFacet; Sequence?: SequenceFacet;
   Gallery?: GalleryFacet; Design?: DesignFacet; Provenance?: ProvenanceFacet;
 }
@@ -46,7 +46,7 @@ type Note = { text: string; bad: boolean };
       <div class="screen__head">
         <div>
           <h2 class="panel__title">What kind of work it is</h2>
-          <p class="note">The facets decide how the case study is laid out and what the filters find it by. A piece can carry several.</p>
+          <p class="note">Each kind adds its own details - a stack, a trailer, a storyboard - and decides how the case study is laid out and what the filters find it by. A piece can be several kinds.</p>
         </div>
       </div>
       @if (vocabProblem(); as p) { <p class="note note--bad" role="alert">The vocabulary could not be read: {{ p }}</p> }
@@ -54,7 +54,7 @@ type Note = { text: string; bad: boolean };
       @for (k of shown(); track k) {
         <section class="facet" [attr.aria-labelledby]="'facet-' + k">
           <header class="facet__head">
-            <h3 class="facet__title" [id]="'facet-' + k"><folio-icon [name]="icon(k)" /> {{ k }}</h3>
+            <h3 class="facet__title" [id]="'facet-' + k"><folio-icon [name]="icon(k)" /> {{ names[k] }}</h3>
             <span class="state" [class.state--published]="stateOf(k) === 'Saved'">{{ stateOf(k) }}</span>
           </header>
           <p class="note">{{ about[k] }}</p>
@@ -71,10 +71,10 @@ type Note = { text: string; bad: boolean };
 
           @if (notes()[k]; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
           <div class="actions">
-            <button class="button" type="button" (click)="save(k)" [disabled]="busy() || stateOf(k) === 'Saved'">Save {{ k.toLowerCase() }}</button>
+            <button class="button" type="button" (click)="save(k)" [disabled]="busy() || stateOf(k) === 'Saved'">Save {{ names[k].toLowerCase() }}</button>
             @if (isDirty(k) && isStored(k)) { <button class="button button--quiet" type="button" (click)="discard(k)" [disabled]="busy()">Discard changes</button> }
             @if (confirming() === k) {
-              <button class="button button--danger" type="button" (click)="remove(k)" [disabled]="busy()">Yes, remove the {{ k.toLowerCase() }} facet</button>
+              <button class="button button--danger" type="button" (click)="remove(k)" [disabled]="busy()">Yes, remove {{ names[k].toLowerCase() }}</button>
               <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
             } @else {
               <button class="button button--danger" type="button" (click)="askRemove(k)" [disabled]="busy()">Remove</button>
@@ -82,14 +82,14 @@ type Note = { text: string; bad: boolean };
           </div>
         </section>
       } @empty {
-        <p class="empty">No facets yet. Add the one that says what this piece is.</p>
+        <p class="empty">Nothing yet. Add the kind that says what this piece is - software, a game, a film…</p>
       }
 
       @if (addable().length) {
         <div class="actions">
-          <select class="input" style="inline-size:auto" aria-label="Facet to add" (change)="adding.set(valueOf($event))">
-            <option value="" [selected]="!adding()">Add a facet…</option>
-            @for (k of addable(); track k) { <option [value]="k" [selected]="adding() === k">{{ k }} - {{ about[k] }}</option> }
+          <select class="input" style="inline-size:auto" aria-label="Kind of work to add" (change)="adding.set(valueOf($event))">
+            <option value="" [selected]="!adding()">Add a kind…</option>
+            @for (k of addable(); track k) { <option [value]="k" [selected]="adding() === k">{{ names[k] }} - {{ about[k] }}</option> }
           </select>
           <button class="button button--quiet" type="button" (click)="add()" [disabled]="!adding()">Add</button>
         </div>
@@ -111,6 +111,7 @@ export class FacetsEditor {
   readonly saved = output<void>();
 
   readonly about = FACET_ABOUT;
+  readonly names = FACET_NAMES;
 
   readonly technologies = signal<Technology[]>([]);
   readonly tools = signal<Tool[]>([]);
@@ -130,8 +131,10 @@ export class FacetsEditor {
   readonly shown = computed(() => FACET_KINDS.filter(k => this.drafts()[k] !== undefined));
   readonly addable = computed(() => FACET_KINDS.filter(k => this.drafts()[k] === undefined));
 
-  /** Saved, and waiting for the host's fresh read of the piece to replace their drafts. */
-  private readonly justSaved = new Set<FacetKind>();
+  /** Saved, and waiting for the host's fresh read of the piece to replace their drafts. A signal, so a state shown from it changes the moment it does. */
+  private readonly justSaved = signal(new Set<FacetKind>());
+  /** Whether any kind holds an edit not yet saved, for the editor's leave guard. */
+  readonly hasUnsaved = computed(() => [...this.dirty()].some(k => !this.justSaved().has(k)));
 
   constructor() {
     // Every read of the piece replaces the drafts it holds - except the ones being edited. A
@@ -140,8 +143,8 @@ export class FacetsEditor {
     effect(() => {
       const facets = this.item().facets;
       untracked(() => {
-        const dirty = new Set([...this.dirty()].filter(k => !this.justSaved.has(k)));
-        this.justSaved.clear();
+        const dirty = new Set([...this.dirty()].filter(k => !this.justSaved().has(k)));
+        this.justSaved.set(new Set());
         this.dirty.set(dirty);
         this.drafts.update(now => {
           const next: Drafts = {};
@@ -158,7 +161,7 @@ export class FacetsEditor {
   }
 
   stateOf(k: FacetKind): 'Saved' | 'Unsaved changes' | 'Not saved yet' {
-    if (this.isDirty(k) && this.justSaved.has(k)) return 'Saved';
+    if (this.isDirty(k) && this.justSaved().has(k)) return 'Saved';
     return !this.isStored(k) ? 'Not saved yet' : this.isDirty(k) ? 'Unsaved changes' : 'Saved';
   }
   isStored(k: FacetKind): boolean { return this.stored().has(k); }
@@ -166,7 +169,7 @@ export class FacetsEditor {
 
   edit<K extends FacetKind>(k: K, value: NonNullable<Drafts[K]>): void {
     this.drafts.update(d => ({ ...d, [k]: value }));
-    this.justSaved.delete(k);
+    this.justSaved.update(s => { const n = new Set(s); n.delete(k); return n; });
     this.dirty.update(s => new Set(s).add(k));
     this.notes.update(n => ({ ...n, [k]: undefined }));
   }
@@ -199,8 +202,8 @@ export class FacetsEditor {
     if ('error' in built) { this.say(k, built.error, true); return; }
     await this.run(k, async () => {
       await firstValueFrom(this.api.set(this.item().id, built.facet));
-      this.justSaved.add(k);
-      this.say(k, `The ${k.toLowerCase()} facet is saved.`, false);
+      this.justSaved.update(s => new Set(s).add(k));
+      this.say(k, `${FACET_NAMES[k]} is saved.`, false);
       this.saved.emit();
     });
   }
@@ -230,7 +233,11 @@ export class FacetsEditor {
       case 'Film': return { format: 'ShortFilm', role: 'Director', toolIds: [], subtitles: [], credits: [] } satisfies FilmFacet;
       case 'Sequence': return { panels: [], aspect: { width: 16, height: 9 } } satisfies SequenceFacet;
       case 'Gallery': return { items: [] } satisfies GalleryFacet;
-      case 'Design': return { disciplineId: this.disciplines()[0]?.id ?? '', toolIds: [], deliverables: [] } satisfies DesignFacet;
+      case 'Design': {
+        // The piece's own practice when it names one the vocabulary has; otherwise the owner chooses.
+        const own = this.item().disciplineIds.find(id => this.disciplines().some(d => d.id === id));
+        return { disciplineId: own ?? '', toolIds: [], deliverables: [] } satisfies DesignFacet;
+      }
       case 'Provenance': return { steps: [] } satisfies ProvenanceFacet;
     }
   }
@@ -259,7 +266,7 @@ export class FacetsEditor {
 }
 
 /** "code" and "Code" are the same kind; anything else is not a kind this editor knows. */
-function kindOf(type: string): FacetKind | null {
+export function kindOf(type: string): FacetKind | null {
   return FACET_KINDS.find(k => k.toLowerCase() === type.toLowerCase()) ?? null;
 }
 
@@ -268,7 +275,7 @@ function kindOf(type: string): FacetKind | null {
  * (system names, panel count, resolved media), and the one thing the form cannot leave to the
  * domain - a required id nobody chose - refused here with the panel or row it belongs to.
  */
-function toPayload(k: FacetKind, d: NonNullable<Drafts[FacetKind]>): { facet: FacetDto } | { error: string } {
+export function toPayload(k: FacetKind, d: NonNullable<Drafts[FacetKind]>): { facet: FacetDto } | { error: string } {
   switch (k) {
     case 'Code': {
       const c = d as CodeFacet;
@@ -295,11 +302,12 @@ function toPayload(k: FacetKind, d: NonNullable<Drafts[FacetKind]>): { facet: Fa
     }
     case 'Gallery': {
       const l = d as GalleryFacet;
+      if (!l.items.length) return { error: 'A gallery needs at least one image.' };
       return { facet: { type: k, gallery: { layout: l.layout ?? null, items: l.items.map((x, i) => ({ order: i, mediaId: x.mediaId, caption: x.caption ?? null })) } } };
     }
     case 'Design': {
       const g = d as DesignFacet;
-      if (!g.disciplineId) return { error: 'Choose the discipline first.' };
+      if (!g.disciplineId) return { error: 'Choose the practice first.' };
       return { facet: { type: k, design: g } };
     }
     case 'Provenance': {

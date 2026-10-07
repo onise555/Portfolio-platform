@@ -2,8 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import type { MediaAsset } from '../../admin-api';
 import { ChipOption, ChipPicker } from '../../shared/chip-picker';
 import { MediaPicker } from '../../shared/media-picker';
+import { languageOptionsWith } from '../../shared/content/languages';
+import { AspectField } from './aspect-field';
 import { FACET_STYLES } from './facet-styles';
-import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, tagsOf, textOf, valueOf, words } from './facets-api';
+import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, textOf, valueOf, words } from './facets-api';
 
 /**
  * The film facet: what kind of film, the owner's part in it, the video and its poster, how long
@@ -13,11 +15,12 @@ import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, ta
  * The video and the poster are picked from the library, the video by its first frame. Choosing a
  * video fills the duration from the file when the field is empty, because the domain refuses a
  * video without one and the file already knows. A duration with neither a video nor an outside
- * address is refused too, and the form says so. Languages are tags ("en", "ka", "pt-BR").
+ * address is refused too, and the form says so. The frame is chosen by its shape's name, and the
+ * spoken and subtitle languages from a list of languages by name - the codes are stored.
  */
 @Component({
   selector: 'folio-film-facet-form',
-  imports: [MediaPicker, ChipPicker],
+  imports: [MediaPicker, ChipPicker, AspectField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: FACET_STYLES,
@@ -40,13 +43,10 @@ import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, ta
         <folio-media-picker [value]="value().posterId ?? null" label="Poster" (picked)="patch({ posterId: $event?.id ?? null })" /></div>
     </div>
 
-    <div class="row row--3">
-      <label class="field"><span class="field__label">Runs for <em>{{ durationNote() }}</em></span>
-        <input class="input" type="number" min="1" [value]="value().durationSeconds ?? ''" (change)="patch({ durationSeconds: num($event) })" placeholder="seconds" /></label>
-      <label class="field"><span class="field__label">Frame width</span>
-        <input class="input" type="number" min="1" [value]="value().aspect?.width ?? ''" (change)="aspect('width', num($event))" placeholder="16" /></label>
-      <label class="field"><span class="field__label">Frame height</span>
-        <input class="input" type="number" min="1" [value]="value().aspect?.height ?? ''" (change)="aspect('height', num($event))" placeholder="9" /></label>
+    <div class="row row--2">
+      <label class="field"><span class="field__label">Runs for <em>seconds; {{ durationNote() }}</em></span>
+        <input class="input" type="number" min="1" [value]="value().durationSeconds ?? ''" (change)="patch({ durationSeconds: num($event) })" /></label>
+      <folio-aspect-field label="Frame" [value]="value().aspect" (changed)="patch({ aspect: $event })" />
     </div>
 
     <div class="row row--2">
@@ -60,10 +60,13 @@ import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, ta
       <folio-chip-picker [options]="toolOptions()" [value]="value().toolIds ?? []" [max]="limits.tools" label="Tools" empty="No tools named." (changed)="patch({ toolIds: $event })" /></div>
 
     <div class="row row--2">
-      <label class="field"><span class="field__label">Spoken language <em>a tag: en, ka, pt-BR</em></span>
-        <input class="input" [attr.maxlength]="limits.languageTag" [value]="value().spokenLanguage ?? ''" (change)="patch({ spokenLanguage: text($event) })" /></label>
-      <label class="field"><span class="field__label">Subtitles <em>tags, comma-separated, at most {{ limits.subtitles }}</em></span>
-        <input class="input" [value]="(value().subtitles ?? []).join(', ')" (change)="patch({ subtitles: tags($event) })" placeholder="en, ka" /></label>
+      <label class="field"><span class="field__label">Spoken language</span>
+        <select class="input" (change)="patch({ spokenLanguage: raw($event) || null })">
+          <option value="" [selected]="!value().spokenLanguage">None, or not stated</option>
+          @for (l of spokenOptions(); track l.code) { <option [value]="l.code" [selected]="l.code === value().spokenLanguage">{{ l.name }}</option> }
+        </select></label>
+      <div class="field"><span class="field__label">Subtitles <em>at most {{ limits.subtitles }}</em></span>
+        <folio-chip-picker [options]="subtitleOptions()" [value]="value().subtitles ?? []" [max]="limits.subtitles" label="Subtitle languages" empty="No subtitles." (changed)="patch({ subtitles: $event })" /></div>
     </div>
 
     <h4 class="sub">Credits <span class="note count">{{ credits().length }} of at most {{ limits.credits }}; the same name in the same role once</span></h4>
@@ -110,15 +113,16 @@ export class FilmFacetForm {
   readonly raw = valueOf;
   readonly text = textOf;
   readonly num = numberOf;
-  readonly tags = tagsOf;
 
   readonly credits = computed(() => this.value().credits ?? []);
+  readonly spokenOptions = computed(() => languageOptionsWith([this.value().spokenLanguage]));
+  readonly subtitleOptions = computed<ChipOption[]>(() => languageOptionsWith(this.value().subtitles ?? []).map(l => ({ id: l.code, name: l.name })));
   readonly toolOptions = computed<ChipOption[]>(() => this.tools().map(t => ({ id: t.id, name: t.name, note: t.category })));
   readonly durationNote = computed(() => {
     const v = this.value();
     if (v.videoId && !v.durationSeconds) return 'required with a video';
     if (v.durationSeconds && !v.videoId && !v.externalUrl) return 'needs a video or an outside address';
-    return 'seconds';
+    return 'filled from the video when you choose one';
   });
 
   patch(change: Partial<FilmFacet>): void { this.changed.emit({ ...this.value(), ...change }); }
@@ -126,12 +130,6 @@ export class FilmFacetForm {
   pickVideo(m: MediaAsset | null): void {
     const fromFile = m?.durationMs ? Math.max(1, Math.round(m.durationMs / 1000)) : null;
     this.patch({ videoId: m?.id ?? null, durationSeconds: this.value().durationSeconds ?? fromFile });
-  }
-
-  aspect(side: 'width' | 'height', n: number | null): void {
-    const now = this.value().aspect ?? { width: 0, height: 0 };
-    const next = { ...now, [side]: n ?? 0 };
-    this.patch({ aspect: next.width > 0 || next.height > 0 ? next : null });
   }
 
   addCredit(): void { this.patch({ credits: [...this.credits(), { role: 'Music', name: '' }] }); }

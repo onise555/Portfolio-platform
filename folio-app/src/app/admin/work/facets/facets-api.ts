@@ -74,6 +74,12 @@ const WORDS: Record<string, string> = {
 };
 export const words = (v: string) => WORDS[v] ?? v;
 
+/** What each kind is called on screen: the domain's kind names are not the owner's words. */
+export const FACET_NAMES: Record<FacetKind, string> = {
+  Code: 'Software', Game: 'Game', Film: 'Film', Sequence: 'Storyboard', Gallery: 'Gallery', Design: 'Design',
+  Provenance: 'How it was generated'
+};
+
 /** What each kind is, in a line, for the "add" list and the panel heading. */
 export const FACET_ABOUT: Record<FacetKind, string> = {
   Code: 'Software: the stack, the repository, where it runs.',
@@ -81,7 +87,7 @@ export const FACET_ABOUT: Record<FacetKind, string> = {
   Film: 'A film: format, your role, the video, credits.',
   Sequence: 'A storyboard: panels with shot numbers, action and dialogue.',
   Gallery: 'A set of images shown together.',
-  Design: 'Design work: the discipline, the client, what was handed over.',
+  Design: 'Design work: the practice, the client, what was handed over.',
   Provenance: 'How a generated piece was made: models, prompts, seeds, references.'
 };
 
