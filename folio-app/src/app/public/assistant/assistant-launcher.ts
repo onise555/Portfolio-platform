@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
@@ -49,7 +50,7 @@ const MAX_TEXT = 2000;
  */
 @Component({
   selector: 'folio-assistant-launcher',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'escape()' },
   template: `
@@ -57,8 +58,8 @@ const MAX_TEXT = 2000;
       @if (open()) {
         <section class="panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
           <header class="panel__head">
-            <h2 class="panel__title" id="assistant-title">Ask about my work</h2>
-            <button class="panel__close" type="button" (click)="close()" aria-label="Close the assistant">Close</button>
+            <h2 class="panel__title" id="assistant-title"><span class="panel__dot" aria-hidden="true"></span>Ask about my work</h2>
+            <button class="folio-button folio-button--ghost folio-button--icon folio-button--small" type="button" (click)="close()" aria-label="Close the assistant"><folio-icon name="close" /></button>
           </header>
 
           <div class="log" role="log" aria-live="polite" #log>
@@ -66,24 +67,27 @@ const MAX_TEXT = 2000;
               <p class="hint">Ask about a project, a technology or a way of working. Answers come from the published work, with the pieces they came from.</p>
             }
             @for (t of turns(); track $index) {
-              <div class="turn" [class.turn--visitor]="t.role === 'visitor'">
-                @if (t.text) { <p class="turn__text">{{ t.text }}</p> }
-                @else if (busy() && $last) { <p class="turn__text turn__text--wait">Looking through the work…</p> }
+              <div class="turn" [class.turn--visitor]="t.role === 'visitor'" [class.turn--assistant]="t.role === 'assistant'">
+                @if (t.text) {
+                  <p class="bubble">{{ t.text }}</p>
+                } @else if (busy() && $last) {
+                  <p class="bubble bubble--wait"><span class="folio-visually-hidden">Looking through the work</span><i></i><i></i><i></i></p>
+                }
 
                 @if (t.citations.length) {
-                  <p class="turn__from">From
-                    @for (c of t.citations; track c; let last = $last) {
-                      <a [routerLink]="c" (click)="close()">{{ titleOf(c) }}</a>@if (!last) {, }
+                  <ul class="sources" aria-label="From">
+                    @for (c of t.citations; track c) {
+                      <li><a class="source" [routerLink]="c" (click)="close()"><folio-icon name="page" /><span>{{ titleOf(c) }}</span></a></li>
                     }
-                  </p>
+                  </ul>
                 }
 
                 @if (t.proposal; as p) {
                   <div class="proposal">
                     <p class="proposal__what">{{ describe(p) }}</p>
                     @if (t.decided === null) {
-                      <div class="proposal__actions">
-                        <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)">Yes, do it</button>
+                      <div class="actions">
+                        <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)"><folio-icon name="check" />Yes, do it</button>
                         <button class="folio-button folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, false)">No</button>
                       </div>
                     } @else if (t.decided === 'declined') {
@@ -93,48 +97,60 @@ const MAX_TEXT = 2000;
                 }
 
                 @if (t.outcome; as o) {
-                  <p class="proposal__done">{{ o.summary }}@if (o.url) { <a [href]="o.url">Open it</a> }</p>
+                  <p class="proposal__done"><folio-icon name="check-circle" />{{ o.summary }}@if (o.url) { <a class="folio-link" [href]="o.url">Open it <folio-icon name="arrow" /></a> }</p>
                 }
               </div>
             }
           </div>
 
-          @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+          @if (problem(); as p) { <p class="folio-field__error note" role="alert"><folio-icon name="alert" />{{ p }}</p> }
 
           @if (handoff() === 'closed') {
             <form class="ask" (submit)="$event.preventDefault(); send()">
-              <label class="sr" for="assistant-question">Your question</label>
-              <textarea id="assistant-question" class="field" rows="2" [attr.maxlength]="maxText" #question
+              <label class="folio-visually-hidden" for="assistant-question">Your question</label>
+              <textarea id="assistant-question" class="folio-textarea ask__box" rows="2" [attr.maxlength]="maxText" #question
                 [value]="draft()" (input)="draft.set(question.value)" (keydown.enter)="enter($event)"
                 [disabled]="gone()" placeholder="What did you build in Unity?"></textarea>
-              <button class="folio-button folio-button--primary" type="submit" [disabled]="busy() || gone() || !draft().trim()">Ask</button>
+              <button class="folio-button folio-button--primary folio-button--icon" type="submit" [disabled]="busy() || gone() || !draft().trim()" [attr.aria-busy]="busy() || null" aria-label="Ask">
+                @if (!busy()) { <folio-icon name="send" /> }
+              </button>
             </form>
-            <p class="foot">
-              <button class="foot__link" type="button" (click)="handoff.set('open')" [disabled]="gone()">Pass a message on to {{ firstName() }}</button>
-              <span>The owner can read what is asked here, never who asked.</span>
-            </p>
+            <div class="foot">
+              <button class="folio-button folio-button--ghost folio-button--small foot__handoff" type="button" (click)="handoff.set('open')" [disabled]="gone()"><folio-icon name="mail" />Pass a message on to {{ firstName() }}</button>
+              <p class="foot__note">The owner can read what is asked here, never who asked.</p>
+            </div>
           } @else if (handoff() === 'sent') {
-            <p class="note" role="status">Passed on, with the last few turns of this conversation. {{ firstName() }} reads every message; with an email, the answer comes there.</p>
-            <p class="foot"><button class="foot__link" type="button" (click)="handoff.set('closed')">Back to the questions</button></p>
+            <div class="done" role="status">
+              <folio-icon class="done__mark" name="check-circle" />
+              <p class="done__text">Passed on, with the last few turns of this conversation. {{ firstName() }} reads every message; with an email, the answer comes there.</p>
+              <button class="folio-button folio-button--small" type="button" (click)="handoff.set('closed')">Back to the questions</button>
+            </div>
           } @else {
             <form class="handoff" (submit)="$event.preventDefault(); passOn()">
               <p class="hint">A message for {{ firstName() }}, with this conversation's last few turns attached so it reads in context.</p>
-              <label class="label">Your name <em>optional</em>
-                <input class="field" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
-              </label>
-              <label class="label">Email <em>optional, so the answer can reach you</em>
-                <input class="field" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)"
-                       [attr.aria-invalid]="mailBad()" [attr.aria-describedby]="mailBad() ? 'handoff-email-error' : null" (blur)="mailLeft.set(true)" />
-                @if (mailBad()) { <span class="note note--bad" id="handoff-email-error">That does not look like an email address. Leave it empty, or check it.</span> }
-              </label>
-              <label class="label">Message
-                <textarea class="field" rows="3" [attr.maxlength]="maxText" #message [value]="note()" (input)="note.set(message.value)" required></textarea>
-              </label>
-              <div class="proposal__actions">
-                <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()" [attr.aria-busy]="handoff() === 'sending'">
-                  {{ handoff() === 'sending' ? 'Passing it on…' : 'Pass it on' }}
+              <div class="folio-field">
+                <label class="folio-field__label" for="handoff-name">Your name <span class="opt">optional</span></label>
+                <input id="handoff-name" class="folio-input" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
+              </div>
+              <div class="folio-field">
+                <label class="folio-field__label" for="handoff-email">Email <span class="opt">optional</span></label>
+                <input id="handoff-email" class="folio-input" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)"
+                       [attr.aria-invalid]="mailBad() || null" [attr.aria-describedby]="mailBad() ? 'handoff-email-error' : 'handoff-email-help'" (blur)="mailLeft.set(true)" />
+                @if (mailBad()) {
+                  <p class="folio-field__error" id="handoff-email-error">That does not look like an email address. Leave it empty, or check it.</p>
+                } @else {
+                  <p class="folio-field__help" id="handoff-email-help">So the answer can reach you.</p>
+                }
+              </div>
+              <div class="folio-field">
+                <label class="folio-field__label" for="handoff-message">Message</label>
+                <textarea id="handoff-message" class="folio-textarea" rows="3" [attr.maxlength]="maxText" #message [value]="note()" (input)="note.set(message.value)" required></textarea>
+              </div>
+              <div class="actions">
+                <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()" [attr.aria-busy]="handoff() === 'sending' || null">
+                  {{ handoff() === 'sending' ? 'Passing it on' : 'Pass it on' }}
                 </button>
-                <button class="folio-button" type="button" (click)="handoff.set('closed')" [disabled]="handoff() === 'sending'">Cancel</button>
+                <button class="folio-button folio-button--ghost" type="button" (click)="handoff.set('closed')" [disabled]="handoff() === 'sending'">Cancel</button>
               </div>
             </form>
           }
@@ -147,77 +163,100 @@ const MAX_TEXT = 2000;
     }
   `,
   styles: `
-    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-space-3); inset-block-end: calc(var(--folio-space-3) + env(safe-area-inset-bottom, 0px)); }
+    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-gutter); inset-block-end: calc(var(--folio-space-3) + env(safe-area-inset-bottom, 0px)); }
     @media (max-width: 767px) { :host { inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 
+    /* Glass: the panel colour over a blur, a one-pixel light along the top, the float shadow. */
     .launcher, .panel {
       background: var(--folio-panel);
       backdrop-filter: var(--folio-panel-blur);
       -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge), 0 8px 24px color-mix(in oklab, var(--folio-text) 10%, transparent);
+      box-shadow: var(--folio-panel-edge), var(--folio-shadow-float);
       border: 1px solid var(--folio-border);
       color: var(--folio-text);
     }
 
+    /* The launcher: a small glass pill - 36px to the eye, 44 to the finger. */
     .launcher {
+      position: relative;
       display: inline-flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: 44px; padding: 0 var(--folio-space-3);
-      border-radius: 999px; font: inherit; font-size: var(--folio-step--1); cursor: pointer;
-      transition: border-color var(--folio-duration-small) var(--folio-ease);
+      min-block-size: var(--folio-control-height-small); padding: 0 14px 0 12px;
+      border-radius: var(--folio-radius-pill);
+      font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--folio-text-title);
+      cursor: pointer;
+      transition: border-color var(--folio-duration-small) var(--folio-ease), translate 100ms var(--folio-ease);
     }
-    .launcher:hover { border-color: var(--folio-text-muted); }
-    .launcher:focus-visible, .panel__close:focus-visible, .foot__link:focus-visible, .field:focus-visible, .turn a:focus-visible, .proposal__done a:focus-visible {
-      outline: 2px solid var(--folio-accent); outline-offset: 2px;
-    }
-    .launcher__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-accent); }
+    .launcher::after { content: ''; position: absolute; inset: -4px 0; }
+    .launcher:hover { border-color: var(--folio-control); }
+    .launcher:active { translate: 0 1px; }
+    .launcher:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .launcher__dot, .panel__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--folio-horizon-glow); flex-shrink: 0; }
 
     .panel {
       display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--folio-space-3);
-      inline-size: min(400px, calc(100vw - 2 * var(--folio-space-3)));
-      max-block-size: min(70vh, 640px);
+      inline-size: min(400px, calc(100vw - 2 * var(--folio-gutter)));
+      max-block-size: min(72vh, 640px);
       padding: var(--folio-space-3);
       border-radius: var(--folio-radius-2);
     }
-    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); }
-    .panel__title { margin: 0; font-size: var(--folio-step-1); }
-    .panel__close, .foot__link {
-      font: inherit; font-size: var(--folio-step--1); color: var(--folio-text-muted); background: none; border: 0;
-      min-block-size: 44px; padding: 0 var(--folio-space-1); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
-    }
-    .panel__close:hover, .foot__link:hover:not(:disabled) { color: var(--folio-text); }
-    .foot__link:disabled { cursor: not-allowed; opacity: 0.5; }
+    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); padding-block-end: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); }
+    .panel__title { margin: 0; display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step-0); font-weight: 600; color: var(--folio-text-title); }
 
-    .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; }
+    .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; padding-inline-end: 2px; }
     .hint { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
-    .turn { display: grid; gap: var(--folio-space-1); max-inline-size: 92%; }
-    .turn--visitor { justify-self: end; padding: var(--folio-space-2) var(--folio-space-3); background: color-mix(in oklab, var(--folio-text) 6%, transparent); border-radius: var(--folio-radius-2); }
-    .turn__text { margin: 0; line-height: 1.5; white-space: pre-wrap; }
-    .turn__text--wait { color: var(--folio-text-muted); }
-    .turn__from { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .turn__from a, .proposal__done a { color: var(--folio-text); }
-    .turn__from a:hover, .proposal__done a:hover { color: var(--folio-accent); }
 
-    .proposal { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-1); }
-    .proposal__what { margin: 0; font-weight: 500; }
-    .proposal__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
-    .proposal__actions .folio-button--small { min-block-size: 44px; }
-    .proposal__done { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .proposal__done a { margin-inline-start: 0.4em; }
+    /* Bubbles: the visitor's in ink on the right, the answer on the raised ground at the left. */
+    .turn { display: grid; gap: var(--folio-space-2); max-inline-size: 90%; justify-items: start; }
+    .turn--visitor { justify-self: end; justify-items: end; }
+    .bubble {
+      margin: 0; padding: 10px 12px;
+      border-radius: var(--folio-radius-2);
+      font-size: 0.9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+      background: var(--folio-raised); color: var(--folio-text);
+    }
+    .turn--assistant .bubble { border-end-start-radius: var(--folio-radius-1); }
+    .turn--visitor .bubble { background: var(--folio-text-title); color: var(--folio-bg); border-end-end-radius: var(--folio-radius-1); }
+    .bubble--wait { display: inline-flex; gap: 4px; align-items: center; min-block-size: 2.4em; }
+    .bubble--wait i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--folio-text-faint); animation: assistant-wait 1.2s var(--folio-ease) infinite; }
+    .bubble--wait i:nth-child(3) { animation-delay: 150ms; }
+    .bubble--wait i:nth-child(4) { animation-delay: 300ms; }
+    @keyframes assistant-wait { 50% { opacity: 0.3; } }
+    @media (prefers-reduced-motion: reduce) { .bubble--wait i { animation: none; } }
+
+    /* Sources: each piece the answer came from as a small linked card. */
+    .sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .source {
+      display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; padding: 4px 10px 4px 8px;
+      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-1); background: var(--folio-surface);
+      font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-title); text-decoration: none;
+      transition: border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
+    .source folio-icon { inline-size: 14px; block-size: 14px; color: var(--folio-text-faint); }
+    .source:hover { border-color: var(--folio-control); color: var(--folio-accent); }
+    .source:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+
+    .proposal { display: grid; gap: var(--folio-space-2); padding: var(--folio-space-2) var(--folio-space-3); border-inline-start: 2px solid var(--folio-accent); }
+    .proposal__what { margin: 0; font-weight: 600; color: var(--folio-text-title); }
+    .proposal__done { margin: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .proposal__done folio-icon { inline-size: 16px; block-size: 16px; }
+    .actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+
+    .note { display: flex; gap: 6px; align-items: flex-start; }
+    .note folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
 
     .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: end; }
-    .handoff { display: grid; gap: var(--folio-space-2); }
-    .label { display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); font-weight: 500; }
-    .label em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); }
-    .field {
-      font: inherit; color: var(--folio-text); background: var(--folio-surface);
-      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
-      padding: var(--folio-space-2) var(--folio-space-3); min-block-size: 44px; inline-size: 100%; resize: none; line-height: 1.4;
-    }
-    .foot { display: grid; gap: var(--folio-space-1); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .foot__link { justify-self: start; padding: 0; }
-    .note { margin: 0; font-size: var(--folio-step--1); }
-    .note--bad { color: var(--folio-accent); }
-    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .ask__box { min-block-size: var(--folio-control-height); max-block-size: 8rem; resize: none; }
+    .foot { display: grid; gap: 2px; justify-items: start; }
+    .foot__handoff { margin-inline-start: -10px; }
+    .foot__note { margin: 0; font-size: 0.8125rem; color: var(--folio-text-faint); }
+
+    .handoff { display: grid; gap: var(--folio-space-3); overflow-y: auto; }
+    .handoff .folio-textarea { min-block-size: 5rem; }
+    .opt { margin-inline-start: 0.4em; font-weight: 400; color: var(--folio-text-faint); }
+
+    .done { display: grid; gap: var(--folio-space-2); justify-items: start; }
+    .done__mark { inline-size: 20px; block-size: 20px; color: var(--folio-accent); }
+    .done__text { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); line-height: 1.5; }
   `
 })
 export class AssistantLauncher {
