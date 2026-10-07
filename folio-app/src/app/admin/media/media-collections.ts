@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { count } from '../shared/plural';
+import { unsavedGuard } from '../shared/unsaved';
+import { allWork } from '../site/site-api';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
@@ -9,6 +12,9 @@ import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 
+/** What each kind is called here; the domain's names suggest pages the site does not have. */
+const KIND_NAMES: Record<string, string> = { Board: 'Board for a piece', Gallery: 'Set of pictures', References: 'References', Loose: 'Folder' };
+
 /**
  * Collections: the library sorted into boards, galleries, reference sets and plain folders.
  *
@@ -17,6 +23,11 @@ type Note = { text: string; bad: boolean };
  * its title; the other kinds belong to none, and the form only asks for a piece when the kind
  * needs one. The order is the order shown, so arranging a board is arranging these thumbnails
  * and saving the list. Deleting a collection deletes the folder, not the pictures in it.
+ *
+ * Collections are the owner's own filing: the public site does not show them, and the screen
+ * says so rather than letting "Gallery" suggest a page. The whole library is offered, page after
+ * page, not its first hundred. Opening another collection, or leaving, with an unsaved name or
+ * arrangement asks first.
  */
 @Component({
   selector: 'folio-admin-media-collections',
@@ -28,9 +39,8 @@ type Note = { text: string; bad: boolean };
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Collections</h1>
-          <p class="screen__lead">Boards, galleries, reference sets and folders, made from the library.</p>
+          <p class="screen__lead">Boards, sets, references and folders, made from the library to keep it in order. They are for you: the site does not show them.</p>
         </div>
-        <a class="button button--quiet" routerLink="/admin/media">The library</a>
       </header>
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
@@ -42,7 +52,7 @@ type Note = { text: string; bad: boolean };
             <input class="input" required [attr.maxlength]="limits.collectionName" [value]="draftName()" (input)="draftName.set(asInput($event).value)" /></label>
           <label class="field"><span class="field__label">Kind</span>
             <select class="input" (change)="draftKind.set(asSelect($event).value)">
-              @for (k of kinds; track k) { <option [value]="k" [selected]="k === draftKind()">{{ k }}</option> }
+              @for (k of kinds; track k) { <option [value]="k" [selected]="k === draftKind()">{{ kindName(k) }}</option> }
             </select></label>
           @if (draftKind() === 'Board') {
             <label class="field"><span class="field__label">For the piece <em>required for a board</em></span>
@@ -63,7 +73,7 @@ type Note = { text: string; bad: boolean };
               <li>
                 <button type="button" class="item" [class.item--on]="c.id === openId()" (click)="open(c)">
                   <span class="item__name">{{ c.name }}</span>
-                  <span class="note">{{ c.kind }}@if (c.workItemId) { · {{ titleOf(c.workItemId) }} } · {{ c.mediaIds.length }}</span>
+                  <span class="note">{{ kindName(c.kind) }}@if (c.workItemId) { · {{ titleOf(c.workItemId) }} } · {{ countOf(c.mediaIds.length) }}</span>
                   <span class="strip">
                     @for (id of c.mediaIds.slice(0, 5); track id) {
                       @if (asset(id); as m) { <img [src]="thumb(m)" [alt]="m.altText ?? ''" loading="lazy" /> }
@@ -72,7 +82,7 @@ type Note = { text: string; bad: boolean };
                 </button>
               </li>
             } @empty {
-              <li class="empty">No collections yet.</li>
+              <li class="empty">No collections yet. Make the first with the form above.</li>
             }
           </ul>
 
@@ -82,11 +92,11 @@ type Note = { text: string; bad: boolean };
                 <label class="field"><span class="field__label">Name</span>
                   <input class="input" [attr.maxlength]="limits.collectionName" [value]="name()" (input)="name.set(asInput($event).value)" /></label>
                 <div class="field"><span class="field__label">Kind</span>
-                  <p class="note">{{ c.kind }}@if (c.workItemId) { for <a [routerLink]="['/admin/work', c.workItemId]">{{ titleOf(c.workItemId) }}</a> } - fixed when it was made.</p></div>
+                  <p class="note">{{ kindName(c.kind) }}@if (c.workItemId) { for <a [routerLink]="['/admin/work', c.workItemId]">{{ titleOf(c.workItemId) }}</a> } - fixed when it was made.</p></div>
               </div>
               <div class="actions"><button class="button button--quiet" type="button" (click)="rename(c)" [disabled]="busy() || !name().trim() || name().trim() === c.name">Rename</button></div>
 
-              <h3 class="sub">In it, in order <span class="note">{{ items().length }} of at most {{ limits.collectionItems }}</span></h3>
+              <h3 class="sub">In it, in order <span class="note">{{ countOf(items().length) }}, at most {{ limits.collectionItems }}</span></h3>
               <ol class="items">
                 @for (id of items(); track id; let i = $index, first = $first, last = $last) {
                   <li class="tile">
@@ -132,9 +142,12 @@ type Note = { text: string; bad: boolean };
           }
         </div>
       } @else if (loadError(); as e) {
-        <p class="note note--bad" role="alert">{{ e }}</p>
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ e }}</p>
+          <button class="button button--quiet" type="button" (click)="retry()">Try again</button>
+        </div>
       } @else {
-        <p class="empty">Loading…</p>
+        <p class="empty" role="status">Reading the collections…</p>
       }
     </div>
   `,
@@ -195,29 +208,50 @@ export class MediaCollections {
   readonly itemsChanged = computed(() => (this.opened()?.mediaIds ?? []).join() !== this.items().join());
   private readonly byId = computed(() => new Map(this.library().map(m => [m.id, m])));
 
+  readonly nameChanged = computed(() => { const c = this.opened(); return !!c && this.name().trim() !== c.name; });
+  private readonly guard = unsavedGuard(() => this.itemsChanged() || this.nameChanged(), 'the unsaved changes to this collection');
+  askLeave() { return this.guard.ask(); }
+
   constructor() { void this.load(); }
 
+  retry(): void { void this.load(); }
+
   private async load(): Promise<void> {
+    this.loadError.set(null);
     try {
-      const [collections, library] = await Promise.all([
-        firstValueFrom(this.api.collections()),
-        firstValueFrom(this.admin.media(1, 200))
-      ]);
-      this.library.set(library.items);
+      const [collections, library] = await Promise.all([firstValueFrom(this.api.collections()), this.wholeLibrary()]);
+      this.library.set(library);
       this.collections.set(collections);
       const keep = this.opened();
-      if (keep) this.open(keep);
+      if (keep) this.show(keep);
     } catch (e) {
       const p = e as Partial<ApiProblem>;
-      this.loadError.set(p.detail || p.title || 'The collections could not be read.');
+      this.loadError.set(`The collections could not be read: ${p.detail || p.title || 'the server did not answer'}`);
     }
     const portfolio = this.session.portfolio()?.id;
     if (portfolio) {
-      try { this.work.set((await firstValueFrom(this.api.work(portfolio))).items); } catch { /* boards cannot name a piece; the form says so */ }
+      try { this.work.set(await allWork(this.admin, portfolio)); } catch { /* boards cannot name a piece; the form says so */ }
     }
   }
 
-  open(c: MediaCollection): void {
+  /** Every file in the library, page after page: a picker that stopped at the first hundred would lie. */
+  private async wholeLibrary(): Promise<MediaAsset[]> {
+    const all: MediaAsset[] = [];
+    for (let page = 1; ; page++) {
+      const p = await firstValueFrom(this.admin.media(page, 100));
+      all.push(...p.items);
+      if (!p.hasNext || !p.items.length) return all;
+    }
+  }
+
+  /** Opens another collection, asking first when this one holds unsaved changes. */
+  async open(c: MediaCollection): Promise<void> {
+    if (c.id === this.openId()) return;
+    if (!(await this.guard.confirmDiscard())) return;
+    this.show(c);
+  }
+
+  private show(c: MediaCollection): void {
     this.openId.set(c.id);
     this.name.set(c.name);
     this.items.set([...c.mediaIds]);
@@ -233,7 +267,7 @@ export class MediaCollections {
       this.draftName.set('');
       await this.load();
       const made = this.collections()?.find(c => c.id === id);
-      if (made) this.open(made);
+      if (made) this.show(made);
       this.ok('Made. Pick its pictures from the library.');
     });
   }
@@ -278,6 +312,8 @@ export class MediaCollections {
   }
 
   asset(id: string): MediaAsset | undefined { return this.byId().get(id); }
+  countOf(n: number): string { return count(n, 'file'); }
+  kindName(k: string): string { return KIND_NAMES[k] ?? k; }
   titleOf(workId: string): string { return this.work().find(w => w.id === workId)?.title ?? 'a piece of work'; }
   url(key: string): string { return this.admin.mediaUrl(key); }
   thumb(m: MediaAsset): string {

@@ -14,7 +14,6 @@ export type Rendition = Schemas['MediaRenditionRequest'];
 export type MediaCollection = Schemas['MediaCollectionDto'];
 export type CollectionBody = Schemas['MediaCollectionRequest'];
 export type WorkSummary = Schemas['WorkItemSummaryDto'];
-export type WorkPage = Schemas['WorkItemSummaryDtoPage'];
 
 /** The domain's vocabularies and limits for the media forms. */
 export const MEDIA_KINDS = ['Image', 'Video', 'Model'] as const;
@@ -27,8 +26,8 @@ export const MEDIA_LIMITS = {
 
 /** What each collection kind is for, in a line. */
 export const COLLECTION_ABOUT: Record<string, string> = {
-  Board: 'A storyboard or mood board for one piece of work.',
-  Gallery: 'A set of images shown together.',
+  Board: 'A storyboard or mood board, kept with one piece of work.',
+  Gallery: 'Pictures that belong together, kept side by side.',
   References: 'What a generated piece was made from.',
   Loose: 'A folder, for keeping the library tidy.'
 };
@@ -90,11 +89,6 @@ export class MediaApi {
   /** The folder goes; the images stay in the library. */
   deleteCollection(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/media/collections/${id}`).pipe(catchError(toProblem));
-  }
-
-  /** The pieces a board can belong to, by title. */
-  work(portfolioId: string): Observable<WorkPage> {
-    return this.http.get<WorkPage>(`${this.base}/portfolios/${portfolioId}/work`, { params: { page: 1, size: 100 } }).pipe(catchError(toProblem));
   }
 }
 

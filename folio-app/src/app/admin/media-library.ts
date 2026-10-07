@@ -5,9 +5,14 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
 import { AdminApi, MediaAsset } from './admin-api';
 import { AdminEnums } from './shared/enums';
+import { count } from './shared/plural';
+import { unsavedGuard } from './shared/unsaved';
 
 /** One file waiting to go up, with the alt text it must carry. */
-interface Pending { file: File; alt: string; preview: string; status: 'waiting' | 'sending' | 'done' | 'failed'; note: string }
+interface Pending { key: number; file: File; alt: string; preview: string; video: boolean; status: 'waiting' | 'sending' | 'done' | 'failed'; note: string }
+
+const PAGE = 60;
+let nextKey = 1;
 
 /**
  * The media library: every picture and film the owner has uploaded, and the way to add more.
@@ -17,8 +22,12 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
  * on the page. Choose an asset to read its facts, correct the alt text (or ask the model for a
  * sentence to correct), click on the picture to say where the subject is so every crop keeps
  * it, or delete it - which the API refuses with a count while a page still shows it, and which
- * asks twice. The whole record - renditions, usage, filing, licence - is one click further, on
- * the asset's own page; collections and registering a file already in storage are beside it.
+ * asks twice. The whole record - sizes made, usage, filing, licence - is one click further, on
+ * the asset's own page.
+ *
+ * The library is read a page at a time, with the pages to move between, so the hundred-and-first
+ * file is as reachable as the first. Leaving with files chosen but not uploaded, or an alt text
+ * typed but not saved, asks first.
  */
 @Component({
   selector: 'folio-admin-media',
@@ -30,11 +39,9 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Media</h1>
-          <p class="screen__lead">{{ total() }} {{ words() || kind() ? 'matching' : '' }} assets. Covers, block pictures, posters, films: everything a page can show starts here.</p>
+          <p class="screen__lead">{{ lead() }} Covers, block pictures, posters, films: everything a page can show starts here.</p>
         </div>
         <div class="actions">
-          <a class="button button--quiet" routerLink="/admin/media/collections">Collections</a>
-          <a class="button button--quiet" routerLink="/admin/media/register">Register a stored file</a>
           <label class="button">
             Choose files
             <input type="file" accept="image/*,video/*" multiple hidden (change)="pick($event)" />
@@ -47,9 +54,9 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       <div class="actions" role="search">
         <input class="input" type="search" placeholder="Words in the alt text, title or file name" aria-label="Search the library"
                [value]="words()" (input)="search(asInput($event).value)" maxlength="100" style="inline-size: min(24rem, 100%)" />
-        <select class="input" style="inline-size:auto" aria-label="Kind" (change)="kind.set(asInput($event).value); load()">
-          <option value="" [selected]="!kind()">Every kind</option>
-          @for (k of kinds; track k) { <option [value]="k" [selected]="k === kind()">{{ k }}</option> }
+        <select class="input" style="inline-size:auto" aria-label="Kind" (change)="kind.set(asInput($event).value); page.set(1); load()">
+          <option value="" [selected]="!kind()">Pictures, films and models</option>
+          @for (k of kinds; track k) { <option [value]="k" [selected]="k === kind()">{{ kindName(k) }}</option> }
         </select>
       </div>
 
@@ -57,12 +64,12 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
         <section class="panel">
           <h2 class="panel__title">Ready to upload</h2>
           <p class="note">Every picture needs a sentence of alt text - what is in it, for whoever cannot see it. Nothing goes up without one.</p>
-          @for (p of pending(); track p.file.name; let i = $index) {
+          @for (p of pending(); track p.key; let i = $index) {
             <div class="pending">
-              <img class="pending__thumb" [src]="p.preview" alt="" />
+              @if (p.video) { <video class="pending__thumb" [src]="p.preview" muted preload="metadata"></video> } @else { <img class="pending__thumb" [src]="p.preview" alt="" /> }
               <label class="field">
                 <span class="field__label">{{ p.file.name }} <em>{{ p.file.size / 1024 | number: '1.0-0' }} KB</em></span>
-                <input class="input" [value]="p.alt" (input)="setAlt(i, asInput($event).value)" placeholder="What is in the picture" [disabled]="p.status !== 'waiting' && p.status !== 'failed'" />
+                <input class="input" [value]="p.alt" (input)="setAlt(i, asInput($event).value)" [placeholder]="p.video ? 'What the film shows (optional)' : 'What is in the picture'" [disabled]="p.status !== 'waiting' && p.status !== 'failed'" />
               </label>
               <span class="pending__state">
                 @switch (p.status) {
@@ -76,7 +83,7 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
             </div>
           }
           <div class="actions">
-            <button class="button" type="button" (click)="uploadAll()" [disabled]="!canUpload() || busy()">Upload {{ waiting().length }} {{ waiting().length === 1 ? 'file' : 'files' }}</button>
+            <button class="button" type="button" (click)="uploadAll()" [disabled]="!canUpload() || busy()">Upload {{ countOf(waiting().length) }}</button>
           </div>
         </section>
       }
@@ -84,7 +91,7 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       <div class="library">
         <div class="grid">
           @for (m of items(); track m.id) {
-            <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" [class.tile--failed]="m.status === 'Failed'" (click)="choose(m)" [attr.aria-label]="m.altText || m.storageKey">
+            <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" [class.tile--failed]="m.status === 'Failed'" (click)="choose(m)" [attr.aria-label]="m.title || m.altText || 'A file without alt text'" [title]="m.title || m.altText || ''">
               @if (m.kind === 'Video') {
                 <video [src]="url(m.storageKey)" muted preload="metadata"></video>
               } @else {
@@ -92,9 +99,21 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
               }
             </button>
           } @empty {
-            @if (loaded()) { <p class="empty">Nothing uploaded yet.</p> } @else { <p class="empty">Loading…</p> }
+            @if (loadError(); as e) {
+              <div class="actions" role="alert"><p class="note note--bad">The library could not be read: {{ e }}</p>
+                <button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
+            } @else if (!loaded()) { <p class="empty" role="status">Reading the library…</p> }
+            @else if (words() || kind()) { <p class="empty">Nothing matches.</p> }
+            @else { <p class="empty">Nothing uploaded yet. Choose files to add the first.</p> }
           }
         </div>
+        @if (pages() > 1) {
+          <div class="actions">
+            <button class="button button--quiet" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">Previous</button>
+            <span class="note">Page {{ page() }} of {{ pages() }}</span>
+            <button class="button button--quiet" type="button" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button>
+          </div>
+        }
 
         @if (chosen(); as m) {
           <aside class="panel detail">
@@ -110,12 +129,12 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
               <p class="note">Click on the picture where the subject is; every crop will keep that point.</p>
             }
             <dl class="detail__facts">
-              <div><dt>State</dt><dd>{{ m.status }}@if (m.statusReason) { - {{ m.statusReason }} }</dd></div>
-              <div><dt>Kind</dt><dd>{{ m.kind }}@if (m.contentType) {, {{ m.contentType }}}</dd></div>
+              @if (m.title) { <div><dt>Title</dt><dd>{{ m.title }}</dd></div> }
+              <div><dt>State</dt><dd>{{ statusText(m.status) }}</dd></div>
+              <div><dt>Kind</dt><dd>{{ kindName(m.kind) }}</dd></div>
               @if (m.width && m.height) { <div><dt>Size</dt><dd>{{ m.width }} × {{ m.height }}</dd></div> }
-              @if (m.bytes) { <div><dt>Bytes</dt><dd>{{ m.bytes / 1024 | number: '1.0-0' }} KB</dd></div> }
-              @if (m.variants.length) { <div><dt>Renditions</dt><dd>{{ m.variants.length }}</dd></div> }
-              <div><dt>Address</dt><dd class="detail__key">{{ url(m.storageKey) }}</dd></div>
+              @if (m.bytes) { <div><dt>Weight</dt><dd>{{ m.bytes / 1024 | number: '1.0-0' }} KB</dd></div> }
+              @if (m.variants.length) { <div><dt>Sizes made</dt><dd>{{ m.variants.length }}</dd></div> }
             </dl>
             <label class="field">
               <span class="field__label">Alt text</span>
@@ -124,10 +143,11 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
             <div class="actions">
               <button class="button" type="button" (click)="saveAlt(m)" [disabled]="busy() || alt() === (m.altText ?? '')">Save alt text</button>
               <button class="button button--quiet" type="button" (click)="suggest(m)" [disabled]="busy()">Suggest a sentence</button>
-              <a class="button button--quiet" [routerLink]="['/admin/media', m.id]">Everything about it</a>
+              <a class="button button--quiet" [routerLink]="['/admin/media', m.id]">More about it</a>
             </div>
             <div class="actions">
               @if (confirmDelete()) {
+                <span class="note note--bad">Deleted for good, with every size made from it.</span>
                 <button class="button button--danger" type="button" (click)="remove(m)" [disabled]="busy()">Yes, delete it</button>
                 <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
               } @else {
@@ -156,7 +176,8 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
     .detail__facts dt { color: var(--folio-text-muted); }
     .detail__facts dd { margin: 0; }
     .detail__key { font-family: var(--folio-font-mono); overflow-wrap: anywhere; }
-    .pending { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto auto; gap: var(--folio-space-3); align-items: center; }
+    .pending { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: var(--folio-space-3); align-items: center; }
+    @media (min-width: 720px) { .pending { grid-template-columns: 4rem minmax(0, 1fr) auto auto; } }
     .pending__thumb { inline-size: 4rem; block-size: 4rem; object-fit: cover; border-radius: var(--folio-radius-1); background: var(--folio-bg); }
     .pending__state { min-inline-size: 5rem; }
     label.button input { display: none; }
@@ -169,12 +190,17 @@ export class MediaLibrary {
   readonly words = signal('');
   readonly kind = signal('');
   readonly total = signal(0);
+  readonly page = signal(1);
+  readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
+  readonly loadError = signal<string | null>(null);
+  readonly lead = computed(() => !this.loaded() ? '' : `${count(this.total(), 'file')}${this.words() || this.kind() ? ' match.' : '.'}`);
   private searching: ReturnType<typeof setTimeout> | null = null;
   get kinds() { return this.enums.values('MediaKind', ['Image', 'Video', 'Model']); }
 
   /** Words are typed a letter at a time; the library is asked once the typing pauses. */
   search(value: string): void {
     this.words.set(value);
+    this.page.set(1);
     if (this.searching) clearTimeout(this.searching);
     this.searching = setTimeout(() => void this.load(), 250);
   }
@@ -189,22 +215,35 @@ export class MediaLibrary {
   readonly confirmDelete = signal(false);
 
   readonly waiting = computed(() => this.pending().filter(p => p.status === 'waiting' || p.status === 'failed'));
-  readonly canUpload = computed(() => this.waiting().length > 0 && this.waiting().every(p => p.alt.trim().length > 0));
+  readonly canUpload = computed(() => this.waiting().length > 0 && this.waiting().every(p => p.video || p.alt.trim().length > 0));
+
+  private readonly guard = unsavedGuard(
+    () => this.waiting().length > 0 || (!!this.chosen() && this.alt().trim() !== (this.chosen()?.altText ?? '')),
+    'the files not uploaded yet and the alt text not saved');
+  askLeave() { return this.guard.ask(); }
 
   constructor() {
     void this.load();
   }
 
   async load(): Promise<void> {
+    this.loadError.set(null);
     try {
-      const page = await firstValueFrom(this.api.media(1, 200, { kind: this.kind() || null, q: this.words() }));
+      const page = await firstValueFrom(this.api.media(this.page(), PAGE, { kind: this.kind() || null, q: this.words() }));
       this.items.set(page.items);
       this.total.set(page.totalCount);
     } catch (e) {
-      this.fail(e);
+      const p = e as Partial<ApiProblem>;
+      this.items.set([]);
+      this.loadError.set(p.detail || p.title || 'the server did not answer');
     } finally {
       this.loaded.set(true);
     }
+  }
+
+  go(n: number): void {
+    this.page.set(n);
+    void this.load();
   }
 
   // --- uploading ------------------------------------------------------------------------------
@@ -214,7 +253,7 @@ export class MediaLibrary {
     const files = [...(input.files ?? [])];
     this.pending.update(p => [
       ...p,
-      ...files.map(file => ({ file, alt: '', preview: URL.createObjectURL(file), status: 'waiting' as const, note: '' }))
+      ...files.map(file => ({ key: nextKey++, file, alt: '', preview: URL.createObjectURL(file), video: file.type.startsWith('video/'), status: 'waiting' as const, note: '' }))
     ]);
     input.value = '';
   }
@@ -247,7 +286,7 @@ export class MediaLibrary {
     }
     this.pending.update(p => p.filter(x => x.status !== 'done'));
     this.busy.set(false);
-    if (up) this.ok(up === 1 ? 'One file is up.' : `${up} files are up.`);
+    if (up) this.ok(`${count(up, 'file')} uploaded.`);
   }
 
   private mark(i: number, status: Pending['status'], note: string): void {
@@ -267,7 +306,7 @@ export class MediaLibrary {
     await this.run(async () => {
       await firstValueFrom(this.api.updateMedia(m, this.alt().trim()));
       this.patch(m.id, { altText: this.alt().trim() });
-      this.ok('Alt text saved.');
+      this.ok('The alt text is saved.');
     });
   }
 
@@ -307,6 +346,11 @@ export class MediaLibrary {
   }
 
   url(key: string): string { return this.api.mediaUrl(key); }
+  countOf(n: number): string { return count(n, 'file'); }
+  kindName(k: string): string { return k === 'Video' ? 'Films' : k === 'Model' ? '3D models' : k === 'Image' ? 'Pictures' : k; }
+  statusText(s: string): string {
+    return s === 'Processing' ? 'Still being prepared' : s === 'Failed' ? 'Preparing it failed; visitors get the original' : s;
+  }
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
 
   private async run(work: () => Promise<void>): Promise<void> {
