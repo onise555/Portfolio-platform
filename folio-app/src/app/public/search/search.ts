@@ -6,7 +6,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
-import { PortfolioApi } from '../../core/api/portfolio-api';
+import { PortfolioApi, problemText } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, SearchHit } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 
@@ -59,7 +59,8 @@ const PAGE_SIZE = 10;
  * The query waits a quarter of a second after the last key, so a word is one request and not
  * five. Hits are grouped by kind, each a link to the path the API names - the site's own
  * addresses - with its snippet beneath. The total says how many there are; past the first ten,
- * the reader pages. Enter opens the first hit, Escape closes, and focus returns to the trigger.
+ * the reader pages. Enter opens the first hit, Escape closes, Tab stays inside the dialog, and
+ * focus returns to the trigger.
  */
 @Component({
   selector: 'folio-search',
@@ -71,7 +72,7 @@ const PAGE_SIZE = 10;
   template: `
     @if (state.open()) {
       <div class="scrim" (click)="close()" aria-hidden="true"></div>
-      <section class="search" role="dialog" aria-modal="true" aria-label="Search the work">
+      <section #dialog class="search" role="dialog" aria-modal="true" aria-label="Search the work" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
         <form class="search__form" role="search" (submit)="first($event)">
           <input #box class="search__box" type="search" name="q" autocomplete="off" spellcheck="false"
                  placeholder="Search the work: a technology, a tool, a client"
@@ -81,7 +82,7 @@ const PAGE_SIZE = 10;
 
         <div class="search__results" aria-live="polite">
           @if (problem(); as p) {
-            <p class="search__note">{{ p.detail ?? p.title }}</p>
+            <p class="search__note" role="alert">{{ problemText(p) }}</p>
           } @else if (result(); as r) {
             @if (r.totalCount === 0) {
               <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool, a discipline or a tag.</p>
@@ -138,6 +139,7 @@ const PAGE_SIZE = 10;
     .search__hit:focus-visible { box-shadow: inset 0 0 0 2px var(--folio-accent); }
     .search__title { font-weight: 500; }
     .search__snippet { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .search__pager .folio-button { min-block-size: 44px; }
     .search__pager { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-2); margin-block-start: var(--folio-space-3); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
   `
 })
@@ -148,6 +150,9 @@ export class Search {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+  private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
+
+  readonly problemText = (p: ApiProblem) => problemText(p, 'Search is not answering just now. Try again in a moment.');
 
   readonly query = signal('');
   readonly page = signal(1);
@@ -214,6 +219,24 @@ export class Search {
     const back = this.returnTo;
     this.returnTo = null;
     setTimeout(() => back?.focus?.());
+  }
+
+  /**
+   * Tab and Shift+Tab go round the dialog and never out of it: `aria-modal` tells a screen reader
+   * the page behind is inert, and the keyboard has to agree, or focus walks off under the scrim.
+   */
+  trap(e: Event): void {
+    const ev = e as KeyboardEvent;
+    const root = this.dialog()?.nativeElement;
+    if (!root) return;
+    const focusable = [...root.querySelectorAll<HTMLElement>('input, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+      .filter(el => el.offsetParent !== null || el === this.document.activeElement);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const here = this.document.activeElement;
+    if (ev.shiftKey && (here === first || !root.contains(here))) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && (here === last || !root.contains(here))) { ev.preventDefault(); first.focus(); }
   }
 
   /** ⌘K / Ctrl+K toggles; Escape closes. */

@@ -9,7 +9,7 @@ import { MediaRef, PublicSite, Seo } from '../api/models';
  * crawler sees already carries all of it.
  *
  * FIELD-COVERAGE places here: a page's `metaTitle`, `metaDescription` and `ogImageId` (an
- * og:image resolved through the response's own media list); `<html lang>` from the language a
+ * og:image resolved through the response's own media list, else the page's own picture); `<html lang>` from the language a
  * page was served in; an hreflang alternate per language the page really exists in; and from
  * `PublicSiteDto` the fallback title and description, og:site_name, the favicon, the default
  * og:image, the robots policy with the indexing switch, and the canonical host.
@@ -41,7 +41,7 @@ export class SeoWriter {
    */
   write(
     seo: Seo | null | undefined,
-    fallback: { title: string; description?: string | null; home?: boolean },
+    fallback: { title: string; description?: string | null; home?: boolean; image?: MediaRef | null },
     media?: ReadonlyMap<string, MediaRef>
   ): void {
     const s = this.settings;
@@ -53,14 +53,21 @@ export class SeoWriter {
     this.meta.updateTag({ property: 'og:title', content: title });
     this.meta.updateTag({ property: 'og:description', content: description });
 
-    const image = (seo?.ogImageId ? media?.get(seo.ogImageId) : null) ?? s?.defaultOgImage ?? null;
+    // The page's own og:image, else the page's own picture - a piece's cover, the owner's
+    // portrait - and only then the site's default: a link to a film should preview the film.
+    const own = seo?.ogImageId ? media?.get(seo.ogImageId) ?? null : null;
+    const image = own ?? (fallback.image?.kind === 'Video' ? null : fallback.image) ?? s?.defaultOgImage ?? null;
     if (image) {
       this.meta.updateTag({ property: 'og:image', content: this.absolute(this.api.mediaUrl(image.url)) });
+      // A size or alt the last page's picture had must not be left describing this one.
       if (image.width) this.meta.updateTag({ property: 'og:image:width', content: String(image.width) });
+      else this.meta.removeTag("property='og:image:width'");
       if (image.height) this.meta.updateTag({ property: 'og:image:height', content: String(image.height) });
+      else this.meta.removeTag("property='og:image:height'");
       if (image.altText) this.meta.updateTag({ property: 'og:image:alt', content: image.altText });
+      else this.meta.removeTag("property='og:image:alt'");
     } else {
-      this.meta.removeTag("property='og:image'");
+      for (const p of ['og:image', 'og:image:width', 'og:image:height', 'og:image:alt']) this.meta.removeTag(`property='${p}'`);
     }
   }
 

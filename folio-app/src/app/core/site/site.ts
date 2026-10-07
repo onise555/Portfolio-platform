@@ -3,7 +3,7 @@ import { Injectable, InjectionToken, computed, effect, inject, signal } from '@a
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { ThemeApplier } from 'design';
-import { catchError, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
   ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, Page, PageSummary, PortfolioAward, Profession,
@@ -23,6 +23,9 @@ export const PORTFOLIO_SLUG = new InjectionToken<string>('PORTFOLIO_SLUG', {
 /** The query parameter that names a face: `/?as=game`. */
 export const PROFESSION_PARAM = 'as';
 
+/** `?as=all`: every face at once, nothing narrowed. */
+export const ALL_FACES = 'all';
+
 /** The query parameter that names a language: `/work/signal-loss?lang=ka`. Absent is the owner's own. */
 export const LANGUAGE_PARAM = 'lang';
 
@@ -31,6 +34,8 @@ export const LENS_PARAM = 'lens';
 
 /** Where a lens a link brought is remembered, so the next visit reads the same way. */
 const LENS_KEY = 'folio.lens';
+/** The owner's name from the last visit that reached the API, for a visit that cannot. */
+const NAME_KEY = 'folio.owner';
 const LENSES: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];
 
 function asLens(value: string | null | undefined): AudienceLens | null {
@@ -83,7 +88,11 @@ export class SiteStore {
 
   private readonly language$ = toObservable(this.language).pipe(distinctUntilChanged());
 
-  private readonly loaded$ = this.language$.pipe(
+  /** Bumped by "Try again" on a page whose portfolio did not arrive: the read is asked again. */
+  private readonly attempt = signal(0);
+
+  private readonly loaded$ = combineLatest([this.language$, toObservable(this.attempt)]).pipe(
+    map(([lang]) => lang),
     switchMap(lang =>
       this.api.portfolio(this.slug, lang).pipe(
         map(portfolio => ({ portfolio: portfolio as PublicPortfolio | null, problem: null as ApiProblem | null })),
@@ -97,6 +106,14 @@ export class SiteStore {
   /** `null` until it arrives; `problem` when the API said no, so a page can say why. */
   readonly portfolio = toSignal(this.loaded$.pipe(map(l => l.portfolio)), { initialValue: null as PublicPortfolio | null });
   readonly problem = toSignal(this.loaded$.pipe(map(l => l.problem)), { initialValue: null as ApiProblem | null });
+
+  /** Ask again for everything that failed: the portfolio, its work and the platform's description. */
+  retry(): void {
+    this.attempt.update(n => n + 1);
+  }
+
+  /** Set by the browser after the first paint from what the last good visit left. */
+  private readonly rememberedName = signal<string | null>(null);
 
   /** The owner's language and every one the profile is translated into, the owner's first. */
   readonly languages = computed<readonly string[]>(() => {
@@ -154,12 +171,19 @@ export class SiteStore {
   /** Which page of the references is shown; About pages past the first twenty. */
   readonly feedbackPage = signal(1);
 
-  readonly feedback = toSignal(
+  private readonly feedbackRead = toSignal(
     toObservable(this.feedbackPage).pipe(
-      switchMap(page => this.api.feedback(this.slug, page).pipe(catchError(() => of(null as Page<Feedback> | null))))
+      switchMap(page => this.api.feedback(this.slug, page).pipe(
+        map(p => ({ state: 'ready' as LoadState, page: p as Page<Feedback> | null })),
+        catchError(() => of({ state: 'failed' as LoadState, page: null as Page<Feedback> | null })),
+        startWith({ state: 'loading' as LoadState, page: null as Page<Feedback> | null })
+      ))
     ),
-    { initialValue: null as Page<Feedback> | null }
+    { initialValue: { state: 'loading' as LoadState, page: null as Page<Feedback> | null } }
   );
+  readonly feedback = computed(() => this.feedbackRead().page);
+  /** Whether the references are still on their way, arrived, or could not be read. */
+  readonly feedbackState = computed(() => this.feedbackRead().state);
 
   readonly pages = toSignal(
     this.language$.pipe(switchMap(lang => this.api.pages(this.slug, lang).pipe(catchError(() => of([] as PageSummary[]))))),
@@ -170,14 +194,47 @@ export class SiteStore {
    * The owner's site settings as a visitor's page honours them. Null until it arrives, and null
    * when it cannot: every reader of it falls back to what the page would do without it.
    */
-  readonly settings = toSignal(this.api.site(this.slug).pipe(catchError(() => of(null))), {
-    initialValue: null as PublicSite | null
+  private readonly settings$ = this.api.site(this.slug).pipe(
+    map(s => s as PublicSite | null),
+    catchError(() => of(null as PublicSite | null)),
+    shareReplay(1)
+  );
+  readonly settings = toSignal(this.settings$, { initialValue: null as PublicSite | null });
+  /** True once the settings have answered or failed: what waits on them waits no longer. */
+  readonly settingsKnown = toSignal(this.settings$.pipe(map(() => true)), { initialValue: false });
+
+  /**
+   * The owner's name wherever the shell needs it: the portfolio's, else the site settings', else
+   * the one this browser remembers from a visit that reached the API. Null when none is known; the
+   * shell then says nothing rather than "Folio", or a copyright line with no one in it.
+   */
+  readonly ownerName = computed(() =>
+    this.portfolio()?.fullName || this.settings()?.siteName || this.rememberedName() || null
+  );
+
+  /**
+   * Whether a visitor may ask for the CV by email: the site's own flag when the API sends one, and
+   * yes until it does. A site with no way to send mail says so here, and the form is not drawn.
+   */
+  readonly cvByEmail = computed(() => {
+    const flag = (this.settings() as (PublicSite & { cvByEmail?: boolean | null }) | null)?.cvByEmail;
+    return flag !== false;
   });
 
-  /** The platform describing itself - the hero's line of proof and Home's last section. */
-  readonly architecture = toSignal(this.api.architecture().pipe(catchError(() => of(null))), {
-    initialValue: null as Architecture | null
-  });
+  /** The platform describing itself - the hero's line of proof, Home's last section, the colophon. */
+  private readonly architectureRead = toSignal(
+    toObservable(this.attempt).pipe(
+      switchMap(() => this.api.architecture().pipe(
+        map(a => ({ state: 'ready' as LoadState, value: a as Architecture | null, problem: null as ApiProblem | null })),
+        catchError((problem: ApiProblem) => of({ state: 'failed' as LoadState, value: null as Architecture | null, problem })),
+        startWith({ state: 'loading' as LoadState, value: null as Architecture | null, problem: null as ApiProblem | null })
+      ))
+    ),
+    { initialValue: { state: 'loading' as LoadState, value: null as Architecture | null, problem: null as ApiProblem | null } }
+  );
+  readonly architecture = computed(() => this.architectureRead().value);
+  readonly architectureState = computed(() => this.architectureRead().state);
+  readonly architectureProblem = computed(() => this.architectureRead().problem);
 
   // --- the professions -----------------------------------------------------------------------
 
@@ -187,11 +244,37 @@ export class SiteStore {
   /** `?as=` from the address, or null. Read from the router so a shared link opens on its face. */
   private readonly requested = computed(() => this.param(PROFESSION_PARAM));
 
-  /** The face this visitor sees: the one the address names, else the owner's default. */
+  /**
+   * A face's name where a whole title does not fit: its own short label when the owner gave one,
+   * the title itself when it is short, else its first words up to one that says something - so
+   * "AI filmmaker and storyboard artist" reads "AI filmmaker", never "AI".
+   */
+  faceLabel(face: Profession | null | undefined): string {
+    if (!face) return '';
+    const own = (face as Profession & { shortLabel?: string | null }).shortLabel?.trim();
+    if (own) return own;
+    const title = face.title.trim();
+    if (title.length <= 18) return title;
+    const clause = title.split(/\s*[,;:–—]\s*|\s+-\s+/)[0];
+    if (clause.length <= 18) return clause;
+    const words: string[] = [];
+    for (const w of clause.split(/\s+/)) {
+      words.push(w);
+      if (words.join(' ').length >= 8) break;
+    }
+    return words.join(' ');
+  }
+
+  /**
+   * The face this visitor sees: the one the address names, else the owner's default. `?as=all`
+   * is no face at all - every practice - which is where "See everything" goes from a face with
+   * nothing published.
+   */
   readonly profession = computed<Profession | null>(() => {
     const all = this.professions();
     if (all.length === 0) return null;
     const asked = this.requested();
+    if (asked === ALL_FACES) return null;
     return (asked ? all.find(p => p.slug === asked) : null) ?? all.find(p => p.isDefault) ?? all[0];
   });
 
@@ -239,20 +322,65 @@ export class SiteStore {
     { equal: (a, b) => a?.lang === b?.lang && (a?.ids ?? null)?.join() === (b?.ids ?? null)?.join() && !!a === !!b }
   );
 
-  /** The first six published pieces of this face - what the hero fans and the work teaser shows. */
-  readonly work = toSignal(
-    toObservable(this.faceReady).pipe(
-      switchMap(face =>
+  /**
+   * The first nine published pieces of this face - what the work teaser shows, on the ring or in
+   * the grid - with how many there are in all and whether the read is still on its way. Loading
+   * until the portfolio is known; failed when the API could not answer, so a section can say so
+   * rather than wait for ever.
+   */
+  private readonly workRead = toSignal(
+    combineLatest([toObservable(this.faceReady), toObservable(this.attempt)]).pipe(
+      switchMap(([face]) =>
         face === undefined
-          ? of([] as WorkItemSummary[])
-          : this.api.work(this.slug, { disciplineIds: face.ids }, 1, 6, face.lang).pipe(
-              map(p => p.items),
-              catchError(() => of([] as WorkItemSummary[]))
+          ? of({ state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 })
+          : this.api.work(this.slug, { disciplineIds: face.ids }, 1, 9, face.lang).pipe(
+              map(p => ({ state: 'ready' as LoadState, items: p.items, total: p.totalCount })),
+              catchError(() => of({ state: 'failed' as LoadState, items: [] as WorkItemSummary[], total: 0 })),
+              startWith({ state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 })
             )
+      )
+    ),
+    { initialValue: { state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 } }
+  );
+  readonly work = computed(() => this.workRead().items);
+  /** Every published piece of this face, not only the ones fetched. */
+  readonly workTotal = computed(() => this.workRead().total);
+  readonly workState = computed(() => this.workRead().state);
+
+  /**
+   * Every published piece's title and address, in the visitor's language, for a page that has to
+   * name a piece it did not fetch - a reference "about" one, a citation the assistant gave. Read
+   * once, and only when a page asks (`wantAllWork`), so a visit that never needs it never pays.
+   */
+  private readonly allWorkWanted = signal(false);
+  private readonly allWork = toSignal(
+    toObservable(computed(() => (this.allWorkWanted() ? this.language() ?? '' : null))).pipe(
+      distinctUntilChanged(),
+      switchMap(lang =>
+        lang === null
+          ? of([] as WorkItemSummary[])
+          : this.api.work(this.slug, {}, 1, 100, lang || null).pipe(map(p => p.items), catchError(() => of([] as WorkItemSummary[])))
       )
     ),
     { initialValue: [] as WorkItemSummary[] }
   );
+
+  /** Called by a page that will name pieces by id or address: reads every title once. */
+  wantAllWork(): void {
+    this.allWorkWanted.set(true);
+  }
+
+  /** A published piece by id, from what is loaded: the face's first page, else every title. */
+  pieceById(id: string | null | undefined): WorkItemSummary | null {
+    if (!id) return null;
+    return this.work().find(w => w.id === id) ?? this.allWork().find(w => w.id === id) ?? null;
+  }
+
+  /** A published piece by the last segment of its address. */
+  pieceBySlug(slug: string | null | undefined): WorkItemSummary | null {
+    if (!slug) return null;
+    return this.work().find(w => w.slug === slug) ?? this.allWork().find(w => w.slug === slug) ?? null;
+  }
 
   /**
    * The audience emphasis (FRONTEND-DESIGN §7). Kept as state; the profession is the visible
@@ -268,12 +396,35 @@ export class SiteStore {
    * the browser builds disagree with the one it was sent.
    */
   restoreLens(): void {
-    if (asLens(this.param(LENS_PARAM))) return;
+    // The owner's name from the last good visit comes back at the same moment and for the same
+    // reason: the server's HTML is the reference, and storage is read once it has been claimed.
+    try {
+      const name = this.document.defaultView?.localStorage.getItem(NAME_KEY);
+      if (name) this.rememberedName.set(name);
+    } catch { /* not kept */ }
+    if (asLens(this.param(LENS_PARAM)) && !this.onCv()) return;
     try {
       const kept = asLens(this.document.defaultView?.localStorage.getItem(LENS_KEY));
       if (kept) this.lens.set(kept);
     } catch { /* storage refused: the default stands */ }
   }
+
+  /**
+   * The CV page's own `?lens=` chooses how that one sheet is ordered. It is not the visitor
+   * telling the site who they are, so there it is neither adopted nor remembered.
+   */
+  private readonly onCv = computed(() => /^\/cv(\/|$)/.test(new URL(this.url(), 'http://folio.local').pathname));
+
+  /**
+   * What a link in the site's own chrome carries from the address: the face and the language, so
+   * a reader on the game face stays on it from the header, the tab bar and the footer. Not the
+   * lens: the browser remembers that, and carried in the address it took the CV's choice to every
+   * page after it.
+   */
+  readonly carried = computed<Record<string, string | null>>(() => ({
+    [PROFESSION_PARAM]: this.param(PROFESSION_PARAM),
+    [LANGUAGE_PARAM]: this.param(LANGUAGE_PARAM)
+  }));
 
   /** The face's six, the lead first: the leading discipline's work before the rest. */
   readonly workByLens = computed(() => {
@@ -335,9 +486,14 @@ export class SiteStore {
   constructor() {
     effect(() => {
       const asked = asLens(this.param(LENS_PARAM));
-      if (!asked) return;
+      if (!asked || this.onCv()) return;
       this.lens.set(asked);
       try { this.document.defaultView?.localStorage?.setItem(LENS_KEY, asked); } catch { /* not kept, still used */ }
+    });
+    effect(() => {
+      const name = this.portfolio()?.fullName;
+      if (!name) return;
+      try { this.document.defaultView?.localStorage?.setItem(NAME_KEY, name); } catch { /* not kept */ }
     });
     effect(() => {
       const t = this.theme();
@@ -350,6 +506,9 @@ export class SiteStore {
     });
   }
 }
+
+/** Where a read stands: still on its way, arrived, or refused. */
+export type LoadState = 'loading' | 'ready' | 'failed';
 
 /** A media list as a map, which is how every renderer wants it. */
 export function index(media: readonly MediaRef[]): ReadonlyMap<string, MediaRef> {

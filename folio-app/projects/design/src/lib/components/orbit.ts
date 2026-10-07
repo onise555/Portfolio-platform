@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, input,
+  ChangeDetectionStrategy, Component, afterNextRender, computed, effect, input,
   output, signal
 } from '@angular/core';
 import { Icon, IconName } from './icon';
@@ -19,6 +19,11 @@ export interface OrbitItem {
   language: string | null;
   /** The cover's average colour, painted while the bytes arrive. */
   color?: string | null;
+  /** The cover's own size, so its box is reserved before it loads. */
+  coverWidth?: number | null;
+  coverHeight?: number | null;
+  /** The cover's encoded sizes, best format first, as `<source>` srcsets. */
+  coverSources?: readonly { type: string; srcset: string }[];
 }
 
 /**
@@ -34,9 +39,12 @@ export interface OrbitItem {
  *
  * Turning it: drag (mouse or touch), a horizontal wheel, ← → on the keyboard, the two buttons,
  * the dots, or a click on a card that is not in front. The front card is a link; the others are
- * handles. It turns by itself every few seconds until the reader touches it, and never under
- * reduced motion. The caption beneath - kind, year, title, summary, the way in - changes with
- * the front card and announces itself politely.
+ * handles. When the owner asked for it (`every`), it turns by itself until the reader touches it,
+ * never under reduced motion, and a Pause button beside the arrows stops it for good - WCAG 2.2.2
+ * asks for that of anything that moves on its own for more than five seconds. The caption beneath
+ * - kind, year, title, summary, the way in - changes with the front card, and is announced when
+ * the reader turned the ring, never when it turned itself: a screen reader interrupted every few
+ * seconds by a title nobody asked for is a page that cannot be read.
  *
  * The index under it counts pieces; a slot is a piece.
  */
@@ -83,7 +91,13 @@ export interface OrbitItem {
             (click)="onCardClick($event, s.slot)"
             (dragstart)="$event.preventDefault()">
             @if (s.item.coverUrl; as cover) {
-              <img [src]="cover" [alt]="s.item.coverAlt" loading="lazy" decoding="async" draggable="false" />
+              <picture>
+                @for (src of s.item.coverSources ?? []; track src.type) {
+                  <source [type]="src.type" [srcset]="src.srcset" sizes="(min-width: 1024px) 540px, 60vw" />
+                }
+                <img [src]="cover" [alt]="s.item.coverAlt" [attr.width]="s.item.coverWidth ?? null" [attr.height]="s.item.coverHeight ?? null"
+                     [attr.loading]="s.slot === 0 ? 'eager' : 'lazy'" decoding="async" draggable="false" />
+              </picture>
             } @else {
               <span class="orbit__blank">{{ s.item.title }}</span>
             }
@@ -103,7 +117,7 @@ export interface OrbitItem {
 
     <div class="orbit__panel">
       @for (it of [current()]; track it.id) {
-        <div class="orbit__caption" aria-live="polite" [attr.lang]="it.language">
+        <div class="orbit__caption" [attr.aria-live]="announce() ? 'polite' : 'off'" [attr.lang]="it.language">
           <p class="orbit__meta">
             @for (k of it.kinds; track k.label) {
               <span class="orbit__kind">{{ k.label }}</span>
@@ -112,7 +126,7 @@ export interface OrbitItem {
           </p>
           <h3 class="orbit__title"><a [attr.href]="it.href">{{ it.title }}</a></h3>
           <p class="orbit__summary">{{ it.summary }}</p>
-          <a class="orbit__open" [attr.href]="it.href">Open the case study <folio-icon name="arrow" /></a>
+          <a class="orbit__open" [attr.href]="it.href">Open the case study</a>
         </div>
       }
 
@@ -128,6 +142,11 @@ export interface OrbitItem {
         <button type="button" class="orbit__step" (click)="next(); interacted.set(true)" aria-label="Next piece">
           <folio-icon name="arrow" />
         </button>
+        @if (turning()) {
+          <button type="button" class="orbit__pause" [attr.aria-pressed]="paused()" (click)="togglePause()">
+            @if (paused()) { <folio-icon name="play" />Play } @else { Pause }
+          </button>
+        }
         <ol class="orbit__dots" aria-label="Pieces">
           @for (it of items(); track it.id; let i = $index) {
             <li>
@@ -228,6 +247,7 @@ export interface OrbitItem {
         0 36px 72px -28px rgb(0 0 0 / 0.65);
     }
     .orbit__card:not(.orbit__card--front) { cursor: pointer; }
+    .orbit__card picture { display: contents; }
     .orbit__card img {
       inline-size: 100%;
       block-size: 100%;
@@ -339,11 +359,10 @@ export interface OrbitItem {
       font-weight: 500;
       color: var(--folio-text);
     }
-    .orbit__open folio-icon { display: none; }
 
     .orbit__controls {
       display: grid;
-      grid-template-columns: auto auto auto;
+      grid-template-columns: auto auto auto auto;
       align-items: center;
       justify-content: start;
       gap: var(--folio-space-2) var(--folio-space-3);
@@ -368,6 +387,24 @@ export interface OrbitItem {
     .orbit__step:hover { border-color: var(--folio-text); }
     .orbit__step:active { background: var(--folio-text); color: var(--folio-bg); }
     .orbit__step-icon--back { rotate: 180deg; }
+    .orbit__step:focus-visible, .orbit__pause:focus-visible, .orbit__dot:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+
+    /* Stopping it is a word, not a glyph: the one control that must never be guessed at. */
+    .orbit__pause {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35em;
+      min-block-size: 44px;
+      padding-inline: var(--folio-space-3);
+      border: 1px solid var(--folio-border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--folio-text);
+      font: inherit;
+      font-size: var(--folio-step--1);
+      cursor: pointer;
+    }
+    .orbit__pause:hover { border-color: var(--folio-text); }
 
     .orbit__index {
       font-variant-numeric: tabular-nums;
@@ -382,16 +419,18 @@ export interface OrbitItem {
     .orbit__dots {
       grid-column: 1 / -1;
       display: flex;
-      gap: var(--folio-space-2);
+      flex-wrap: wrap;
+      gap: 0;
       padding: 0;
       margin: 0;
       list-style: none;
     }
     @media (min-width: 768px) { .orbit__dots { justify-content: end; } }
+    /* 44 by 44 to the finger, a short rule to the eye: the target is the button, the mark is its middle. */
     .orbit__dot {
       display: block;
-      inline-size: 22px;
-      block-size: 24px;
+      inline-size: 44px;
+      block-size: 44px;
       padding: 0;
       border: 0;
       background: transparent;
@@ -401,14 +440,14 @@ export interface OrbitItem {
     .orbit__dot::after {
       content: '';
       position: absolute;
-      inset-inline: 0;
-      inset-block-start: 11px;
+      inset-inline: 11px;
+      inset-block-start: 21px;
       block-size: 2px;
       background: var(--folio-border);
       transition: background var(--folio-duration-medium) var(--folio-ease), inline-size var(--folio-duration-medium) var(--folio-ease);
     }
     .orbit__dot:hover::after { background: var(--folio-text-muted); }
-    .orbit__dot--on { inline-size: 40px; }
+    .orbit__dot--on { inline-size: 62px; }
     .orbit__dot--on::after { background: var(--folio-accent); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -418,7 +457,6 @@ export interface OrbitItem {
   `
 })
 export class Orbit {
-  private readonly destroy = inject(DestroyRef);
 
   readonly items = input.required<readonly OrbitItem[]>();
   readonly label = input('Selected work');
@@ -438,6 +476,15 @@ export class Orbit {
   readonly focused = signal(false);
   /** Once the reader has turned it themselves, it stops turning by itself. */
   readonly interacted = signal(false);
+  /** Stopped with the Pause button: it stays still until Play. */
+  readonly paused = signal(false);
+  /** The last turn was the reader's, so the caption it brought is worth announcing. */
+  readonly announce = signal(false);
+  /** Set in the browser when the reader asked the system for less motion. */
+  private readonly still = signal(false);
+
+  /** Whether it turns by itself at all - and so whether there is anything to pause. */
+  readonly turning = computed(() => this.every() > 0 && !this.still() && this.items().length > 1);
 
   /** The shelf's slots: one per piece, in the owner's order. */
   readonly slots = computed(() =>
@@ -484,20 +531,31 @@ export class Orbit {
     });
   });
 
+  private readonly mounted = signal(false);
+
   constructor() {
     afterNextRender(() => {
       const win = globalThis as unknown as Window;
-      if (typeof win.matchMedia !== 'function') return;
-      if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const seconds = this.every();
-      if (seconds <= 0) return;
+      if (typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches) this.still.set(true);
+      this.mounted.set(true);
+    });
+
+    // The interval follows `every`: an owner who changes the spec, or a section that arrives
+    // after the ring, gets the pace it asked for rather than the one the first render saw.
+    effect(onCleanup => {
+      if (!this.mounted() || !this.turning() || this.paused()) return;
+      const win = globalThis as unknown as Window;
       const id = win.setInterval(() => {
         if (this.interacted() || this.hovered() || this.focused() || this.dragging()) return;
         if (win.document.visibilityState !== 'visible') return;
-        this.next();
-      }, seconds * 1000);
-      this.destroy.onDestroy(() => win.clearInterval(id));
+        this.turnTo(Math.round(-this.angle() / this.step()) + 1, false);
+      }, this.every() * 1000);
+      onCleanup(() => win.clearInterval(id));
     });
+  }
+
+  togglePause(): void {
+    this.paused.update(p => !p);
   }
 
   // --- turning it ------------------------------------------------------------------------------
@@ -532,7 +590,9 @@ export class Orbit {
     this.goSlot(best);
   }
 
-  private turnTo(turns: number): void {
+  /** `byReader` is false only for the ring's own turns, which are not announced. */
+  private turnTo(turns: number, byReader = true): void {
+    this.announce.set(byReader);
     this.angle.set(-turns * this.step());
     this.changed.emit(this.current());
   }

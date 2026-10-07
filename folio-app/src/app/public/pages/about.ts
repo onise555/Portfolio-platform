@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
 import { SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
@@ -15,17 +14,17 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-about',
-  imports: [SectionHost, PageState, RouterLink, Icon],
+  imports: [SectionHost, PageState, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
       <header class="about__head">
         <h1 class="about__title">About</h1>
-        <a class="folio-button about__print" routerLink="/cv" queryParamsHandling="preserve"><folio-icon name="download" />Print CV</a>
+        <a class="folio-button about__print" routerLink="/cv" [queryParams]="site.carried()">Print CV</a>
       </header>
       <folio-section-host [portfolio]="p" density="full" [only]="kinds" />
     } @else {
-      <folio-page-state [problem]="site.problem()" />
+      <folio-page-state [problem]="site.problem()" loading="Loading the profile…" shape="list" />
     }
   `,
   styles: `

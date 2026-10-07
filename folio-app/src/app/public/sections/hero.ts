@@ -16,7 +16,7 @@ import { AVAILABILITY, label } from './labels';
  * the statement, the headline, the work, the skills - the whole page - which is the platform's
  * reason to exist, shown rather than described. Then a line of facts, two ways
  * onward, and one line of proof: this page runs on its own platform, and the checks that say
- * so are counted by the API, not typed here.
+ * so are counted by the API, not typed here - nor is whether they passed, which the API does not say.
  *
  * No pictures. The wheel is the picture, and it is one screen down.
  */
@@ -52,14 +52,14 @@ import { AVAILABILITY, label } from './labels';
     </p>
 
     <div class="hero__actions">
-      <a class="folio-button folio-button--primary" routerLink="/work" queryParamsHandling="preserve">See the work</a>
-      <a class="folio-button" routerLink="/contact" queryParamsHandling="preserve">Get in touch</a>
+      <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">See the work</a>
+      <a class="folio-button" routerLink="/contact" [queryParams]="site.carried()">Get in touch</a>
     </div>
 
     @if (site.architecture(); as a) {
       <p class="hero__proof">
-        This page runs on its own platform: {{ a.layers.length }} layers, {{ a.totalChecks | number }} checks, all green.
-        <a href="#platform">How it is built</a>
+        This page runs on its own platform: {{ a.layers.length }} layers, {{ a.totalChecks | number }} checks.
+        <a routerLink="/architecture" [queryParams]="site.carried()">How this site is built</a>
       </p>
     }
   `,

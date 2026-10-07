@@ -14,9 +14,9 @@ import { SearchTrigger } from '../search/search';
  * The header - FRONTEND-DESIGN §3. Sticky, 56px, the paper blurred behind it, and a hairline
  * that appears once the page has scrolled - at the top there is nothing to separate from.
  *
- * Every link is a route. Work, About and Contact are the site's shape. The owner's pages join
- * them once the API carries a `showInHeader` flag beside `showInFooter`; until then they are
- * linked from the footer, where the flag they do have puts them. Nothing here is an anchor:
+ * Every link is a route. Work, About and Contact are the site's shape; the owner's pages marked
+ * `showInHeader` follow them, and on a phone they are under the tab bar's More. Each link carries
+ * the face and the language, not the whole query. Nothing here is an anchor:
  * the first mock-up linked `#work` and `#about` on one long page, and a header that says three
  * things that all mean "scroll down" is not navigation.
  *
@@ -30,24 +30,28 @@ import { SearchTrigger } from '../search/search';
   host: { '[class.header--scrolled]': 'scrolled()', '[class.header--away]': 'away()', '[class.header--share]': 'onShare()' },
   template: `
     <div class="header__inner">
-      <a class="header__name" routerLink="/" queryParamsHandling="preserve">
+      <a class="header__name" routerLink="/" [queryParams]="site.carried()">
         @if (avatar(); as a) { <folio-media class="header__mark" [ref]="a" sizes="28px" crop="1 / 1" /> }
-        <span class="header__word header__word--full">{{ site.portfolio()?.fullName ?? 'Folio' }}</span>
-        <span class="header__word header__word--short" aria-hidden="true">{{ firstName() }}</span>
+        @if (site.ownerName(); as name) {
+          <span class="header__word header__word--full">{{ name }}</span>
+          <span class="header__word header__word--short" aria-hidden="true">{{ firstName() }}</span>
+        } @else {
+          <span class="header__word">Home</span>
+        }
       </a>
 
       <nav class="header__nav" aria-label="Site">
         <ul class="header__list">
-          <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
-          <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
-          <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
+          <li><a routerLink="/work" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
+          <li><a routerLink="/about" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
+          <li><a routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
           <!-- The colophon is for the engineer: in the header under that lens, in the footer for everyone. -->
           @if (site.lens() === 'Engineer') {
-            <li><a routerLink="/architecture" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Architecture</a></li>
+            <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">How this site is built</a></li>
           }
           <!-- The owner's pages they asked to have here, in their order, after the site's own. -->
           @for (page of site.headerPages(); track page.id) {
-            <li><a [routerLink]="['/', page.slug]" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
+            <li><a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
           }
         </ul>
       </nav>
@@ -137,7 +141,7 @@ import { SearchTrigger } from '../search/search';
       position: relative;
       display: inline-flex;
       align-items: center;
-      min-block-size: 36px;
+      min-block-size: 44px;
       padding-inline: var(--folio-space-3);
       border-radius: var(--folio-radius-2);
       text-decoration: none;
@@ -201,7 +205,7 @@ export class Header {
   });
 
   /** The first word of the name, for the narrowest header. */
-  readonly firstName = computed(() => (this.site.portfolio()?.fullName ?? 'Folio').split(/\s+/)[0]);
+  readonly firstName = computed(() => (this.site.ownerName() ?? '').split(/\s+/)[0]);
 
   readonly onHome = computed(() => (this.url().split('?')[0] || '/') === '/');
   /** A share link has its face chosen by the owner; the switch stays away. */

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, MediaRef, OwnerPage } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
@@ -43,7 +43,7 @@ const LEADS: Record<string, string> = {
     } @else if (missing()) {
       <folio-not-found />
     } @else {
-      <folio-page-state [problem]="problem()" loading="Loading the page…" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the page…" />
     }
   `,
   styles: `
@@ -64,13 +64,17 @@ export class OwnerPageView {
 
   private readonly slug = toSignal(this.route.paramMap.pipe(map(p => p.get('pageSlug') ?? '')), { initialValue: '' });
 
+  private readonly attempt = signal(0);
+  readonly again = () => this.attempt.update(n => n + 1);
+
   private readonly loaded = toSignal(
-    toObservable(computed(() => ({ slug: this.slug(), lang: this.site.language() }))).pipe(
-      switchMap(({ slug, lang }) =>
+    combineLatest([toObservable(computed(() => ({ slug: this.slug(), lang: this.site.language() }))), toObservable(this.attempt)]).pipe(
+      switchMap(([{ slug, lang }]) =>
         slug
           ? this.api.page(this.site.slug, slug, lang).pipe(
               map(page => ({ page: page as OwnerPage | null, problem: null as ApiProblem | null })),
-              catchError((problem: ApiProblem) => of({ page: null as OwnerPage | null, problem }))
+              catchError((problem: ApiProblem) => of({ page: null as OwnerPage | null, problem })),
+              startWith({ page: null as OwnerPage | null, problem: null as ApiProblem | null })
             )
           : of({ page: null as OwnerPage | null, problem: null as ApiProblem | null })
       )

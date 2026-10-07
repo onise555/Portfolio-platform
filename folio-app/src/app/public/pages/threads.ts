@@ -1,14 +1,27 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkCard } from 'design';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
-import { ApiProblem, Thread, ThreadEvidence } from '../../core/api/models';
+import { ApiProblem, Thread, ThreadEvidence, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
-import { facetKinds } from '../sections/labels';
+import { cardCover } from '../media/cover';
+import { FACET, facetKinds, label } from '../sections/labels';
+import { NotFound } from './not-found';
 import { PageState } from './page-state';
+
+/** The evidence a reader can open: the pieces that are published. */
+function published(t: Thread): ThreadEvidence[] {
+  return t.evidence.filter(e => !!e.work);
+}
+
+/** A throughline proves its claim with two published pieces or more; with fewer it is not shown. */
+function followable(t: Thread): boolean {
+  return new Set(published(t).map(e => e.workItemId)).size >= 2;
+}
 
 /**
  * A throughline - ARCHITECTURE 19 T10. One claim about how the owner works, proved by pieces
@@ -35,30 +48,33 @@ import { PageState } from './page-state';
       <p class="thread__claim">{{ t.claim }}</p>
 
       <ol class="thread__evidence">
-        @for (e of t.evidence; track e.workItemId + e.disciplineId) {
+        @for (e of evidence(); track e.workItemId + e.disciplineId) {
+          @let w = e.work!;
           <li class="evidence">
             <p class="evidence__lens">{{ site.discipline(e.disciplineId) ?? 'Evidence' }}</p>
-            @if (e.work; as w) {
-              @if (full()) {
-                <folio-work-card
-                  [title]="w.title"
-                  [summary]="w.summary"
-                  [kind]="kindOf(w.facets)"
-                  [kinds]="facetKinds(w.facets)"
-                  [facts]="w.facts ?? []"
-                  [href]="link(e)"
-                  [coverUrl]="w.coverImage?.url ?? null"
-                  [coverAlt]="w.coverImage?.altText ?? ''"
-                  [publishedAt]="w.publishedAt ?? null"
-                  [language]="w.primaryLanguage" />
-              } @else {
-                <a class="evidence__piece" [href]="link(e)">{{ w.title }}</a>
-              }
+            @if (full()) {
+              @let c = cover(w);
+              <folio-work-card
+                [title]="w.title"
+                [summary]="w.summary"
+                [kind]="kindOf(w.facets)"
+                [kinds]="facetKinds(w.facets)"
+                [facts]="w.facts ?? []"
+                [href]="link(e)"
+                [coverUrl]="c?.url ?? null"
+                [coverAlt]="c?.alt ?? ''"
+                [coverWidth]="c?.width ?? null"
+                [coverHeight]="c?.height ?? null"
+                [coverSources]="c?.sources ?? []"
+                [coverColor]="c?.color ?? null"
+                [coverBlur]="c?.blur ?? null"
+                [publishedAt]="w.publishedAt ?? null"
+                [language]="w.primaryLanguage" />
             } @else {
-              <p class="evidence__gone">A piece that is not published yet.</p>
+              <a class="evidence__piece" [href]="link(e)">{{ w.title }}</a>
             }
             <p class="evidence__note">{{ e.note }}</p>
-            @if (e.anchorBlockId && e.work && full()) {
+            @if (e.anchorBlockId && full()) {
               <a class="evidence__anchor" [href]="link(e)">The part that shows it</a>
             }
           </li>
@@ -87,11 +103,19 @@ import { PageState } from './page-state';
 })
 export class ThreadView {
   readonly site = inject(SiteStore);
+  private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly thread = input.required<Thread>();
   readonly full = input(false);
 
+  /** Only the evidence a reader can open: a piece not published yet is not evidence to them. */
+  readonly evidence = computed(() => published(this.thread()));
+
   facetKinds = facetKinds;
-  kindOf(facets: readonly string[]): string { return facets.join(', '); }
+  kindOf(facets: readonly string[]): string { return facets.map(f => label(FACET, f)).join(', '); }
+
+  cover(w: WorkItemSummary) {
+    return cardCover(w.coverImage, this.inBrowser);
+  }
 
   /** The piece, and the block the note is about when there is one. */
   link(e: ThreadEvidence): string {
@@ -103,7 +127,7 @@ export class ThreadView {
 /** `/threads` - every throughline, in the owner's order. */
 @Component({
   selector: 'folio-threads-page',
-  imports: [ThreadView, PageState],
+  imports: [ThreadView, PageState, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page__head">
@@ -114,10 +138,10 @@ export class ThreadView {
       @for (t of list; track t.id) {
         <folio-thread class="page__thread" [thread]="t" />
       } @empty {
-        <p class="page__empty">No throughlines are written yet.</p>
+        <p class="page__empty">No throughlines are written yet. <a routerLink="/work" [queryParams]="site.carried()">See the work</a></p>
       }
     } @else {
-      <folio-page-state [problem]="problem()" loading="Loading the throughlines…" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines…" shape="list" />
     }
   `,
   styles: `
@@ -127,19 +151,28 @@ export class ThreadView {
     .page__lead { margin: 0; color: var(--folio-text-muted); max-inline-size: 60ch; }
     .page__thread { display: block; padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
     .page__empty { color: var(--folio-text-muted); }
+    .page__empty a { color: var(--folio-text); display: inline-flex; align-items: center; min-block-size: 44px; }
   `
 })
 export class ThreadsPage {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
   private readonly api = inject(PortfolioApi);
   private readonly seo = inject(SeoWriter);
 
+  private readonly attempt = signal(0);
+  readonly again = () => this.attempt.update(n => n + 1);
+
+  /** In the owner's order, and only the ones a reader can follow: two published pieces or more. */
   private readonly loaded = toSignal(
-    toObservable(this.site.language).pipe(
-      switchMap(lang =>
+    combineLatest([toObservable(this.site.language), toObservable(this.attempt)]).pipe(
+      switchMap(([lang]) =>
         this.api.threads(this.site.slug, lang).pipe(
-          map(list => ({ threads: [...list].sort((a, b) => a.order - b.order) as Thread[] | null, problem: null as ApiProblem | null })),
-          catchError((problem: ApiProblem) => of({ threads: null as Thread[] | null, problem }))
+          map(list => ({
+            threads: [...list].filter(followable).sort((a, b) => a.order - b.order) as Thread[] | null,
+            problem: null as ApiProblem | null
+          })),
+          catchError((problem: ApiProblem) => of({ threads: null as Thread[] | null, problem })),
+          startWith({ threads: null as Thread[] | null, problem: null as ApiProblem | null })
         )
       )
     ),
@@ -159,44 +192,65 @@ export class ThreadsPage {
 /** `/threads/{slug}` - one throughline, its evidence as cards. */
 @Component({
   selector: 'folio-thread-page',
-  imports: [ThreadView, PageState, RouterLink],
+  imports: [ThreadView, PageState, NotFound, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (thread(); as t) {
       <folio-thread [thread]="t" [full]="true" />
-      <p class="page__back"><a routerLink="/threads" queryParamsHandling="preserve">Every throughline</a></p>
+      <p class="page__back"><a routerLink="/threads" [queryParams]="site.carried()">Every throughline</a></p>
+    } @else if (missing()) {
+      <folio-not-found />
     } @else {
-      <folio-page-state [problem]="problem()" loading="Loading the throughline…" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughline…" shape="grid" />
     }
   `,
   styles: `
     :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding: var(--folio-space-5) var(--folio-space-4) var(--folio-space-6); }
     .page__back { margin-block-start: var(--folio-space-6); font-weight: 500; }
+    .page__back a { display: inline-flex; align-items: center; min-block-size: 44px; }
   `
 })
 export class ThreadPage {
-  private readonly site = inject(SiteStore);
+  readonly site = inject(SiteStore);
   private readonly api = inject(PortfolioApi);
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
 
   private readonly slug = toSignal(this.route.paramMap.pipe(map(p => p.get('slug') ?? '')), { initialValue: '' });
 
+  private readonly attempt = signal(0);
+  readonly again = () => this.attempt.update(n => n + 1);
+
   private readonly loaded = toSignal(
-    toObservable(computed(() => ({ slug: this.slug(), lang: this.site.language() }))).pipe(
-      switchMap(({ slug, lang }) =>
+    combineLatest([toObservable(computed(() => ({ slug: this.slug(), lang: this.site.language() }))), toObservable(this.attempt)]).pipe(
+      switchMap(([{ slug, lang }]) =>
         slug
           ? this.api.thread(this.site.slug, slug, lang).pipe(
               map(thread => ({ thread: thread as Thread | null, problem: null as ApiProblem | null })),
-              catchError((problem: ApiProblem) => of({ thread: null as Thread | null, problem }))
+              catchError((problem: ApiProblem) => of({ thread: null as Thread | null, problem })),
+              startWith({ thread: null as Thread | null, problem: null as ApiProblem | null })
             )
           : of({ thread: null as Thread | null, problem: null as ApiProblem | null })
       )
     ),
     { initialValue: { thread: null as Thread | null, problem: null as ApiProblem | null } }
   );
-  readonly thread = computed(() => this.loaded().thread);
+  /** A throughline with fewer than two published pieces proves nothing yet, and is not shown. */
+  readonly thread = computed(() => {
+    const t = this.loaded().thread;
+    return t && followable(t) ? t : null;
+  });
   readonly problem = computed(() => this.loaded().problem);
+
+  /**
+   * No throughline answers to this address - or one does but has too little published to follow:
+   * the 404 page takes it, asking the owner's redirects first, with a 404 status on the server.
+   */
+  readonly missing = computed(() => {
+    const p = this.problem();
+    const t = this.loaded().thread;
+    return (!!p && (p.status === 404 || p.code === 'thread.not_found')) || (!!t && !followable(t));
+  });
 
   constructor() {
     effect(() => {

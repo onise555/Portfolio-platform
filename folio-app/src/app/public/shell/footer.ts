@@ -6,10 +6,11 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey, socialName } from '../sections/la
 
 /**
  * The footer - FRONTEND-DESIGN §3. The email as text, the socials as their kind's name, the
- * owner's pages in their order, and a small line for the files machines read: `llms.txt`, the
- * whole corpus in `llms-full.txt`, and `sitemap.xml`. Each is at the site's own origin, where a
+ * owner's pages in their order, and one quiet line, "For machines", for the files crawlers and
+ * language models read: `llms.txt`, the whole corpus in `llms-full.txt`, and `sitemap.xml`. Each is at the site's own origin, where a
  * crawler looks for it; the reverse proxy hands them to the API (DEPLOYMENT.md §2). No sitemap
- * page, no newsletter.
+ * page, no newsletter. Every link keeps the reader's face and language. With the API down and no
+ * name known, the person's column and the copyright line are left out rather than drawn empty.
  */
 @Component({
   selector: 'folio-footer',
@@ -19,7 +20,7 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey, socialName } from '../sections/la
     @let p = site.portfolio();
     <div class="footer__inner">
       <div class="footer__col footer__col--lead">
-        <p class="footer__name">{{ p?.fullName }}</p>
+        @if (site.ownerName(); as name) { <p class="footer__name">{{ name }}</p> }
         @if (p?.headline) {
           <p class="footer__headline">{{ p!.headline }}</p>
         }
@@ -48,25 +49,26 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey, socialName } from '../sections/la
       <div class="footer__col">
         <p class="footer__label">Pages</p>
         <ul class="footer__list" aria-label="Pages">
-          <li><a routerLink="/work">Work</a></li>
-          <li><a routerLink="/about">About</a></li>
-          <li><a routerLink="/contact">Contact</a></li>
-          <li><a routerLink="/cv">CV</a></li>
-          <li><a routerLink="/threads">Throughlines</a></li>
-          <li><a routerLink="/architecture">How this site is built</a></li>
+          <li><a routerLink="/work" [queryParams]="site.carried()">Work</a></li>
+          <li><a routerLink="/about" [queryParams]="site.carried()">About</a></li>
+          <li><a routerLink="/contact" [queryParams]="site.carried()">Contact</a></li>
+          <li><a routerLink="/cv" [queryParams]="site.carried()">CV</a></li>
+          <li><a routerLink="/threads" [queryParams]="site.carried()">Throughlines</a></li>
+          <li><a routerLink="/architecture" [queryParams]="site.carried()">How this site is built</a></li>
           @for (page of site.linkedPages(); track page.id) {
-            <li><a [routerLink]="['/', page.slug]" [attr.lang]="page.language">{{ page.title }}</a></li>
+            <li><a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" [attr.lang]="page.language">{{ page.title }}</a></li>
           }
         </ul>
       </div>
     </div>
 
-    <p class="footer__colophon">
-      <span>© {{ year }} {{ p?.fullName }}</span>
-      <span class="footer__files">
+    <div class="footer__colophon">
+      @if (site.ownerName(); as name) { <p class="footer__copy">© {{ year }} {{ name }}</p> }
+      <p class="footer__files">
+        <span>For machines:</span>
         @for (f of machineFiles; track f) { <a [href]="'/' + f">{{ f }}</a> }
-      </span>
-    </p>
+      </p>
+    </div>
   `,
   styles: `
     :host {
@@ -116,9 +118,13 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey, socialName } from '../sections/la
       margin-block: var(--folio-space-5) 0;
       color: var(--folio-text-muted);
     }
+    .footer__colophon { flex-wrap: wrap; align-items: center; }
+    .footer__colophon p { margin: 0; }
     .footer__colophon a { color: inherit; }
-    .footer__files { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); }
+    /* The files crawlers and language models read: one quiet line, named for whom it is. */
+    .footer__files { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--folio-space-3); font-size: var(--folio-step--1); }
     .footer__files a { display: inline-flex; align-items: center; min-block-size: 44px; }
+    .footer__list a { min-block-size: 44px; }
   `
 })
 export class Footer {

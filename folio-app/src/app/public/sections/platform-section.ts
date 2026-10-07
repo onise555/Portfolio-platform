@@ -1,7 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { PortfolioApi } from '../../core/api/portfolio-api';
+import { RouterLink } from '@angular/router';
 import { SiteStore } from '../../core/site/site';
 
 /**
@@ -10,19 +10,20 @@ import { SiteStore } from '../../core/site/site';
  * The backend describes itself - its layers and what each is for, the rules a test enforces
  * rather than a convention, the four suites and their counts, and when they last ran green.
  * None of it is typed here: a number nobody types is a number that cannot drift, which is the
- * platform's own rule (ADR-14). Rendered after the owner's sections on Home, never on About,
+ * platform's own rule (ADR-14). Nor is a verdict: the API counts the checks, it does not say they
+ * passed, so this page does not either. The whole of it is the colophon, `/architecture`. Rendered after the owner's sections on Home, never on About,
  * because it is about the site and not about the person. The rules fold away: nine sentences
  * are for whoever asks, the count is for everyone.
  */
 @Component({
   selector: 'folio-platform-section',
-  imports: [DecimalPipe, DatePipe, Icon],
+  imports: [DecimalPipe, DatePipe, Icon, RouterLink],
   host: { role: 'region', 'aria-labelledby': 'section-platform', id: 'platform' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section.css',
   template: `
     @if (site.architecture(); as a) {
-      <h2 class="section__heading" id="section-platform"><folio-icon class="section__icon" name="check" />Built on its own platform</h2>
+      <h2 class="section__heading" id="section-platform"><folio-icon class="section__icon" name="check" />How this site is built</h2>
 
       <div class="section__body platform">
         <p class="platform__summary">{{ a.summary }}</p>
@@ -37,7 +38,7 @@ import { SiteStore } from '../../core/site/site';
         </ol>
 
         <p class="platform__checks">
-          <b>{{ a.totalChecks | number }}</b> checks across {{ a.verification.length }} suites, all green@if (a.lastVerifiedAt) {, last run {{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}}.
+          <b>{{ a.totalChecks | number }}</b> checks across {{ a.verification.length }} suites@if (a.lastVerifiedAt) {, last run {{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}}.
           @for (s of a.verification; track s.suite; let last = $last) {
             <span class="platform__suite">{{ short(s.suite) }} {{ s.checks | number }}</span>{{ last ? '' : ', ' }}
           }
@@ -52,7 +53,7 @@ import { SiteStore } from '../../core/site/site';
           </ul>
         </details>
 
-        <a class="section__more" [href]="json" rel="noopener">The architecture, as the API tells it</a>
+        <a class="section__more" routerLink="/architecture" [queryParams]="site.carried()">More on how this site is built</a>
       </div>
     }
   `,
@@ -100,9 +101,6 @@ import { SiteStore } from '../../core/site/site';
 })
 export class PlatformSection {
   readonly site = inject(SiteStore);
-  private readonly api = inject(PortfolioApi);
-
-  readonly json = this.api.mediaUrl('/api/v1/public/architecture');
 
   /** "Folio.Domain" reads as "Domain" beside three siblings that all start the same way. */
   short(name: string): string {

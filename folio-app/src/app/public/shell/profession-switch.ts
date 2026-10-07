@@ -44,7 +44,7 @@ import { SiteStore } from '../../core/site/site';
             [style.view-transition-name]="big() ? 'face-' + p.slug : null"
             (click)="site.chooseProfession(p.slug)">
             @if (big()) { <span class="faces__dot" aria-hidden="true"></span> }
-            {{ big() || !short() ? p.title : shortTitle(p.title) }}
+            {{ big() || !short() ? p.title : site.faceLabel(p) }}
           </button>
         }
       </div>
@@ -86,7 +86,7 @@ import { SiteStore } from '../../core/site/site';
       font-size: var(--folio-step--1);
       font-weight: 500;
       padding: var(--folio-space-1) var(--folio-space-3);
-      min-block-size: 32px;
+      min-block-size: 44px;
       background: transparent;
       color: var(--folio-text-muted);
       border: 0;
@@ -147,7 +147,7 @@ export class ProfessionSwitch {
   readonly site = inject(SiteStore);
   private readonly destroy = inject(DestroyRef);
   readonly label = input('Show me as');
-  /** In the header the first word is enough: "Fullstack", "Game", "Film". */
+  /** In the header a short name is enough: the face's own short label, or its title when short. */
   readonly short = input(false);
   /** On Home: the faces as a column of statements, full titles, no pill. */
   readonly big = input(false);
@@ -176,10 +176,6 @@ export class ProfessionSwitch {
       win.addEventListener('resize', bump, { passive: true });
       this.destroy.onDestroy(() => win.removeEventListener('resize', bump));
     });
-  }
-
-  shortTitle(title: string): string {
-    return title.split(/[\s,]+/)[0];
   }
 
   /** ← and → (↑ and ↓ in the column) along the faces. */

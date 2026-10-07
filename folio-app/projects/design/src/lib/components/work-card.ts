@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { IconName } from './icon';
 
@@ -21,13 +21,29 @@ import { IconName } from './icon';
     <article class="card" [class.card--lead]="lead()" [attr.lang]="language()">
       <a class="card__link" [attr.href]="href()">
         @if (coverUrl(); as cover) {
-          <div class="card__cover">
-            <img [src]="cover" [alt]="coverAlt()" loading="lazy" decoding="async" />
+          <div class="card__cover" [style.background-color]="coverColor()" [style.background-image]="blur()">
+            <picture>
+              @for (s of coverSources(); track s.type) {
+                <source [type]="s.type" [srcset]="s.srcset" [attr.sizes]="sizes()" />
+              }
+              <img
+                [src]="cover"
+                [alt]="coverAlt()"
+                [attr.width]="coverWidth()"
+                [attr.height]="coverHeight()"
+                [attr.sizes]="coverSources().length ? sizes() : null"
+                [attr.loading]="eager() ? 'eager' : 'lazy'"
+                [attr.fetchpriority]="eager() ? 'high' : null"
+                decoding="async" />
+            </picture>
           </div>
         }
 
         <div class="card__body">
           <p class="card__meta">
+            @if (practices(); as line) {
+              <span class="card__practices">{{ line }}</span>
+            }
             <span class="card__kind">
               @for (k of kinds(); track k.label) {
                 <span class="card__facet">{{ k.label }}</span>
@@ -88,10 +104,13 @@ import { IconName } from './icon';
       display: var(--card-media, block);
       aspect-ratio: var(--cover-ratio);
       overflow: hidden;
-      background: var(--folio-bg);
+      background-color: var(--folio-bg);
+      background-size: cover;
+      background-position: center;
       border-radius: var(--folio-radius-1);
       margin-block-end: var(--folio-space-3);
     }
+    .card__cover picture { display: contents; }
 
     .card__cover img {
       inline-size: 100%;
@@ -114,6 +133,8 @@ import { IconName } from './icon';
     }
 
     .card__kind { display: var(--card-tags, inline); }
+    /* The engineer's line: the practices the piece is filed under, before what kind it is. */
+    .card__practices { color: var(--folio-text); }
     .card__facet + .card__facet::before { content: ', '; }
     /* The three facts the server chose - "Unity 6 · Web, Windows · 15 minutes" - as one quiet
        run after the kind; a middle dot between them, never a pictogram. */
@@ -146,10 +167,29 @@ export class WorkCard {
   readonly href = input.required<string>();
   readonly coverUrl = input<string | null>(null);
   readonly coverAlt = input<string>('');
+  /** The cover's own size, so the browser reserves its box before a byte arrives. */
+  readonly coverWidth = input<number | null>(null);
+  readonly coverHeight = input<number | null>(null);
+  /** The encoded sizes, best format first, each as a `<source>` - drawn when the cover has them. */
+  readonly coverSources = input<readonly { type: string; srcset: string }[]>([]);
+  /** How wide the card is at each breakpoint, for the srcset. The list knows; this is a fair default. */
+  readonly sizes = input('(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw');
+  /** The placeholder's colour and decoded blur, painted behind the picture while it arrives. */
+  readonly coverColor = input<string | null>(null);
+  readonly coverBlur = input<string | null>(null);
+  /** The first card above the fold: fetched at once and before the rest, never lazily. */
+  readonly eager = input(false);
+  /**
+   * A line before the kind, composed by the list for its reader - an engineer's "Backend · Games"
+   * - shown whether or not the kinds are. Null shows nothing.
+   */
+  readonly practices = input<string | null>(null);
   readonly publishedAt = input<string | null>(null);
   /** The language the title and summary are written in - `lang` on the card, for the reader's voice. */
   readonly language = input<string | null>(null);
 
   /** The first card in a list gets more room. Decided by the list, not here. */
   readonly lead = input(false);
+
+  readonly blur = computed(() => (this.coverBlur() ? `url("${this.coverBlur()}")` : null));
 }

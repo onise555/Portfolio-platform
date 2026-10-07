@@ -1,8 +1,8 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, AudienceLens, Cv } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
@@ -23,7 +23,8 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
  * not the membership" - nothing is hidden from a reader who chose differently.
  *
  * On screen the choices are links above the sheet; on paper they disappear with the rest of the
- * site's chrome, and the sheet is all there is. "Print" opens the browser's own dialog, which is
+ * site's chrome, and the sheet is all there is. The choice of lens here orders this sheet only:
+ * the site neither adopts nor remembers a `?lens=` read on this page (`SiteStore.onCv`). "Print" opens the browser's own dialog, which is
  * also where a PDF comes from.
  */
 @Component({
@@ -45,7 +46,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
           }
         </nav>
       }
-      <button type="button" class="folio-button folio-button--primary" (click)="print()">Print</button>
+      <button type="button" class="folio-button folio-button--primary" (click)="print()">Print CV</button>
     </div>
 
     @if (cv(); as c) {
@@ -132,7 +133,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         <p class="sheet__lens">Ordered for {{ lensName(c.lens) }}.</p>
       </article>
     } @else {
-      <folio-page-state [problem]="problem()" loading="Composing the CV…" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV…" shape="sheet" />
     }
   `,
   styles: `
@@ -199,12 +200,16 @@ export class CvPage {
     return slug ? this.disciplines().find(d => d.slug === slug)?.id ?? null : null;
   });
 
+  private readonly attempt = signal(0);
+  readonly again = () => this.attempt.update(n => n + 1);
+
   private readonly loaded = toSignal(
-    toObservable(computed(() => ({ lens: this.lens(), focus: this.focusId(), lang: this.site.language() }))).pipe(
-      switchMap(({ lens, focus, lang }) =>
+    combineLatest([toObservable(computed(() => ({ lens: this.lens(), focus: this.focusId(), lang: this.site.language() }))), toObservable(this.attempt)]).pipe(
+      switchMap(([{ lens, focus, lang }]) =>
         this.api.cv(this.site.slug, lens, focus, lang).pipe(
           map(cv => ({ cv: cv as Cv | null, problem: null as ApiProblem | null })),
-          catchError((problem: ApiProblem) => of({ cv: null as Cv | null, problem }))
+          catchError((problem: ApiProblem) => of({ cv: null as Cv | null, problem })),
+          startWith({ cv: null as Cv | null, problem: null as ApiProblem | null })
         )
       )
     ),

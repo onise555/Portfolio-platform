@@ -46,7 +46,7 @@ import { SECTION_TITLES, period, SECTION_ICONS } from './labels';
         }
       </ol>
       @if (teaser() && ordered().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education</a>
       }
     </div>
   `,

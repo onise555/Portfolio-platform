@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 import { PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
@@ -8,8 +11,8 @@ import { PageState } from './page-state';
 
 /**
  * Contact - FRONTEND-DESIGN §15. The email, the phone, the booking link, the socials, in
- * full, with a line on how and when the owner answers; then the two forms - a note, and
- * "send me the CV".
+ * full, with the owner's own line on availability; then the two forms - a note or a reference,
+ * and "send me the CV". No promise about how soon an answer comes: that is the owner's to make.
  *
  * Rendered even when the owner hid the Contact section from Home: the page is the site's
  * shape, the section is the owner's teaser of it.
@@ -22,18 +25,14 @@ import { PageState } from './page-state';
     @if (site.portfolio(); as p) {
       <header class="contact__head">
         <h1 class="contact__title">Contact</h1>
-        <p class="contact__lead">
-          @if (p.availabilityNote) { {{ p.availabilityNote }}. }
-          @if (p.location) { Based in {{ p.location }}. }
-          Email is the fastest way; a note here reaches the same inbox.
-        </p>
+        @if (lead(); as l) { <p class="contact__lead">{{ l }}</p> }
       </header>
       <div class="contact__ways">
         <folio-contact-section [section]="section()" [contact]="p.contact" density="full" [bare]="true" />
       </div>
-      <folio-contact-forms [portfolio]="p" />
+      <folio-contact-forms [portfolio]="p" [about]="about()" />
     } @else {
-      <folio-page-state [problem]="site.problem()" />
+      <folio-page-state [problem]="site.problem()" loading="Loading the contact details…" />
     }
   `,
   styles: `
@@ -57,6 +56,27 @@ export class ContactPage {
   readonly section = computed<PortfolioSection>(() =>
     this.site.sections().find(s => s.kind === 'Contact') ?? { kind: 'Contact', key: 'contact', order: 0, isVisible: true }
   );
+
+  /** `?about=` a piece's slug: the reader came from its case study to say something about it. */
+  readonly about = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map(q => q.get('about'))), { initialValue: null });
+
+  /**
+   * The line under the title: the owner's availability note and where they are, each a sentence
+   * ending once, and - only when there is an address to write to - that email is the fastest way.
+   */
+  readonly lead = computed(() => {
+    const p = this.site.portfolio();
+    if (!p) return '';
+    const sentence = (t: string | null | undefined) => {
+      const s = (t ?? '').trim();
+      return s ? (/[.!?…]$/.test(s) ? s : `${s}.`) : '';
+    };
+    return [
+      sentence(p.availabilityNote),
+      p.location ? sentence(`Based in ${p.location}`) : '',
+      p.contact.email ? 'Email is the fastest way; a note here reaches the same inbox.' : ''
+    ].filter(Boolean).join(' ');
+  });
 
   constructor() {
     effect(() => {

@@ -67,7 +67,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
       </ol>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          {{ ordered().length - shown().length }} earlier <folio-icon name="arrow" />
+          {{ ordered().length - shown().length }} earlier
         </a>
       }
     </div>

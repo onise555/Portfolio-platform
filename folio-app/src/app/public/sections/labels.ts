@@ -15,7 +15,7 @@ export const SECTION_TITLES: Record<SectionKind, string> = {
   Work: 'Selected work',
   Experience: 'Experience',
   Education: 'Education',
-  Testimonials: 'What people say',
+  Testimonials: 'References',
   Contact: 'Contact',
   Languages: 'Languages',
   Certificates: 'Certificates',

@@ -1,12 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Brand } from 'design';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import {
   CodeFacet, DesignFacet, Facet, FilmFacet, GalleryFacet, GameFacet, LayoutSpec, MediaRef, Page, Panel, Playable,
-  ProvenanceFacet, SequenceFacet, SystemNote, Tool, WorkItem
+  ProvenanceFacet, RepoStats, SequenceFacet, SystemNote, Tool, WorkItem
 } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
@@ -117,12 +117,11 @@ export class TaxonomyChips {
     @if (stack().length) {
       <div><span class="k">Stack</span><folio-taxonomy-chips [items]="stack()" /></div>
     }
-    @if (c.myRole) { <p><span class="k">Role</span>{{ c.myRole }}@if (c.teamSize) {, team of {{ c.teamSize }}}</p> }
+    @if (c.myRole) { <p><span class="k">Role</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, team of {{ c.teamSize }}}</p> }
     @if (c.stats; as s) {
-      <p>
-        <span class="k">Repository</span>
-        {{ s.stars }} stars, {{ s.forks }} forks@if (s.primaryLanguage) {, mostly {{ s.primaryLanguage }}}@if (s.testCount) {, {{ s.testCount }} tests}@if (s.guardrailCount) {, {{ s.guardrailCount }} guardrails}
-      </p>
+      @if (repoLine(s); as line) {
+        <p><span class="k">Repository</span>{{ line }}</p>
+      }
       @if (s.lastCommit) { <p class="small">Last commit <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></p> }
     }
     <p class="links">
@@ -136,6 +135,21 @@ export class TaxonomyChips {
 export class FacetCode {
   private readonly site = inject(SiteStore);
   readonly facet = input.required<CodeFacet>();
+
+  /**
+   * The repository in a line, saying only what is there: "12 stars, mostly C#, 1,204 tests". A
+   * private repository's zero stars and zero forks are not facts about the work, so they go.
+   */
+  repoLine(s: RepoStats): string {
+    const n = (v: number, one: string, many: string) => `${v.toLocaleString('en')} ${v === 1 ? one : many}`;
+    return [
+      s.stars > 0 ? n(s.stars, 'star', 'stars') : '',
+      s.forks > 0 ? n(s.forks, 'fork', 'forks') : '',
+      s.primaryLanguage ? `mostly ${s.primaryLanguage}` : '',
+      s.testCount ? n(s.testCount, 'test', 'tests') : '',
+      s.guardrailCount ? n(s.guardrailCount, 'guardrail', 'guardrails') : ''
+    ].filter(Boolean).join(', ');
+  }
 
   /** The technologies behind the ids, named, with their category, mark and site. */
   readonly stack = computed(() => {
@@ -184,7 +198,7 @@ export class PlayPanel {
     @let g = facet();
     <p><span class="k">Engine</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
     @if (g.genre) { <p><span class="k">Genre</span>{{ g.genre }}</p> }
-    @if (g.myRole) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize) {, team of {{ g.teamSize }}}</p> }
+    @if (g.myRole) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, team of {{ g.teamSize }}}</p> }
     @if (g.jamName) { <p><span class="k">Jam</span>{{ g.jamName }}@if (g.jamPlacement) {, {{ g.jamPlacement }}}</p> }
     @if (systemNames().length) {
       <p><span class="k">Systems</span><a href="#systems">{{ systemNames().join(', ') }}</a></p>
@@ -305,7 +319,8 @@ export class Systems {
       @if (m.client) { <p><span class="k">Client</span>{{ m.client }}</p> }
       @if (m.spokenLanguage) { <p><span class="k">Language</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
       @if (tools().length) { <div><span class="k">Made with</span><folio-taxonomy-chips [items]="tools()" /></div> }
-      @if (m.externalUrl) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
+      <!-- Once on the page: the stage carries the button when it shows the poster alone. -->
+      @if (m.externalUrl && !watchOnStage()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
       @if (m.credits?.length) {
         <h3 class="sub">Credits</h3>
         <ul class="list">
@@ -338,6 +353,8 @@ export class FacetFilm {
   readonly video = computed(() => (this.facet().videoId ? this.media().get(this.facet().videoId!) ?? null : null));
   readonly poster = computed(() => (this.facet().posterId ? this.media().get(this.facet().posterId!) ?? null : null));
   readonly frame = computed(() => (this.facet().aspect ? `${this.facet().aspect!.width} / ${this.facet().aspect!.height}` : null));
+  /** The case study's stage shows the poster with its own "Watch the film"; the rail does not repeat it. */
+  readonly watchOnStage = computed(() => !this.video() && !!this.poster() && !!this.facet().externalUrl);
   readonly tools = computed(() => tools(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
 
   minutes = minutes;
@@ -472,30 +489,109 @@ export class Storyboard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pictures().length) {
-      <section class="stage" id="gallery" aria-label="Gallery" [class]="layoutClass()">
-        <div class="gallery spec-items">
-          @for (p of pictures(); track p.mediaId) {
-            <figure class="gallery__item">
-              <folio-media [ref]="p.ref" sizes="(min-width: 768px) 33vw, 100vw" />
-              @if (p.caption) { <figcaption>{{ p.caption }}</figcaption> }
-            </figure>
-          }
+      <section class="stage" id="gallery" aria-labelledby="gallery-title">
+        <h2 class="stage__title" id="gallery-title">Gallery <span class="stage__count">{{ pictures().length }} {{ pictures().length === 1 ? 'picture' : 'pictures' }}</span></h2>
+        <div [class]="layoutClass()">
+          <div class="gallery spec-items">
+            @for (p of pictures(); track p.mediaId; let i = $index) {
+              <figure class="gallery__item">
+                @if (p.ref.kind === 'Video') {
+                  <folio-media [ref]="p.ref" sizes="(min-width: 768px) 33vw, 100vw" />
+                } @else {
+                  <button type="button" class="gallery__open" (click)="show(i)" [attr.aria-label]="'Open picture ' + (i + 1) + ' of ' + pictures().length + (p.ref.altText ? ': ' + p.ref.altText : '')">
+                    <folio-media [ref]="p.ref" sizes="(min-width: 768px) 33vw, 100vw" />
+                  </button>
+                }
+                @if (p.caption) { <figcaption>{{ p.caption }}</figcaption> }
+              </figure>
+            }
+          </div>
         </div>
       </section>
+
+      <dialog #viewer class="viewer" aria-labelledby="viewer-title" (close)="closed()" (click)="backdrop($event)" (keydown)="key($event)">
+        @if (current(); as p) {
+          <div class="viewer__frame">
+            <h2 class="viewer__title" id="viewer-title">Picture {{ at() + 1 }} of {{ pictures().length }}</h2>
+            <folio-media class="viewer__picture" [ref]="p.ref" sizes="100vw" />
+            @if (p.caption) { <p class="viewer__caption">{{ p.caption }}</p> }
+            <div class="viewer__controls">
+              <button type="button" class="folio-button" (click)="step(-1)" [disabled]="pictures().length < 2">Previous</button>
+              <button type="button" class="folio-button" (click)="step(1)" [disabled]="pictures().length < 2">Next</button>
+              <button type="button" class="folio-button folio-button--primary viewer__close" (click)="close()">Close</button>
+            </div>
+          </div>
+        }
+      </dialog>
     }
   `,
   styles: `
-    .stage { display: block; margin-block-start: var(--folio-space-6); }
+    .stage { display: block; margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
+    .stage__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
+    .stage__count { font-size: var(--folio-step--1); font-weight: 400; color: var(--folio-text-muted); margin-inline-start: var(--folio-space-2); }
     .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-3); }
     .gallery__item { margin: 0; }
     .gallery__item folio-media { border-radius: var(--folio-radius-2); }
+    .gallery__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-2); }
+    .gallery__open:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px; }
     figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+
+    /* The lightbox: the browser's own modal dialog - focus kept inside, Escape closes, the page
+       behind inert - with the picture as large as the screen allows and its caption under it. */
+    .viewer { inline-size: min(96vw, 1400px); max-block-size: 96vh; padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-bg); color: var(--folio-text); }
+    .viewer::backdrop { background: rgb(0 0 0 / 0.8); }
+    .viewer__frame { display: grid; gap: var(--folio-space-3); }
+    .viewer__title { font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-muted); margin: 0; }
+    .viewer__picture { max-block-size: 74vh; }
+    .viewer__picture ::ng-deep img { object-fit: contain; }
+    .viewer__caption { margin: 0; color: var(--folio-text-muted); }
+    .viewer__controls { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .viewer__close { margin-inline-start: auto; }
   `
 })
 export class FacetGallery {
   private readonly styles = inject(CompositionStyles);
   readonly facet = input.required<GalleryFacet>();
   readonly media = input<ReadonlyMap<string, MediaRef>>(new Map());
+
+  private readonly viewer = viewChild<ElementRef<HTMLDialogElement>>('viewer');
+  /** Which picture the lightbox shows; null when it is shut. */
+  readonly at = signal(0);
+  readonly current = computed(() => this.pictures()[this.at()] ?? null);
+  /** The thumbnail that opened it, for focus to return to. */
+  private opener: HTMLElement | null = null;
+
+  show(i: number): void {
+    const dialog = this.viewer()?.nativeElement;
+    if (!dialog) return;
+    this.opener = dialog.ownerDocument.activeElement as HTMLElement | null;
+    this.at.set(i);
+    dialog.showModal();
+  }
+
+  step(by: number): void {
+    const n = this.pictures().length;
+    if (n) this.at.set((this.at() + by + n) % n);
+  }
+
+  close(): void {
+    this.viewer()?.nativeElement.close();
+  }
+
+  closed(): void {
+    this.opener?.focus();
+    this.opener = null;
+  }
+
+  /** A click on the dark around the picture closes it, as a click outside any dialog does. */
+  backdrop(e: MouseEvent): void {
+    if (e.target === this.viewer()?.nativeElement) this.close();
+  }
+
+  key(e: KeyboardEvent): void {
+    if (e.key === 'ArrowRight') { e.preventDefault(); this.step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); this.step(-1); }
+  }
 
   readonly pictures = computed(() =>
     [...this.facet().items]
@@ -553,7 +649,7 @@ export class FacetDesign {
       <ol class="steps">
         @for (s of steps(); track s.order) {
           <li class="step">
-            <p class="step__head"><b>{{ s.order }}. {{ kind(s.kind) }}</b> <span>{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.seed != null) {, seed {{ s.seed }}}</span></p>
+            <p class="step__head"><b>{{ s.order }}. {{ kind(s.kind) }}</b> <span>{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</span></p>
             @if (s.isPublic) {
               @if (s.prompt) { <p class="step__prompt"><span>Prompt</span>{{ s.prompt }}</p> }
               @if (s.negativePrompt) { <p class="step__prompt step__prompt--neg"><span>Negative prompt</span>{{ s.negativePrompt }}</p> }
@@ -566,7 +662,7 @@ export class FacetDesign {
               }
               @if (output(s.outputId); as o) { <folio-media class="step__out" [ref]="o" sizes="(min-width: 768px) 50vw, 100vw" /> }
             } @else {
-              <p class="step__private">The prompt for this step is kept private.</p>
+              <p class="step__private">The prompt and the settings for this step are not published.</p>
             }
             @if (s.notes) { <p class="step__notes">{{ s.notes }}</p> }
           </li>
@@ -628,7 +724,11 @@ export class FacetProvenance {
               <p><a href="#storyboard">{{ s.panelCount ?? s.panels.length }} panels</a>, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
             }
           }
-          @case ('Gallery') { @if (f.gallery; as g) { <p><a href="#gallery">{{ g.items.length }} pictures</a></p> } }
+          @case ('Gallery') {
+            @if (f.gallery; as g) {
+              @if (shownCount(g); as n) { <p><a href="#gallery">{{ n }} {{ n === 1 ? 'picture' : 'pictures' }}</a></p> }
+            }
+          }
           @case ('Provenance') {
             @if (f.provenance; as p) { <p><a href="#provenance">{{ p.steps.length }} steps</a>, from {{ firstModel(p) }}</p> }
           }
@@ -651,5 +751,7 @@ export class FacetPanel {
 
   kind(f: Facet): string { return facetKind(f.type); }
   name(f: Facet): string { return label(FACET, facetKind(f.type)); }
+  /** The pictures the gallery will actually draw: the ones whose media the read resolved. */
+  shownCount(g: GalleryFacet): number { return g.items.filter(i => this.media().has(i.mediaId)).length; }
   firstModel(p: ProvenanceFacet): string { return [...new Set(p.steps.map(s => s.model))].slice(0, 2).join(' and ') || 'its tools'; }
 }

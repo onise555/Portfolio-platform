@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 import { API_ORIGIN } from './api-origin';
 import {
   ApiProblem, Architecture, AudienceLens, Cv, CvRequest, CursorPage, Feedback, FeedbackSubmission, OwnerPage,
@@ -141,6 +141,15 @@ export class PortfolioApi {
     return this.get<Page<Feedback>>(`${this.base}/${slug}/feedback`, params);
   }
 
+  /**
+   * What people said about one piece. The route has no filter by piece, so this reads the
+   * published feedback in one page of the most the route allows and keeps that piece's - a read of
+   * its own, so a case study never depends on which page of References another page has open.
+   */
+  feedbackFor(slug: string, workItemId: string): Observable<Feedback[]> {
+    return this.feedback(slug, 1, 100).pipe(map(p => p.items.filter(f => f.workItemId === workItemId)));
+  }
+
   pages(slug: string, language?: string | null): Observable<PageSummary[]> {
     return this.get<PageSummary[]>(`${this.base}/${slug}/pages`, lang(language));
   }
@@ -234,14 +243,48 @@ function withFilter(params: HttpParams, filter: WorkQuery): HttpParams {
   return params;
 }
 
+/**
+ * The failure as the UI will say it. A refusal with the API's body keeps the API's code and its
+ * sentence - the server wrote that for a reader. One without a body - no network, the rate
+ * limiter, a proxy's 502 - gets a sentence written here for its status and never Angular's own
+ * message ("Http failure response for /api/v1/...: 0 Unknown Error"), which is for developers.
+ */
 function toProblem(error: HttpErrorResponse) {
+  const body = (error.error && typeof error.error === 'object' ? error.error : null) as Partial<ApiProblem> | null;
+  const status = error.status;
+  // A server fault's body is for the log, not the reader: its trace id is kept, its words are not.
+  const own = body?.code && status > 0 && status < 500 ? body : null;
+  const plain = sentenceFor(status);
   const problem: ApiProblem = {
-    status: error.status,
-    title: error.error?.title ?? 'Request failed',
-    detail: error.error?.detail ?? error.message ?? null,
-    code: error.error?.code ?? 'network.unavailable',
-    traceId: error.error?.traceId
+    status,
+    title: own?.title ?? plain.title,
+    detail: own ? own.detail ?? null : plain.detail,
+    code: own?.code ?? plain.code,
+    traceId: body?.traceId
   };
 
   return throwError(() => problem);
+}
+
+/** What a reader is told when the API could not say it: by status, in plain words, with a remedy. */
+export function sentenceFor(status: number): { title: string; detail: string; code: string } {
+  if (status === 0) {
+    return { code: 'network.unavailable', title: 'The site could not be reached.', detail: 'Check the connection and try again.' };
+  }
+  if (status === 429) {
+    return { code: 'rate.limited', title: 'Too many requests at once.', detail: 'Wait a minute, then try again.' };
+  }
+  if (status >= 500) {
+    return { code: 'server.error', title: 'Something went wrong on our side.', detail: 'It is not something you did. Try again in a moment.' };
+  }
+  if (status === 404) {
+    return { code: 'not_found', title: 'Not found.', detail: 'There is nothing at this address.' };
+  }
+  return { code: 'request.failed', title: 'That did not work.', detail: 'Try again in a moment.' };
+}
+
+/** A problem as one sentence for a reader: the API's detail, else its title, else ours. */
+export function problemText(p: ApiProblem | null | undefined, fallback = 'That did not work. Try again in a moment.'): string {
+  if (!p) return fallback;
+  return p.detail || p.title || fallback;
 }

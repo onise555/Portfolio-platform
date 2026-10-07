@@ -47,6 +47,12 @@ export class Turnstile {
   readonly siteKey = input.required<string>();
   /** The token, or null when it expired or the check failed. */
   readonly token = output<string | null>();
+  /**
+   * The check could not run: Cloudflare's script did not load (a blocker, a network that refuses
+   * it) or the widget reported an error. The form says so in a sentence rather than waiting, with
+   * its button dead, for a token that is never coming.
+   */
+  readonly failed = output<void>();
 
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private api: TurnstileApi | null = null;
@@ -62,9 +68,9 @@ export class Turnstile {
           sitekey: this.siteKey(),
           callback: (t: string) => this.token.emit(t),
           'expired-callback': () => this.token.emit(null),
-          'error-callback': () => this.token.emit(null)
+          'error-callback': () => { this.token.emit(null); this.failed.emit(); }
         });
-      }).catch(() => this.token.emit(null));
+      }).catch(() => { this.token.emit(null); this.failed.emit(); });
     });
     destroy.onDestroy(() => { if (this.api && this.widget) this.api.remove(this.widget); });
   }

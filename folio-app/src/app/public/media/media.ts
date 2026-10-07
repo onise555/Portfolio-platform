@@ -86,7 +86,20 @@ export class Media {
 
   readonly isVideo = computed(() => this.ref().kind === 'Video');
   readonly src = computed(() => this.api.mediaUrl(this.ref().url));
-  readonly poster = computed(() => (this.posterUrl() ? this.api.mediaUrl(this.posterUrl()!) : null));
+  /**
+   * The frame drawn before a video plays: the poster the caller names (a film's own), else a
+   * still the server encoded for the video itself - any image variant it carries, the widest - so
+   * a clip in a block or a system note is a picture and not a black box. None when it has neither.
+   */
+  readonly poster = computed(() => {
+    const own = this.posterUrl();
+    if (own) return this.api.mediaUrl(own);
+    if (!this.isVideo()) return null;
+    const still = [...(this.ref().variants ?? [])]
+      .filter(v => ['Jpeg', 'WebP', 'Avif'].includes(v.format))
+      .sort((a, b) => b.width - a.width)[0];
+    return still ? this.api.mediaUrl(still.url) : null;
+  });
 
   /**
    * One `<source>` per encoding the server rendered, best first, each a `srcset` of its widths.

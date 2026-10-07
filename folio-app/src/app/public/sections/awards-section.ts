@@ -46,7 +46,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
         }
       </ul>
       @if (teaser() && awards().length > shown().length) {
-        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All awards <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All awards</a>
       }
     </div>
   `,

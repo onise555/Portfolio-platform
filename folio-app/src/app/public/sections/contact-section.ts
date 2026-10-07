@@ -58,7 +58,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, SECTION_ICONS, so
       }
 
       @if (teaser()) {
-        <a class="section__more" routerLink="/contact" queryParamsHandling="preserve">Write to me <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/contact" queryParamsHandling="preserve">Write to me</a>
       }
     </div>
   `,

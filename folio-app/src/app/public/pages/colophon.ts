@@ -9,7 +9,8 @@ import { PageState } from './page-state';
  * from a page somebody wrote: `/api/v1/public/architecture` answers with the layers and what each
  * may depend on, the rules the build enforces and what enforces each, and the verification
  * suites with how many checks each ran and when. An engineer's lens links it from the header;
- * the footer links it for everyone.
+ * the footer links it for everyone. While the read is on its way the page's outline stands in;
+ * when it fails the page says so and "Try again" asks for it once more.
  */
 @Component({
   selector: 'folio-colophon',
@@ -54,7 +55,7 @@ import { PageState } from './page-state';
         </ul>
       </section>
     } @else {
-      <folio-page-state loading="Reading the architecture…" />
+      <folio-page-state [problem]="site.architectureProblem()" loading="Reading how this site is built…" shape="list" />
     }
   `,
   styles: `

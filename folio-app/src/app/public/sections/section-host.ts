@@ -70,7 +70,7 @@ import { WorkSection } from './work-section';
           <folio-languages-section [section]="s" [languages]="p.languages" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Testimonials') {
-          <folio-testimonials-section [section]="s" [feedback]="site.testimonials()" [work]="site.work()" [page]="site.feedback()" (go)="site.feedbackPage.set($event)" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
+          <folio-testimonials-section [section]="s" [feedback]="site.testimonials()" [state]="site.feedbackState()" [page]="site.feedback()" (go)="site.feedbackPage.set($event)" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Contact') {
           <folio-contact-section [section]="s" [contact]="p.contact" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
@@ -110,14 +110,61 @@ export class SectionHost {
     return tagRole(s.style?.tag) ?? 'region';
   }
 
+  /**
+   * The owner's visible sections for this reader, with a default one in its usual place for each
+   * part of the person the owner has filled in but never made a section for - and without any
+   * section that would say "nothing yet" to a visitor: an empty list is the owner's to fill, not
+   * the reader's to read.
+   */
   readonly shown = computed<PortfolioSection[]>(() => {
     const only = this.only();
     const lens = this.site.lens();
-    return this.site.sections()
+    const owned = this.site.sections();
+    const made = new Set(owned.map(s => s.kind));
+    const list = owned
       .filter(s => s.isVisible)
-      .filter(s => only.length === 0 || only.includes(s.kind as SectionKind))
       .filter(s => !s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens));
+
+    // A kind the owner made and hid stays hidden; only a kind with no section at all is added.
+    for (const kind of DEFAULT_KINDS) {
+      if (made.has(kind)) continue;
+      const at = list.reduce((last, s, i) => (rank(s.kind) < rank(kind) ? i : last), -1);
+      list.splice(at + 1, 0, { kind, key: `default-${kind.toLowerCase()}`, order: 0, isVisible: true });
+    }
+
+    return list
+      .filter(s => only.length === 0 || only.includes(s.kind as SectionKind))
+      .filter(s => this.hasContent(s.kind));
   });
+
+  /** Whether a section of this kind has anything to show this reader, after the face's filter. */
+  private hasContent(kind: string): boolean {
+    const p = this.portfolio();
+    switch (kind as SectionKind) {
+      case 'Experience': return p.experience.some(e => this.site.shows(e.disciplineIds));
+      case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
+      case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));
+      case 'Languages': return p.languages.length > 0;
+      case 'Awards': return this.site.awards().length > 0;
+      case 'Skills': return p.skills.some(s => this.site.shows(s.disciplineIds));
+      // Still on its way: drawn, saying so. Read and empty, or unreadable: not drawn.
+      case 'Testimonials': return this.site.feedbackState() === 'loading' || this.site.testimonials().length > 0;
+      default: return true;
+    }
+  }
+}
+
+/** The parts of the person a page draws even when the owner never made a section for them. */
+const DEFAULT_KINDS: readonly SectionKind[] = ['Experience', 'Education', 'Certificates', 'Awards', 'Languages'];
+
+/** The usual order of a profile, which places a default section beside its neighbours. */
+const ORDER: readonly SectionKind[] = [
+  'Work', 'About', 'Experience', 'Education', 'Certificates', 'Awards', 'Languages', 'Skills', 'Testimonials', 'Contact'
+];
+
+function rank(kind: string): number {
+  const i = ORDER.indexOf(kind as SectionKind);
+  return i < 0 ? ORDER.length : i;
 }
 
 declare const ngDevMode: boolean | undefined;

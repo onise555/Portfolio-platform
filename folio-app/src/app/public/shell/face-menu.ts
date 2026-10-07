@@ -24,7 +24,7 @@ import { SiteStore } from '../../core/site/site';
         (click)="open.set(!open())"
         (keydown)="onKey($event)">
         <span class="chip__dot" aria-hidden="true"></span>
-        <span class="chip__word">{{ shortTitle(site.profession()?.title ?? '') }}</span>
+        <span class="chip__word">{{ site.faceLabel(site.profession()) || 'Everything' }}</span>
         <span class="chip__all" aria-hidden="true">{{ site.professions().length }}</span>
       </button>
 
@@ -52,7 +52,7 @@ import { SiteStore } from '../../core/site/site';
 
     .chip {
       display: inline-flex; align-items: center; gap: 0.5em;
-      min-block-size: 36px;
+      min-block-size: 44px;
       padding: 0 var(--folio-space-2) 0 var(--folio-space-3);
       border: 1px solid var(--folio-border);
       border-radius: 999px;
@@ -139,10 +139,6 @@ export class FaceMenu {
   choose(slug: string): void {
     this.open.set(false);
     this.site.chooseProfession(slug);
-  }
-
-  shortTitle(title: string): string {
-    return title.split(/[\s,]+/)[0];
   }
 
   onKey(e: KeyboardEvent): void {

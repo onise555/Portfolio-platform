@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Pager, Paged } from '../shell/pager';
 import { RouterLink } from '@angular/router';
 import { Feedback, PortfolioSection, WorkItemSummary } from '../../core/api/models';
+import { LoadState, SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, SECTION_ICONS } from './labels';
 import { Icon } from 'design';
 
@@ -36,10 +37,10 @@ import { Icon } from 'design';
                 <span>{{ f.authorContext }}</span>
               }
               @if (f.rating) {
-                <span [attr.aria-label]="f.rating + ' of 5'">{{ stars(f.rating) }}</span>
+                <span role="img" [attr.aria-label]="f.rating + ' out of 5'">{{ stars(f.rating) }}</span>
               }
-              @if (f.kind !== 'Testimonial') {
-                <span>{{ f.kind }}</span>
+              @if (kindLabel(f.kind); as k) {
+                <span>{{ k }}</span>
               }
               <span><time [attr.datetime]="f.submittedAt">{{ f.submittedAt | date: 'MMM yyyy' }}</time></span>
               @if (workFor(f); as w) {
@@ -54,12 +55,18 @@ import { Icon } from 'design';
             }
           </li>
         } @empty {
-          <li class="section__empty">Nothing said yet.</li>
+          @if (state() === 'loading') {
+            <li class="section__empty" aria-busy="true">Reading what people said…</li>
+          } @else if (state() === 'failed') {
+            <li class="section__empty">The references could not be read just now.</li>
+          } @else {
+            <li class="section__empty">No references yet.</li>
+          }
         }
       </ul>
       @if (teaser() && total() > shown().length) {
         <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
-          {{ total() - shown().length }} more →
+          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? 'reference' : 'references' }}
         </a>
       }
       <!-- In full, past the first page: the rest a page at a time, from the paged route. -->
@@ -109,10 +116,12 @@ import { Icon } from 'design';
   `
 })
 export class TestimonialsSection {
+  private readonly site = inject(SiteStore);
+
   readonly section = input.required<PortfolioSection>();
   readonly feedback = input.required<readonly Feedback[]>();
-  /** The work items known to the page, so "about Signal Loss" can be a link. */
-  readonly work = input<readonly WorkItemSummary[]>([]);
+  /** Whether the references are still on their way, arrived, or could not be read. */
+  readonly state = input<LoadState>('ready');
   readonly density = input<'teaser' | 'full'>('full');
   /** The page these came from, so the full section can page; null shows what it was given. */
   readonly page = input<Paged | null>(null);
@@ -136,7 +145,23 @@ export class TestimonialsSection {
     return '★'.repeat(Math.max(0, Math.min(5, rating))) + '☆'.repeat(Math.max(0, 5 - rating));
   }
 
+  constructor() {
+    // "About Signal Loss" names any published piece, not only the six the face's first page has.
+    this.site.wantAllWork();
+  }
+
+  /** The piece a reference is about, when it is published; nothing when it is not. */
   workFor(f: Feedback): WorkItemSummary | null {
-    return f.workItemId ? this.work().find(w => w.id === f.workItemId) ?? null : null;
+    return this.site.pieceById(f.workItemId);
+  }
+
+  /** What kind of note this is, in words; a reference is the default and says nothing. */
+  kindLabel(kind: string): string | null {
+    return FEEDBACK_KIND[kind] ?? null;
   }
 }
+
+/** The feedback kinds a published note can have, as a reader reads them. */
+const FEEDBACK_KIND: Record<string, string> = {
+  Question: 'A question'
+};

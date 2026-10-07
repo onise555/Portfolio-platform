@@ -22,6 +22,8 @@ interface Turn {
 interface Held { id: string; sessionKey: string }
 
 const KEY = 'folio.assistant';
+/** Enough of an address to be worth sending: something, an at, something, a dot, something. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_TEXT = 2000;
 
 /**
@@ -121,14 +123,18 @@ const MAX_TEXT = 2000;
                 <input class="field" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
               </label>
               <label class="label">Email <em>optional, so the answer can reach you</em>
-                <input class="field" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)" />
+                <input class="field" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)"
+                       [attr.aria-invalid]="mailBad()" [attr.aria-describedby]="mailBad() ? 'handoff-email-error' : null" (blur)="mailLeft.set(true)" />
+                @if (mailBad()) { <span class="note note--bad" id="handoff-email-error">That does not look like an email address. Leave it empty, or check it.</span> }
               </label>
               <label class="label">Message
                 <textarea class="field" rows="3" [attr.maxlength]="maxText" #message [value]="note()" (input)="note.set(message.value)" required></textarea>
               </label>
               <div class="proposal__actions">
-                <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()">Pass it on</button>
-                <button class="folio-button" type="button" (click)="handoff.set('closed')">Cancel</button>
+                <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()" [attr.aria-busy]="handoff() === 'sending'">
+                  {{ handoff() === 'sending' ? 'Passing it on…' : 'Pass it on' }}
+                </button>
+                <button class="folio-button" type="button" (click)="handoff.set('closed')" [disabled]="handoff() === 'sending'">Cancel</button>
               </div>
             </form>
           }
@@ -241,13 +247,23 @@ export class AssistantLauncher {
   readonly who = signal('');
   readonly mail = signal('');
   readonly note = signal('');
+  /** The email field has been left, or a send was tried: from then on a bad address says so. */
+  readonly mailLeft = signal(false);
+  readonly mailBad = computed(() => {
+    const m = this.mail().trim();
+    return this.mailLeft() && m.length > 0 && !EMAIL.test(m);
+  });
 
   private held: Held | null = null;
   private restored = false;
 
-  /** Wherever the portfolio was read, unless the owner has switched the assistant off. */
+  /**
+   * Wherever the portfolio was read, unless the owner has switched the assistant off - and only
+   * once the settings have said so either way, or the launcher flashed up and vanished on a site
+   * whose owner had turned it off.
+   */
   readonly visible = computed(() =>
-    this.ready() && this.site.portfolio() !== null && this.site.settings()?.assistantEnabled !== false);
+    this.ready() && this.site.settingsKnown() && this.site.portfolio() !== null && this.site.settings()?.assistantEnabled !== false);
   readonly firstName = computed(() => this.site.portfolio()?.fullName?.split(' ')[0] || 'the owner');
 
   constructor() {
@@ -255,6 +271,7 @@ export class AssistantLauncher {
   }
 
   show(): void {
+    this.site.wantAllWork();
     this.open.set(true);
     this.problem.set(null);
     if (!this.restored) void this.restore();
@@ -338,7 +355,9 @@ export class AssistantLauncher {
 
   async passOn(): Promise<void> {
     const message = this.note().trim();
-    if (!message) return;
+    if (!message || this.handoff() === 'sending') return;
+    this.mailLeft.set(true);
+    if (this.mailBad()) return;
     this.handoff.set('sending');
     this.problem.set(null);
 
@@ -349,6 +368,7 @@ export class AssistantLauncher {
         sessionKey: held.sessionKey, message, name: this.who().trim() || null, email: this.mail().trim() || null
       }));
       this.note.set('');
+      this.mailLeft.set(false);
       this.handoff.set('sent');
     } catch (e) {
       const p = e as ApiProblem;
@@ -357,10 +377,13 @@ export class AssistantLauncher {
     }
   }
 
-  /** A cited path as a reader would name it: the piece's title when the site has it, else its slug in words. */
+  /**
+   * A cited path as a reader would name it: the piece's title from every published piece (read
+   * once the panel opens), not only the face's first page; its slug in words until that arrives.
+   */
   titleOf(path: string): string {
-    const slug = path.split('/').filter(Boolean).pop() ?? path;
-    return this.site.work().find(w => w.slug === slug)?.title ?? slug.replace(/-/g, ' ');
+    const slug = path.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? path;
+    return this.site.pieceBySlug(slug)?.title ?? slug.replace(/-/g, ' ');
   }
 
   /** A proposal in a sentence the reader can say yes to. */

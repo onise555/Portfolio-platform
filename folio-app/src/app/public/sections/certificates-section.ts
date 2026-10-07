@@ -53,7 +53,7 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
       </ul>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          All {{ ordered().length }} certificates <folio-icon name="arrow" />
+          All {{ ordered().length }} certificates
         </a>
       }
     </div>
