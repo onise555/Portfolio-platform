@@ -93,6 +93,10 @@ public static class ApiResults
                        || r.EndsWith("in_use", StringComparison.Ordinal)
                        || r is "already_published" or "not_published" or "not_pending"
                            or "not_active" or "not_suspended" or "revoked"
+                           // A delivered or cleared outbox message, and an account that still
+                           // owns a portfolio: each is fine as a request and refused for the
+                           // state the thing is in, which a re-read shows and a re-edit cannot fix.
+                           or "already_processed" or "redacted" or "owns_portfolio"
                 => StatusCodes.Status409Conflict,
 
             _ => StatusCodes.Status400BadRequest

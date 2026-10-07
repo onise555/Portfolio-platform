@@ -187,6 +187,31 @@ public sealed class User : AggregateRoot<UserId>
         _passkeys.FirstOrDefault(p => p.CredentialId.SequenceEqual(credentialId));
 
     /// <summary>
+    /// Renames one of this account's authenticators. The security stamp is left alone: a new
+    /// name changes what the list says, not what the device can do, and ending every session
+    /// over a label would sign the owner out for tidying up.
+    ///
+    /// <para>The renamed passkey replaces the old one in the list rather than being edited where
+    /// it stands. The list is stored as one JSON column whose change check compares the items, and
+    /// an item edited in place compares equal to itself - the rename would read back as the old
+    /// name on the next request, with nothing anywhere having failed.</para>
+    /// </summary>
+    public Result RenamePasskey(byte[] credentialId, string? name)
+    {
+        var index = _passkeys.FindIndex(p => p.CredentialId.SequenceEqual(credentialId));
+
+        if (index < 0)
+            return Result.Fail(new Error("passkey.not_found", "No such passkey is registered."));
+
+        var renamed = _passkeys[index] with { };
+        var applied = renamed.Rename(name);
+        if (applied.IsFailure) return applied;
+
+        _passkeys[index] = renamed;
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// Preferences, set together because they are edited together on one screen and are all
     /// about how this person is addressed rather than what they may do.
     /// </summary>
@@ -343,6 +368,52 @@ public sealed class User : AggregateRoot<UserId>
             return Result.Fail(new Error("user.not_suspended", "Only suspended users can be reactivated."));
         Status = UserStatus.Active;
         SuspensionReason = null;
+        return Result.Ok();
+    }
+
+    /// <summary>What an erased account is called wherever its id still appears.</summary>
+    public const string ErasedName = "Deleted user";
+
+    /// <summary>
+    /// Deletes the person and keeps the id.
+    ///
+    /// <para>The row cannot go. The audit trail names its actor by this id, every revision names
+    /// its author by it, and a removed row would leave all of them pointing at nothing - which
+    /// is the reason suspension was the only way out until now. What can go is everything that
+    /// is about the person rather than about the history: the address, the name, every
+    /// credential, the preferences, a pending reset. What is left says that somebody who was
+    /// here is not any more, and nothing about who.</para>
+    ///
+    /// <para>The address becomes one under <c>.invalid</c>, a top-level domain reserved so that
+    /// nothing is ever delivered to it, carrying the id so the unique index still holds. The real
+    /// address is then free, so the same person can be invited back as a new account.</para>
+    ///
+    /// <para>Signing in is refused three times over: no password, no passkey, and a status
+    /// <see cref="CanSignIn"/> refuses on its own. The stamp rotates, so a session that was open
+    /// when the account went ends on its next request.</para>
+    /// </summary>
+    public Result Erase()
+    {
+        if (Status == UserStatus.Deleted)
+            return Result.Fail(new Error("user.not_active", "This account has already been deleted."));
+
+        var placeholder = EmailAddress.Create(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture, $"deleted-{Id.Value:N}@deleted.invalid"));
+        if (placeholder.IsFailure) return Result.Fail(placeholder.Error);
+
+        Status = UserStatus.Deleted;
+        Email = placeholder.Value;
+        DisplayName = ErasedName;
+        SuspensionReason = null;
+        PasswordHash = null;
+        TotpSecret = null;
+        _passkeys.Clear();
+        ClearPasswordReset();
+        ClearFailedSignIns();
+        TimeZone = "UTC";
+        Locale = "en";
+        Avatar = null;
+        SecurityStamp = Guid.NewGuid();
         return Result.Ok();
     }
 }

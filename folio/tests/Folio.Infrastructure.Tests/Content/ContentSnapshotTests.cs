@@ -117,7 +117,39 @@ public static class ContentSnapshotTests
             Check.True(item.Slug.Value == "revision-subject" && item.State == PublicationState.Published,
                 "while the slug and the publication state are left alone: an undo is not a retraction");
         }
+
+        Check.Section("Revisions / a label lands only through the thing the revision copies");
+
+        await using (var db = harness.NewContext())
+        {
+            var relabel = Relabeller(db);
+            var owner = (await new PortfolioRepository(db).GetById(portfolioId, default))!.OwnerId.Value;
+
+            // The route names a parent, and the parent is what is checked. The same owner holds the
+            // portfolio and the item, so an ownership check alone would have let this through.
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Portfolio, portfolioId.Value, firstId, "Wrong door"), default),
+                "snapshot.not_found", "a work item's revision is not found under its portfolio's route");
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    Guid.NewGuid(), Application.Content.SnapshotParent.WorkItem, id.Value, firstId, "Stranger"), default),
+                "portfolio.forbidden", "nor named by somebody who does not own the item");
+            Check.Ok(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.WorkItem, id.Value, firstId, "  The version I sent  "), default),
+                "it is named through its own item");
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var named = await db.ContentSnapshots.FirstAsync(s => s.Id == new SnapshotId(firstId));
+            Check.True(named.Label == "The version I sent",
+                $"and the label is the one written through that route, trimmed (got {named.Label})");
+        }
     }
+
+    private static Application.Content.RelabelContentSnapshotHandler Relabeller(
+        Folio.Infrastructure.Persistence.FolioDbContext db) =>
+        new(new ContentSnapshotRepository(db), new WorkItemRepository(db), new PortfolioRepository(db),
+            new PresentationProfileRepository(db), new EfUnitOfWork(db));
 
     private static async Task<OutboxMessage?> Published(SqliteHarness harness, WorkItemId id)
     {
@@ -244,6 +276,47 @@ public static class ContentSnapshotTests
             Check.True(theme.Light.Surface.R == 0xFF && theme.Light.Text.R == 0x1A,
                 "and the original palette is back, read from the database rather than from memory");
             Check.True(theme.Name == "Noir", "with the name it had");
+        }
+
+        Check.Section("Revisions / a theme's revision can be named");
+
+        // The relabel handler checked a work item or a portfolio and answered not-found for
+        // everything else, so the one history BUILD-PLAN L8 singled out was the one whose
+        // revisions could not be kept past the retention window.
+        await using (var db = harness.NewContext())
+        {
+            var relabel = Relabeller(db);
+            var owner = (await new PortfolioRepository(db).GetById(portfolioId, default))!.OwnerId.Value;
+            var first = await db.ContentSnapshots
+                .Where(s => s.Profile == themeId).OrderBy(s => s.Revision).FirstAsync();
+            var someWorkRevision = await db.ContentSnapshots.FirstAsync(s => s.WorkItem != null);
+
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    Guid.NewGuid(), Application.Content.SnapshotParent.Theme, themeId.Value, first.Id.Value, "Mine"), default),
+                "theme.not_found", "somebody else's theme answers not-found, as its rollback does");
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Theme, Guid.NewGuid(), first.Id.Value, "Nowhere"), default),
+                "theme.not_found", "and so does a theme that does not exist");
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Theme, themeId.Value, someWorkRevision.Id.Value, "Not a palette"), default),
+                "snapshot.not_found", "a work item's revision is not found under the theme's route");
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Portfolio, portfolioId.Value, first.Id.Value, "Wrong door"), default),
+                "snapshot.not_found", "nor is the theme's revision under the portfolio's");
+            Check.Fails(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Theme, themeId.Value, first.Id.Value,
+                    new string('l', ContentSnapshot.MaxLabelLength + 1)), default),
+                "snapshot.label", "a label longer than the list can show is refused");
+            Check.Ok(await relabel.Handle(new Application.Content.RelabelContentSnapshotCommand(
+                    owner, Application.Content.SnapshotParent.Theme, themeId.Value, first.Id.Value, "Noir, as launched"), default),
+                "the owner names the palette that worked");
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var first = await db.ContentSnapshots
+                .Where(s => s.Profile == themeId).OrderBy(s => s.Revision).FirstAsync();
+            Check.True(first.Label == "Noir, as launched", "and the name is kept, read back from the database");
         }
     }
 

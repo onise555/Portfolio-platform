@@ -199,6 +199,8 @@ public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson
 
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
 
+public sealed record RenamePasskeyRequest(string? Name);
+
 public sealed record CvRequestRequest(
     string Email, string? Name, string? Context,
     string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)

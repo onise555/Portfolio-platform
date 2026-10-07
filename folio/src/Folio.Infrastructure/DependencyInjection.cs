@@ -242,6 +242,7 @@ public static class DependencyInjection
         services.AddScoped<IReferenceGuard, ReferenceGuard>();
         services.AddScoped<IPortfolioCascade, PortfolioCascade>();
         services.AddScoped<IOutboxReader, OutboxReader>();
+        services.AddScoped<IOutboxRetry, OutboxRetry>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 

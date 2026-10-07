@@ -67,7 +67,7 @@ public static class UserEndpoints
             user.Guarded(actor => h.SendNoContent(new SuspendUserCommand(actor, userId, r.Reason), ct)))
             .WithName("SuspendUser")
             .Produces(StatusCodes.Status204NoContent)
-            .WithSummary("Users are suspended, never deleted: they own published work and audit history.");
+            .WithSummary("Revokes access and keeps everything, so it can be undone. Deleting erases the person.");
 
         group.MapPost("/{userId:guid}/reactivate", (Guid userId, ICurrentUser user,
                 ICommandHandler<ReactivateUserCommand, bool> h, CancellationToken ct) =>
@@ -81,6 +81,16 @@ public static class UserEndpoints
             .WithName("UnlockUser")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Lifts a sign-in lock early. The sessions of whoever was locked out are left alone.");
+
+        // An erasure, not a row removal: the audit trail, the revision history and the feedback a
+        // person moderated all name this id, so the id stays and everything about the person goes.
+        group.MapDelete("/{userId:guid}", (Guid userId, ICurrentUser user,
+                ICommandHandler<DeleteUserCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteUserCommand(actor, userId), ct)))
+            .WithName("DeleteUser")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Erases the address, the name and every credential; the id stays for the history. "
+                         + "Refused for yourself and for anyone who still owns a portfolio.");
 
         return app;
     }

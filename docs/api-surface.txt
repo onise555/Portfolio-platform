@@ -25,6 +25,7 @@ DELETE /api/v1/themes/{themeId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/threads/{threadId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/threads/{threadId}/translations/{language} -> 204,400,401,403,404,409,500
 DELETE /api/v1/tools/{toolId} -> 204,400,401,403,404,409,500
+DELETE /api/v1/users/{userId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/blocks/{blockId} -> 200,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/facets/{kind} -> 204,400,401,403,404,409,500
@@ -152,6 +153,7 @@ POST /api/v1/media -> 201,400,401,403,404,409,500
 POST /api/v1/media/collections -> 201,400,401,403,404,409,500
 POST /api/v1/media/upload -> 201,400,401,403,404,409,500
 POST /api/v1/ops/build-failed -> 202,400,401,404,409,500
+POST /api/v1/outbox/{messageId}/retry -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500
@@ -194,6 +196,7 @@ POST /api/v1/work/{workItemId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/unpublish -> 204,400,401,403,404,409,500
+PUT /api/v1/auth/passkeys/{credentialId} -> 204,400,404,409,500
 PUT /api/v1/disciplines/{disciplineId} -> 204,400,401,403,404,409,500
 PUT /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId} -> 204,400,401,403,404,409,500
@@ -233,6 +236,7 @@ PUT /api/v1/tags/{tagId} -> 204,400,401,403,404,409,500
 PUT /api/v1/technologies/{technologyId} -> 204,400,401,403,404,409,500
 PUT /api/v1/technologies/{technologyId}/presentation -> 204,400,401,403,404,409,500
 PUT /api/v1/themes/{themeId} -> 204,400,401,403,404,409,500
+PUT /api/v1/themes/{themeId}/revisions/{snapshotId}/label -> 204,400,401,403,404,409,500
 PUT /api/v1/threads/{threadId} -> 204,400,401,403,404,409,500
 PUT /api/v1/threads/{threadId}/translations/{language} -> 204,400,401,403,404,409,500
 PUT /api/v1/tools/{toolId} -> 204,400,401,403,404,409,500

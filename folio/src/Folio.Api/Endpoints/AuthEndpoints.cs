@@ -146,6 +146,18 @@ public static class AuthEndpoints
             .WithSummary("Rotates the security stamp, so a lost device is actually signed out - "
                          + "and this session, which is doing the removing, is not.");
 
+        // Found the way removal finds it, on the signed-in account only. Unlike removal it leaves
+        // the security stamp alone: a name is a note on the list, not a change to what the
+        // device can do, so no session ends over it.
+        group.MapPut("/passkeys/{credentialId}", (string credentialId, RenamePasskeyRequest r,
+                ICurrentUser user, ICommandHandler<RenamePasskeyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RenamePasskeyCommand(actor, Uri.UnescapeDataString(credentialId), r.Name), ct)))
+            .WithName("RenamePasskey")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization()
+            .WithSummary("Your own passkeys only; another account's credential answers not-found.");
+
         group.MapPost("/logout", async (HttpContext http) =>
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

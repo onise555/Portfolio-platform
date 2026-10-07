@@ -94,7 +94,8 @@ public sealed class UnlockUserHandler : ICommandHandler<UnlockUserCommand, bool>
         if (admin.IsFailure) return Result<bool>.Fail(admin.Error);
 
         var user = await _users.GetById(new UserId(c.UserId), ct);
-        if (user is null) return Result<bool>.Fail(ApplicationErrors.UserNotFound);
+        if (user is null || user.Status == UserStatus.Deleted)
+            return Result<bool>.Fail(ApplicationErrors.UserNotFound);
 
         // Clearing the counter, not the stamp: an administrator lifting a lock is not a reason
         // to end the sessions of somebody who was locked out by a stranger's guessing.

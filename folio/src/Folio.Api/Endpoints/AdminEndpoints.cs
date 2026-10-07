@@ -75,6 +75,16 @@ public static class AdminEndpoints
             .Produces<Page<OutboxMessageDto>>(StatusCodes.Status200OK)
             .WithSummary("What is queued, what failed and why — owner-only, because payloads carry tokens.");
 
+        app.MapPost("/api/v1/outbox/{messageId:guid}/retry", (Guid messageId, ICurrentUser user,
+                ICommandHandler<RetryOutboxMessageCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RetryOutboxMessageCommand(actor, messageId), ct)))
+            .WithTags("Admin")
+            .WithFolioProblems()
+            .WithName("RetryOutboxMessage")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Releases a parked message, or makes a waiting one due now. A delivered one "
+                         + "is refused: sending it again would send it twice.");
+
         return app;
     }
 }

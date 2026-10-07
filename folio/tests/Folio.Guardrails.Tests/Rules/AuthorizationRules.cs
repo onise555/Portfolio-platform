@@ -206,7 +206,12 @@ public static class AuthorizationRules
             ("user.suspended", 403),
             ("motion.scroll_unexpected", 400),
             ("motion.scroll_required", 400),
-            ("work.cover_required", 400)
+            ("work.cover_required", 400),
+            ("outbox.not_found", 404),
+            ("outbox.already_processed", 409),
+            ("outbox.redacted", 409),
+            ("user.owns_portfolio", 409),
+            ("user.self_delete", 400)
         };
 
         foreach (var (code, expected) in cases)

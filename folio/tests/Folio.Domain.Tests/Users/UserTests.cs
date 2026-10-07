@@ -74,5 +74,36 @@ public static class UserTests
         account.Suspend("Testing");
         Check.True(account.SecurityStamp != beforeSuspension,
             "suspending ends open sessions: otherwise it suspends only whoever is not signed in");
+
+        Check.Section("Users / erasure keeps the id and nothing else");
+
+        var leaver = User.Register(EmailAddress.Create("leaver@example.com").Value,
+            "Leaver", UserRole.Owner, clock2).Value;
+        leaver.SetPassword(PasswordHash.FromHashed(new string('k', 60)).Value);
+        leaver.EnableTwoFactor(new string('s', 32));
+        leaver.AddPasskey(Passkey.Create([1, 2, 3], [4, 5], 0, Guid.NewGuid(), "Phone", clock2.UtcNow).Value);
+        leaver.SetPreferences("Asia/Tbilisi", "ka", MediaId.New());
+        leaver.BeginPasswordReset(clock2, TimeSpan.FromHours(1));
+        leaver.Suspend("Asked to leave.");
+
+        var leaverId = leaver.Id;
+        var leaverStamp = leaver.SecurityStamp;
+
+        Check.Ok(leaver.Erase(), "a suspended account can be erased");
+        Check.True(leaver.Status == UserStatus.Deleted && leaver.Id == leaverId,
+            "the status says so and the id is the one it had, so the history still resolves");
+        Check.True(leaver.Email.Value.EndsWith("@deleted.invalid", StringComparison.Ordinal)
+                   && leaver.Email.Value.Contains(leaverId.Value.ToString("N"), StringComparison.Ordinal),
+            $"the address is gone, replaced by one nothing delivers to ({leaver.Email.Value})");
+        Check.True(leaver.DisplayName == User.ErasedName && leaver.SuspensionReason is null,
+            "and so is the name, along with the reason it was suspended");
+        Check.True(leaver.PasswordHash is null && !leaver.TwoFactorEnabled && !leaver.HasPasskey,
+            "every credential is gone: password, second factor and passkeys");
+        Check.True(leaver.PasswordResetDigest is null && leaver.Avatar is null && leaver.TimeZone == "UTC",
+            "and the pending reset, the avatar and the time zone with them");
+        Check.True(!leaver.CanSignIn && leaver.SecurityStamp != leaverStamp,
+            "it cannot sign in, and a session open when it went ends on its next request");
+        Check.Fails(leaver.Erase(), "user.not_active", "erasing it twice is refused");
+        Check.Fails(leaver.Reactivate(), "user.not_suspended", "and nothing brings it back");
     }
 }

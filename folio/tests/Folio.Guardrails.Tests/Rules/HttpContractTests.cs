@@ -1144,6 +1144,14 @@ public static class HttpContractTests
         Check.True(await CodeOf(crossRestore) == "snapshot.wrong_target",
             "with the code that says why, rather than quietly overwriting one item with another");
 
+        // The label route named a parent and never read it, so a revision could be renamed
+        // through any item the caller owned. Under another item's route it is simply not there.
+        var crossLabel = await client.PutAsJsonAsync(
+            $"/api/v1/work/{otherItemId}/revisions/{revisions[0].Id}/label", new { label = "Not this one's" });
+        Check.True(crossLabel.StatusCode == HttpStatusCode.NotFound
+                   && await CodeOf(crossLabel) == "snapshot.not_found",
+            $"and another item's revision cannot be named through it either ({(int)crossLabel.StatusCode} {await CodeOf(crossLabel)})");
+
         Check.Section("HTTP / the site around the work");
 
         // Site settings, pages and redirects: fifteen endpoints, none of them ever called over the
@@ -1796,6 +1804,58 @@ public static class HttpContractTests
             $"/api/v1/themes/{themeId}/revisions/{Guid.NewGuid()}/restore", null);
         Check.True(noSuchRevision.StatusCode == HttpStatusCode.NotFound,
             $"restoring a revision that does not exist answers 404 ({(int)noSuchRevision.StatusCode})");
+
+        // A real revision this time, written by the real handler off the event an edit raises,
+        // because the label route was the one a theme's history could not reach at all: the
+        // relabel handler knew work items and portfolios and answered not-found for the rest.
+        using (var themeSnapshotScope = app.Services.CreateScope())
+        {
+            var writer = themeSnapshotScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.ThemeSnapshotWriter));
+
+            await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                MessageId = Guid.NewGuid(),
+                Type = nameof(Folio.Domain.Presentation.PresentationProfileChanged),
+                Payload = Folio.Infrastructure.Persistence.JsonStore.WriteObject(
+                    new Folio.Domain.Presentation.PresentationProfileChanged(
+                        new Folio.Domain.Common.PresentationProfileId(themeId),
+                        new Folio.Domain.Common.PortfolioId(portfolioId),
+                        DateTimeOffset.UtcNow)),
+            }, CancellationToken.None);
+        }
+
+        var writtenThemeRevisions = await client.GetFromJsonAsync<List<RevisionRow>>(
+            $"/api/v1/themes/{themeId}/revisions");
+        Check.True(writtenThemeRevisions!.Count == 1,
+            $"an edited theme leaves a revision behind (got {writtenThemeRevisions.Count})");
+
+        if (writtenThemeRevisions.Count == 1)
+        {
+            var themeRevisionId = writtenThemeRevisions[0].Id;
+
+            var themeLabelled = await client.PutAsJsonAsync(
+                $"/api/v1/themes/{themeId}/revisions/{themeRevisionId}/label", new { label = "Readable, as launched" });
+            Check.True(themeLabelled.StatusCode == HttpStatusCode.NoContent,
+                $"and the owner can name it ({(int)themeLabelled.StatusCode} {await CodeOf(themeLabelled)})");
+
+            var namedThemeRevisions = await client.GetFromJsonAsync<List<RevisionRow>>(
+                $"/api/v1/themes/{themeId}/revisions");
+            Check.True(namedThemeRevisions!.Single().Label == "Readable, as launched",
+                "and the history reads the name back");
+
+            var themeRevisionElsewhere = await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/revisions/{themeRevisionId}/label", new { label = "Wrong door" });
+            Check.True(themeRevisionElsewhere.StatusCode == HttpStatusCode.NotFound
+                       && await CodeOf(themeRevisionElsewhere) == "snapshot.not_found",
+                $"while the portfolio's route does not reach the theme's revision ({(int)themeRevisionElsewhere.StatusCode})");
+        }
+
+        var noSuchThemeLabel = await client.PutAsJsonAsync(
+            $"/api/v1/themes/{themeId}/revisions/{Guid.NewGuid()}/label", new { label = "Ghost" });
+        Check.True(noSuchThemeLabel.StatusCode == HttpStatusCode.NotFound,
+            $"naming a revision that does not exist answers 404 ({(int)noSuchThemeLabel.StatusCode})");
 
         // Applying it and then deleting it: a theme in use must not vanish from under the page.
         Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/theme",
@@ -3621,6 +3681,8 @@ public static class HttpContractTests
             await Last("and deleting the record entirely", HttpMethod.Delete, $"/api/v1/feedback/{lateId}");
         }
 
+        await WhatTheEndpointAuditFound(client, app);
+
         await TwoFactorActuallyGuardsSignIn(client, app);
 
         await Last("connecting Telegram", HttpMethod.Put,
@@ -4956,6 +5018,223 @@ public static class HttpContractTests
                 new { email = "owner@example.com", password = opened })).IsSuccessStatusCode,
             "and the walkthrough signs back in to carry on");
     }
+
+    /// <summary>
+    /// Three things an endpoint audit found nothing could do over the wire: rename a passkey,
+    /// send a parked outbox message round again, and delete an account. Each existed somewhere
+    /// underneath - <c>Passkey.Rename</c> in the domain, the parked state in the dispatcher, the
+    /// account in the user list - with no route to it.
+    /// </summary>
+    private static async Task WhatTheEndpointAuditFound(HttpClient client, FolioAppFactory app)
+    {
+        async Task<(HttpClient Session, Guid Id)> Account(string email)
+        {
+            var made = await client.PostAsJsonAsync("/api/v1/users",
+                new { email, displayName = email.Split('@')[0], role = "Owner", password = "an-account-for-the-audit" });
+            Check.True(made.StatusCode == HttpStatusCode.Created, $"{email} is created ({(int)made.StatusCode})");
+            var id = await made.Content.ReadFromJsonAsync<Guid>();
+
+            var session = app.CreateDefaultClient(new DoubleSubmitHandler());
+            session.BaseAddress = new Uri("http://localhost");
+            var signedIn = await session.PostAsJsonAsync("/api/v1/auth/login",
+                new { email, password = "an-account-for-the-audit" });
+            Check.True(signedIn.IsSuccessStatusCode, $"and signs in ({(int)signedIn.StatusCode})");
+
+            // A read before any write, for the antiforgery token, as every real client does.
+            await session.GetAsync("/api/v1/auth/me");
+            return (session, id);
+        }
+
+        Check.Section("HTTP / a passkey can be renamed by the account that has it");
+
+        // An authenticator cannot be enrolled from here - that needs a signed attestation - so
+        // the passkey is put on the account the way enrolment would leave it, through the
+        // aggregate, and everything after that is the route.
+        var (leaver, leaverId) = await Account("audit-leaver@example.com");
+        byte[] credential = [1, 2, 3, 4, 5, 6];
+        var credentialId = Convert.ToBase64String(credential);
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Application.Abstractions.IUserRepository>();
+            var account = await users.GetById(new Folio.Domain.Common.UserId(leaverId), default);
+            Check.Ok(account!.AddPasskey(Passkey.Create(
+                    credential, [9, 9], 0, Guid.NewGuid(), null, DateTimeOffset.UtcNow).Value),
+                "the account has a passkey that enrolment named \"Passkey\"");
+            await scope.ServiceProvider.GetRequiredService<Application.Abstractions.IUnitOfWork>().SaveChangesAsync(default);
+        }
+
+        var renamed = await leaver.PutAsJsonAsync(
+            $"/api/v1/auth/passkeys/{Uri.EscapeDataString(credentialId)}", new { name = "Work laptop" });
+        Check.True(renamed.StatusCode == HttpStatusCode.NoContent,
+            $"its owner renames it ({(int)renamed.StatusCode} {await CodeOf(renamed)})");
+
+        var listed = await leaver.GetFromJsonAsync<List<PasskeyRow>>("/api/v1/auth/passkeys");
+        Check.True(listed!.Count == 1 && listed[0].Name == "Work laptop" && listed[0].CredentialId == credentialId,
+            "and the list reads the new name back from the database, not from memory");
+        Check.True((await leaver.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "without ending the session that renamed it");
+
+        var blank = await leaver.PutAsJsonAsync(
+            $"/api/v1/auth/passkeys/{Uri.EscapeDataString(credentialId)}", new { name = (string?)null });
+        Check.True(blank.StatusCode == HttpStatusCode.BadRequest && await CodeOf(blank) == "passkey.name",
+            $"a rename to nothing is refused ({(int)blank.StatusCode} {await CodeOf(blank)})");
+
+        // The administrator is signed in too, and holds no such credential: the lookup is on the
+        // caller's own account, so somebody else's passkey is not found rather than renamed.
+        var notTheirs = await client.PutAsJsonAsync(
+            $"/api/v1/auth/passkeys/{Uri.EscapeDataString(credentialId)}", new { name = "Taken over" });
+        Check.True(notTheirs.StatusCode == HttpStatusCode.NotFound && await CodeOf(notTheirs) == "passkey.not_found",
+            $"and another account cannot rename it ({(int)notTheirs.StatusCode} {await CodeOf(notTheirs)})");
+
+        Check.Section("HTTP / a parked outbox message can be sent round again");
+
+        Guid parkedId, waitingId, deliveredId, clearedId;
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var now = DateTimeOffset.UtcNow;
+
+            // A type nothing handles and nothing else in the suite counts. The dispatcher is off
+            // in this harness, so these rows stay exactly as written until the routes change them.
+            Folio.Infrastructure.Outbox.OutboxMessage Row(string payload) => new()
+            {
+                Type = "AuditProbe", Payload = payload, OccurredAt = now,
+            };
+
+            var parked = Row("{\"probe\":1}");
+            parked.Attempts = 5;
+            parked.LastError = "smtp: connection refused";
+            parked.ParkedAt = now;
+
+            var waiting = Row("{\"probe\":2}");
+            waiting.Attempts = 1;
+            waiting.NextAttemptAt = now.AddMinutes(30);
+
+            var delivered = Row("{\"probe\":3}");
+            delivered.ProcessedAt = now;
+
+            var cleared = Row(string.Empty);
+            cleared.Attempts = 5;
+            cleared.ParkedAt = now;
+
+            db.Outbox.AddRange(parked, waiting, delivered, cleared);
+            await db.SaveChangesAsync();
+
+            (parkedId, waitingId, deliveredId, clearedId) =
+                (parked.MessageId, waiting.MessageId, delivered.MessageId, cleared.MessageId);
+        }
+
+        var parkedList = await client.GetFromJsonAsync<PageRow<OutboxRow>>("/api/v1/outbox?view=parked&size=100");
+        Check.True(parkedList!.Items.Any(m => m.MessageId == parkedId),
+            "the parked message is where an administrator looks for it");
+
+        var released = await client.PostAsync($"/api/v1/outbox/{parkedId}/retry", null);
+        Check.True(released.StatusCode == HttpStatusCode.NoContent,
+            $"and is released ({(int)released.StatusCode} {await CodeOf(released)})");
+
+        var pendingList = await client.GetFromJsonAsync<PageRow<OutboxRow>>("/api/v1/outbox?view=pending&size=100");
+        var back = pendingList!.Items.SingleOrDefault(m => m.MessageId == parkedId);
+        Check.True(back is { Attempts: 0, ProcessedAt: null, LastError: "smtp: connection refused" },
+            "back in the pending list with its attempts at zero and its last error still readable");
+
+        var hurried = await client.PostAsync($"/api/v1/outbox/{waitingId}/retry", null);
+        Check.True(hurried.StatusCode == HttpStatusCode.NoContent,
+            $"a message waiting out a backoff is made due now ({(int)hurried.StatusCode})");
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var rows = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+                db.Outbox.Where(m => m.MessageId == parkedId || m.MessageId == waitingId));
+
+            Check.True(rows.Single(m => m.MessageId == parkedId) is { ParkedAt: null, NextAttemptAt: null },
+                "the released one is unparked and due on the next poll");
+            Check.True(rows.Single(m => m.MessageId == waitingId) is { NextAttemptAt: null, Attempts: 1 },
+                "and the hurried one is due now, with the attempt it spent still counted");
+        }
+
+        var twice = await client.PostAsync($"/api/v1/outbox/{deliveredId}/retry", null);
+        Check.True(twice.StatusCode == HttpStatusCode.Conflict && await CodeOf(twice) == "outbox.already_processed",
+            $"a delivered message is refused, since sending it again sends it twice ({(int)twice.StatusCode} {await CodeOf(twice)})");
+
+        var empty = await client.PostAsync($"/api/v1/outbox/{clearedId}/retry", null);
+        Check.True(empty.StatusCode == HttpStatusCode.Conflict && await CodeOf(empty) == "outbox.redacted",
+            $"so is a parked one whose credential was cleared ({(int)empty.StatusCode} {await CodeOf(empty)})");
+
+        var unknown = await client.PostAsync($"/api/v1/outbox/{Guid.NewGuid()}/retry", null);
+        Check.True(unknown.StatusCode == HttpStatusCode.NotFound && await CodeOf(unknown) == "outbox.not_found",
+            $"an unknown id answers 404 ({(int)unknown.StatusCode})");
+
+        var notAdmin = await leaver.PostAsync($"/api/v1/outbox/{parkedId}/retry", null);
+        Check.True(notAdmin.StatusCode == HttpStatusCode.Forbidden,
+            $"and an owner who is not an administrator cannot touch the queue ({(int)notAdmin.StatusCode})");
+
+        Check.Section("HTTP / deleting an account erases the person");
+
+        var me = await client.GetFromJsonAsync<MeRow>("/api/v1/auth/me");
+
+        var self = await client.DeleteAsync($"/api/v1/users/{me!.UserId}");
+        Check.True(self.StatusCode == HttpStatusCode.BadRequest && await CodeOf(self) == "user.self_delete",
+            $"an administrator cannot delete themselves, which also keeps the last one ({(int)self.StatusCode} {await CodeOf(self)})");
+
+        var (keeper, keeperId) = await Account("audit-keeper@example.com");
+        var keeperPortfolio = await keeper.PostAsJsonAsync("/api/v1/portfolios",
+            new { slug = "audit-keeper", fullName = "Audit Keeper", headline = "Owns a site", email = "audit-keeper@example.com" });
+        Check.True(keeperPortfolio.StatusCode == HttpStatusCode.Created,
+            $"an account that owns a portfolio ({(int)keeperPortfolio.StatusCode})");
+
+        var owning = await client.DeleteAsync($"/api/v1/users/{keeperId}");
+        Check.True(owning.StatusCode == HttpStatusCode.Conflict && await CodeOf(owning) == "user.owns_portfolio",
+            $"cannot be deleted while it does ({(int)owning.StatusCode} {await CodeOf(owning)})");
+        Check.True((await DetailOf(owning) ?? string.Empty).Contains("transfer or delete", StringComparison.Ordinal),
+            "and the refusal says what to do first");
+
+        var deleted = await client.DeleteAsync($"/api/v1/users/{leaverId}");
+        Check.True(deleted.StatusCode == HttpStatusCode.NoContent,
+            $"an account that owns nothing is deleted ({(int)deleted.StatusCode} {await CodeOf(deleted)})");
+
+        Check.True((await leaver.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized,
+            "and its open session ends on the next request");
+
+        var again = app.CreateDefaultClient(new DoubleSubmitHandler());
+        again.BaseAddress = new Uri("http://localhost");
+        var refused = await again.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "audit-leaver@example.com", password = "an-account-for-the-audit" });
+        Check.True(refused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(refused) == "auth.invalid_credentials",
+            $"its address and password sign nobody in ({(int)refused.StatusCode} {await CodeOf(refused)})");
+
+        var remaining = await client.GetFromJsonAsync<List<UserListRow>>("/api/v1/users");
+        Check.True(remaining!.All(u => u.Id != leaverId && u.Email != "audit-leaver@example.com"),
+            "the user list no longer shows it");
+        Check.True((await client.GetAsync($"/api/v1/users/{leaverId}")).StatusCode == HttpStatusCode.NotFound,
+            "and reading it by id answers as though it never existed");
+        Check.True((await client.DeleteAsync($"/api/v1/users/{leaverId}")).StatusCode == HttpStatusCode.NotFound,
+            "so a second delete has nothing to remove");
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Application.Abstractions.IUserRepository>();
+            var erased = await users.GetById(new Folio.Domain.Common.UserId(leaverId), default);
+            Check.True(erased is { Status: UserStatus.Deleted, DisplayName: User.ErasedName, HasPasskey: false, PasswordHash: null }
+                       && erased.Email.Value.EndsWith("@deleted.invalid", StringComparison.Ordinal),
+                "the row is still there for the history to resolve, with nothing of the person left in it");
+        }
+
+        // The address is free again, so the same person can be invited back as somebody new.
+        var returning = await client.PostAsJsonAsync("/api/v1/users",
+            new { email = "audit-leaver@example.com", displayName = "Back", role = "Owner", password = "an-account-for-the-audit" });
+        Check.True(returning.StatusCode == HttpStatusCode.Created,
+            $"and the address can be registered again ({(int)returning.StatusCode} {await CodeOf(returning)})");
+    }
+
+    private sealed record PasskeyRow(string CredentialId, string Name);
+
+    private sealed record OutboxRow(Guid MessageId, DateTimeOffset? ProcessedAt, int Attempts, string? LastError);
+
+    private sealed record MeRow(Guid UserId);
+
+    private sealed record UserListRow(Guid Id, string Email, string Status);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {
@@ -6906,6 +7185,10 @@ public static class HttpContractTests
         await Borrow("toolId", "/api/v1/tools");
         await Borrow("disciplineId", "/api/v1/disciplines");
         await Borrow("userId", "/api/v1/auth/me");
+
+        // The newest outbox row, which in this harness is waiting: the dispatcher is off, so a
+        // retry of it makes it due now and the body is what the route is left to answer for.
+        await Borrow("messageId", "/api/v1/outbox?view=all");
 
         await Make("shareLinkId", $"/api/v1/portfolios/{portfolioId}/share-links", new
         {
