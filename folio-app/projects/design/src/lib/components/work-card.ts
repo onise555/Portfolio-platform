@@ -212,6 +212,7 @@ const GEOMETRY = `
     .card__link:hover .card__cover img { scale: 1.03; }
     /* At night a picture steps back 6%, so the screen does not glare. */
     @media (prefers-color-scheme: dark) { .card__cover img { filter: brightness(0.94); } }
+    :host-context(.folio-band-dark) .card__cover img, :host-context([data-band='dark']) .card__cover img { filter: brightness(0.94); }
 
     .card__blank { position: absolute; inset: 0; display: grid; place-items: center; color: var(--folio-text-faint); font-size: 32px; }
 

@@ -144,6 +144,42 @@
  */
 
 /*
+ * A dark band: one region set at night whatever the page is - the hero, a full-bleed picture,
+ * the footer - so the reading sections can stay on bone paper in the light theme and the page
+ * is not dark from top to bottom. Put `class="folio-band-dark"` or `data-band="dark"` on the
+ * region's element; it re-declares the night palette there (the same values as the dark block
+ * above - change both together), paints its own ground, and every token-built component inside
+ * follows. In the dark theme it is simply the page's own night. A theme from the API that has a
+ * dark palette writes the band too (ThemeApplier.themeCss). Derived tokens that :root computes
+ * once (the glass panel) are re-declared for the band in styles.css.
+ */
+.folio-band-dark, [data-band='dark'] {
+  --folio-bg: #0B0B0A;
+  --folio-surface: #131311;
+  --folio-raised: #1B1A18;
+  --folio-sunk: #070707;
+  --folio-border: #2A2926;
+  --folio-control: #6E6A62;
+  --folio-text-title: #F2EEE6;
+  --folio-text: #D9D4CA;
+  --folio-text-muted: #A9A399;
+  --folio-text-faint: #8F8A80;
+  --folio-accent: #C9A46A;
+  --folio-accent-solid: #7A5A22;
+  --folio-accent-soft: #231E15;
+  --folio-accent-2: #B9B2A6;
+  --folio-horizon: #C9A46A;
+  --folio-horizon-glow: #C9A46A;
+  --folio-focus: #C9A46A;
+  --folio-error: var(--folio-horizon);
+  --folio-shadow-card: 0 0 0 1px var(--folio-border);
+  --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+  background-color: var(--folio-bg);
+  color: var(--folio-text);
+}
+
+/*
  * Reduced motion is not a nicety here. The domain refuses to store a motion-heavy spec without
  * a safe fallback; honouring the preference in CSS is the other half of that same promise.
  */

@@ -62,6 +62,8 @@ import {
     @media (prefers-color-scheme: dark) {
       :host { color: var(--brand-ink-dark, var(--folio-text)); }
     }
+    /* In a dark band (tokens.css) the tile is at night whatever the page is. */
+    :host-context(.folio-band-dark), :host-context([data-band='dark']) { color: var(--brand-ink-dark, var(--folio-text)); }
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
       font-weight: 600;
@@ -71,6 +73,7 @@ import {
       color: var(--brand-ink, var(--folio-text-muted));
     }
     @media (prefers-color-scheme: dark) { :host(.brand--letter) span { color: var(--brand-ink-dark, var(--folio-text-muted)); } }
+    :host-context(.folio-band-dark) span, :host-context([data-band='dark']) span { color: var(--brand-ink-dark, var(--folio-text-muted)); }
   `
 })
 export class Brand {

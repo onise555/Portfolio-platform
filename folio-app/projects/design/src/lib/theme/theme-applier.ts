@@ -76,6 +76,8 @@ export function themeCss(tokens: ThemeTokens): string {
     Object.entries(vars).map(([k, v]) => `${k}:${v};`).join('');
   let css = `:root{${block({ ...paletteVars(tokens.light), ...scaleVars(tokens) })}}`;
   if (tokens.dark) css += `@media (prefers-color-scheme: dark){:root{${block(paletteVars(tokens.dark))}}}`;
+  // A dark band (tokens.css: .folio-band-dark) is the theme's night wherever it stands, light page or not.
+  if (tokens.dark) css += `.folio-band-dark,[data-band='dark']{${block(paletteVars(tokens.dark))}}`;
   // The stylesheet's own reduced-motion rule comes earlier in the cascade than this element, so
   // the theme's durations would win over it. Said again here, after them.
   css += '@media (prefers-reduced-motion: reduce){:root{--folio-duration-small:1ms;--folio-duration-medium:1ms;--folio-duration-large:1ms;}}';

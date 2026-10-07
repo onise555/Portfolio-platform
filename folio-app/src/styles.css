@@ -306,8 +306,13 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
   --folio-panel-blur: blur(14px) saturate(1.1);
   --folio-panel-edge: inset 0 1px 0 color-mix(in oklab, var(--folio-text) 7%, transparent);
 }
+/* The glass is computed once on :root; a dark band computes its own from its own surface. */
+.folio-band-dark, [data-band='dark'] {
+  --folio-panel: color-mix(in oklab, var(--folio-surface) 82%, transparent);
+  --folio-panel-edge: inset 0 1px 0 color-mix(in oklab, var(--folio-text) 7%, transparent);
+}
 @media (prefers-reduced-transparency: reduce) {
-  :root { --folio-panel: var(--folio-surface); --folio-panel-blur: none; }
+  :root, .folio-band-dark, [data-band='dark'] { --folio-panel: var(--folio-surface); --folio-panel-blur: none; }
 }
 body {
   background-color: var(--folio-bg);
