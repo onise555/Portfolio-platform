@@ -5,7 +5,7 @@ import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { HistoryApi, type Award } from './history-api';
-import { HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { ListEditor, RowErrors, Unsaved, date, nullable, only, problemText, required, webUrl } from './list-editor';
 
 interface AwardRow {
@@ -125,12 +125,12 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
  * own list of awards with its own Save.
  *
  * A piece's awards are read only when it is opened - the work list does not carry them - and
- * an opened piece stays alive when it is folded away, so closing it never throws away an edit.
+ * an opened piece stays alive when it is closed, so closing it never throws away an edit.
  * Leaving the screen with any piece unsaved asks first, naming the pieces.
  */
 @Component({
   selector: 'folio-admin-awards',
-  imports: [HistoryNav, WorkAwards, RouterLink],
+  imports: [WorkAwards, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -150,7 +150,6 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
           <p class="screen__lead">Prizes belong to the piece they were given for. Open a piece to edit its awards; they show newest first.</p>
         </div>
       </header>
-      <folio-history-nav />
 
       @if (leaving(); as answer) {
         <div class="ask" role="alert">
@@ -183,7 +182,7 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
                   <div class="actions">
                     @if (unsavedIds().includes(w.id)) { <span class="state">Unsaved changes</span> }
                     <span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span>
-                    <button type="button" class="button button--quiet" (click)="toggle(w.id)" [attr.aria-expanded]="isOpen" [attr.aria-controls]="'awards-' + w.id">{{ isOpen ? 'Fold' : 'Awards' }}</button>
+                    <button type="button" class="button button--quiet" (click)="toggle(w.id)" [attr.aria-expanded]="isOpen" [attr.aria-controls]="'awards-' + w.id">{{ isOpen ? 'Close' : 'Edit awards' }}</button>
                   </div>
                 </div>
                 @if (opened().includes(w.id)) {
@@ -208,7 +207,7 @@ export class AwardsScreen implements Unsaved {
   readonly work = signal<WorkItemSummary[]>([]);
   /** Shown now. */
   readonly open = signal<string[]>([]);
-  /** Ever opened - kept alive so folding a piece keeps its edits. */
+  /** Ever opened - kept alive so closing a piece keeps its edits. */
   readonly opened = signal<string[]>([]);
   readonly leaving = signal<((leave: boolean) => void) | null>(null);
 

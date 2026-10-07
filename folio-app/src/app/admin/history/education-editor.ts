@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import type { PortfolioAdmin } from '../admin-api';
 import { MediaPicker } from '../shared/media-picker';
 import type { Education } from './history-api';
-import { DisciplineChecks, HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, date, longest, nullable, only, range, required } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
@@ -25,7 +25,7 @@ interface SchoolRow {
  */
 @Component({
   selector: 'folio-admin-education',
-  imports: [HistoryNav, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -37,7 +37,6 @@ interface SchoolRow {
           <p class="screen__lead">Schools and programs, in the order the page shows them. An empty end date reads as "still studying".</p>
         </div>
       </header>
-      <folio-history-nav />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

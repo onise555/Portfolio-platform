@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import type { PortfolioAdmin } from '../admin-api';
 import { MediaPicker } from '../shared/media-picker';
 import type { Certificate } from './history-api';
-import { DisciplineChecks, HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, date, nullable, only, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
@@ -26,7 +26,7 @@ interface CertificateRow {
  */
 @Component({
   selector: 'folio-admin-certificates',
-  imports: [HistoryNav, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -38,7 +38,6 @@ interface CertificateRow {
           <p class="screen__lead">Courses and exams finished, in the order the page shows them. A credential link lets a reader check it.</p>
         </div>
       </header>
-      <folio-history-nav />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

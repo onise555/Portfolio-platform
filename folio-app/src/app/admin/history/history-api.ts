@@ -57,6 +57,11 @@ export class HistoryApi {
     return this.http.get<Technology[]>(`${this.base}/technologies`).pipe(catchError(toProblem));
   }
 
+  /** A new technology in the shared vocabulary; the server makes its slug. Answers its id. */
+  createTechnology(name: string, category: string): Observable<string> {
+    return this.http.post<string>(`${this.base}/technologies`, { name, category }).pipe(catchError(toProblem));
+  }
+
   /** The whole piece - the summary list does not carry its awards. */
   workItem(workItemId: string): Observable<WorkItemFull> {
     return this.http.get<WorkItemFull>(`${this.base}/work/${workItemId}`).pipe(catchError(toProblem));

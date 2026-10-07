@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { Discipline } from '../admin-api';
 import type { ListEditor, Row } from './list-editor';
 
 /**
- * The pieces every history screen repeats: the strip between the six lists, the controls on a
- * row, the practice checkboxes, the reading and failed states, and the save bar.
+ * The pieces every history screen repeats: the controls on a row, the practice checkboxes, the reading and failed states, and the save bar.
  *
  * They take the screen's own `ListEditor` rather than a dozen inputs and outputs, because the
  * screen already holds the state they show; passing it whole keeps one source of truth and keeps
@@ -27,35 +25,6 @@ export const HISTORY_STYLES = `
   .field-error { margin: 0; font-size: var(--folio-step--1); color: var(--folio-accent); }
   .count { font-variant-numeric: tabular-nums; }
 `;
-
-@Component({
-  selector: 'folio-history-nav',
-  imports: [RouterLink, RouterLinkActive],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <nav class="tabs" aria-label="History">
-      @for (t of tabs; track t.path) {
-        <a [routerLink]="'/admin/history/' + t.path" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
-      }
-    </nav>
-  `,
-  styles: `
-    .tabs { display: flex; flex-wrap: wrap; gap: var(--folio-space-1); border-block-end: 1px solid var(--folio-border); padding-block-end: var(--folio-space-2); }
-    .tabs a { padding: var(--folio-space-1) var(--folio-space-3); border-radius: var(--folio-radius-2); text-decoration: none; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .tabs a:hover { color: var(--folio-text); }
-    .tabs a.on { background: color-mix(in oklab, var(--folio-text) 8%, transparent); color: var(--folio-text); font-weight: 500; }
-  `
-})
-export class HistoryNav {
-  readonly tabs = [
-    { path: 'experience', label: 'Experience' },
-    { path: 'education', label: 'Education' },
-    { path: 'certificates', label: 'Certificates' },
-    { path: 'languages', label: 'Languages' },
-    { path: 'skills', label: 'Skills' },
-    { path: 'awards', label: 'Awards' }
-  ];
-}
 
 /** Up, down, remove - and the second click remove needs. */
 @Component({

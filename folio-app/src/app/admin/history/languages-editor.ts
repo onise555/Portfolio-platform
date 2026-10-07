@@ -3,9 +3,10 @@ import { firstValueFrom } from 'rxjs';
 import { PROFICIENCY } from '../../public/sections/labels';
 import type { PortfolioAdmin } from '../admin-api';
 import type { Language } from './history-api';
-import { HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, only, required } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
+import { LANGUAGE_OPTIONS, englishName } from '../shared/content/languages';
 
 interface LanguageRow {
   key: number;
@@ -14,13 +15,15 @@ interface LanguageRow {
 }
 
 /**
- * The languages the owner speaks and how well. Two fields a row, so each row is one line; the
- * one rule beyond length is the server's - a language is named once, whatever its case - and
- * it is checked here so the owner sees which row repeats.
+ * The languages the owner speaks and how well. Two fields a row, so each row is one line. The
+ * language is chosen from a list by its English name - the name is what the page prints - and a
+ * name stored before the list existed stays offered. The one rule beyond length is the server's -
+ * a language is named once, whatever its case - and it is checked here so the owner sees which
+ * row repeats.
  */
 @Component({
   selector: 'folio-admin-languages',
-  imports: [HistoryNav, RowTools, LoadState, SaveBar],
+  imports: [RowTools, LoadState, SaveBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -35,7 +38,6 @@ interface LanguageRow {
           <p class="screen__lead">The languages you work in, in the order the page shows them.</p>
         </div>
       </header>
-      <folio-history-nav />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {
@@ -44,7 +46,10 @@ interface LanguageRow {
             <li class="entry lang">
               <span class="entry__n">{{ i + 1 }}</span>
               <label class="field"><span class="field__label">Language</span>
-                <input class="input" [value]="r.name" (input)="patch(i, { name: val($event) })" maxlength="40" required />
+                <select class="input" (change)="patch(i, { name: val($event) })" required>
+                  <option value="" [selected]="!r.name" disabled>Choose a language…</option>
+                  @for (o of optionsFor(r.name); track o) { <option [value]="o" [selected]="o === r.name">{{ o }}</option> }
+                </select>
                 @if (err(i, 'name'); as e) { <p class="field-error">{{ e }}</p> }</label>
               <label class="field"><span class="field__label">How well</span>
                 <select class="input" (change)="patch(i, { proficiency: val($event) })">
@@ -66,6 +71,13 @@ export class LanguagesEditor extends PortfolioListEditor<Language, LanguageRow> 
   readonly noun = 'language';
   readonly plural = 'languages';
   readonly levels = Object.entries(PROFICIENCY).map(([value, label]) => ({ value, label }));
+  /** Every offered language by its English name, alphabetically. */
+  private readonly names = [...new Set(LANGUAGE_OPTIONS.map(o => englishName(o.code)))].sort((a, b) => a.localeCompare(b));
+
+  /** The names, with a stored one that is not on the list kept as an option. */
+  optionsFor(current: string): string[] {
+    return current && !this.names.includes(current) ? [current, ...this.names] : this.names;
+  }
 
   protected pick(c: PortfolioAdmin['content']): Language[] { return c.languages; }
 

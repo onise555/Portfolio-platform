@@ -4,7 +4,7 @@ import { EMPLOYMENT } from '../../public/sections/labels';
 import type { PortfolioAdmin } from '../admin-api';
 import { MediaPicker } from '../shared/media-picker';
 import type { Experience } from './history-api';
-import { DisciplineChecks, HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, date, lines, longest, nullable, only, range, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
@@ -36,7 +36,7 @@ interface JobRow {
  */
 @Component({
   selector: 'folio-admin-experience',
-  imports: [HistoryNav, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -45,10 +45,9 @@ interface JobRow {
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Experience</h1>
-          <p class="screen__lead">The jobs, in the order the page shows them. An empty end date reads as "now".</p>
+          <p class="screen__lead">The jobs, in the order the page shows them; a new job is added at the top. An empty end date reads as "now".</p>
         </div>
       </header>
-      <folio-history-nav />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {
@@ -99,7 +98,7 @@ interface JobRow {
               </div>
             </li>
           } @empty {
-            <li class="empty">No jobs yet. Add the most recent first.</li>
+            <li class="empty">No jobs yet. Add your current or most recent one first.</li>
           }
         </ol>
         <folio-save-bar [editor]="this" label="the experience" />
@@ -114,6 +113,13 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
   readonly types = Object.entries(EMPLOYMENT).map(([value, label]) => ({ value, label }));
 
   protected pick(c: PortfolioAdmin['content']): Experience[] { return c.experience; }
+
+  /** Newest first is how a CV reads, so a new job goes to the top, where the page will show it. */
+  override add(): void {
+    if (this.full()) return;
+    super.add();
+    this.rows.update(r => [r[r.length - 1], ...r.slice(0, -1)]);
+  }
 
   protected persist(portfolioId: string, entries: Experience[]): Promise<void> {
     return firstValueFrom(this.history.replaceExperience(portfolioId, entries));

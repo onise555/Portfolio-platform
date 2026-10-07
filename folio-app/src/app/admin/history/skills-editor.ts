@@ -5,7 +5,7 @@ import { WorkItemSummary } from '../../core/api/models';
 import { SKILL_LEVEL, SKILL_TIER } from '../../public/sections/labels';
 import type { PortfolioAdmin } from '../admin-api';
 import type { Skill, Technology } from './history-api';
-import { DisciplineChecks, HISTORY_STYLES, HistoryNav, LoadState, RowTools, SaveBar } from './history-parts';
+import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, longest, only } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 import { TechnologyPicker } from './technology-picker';
@@ -36,7 +36,7 @@ const MAX_EVIDENCE = 5;
  */
 @Component({
   selector: 'folio-admin-skills',
-  imports: [HistoryNav, RowTools, DisciplineChecks, LoadState, SaveBar, TechnologyPicker, Brand],
+  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, TechnologyPicker, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -54,7 +54,6 @@ const MAX_EVIDENCE = 5;
           <p class="screen__lead">The technologies the Skills section leads with, in that order. Advanced and Expert need a piece of work behind them.</p>
         </div>
       </header>
-      <folio-history-nav />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {
@@ -73,12 +72,12 @@ const MAX_EVIDENCE = 5;
               <div class="entry__body">
                 <div class="entry__main">
                   <div class="field"><span class="field__label">Technology</span>
-                    <folio-technology-picker [technologies]="technologies()" [value]="r.technologyId" [taken]="taken()" [label]="'Technology for skill ' + (i + 1)" (picked)="patch(i, { technologyId: $event.id })" />
+                    <folio-technology-picker [technologies]="technologies()" [value]="r.technologyId" [taken]="taken()" [label]="'Technology for skill ' + (i + 1)" [create]="createTechnology" (picked)="patch(i, { technologyId: $event.id })" />
                     @if (err(i, 'technologyId'); as e) { <p class="field-error">{{ e }}</p> }</div>
                   <div class="row row--2">
                     <label class="field"><span class="field__label">Tier</span>
                       <select class="input" (change)="patch(i, { tier: val($event) })">
-                        @for (t of tiers; track t.value) { <option [value]="t.value" [selected]="t.value === r.tier">{{ t.value }} - shown as "{{ t.label }}"</option> }
+                        @for (t of tiers; track t.value) { <option [value]="t.value" [selected]="t.value === r.tier">{{ t.label }}</option> }
                       </select></label>
                     <label class="field"><span class="field__label">Level <em>optional</em></span>
                       <select class="input" (change)="patch(i, { level: val($event) })">
@@ -130,6 +129,14 @@ export class SkillsEditor extends PortfolioListEditor<Skill, SkillRow> {
   readonly levels = Object.entries(SKILL_LEVEL).map(([value, label]) => ({ value, label }));
 
   readonly technologies = signal<Technology[]>([]);
+
+  /** Adds a technology to the shared vocabulary from the picker, and answers it to be chosen. */
+  readonly createTechnology = async (name: string, category: string): Promise<Technology | null> => {
+    const id = await firstValueFrom(this.history.createTechnology(name, category));
+    const all = await firstValueFrom(this.history.technologies());
+    this.technologies.set(all);
+    return all.find(t => t.id === id) ?? null;
+  };
   readonly work = signal<WorkItemSummary[]>([]);
   /** Titles the skills arrived with, for evidence the work list no longer has. */
   private readonly cited = signal<Record<string, string>>({});
