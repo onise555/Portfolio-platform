@@ -1258,6 +1258,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("PasskeysJson");
 
+                    b.Property<string>("_recoveryCodes")
+                        .HasMaxLength(700)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("RecoveryCodes");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")

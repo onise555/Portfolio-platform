@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 195 domain types, 70 enums, 260 endpoints,
-246 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 196 domain types, 70 enums, 264 endpoints,
+250 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -157,13 +157,13 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-246 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+250 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
 | Module | Commands | Queries |
 |---|---|---|
-| Auth | SignIn, SetPassword, RequestPasswordReset, CompletePasswordReset | — |
+| Auth | SignIn (a recovery code is accepted in place of the TOTP code), SetPassword, RequestPasswordReset, CompletePasswordReset (lifts a lockout), EnableTwoFactor (answers ten recovery codes), DisableTwoFactor and RegenerateRecoveryCodes (both confirmed by password or code), RenamePasskey | GetSetupState |
 | Portfolios | Create, UpdateProfile, UpdateContact, ChangeSlug, ReplaceSections, SetShowcase, ReplaceExperience/Education/Certificates/Languages/Skills, UpdateFeedbackPolicy, SetTheme, Publish, Unpublish, Delete | GetById, GetPublic, List |
 | Work | Create x3 kinds, UpdateBasics, ChangeSlug, UpdateSeo, SetCover, ReplaceBlocks, AppendBlock, RemoveBlock, ReplaceTags, SetLayout, Update x3 kinds, Publish, Unpublish, Archive, Delete | GetById, GetPublished, ListByPortfolio, ListPublished |
 | Feedback | Submit, Import, Moderate, Reply, Withdraw, Delete | Get, ListByPortfolio, ListPublished |
@@ -171,7 +171,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Media | Create, Update, Delete, Upload | Get, List |
 | Taxonomy | CRUD for Technology, Tool, Tag | Get and List for each |
 | Themes | Create, Update, Delete, SetPortfolioTheme | Get, List |
-| Users | Register, Update, Suspend, Reactivate, Delete (an erasure: the id stays for the history, the person goes) | Get, List |
+| Users | Register, Update, Suspend, Reactivate, Delete (an erasure: the id stays for the history, the person goes), UpdateMyAccount, ChangeMyEmail (needs the password). The last active administrator cannot be demoted, suspended or deleted | Get, List |
 | Seo | — | SiteMap, LlmsTxt, Cv (three lenses), Search |
 | Admin | RetryOutboxMessage | ListAudit, ListOutbox |
 | Integrations | StartTelegramLink, RegisterTelegramWebhook | GetIntegrations, GetTelegramWebhook, GetPushKey |
@@ -196,11 +196,11 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-260 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+264 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|
-| Errors | 530 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 532 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |

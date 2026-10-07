@@ -35,6 +35,7 @@ GET /api/v1/assistant/conversations/{conversationId} -> 200,400,404,409,500
 GET /api/v1/audit -> 200,400,401,403,404,409,500
 GET /api/v1/auth/me -> 200,400,404,409,500
 GET /api/v1/auth/passkeys -> 200,400,404,409,500
+GET /api/v1/auth/setup -> 200,400,404,409,500
 GET /api/v1/disciplines -> 200,400,401,403,404,409,500
 GET /api/v1/disciplines/{disciplineId} -> 200,400,401,403,404,409,500
 GET /api/v1/errors -> 200,400,404,409,500
@@ -142,7 +143,8 @@ POST /api/v1/auth/passkeys/register/begin -> 200,400,404,409,500
 POST /api/v1/auth/passkeys/register/complete -> 204,400,404,409,500
 POST /api/v1/auth/password -> 204,400,404,409,500
 POST /api/v1/auth/reset-password -> 204,400,404,409,500
-POST /api/v1/auth/two-factor -> 204,400,404,409,500
+POST /api/v1/auth/two-factor -> 200,400,404,409,500
+POST /api/v1/auth/two-factor/recovery-codes -> 200,400,404,409,500
 POST /api/v1/disciplines -> 201,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/consent -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/moderate -> 204,400,401,403,404,409,500
@@ -241,6 +243,8 @@ PUT /api/v1/threads/{threadId} -> 204,400,401,403,404,409,500
 PUT /api/v1/threads/{threadId}/translations/{language} -> 204,400,401,403,404,409,500
 PUT /api/v1/tools/{toolId} -> 204,400,401,403,404,409,500
 PUT /api/v1/tools/{toolId}/presentation -> 204,400,401,403,404,409,500
+PUT /api/v1/users/me -> 204,400,401,403,404,409,500
+PUT /api/v1/users/me/email -> 204,400,401,403,404,409,500
 PUT /api/v1/users/me/preferences -> 204,400,401,403,404,409,500
 PUT /api/v1/users/{userId} -> 204,400,401,403,404,409,500
 PUT /api/v1/work/{workItemId} -> 204,400,401,403,404,409,412,428,500

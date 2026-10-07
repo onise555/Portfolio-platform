@@ -1,0 +1,29 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Folio.Migrations.Sqlite.Migrations
+{
+    /// <inheritdoc />
+    public partial class RecoveryCodes : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<string>(
+                name: "RecoveryCodes",
+                table: "Users",
+                type: "TEXT",
+                maxLength: 700,
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "RecoveryCodes",
+                table: "Users");
+        }
+    }
+}

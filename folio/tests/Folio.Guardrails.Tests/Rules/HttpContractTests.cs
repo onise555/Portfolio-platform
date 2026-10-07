@@ -3682,6 +3682,7 @@ public static class HttpContractTests
         }
 
         await WhatTheEndpointAuditFound(client, app);
+        await TheAccountLooksAfterItself(client, app);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5230,11 +5231,150 @@ public static class HttpContractTests
 
     private sealed record PasskeyRow(string CredentialId, string Name);
 
+    private sealed record RecoveryCodesRow(List<string> Codes);
+
+    private sealed record RecoveryLeftRow(int RecoveryCodesLeft);
+
     private sealed record OutboxRow(Guid MessageId, DateTimeOffset? ProcessedAt, int Attempts, string? LastError);
 
     private sealed record MeRow(Guid UserId);
 
     private sealed record UserListRow(Guid Id, string Email, string Status);
+
+    /// <summary>
+    /// The account looking after itself: first-run setup announced, your own name and address
+    /// changed without an administrator, the last administrator kept, and an outbox that shows a
+    /// parked message's state without showing anybody's reset token.
+    /// </summary>
+    private static async Task TheAccountLooksAfterItself(HttpClient client, FolioAppFactory app)
+    {
+        Check.Section("HTTP / first-run setup is announced, and only while it is open");
+
+        var anonymous = app.CreateDefaultClient(new DoubleSubmitHandler());
+        anonymous.BaseAddress = new Uri("http://localhost");
+        var setup = await anonymous.GetFromJsonAsync<SetupRow>("/api/v1/auth/setup");
+        Check.True(setup is { Open: false },
+            "an instance with accounts tells an anonymous login page that setup is closed");
+
+        Check.Section("HTTP / your own name and address, without an administrator");
+
+        var made = await client.PostAsJsonAsync("/api/v1/users",
+            new { email = "self-service@example.com", displayName = "Self", role = "Owner", password = "a-self-service-password" });
+        Check.True(made.StatusCode == HttpStatusCode.Created, $"an account to look after itself ({(int)made.StatusCode})");
+
+        var self = app.CreateDefaultClient(new DoubleSubmitHandler());
+        self.BaseAddress = new Uri("http://localhost");
+        await self.PostAsJsonAsync("/api/v1/auth/login", new { email = "self-service@example.com", password = "a-self-service-password" });
+        await self.GetAsync("/api/v1/auth/me");
+
+        var other = app.CreateDefaultClient(new DoubleSubmitHandler());
+        other.BaseAddress = new Uri("http://localhost");
+        await other.PostAsJsonAsync("/api/v1/auth/login", new { email = "self-service@example.com", password = "a-self-service-password" });
+        Check.True((await other.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode, "with a second session open elsewhere");
+
+        var renamed = await self.PutAsJsonAsync("/api/v1/users/me", new { displayName = "Self, renamed" });
+        Check.True(renamed.StatusCode == HttpStatusCode.NoContent,
+            $"the account renames itself ({(int)renamed.StatusCode} {await CodeOf(renamed)})");
+        var me = await self.GetFromJsonAsync<CurrentUserRow>("/api/v1/auth/me");
+        Check.True(me!.DisplayName == "Self, renamed", $"and its session says the new name at once ({me.DisplayName})");
+
+        var blankName = await self.PutAsJsonAsync("/api/v1/users/me", new { displayName = "  " });
+        Check.True(blankName.StatusCode == HttpStatusCode.BadRequest && await CodeOf(blankName) == "user.name",
+            "a blank name is refused");
+
+        var wrongPassword = await self.PutAsJsonAsync("/api/v1/users/me/email",
+            new { email = "self-moved@example.com", password = "not-the-password" });
+        Check.True(wrongPassword.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(wrongPassword) == "auth.current_password_required",
+            $"moving the address needs the current password ({(int)wrongPassword.StatusCode} {await CodeOf(wrongPassword)})");
+
+        var taken = await self.PutAsJsonAsync("/api/v1/users/me/email",
+            new { email = "owner@example.com", password = "a-self-service-password" });
+        Check.True(taken.StatusCode == HttpStatusCode.Conflict && await CodeOf(taken) == "user.email_taken",
+            $"and cannot take somebody else's ({(int)taken.StatusCode} {await CodeOf(taken)})");
+
+        var moved = await self.PutAsJsonAsync("/api/v1/users/me/email",
+            new { email = "Self-Moved@Example.com", password = "a-self-service-password" });
+        Check.True(moved.StatusCode == HttpStatusCode.NoContent,
+            $"with it, the address moves ({(int)moved.StatusCode} {await CodeOf(moved)})");
+
+        var afterMove = await self.GetFromJsonAsync<CurrentUserRow>("/api/v1/auth/me");
+        Check.True(afterMove!.Email == "self-moved@example.com",
+            $"this session carries on, with the new address ({afterMove.Email})");
+        Check.True((await other.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized,
+            "while the other session is ended by the move");
+
+        var fresh = app.CreateDefaultClient(new DoubleSubmitHandler());
+        fresh.BaseAddress = new Uri("http://localhost");
+        Check.True((await fresh.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "self-moved@example.com", password = "a-self-service-password" })).IsSuccessStatusCode,
+            "and the new address signs in");
+        Check.True(!(await fresh.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "self-service@example.com", password = "a-self-service-password" })).IsSuccessStatusCode,
+            "the old one does not");
+
+        Check.Section("HTTP / the last administrator stays one");
+
+        var owner = await client.GetFromJsonAsync<CurrentUserRow>("/api/v1/auth/me");
+        var demoted = await client.PutAsJsonAsync($"/api/v1/users/{owner!.UserId}",
+            new { displayName = owner.DisplayName, role = "Owner" });
+        Check.True(demoted.StatusCode == HttpStatusCode.Conflict && await CodeOf(demoted) == "user.last_administrator",
+            $"the only administrator cannot demote themselves ({(int)demoted.StatusCode} {await CodeOf(demoted)})");
+
+        Check.Section("HTTP / the outbox shows state, not secrets");
+
+        Guid resetId, parkedId;
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var now = DateTimeOffset.UtcNow;
+
+            var reset = new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                Type = "MaskProbe",
+                Payload = "{\"Email\":\"someone@example.com\",\"Token\":\"plaintext-reset-token\",\"Nested\":{\"clientSecret\":\"s3cret\",\"countryCode\":\"GE\"}}",
+                OccurredAt = now,
+                NextAttemptAt = now.AddMinutes(10),
+                Attempts = 1,
+            };
+            var parked = new Folio.Infrastructure.Outbox.OutboxMessage
+            {
+                Type = "MaskProbe", Payload = "{\"probe\":true}", OccurredAt = now, Attempts = 5, ParkedAt = now,
+            };
+
+            db.Outbox.AddRange(reset, parked);
+            await db.SaveChangesAsync();
+            (resetId, parkedId) = (reset.MessageId, parked.MessageId);
+        }
+
+        var all = await client.GetFromJsonAsync<PageRow<OutboxStateRow>>("/api/v1/outbox?view=all&size=100");
+        var shown = all!.Items.Single(m => m.MessageId == resetId);
+        Check.True(!shown.Payload.Contains("plaintext-reset-token", StringComparison.Ordinal)
+                   && !shown.Payload.Contains("s3cret", StringComparison.Ordinal)
+                   && shown.Payload.Contains("someone@example.com", StringComparison.Ordinal)
+                   && shown.Payload.Contains("\"GE\"", StringComparison.Ordinal),
+            $"a token and a secret are masked, at any depth, and nothing else is ({shown.Payload})");
+        Check.True(shown.NextAttemptAt is not null && shown.ParkedAt is null,
+            "a message waiting out a backoff says until when");
+        Check.True(all.Items.Single(m => m.MessageId == parkedId).ParkedAt is not null,
+            "and a parked one says when it gave up");
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var row = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(
+                db.Outbox.Where(m => m.MessageId == resetId));
+            Check.True(row.Payload.Contains("plaintext-reset-token", StringComparison.Ordinal),
+                "while the row itself keeps it, for the handler that still has to send it");
+        }
+    }
+
+    private sealed record SetupRow(bool Open);
+
+    private sealed record CurrentUserRow(Guid UserId, string? DisplayName, string? Email);
+
+    private sealed record OutboxStateRow(
+        Guid MessageId, string Payload, DateTimeOffset? ParkedAt, DateTimeOffset? NextAttemptAt);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {
@@ -5259,6 +5399,13 @@ public static class HttpContractTests
             $"the owner enrols an authenticator with the code it shows ({(int)enabled.StatusCode})");
 
         if (!enabled.IsSuccessStatusCode) return;
+
+        // The way back in, handed over once: a second factor with no recovery is a lockout
+        // waiting for a lost phone, on an instance whose only administrator is the one locked out.
+        var recovery = await enabled.Content.ReadFromJsonAsync<RecoveryCodesRow>();
+        Check.True(recovery!.Codes.Count == 10 && recovery.Codes.Distinct().Count() == 10
+                   && recovery.Codes.All(c => Regex.IsMatch(c, "^[a-z2-9]{5}-[a-z2-9]{5}$")),
+            $"enrolment answers ten recovery codes, shown this once ({recovery.Codes.Count})");
 
         // A client of its own each time, because what is being tested is what a new session has
         // to present - not what an existing one already holds.
@@ -5306,10 +5453,44 @@ public static class HttpContractTests
                 : $"the right code was refused ({(int)withCode.StatusCode} {await CodeOf(withCode)}) - "
                   + "which would lock the owner out of their own account");
 
+        // A recovery code in the code field, the way someone without their phone signs in.
+        var recovered = await SignIn(recovery.Codes[0].ToUpperInvariant().Replace("-", " ", StringComparison.Ordinal));
+        Check.True(recovered.IsSuccessStatusCode,
+            $"a recovery code gets in where the authenticator's would, however it is typed ({(int)recovered.StatusCode} {await CodeOf(recovered)})");
+
+        var reused = await SignIn(recovery.Codes[0]);
+        Check.True(!reused.IsSuccessStatusCode && await CodeOf(reused) == "auth.two_factor_invalid",
+            $"and only once ({(int)reused.StatusCode} {await CodeOf(reused)})");
+
+        var account = await client.GetFromJsonAsync<RecoveryLeftRow>("/api/v1/users/me");
+        Check.True(account!.RecoveryCodesLeft == 9, $"the account says how many are left ({account.RecoveryCodesLeft})");
+
+        var unconfirmedCodes = await client.PostAsJsonAsync("/api/v1/auth/two-factor/recovery-codes", new { });
+        Check.True(unconfirmedCodes.StatusCode == HttpStatusCode.BadRequest
+                   && await CodeOf(unconfirmedCodes) == "auth.confirmation_required",
+            $"a new set has to be confirmed ({(int)unconfirmedCodes.StatusCode} {await CodeOf(unconfirmedCodes)})");
+
+        var regenerated = await client.PostAsJsonAsync("/api/v1/auth/two-factor/recovery-codes",
+            new { password = "a-longer-password-than-before" });
+        var fresh = regenerated.IsSuccessStatusCode ? await regenerated.Content.ReadFromJsonAsync<RecoveryCodesRow>() : null;
+        Check.True(fresh is { Codes.Count: 10 } && !fresh.Codes.Intersect(recovery.Codes).Any(),
+            $"and with the password, ten new ones replace the old ({(int)regenerated.StatusCode})");
+
+        var oldSet = await SignIn(recovery.Codes[1]);
+        Check.True(!oldSet.IsSuccessStatusCode, "after which the old set no longer gets in");
+
+        // Switching the factor off is not something a session alone may do.
+        var bare = await client.DeleteAsync("/api/v1/auth/two-factor");
+        Check.True(bare.StatusCode == HttpStatusCode.BadRequest && await CodeOf(bare) == "auth.confirmation_required",
+            $"turning it off with nothing but the session is refused ({(int)bare.StatusCode} {await CodeOf(bare)})");
+
         // Put back, so the rest of the suite signs in the way it expects to.
-        var disabled = await client.DeleteAsync("/api/v1/auth/two-factor");
+        var disabled = await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/v1/auth/two-factor")
+        {
+            Content = JsonContent.Create(new { code = fresh?.Codes[0] }),
+        });
         Check.True(disabled.IsSuccessStatusCode,
-            $"it can be turned off again ({(int)disabled.StatusCode})");
+            $"it can be turned off again, confirmed with a recovery code ({(int)disabled.StatusCode} {await CodeOf(disabled)})");
 
         var afterwards = await SignIn(null);
         Check.True(afterwards.IsSuccessStatusCode,

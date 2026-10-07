@@ -36,3 +36,12 @@ public sealed record CeremonyStartDto(Guid Handle, string OptionsJson);
 
 public sealed record PasskeyDto(
     string CredentialId, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
+
+/// <summary>
+/// Recovery codes in the clear, which is the only time they ever are. Shown once and stored as
+/// digests, so the screen that receives this has to make the owner keep them before it moves on.
+/// </summary>
+public sealed record RecoveryCodesDto(IReadOnlyList<string> Codes);
+
+/// <summary>Whether first-run setup is open: true only while no account exists at all.</summary>
+public sealed record SetupStateDto(bool Open);

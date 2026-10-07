@@ -1263,6 +1263,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("PasskeysJson");
 
+                    b.Property<string>("_recoveryCodes")
+                        .HasMaxLength(700)
+                        .HasColumnType("nvarchar(700)")
+                        .HasColumnName("RecoveryCodes");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")

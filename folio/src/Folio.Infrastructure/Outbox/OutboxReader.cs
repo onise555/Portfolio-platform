@@ -33,7 +33,7 @@ public sealed class OutboxReader : IOutboxReader
             .Skip(page.Skip)
             .Take(page.Size)
             .Select(m => new OutboxMessageDto(m.Sequence, m.MessageId, m.Type, m.Payload,
-                m.OccurredAt, m.ProcessedAt, m.Attempts, m.LastError))
+                m.OccurredAt, m.ProcessedAt, m.Attempts, m.LastError, m.ParkedAt, m.NextAttemptAt))
             .ToListAsync(ct);
 
         return new Page<OutboxMessageDto>(rows, total, page.Number, page.Size);

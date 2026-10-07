@@ -1,5 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Auth;
+using Folio.Application.Common;
 using Folio.Application.Outbox;
 using Folio.Application.Users;
 using Folio.Domain.Common;
@@ -20,6 +21,7 @@ public static class AdministrationUseCaseTests
         await DeletingAnAccount(w);
         await RenamingAPasskey(w);
         await RetryingAnOutboxMessage(w);
+        await TheAccountLooksAfterItself(w);
     }
 
     private static async Task DeletingAnAccount(TestWorld w)
@@ -174,6 +176,154 @@ public static class AdministrationUseCaseTests
             if (expected is null) Check.Ok(result, what);
             else Check.Fails(result, expected, what);
         }
+    }
+
+    private static async Task TheAccountLooksAfterItself(TestWorld w)
+    {
+        Check.Section("Account / first-run setup, your own name and address");
+
+        var empty = new FakeUserRepository();
+        var closed = await new GetSetupStateHandler(empty).Handle(new GetSetupStateQuery(), default);
+        Check.True(closed.IsSuccess && closed.Value.Open, "setup is open while no account exists");
+        Check.True((await new GetSetupStateHandler(w.Users).Handle(new GetSetupStateQuery(), default)).Value.Open == false,
+            "and closed once one does");
+
+        var me = Some.User().WithEmail("self@example.com").Named("Self").Build();
+        me.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("self-password-long")).Value);
+        w.Users.Items[me.Id] = me;
+
+        var rename = new UpdateMyAccountHandler(w.Users, w.Uow);
+        Check.Ok(await rename.Handle(new UpdateMyAccountCommand(me.Id.Value, "  Self, renamed "), default),
+            "an account renames itself");
+        Check.True(me.DisplayName == "Self, renamed", "trimmed");
+        Check.Fails(await rename.Handle(new UpdateMyAccountCommand(me.Id.Value, " "), default),
+            "user.name", "but not to nothing");
+
+        var move = new ChangeMyEmailHandler(w.Users, w.Hasher, w.Uow, w.Clock);
+        Check.Fails(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "elsewhere@example.com", "wrong-password"), default),
+            "auth.current_password_required", "moving the address needs the current password");
+        Check.True(me.FailedAttempts == 1, "and a wrong one is counted like a failed sign-in");
+        Check.Fails(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "not an address", "self-password-long"), default),
+            "email.invalid", "an address that is not one is refused");
+        Check.Fails(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "delete-admin@example.com", "self-password-long"), default),
+            "user.email_taken", "and so is somebody else's");
+        Check.Ok(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "Elsewhere@Example.com", "self-password-long"), default),
+            "with the password, it moves");
+        Check.True(me.Email.Value == "elsewhere@example.com", "lower-cased like every address here");
+
+        Check.Section("Account / the last administrator stays one");
+
+        var only = new TestWorld();
+        var admin = Some.User().WithEmail("only-admin@example.com").AsRole(UserRole.Administrator).Build();
+        var helper = Some.User().WithEmail("helper@example.com").Build();
+        only.Users.Items[admin.Id] = admin;
+        only.Users.Items[helper.Id] = helper;
+
+        var update = new UpdateUserHandler(only.Users, only.Uow);
+        Check.Fails(await update.Handle(new UpdateUserCommand(admin.Id.Value, admin.Id.Value, "Admin", "Owner"), default),
+            "user.last_administrator", "the only administrator cannot demote themselves");
+        Check.True(admin.Role == UserRole.Administrator, "and is still one");
+        Check.Ok(await update.Handle(new UpdateUserCommand(admin.Id.Value, admin.Id.Value, "Admin, renamed", "Administrator"), default),
+            "while renaming themselves, keeping the role, is fine");
+
+        Check.Ok(await update.Handle(new UpdateUserCommand(admin.Id.Value, helper.Id.Value, "Helper", "Administrator"), default),
+            "once another account is made an administrator");
+        Check.Ok(await update.Handle(new UpdateUserCommand(admin.Id.Value, admin.Id.Value, "Admin", "Owner"), default),
+            "the first may step down");
+
+        // The second is now the last. Suspension and deletion are refused for yourself anyway, so
+        // the rule shows here only in the order it runs: the self-refusal speaks first.
+        Check.Fails(await new SuspendUserHandler(only.Users, only.Uow).Handle(
+                new SuspendUserCommand(helper.Id.Value, helper.Id.Value, null), default),
+            "user.self_suspend", "the last administrator suspending themselves hears the self rule first");
+        Check.True(await UserAccess.IsLastActiveAdministrator(only.Users, helper, default),
+            "and the rule itself knows who is last");
+        Check.True(!await UserAccess.IsLastActiveAdministrator(only.Users, admin, default),
+            "and that an owner is never the last administrator");
+
+        Check.Section("Two-factor / recovery codes, and confirming before switching it off");
+
+        const string secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        Totp.TryDecodeBase32(secret, out var key);
+        string Now() => Totp.Generate(key, w.Clock.UtcNow.ToUnixTimeSeconds() / 30);
+
+        var guarded = Some.User().WithEmail("tf-owner@example.com").Build();
+        guarded.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("tf-password-long")).Value);
+        w.Users.Items[guarded.Id] = guarded;
+
+        var enabled = await new EnableTwoFactorHandler(w.Users, w.Uow, w.Clock).Handle(
+            new EnableTwoFactorCommand(guarded.Id.Value, secret, Now()), default);
+        Check.True(enabled.IsSuccess && enabled.Value.Codes.Count == 10 && guarded.RecoveryCodesLeft == 10,
+            "enrolling answers ten recovery codes, and the account keeps their digests");
+
+        var signIn = new SignInHandler(w.Users, w.Hasher, w.Uow, w.Clock);
+        Check.Ok(await signIn.Handle(new SignInCommand("tf-owner@example.com", "tf-password-long", enabled.Value.Codes[0]), default),
+            "a recovery code signs in where the authenticator's code would");
+        Check.Fails(await signIn.Handle(new SignInCommand("tf-owner@example.com", "tf-password-long", enabled.Value.Codes[0]), default),
+            "auth.two_factor_invalid", "once");
+
+        var disable = new DisableTwoFactorHandler(w.Users, w.Hasher, w.Uow, w.Clock);
+        Check.Fails(await disable.Handle(new DisableTwoFactorCommand(guarded.Id.Value), default),
+            "auth.confirmation_required", "switching it off needs more than the session");
+        var failedBefore = guarded.FailedAttempts;
+        Check.Fails(await disable.Handle(new DisableTwoFactorCommand(guarded.Id.Value, "wrong-password", "000000"), default),
+            "auth.confirmation_required", "and a wrong password and code are both refused");
+        Check.True(guarded.FailedAttempts == failedBefore + 1, "counted as a failed sign-in");
+
+        var regenerate = new RegenerateRecoveryCodesHandler(w.Users, w.Hasher, w.Uow, w.Clock);
+        Check.Fails(await regenerate.Handle(new RegenerateRecoveryCodesCommand(guarded.Id.Value), default),
+            "auth.confirmation_required", "a new set needs the same confirmation");
+        var regenerated = await regenerate.Handle(new RegenerateRecoveryCodesCommand(guarded.Id.Value, Code: Now()), default);
+        Check.True(regenerated.IsSuccess && !regenerated.Value.Codes.Intersect(enabled.Value.Codes).Any(),
+            "and with the authenticator's code, ten new ones replace the old");
+
+        Check.Ok(await disable.Handle(new DisableTwoFactorCommand(guarded.Id.Value, "tf-password-long"), default),
+            "the password confirms switching it off");
+        Check.True(!guarded.TwoFactorEnabled && guarded.RecoveryCodesLeft == 0, "and the codes go with it");
+        Check.Fails(await disable.Handle(new DisableTwoFactorCommand(guarded.Id.Value, "tf-password-long"), default),
+            "user.totp_absent", "switching off what is off says so");
+        Check.Fails(await regenerate.Handle(new RegenerateRecoveryCodesCommand(guarded.Id.Value, "tf-password-long"), default),
+            "user.totp_absent", "and there is nothing to recover without it");
+
+        Check.Section("Outbox / an administrator sees state, not secrets");
+
+        Check.True(PayloadMask.Apply("{\"Token\":\"abc\",\"inner\":{\"apiSecret\":\"x\",\"Password\":\"p\"},"
+                                     + "\"list\":[{\"code\":\"123\"}],\"countryCode\":\"GE\",\"Email\":\"a@b.c\"}")
+                   == "{\"Token\":\"•••\",\"inner\":{\"apiSecret\":\"•••\",\"Password\":\"•••\"},"
+                      + "\"list\":[{\"code\":\"•••\"}],\"countryCode\":\"GE\",\"Email\":\"a@b.c\"}",
+            "tokens, secrets, passwords and codes are masked at any depth, and a country code is not");
+        Check.True(PayloadMask.Apply("{\"slug\":\"a-page\"}") == "{\"slug\":\"a-page\"}",
+            "a payload with nothing to hide comes back untouched");
+        Check.True(PayloadMask.Apply("not json") == "not json" && PayloadMask.Apply(string.Empty) == string.Empty,
+            "and one that is not JSON is shown as it is");
+
+        var reader = new ListedOutbox();
+        var listed = await new ListOutboxHandler(reader, w.Users).Handle(
+            new ListOutboxQuery(admin.Id.Value, "all", null, null), default);
+        Check.Fails(listed, "user.forbidden", "the list is an administrator's, and this one is in another world");
+
+        var worldAdmin = Some.User().WithEmail("mask-admin@example.com").AsRole(UserRole.Administrator).Build();
+        w.Users.Items[worldAdmin.Id] = worldAdmin;
+        var masked = await new ListOutboxHandler(reader, w.Users).Handle(
+            new ListOutboxQuery(worldAdmin.Id.Value, "parked", null, null), default);
+        Check.True(masked.IsSuccess && masked.Value.Items.Single().Payload.Contains("•••", StringComparison.Ordinal)
+                   && !masked.Value.Items.Single().Payload.Contains("plaintext", StringComparison.Ordinal)
+                   && masked.Value.Items.Single().ParkedAt is not null,
+            "the list masks the token and says when the message parked");
+    }
+
+    private sealed class ListedOutbox : IOutboxReader
+    {
+        public Task<Folio.Application.Common.Page<Folio.Application.Contracts.OutboxMessageDto>> List(
+            OutboxView view, Folio.Application.Common.PageRequest page, CancellationToken ct) =>
+            Task.FromResult(new Folio.Application.Common.Page<Folio.Application.Contracts.OutboxMessageDto>(
+                new[]
+                {
+                    new Folio.Application.Contracts.OutboxMessageDto(1, Guid.NewGuid(), "PasswordResetRequested",
+                        "{\"Token\":\"plaintext-token\"}", DateTimeOffset.UnixEpoch, null, 5, "smtp down",
+                        ParkedAt: DateTimeOffset.UnixEpoch),
+                },
+                1, page.Number, page.Size));
     }
 
     private sealed class ScriptedRetry : IOutboxRetry

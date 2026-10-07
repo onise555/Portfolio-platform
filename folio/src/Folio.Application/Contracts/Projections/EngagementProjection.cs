@@ -60,7 +60,7 @@ public static class EngagementProjection
     public static AccountDto ToAccount(User u) =>
         new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),
             u.TwoFactorEnabled, u.PasswordHash is not null, u.TimeZone, u.Locale, u.Avatar?.Value,
-            u.RegisteredAt, u.LastSignInAt);
+            u.RegisteredAt, u.LastSignInAt, u.RecoveryCodesLeft);
 
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 

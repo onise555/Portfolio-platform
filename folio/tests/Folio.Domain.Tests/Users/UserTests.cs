@@ -75,6 +75,61 @@ public static class UserTests
         Check.True(account.SecurityStamp != beforeSuspension,
             "suspending ends open sessions: otherwise it suspends only whoever is not signed in");
 
+        Check.Section("Users / recovery codes, the way back when the phone is gone");
+
+        var guarded = User.Register(EmailAddress.Create("guarded@example.com").Value,
+            "Guarded", UserRole.Owner, clock2).Value;
+        Check.Fails(guarded.IssueRecoveryCodes(), "user.totp_absent",
+            "there is nothing to recover without a second factor");
+        guarded.EnableTwoFactor(new string('s', 32));
+
+        var codes = guarded.IssueRecoveryCodes().Value;
+        Check.True(codes.Count == RecoveryCodes.Count && codes.Distinct().Count() == codes.Count
+                   && guarded.RecoveryCodesLeft == RecoveryCodes.Count,
+            $"ten distinct codes, and the account counts ten left ({guarded.RecoveryCodesLeft})");
+        Check.True(codes.All(c => c.Length == 11 && c[5] == '-' && !c.Any(ch => "01ilo".Contains(ch))),
+            "written as xxxxx-xxxxx, with no character that reads as another");
+
+        Check.True(!guarded.RedeemRecoveryCode("aaaaa-bbbbb"), "a code that was never issued opens nothing");
+        Check.True(guarded.RedeemRecoveryCode("  " + codes[3].ToUpperInvariant().Replace('-', ' ') + " "),
+            "an issued code is accepted however it is typed");
+        Check.True(!guarded.RedeemRecoveryCode(codes[3]) && guarded.RecoveryCodesLeft == 9,
+            "and only once");
+
+        var replaced = guarded.IssueRecoveryCodes().Value;
+        Check.True(!guarded.RedeemRecoveryCode(codes[0]) && guarded.RecoveryCodesLeft == 10,
+            "a new set retires the old one entirely");
+        guarded.DisableTwoFactor();
+        Check.True(guarded.RecoveryCodesLeft == 0 && !guarded.RedeemRecoveryCode(replaced[0]),
+            "and turning two-factor off takes the codes with it");
+
+        Check.Section("Users / moving the account to another address");
+
+        guarded.SetPassword(PasswordHash.FromHashed(new string('m', 60)).Value);
+        guarded.BeginPasswordReset(clock2, TimeSpan.FromHours(1));
+        var beforeMove = guarded.SecurityStamp;
+        Check.Ok(guarded.ChangeEmail(EmailAddress.Create("moved@example.com").Value), "the address moves");
+        Check.True(guarded.Email.Value == "moved@example.com" && guarded.PasswordResetDigest is null
+                   && guarded.SecurityStamp != beforeMove,
+            "a reset link sent to the old address dies with it, and every other session ends");
+        var unmoved = guarded.SecurityStamp;
+        Check.Ok(guarded.ChangeEmail(EmailAddress.Create("moved@example.com").Value), "moving to where it is changes nothing");
+        Check.True(guarded.SecurityStamp == unmoved, "and ends nobody's session");
+
+        Check.Section("Users / a reset lets a locked-out owner back in");
+
+        var locked = User.Register(EmailAddress.Create("locked-out@example.com").Value,
+            "Locked", UserRole.Administrator, clock2).Value;
+        locked.SetPassword(PasswordHash.FromHashed(new string('p', 60)).Value);
+        for (var i = 0; i < User.MaxFailedAttempts + 5; i++) locked.RecordFailedSignIn(clock2);
+        Check.True(locked.IsLockedOut(clock2), "fifteen failures lock the account for a while");
+        var resetToken = locked.BeginPasswordReset(clock2, TimeSpan.FromHours(1)).Value;
+        Check.Ok(locked.CompletePasswordReset(resetToken.Plaintext, PasswordHash.FromHashed(new string('q', 60)).Value, clock2),
+            "the owner resets the password from the link");
+        Check.True(!locked.IsLockedOut(clock2) && locked.FailedAttempts == 0,
+            "and the reset lifts the lock: proving the mailbox is a better answer than waiting a day");
+        Check.Ok(locked.RecordSignIn(clock2), "so the next sign-in works at once");
+
         Check.Section("Users / erasure keeps the id and nothing else");
 
         var leaver = User.Register(EmailAddress.Create("leaver@example.com").Value,

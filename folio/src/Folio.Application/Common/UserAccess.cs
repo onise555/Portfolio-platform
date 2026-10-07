@@ -26,6 +26,29 @@ public static class UserAccess
         return Result<User>.Ok(actor);
     }
 
+    /// <summary>
+    /// The instance's one rule about administrators: there is always at least one who can sign
+    /// in. Demoting, suspending or deleting the last would leave accounts nobody can manage,
+    /// shared taxonomy nobody can edit and a parked outbox nobody can release - with no route
+    /// back, because making an administrator takes one.
+    /// </summary>
+    public static readonly Error LastAdministrator = new("user.last_administrator",
+        "This is the last active administrator; make another account an administrator first.");
+
+    /// <summary>
+    /// Whether taking <paramref name="target"/> out of the active administrators would leave none.
+    /// Counted over the others, so a target that is not an active administrator never is.
+    /// </summary>
+    public static async Task<bool> IsLastActiveAdministrator(
+        IUserRepository users, User target, CancellationToken ct)
+    {
+        if (target.Role != UserRole.Administrator || target.Status != UserStatus.Active) return false;
+
+        var everyone = await users.List(ct);
+        return !everyone.Any(u => u.Id != target.Id
+                                  && u.Role == UserRole.Administrator && u.Status == UserStatus.Active);
+    }
+
     /// <summary>Any active account — enough to own portfolios and upload media, nothing more.</summary>
     public static async Task<Result<User>> RequireActiveUser(
         IUserRepository users, Guid? actorId, CancellationToken ct)

@@ -140,6 +140,13 @@ public sealed record CollectionItemsRequest(IReadOnlyList<Guid>? MediaIds);
 
 public sealed record TwoFactorRequest(string Secret, string? Code = null);
 
+/// <summary>What proves it is still the owner: the current password, or an authenticator or recovery code.</summary>
+public sealed record TwoFactorConfirmationRequest(string? Password = null, string? Code = null);
+
+public sealed record UpdateMyAccountRequest(string DisplayName);
+
+public sealed record ChangeEmailRequest(string Email, string Password);
+
 public sealed record LabelRequest(string? Label);
 
 public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);

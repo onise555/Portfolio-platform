@@ -253,6 +253,87 @@ public sealed class User : AggregateRoot<UserId>
             return Result.Fail(new Error("user.totp_absent", "Two-factor authentication is not enabled."));
 
         TotpSecret = null;
+
+        // The codes are a way round the second factor, so with no second factor they are a way
+        // round nothing - and kept, they would come back to life on the next enrolment.
+        _recoveryCodes = null;
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The digests of the recovery codes still unused, space separated. A field rather than a
+    /// property: nothing outside this type has any business with them, not even to read the
+    /// digests, and only the count is shown.
+    /// </summary>
+    private string? _recoveryCodes;
+
+    /// <summary>How many recovery codes are left, so the account screen can say when to make more.</summary>
+    public int RecoveryCodesLeft => string.IsNullOrEmpty(_recoveryCodes)
+        ? 0
+        : _recoveryCodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+    /// <summary>
+    /// A fresh set of recovery codes, replacing any left from before. Returned in the clear this
+    /// once and stored only as digests, so a set nobody wrote down is a set nobody can use - and
+    /// asking for a new one is how an owner who lost the sheet gets back to ten.
+    /// </summary>
+    public Result<IReadOnlyList<string>> IssueRecoveryCodes()
+    {
+        if (TotpSecret is null)
+            return Result<IReadOnlyList<string>>.Fail(
+                new Error("user.totp_absent", "Two-factor authentication is not enabled."));
+
+        var codes = RecoveryCodes.Generate();
+        _recoveryCodes = string.Join(' ', codes.Select(RecoveryCodes.DigestOf));
+        return Result<IReadOnlyList<string>>.Ok(codes);
+    }
+
+    /// <summary>
+    /// Spends one recovery code in place of an authenticator code. True and the code is gone, or
+    /// false and nothing changed. Compared in fixed time against every stored digest, so how long
+    /// a wrong guess takes says nothing about how close it was.
+    /// </summary>
+    public bool RedeemRecoveryCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrEmpty(_recoveryCodes)) return false;
+
+        var offered = System.Text.Encoding.UTF8.GetBytes(RecoveryCodes.DigestOf(code));
+        var stored = _recoveryCodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        var match = -1;
+        for (var i = 0; i < stored.Count; i++)
+        {
+            if (System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                    offered, System.Text.Encoding.UTF8.GetBytes(stored[i])))
+                match = i;
+        }
+
+        if (match < 0) return false;
+
+        stored.RemoveAt(match);
+        _recoveryCodes = stored.Count == 0 ? null : string.Join(' ', stored);
+        return true;
+    }
+
+    /// <summary>
+    /// Moves the account to another address. The caller proves it is the owner first - the
+    /// password, checked by the use case - because the address is where a reset link goes, and
+    /// whoever controls it controls the account.
+    ///
+    /// <para>Every other session ends and a pending reset is dropped: a link already sent to the
+    /// old address must not outlive the move, and a session that was there before the change is
+    /// exactly the one this protects against.</para>
+    /// </summary>
+    public Result ChangeEmail(EmailAddress email)
+    {
+        if (Status != UserStatus.Active)
+            return Result.Fail(new Error("user.not_active", "Only an active account can change its address."));
+
+        if (email == Email) return Result.Ok();
+
+        Email = email;
+        ClearPasswordReset();
         SecurityStamp = Guid.NewGuid();
         return Result.Ok();
     }
@@ -407,6 +488,7 @@ public sealed class User : AggregateRoot<UserId>
         SuspensionReason = null;
         PasswordHash = null;
         TotpSecret = null;
+        _recoveryCodes = null;
         _passkeys.Clear();
         ClearPasswordReset();
         ClearFailedSignIns();

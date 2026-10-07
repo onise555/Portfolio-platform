@@ -94,6 +94,13 @@ public abstract class UserCommandHandler<TCommand> : ICommandHandler<TCommand, b
     protected abstract Guid TargetOf(TCommand command);
     protected abstract Result Apply(User target, TCommand command);
 
+    /// <summary>
+    /// A refusal that needs to look past the one account - today only "not the last active
+    /// administrator". Runs before <see cref="Apply"/>, so nothing is half-applied when it fails.
+    /// </summary>
+    protected virtual Task<Result> Guard(User target, TCommand command, IUserRepository users, CancellationToken ct) =>
+        Task.FromResult(Result.Ok());
+
     public async Task<Result<bool>> Handle(TCommand command, CancellationToken ct)
     {
         var actor = await UserAccess.RequireActiveAdministrator(_users, ActorOf(command), ct);
@@ -104,6 +111,9 @@ public abstract class UserCommandHandler<TCommand> : ICommandHandler<TCommand, b
         var target = await _users.GetById(new UserId(TargetOf(command)), ct);
         if (target is null || target.Status == UserStatus.Deleted)
             return Result<bool>.Fail(ApplicationErrors.UserNotFound);
+
+        var guarded = await Guard(target, command, _users, ct);
+        if (guarded.IsFailure) return Result<bool>.Fail(guarded.Error);
 
         var applied = Apply(target, command);
         if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
@@ -119,6 +129,22 @@ public sealed class UpdateUserHandler : UserCommandHandler<UpdateUserCommand>
 
     protected override Guid ActorOf(UpdateUserCommand c) => c.ActorId;
     protected override Guid TargetOf(UpdateUserCommand c) => c.UserId;
+
+    /// <summary>
+    /// The one path that can reach the last administrator in practice: an administrator editing
+    /// their own account and choosing another role. Suspension and deletion of yourself are
+    /// refused outright; demoting yourself was not.
+    /// </summary>
+    protected override async Task<Result> Guard(
+        User target, UpdateUserCommand c, IUserRepository users, CancellationToken ct)
+    {
+        var role = Mapping.ToEnum<UserRole>(c.Role, "user.role");
+        if (role.IsFailure || role.Value == UserRole.Administrator) return Result.Ok();
+
+        return await UserAccess.IsLastActiveAdministrator(users, target, ct)
+            ? Result.Fail(UserAccess.LastAdministrator)
+            : Result.Ok();
+    }
 
     protected override Result Apply(User target, UpdateUserCommand c)
     {
@@ -141,6 +167,18 @@ public sealed class SuspendUserHandler : UserCommandHandler<SuspendUserCommand>
 
     protected override Guid ActorOf(SuspendUserCommand c) => c.ActorId;
     protected override Guid TargetOf(SuspendUserCommand c) => c.UserId;
+
+    /// <summary>
+    /// Yourself is left to <see cref="Apply"/>, which says so in its own words; anybody else who is
+    /// the last active administrator is refused here. The caller is an active administrator, so
+    /// this holds by construction today - it is checked anyway, so the rule does not depend on
+    /// the self-refusal staying exactly where it is.
+    /// </summary>
+    protected override async Task<Result> Guard(
+        User target, SuspendUserCommand c, IUserRepository users, CancellationToken ct) =>
+        c.ActorId != c.UserId && await UserAccess.IsLastActiveAdministrator(users, target, ct)
+            ? Result.Fail(UserAccess.LastAdministrator)
+            : Result.Ok();
 
     protected override Result Apply(User target, SuspendUserCommand c) =>
         c.ActorId == c.UserId
@@ -169,10 +207,10 @@ public sealed class ReactivateUserHandler : UserCommandHandler<ReactivateUserCom
 /// instead (<see cref="User.Erase"/>): address, name, password, second factor and passkeys
 /// gone, the status says Deleted, sign-in is refused, and the user list stops showing it.</para>
 ///
-/// <para>Three refusals, in the order a person would hit them. Not yourself, for the reason
-/// suspension refuses it - and that rule is also what keeps the last administrator: the caller
-/// has to be an active administrator, may not be the one deleted, and so is always still there
-/// afterwards. Not someone who owns a portfolio, because a portfolio is owned by exactly one
+/// <para>Refusals, in the order a person would hit them. Not yourself, for the reason
+/// suspension refuses it. Not the last active administrator - which the self-refusal already
+/// guarantees, since the caller is one and stays, but is checked by the same rule demotion and
+/// suspension use. Not someone who owns a portfolio, because a portfolio is owned by exactly one
 /// account and an erased one can never sign in to look after it; deleting the account would
 /// strand the site, still published, with nobody able to change it.</para>
 /// </summary>
@@ -203,6 +241,9 @@ public sealed class DeleteUserHandler : ICommandHandler<DeleteUserCommand, bool>
         var target = await _users.GetById(new UserId(c.UserId), ct);
         if (target is null || target.Status == UserStatus.Deleted)
             return Result<bool>.Fail(ApplicationErrors.UserNotFound);
+
+        if (await UserAccess.IsLastActiveAdministrator(_users, target, ct))
+            return Result<bool>.Fail(UserAccess.LastAdministrator);
 
         var owned = await _portfolios.ListByOwner(target.Id, ct);
         if (owned.Count > 0)

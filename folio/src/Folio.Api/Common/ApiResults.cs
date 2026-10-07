@@ -97,6 +97,7 @@ public static class ApiResults
                            // owns a portfolio: each is fine as a request and refused for the
                            // state the thing is in, which a re-read shows and a re-edit cannot fix.
                            or "already_processed" or "redacted" or "owns_portfolio"
+                           or "last_administrator"
                 => StatusCodes.Status409Conflict,
 
             _ => StatusCodes.Status400BadRequest
