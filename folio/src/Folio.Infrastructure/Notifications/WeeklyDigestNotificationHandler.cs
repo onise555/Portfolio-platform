@@ -6,6 +6,7 @@ using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace Folio.Infrastructure.Notifications;
 
@@ -16,6 +17,9 @@ namespace Folio.Infrastructure.Notifications;
 /// </summary>
 public sealed class WeeklyDigestNotificationHandler : NotificationHandler
 {
+    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
+    private static readonly CultureInfo Georgian = CultureInfo.GetCultureInfo("ka-GE");
+
     public WeeklyDigestNotificationHandler(FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger<WeeklyDigestNotificationHandler> logger)
         : base(db, senders, logger) { }
 
@@ -43,7 +47,11 @@ public sealed class WeeklyDigestNotificationHandler : NotificationHandler
             due.PortfolioId,
             NotificationKind.WeeklyDigest,
             Urgency.Low,
-            new Text($"Your week, {weekStart:d MMM} to {weekStart.AddDays(6):d MMM}", $"თქვენი კვირა, {weekStart:d MMM} – {weekStart.AddDays(6):d MMM}"),
+            // Each language in its own culture, not the server's: on a machine set to Georgian the
+            // English subject read "20 ივლ to 26 ივლ", and on an English one the Georgian read "Jul".
+            new Text(
+                string.Create(English, $"Your week, {weekStart:d MMM} to {weekStart.AddDays(6):d MMM}"),
+                string.Create(Georgian, $"თქვენი კვირა, {weekStart:d MMM} – {weekStart.AddDays(6):d MMM}")),
             new Text(digest.Sentence, Digests.Georgian(digest)));
     }
 }

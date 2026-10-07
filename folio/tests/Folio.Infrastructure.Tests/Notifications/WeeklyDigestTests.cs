@@ -51,6 +51,10 @@ public static class WeeklyDigestTests
 
         // The handler: the week before the Monday, against the week before that.
         var recorder = new Recorder();
+        // Run under a Georgian culture on every machine: the English subject once came out
+        // "20 ივლ to 26 ივლ" on a server set to Georgian, and an English CI runner never saw it.
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("ka-GE");
         await using (var db = harness.NewContext())
         {
             var handler = new WeeklyDigestNotificationHandler(db, new INotificationSender[] { recorder }, NullLogger<WeeklyDigestNotificationHandler>.Instance);
@@ -62,6 +66,7 @@ public static class WeeklyDigestTests
                 OccurredAt = clock.UtcNow,
             }, default);
         }
+        System.Globalization.CultureInfo.CurrentCulture = culture;
         Check.True(recorder.Sent?.Subject == "Your week, 20 Jul to 26 Jul", $"the subject names the week ({recorder.Sent?.Subject})");
         Check.True(recorder.Sent?.Body == "340 visits, +40% on the week before; top source www.linkedin.com; top page /work/subtitle-translator; 3 CV downloads.",
             $"and the body is SPEC 16.3's sentence from the rollups ({recorder.Sent?.Body})");

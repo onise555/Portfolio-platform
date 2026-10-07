@@ -70,7 +70,11 @@ public sealed class LocalMediaStorage : IMediaStorage
         // stored file is never the dangerous one.
         bytes = MetadataStripper.Strip(bytes, extension);
 
-        var key = $"{_clock.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{extension}";
+        // Invariant: "/" in a .NET date format is the culture's date separator, so on a server set
+        // to Georgian the folder came out "2026.09" instead of "2026/09". Stored keys keep working;
+        // new ones are the same on every machine.
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{_clock.UtcNow:yyyy/MM}/{Guid.NewGuid():N}{extension}");
         var path = ResolvePath(key);
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
