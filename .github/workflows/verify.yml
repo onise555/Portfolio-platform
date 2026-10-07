@@ -1,4 +1,5 @@
-# The four suites, on every push and every pull request.
+# The four suites and the front end's production build, on every pull request and every push to
+# main.
 #
 # They already run on a laptop and that is the problem: a guardrail nobody runs is a comment.
 # The documentation rules in particular only bite when they execute, and the whole point of them
@@ -11,10 +12,15 @@
 
 name: verify
 
+# A push to main and a pull request, not every push to every branch: a commit on a branch with a
+# pull request open would otherwise run twice, once for each event, and on a private repository
+# the second run is minutes paid for an answer already given. A branch without a pull request
+# runs by hand (Actions -> verify -> Run workflow).
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   suites:
@@ -152,3 +158,33 @@ jobs:
           name: test-results
           path: folio/TestResults/*.trx
           if-no-files-found: warn
+
+  # The Angular workspace. The guardrails above read its source - FIELD-COVERAGE, the routes - but
+  # nothing compiled it, so a template that no longer type-checks against the API's schema was
+  # green here. The production configuration, because it is the one that deploys: it adds the
+  # SSR server bundle and the budgets the development build skips. Karma is not run: the only
+  # spec is the one the CLI scaffolded, and it still looks for "Hello, folio-app".
+  frontend:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: folio-app
+
+    env:
+      NG_CLI_ANALYTICS: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: folio-app/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Production build
+        run: npx ng build
