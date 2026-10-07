@@ -78,7 +78,9 @@
 .folio-button--primary:hover:not(:disabled) { border-color: var(--folio-accent); background: var(--folio-accent); color: #ffffff; }
 .folio-button--primary folio-icon { color: inherit; }
 
-.folio-button--small { min-block-size: 32px; padding: 0 var(--folio-space-3); font-size: var(--folio-step--1); }
+/* 36px to the eye, 44px to the finger: the hit area reaches past the edge without moving the layout. */
+.folio-button--small { position: relative; min-block-size: 36px; padding: 0 var(--folio-space-3); font-size: var(--folio-step--1); }
+.folio-button--small::after { content: ''; position: absolute; inset: -4px 0; }
 
 /*
  * Arrival. A page's content fades up 6px over the medium duration when the route changes -

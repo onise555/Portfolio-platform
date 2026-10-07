@@ -1,0 +1,445 @@
+<title>Folio — დიზაინის სპეციფიკაცია</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Noto+Sans+Georgian:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column with a sticky contents rail on wide screens; the spec is styled in the palette it specifies. */
+:root {
+  --bg: #F6F5F1; --surface: #FFFFFF; --raised: #EFEDE7; --line: #E2DFD6; --control: #87857E;
+  --muted: #5F5E58; --ink: #171614; --accent: #B8102B; --ok: #1E8A52; --warn: #9A6200;
+  --display: "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
+  --text: "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141416; --surface: #1C1C1F; --raised: #242428; --line: #323237; --control: #737279;
+  --muted: #A3A29C; --ink: #EDECE7; --accent: #FF5A63; --ok: #3DD68C; --warn: #F2B13D; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #141416; --surface: #1C1C1F; --raised: #242428; --line: #323237; --control: #737279;
+  --muted: #A3A29C; --ink: #EDECE7; --accent: #FF5A63; --ok: #3DD68C; --warn: #F2B13D; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 96px; display: grid; gap: 40px; }
+@media (min-width: 1000px) { .wrap { grid-template-columns: 220px minmax(0, 1fr); align-items: start; } }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); font-size: 14px; display: none; }
+@media (min-width: 1000px) { nav.toc { display: grid; gap: 2px; } }
+nav.toc a { color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 8px; }
+nav.toc a:hover { color: var(--ink); background: var(--raised); }
+main { min-width: 0; display: grid; gap: 56px; }
+header.top { display: grid; gap: 12px; max-width: 66ch; }
+h1 { font-family: var(--display); font-size: clamp(30px, 4vw, 42px); line-height: 1.1; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 26px; line-height: 1.2; font-weight: 600; margin: 0; text-wrap: balance; }
+h3 { font-size: 18px; font-weight: 600; margin: 0; }
+p { margin: 0; max-width: 70ch; }
+.lead { font-size: 18px; color: var(--muted); }
+section { display: grid; gap: 18px; scroll-margin-top: 24px; }
+.eyebrow { font-size: 13px; color: var(--accent); font-weight: 600; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 72ch; }
+ul.plain li::marker { color: var(--muted); }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.box h3 { font-size: 16px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 620px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; background: var(--raised); }
+tr:last-child td { border-bottom: 0; }
+td code, p code, li code { font-family: var(--mono); font-size: 13px; background: var(--raised); padding: 1px 6px; border-radius: 6px; }
+.num { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+.sw { display: inline-block; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); vertical-align: middle; margin-right: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--raised); color: var(--muted); }
+.pill.yes { color: var(--ok); } .pill.no { color: var(--accent); }
+.demo { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { font: 500 15px/1 var(--text); height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.sec { background: var(--surface); color: var(--ink); border-color: var(--control); }
+.btn.sec:hover { border-color: var(--ink); background: var(--raised); color: var(--ink); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--ink); }
+.btn.ghost:hover { background: var(--raised); color: var(--ink); }
+.btn.sm { height: 36px; padding: 0 14px; font-size: 14px; }
+.btn:focus-visible, a:focus-visible { outline: 3px solid color-mix(in oklab, var(--accent) 45%, transparent); outline-offset: 2px; }
+.lnk { color: var(--ink); font-weight: 600; text-decoration: none; transition: color .15s; }
+.lnk:hover { color: var(--accent); }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { font-size: 14px; font-weight: 500; }
+.field input { font: 400 15px var(--text); height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--control); background: var(--surface); color: var(--ink); }
+.field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent); }
+.field small { color: var(--muted); font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; transition: border-color .2s; max-width: 340px; }
+.card:hover { border-color: var(--control); }
+.card .cover { aspect-ratio: 16/10; max-width: 100%; background: var(--raised); position: relative; overflow: hidden; }
+.card .cover i { position: absolute; inset: 0; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 22%, var(--raised)), var(--raised) 60%); transition: transform .5s cubic-bezier(.2,0,0,1); }
+.card:hover .cover i { transform: scale(1.03); }
+.card .chips { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
+.card .chips span { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--ink); }
+.card .body { padding: 16px; display: grid; gap: 6px; }
+.card .meta { font-size: 13px; color: var(--muted); }
+.card .title { font-family: var(--display); font-size: 19px; font-weight: 600; line-height: 1.25; }
+.card .sum { font-size: 15px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.logo { width: 28px; height: 28px; border-radius: 8px; background: var(--raised); display: grid; place-items: center; font: 700 11px var(--mono); }
+.skel { background: linear-gradient(90deg, var(--raised), color-mix(in oklab, var(--raised) 60%, var(--surface)), var(--raised)); background-size: 200% 100%; border-radius: 8px; animation: sh 1.4s linear infinite; }
+@keyframes sh { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } .card .cover i, .btn { transition: none; } }
+.callout { border: 1px solid var(--line); background: var(--raised); border-radius: 14px; padding: 16px 18px; display: grid; gap: 6px; }
+.callout b { font-weight: 600; }
+.decide { display: grid; gap: 8px; }
+footer.end { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="შინაარსი">
+  <a href="#principles">პრინციპები</a>
+  <a href="#palette">ფერთა პალიტრა</a>
+  <a href="#type">შრიფტი და ზომები</a>
+  <a href="#space">ბადე და დაშორებები</a>
+  <a href="#icons">აიქონები და ლოგოები</a>
+  <a href="#components">ღილაკები, ბმულები, ველები</a>
+  <a href="#cards">ქარდები</a>
+  <a href="#motion">მოძრაობა და გადასვლები</a>
+  <a href="#effects">გრადიენტები და ეფექტები</a>
+  <a href="#links">ბმულები და routing</a>
+  <a href="#loading">ჩატვირთვა</a>
+  <a href="#header">ჰედერი და ფუთერი</a>
+  <a href="#pages">გვერდები</a>
+  <a href="#contact">Contact</a>
+  <a href="#sliders">სლაიდერები</a>
+  <a href="#themes">ღია და ბნელი</a>
+  <a href="#share">Share ბმულები</a>
+  <a href="#feedback">ფიდბექი</a>
+  <a href="#admin">ადმინ პანელი</a>
+  <a href="#control">რა იმართება ადმინიდან</a>
+  <a href="#remove">რას ვაშორებთ</a>
+  <a href="#accept">მიღების კრიტერიუმები</a>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">Folio · დიზაინის ეტაპის კონტრაქტი · 2026-10-08</span>
+  <h1>Folio — დიზაინის სპეციფიკაცია</h1>
+  <p class="lead">ყველაფერი, რაც დიზაინის ეტაპზე აიწყობა: ფერი, შრიფტი, ბადე, ყოველი კომპონენტის ზომა და მდგომარეობა, მოძრაობა, ჩატვირთვა, თითოეული გვერდი ტელეფონზე და დესკტოპზე, ღია და ბნელ თემაში, ადმინი და ის, რაც ადმინიდან იმართება. ეს გვერდი თავადაც ამ პალიტრით და შრიფტითაა აწყობილი.</p>
+  <p>რიცხვები ზუსტია და გაზომილი (კონტრასტი WCAG-ის ფორმულით). ყველა ღირებულება ხდება CSS ტოკენი და ბექენდის თემის ველი, ასე რომ ადმინიდან იცვლება კოდის გარეშე.</p>
+</header>
+
+<section id="principles">
+  <h2>პრინციპები</h2>
+  <div class="grid">
+    <div class="box"><h3>ნამუშევარი პირველია</h3><p>ფოტო, ვიდეო და ტექსტი ქმნის ხასიათს. ინტერფეისი ჩუმია: თბილი ქაღალდი, ღრმა მელანი, ერთი წითელი.</p></div>
+    <div class="box"><h3>ერთი სისტემა ყველგან</h3><p>ერთი ქარდი, ერთი ღილაკი, ერთი ბადე. რაც ერთხელ განისაზღვრა, ყველა გვერდზე ერთნაირად მუშაობს.</p></div>
+    <div class="box"><h3>მოძრაობა მიზნით</h3><p>მოძრაობა ხსნის, საიდან სად გადავედით. დეკორაციული ანიმაცია არ არის. Reduced motion ყველგან.</p></div>
+    <div class="box"><h3>ყველაფერი ბექენდიდან</h3><p>ფერი, ზომა, განლაგება, სლაიდერი, ქარდი, მოძრაობა — ადმინიდან, ცოცხალი გადახედვით, კოდის შეხების გარეშე.</p></div>
+  </div>
+</section>
+
+<section id="palette">
+  <h2>ფერთა პალიტრა — A, Paper and beacon</h2>
+  <p>არსებულის დახვეწა: ზედაპირის სამი დონე, ბნელი რეჟიმი რბილი ნახშირისფერია (არა შავი), წითელი მხოლოდ აქცენტად. ფორმის ველის ჩარჩოს ცალკე ტოკენი აქვს, რომ 3:1 კონტრასტი ჰქონდეს (WCAG 1.4.11).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>ტოკენი</th><th>ღია</th><th>ბნელი</th><th>სად</th><th>კონტრასტი (ღია / ბნელი)</th></tr></thead>
+    <tbody>
+      <tr><td><code>--folio-bg</code></td><td><span class="sw" style="background:#F6F5F1"></span><span class="num">#F6F5F1</span></td><td><span class="sw" style="background:#141416"></span><span class="num">#141416</span></td><td>გვერდის ფონი</td><td class="num">—</td></tr>
+      <tr><td><code>--folio-surface</code></td><td><span class="sw" style="background:#FFFFFF"></span><span class="num">#FFFFFF</span></td><td><span class="sw" style="background:#1C1C1F"></span><span class="num">#1C1C1F</span></td><td>ქარდი, პანელი, ველი</td><td class="num">—</td></tr>
+      <tr><td><code>--folio-raised</code></td><td><span class="sw" style="background:#EFEDE7"></span><span class="num">#EFEDE7</span></td><td><span class="sw" style="background:#242428"></span><span class="num">#242428</span></td><td>hover, ჩიპი, ჩონჩხი, ცხრილის თავი</td><td class="num">—</td></tr>
+      <tr><td><code>--folio-line</code></td><td><span class="sw" style="background:#E2DFD6"></span><span class="num">#E2DFD6</span></td><td><span class="sw" style="background:#323237"></span><span class="num">#323237</span></td><td>გამყოფი, ქარდის ჩარჩო</td><td class="num">დეკორაციული</td></tr>
+      <tr><td><code>--folio-control</code></td><td><span class="sw" style="background:#87857E"></span><span class="num">#87857E</span></td><td><span class="sw" style="background:#737279"></span><span class="num">#737279</span></td><td>input, select, checkbox, მეორადი ღილაკის ჩარჩო</td><td class="num">3.7 / 3.6 ზედაპირზე</td></tr>
+      <tr><td><code>--folio-text-muted</code></td><td><span class="sw" style="background:#5F5E58"></span><span class="num">#5F5E58</span></td><td><span class="sw" style="background:#A3A29C"></span><span class="num">#A3A29C</span></td><td>მეტა, აღწერა, ლეიბლი</td><td class="num">6.0 / 7.2 ფონზე</td></tr>
+      <tr><td><code>--folio-text</code></td><td><span class="sw" style="background:#171614"></span><span class="num">#171614</span></td><td><span class="sw" style="background:#EDECE7"></span><span class="num">#EDECE7</span></td><td>ტექსტი, მთავარი ღილაკი</td><td class="num">16.6 / 15.6</td></tr>
+      <tr><td><code>--folio-accent</code></td><td><span class="sw" style="background:#B8102B"></span><span class="num">#B8102B</span></td><td><span class="sw" style="background:#FF5A63"></span><span class="num">#FF5A63</span></td><td>hover, აქტიური, ჯილდო, ფოკუსი</td><td class="num">6.1 / 6.0</td></tr>
+      <tr><td><code>--folio-ok</code> (ადმინი)</td><td><span class="sw" style="background:#1E8A52"></span><span class="num">#1E8A52</span></td><td><span class="sw" style="background:#3DD68C"></span><span class="num">#3DD68C</span></td><td>„Live“, გამოქვეყნებული</td><td class="num">წერტილი/აიქონი</td></tr>
+      <tr><td><code>--folio-warn</code> (ადმინი)</td><td><span class="sw" style="background:#9A6200"></span><span class="num">#9A6200</span></td><td><span class="sw" style="background:#F2B13D"></span><span class="num">#F2B13D</span></td><td>„ყურადღება“, ელოდება</td><td class="num">5.1 / 9.0</td></tr>
+    </tbody></table></div>
+  <ul class="plain">
+    <li>წითელი არასდროს არის დიდი ფართობი: ის არის hover, აქტიური ტაბი, ჯილდოს ჩიპი, ფოკუსის რგოლი, ბმულის ფერი hover-ზე.</li>
+    <li>ფონზე რჩება მსუბუქი, ფიქსირებული განათება (უკვე არსებობს), ზედაპირები კი მინისებურია მხოლოდ ჰედერსა და მოდალებზე.</li>
+    <li>სტატუსის ფერები (მწვანე, ქარვისფერი) მხოლოდ ადმინშია.</li>
+  </ul>
+</section>
+
+<section id="type">
+  <h2>შრიფტი და ზომები</h2>
+  <p>ერთი ოჯახი ორი ოპტიკური ზომით: Bricolage Grotesque (ლათინური) და Noto Sans Georgian (ქართული), ერთი ხაზზე, ერთ ზომაზე. JetBrains Mono მხოლოდ კოდსა და რიცხვით ცხრილებში. ორი წონა ტექსტში (400, 500) და ერთი სათაურებში (600).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>როლი</th><th>ტელეფონი</th><th>დესკტოპი</th><th>line-height</th><th>წონა</th><th>სად</th></tr></thead>
+    <tbody>
+      <tr><td>Display</td><td class="num">36px</td><td class="num">52px</td><td class="num">1.05</td><td>600</td><td>Home-ზე სახელი/თეზისი, ერთხელ</td></tr>
+      <tr><td>Page title</td><td class="num">30px</td><td class="num">40px</td><td class="num">1.1</td><td>600</td><td>Work, About, ქეის-სტადის სათაური</td></tr>
+      <tr><td>Section title</td><td class="num">23px</td><td class="num">28px</td><td class="num">1.2</td><td>600</td><td>სექციის სათაური</td></tr>
+      <tr><td>Card title</td><td class="num">18px</td><td class="num">19px</td><td class="num">1.25</td><td>600</td><td>ქარდი, სიის სათაური</td></tr>
+      <tr><td>Lead</td><td class="num">17px</td><td class="num">19px</td><td class="num">1.5</td><td>400</td><td>შესავალი აბზაცი</td></tr>
+      <tr><td>Body</td><td class="num">16px</td><td class="num">17px</td><td class="num">1.65</td><td>400</td><td>ტექსტი, 66 სიმბოლომდე სიგანე</td></tr>
+      <tr><td>UI</td><td class="num">15px</td><td class="num">15px</td><td class="num">1.3</td><td>500</td><td>ღილაკი, ნავიგაცია, ტაბი</td></tr>
+      <tr><td>Meta</td><td class="num">13px</td><td class="num">13px</td><td class="num">1.4</td><td>400</td><td>თარიღი, ტექნოლოგია, ლეიბლი</td></tr>
+    </tbody></table></div>
+  <ul class="plain">
+    <li>სათაურებს <code>text-wrap: balance</code>, აბზაცებს <code>text-wrap: pretty</code>.</li>
+    <li>ქართული ტექსტი იმავე ზომაზე და ხაზზეა; uppercase და letter-spacing ქართულზე არასდროს.</li>
+    <li>შრიფტები self-hosted <code>woff2</code>, <code>font-display: swap</code>, ლათინური სუბსეტი preload-ით; რიცხვები სვეტებში <code>tabular-nums</code>.</li>
+  </ul>
+</section>
+
+<section id="space">
+  <h2>ბადე და დაშორებები</h2>
+  <div class="grid">
+    <div class="box"><h3>დაშორების სკალა (8px ბადე)</h3><p class="num">4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 · 128</p><p>შიდა დაშორება 4–24, ელემენტებს შორის 16–32, სექციებს შორის 64 (ტელეფონი) / 96 (დესკტოპი) / 128 (Home-ის მთავარი გადასვლა).</p></div>
+    <div class="box"><h3>კონტეინერი</h3><p>მაქსიმუმ 1200px; გვერდითი დაშორება 16 (ტელეფონი), 24 (ტაბლეტი), 32 (დესკტოპი). ტექსტური სვეტი 66 სიმბოლო.</p></div>
+    <div class="box"><h3>Breakpoint-ები</h3><p class="num">0 · 600 · 960 · 1280</p><p>სვეტები: 4 / 8 / 12; ბადის gap 16 / 20 / 24. სექციები container query-ით, რომ ადმინის გადახედვა ზუსტი იყოს.</p></div>
+    <div class="box"><h3>კუთხეები, ჩარჩო, ჩრდილი</h3><p>კუთხე: ჩიპი 999, ღილაკი/ველი 10, ქარდი 14, მოდალი 18. ჩარჩო ყოველთვის 1px. ჩრდილი მხოლოდ მცურავზე (მენიუ, მოდალი, toast).</p></div>
+  </div>
+  <p>Layout-ისთვის flex ერთ ხაზზე განლაგებისთვის (ჰედერი, ღილაკების რიგი, მეტა), grid ორ განზომილებაში (ქარდების ბადე, ქეის-სტადის სხეული და rail, ადმინის რედაქტორი). გვერდები და მათი ნაწილები სემანტიკურია: <code>header</code>, <code>nav</code>, <code>main</code>, <code>article</code> ქეის-სტადისთვის და ყოველი ქარდისთვის, <code>section</code> სათაურით, <code>aside</code> rail-ისთვის, <code>footer</code>; <code>span</code> მხოლოდ ტექსტში, <code>div</code> მხოლოდ layout-ისთვის.</p>
+</section>
+
+<section id="icons">
+  <h2>აიქონები და ლოგოები</h2>
+  <div class="grid">
+    <div class="box"><h3>UI აიქონები</h3><p>ერთი ნაკრები (Lucide-ის გეომეტრია), ხაზი 2px, ზომა 18px ტექსტთან, 20px ცალკე ღილაკში, 16px მეტაში. ფერი ტექსტის ფერია; აქტიურზე წითელი. აიქონი მარტო არასდროს: ან წარწერა, ან aria-label.</p></div>
+    <div class="box"><h3>ბრენდის ლოგოები</h3><p>მხოლოდ ნამდვილი ლოგო საკუთარ ფერებში (Simple Icons + Devicon). ფილა 28 / 36 / 44px, კუთხე 8 / 10 / 12, ფონი <code>raised</code>. ასო მხოლოდ მაშინ, როცა ბრენდს ლოგო არ აქვს.</p></div>
+    <div class="box"><h3>ბნელ თემაში</h3><p>მუქი ლოგო (GitHub, Unity, X) ტექსტის ფერით იხატება, სხვები საკუთარი ფერით რჩება.</p></div>
+  </div>
+</section>
+
+<section id="components">
+  <h2>ღილაკები, ბმულები, ველები</h2>
+  <div class="demo" aria-label="ღილაკების ნიმუში">
+    <button class="btn" type="button">Get in touch</button>
+    <button class="btn sec" type="button">See the work</button>
+    <button class="btn ghost" type="button">Cancel</button>
+    <button class="btn sm sec" type="button">Small</button>
+    <a class="lnk" href="#components">Read the case study</a>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>ელემენტი</th><th>ზომა</th><th>ჩვეულებრივი</th><th>Hover</th><th>Focus</th><th>Disabled / Busy</th></tr></thead>
+    <tbody>
+      <tr><td>მთავარი ღილაკი</td><td class="num">44 · padding 0 20 · r10 · 15/500</td><td>მელნის ფონი</td><td>წითელი ფონი, 150ms</td><td>3px წითელი რგოლი 45%</td><td>45% გამჭვირვალე; busy-ზე spinner და „Saving…“</td></tr>
+      <tr><td>მეორადი</td><td class="num">44 · ჩარჩო 1px control</td><td>ზედაპირი</td><td>ჩარჩო მელანი, ფონი raised</td><td>იგივე რგოლი</td><td>იგივე</td></tr>
+      <tr><td>Ghost</td><td class="num">44 · ჩარჩოს გარეშე</td><td>გამჭვირვალე</td><td>raised ფონი</td><td>იგივე</td><td>იგივე</td></tr>
+      <tr><td>პატარა</td><td class="num">36 · padding 0 14 · 14/500</td><td colspan="4">ზემოთა ვარიანტების მცირე ზომა, ცხრილებში და ბარათებში</td></tr>
+      <tr><td>საშიში</td><td class="num">44</td><td>გამჭვირვალე, წითელი ტექსტი</td><td>წითელი ფონი 8%</td><td>იგივე</td><td>ყოველთვის დადასტურებით</td></tr>
+      <tr><td>ბმული</td><td>ტექსტის ზომა</td><td>ტექსტის ფერი, 600 წონა ტექსტში</td><td>წითელი, ხაზის გარეშე</td><td>რგოლი</td><td>—</td></tr>
+      <tr><td>ველი (input)</td><td class="num">44 · padding 0 14 · r10</td><td>ჩარჩო control</td><td>ჩარჩო მელანი</td><td>ჩარჩო მელანი + 3px წითელი 22%</td><td>შეცდომაზე წითელი ჩარჩო და ტექსტი ქვემოთ</td></tr>
+      <tr><td>Checkbox / switch</td><td class="num">20 / 36×20</td><td>ჩარჩო control</td><td>ჩარჩო მელანი</td><td>რგოლი</td><td>პარამეტრებისთვის switch, სიებისთვის checkbox</td></tr>
+      <tr><td>Select</td><td class="num">44</td><td colspan="4">input-ის მსგავსი, ჩევრონის აიქონით; ჩამონათვალი ყოველთვის <code>[selected]</code>-ით</td></tr>
+      <tr><td>ჩიპი / თეგი</td><td class="num">32 · r999 · 13/500</td><td>raised</td><td>ჩარჩო მელანი</td><td>რგოლი</td><td>არჩეულზე მელნის ფონი</td></tr>
+    </tbody></table></div>
+  <div class="grid">
+    <div class="field"><label for="demo-email">Email</label><input id="demo-email" type="email" value="onise@folio.dev"><small>ლეიბლი ზემოთ, დახმარება ქვემოთ, შეცდომა ქვემოთ წითლად.</small></div>
+    <div class="callout"><b>ფორმები</b><p>Reactive Forms ტიპიზებული კონტროლებით. ვალიდაცია ბექენდის წესების ასლია; შეცდომა ველის ქვეშ ჩანს პირველი Save-ის მცდელობის შემდეგ. შეუნახავი ცვლილებით გასვლისას ადმინი გეკითხება.</p></div>
+  </div>
+</section>
+
+<section id="cards">
+  <h2>ქარდები</h2>
+  <div class="grid">
+    <article class="card" aria-label="ნიმუში: ნამუშევრის ქარდი">
+      <div class="cover"><i></i><div class="chips"><span>Game</span><span style="color:var(--accent)">Best narrative</span></div></div>
+      <div class="body">
+        <span class="meta">Unity · Windows, Web · 2025</span>
+        <span class="title">Signal Loss</span>
+        <span class="sum">A radio operator who cannot leave the tower, and the night the signal comes back.</span>
+        <div class="foot"><span class="logo" aria-hidden="true">U</span><span class="logo" aria-hidden="true">C#</span><span style="margin-left:auto">Case study</span></div>
+      </div>
+    </article>
+    <div class="card" aria-hidden="true">
+      <div class="cover skel" style="border-radius:0"></div>
+      <div class="body"><span class="skel" style="height:12px;width:45%"></span><span class="skel" style="height:18px;width:70%"></span><span class="skel" style="height:12px;width:95%"></span><span class="skel" style="height:12px;width:80%"></span></div>
+    </div>
+    <div class="box">
+      <h3>ქარდის ანატომია</h3>
+      <ul class="plain">
+        <li>ყდა 16:10, კუთხე 14, შიდა დაშორება 16.</li>
+        <li>ყდაზე ზემოთ: ტიპი და ჯილდო (თუ აქვს).</li>
+        <li>მეტა: ტექნოლოგია/პლატფორმა · წელი (Engineer-ის ხედით: პრაქტიკა · ტიპი).</li>
+        <li>სათაური 2 ხაზი, აღწერა 2 ხაზი — ყველა ქარდი ერთი სიმაღლისაა.</li>
+        <li>ქვემოთ ნამდვილი ლოგოები (მაქს. 4, მეტზე „+2“).</li>
+        <li>Hover: ჩარჩო control ფერად, ყდა 1.03-მდე 500ms-ში. Focus: რგოლი მთელ ქარდზე. მთელი ქარდი ერთი ბმულია.</li>
+        <li>ჩატვირთვისას ჩონჩხი იმავე ზომით — გვერდი არ ხტება.</li>
+        <li>CardSpec-ით ადმინიდან: ფორმა (Flat, Elevated, Outlined, Glass, Bare), პროპორცია, სურათის fit, სლოტების ჩვენება და რიგი, ზომა, მოძრაობა.</li>
+      </ul>
+    </div>
+  </div>
+  <p>სიის რიგი (გამოცდილება, განათლება, სერტიფიკატი, ჯილდო, ენა, უნარი) იგივე სისტემაა: მარცხნივ ლოგო 44px, შუაში სათაური და მეტა, მარჯვნივ თარიღი; ტელეფონზე თარიღი მეტაში გადადის.</p>
+</section>
+
+<section id="motion">
+  <h2>მოძრაობა და გადასვლები</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>ტოკენი</th><th>მნიშვნელობა</th><th>სად</th></tr></thead>
+    <tbody>
+      <tr><td><code>--folio-duration-small</code></td><td class="num">150ms</td><td>hover, ფერი, ჩარჩო</td></tr>
+      <tr><td><code>--folio-duration-medium</code></td><td class="num">300ms</td><td>გამოჩენა, ტაბი, მენიუ</td></tr>
+      <tr><td><code>--folio-duration-large</code></td><td class="num">500ms</td><td>გვერდის გადასვლა, ყდის ზუმი</td></tr>
+      <tr><td><code>--folio-ease</code></td><td class="num">cubic-bezier(0.2, 0, 0, 1)</td><td>ყველგან, გარდა spring-ისა</td></tr>
+      <tr><td>Intensity (თემიდან)</td><td class="num">0.75× · 1× · 1.25×</td><td>ყველა ხანგრძლივობის მამრავლი</td></tr>
+    </tbody></table></div>
+  <ul class="plain">
+    <li><b>Routing:</b> ყოველი ნავიგაცია View Transition-ია. ქარდის ყდა გადაიქცევა ქეის-სტადის მთავარ სურათად (shared element, 500ms); დანარჩენი გვერდი 300ms-ში გაქრება და გამოჩნდება.</li>
+    <li><b>გამოჩენა:</b> სექცია ეკრანზე შემოსვლისას ჩანს ხილული მდგომარეობიდან (opacity 0.001 არასდროს): 8px ზემოთ აწევა + ფერის შემოსვლა, 300ms; ქარდები 40ms stagger-ით, მაქსიმუმ 6 ერთად.</li>
+    <li><b>Hover:</b> მხოლოდ ფერი, ჩარჩო და ყდის მცირე ზუმი. ტექსტი არ ხტება და ზომა არ იცვლება.</li>
+    <li><b>Face-ის შეცვლა:</b> ქარდები თავიანთი ადგილიდან ახალზე გადაინაცვლებს (View Transition), ქარდი, რომელიც ახალ face-ს არ ეკუთვნის, ქრება.</li>
+    <li><b>Keyframes:</b> მხოლოდ MotionSpec-დან (ადმინიდან): Fade, Rise, Slide, Grow, Focus, Tilt; hover/press-ზე Lift, Brighten, Dim, Pulse. კლავიატურის ფოკუსზეც უკრავს.</li>
+    <li><b>Reduced motion:</b> ყველა ხანგრძლივობა 1ms; სლაიდერის ავტოპლეი, 3D და პარალაქსი გამორთულია; MotionSpec-ის fallback თავისით იწყობა.</li>
+  </ul>
+</section>
+
+<section id="effects">
+  <h2>გრადიენტები და ეფექტები</h2>
+  <p>ეფექტი ერთ ადგილას და მიზნით, რომ საიტი „AI-ს აწყობილს“ არ ჰგავდეს: არანაირი იისფერ-ლურჯი ჰირო, neon glow ან ყველაფერზე ერთნაირი ჩრდილი.</p>
+  <div class="grid">
+    <div class="box"><h3>ფონის სინათლე</h3><p>ერთი ფიქსირებული, ძალიან რბილი სინათლე ზედა მარცხენა კუთხეში (მელნის 6%) და მეორე მარჯვნივ (წითლის 4%). ის ჩანს მხოლოდ მინისებური ჰედერისა და მოდალის მიღმა.</p></div>
+    <div class="box"><h3>ყდის scrim</h3><p>ყდაზე ჩიპების ქვეშ 0→35% მუქი გრადიენტი, მხოლოდ მაშინ, როცა ფოტო ღიაა — რომ ჩიპი ყოველთვის იკითხებოდეს.</p></div>
+    <div class="box"><h3>მინა (glass)</h3><p>მხოლოდ ჰედერი, მენიუ და მოდალი: ზედაპირი 82% + blur 14px + 1px ზედა სინათლე. Reduced transparency-ზე გაუმჭვირვალე.</p></div>
+    <div class="box"><h3>მარცვალი</h3><p>ბნელ თემაში ფონზე 2% ფოტოგრაფიული მარცვალი (SVG noise, 4KB) — ეკრანი ქაღალდს ჰგავს და არა პლასტმასს. ღია თემაში არ არის.</p></div>
+    <div class="box"><h3>ჯილდო</h3><p>ერთადერთი „ბრწყინვა“: ჯილდოს ჩიპზე წითელი წერტილი 3px რგოლით. სხვაგან glow არ არის.</p></div>
+    <div class="box"><h3>რაც არ არის</h3><p>Gradient-ტექსტი, ფერადი ჰირო, აფეთქებადი ჩრდილები, emoji მარკერები, ყველაფრის ცენტრში დასმა.</p></div>
+  </div>
+</section>
+
+<section id="links">
+  <h2>ბმულები და routing</h2>
+  <ul class="plain">
+    <li>შიდა ბმული ყოველთვის <code>routerLink</code>: გვერდი არ გადაიტვირთება, View Transition მუშაობს, hover/focus-ზე შემდეგი გვერდი წინასწარ იტვირთება. <code>href</code>-ით შიდა ბმული არსად.</li>
+    <li>Face და ენა მისამართში რჩება (<code>?as=</code>, <code>?lang=</code>) — ყველა შიდა ბმული მათ ინახავს; ფილტრები Work-ზე მისამართშია, Back ღილაკი სწორად მუშაობს.</li>
+    <li>გარე ბმული: <code>rel="noopener"</code>, ახალ ტაბში მხოლოდ სხვა საიტზე, და პატარა „↗“ აიქონი (არა ტექსტური ისარი).</li>
+    <li>აქტიური გვერდი <code>aria-current="page"</code> + ვიზუალური მარკერი; scroll ზემოთ ბრუნდება ახალ გვერდზე, Back-ზე კი იქ, სადაც იყავი.</li>
+    <li>ნამდვილი 404 და 410 სტატუსები სერვერიდან, ძველი მისამართები redirect-ით ახალზე.</li>
+  </ul>
+</section>
+
+<section id="loading">
+  <h2>ჩატვირთვა</h2>
+  <div class="grid">
+    <div class="box"><h3>სერვერი და ბრაუზერი</h3><p>საჯარო გვერდები SSR-ით, hydration-ით; ადმინი მხოლოდ ბრაუზერში და lazy (ვიზიტორი ადმინის კოდს არ იწერს). ყოველი გვერდი ცალკე lazy chunk.</p></div>
+    <div class="box"><h3>სურათები</h3><p>srcset ბექენდის რენდიციებიდან (AVIF/WebP), sizes ბადიდან; პირველი ქარდი და ქეის-სტადის ყდა <code>eager</code> + <code>fetchpriority="high"</code>, დანარჩენი <code>lazy</code>; width/height ყოველთვის; blur placeholder; ფოკუსის წერტილი ჭრისას.</p></div>
+    <div class="box"><h3>ვიდეო</h3><p>poster ყოველთვის, <code>preload="metadata"</code>, ხმა გამორთული autoplay-ზე, subtitles <code>&lt;track&gt;</code>-ით, YouTube/Vimeo კი poster-ით და „Play here“ დაჭერამდე iframe არ იტვირთება.</p></div>
+    <div class="box"><h3>ჩონჩხები</h3><p>ყოველ გვერდს თავისი ფორმის ჩონჩხი: Home-ის ჰირო და ქარდების რიგი, Work-ის ბადე, ქეის-სტადის ყდა და ტექსტი, ადმინის ცხრილები. ტექსტი „Loading…“ არსად.</p></div>
+    <div class="box"><h3>Defer და prefetch</h3><p>ეკრანის ქვემოთ სექციები (Orbit, Testimonials, Platform) <code>@defer (on viewport)</code>; ქეის-სტადის ბმულზე hover/focus-ზე წინასწარ ჩატვირთვა.</p></div>
+    <div class="box"><h3>შეცდომა</h3><p>ყოველ გვერდზე: გასაგები წინადადება, „Try again“ და ბმულები სხვაგან. ნამდვილი 404 სტატუსით. 429-ზე „ცოტა ხანში სცადე“.</p></div>
+  </div>
+  <p>სამიზნე (ტელეფონი, 4G): LCP 2.5 წამზე ნაკლები, CLS 0.05-ზე ნაკლები, INP 200ms-ზე ნაკლები; Home-ის საწყისი JS 180KB-ზე ნაკლები (gzip).</p>
+</section>
+
+<section id="header">
+  <h2>ჰედერი და ფუთერი</h2>
+  <div class="grid">
+    <div class="box"><h3>ჰედერი, დესკტოპი</h3><ul class="plain"><li>მარცხნივ სახელი (UI 16/600).</li><li>გვერდით ერთი კომპაქტური „Viewing as Fullstack ▾“ — ოთხი ჩიპის ნაცვლად.</li><li>მარჯვნივ Work, About, Contact (აქტიურზე მელანი და 2px წითელი ხაზი ქვემოთ — ეს ტაბის მარკერია, არა hover-ის ხაზი).</li><li>ბოლოს ერთი „Get in touch“.</li><li>64px სიმაღლე, sticky, სქროლზე მინისებური ფონი.</li><li>ძებნის ველი არ არის; Ctrl/⌘ K რჩება.</li></ul></div>
+    <div class="box"><h3>ჰედერი, ტელეფონი</h3><ul class="plain"><li>სახელი და მენიუს ღილაკი (44px).</li><li>მენიუ ქვემოდან ამოსრიალდება: Work, About, Contact, face-ის არჩევა, Get in touch.</li><li>ქვედა ტაბ-ბარი 4 ღილაკით რჩება, მეხუთე „More“ — მფლობელის გვერდებისთვის.</li></ul></div>
+    <div class="box"><h3>ფუთერი</h3><ul class="plain"><li>დამამთავრებელი წინადადება (Section title ზომით).</li><li>ელფოსტა, როგორც მთავარი მოწოდება, აქცენტის ფერით.</li><li>ნამდვილი სოციალური ლოგოები 36px ფილებში.</li><li>ქალაქი · „Open to work“.</li><li>ერთი პატარა ხაზი: © სახელი · „How this site is built“.</li><li>ბმულების სვეტები, llms.txt და sitemap არ ჩანს.</li></ul></div>
+  </div>
+</section>
+
+<section id="pages">
+  <h2>გვერდები</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>გვერდი</th><th>რა და რა რიგით</th><th>ტელეფონი</th><th>დესკტოპი</th></tr></thead>
+    <tbody>
+      <tr><td><b>Home</b></td><td>ჰირო (თეზისი + face-ის ხაზი + ორი ღილაკი + რჩეული ნამუშევრის სურათი) → რჩეული ნამუშევრები → About-ის მოკლე ვერსია → უნარები ლოგოებით → References → Contact → „How this site is built“. რიგი და ხილვადობა ადმინის Sections-იდან.</td><td>ერთი სვეტი; ჰირო ტექსტით იწყება, სურათი ქვემოთ; ქარდები ერთ სვეტში</td><td>ჰირო 7/5 სვეტად; ქარდები 3 სვეტად; სექციებს შორის 96px</td></tr>
+      <tr><td><b>Work</b></td><td>სათაური და რაოდენობა → ფილტრები (Type, Practice, Tag — მხოლოდ ის, რაც არსებობს) → ქარდების ბადე → pager.</td><td>ფილტრები ჰორიზონტალურად სქროლავს; 1 სვეტი</td><td>ფილტრები sticky; 3 სვეტი</td></tr>
+      <tr><td><b>ქეის-სტადი</b></td><td>მეტა → სათაური → შესავალი → ყდა ან ფილმი → სხეული (ბლოკები) და rail (ტიპი, როლი, გუნდი, სტეკი ლოგოებით, ბმულები, ჯილდოები) → სცენები (storyboard, სისტემები, გალერეა, წარმოება) → References → Related → წინა/შემდეგი.</td><td>rail სხეულის თავზე, დაკეცილი „About this piece“</td><td>სხეული 8 სვეტი, rail 4 სვეტი sticky</td></tr>
+      <tr><td><b>About</b></td><td>ვინ ვარ + ფოტო → გამოცდილება → განათლება → სერტიფიკატები → ჯილდოები → უნარები → ენები → References → Contact. თუ სექცია არ შექმნილა მაგრამ მონაცემი არის, ავტომატურად ჩანს.</td><td>ერთი სვეტი, თარიღი მეტაში</td><td>სათაური მარცხნივ 4 სვეტი, შინაარსი 8 სვეტი</td></tr>
+      <tr><td><b>Contact</b></td><td>„Write to me“ (პირადი შეტყობინება) / „Leave a reference“ (თესტიმონიალი) როგორც ორი რეჟიმი → CV ელფოსტით (თუ ხელმისაწვდომია) → სოციალური ლოგოები.</td><td>ერთი სვეტი</td><td>ფორმა 7 სვეტი, კონტაქტები 5</td></tr>
+      <tr><td><b>Share</b></td><td>„Sent by Onise for …“ → მფლობელის შესავალი → შერჩეული ნამუშევრები → პროფილის ნაწილები → კონტაქტი. noindex.</td><td>ერთი სვეტი</td><td>ქარდები 2–3 სვეტი</td></tr>
+      <tr><td><b>404</b></td><td>გასაგები წინადადება, ძებნა, ბმულები Work და Home.</td><td colspan="2">ნამდვილი 404 სტატუსი</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="contact">
+  <h2>Contact — რა რჩება, რა მიდის</h2>
+  <div class="grid">
+    <div class="box"><h3>რჩება</h3><ul class="plain"><li>ერთი სათაური და ერთი წინადადება: ვისთვის ხარ ღია (ხელმისაწვდომობა ბექენდიდან).</li><li>ელფოსტა დიდად, Copy ღილაკით; ტელეფონი მხოლოდ თუ მფლობელმა გამოაქვეყნა.</li><li>ორი რეჟიმი ერთ ფორმაში: „A note to me“ (პირადი) და „A reference“ (რეკომენდაცია, შეფასებით).</li><li>CV ელფოსტით, მხოლოდ თუ ელფოსტა მუშაობს, თორემ ბმული /cv-ზე.</li><li>სოციალური ბმულები ნამდვილი ლოგოებით, ქალაქი და დროის ზონა („Tbilisi, UTC+4“).</li></ul></div>
+    <div class="box"><h3>მიდის</h3><ul class="plain"><li>მყარად ჩაწერილი დაპირებები („I answer within a day“).</li><li>„Email is the fastest way“, როცა ელფოსტა არ არის.</li><li>გამეორებული ბმულები, რომლებიც ფუთერშიც არის.</li><li>ცარიელი ველები და „—“ მონაცემის არარსებობისას.</li><li>გაგზავნის ღილაკის ჩუმი გამორთვა — ყოველ ველს თავისი შეცდომა.</li></ul></div>
+    <div class="box"><h3>გაგზავნის შემდეგ</h3><p>ფორმის ადგილას დადასტურება: „მიღებულია — ვუპასუხებ შენს ელფოსტაზე“ (ან ანონიმურზე „მადლობა“), ღილაკით „დაწერე კიდევ ერთი“. მფლობელს Telegram/ელფოსტა შეტყობინება.</p></div>
+  </div>
+</section>
+
+<section id="sliders">
+  <h2>სლაიდერები</h2>
+  <div class="grid">
+    <div class="box"><h3>Orbit (Home)</h3><ul class="plain"><li>რჩეული ნამუშევრები 3D რკალზე, წინა ქარდი სრული ზომით, გვერდითები 0.86×, 12° დახრა.</li><li>მართვა: drag, ისრები, წერტილები (44px სამიზნე), Pause/Play როცა ავტოპლეი ჩართულია.</li><li>ავტოპლეი AutoplayMs-ით, ჩერდება hover-ზე, ფოკუსზე, ფარულ ტაბზე; reduced motion-ზე გამორთულია.</li><li>ეკრანის მკითხველი მხოლოდ ხელით გადატრიალებას ისმენს.</li><li>ტელეფონზე ბრტყელი swipe, 3D-ის გარეშე.</li></ul></div>
+    <div class="box"><h3>Carousel (ნებისმიერი სექცია)</h3><ul class="plain"><li>ზოლი snap-ით (Start, Center, End), წინა/შემდეგი ღილაკები, „3 of 8“.</li><li>Loop, ინერცია (drag-ის სიჩქარე × dragInertia), ბორბალი (გვერდი, სლაიდი ან იგნორი).</li><li>Tilt და depth მხოლოდ დესკტოპზე და მოძრაობის ნებით.</li><li>კლავიატურა: ისრები, Home, End.</li></ul></div>
+    <div class="box"><h3>Marquee და Scene3D</h3><ul class="plain"><li>Marquee ჩერდება hover-სა და ფოკუსზე და აქვს Pause.</li><li>Scene3D: ფენები სიღრმეზე, მოძრაობს მაუსითა და სქროლით, განათება თემის როლებიდან.</li></ul></div>
+  </div>
+</section>
+
+<section id="themes">
+  <h2>ღია და ბნელი</h2>
+  <ul class="plain">
+    <li>ნაგულისხმევად სისტემის პარამეტრი; ღია თემა მთავარია და მასზე იწყობა ყველაფერი.</li>
+    <li>ბნელი არ არის ინვერსია: ზედაპირები ნაბიჯ-ნაბიჯ ღიავდება (bg → surface → raised), ჩრდილის ნაცვლად ჩარჩოა, ფოტოები ოდნავ (6%) მუქდება, რომ ეკრანი არ ანათებდეს.</li>
+    <li>ყველა ტექსტური წყვილი AA-ს აკმაყოფილებს ორივე თემაში (ზემოთ ცხრილი); ბნელში ლოგოების წესი ზემოთაა.</li>
+    <li>ადმინში თემის გადამრთველი ხელით (System, Light, Dark).</li>
+  </ul>
+</section>
+
+<section id="share">
+  <h2>Share ბმულები</h2>
+  <div class="grid">
+    <div class="box"><h3>აწყობა ცოცხალი გადახედვით</h3><p>მარცხნივ ფორმა, მარჯვნივ ზუსტად ის, რასაც მიმღები დაინახავს — იმავე წესებით, რასაც სერვერი იყენებს, ნამდვილი ქარდებით, ტელეფონისა და დესკტოპის ზომაზე. ზემოთ შეჯამება: „5 ნამუშევარი, Engineer-ის ხედით, შენი შესავალით, ვადა 30 დღე“.</p></div>
+    <div class="box"><h3>რას ირჩევ</h3><ul class="plain"><li>ვისთვის (ლეიბლი, მიმღებს ჩანს „for …“).</li><li>რომელი ნამუშევრები: არჩევით, პრაქტიკით, თეგით; დრაფტები ჩართვით.</li><li>Lens (Recruiter, Engineer, Client) — რომელი ბლოკები ჩანს და რა გამოიკვეთება.</li><li>რომელით გაიხსნას, რა რიგით.</li><li>შესავალი, ვადა, პროფილის ნაწილები.</li></ul></div>
+    <div class="box"><h3>შემდეგ</h3><p>„Open as the recipient“, +30 დღე, Revoke, „Make another like it“, ნახვების რაოდენობა და ბოლო ნახვა, Telegram-ის შეტყობინება ნახვაზე.</p></div>
+  </div>
+</section>
+
+<section id="feedback">
+  <h2>ფიდბექი — ვინ ტოვებს და რა ხდება</h2>
+  <div class="grid">
+    <div class="box"><h3>ვის შეუძლია</h3><p>ფორმა ჩანს მხოლოდ თუ ადმინში „Accept feedback“ ჩართულია. „Allow anonymous“-ზე ელფოსტა არ არის სავალდებულო. ადამიანის შემოწმება Turnstile-ით; IP-ზე ლიმიტი.</p></div>
+    <div class="box"><h3>ორი სახე</h3><p><b>პირადი შეტყობინება</b> (Write to me) — არასდროს ქვეყნდება, ადმინში „Mark handled“ და ელფოსტით პასუხი. <b>რეკომენდაცია</b> (Leave a reference) — შეფასება 1–5, თანხმობა „შეგიძლია გამოაქვეყნო ჩემი სახელით“, როლი და კომპანია, რომელ ნამუშევარზეა.</p></div>
+    <div class="box"><h3>მოდერაცია</h3><p>„Hold for approval“-ზე რეკომენდაცია ელოდება; AI-ის ავტო-შემოწმება ცუდს ფილტრავს. Approve / Reject სიიდან. გამოქვეყნებული ჩანს About-ზე, Home-ზე და შესაბამის ქეის-სტადიზე; მფლობელს შეუძლია საჯარო პასუხი. ადამიანის მოთხოვნით მისი მონაცემის ექსპორტი და წაშლა.</p></div>
+  </div>
+</section>
+
+<section id="admin">
+  <h2>ადმინ პანელი</h2>
+  <div class="grid">
+    <div class="box"><h3>ნავიგაცია</h3><p>17 სექცია ჯგუფებად (Content, Audience, Site, You), ტაბები ეკრანის თავზე, Jump to (Ctrl/⌘ K), ქვემოთ „Site is live / draft“ და ვინ ხარ. ტელეფონზე მენიუ ქვემოდან.</p></div>
+    <div class="box"><h3>Overview</h3><p>ზემოთ 4 ფილა (ვიზიტები, ელოდება, Share ნახვები, დრაფტები) → 30 დღის გრაფიკი → „Worth a look“ → ელოდება შენ → ბოლოს გახსნილი ბმულები. ყოველი რიცხვი ბმულია შესაბამის ეკრანზე. წუთში ერთხელ ახლდება.</p></div>
+    <div class="box"><h3>სიის ეკრანი</h3><p>სათაური + რაოდენობა + მთავარი ღილაკი („New piece“) → ფილტრები და ძებნა → ცხრილი ესკიზით, სტატუსის ჩიპით და რიგის ქმედებებით (⋯ მენიუ) → pager. ცარიელზე: რა არის ეს და პირველი ნაბიჯის ღილაკი.</p></div>
+    <div class="box"><h3>რედაქტორის ეკრანი</h3><p>ორი სვეტი: მარცხნივ პანელები (Basics, Content, Facets, Search & address, Awards, History), მარჯვნივ sticky ინფო და Publish. ქვემოთ sticky შენახვის ზოლი, როცა რამე შეცვლილია. ცოცხალი გადახედვა სადაც შედეგი ვიზუალურია.</p></div>
+    <div class="box"><h3>ფორმის ელემენტები</h3><p>ზემოთა ცხრილის ზომებით; პანელი surface, კუთხე 14, შიდა 24; სექციებს შორის 32. Toast ქვედა მარჯვენა კუთხეში, 4 წამი, „Undo“ სადაც შეიძლება.</p></div>
+    <div class="box"><h3>ლოგინი</h3><p>ორი ნაწილი: მარცხნივ პორტფოლიოს რჩეული სურათი და სახელი, მარჯვნივ ფორმა (ელფოსტა, პაროლი, Keep me signed in, Sign in, passkey). ტელეფონზე მხოლოდ ფორმა სახელით.</p></div>
+  </div>
+</section>
+
+<section id="control">
+  <h2>რა იმართება ადმინიდან</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>რა</th><th>სად</th><th>გადახედვა</th></tr></thead>
+    <tbody>
+      <tr><td>ფერები, შრიფტები, ზომების სკალა, კუთხეები, მოძრაობა</td><td>Look → Themes</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>სექციების რიგი, ხილვადობა, ვისთვის (lens)</td><td>Layout → Sections</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>განლაგება (Grid … Orbit), სლაიდერის ყველა პარამეტრი, breakpoint-ები</td><td>Layout → Sections / ნამუშევრის Layout</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>ქარდი (ფორმა, პროპორცია, სლოტები, ზომა, მოძრაობა)</td><td>Layout → Sections</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>ბლოკის სტილი და მოძრაობა</td><td>ნამუშევარი / გვერდი → ბლოკი → Design</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>Face-ები, მათი პრაქტიკები და რიგი</td><td>Profile & history → Profile</td><td><span class="pill">ბმული /?as=</span></td></tr>
+      <tr><td>Share ბმულის შემადგენლობა</td><td>Share links</td><td><span class="pill yes">ცოცხალი</span></td></tr>
+      <tr><td>ტაქსონომია (ტექნოლოგია, ხელსაწყო, თეგი, პრაქტიკა), ლოგო, ბმული, გაერთიანება</td><td>Tags & categories</td><td><span class="pill">ლოგოს გადახედვა</span></td></tr>
+      <tr><td>SEO, მისამართი, redirect-ები, ძებნაში ხილვადობა</td><td>Site settings</td><td><span class="pill">Google-ის ნიმუში</span></td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="remove">
+  <h2>რას ვაშორებთ</h2>
+  <ul class="plain">
+    <li>ძებნის ველი ჰედერიდან; ოთხი face-ის ჩიპი ჰედერში; ბმულების სვეტები და llms.txt/sitemap ფუთერში.</li>
+    <li>ისრები ბმულების ტექსტში; hover-ის ხაზი; ასოები ლოგოების ნაცვლად.</li>
+    <li>მყარად ჩაწერილი ტექსტები („all green“, „I answer within a day“); ტექსტი „Loading…“.</li>
+    <li>ცარიელი საჯარო სექციები („No awards yet.“) — ცარიელი სექცია არ ჩანს.</li>
+    <li>დეველოპერის სიტყვები ადმინში (enum-ები, GUID-ები, კონფიგის გასაღებები).</li>
+  </ul>
+</section>
+
+<section id="accept">
+  <h2>მიღების კრიტერიუმები</h2>
+  <ul class="plain">
+    <li>ყოველი გვერდი შემოწმებულია 375, 768 და 1280px-ზე, ღია და ბნელ თემაში, სქრინშოტით.</li>
+    <li>კლავიატურით ყველაფერი მისაწვდომია, ფოკუსი ყოველთვის ჩანს; reduced motion-ზე არაფერი მოძრაობს.</li>
+    <li>არცერთი ჰორიზონტალური სქროლი, არცერთი ხტომა ჩატვირთვისას (CLS 0.05-ზე ნაკლები).</li>
+    <li>ყველა ტექსტური წყვილი AA; ველის ჩარჩო 3:1.</li>
+    <li>ადმინის ყველა ეკრანს აქვს loading, empty, error და success მდგომარეობა.</li>
+    <li>ხელახალი აუდიტი ნულოვან ხარვეზს აჩვენებს.</li>
+  </ul>
+</section>
+
+<footer class="end">Folio · docs/DESIGN-PASS.html · ეს გვერდი დიზაინის ეტაპის კონტრაქტია; ცვლილება ჯერ აქ, მერე კოდში.</footer>
+</main>
+</div>

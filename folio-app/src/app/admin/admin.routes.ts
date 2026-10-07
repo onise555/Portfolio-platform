@@ -25,7 +25,7 @@ export const routes: Routes = [
       { path: 'work/:id', loadComponent: () => import('./work-editor').then(m => m.WorkEditor), canDeactivate: [leaveUnsaved], title: 'Edit piece', data: { section: 'work' } },
       { path: 'media', loadComponent: () => import('./media-library').then(m => m.MediaLibrary), canDeactivate: [leaveUnsaved], title: 'Media', data: { section: 'media' } },
       { path: 'media/collections', loadComponent: () => import('./media/media-collections').then(m => m.MediaCollections), canDeactivate: [leaveUnsaved], title: 'Collections', data: { section: 'media' } },
-      { path: 'media/register', loadComponent: () => import('./media/media-register').then(m => m.MediaRegister), canDeactivate: [leaveUnsaved], title: 'Register a stored file', data: { section: 'media' } },
+      { path: 'system/media-register', loadComponent: () => import('./media/media-register').then(m => m.MediaRegister), canDeactivate: [leaveUnsaved], title: 'Register a stored file', data: { section: 'advanced' } },
       { path: 'media/:id', loadComponent: () => import('./media/media-detail').then(m => m.MediaDetail), canDeactivate: [leaveUnsaved], title: 'Media', data: { section: 'media' } },
       { path: 'profile', loadComponent: () => import('./profile-editor').then(m => m.ProfileEditor), canDeactivate: [leaveUnsaved], title: 'Profile', data: { section: 'profile' } },
       { path: 'portfolio/new', loadComponent: () => import('./portfolio/new-portfolio').then(m => m.NewPortfolio), canDeactivate: [leaveUnsaved], title: 'A new portfolio', data: { section: 'profile' } },

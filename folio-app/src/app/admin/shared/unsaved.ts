@@ -36,13 +36,15 @@ export class UnsavedPrompt {
  *
  * ```ts
  * private readonly guard = unsavedGuard(() => this.dirty(), 'the changes to this piece');
+ * // or, to name what is unsent: unsavedGuard(() => this.dirty(), () => `changes to ${this.unsentParts()}`)
  * askLeave() { return this.guard.ask(); }
  * ```
  *
  * In-app navigation asks through `UnsavedPrompt` (with `leaveUnsaved` on the route); closing or
  * reloading the tab gets the browser's own prompt, which is the only one a page may show then.
  */
-export function unsavedGuard(dirty: () => boolean, what = 'your changes') {
+export function unsavedGuard(dirty: () => boolean, what: string | (() => string) = 'your changes') {
+  const say = () => (typeof what === 'function' ? what() : what);
   const prompt = inject(UnsavedPrompt);
   if (isPlatformBrowser(inject(PLATFORM_ID))) {
     const onUnload = (e: BeforeUnloadEvent) => { if (dirty()) e.preventDefault(); };
@@ -51,8 +53,8 @@ export function unsavedGuard(dirty: () => boolean, what = 'your changes') {
   }
   return {
     /** True to leave; asks only when something is unsent. */
-    ask: (): boolean | Promise<boolean> => (dirty() ? prompt.ask(what) : true),
+    ask: (): boolean | Promise<boolean> => (dirty() ? prompt.ask(say()) : true),
     /** For an in-screen action that would discard the edits, such as switching the item. */
-    confirmDiscard: (): Promise<boolean> => (dirty() ? prompt.ask(what) : Promise.resolve(true))
+    confirmDiscard: (): Promise<boolean> => (dirty() ? prompt.ask(say()) : Promise.resolve(true))
   };
 }

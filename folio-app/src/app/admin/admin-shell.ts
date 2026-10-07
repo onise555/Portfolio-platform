@@ -322,6 +322,7 @@ export class AdminShell {
         { label: 'Delivery', path: '/admin/system/outbox', adminOnly: true },
         { label: 'Error codes', path: '/admin/system/errors' },
         { label: 'Composition schema', path: '/admin/system/schema' },
+        { label: 'Register a stored file', path: '/admin/system/media-register', adminOnly: true },
         { label: 'Architecture', path: '/admin/system/architecture' }
       ] }
     ] }
