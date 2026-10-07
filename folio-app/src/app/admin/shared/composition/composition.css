@@ -1,15 +1,34 @@
 /*
  * The structure every composition form shares: a group of fields without the browser's
  * fieldset frame, a list whose items are set apart by a rule, and a line of small numbers.
- * Visual design stays with admin.css; this only arranges.
+ * The controls themselves are admin.css's; this arranges them and gives a group its head.
  */
-.spec { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
-.spec__group { border: 0; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); min-inline-size: 0; }
-.spec__group > legend { padding: 0; margin-block-end: var(--folio-space-1); }
-.spec__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); }
-.spec__item { display: grid; gap: var(--folio-space-2); padding-block: var(--folio-space-2); border-block-start: 1px solid var(--folio-border); }
+.spec { display: grid; gap: var(--folio-space-4); min-inline-size: 0; }
+.spec__group { border: 0; margin: 0; padding: 0; display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
+.spec__group > legend { padding: 0; margin-block-end: var(--folio-space-2); font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
+.spec__group > legend em { font-size: 0.8125rem; font-weight: 400; }
+.spec__group + .spec__group { padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+.spec__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.spec__item { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+.spec__item:last-child { padding-block-end: 0; }
 .spec__item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--folio-space-2); }
-.spec__nums { display: grid; gap: var(--folio-space-2); grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); align-items: end; }
-.spec__nested { padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); }
-.spec__issues { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); }
-.spec details > summary, .spec__disclose > summary { cursor: pointer; }
+.spec__nums { display: grid; gap: var(--folio-space-3); grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); align-items: end; }
+.spec__nested { display: grid; gap: var(--folio-space-3); padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); }
+.spec__issues { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); font-size: 0.875rem; color: var(--admin-danger, var(--folio-text)); }
+
+/* A part folded away: a 44px head with a chevron that turns, the body indented under it. */
+.spec details > summary, .spec__disclose > summary {
+  display: flex; align-items: center; gap: var(--folio-space-2);
+  min-block-size: 44px; list-style: none; cursor: pointer;
+  font-size: 0.875rem; font-weight: 500; color: var(--folio-text-muted);
+  transition: color var(--folio-duration-small) var(--folio-ease);
+}
+.spec details > summary::-webkit-details-marker, .spec__disclose > summary::-webkit-details-marker { display: none; }
+.spec details > summary::before, .spec__disclose > summary::before {
+  content: ""; inline-size: 6px; block-size: 6px; margin-inline: 3px 4px; flex-shrink: 0;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  rotate: -45deg; transition: rotate var(--folio-duration-small) var(--folio-ease);
+}
+.spec details[open] > summary::before, .spec__disclose[open] > summary::before { rotate: 45deg; }
+.spec details > summary:hover, .spec__disclose > summary:hover { color: var(--folio-text-title); }
+.spec__disclose > summary:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1, 4px); }
