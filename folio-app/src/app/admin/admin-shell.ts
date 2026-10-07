@@ -139,24 +139,32 @@ interface Group { title: string | null; sections: Section[]; }
     }
   `,
   styles: `
-    .shell { display: grid; min-block-size: 100svh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-    @media (min-width: 960px) { .shell { grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: 1fr; } }
+    .shell { display: grid; min-block-size: 100svh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; background: var(--folio-bg); }
+    @media (min-width: 960px) { .shell { grid-template-columns: 256px minmax(0, 1fr); grid-template-rows: 1fr; } }
 
-    /* Narrow: a bar with the brand and a menu button; the sidebar opens over the page. */
+    /* Narrow: a bar with the brand and a menu button; the sidebar rises from the bottom as a sheet. */
     .shell__bar {
-      position: sticky; inset-block-start: 0; z-index: 20;
+      position: sticky; inset-block-start: 0; z-index: 30;
       display: flex; align-items: center; justify-content: space-between;
-      padding: var(--folio-space-2) var(--folio-space-3);
+      min-block-size: 60px; padding: 0 var(--folio-space-3);
       border-block-end: 1px solid var(--folio-border);
       background: var(--folio-panel); backdrop-filter: var(--folio-panel-blur); -webkit-backdrop-filter: var(--folio-panel-blur);
     }
     @media (min-width: 960px) { .shell__bar { display: none; } }
-    .shell__menu { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; font-size: 20px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); color: var(--folio-text); cursor: pointer; }
+    .shell__menu {
+      display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; font-size: 20px;
+      border: 1px solid var(--folio-control); border-radius: var(--admin-radius-control);
+      background: var(--folio-surface); color: var(--folio-text-title); cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .shell__menu:hover { background: var(--folio-raised); border-color: var(--folio-text-title); }
+    .shell__menu:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 
-    .shell__brand { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); text-decoration: none; color: var(--folio-text); }
-    .shell__mark { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 8px; background: var(--folio-text); color: var(--folio-bg); font-size: 15px; font-weight: 700; }
+    .shell__brand { display: inline-flex; align-items: center; gap: 10px; min-block-size: 44px; font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); text-decoration: none; color: var(--folio-text-title); border-radius: var(--admin-radius-control); }
+    .shell__brand:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .shell__mark { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 6px; background: var(--folio-text-title); color: var(--folio-surface); font-size: 14px; font-weight: 600; }
     .shell__brand--side { display: none; }
-    @media (min-width: 960px) { .shell__brand--side { display: inline-flex; padding-inline: var(--folio-space-2); } }
+    @media (min-width: 960px) { .shell__brand--side { display: inline-flex; padding-inline: 10px; } }
 
     .shell__side {
       display: none;
@@ -164,79 +172,126 @@ interface Group { title: string | null; sections: Section[]; }
       padding: var(--folio-space-4) var(--folio-space-3) var(--folio-space-3);
       border-inline-end: 1px solid var(--folio-border);
       background: var(--folio-surface);
-      overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--folio-border) transparent;
+      overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--folio-border) transparent;
     }
-    .shell--open .shell__side { display: grid; position: fixed; inset: 57px 0 0 0; z-index: 19; }
+    /* The sheet: from the bottom, rounded only where it meets the page, the page dimmed behind it. */
+    .shell--open .shell__side {
+      display: grid; position: fixed; inset: auto 0 0 0; z-index: 29;
+      max-block-size: calc(100svh - 72px);
+      padding-block-start: var(--folio-space-5);
+      border: 1px solid var(--folio-border); border-block-end: 0;
+      border-radius: 12px 12px 0 0;
+      box-shadow: var(--admin-float), 0 0 0 100vmax color-mix(in oklab, var(--folio-bg) 64%, transparent);
+      animation: shell-sheet var(--folio-duration-medium) var(--folio-ease) both;
+    }
+    .shell--open .shell__side::before {
+      content: ""; position: absolute; inset-block-start: 10px; inset-inline-start: 50%; translate: -50% 0;
+      inline-size: 36px; block-size: 4px; border-radius: 999px; background: var(--folio-border);
+    }
+    @keyframes shell-sheet { from { translate: 0 24px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
     @media (min-width: 960px) {
-      .shell__side, .shell--open .shell__side { display: grid; position: sticky; inset: auto; inset-block-start: 0; block-size: 100svh; }
+      .shell__side, .shell--open .shell__side {
+        display: grid; position: sticky; inset: auto; inset-block-start: 0; block-size: 100svh; max-block-size: none;
+        padding-block-start: var(--folio-space-4); border: 0; border-inline-end: 1px solid var(--folio-border);
+        border-radius: 0; box-shadow: none; animation: none;
+      }
+      .shell--open .shell__side::before { content: none; }
     }
 
     .shell__jump {
-      display: flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: 38px; padding: 0 var(--folio-space-2);
-      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
-      background: var(--folio-bg); color: var(--folio-text-muted); font: inherit; font-size: var(--folio-step--1); cursor: pointer; text-align: start;
+      display: flex; align-items: center; gap: 10px;
+      min-block-size: 40px; padding: 0 8px 0 12px;
+      border: 1px solid var(--folio-border); border-radius: var(--admin-radius-control);
+      background: var(--folio-bg); color: var(--folio-text-faint); font: inherit; font-size: 0.875rem; cursor: pointer; text-align: start;
+      transition: border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
+    .shell__jump folio-icon { font-size: 16px; }
     .shell__jump span { flex: 1; }
-    .shell__jump:hover { color: var(--folio-text); border-color: color-mix(in oklab, var(--folio-text) 30%, var(--folio-border)); }
-    kbd { font-family: var(--folio-font-text); font-size: 11px; padding: 1px 6px; border: 1px solid var(--folio-border); border-radius: 4px; color: var(--folio-text-muted); }
+    .shell__jump:hover { color: var(--folio-text); border-color: var(--folio-control); }
+    kbd { font-family: var(--folio-font-mono); font-size: 11px; padding: 1px 6px; border: 1px solid var(--folio-border); border-radius: 4px; color: var(--folio-text-faint); background: var(--folio-surface); }
 
     .shell__nav { display: grid; gap: 2px; align-content: start; }
-    .shell__group { margin: var(--folio-space-3) 0 var(--folio-space-1); padding-inline: var(--folio-space-2); font-size: 12px; font-weight: 500; color: var(--folio-text-muted); }
-    .shell__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+    .shell__group { margin: var(--folio-space-3) 0 var(--folio-space-1); padding-inline: 10px; font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-faint); }
+    .shell__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     .shell__list a {
-      display: flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: 36px; padding: 0 var(--folio-space-2);
-      border-radius: var(--folio-radius-2);
-      text-decoration: none; font-size: var(--folio-step--1);
+      position: relative;
+      display: flex; align-items: center; gap: 10px;
+      min-block-size: 40px; padding: 0 10px;
+      border-radius: var(--admin-radius-control);
+      text-decoration: none; font-size: 0.9375rem; font-weight: 500;
       color: var(--folio-text-muted);
       transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
-    .shell__list a folio-icon { font-size: 17px; }
-    .shell__list a:hover { color: var(--folio-text); background: color-mix(in oklab, var(--folio-text) 5%, transparent); }
-    .shell__list a.on { color: var(--folio-text); background: var(--folio-bg); box-shadow: inset 0 0 0 1px var(--folio-border); font-weight: 500; }
+    @media (min-width: 960px) { .shell__list a { min-block-size: 36px; } }
+    .shell__list a folio-icon { font-size: 18px; color: var(--folio-text-faint); transition: color var(--folio-duration-small) var(--folio-ease); }
+    .shell__list a:hover { color: var(--folio-text-title); background: var(--folio-raised); }
+    .shell__list a:hover folio-icon { color: var(--folio-text-muted); }
+    .shell__list a.on { color: var(--folio-accent); background: var(--folio-accent-soft); }
     .shell__list a.on folio-icon { color: var(--folio-accent); }
     .shell__list a:focus-visible, .shell__jump:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
 
-    .shell__foot { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); font-size: var(--folio-step--1); }
-    .shell__site { display: flex; align-items: center; gap: var(--folio-space-2); padding: var(--folio-space-2); border-radius: var(--folio-radius-2); text-decoration: none; color: var(--folio-text); }
-    .shell__site:hover { background: color-mix(in oklab, var(--folio-text) 5%, transparent); }
-    .shell__site folio-icon { color: var(--folio-text-muted); }
-    .shell__site-text { flex: 1; display: grid; line-height: 1.25; }
-    .shell__site-text small, .shell__who-text small { color: var(--folio-text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-    .shell__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-text-muted); flex-shrink: 0; }
-    .shell__dot--live { background: #2fbf71; box-shadow: 0 0 0 3px color-mix(in oklab, #2fbf71 22%, transparent); }
-    .shell__who { display: flex; align-items: center; gap: var(--folio-space-2); padding: var(--folio-space-1) var(--folio-space-2); }
-    .shell__avatar { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: color-mix(in oklab, var(--folio-text) 10%, var(--folio-surface)); font-weight: 600; font-size: 12px; flex-shrink: 0; }
-    .shell__who-text { flex: 1; min-inline-size: 0; display: grid; line-height: 1.25; }
-    .shell__who-text b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .shell__out { display: inline-grid; place-items: center; inline-size: 34px; block-size: 34px; border: 0; border-radius: var(--folio-radius-2); background: none; color: var(--folio-text-muted); font-size: 17px; cursor: pointer; }
-    .shell__out:hover { color: var(--folio-accent); background: color-mix(in oklab, var(--folio-accent) 8%, transparent); }
+    .shell__foot { display: grid; gap: var(--folio-space-1); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); font-size: 0.875rem; }
+    .shell__site { display: flex; align-items: center; gap: 10px; min-block-size: 44px; padding: 6px 10px; border-radius: var(--admin-radius-control); text-decoration: none; color: var(--folio-text-title); transition: background var(--folio-duration-small) var(--folio-ease); }
+    .shell__site:hover { background: var(--folio-raised); }
+    .shell__site:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
+    .shell__site folio-icon { color: var(--folio-text-faint); font-size: 16px; }
+    .shell__site-text { flex: 1; display: grid; line-height: 1.3; font-weight: 500; }
+    .shell__site-text small, .shell__who-text small { color: var(--folio-text-faint); font-size: 0.8125rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shell__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-text-faint); flex-shrink: 0; }
+    .shell__dot--live { background: var(--admin-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--admin-ok) 20%, transparent); }
+    .shell__who { display: flex; align-items: center; gap: 10px; padding: 6px 4px 0 10px; }
+    .shell__avatar { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--folio-raised); border: 1px solid var(--folio-border); color: var(--folio-text-title); font-weight: 600; font-size: 12px; flex-shrink: 0; }
+    .shell__who-text { flex: 1; min-inline-size: 0; display: grid; line-height: 1.3; }
+    .shell__who-text b { font-weight: 500; color: var(--folio-text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shell__out { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; border: 0; border-radius: var(--admin-radius-control); background: none; color: var(--folio-text-faint); font-size: 18px; cursor: pointer; transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
+    .shell__out:hover { color: var(--admin-danger); background: color-mix(in oklab, var(--admin-danger) 8%, transparent); }
+    .shell__out:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
 
-    .shell__main { padding: var(--folio-space-4) var(--folio-space-3); min-inline-size: 0; }
-    .shell__first { margin: 0 0 var(--folio-space-4); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); font-size: var(--folio-step--1); }
-    @media (min-width: 960px) { .shell__main { padding: var(--folio-space-5) var(--folio-space-6); } }
+    .shell__main { padding: var(--folio-space-4) var(--folio-space-3) var(--folio-space-6); min-inline-size: 0; }
+    @media (min-width: 600px) { .shell__main { padding-inline: var(--folio-space-4); } }
+    @media (min-width: 960px) { .shell__main { padding: var(--folio-space-5) var(--folio-space-6) var(--folio-space-6); } }
+    .shell__first {
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2) var(--folio-space-3);
+      max-inline-size: 72rem; margin: 0 0 var(--folio-space-4); padding: 12px 16px;
+      border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
+      background: var(--folio-surface); font-size: 0.9375rem;
+    }
+    .shell__first[role="alert"] { border-color: color-mix(in oklab, var(--admin-danger) 35%, var(--folio-border)); background: var(--admin-danger-soft); color: var(--admin-danger); }
 
-    /* The section's parts, above the screen. Scrolls sideways on a phone rather than wrapping. */
-    .tabs { display: flex; gap: var(--folio-space-1); margin-block-end: var(--folio-space-4); max-inline-size: 72rem; border-block-end: 1px solid var(--folio-border); overflow-x: auto; scrollbar-width: none; }
-    .tabs__tab { flex-shrink: 0; padding: var(--folio-space-2) var(--folio-space-3); margin-block-end: -1px; border-block-end: 2px solid transparent; font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-muted); text-decoration: none; white-space: nowrap; }
-    .tabs__tab:hover { color: var(--folio-text); }
-    .tabs__tab.on { color: var(--folio-text); border-block-end-color: var(--folio-accent); }
-    .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: var(--folio-radius-1); }
+    /* The section's parts, above the screen: a 2px accent marker under the open one. A phone scrolls them sideways. */
+    .tabs { display: flex; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); max-inline-size: 72rem; border-block-end: 1px solid var(--folio-border); overflow-x: auto; scrollbar-width: none; }
+    .tabs__tab {
+      flex-shrink: 0; display: inline-flex; align-items: center;
+      min-block-size: 44px; padding: 0 12px; margin-block-end: -1px;
+      border-block-end: 2px solid transparent;
+      font-size: 0.9375rem; font-weight: 500; color: var(--folio-text-muted); text-decoration: none; white-space: nowrap;
+      transition: color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .tabs__tab:first-child { padding-inline-start: 0; }
+    .tabs__tab:hover { color: var(--folio-text-title); }
+    .tabs__tab.on { color: var(--folio-text-title); border-block-end-color: var(--folio-accent); }
+    .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 4px; }
 
-    .jump { position: fixed; inset: 0; z-index: 60; display: grid; justify-items: center; align-items: start; padding: 12vh var(--folio-space-3) var(--folio-space-3); background: color-mix(in oklab, var(--folio-bg) 55%, transparent); backdrop-filter: blur(6px); }
-    .jump__box { inline-size: min(36rem, 100%); border: 1px solid var(--folio-border); border-radius: 12px; background: var(--folio-surface); box-shadow: 0 24px 80px rgb(0 0 0 / 0.35); overflow: hidden; }
-    .jump__field { display: flex; align-items: center; gap: var(--folio-space-2); padding: 0 var(--folio-space-3); border-block-end: 1px solid var(--folio-border); color: var(--folio-text-muted); }
-    .jump__input { flex: 1; min-block-size: 52px; border: 0; background: none; color: var(--folio-text); font: inherit; font-size: var(--folio-step-0); outline: none; }
-    .jump__list { list-style: none; margin: 0; padding: var(--folio-space-1); max-block-size: 50vh; overflow-y: auto; }
-    .jump__list a { display: flex; align-items: center; gap: var(--folio-space-2); min-block-size: 40px; padding: 0 var(--folio-space-2); border-radius: var(--folio-radius-2); color: var(--folio-text); text-decoration: none; font-size: var(--folio-step--1); }
-    .jump__list a folio-icon { color: var(--folio-text-muted); }
-    .jump__list a small { margin-inline-start: auto; color: var(--folio-text-muted); }
-    .jump__list a.on { background: color-mix(in oklab, var(--folio-text) 7%, transparent); }
-    .jump__none { padding: var(--folio-space-3); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    /* Jump to: a floating command box over a dimmed page. */
+    .jump { position: fixed; inset: 0; z-index: 60; display: grid; justify-items: center; align-items: start; padding: 12vh var(--folio-space-3) var(--folio-space-3); background: color-mix(in oklab, var(--folio-bg) 64%, transparent); }
+    .jump__box { inline-size: min(36rem, 100%); border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel); background: var(--folio-surface); box-shadow: var(--admin-float); overflow: hidden; animation: shell-rise var(--folio-duration-medium) var(--folio-ease) both; }
+    @keyframes shell-rise { from { translate: 0 8px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+    .jump__field { display: flex; align-items: center; gap: 10px; padding: 0 var(--folio-space-3); border-block-end: 1px solid var(--folio-border); color: var(--folio-text-faint); font-size: 18px; }
+    .jump__input { flex: 1; min-block-size: 56px; border: 0; background: none; color: var(--folio-text-title); font: inherit; font-size: var(--folio-step-0); outline: none; }
+    .jump__input::placeholder { color: var(--folio-text-faint); }
+    .jump__list { list-style: none; margin: 0; padding: 6px; max-block-size: 50vh; overflow-y: auto; }
+    .jump__list a { display: flex; align-items: center; gap: 10px; min-block-size: 44px; padding: 0 10px; border-radius: var(--admin-radius-control); color: var(--folio-text); text-decoration: none; font-size: 0.9375rem; }
+    .jump__list a folio-icon { color: var(--folio-text-faint); font-size: 18px; }
+    .jump__list a small { margin-inline-start: auto; color: var(--folio-text-faint); font-size: 0.8125rem; }
+    .jump__list a.on { background: var(--folio-accent-soft); color: var(--folio-accent); }
+    .jump__list a.on folio-icon { color: var(--folio-accent); }
+    .jump__none { padding: var(--folio-space-3); color: var(--folio-text-muted); font-size: 0.9375rem; }
 
-    .leave { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--folio-space-3); background: color-mix(in oklab, var(--folio-bg) 60%, transparent); backdrop-filter: blur(4px); }
-    .leave__box { max-inline-size: 28rem; box-shadow: 0 24px 64px rgb(0 0 0 / 0.35); }
+    /* Leave without saving: a small modal that names what would be lost. */
+    .leave { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--folio-space-3); background: color-mix(in oklab, var(--folio-bg) 64%, transparent); }
+    .leave__box { inline-size: min(28rem, 100%); gap: var(--folio-space-2); box-shadow: var(--admin-float); animation: shell-rise var(--folio-duration-medium) var(--folio-ease) both; }
+    .leave__box .actions { margin-block-start: var(--folio-space-3); justify-content: flex-end; }
+    @media (prefers-reduced-motion: reduce) { .shell--open .shell__side, .jump__box, .leave__box { animation: none; } }
   `
 })
 export class AdminShell {
