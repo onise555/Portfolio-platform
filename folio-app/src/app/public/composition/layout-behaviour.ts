@@ -496,7 +496,7 @@ class Carousel {
       if (!dragging && Math.abs(p - start) < DRAG_THRESHOLD) return;
       if (!dragging) {
         dragging = true;
-        this.track.setPointerCapture(e.pointerId);
+        try { this.track.setPointerCapture(e.pointerId); } catch { /* a pointer the browser has already let go of */ }
         this.track.classList.add('is-dragging');
         this.track.style.scrollSnapType = 'none';
         this.restart();
