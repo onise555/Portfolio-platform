@@ -14,6 +14,8 @@ export type ReplyDraft = Schemas['ReplyDraftDto'];
 export type FeedbackAuthorExport = Schemas['FeedbackAuthorExportDto'];
 export type FeedbackPolicy = Schemas['FeedbackPolicyRequest'];
 
+export type FeedbackAuthorEntry = Schemas['FeedbackAuthorEntryDto'];
+
 /** The moderation states the list filters by. Withdrawal lands in Rejected, with its reason. */
 export const FEEDBACK_STATUSES = ['Pending', 'Published', 'Rejected'] as const;
 export const FEEDBACK_KINDS = ['Testimonial', 'Question', 'PrivateNote'] as const;
@@ -112,4 +114,42 @@ export class FeedbackApi {
 /** "PrivateNote" reads as "Private note". */
 export function kindLabel(kind: string): string {
   return kind === 'PrivateNote' ? 'Private note' : kind;
+}
+
+/**
+ * Where an item stands, in one word that every feedback screen uses: a published item taken
+ * back off the site is "Withdrawn", a private note set aside is "Closed" (it was never going to
+ * be published, so it was not "rejected"), and the queue is "Waiting".
+ */
+export function statusLabel(f: Pick<FeedbackAdmin, 'status' | 'withdrawn'> & { content: { kind: string } }): string {
+  if (f.withdrawn) return 'Withdrawn';
+  switch (f.status) {
+    case 'Pending': return 'Waiting';
+    case 'Rejected': return f.content.kind === 'PrivateNote' ? 'Closed' : 'Rejected';
+    default: return f.status;
+  }
+}
+
+/** The state filter's options, worded as the rows are. */
+export function statusFilterLabel(status: string): string {
+  return status === 'Pending' ? 'Waiting' : status === 'Rejected' ? 'Rejected, withdrawn or closed' : status;
+}
+
+/** What the automatic check decided (`ScreeningOutcome`), as the owner would say it. */
+export function screeningLabel(outcome: string | null | undefined): string {
+  switch (outcome) {
+    case 'Published': return 'Passed and published';
+    case 'Rejected': return 'Turned down';
+    case 'Escalated': return 'Left for you';
+    case null: case undefined: case '': return 'Not checked';
+    default: return outcome;
+  }
+}
+
+/** How it arrived (`FeedbackSource`); the form on the site is the ordinary way and says nothing. */
+export function sourceLabel(source: string): string {
+  return source === 'Visitor' ? 'The form on the site'
+    : source === 'Assistant' ? 'Passed on by the assistant'
+    : source === 'Imported' ? 'Imported by you'
+    : source;
 }

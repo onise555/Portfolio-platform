@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem, WorkItemSummary } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
+import { allWork } from '../audience/audience-format';
+import { unsavedGuard } from '../shared/unsaved';
 import { FEEDBACK_LIMITS, FeedbackApi } from './feedback-api';
 
 /**
@@ -34,18 +36,18 @@ import { FEEDBACK_LIMITS, FeedbackApi } from './feedback-api';
       <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
         <div class="row row--2">
           <label class="field"><span class="field__label">Author <em>empty reads as Anonymous</em></span>
-            <input class="input" formControlName="authorName" [maxLength]="limits.authorName" /></label>
+            <input class="input" formControlName="authorName" [attr.maxlength]="limits.authorName" /></label>
           <label class="field"><span class="field__label">Role or context <em>"CTO, Acme"</em></span>
-            <input class="input" formControlName="authorContext" [maxLength]="limits.authorContext" /></label>
+            <input class="input" formControlName="authorContext" [attr.maxlength]="limits.authorContext" /></label>
         </div>
         <label class="field"><span class="field__label">What they wrote <em>{{ limits.bodyMin }} to {{ limits.bodyMax }} characters</em></span>
-          <textarea class="input input--area" rows="7" formControlName="body" [maxLength]="limits.bodyMax" required></textarea>
+          <textarea class="input input--area" rows="7" formControlName="body" [attr.maxlength]="limits.bodyMax" required></textarea>
           <span class="field__help">{{ form.controls.body.value.trim().length }} / {{ limits.bodyMax }}</span></label>
         <div class="row row--3">
           <label class="field"><span class="field__label">About <em>a piece, or the portfolio as a whole</em></span>
             <select class="input" formControlName="workItemId">
               <option value="">The portfolio</option>
-              @for (w of work(); track w.id) { <option [value]="w.id">{{ w.title }}</option> }
+              @for (w of work(); track w.id) { <option [value]="w.id">{{ w.title }}{{ w.state === 'Published' ? '' : ' (not on the site yet)' }}</option> }
             </select></label>
           <label class="field"><span class="field__label">Rating</span>
             <select class="input" formControlName="rating">
@@ -87,6 +89,9 @@ export class FeedbackImport {
   readonly busy = signal(false);
   readonly note = signal<string | null>(null);
 
+  private readonly guard = unsavedGuard(() => this.form.dirty && !this.busy(), 'this testimonial');
+  askLeave() { return this.guard.ask(); }
+
   constructor() {
     effect(() => {
       const p = this.session.portfolio();
@@ -96,7 +101,8 @@ export class FeedbackImport {
 
   private async loadWork(id: string): Promise<void> {
     try {
-      this.work.set((await firstValueFrom(this.admin.work(id, 1, 100))).items);
+      // Every piece, drafts included: a testimonial may be about one not yet on the site.
+      this.work.set(await allWork(this.admin, id));
     } catch (e) {
       this.fail(e);
     }
@@ -117,6 +123,7 @@ export class FeedbackImport {
         body: v.body.trim(),
         originalDate: v.originalDate ? new Date(`${v.originalDate}T12:00:00Z`).toISOString() : null
       }));
+      this.form.markAsPristine();
       await this.router.navigate(['/admin/feedback', created]);
     } catch (e) {
       this.fail(e);

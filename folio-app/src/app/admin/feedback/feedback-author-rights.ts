@@ -1,93 +1,137 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
-import { FeedbackApi } from './feedback-api';
+import { count } from '../shared/plural';
+import { FeedbackApi, FeedbackAuthorExport, kindLabel } from './feedback-api';
 
 /**
  * What a person who left feedback can ask for: a copy of everything held about them, or for
  * it to be gone. The request arrives as an email to the owner, because feedback is left
- * without an account, so the owner types the address the request came from and acts on it.
+ * without an account, so the owner gives the address the request came from - on an item's page
+ * it is already filled in.
  *
- * The export is handed over as the JSON file the API answers, saved to disk, since that is
- * the form it goes back to the person in. Erasure deletes every record with that address,
- * the body included (a testimonial often names its own author), so it asks twice and then
- * says how many records went, which is the sentence the owner sends back.
+ * Nothing is handed over or erased blind: "Look it up" lists every record held for the address,
+ * each a link to the item, and only then can the list be saved as the JSON file that goes back
+ * to the person, or erased. Erasure deletes the records, the words included (a testimonial
+ * often names its own author), asks first, and then says how many went - the sentence the owner
+ * sends back.
  */
 @Component({
   selector: 'folio-admin-feedback-author-rights',
+  imports: [RouterLink, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
-    <section class="panel">
-      <h2 class="panel__title">{{ heading() }}</h2>
-      <p class="field__help">For a request from the person who wrote it: a copy of what is held, or erasure. Erasure deletes the records, words included; withdrawing only takes one off the site.</p>
+    <section class="rights" [class.panel]="framed()">
+    @if (heading()) { <h2 class="panel__title">{{ heading() }}</h2> }
+    <p class="field__help">For a request from the person who wrote it: a copy of what is held, or erasure. Erasure deletes the records, words included; withdrawing only takes one off the site.</p>
+    @if (!author()) {
       <label class="field">
-        <span class="field__label">Their email address</span>
+        <span class="field__label">The address the request came from</span>
         <input class="input" type="email" autocomplete="off" [value]="email()" (input)="setEmail($event)" />
       </label>
-      <div class="actions">
-        <button class="button button--quiet" type="button" (click)="exportAll()" [disabled]="!valid() || busy()">Export everything from this author</button>
-        @if (confirming()) {
-          <button class="button button--danger" type="button" (click)="erase()" [disabled]="busy()">Yes, erase every record from {{ email() }}</button>
-          <button class="button button--quiet" type="button" (click)="confirming.set(false)">Keep them</button>
-        } @else {
-          <button class="button button--danger" type="button" (click)="confirming.set(true)" [disabled]="!valid() || busy()">Erase this author</button>
-        }
-      </div>
-      @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+    } @else {
+      <p class="note">Records held for <strong>{{ email() }}</strong>.</p>
+    }
+    <div class="actions">
+      <button class="button button--quiet" type="button" (click)="lookUp()" [disabled]="!valid() || busy()">{{ held() ? 'Look again' : 'Look it up' }}</button>
+    </div>
+
+    @if (held(); as h) {
+      @if (h.count) {
+        <ul class="held">
+          @for (e of h.entries; track e.feedbackId) {
+            <li><a [routerLink]="['/admin/feedback', e.feedbackId]">{{ excerpt(e.body) }}</a>
+              <small class="note"> · {{ kind(e.kind) }} · {{ e.submittedAt | date: 'd MMM yyyy' }}</small></li>
+          }
+        </ul>
+        <div class="actions">
+          <button class="button button--quiet" type="button" (click)="save(h)" [disabled]="busy()">Save the copy as a file</button>
+          @if (confirming()) {
+            <button class="button button--danger" type="button" (click)="erase()" [disabled]="busy()">Yes, erase {{ records(h.count) }}</button>
+            <button class="button button--quiet" type="button" (click)="confirming.set(false)">Keep them</button>
+          } @else {
+            <button class="button button--danger" type="button" (click)="confirming.set(true)" [disabled]="busy()">Erase {{ records(h.count) }}</button>
+          }
+        </div>
+      } @else {
+        <p class="note">Nothing is held for this address. Saved as a file, that is a complete answer.</p>
+        <div class="actions"><button class="button button--quiet" type="button" (click)="save(h)">Save the answer as a file</button></div>
+      }
+    }
+    @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
     </section>
+  `,
+  styles: `
+    .rights { display: grid; gap: var(--folio-space-3); }
+    .held { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); }
   `
 })
 export class FeedbackAuthorRights {
   private readonly api = inject(FeedbackApi);
   private readonly session = inject(AdminSession);
 
-  /** Prefilled from the item being read; empty on the inbox. */
+  /** Filled from the item being read; empty on the inbox, where the owner gives the address. */
   readonly author = input<string | null | undefined>(null);
-  readonly heading = input('A person’s data');
+  readonly heading = input<string | null>('A person’s data');
+  /** False when a surrounding panel already draws the frame. */
+  readonly framed = input(true);
   /** How many records went, after an erasure. */
   readonly erased = output<number>();
 
   readonly email = signal('');
   readonly busy = signal(false);
   readonly confirming = signal(false);
+  readonly held = signal<FeedbackAuthorExport | null>(null);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
 
+  readonly kind = kindLabel;
+
   constructor() {
-    effect(() => this.email.set(this.author() ?? ''));
+    effect(() => {
+      this.email.set(this.author() ?? '');
+      this.held.set(null);
+      this.confirming.set(false);
+    });
   }
 
   valid(): boolean {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email().trim());
   }
 
+  records(n: number): string { return count(n, 'record'); }
+
+  excerpt(body: string): string { return body.length > 90 ? `${body.slice(0, 90).trimEnd()}…` : body; }
+
   setEmail(e: Event): void {
     this.email.set((e.target as HTMLInputElement).value);
+    this.held.set(null);
     this.confirming.set(false);
     this.note.set(null);
   }
 
-  async exportAll(): Promise<void> {
+  async lookUp(): Promise<void> {
     const id = this.session.portfolio()?.id;
     const email = this.email().trim();
     if (!id || !this.valid()) return;
     await this.run(async () => {
-      const data = await firstValueFrom(this.api.exportAuthor(id, email));
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `feedback-${email.replace(/[^a-z0-9.@_-]+/gi, '_')}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      this.note.set({
-        text: data.count
-          ? `${data.count} ${data.count === 1 ? 'record' : 'records'} saved as a file.`
-          : 'Nothing is held for this address. The file says so; that is a complete answer.',
-        bad: false
-      });
+      this.held.set(await firstValueFrom(this.api.exportAuthor(id, email)));
+      this.confirming.set(false);
     });
+  }
+
+  save(data: FeedbackAuthorExport): void {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `feedback-${data.email.replace(/[^a-z0-9.@_-]+/gi, '_')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.note.set({ text: data.count ? `${count(data.count, 'record')} saved as a file.` : 'Saved as a file.', bad: false });
   }
 
   async erase(): Promise<void> {
@@ -95,10 +139,11 @@ export class FeedbackAuthorRights {
     const email = this.email().trim();
     if (!id || !this.valid()) return;
     await this.run(async () => {
-      const count = await firstValueFrom(this.api.eraseAuthor(id, email));
+      const n = await firstValueFrom(this.api.eraseAuthor(id, email));
       this.confirming.set(false);
-      this.note.set({ text: count ? `${count} ${count === 1 ? 'record' : 'records'} erased.` : 'Nothing was held for this address.', bad: false });
-      this.erased.emit(count);
+      this.held.set(null);
+      this.note.set({ text: n ? `${count(n, 'record')} erased.` : 'Nothing was held for this address.', bad: false });
+      this.erased.emit(n);
     });
   }
 
