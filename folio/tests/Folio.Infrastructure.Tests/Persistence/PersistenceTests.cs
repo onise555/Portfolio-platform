@@ -29,6 +29,7 @@ public static class PersistenceTests
         await ReferenceGuardTests.Run(harness, clock);
         await ReferenceGuardTests.Budget(harness);
         await ReferenceGuardTests.WorkItemSites(harness, clock);
+        await TaxonomyMergeTests.Run(harness, clock);
         await CoverVariantTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Portfolio(harness, clock, portfolioId);

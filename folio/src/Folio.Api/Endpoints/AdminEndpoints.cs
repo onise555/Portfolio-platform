@@ -15,6 +15,23 @@ public static class AdminEndpoints
     {
         var group = app.MapGroup("/api/v1/tags").WithTags("Taxonomy").WithFolioProblems();
 
+        // Where the entry is used, and folding it into the entry it duplicates. The same two
+        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        group.MapGet("/{tagId:guid}/usages", (Guid tagId, ICurrentUser user,
+                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tag, tagId), ct)))
+            .WithName("ListTagUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
+
+        group.MapPost("/{tagId:guid}/merge", (Guid tagId, MergeTaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Tag, tagId, r.IntoId), ct)))
+            .WithName("MergeTag")
+            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
+            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
+                         + "entry, in one transaction. Same kind only; never into itself.");
+
         group.MapGet("/", (IQueryHandler<ListTagsQuery, IReadOnlyList<TagDto>> h, CancellationToken ct) =>
                 h.Ask(new ListTagsQuery(), ct))
             .WithName("ListTags")

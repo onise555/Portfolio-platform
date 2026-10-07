@@ -35,7 +35,12 @@ public sealed record SkillEmphasis
         Evidence = evidence;
     }
 
-    public TechnologyId Technology { get; }
+    public TechnologyId Technology { get; private init; }
+
+    /// <summary>The same emphasis on another technology, for a taxonomy merge.</summary>
+    public SkillEmphasis WithTechnology(TechnologyId from, TechnologyId into) =>
+        Technology == from ? this with { Technology = into } : this;
+
     public SkillTier Tier { get; }
     public string? Note { get; }
     public SkillLevel? Level { get; }
@@ -43,7 +48,12 @@ public sealed record SkillEmphasis
     /// <summary>
     /// The fields of practice this skill was proved in. Empty means unattributed, not universal.
     /// </summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public SkillEmphasis WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     /// <summary>
     /// Work items that used this technology. This is the part a reader can check.

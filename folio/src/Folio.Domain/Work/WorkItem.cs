@@ -263,6 +263,55 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         return Result.Ok();
     }
 
+    // A taxonomy merge, one id swapped for another wherever this piece holds it: in its own
+    // lists and inside the facets that name it. Each answers whether anything changed, so the
+    // merge counts what it touched. Facets are swapped where they stand rather than through
+    // SetFacet, which would move the replaced facet to the end of the list.
+
+    public bool RepointTechnology(TechnologyId from, TechnologyId into) =>
+        Facet<CodeFacet>() is { } code && SwapFacet(code, code.WithTechnology(from, into));
+
+    public bool RepointTool(ToolId from, ToolId into)
+    {
+        var film = Facet<FilmFacet>() is { } f && SwapFacet(f, f.WithTool(from, into));
+        var design = Facet<DesignFacet>() is { } d && SwapFacet(d, d.WithTool(from, into));
+        return film || design;
+    }
+
+    public bool RepointTag(TagId from, TagId into)
+    {
+        var tags = Repoint.Ids(_tags.ToList(), from, into);
+        if (tags.Count == _tags.Count && tags.SequenceEqual(_tags)) return false;
+
+        _tags.Clear();
+        _tags.AddRange(tags);
+        return true;
+    }
+
+    public bool RepointDiscipline(DisciplineId from, DisciplineId into)
+    {
+        var changed = false;
+        var disciplines = Repoint.Ids(_disciplines.ToList(), from, into);
+        if (!disciplines.SequenceEqual(_disciplines))
+        {
+            _disciplines.Clear();
+            _disciplines.AddRange(disciplines);
+            changed = true;
+        }
+
+        if (Facet<DesignFacet>() is { } design && SwapFacet(design, design.WithDiscipline(from, into)))
+            changed = true;
+
+        return changed;
+    }
+
+    private bool SwapFacet(WorkFacet current, WorkFacet next)
+    {
+        if (ReferenceEquals(current, next)) return false;
+        _facets[_facets.IndexOf(current)] = next;
+        return true;
+    }
+
     public Result ReplaceFacets(IReadOnlyList<WorkFacet> facets)
     {
         if (facets.Select(f => f.Kind).Distinct().Count() != facets.Count)

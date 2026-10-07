@@ -28,7 +28,12 @@ public sealed record EducationEntry
 
     /// <summary>The practices this qualifies. Empty means unattributed, not universal -
     /// the same reading a skill's and a job's carry.</summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public EducationEntry WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     public static Result<EducationEntry> Create(string institution, string program, DateRange period, string? description = null,
         IReadOnlyList<DisciplineId>? disciplines = null, MediaId? logo = null)

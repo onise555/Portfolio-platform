@@ -108,6 +108,10 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record DisciplineOrderRequest(IReadOnlyList<Guid>? Ids);
+
+public sealed record MergeTaxonomyRequest(Guid IntoId);
+
 public sealed record SiteSettingsRequest(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     Guid? DefaultOgImageId, Guid? FaviconId,

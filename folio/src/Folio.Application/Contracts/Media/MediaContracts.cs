@@ -48,3 +48,6 @@ public sealed record MediaAssetDto(
 /// <c>coverImage</c>, <c>blocks</c>, <c>facets.code.techStack</c> or <c>filter.tags</c>.</para>
 /// </summary>
 public sealed record UsageDto(string Kind, Guid Id, string Title, string Field);
+
+/// <summary>What a taxonomy merge did: the entry that survived, and how many holders now name it instead.</summary>
+public sealed record TaxonomyMergeDto(Guid IntoId, int Repointed);

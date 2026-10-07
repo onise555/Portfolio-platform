@@ -183,6 +183,15 @@ public sealed class Thread : AggregateRoot<ThreadId>
     /// last discipline away with it, and an aggregate that had to pass through a one-discipline
     /// state to reach a legal one would have no invariant left worth the name.
     /// </summary>
+    /// <summary>A taxonomy merge: every proof filed under one discipline is filed under the other.</summary>
+    public Result<bool> RepointDiscipline(DisciplineId from, DisciplineId into)
+    {
+        if (!_evidence.Any(e => e.Discipline == from)) return Result<bool>.Ok(false);
+
+        var replaced = ReplaceEvidence(_evidence.Select(e => e.WithDiscipline(from, into)).ToList());
+        return replaced.IsFailure ? Result<bool>.Fail(replaced.Error) : Result<bool>.Ok(true);
+    }
+
     public Result ReplaceEvidence(IReadOnlyList<ThreadEvidence> evidence)
     {
         var check = ValidateEvidence(evidence);
@@ -253,7 +262,12 @@ public sealed record ThreadEvidence
     }
 
     public WorkItemId Work { get; }
-    public DisciplineId Discipline { get; }
+    public DisciplineId Discipline { get; private init; }
+
+    /// <summary>The same proof filed under another discipline, for a taxonomy merge.</summary>
+    public ThreadEvidence WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Discipline == from ? this with { Discipline = into } : this;
+
     public string Note { get; }
     public BlockId? Anchor { get; }
 

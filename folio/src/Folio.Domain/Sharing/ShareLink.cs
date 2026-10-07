@@ -112,6 +112,35 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     /// </summary>
     public string? PrivateNote { get; private set; }
 
+    /// <summary>A taxonomy merge: the link's filter names the surviving tag instead.</summary>
+    public bool RepointTag(TagId from, TagId into)
+    {
+        var next = Filter.WithTag(from, into);
+        if (ReferenceEquals(next, Filter)) return false;
+        Filter = next;
+        return true;
+    }
+
+    /// <summary>A taxonomy merge: the link's focus and filter name the surviving discipline instead.</summary>
+    public bool RepointDiscipline(DisciplineId from, DisciplineId into)
+    {
+        var changed = false;
+        if (Focus == from)
+        {
+            Focus = into;
+            changed = true;
+        }
+
+        var next = Filter.WithDiscipline(from, into);
+        if (!ReferenceEquals(next, Filter))
+        {
+            Filter = next;
+            changed = true;
+        }
+
+        return changed;
+    }
+
     /// <summary>
     /// The single work item this link shows, or null for the whole portfolio.
     ///

@@ -27,6 +27,7 @@ SectionCompositionTests.Run();
 AboutTests.Run();
 TaxonomyTests.Run();
 TaxonomySlugTests.Run();
+RepointTests.Run();
 ThreadTests.Run();
 ContentSnapshotTests.Run();
 MediaAssetDetailTests.Run();

@@ -40,5 +40,6 @@ await MetricsTests.Run();
 // count whatever the other suites happened to submit.
 await MessagingUseCaseTests.Run();
 await ReadsUseCaseTests.Run();
+await TaxonomyMaintenanceUseCaseTests.Run();
 
 return Check.Exit();

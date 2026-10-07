@@ -36,8 +36,18 @@ public sealed record WorkFilter
     }
 
     public IReadOnlyList<FacetKind> Facets { get; }
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
-    public IReadOnlyList<TagId> Tags { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public WorkFilter WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
+    public IReadOnlyList<TagId> Tags { get; private init; }
+
+    /// <summary>The same filter with one tag swapped for another, for a taxonomy merge.</summary>
+    public WorkFilter WithTag(TagId from, TagId into) =>
+        Tags.Contains(from) ? this with { Tags = Repoint.Ids(Tags, from, into) } : this;
+
 
     public bool IsUnfiltered => Facets.Count == 0 && Disciplines.Count == 0 && Tags.Count == 0;
 

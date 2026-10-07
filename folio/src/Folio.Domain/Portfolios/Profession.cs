@@ -42,7 +42,12 @@ public sealed record Profession
     public string? Headline { get; }
 
     /// <summary>The disciplines this version shows, the leading one first.</summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public Profession WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     /// <summary>What Home shows to a visitor who has chosen nothing. Exactly one per portfolio.</summary>
     public bool IsDefault { get; }

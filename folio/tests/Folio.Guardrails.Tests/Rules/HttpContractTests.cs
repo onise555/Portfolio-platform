@@ -3684,6 +3684,7 @@ public static class HttpContractTests
         await WhatTheEndpointAuditFound(client, app);
         await TheAccountLooksAfterItself(client, app);
         await TheReadsTheScreensNeeded(client, portfolioId);
+        await TheVocabularyIsKeptTidy(client, portfolioId);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5517,6 +5518,121 @@ public static class HttpContractTests
     private sealed record UsageRow(string Kind, Guid Id, string Title, string Field);
 
     private sealed record SystemRedirectRow(string Kind, string FromPath, string ToPath, DateTimeOffset CreatedAt);
+
+    /// <summary>
+    /// The vocabulary kept tidy over the wire: where each kind of entry is used, a duplicate of
+    /// each kind folded into its survivor, and the practices put in order in one call.
+    /// </summary>
+    private static async Task TheVocabularyIsKeptTidy(HttpClient client, Guid portfolioId)
+    {
+        Check.Section("HTTP / the vocabulary: where an entry is used, and a duplicate merged away");
+
+        async Task<Guid> Make(string path, object body)
+        {
+            var made = await client.PostAsJsonAsync(path, body);
+            Check.True(made.StatusCode == HttpStatusCode.Created, $"{path} makes an entry ({(int)made.StatusCode} {await CodeOf(made)})");
+            return made.StatusCode == HttpStatusCode.Created ? await made.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+        }
+
+        var kinds = new (string Path, object Keep, object Dupe)[]
+        {
+            ("/api/v1/technologies", new { name = "Godot", slug = "godot", category = "Framework" },
+                new { name = "Godot Engine", slug = "godot-engine", category = "Framework" }),
+            ("/api/v1/tools", new { name = "Nuke", slug = "nuke", category = "VideoEditing" },
+                new { name = "Nuke X", slug = "nuke-x", category = "VideoEditing" }),
+            ("/api/v1/tags", new { name = "Procedural", slug = "procedural" },
+                new { name = "Procgen", slug = "procgen" }),
+            ("/api/v1/disciplines", new { name = "Sound", slug = "sound", order = 40 },
+                new { name = "Audio", slug = "audio", order = 41 }),
+        };
+
+        foreach (var (path, keepBody, dupeBody) in kinds)
+        {
+            var keep = await Make(path, keepBody);
+            var dupe = await Make(path, dupeBody);
+
+            var places = await client.GetAsync($"{path}/{dupe}/usages");
+            Check.True(places.IsSuccessStatusCode
+                       && (await places.Content.ReadFromJsonAsync<List<UsageRow>>())!.Count == 0,
+                $"a fresh entry is used nowhere ({path}, {(int)places.StatusCode})");
+
+            var self = await client.PostAsJsonAsync($"{path}/{dupe}/merge", new { intoId = dupe });
+            Check.True(self.StatusCode == HttpStatusCode.BadRequest && await CodeOf(self) == "taxonomy.merge_self",
+                $"nothing merges into itself ({path})");
+
+            var elsewhere = await client.PostAsJsonAsync($"{path}/{dupe}/merge", new { intoId = portfolioId });
+            Check.True(elsewhere.StatusCode == HttpStatusCode.NotFound && await CodeOf(elsewhere) == "taxonomy.merge_target_not_found",
+                $"nor into something that is not an entry of the same kind ({path})");
+
+            var merged = await client.PostAsJsonAsync($"{path}/{dupe}/merge", new { intoId = keep });
+            var result = merged.IsSuccessStatusCode ? await merged.Content.ReadFromJsonAsync<MergeRow>() : null;
+            Check.True(result is { Repointed: 0 } && result.IntoId == keep,
+                $"the duplicate folds into the survivor ({path}, {(int)merged.StatusCode} {await CodeOf(merged)})");
+
+            Check.True((await client.GetAsync($"{path}/{dupe}")).StatusCode == HttpStatusCode.NotFound,
+                $"and is gone ({path})");
+        }
+
+        // A tag actually in use, so a merge has something to repoint and the places list has rows.
+        var pieces = await client.GetFromJsonAsync<PageRow<TaggedRow>>($"/api/v1/portfolios/{portfolioId}/work?size=1");
+        var used = await Make("/api/v1/tags", new { name = "Realtime", slug = "realtime" });
+        var twin = await Make("/api/v1/tags", new { name = "Real-time", slug = "real-time" });
+
+        if (pieces!.Items.Count > 0)
+        {
+            var pieceId = pieces.Items[0].Id;
+            var tagged = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{pieceId}/tags")
+            {
+                Content = JsonContent.Create(new { tagIds = (pieces.Items[0].TagIds ?? []).Append(twin).ToList() }),
+            };
+            tagged.Headers.TryAddWithoutValidation("If-Match", "*");
+            var tagResponse = await client.SendAsync(tagged);
+            Check.True(tagResponse.IsSuccessStatusCode, $"a piece is tagged with the twin ({(int)tagResponse.StatusCode} {await CodeOf(tagResponse)})");
+
+            var where = await client.GetFromJsonAsync<List<UsageRow>>($"/api/v1/tags/{twin}/usages");
+            Check.True(where!.Any(u => u is { Kind: "WorkItem", Field: "tags" } && u.Id == pieceId),
+                "the twin's places name the piece and the field");
+
+            var folded = await client.PostAsJsonAsync($"/api/v1/tags/{twin}/merge", new { intoId = used });
+            var folding = folded.IsSuccessStatusCode ? await folded.Content.ReadFromJsonAsync<MergeRow>() : null;
+            Check.True(folding is { Repointed: >= 1 }, $"merging it repoints the piece ({(int)folded.StatusCode} {await CodeOf(folded)})");
+
+            var now = await client.GetFromJsonAsync<List<UsageRow>>($"/api/v1/tags/{used}/usages");
+            Check.True(now!.Any(u => u.Id == pieceId), "which now names the survivor");
+
+            // Put back as it was, so nothing later reads a tag this section added.
+            var restore = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/work/{pieceId}/tags")
+            {
+                Content = JsonContent.Create(new { tagIds = pieces.Items[0].TagIds ?? [] }),
+            };
+            restore.Headers.TryAddWithoutValidation("If-Match", "*");
+            await client.SendAsync(restore);
+        }
+
+        Check.Section("HTTP / the practices in order, in one call");
+
+        var practices = await client.GetFromJsonAsync<List<DisciplineOrderRow>>("/api/v1/disciplines");
+        var ordered = practices!.OrderBy(d => d.Order).Select(d => d.Id).ToList();
+
+        var partial = await client.PutAsJsonAsync("/api/v1/disciplines/order", new { ids = ordered.Skip(1).ToList() });
+        Check.True(partial.StatusCode == HttpStatusCode.BadRequest && await CodeOf(partial) == "taxonomy.order_set",
+            "a list that leaves a practice out is refused");
+
+        var reordered = await client.PutAsJsonAsync("/api/v1/disciplines/order", new { ids = ordered });
+        Check.True(reordered.StatusCode == HttpStatusCode.NoContent,
+            $"every practice once is accepted ({(int)reordered.StatusCode} {await CodeOf(reordered)})");
+
+        var after = await client.GetFromJsonAsync<List<DisciplineOrderRow>>("/api/v1/disciplines");
+        Check.True(after!.OrderBy(d => d.Order).Select(d => d.Order).SequenceEqual(Enumerable.Range(0, after.Count))
+                   && after.OrderBy(d => d.Order).Select(d => d.Id).SequenceEqual(ordered),
+            "and the orders become 0, 1, 2… in the order given");
+    }
+
+    private sealed record MergeRow(Guid IntoId, int Repointed);
+
+    private sealed record TaggedRow(Guid Id, List<Guid>? TagIds);
+
+    private sealed record DisciplineOrderRow(Guid Id, string Name, int Order);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

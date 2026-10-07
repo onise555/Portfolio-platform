@@ -43,7 +43,12 @@ public sealed record CodeFacet : WorkFacet
 
     public override FacetKind Kind => FacetKind.Code;
 
-    public IReadOnlyList<TechnologyId> TechStack { get; }
+    public IReadOnlyList<TechnologyId> TechStack { get; private init; }
+
+    /// <summary>The same facet with one technology swapped for another, for a taxonomy merge.</summary>
+    public CodeFacet WithTechnology(TechnologyId from, TechnologyId into) =>
+        TechStack.Contains(from) ? this with { TechStack = Repoint.Ids(TechStack, from, into) } : this;
+
     public WebUrl? Repository { get; }
     public WebUrl? Live { get; }
     public WebUrl? Package { get; }

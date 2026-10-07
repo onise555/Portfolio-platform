@@ -38,6 +38,7 @@ GET /api/v1/auth/passkeys -> 200,400,404,409,500
 GET /api/v1/auth/setup -> 200,400,404,409,500
 GET /api/v1/disciplines -> 200,400,401,403,404,409,500
 GET /api/v1/disciplines/{disciplineId} -> 200,400,401,403,404,409,500
+GET /api/v1/disciplines/{disciplineId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/errors -> 200,400,404,409,500
 GET /api/v1/feedback/{feedbackId} -> 200,400,401,403,404,409,500
 GET /api/v1/feedback/{feedbackId}/reply-draft -> 200,400,401,403,404,409,500
@@ -113,14 +114,17 @@ GET /api/v1/share-links/{shareLinkId}/views -> 200,400,401,403,404,409,500
 GET /api/v1/suppressions -> 200,400,401,403,404,409,500
 GET /api/v1/tags -> 200,400,401,403,404,409,500
 GET /api/v1/tags/{tagId} -> 200,400,401,403,404,409,500
+GET /api/v1/tags/{tagId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/technologies -> 200,400,401,403,404,409,500
 GET /api/v1/technologies/{technologyId} -> 200,400,401,403,404,409,500
+GET /api/v1/technologies/{technologyId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/themes/{themeId} -> 200,400,404,409,500
 GET /api/v1/themes/{themeId}/revisions -> 200,400,401,403,404,409,500
 GET /api/v1/threads/{threadId} -> 200,400,401,403,404,409,500
 GET /api/v1/threads/{threadId}/translations -> 200,400,401,403,404,409,500
 GET /api/v1/tools -> 200,400,401,403,404,409,500
 GET /api/v1/tools/{toolId} -> 200,400,401,403,404,409,500
+GET /api/v1/tools/{toolId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/users -> 200,400,401,403,404,409,500
 GET /api/v1/users/me -> 200,400,401,403,404,409,500
 GET /api/v1/users/{userId} -> 200,400,401,403,404,409,500
@@ -149,6 +153,7 @@ POST /api/v1/auth/reset-password -> 204,400,404,409,500
 POST /api/v1/auth/two-factor -> 200,400,404,409,500
 POST /api/v1/auth/two-factor/recovery-codes -> 200,400,404,409,500
 POST /api/v1/disciplines -> 201,400,401,403,404,409,500
+POST /api/v1/disciplines/{disciplineId}/merge -> 200,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/answer -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/consent -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/handled -> 204,400,401,403,404,409,500
@@ -191,10 +196,13 @@ POST /api/v1/public/portfolios/{slug}/visits -> 204,400,404,409,500
 POST /api/v1/share-links/{shareLinkId}/revoke -> 204,400,401,403,404,409,500
 POST /api/v1/suppressions -> 204,400,401,403,404,409,500
 POST /api/v1/tags -> 201,400,401,403,404,409,500
+POST /api/v1/tags/{tagId}/merge -> 200,400,401,403,404,409,500
 POST /api/v1/technologies -> 201,400,401,403,404,409,500
+POST /api/v1/technologies/{technologyId}/merge -> 200,400,401,403,404,409,500
 POST /api/v1/telegram/webhook -> 200,400,401,404,409,500
 POST /api/v1/themes/{themeId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/tools -> 201,400,401,403,404,409,500
+POST /api/v1/tools/{toolId}/merge -> 200,400,401,403,404,409,500
 POST /api/v1/users -> 201,400,401,403,404,409,500
 POST /api/v1/users/{userId}/reactivate -> 204,400,401,403,404,409,500
 POST /api/v1/users/{userId}/suspend -> 204,400,401,403,404,409,500
@@ -206,6 +214,7 @@ POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/unpublish -> 204,400,401,403,404,409,500
 PUT /api/v1/auth/passkeys/{credentialId} -> 204,400,404,409,500
+PUT /api/v1/disciplines/order -> 204,400,401,403,404,409,500
 PUT /api/v1/disciplines/{disciplineId} -> 204,400,401,403,404,409,500
 PUT /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId} -> 204,400,401,403,404,409,500
