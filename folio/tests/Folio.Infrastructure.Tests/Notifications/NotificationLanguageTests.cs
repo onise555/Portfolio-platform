@@ -1,6 +1,5 @@
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
-using Folio.Domain.Composition;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Notifications;
 using Folio.Domain.Portfolios;

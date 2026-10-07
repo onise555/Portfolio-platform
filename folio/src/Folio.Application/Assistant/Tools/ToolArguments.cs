@@ -38,7 +38,7 @@ public sealed class ToolArguments
         };
     }
 
-    public int? Integer(string name)
+    public int? WholeNumber(string name)
     {
         var element = Find(name);
         if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var n)) return n;

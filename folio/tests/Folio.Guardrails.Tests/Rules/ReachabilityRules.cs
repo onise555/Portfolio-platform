@@ -198,8 +198,8 @@ public static class ReachabilityRules
     /// or deletes the file, and nothing complains because a job that does not run cannot fail.
     /// Six months later the backup is discovered to have been unreadable for five of them.</para>
     ///
-    /// <para>Checked from the suite because the suite is the thing that runs on every push. A
-    /// check that lived only in the drill would go quiet with it.</para>
+    /// <para>Checked from the suite because the suite is the thing that runs on every pull request.
+    /// A check that lived only in the drill would go quiet with it.</para>
     /// </summary>
     private static void TheDrillsStillExist(string root)
     {

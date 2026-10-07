@@ -95,7 +95,7 @@ public sealed class ToolExecutor : IToolExecutor
         var published = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
         var wanted = args.Strings("pieces").Select(s => s.Trim().ToLowerInvariant()).ToHashSet();
         var highlighted = published.Where(w => wanted.Contains(w.Slug.Value)).Select(w => w.Id.Value).ToList();
-        var days = Math.Clamp(args.Integer("days") ?? (forVisitor ? 14 : 30), 1, 365);
+        var days = Math.Clamp(args.WholeNumber("days") ?? (forVisitor ? 14 : 30), 1, 365);
         var label = args.Text("label") is { Length: > 0 } given
             ? given
             : forVisitor ? $"Made by the assistant on {_clock.UtcNow:yyyy-MM-dd}" : "From the copilot";

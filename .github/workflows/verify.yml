@@ -1,4 +1,5 @@
-# The four suites, on every push and every pull request.
+# The four suites and the front end's production build, on every pull request and every push to
+# main.
 #
 # They already run on a laptop and that is the problem: a guardrail nobody runs is a comment.
 # The documentation rules in particular only bite when they execute, and the whole point of them
@@ -11,10 +12,15 @@
 
 name: verify
 
+# A push to main and a pull request, not every push to every branch: a commit on a branch with a
+# pull request open would otherwise run twice, once for each event, and on a private repository
+# the second run is minutes paid for an answer already given. A branch without a pull request
+# runs by hand (Actions -> verify -> Run workflow).
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   suites:
@@ -23,9 +29,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Into a directory of its own, so the 8.0 SDK is the only one the dotnet host can see.
+      # global.json rolls forward to the latest major installed, and the runner image carries
+      # newer SDKs; with AnalysisLevel=latest a newer SDK brings newer analysers, and the ceiling
+      # below would read their rules as a regression this change never made.
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: '8.0.x'
+
+      - name: SDK
+        run: dotnet --version
 
       - name: Restore
         working-directory: folio
@@ -41,12 +56,16 @@ jobs:
       # BUILD-PLAN H15. The generated migrations are excluded: EF scaffolds block-scoped
       # namespaces and unnecessary usings, so holding them to the hand-written style would mean
       # every `dotnet ef migrations add` broke this gate for a reason nobody caused.
+      # Whitespace and the .editorconfig style rules, not `dotnet format` bare: bare, it also
+      # applies every third-party analyser's code fix, and those rules are the ceiling's backlog
+      # below - a ratchet that lets the count fall, not a gate that fails on all of it at once.
       - name: Formatting
         working-directory: folio
-        run: >
-          dotnet format --verify-no-changes --verbosity minimal
-          --exclude "src/Folio.Migrations.Sqlite/**"
-          --exclude "src/Folio.Migrations.SqlServer/**"
+        run: |
+          dotnet format whitespace --verify-no-changes --verbosity minimal \
+            --exclude "src/Folio.Migrations.Sqlite/**" --exclude "src/Folio.Migrations.SqlServer/**"
+          dotnet format style --verify-no-changes --verbosity minimal \
+            --exclude "src/Folio.Migrations.Sqlite/**" --exclude "src/Folio.Migrations.SqlServer/**"
 
       # BUILD-PLAN H11. A hard gate rather than a report: a known vulnerability in a dependency
       # is not something to notice later. Transitive packages included, because that is where
@@ -139,3 +158,33 @@ jobs:
           name: test-results
           path: folio/TestResults/*.trx
           if-no-files-found: warn
+
+  # The Angular workspace. The guardrails above read its source - FIELD-COVERAGE, the routes - but
+  # nothing compiled it, so a template that no longer type-checks against the API's schema was
+  # green here. The production configuration, because it is the one that deploys: it adds the
+  # SSR server bundle and the budgets the development build skips. Karma is not run: the only
+  # spec is the one the CLI scaffolded, and it still looks for "Hello, folio-app".
+  frontend:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: folio-app
+
+    env:
+      NG_CLI_ANALYTICS: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: folio-app/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Production build
+        run: npx ng build

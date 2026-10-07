@@ -283,7 +283,11 @@ public sealed class WorkItemRepository : IWorkItemRepository
                         && w.State == PublicationState.Published)
             .Select(w => new
             {
-                w.Id, w.Title, Slug = w.Slug.Value, w.Summary, w.PublishedAt,
+                w.Id,
+                w.Title,
+                Slug = w.Slug.Value,
+                w.Summary,
+                w.PublishedAt,
                 Translations = EF.Property<List<Translation>>(w, "_translations"),
                 // The same correlated lookup the list uses, for the same reason: see ListByPortfolio.
                 Cover = _db.MediaAssets

@@ -10,6 +10,8 @@ public sealed record PageVisit(string Path, int DwellMs, int MaxScroll, DateTime
     /// <summary>A day. Longer than any page is read; a value past this is a tab left open.</summary>
     public const int MaxDwellMs = 24 * 60 * 60 * 1000;
 
+    private static readonly char[] QueryOrFragment = ['?', '#'];
+
     public static Result<PageVisit> Create(string? path, int dwellMs, int maxScroll, DateTimeOffset at)
     {
         if (string.IsNullOrWhiteSpace(path) || path[0] != '/')
@@ -21,7 +23,8 @@ public sealed record PageVisit(string Path, int DwellMs, int MaxScroll, DateTime
 
         // The path is kept and the query string is not: a search term, a share token or a
         // campaign parameter all live after the question mark, and none of them is the page.
-        var bare = path.Split('?', '#')[0].Trim();
+        var cut = path.IndexOfAny(QueryOrFragment);
+        var bare = (cut < 0 ? path : path[..cut]).Trim();
 
         if (dwellMs < 0)
             return Result<PageVisit>.Fail(new Error("visit.dwell_negative", "Dwell time cannot be negative."));

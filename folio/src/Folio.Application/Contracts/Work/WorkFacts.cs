@@ -1,5 +1,4 @@
 using Folio.Domain.Common;
-using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Contracts;

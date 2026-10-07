@@ -162,8 +162,12 @@ public static class SemanticSearchTests
         private const int Dimensions = 128;
         private static readonly Dictionary<string, string> Synonyms = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["movie"] = "film", ["picture"] = "film", ["short"] = "film", ["film"] = "film",
-            ["game"] = "game", ["prototype"] = "game",
+            ["movie"] = "film",
+            ["picture"] = "film",
+            ["short"] = "film",
+            ["film"] = "film",
+            ["game"] = "game",
+            ["prototype"] = "game",
         };
 
         public bool Available { get; init; } = true;

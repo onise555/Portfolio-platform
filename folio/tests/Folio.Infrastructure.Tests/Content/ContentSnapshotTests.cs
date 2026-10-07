@@ -1,7 +1,6 @@
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
 using Folio.Domain.Content;
-using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;

@@ -6,8 +6,8 @@ using Folio.Application.Users;
 using Folio.Domain.Common;
 using Folio.Domain.Media;
 using Folio.Domain.Users;
-using Microsoft.Extensions.Logging.Abstractions;
 using Folio.TestKit;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Folio.Application.Tests;
 

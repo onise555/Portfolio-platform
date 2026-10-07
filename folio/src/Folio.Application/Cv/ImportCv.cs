@@ -195,7 +195,8 @@ public sealed class ConfirmCvImportHandler : ICommandHandler<ConfirmCvImportComm
         if (slug.Length < Slug.MinLength) slug += "-tech";
 
         var candidate = slug;
-        for (var n = 2; taken.Any(t => t.Slug.Value == candidate); n++) candidate = $"{slug}-{n}";
+        var n = 2;
+        while (taken.Any(t => t.Slug.Value == candidate)) candidate = $"{slug}-{n++}";
         return candidate;
     }
 }

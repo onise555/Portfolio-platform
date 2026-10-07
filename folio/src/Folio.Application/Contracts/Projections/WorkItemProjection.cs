@@ -1,7 +1,6 @@
-using Folio.Domain.Sharing;
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
-using Folio.Domain.Composition;
+using Folio.Domain.Sharing;
 using Folio.Domain.Work;
 
 namespace Folio.Application.Contracts;

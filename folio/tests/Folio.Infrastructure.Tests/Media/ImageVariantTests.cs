@@ -1,4 +1,3 @@
-using Folio.Application.Abstractions;
 using Folio.Infrastructure.Media;
 using Folio.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;

@@ -1106,7 +1106,7 @@ Each of those is there for a reason. A restore over the original proves the file
 nothing else. A restore with no marker row proves an empty database opened. A restore without the
 migration history leaves something EF refuses to touch, which is the same as no backup at all.
 
-**And the drill has a guardrail of its own**, checked by the suite that runs on every push, because
+**And the drill has a guardrail of its own**, checked by the suite that runs on every pull request, because
 the failure mode of a scheduled job is not that it breaks loudly — it is that somebody edits the
 trigger during an unrelated change and nothing complains, since a job that does not run cannot
 fail. Removing the marker check fails the run and says which of the three properties was lost.

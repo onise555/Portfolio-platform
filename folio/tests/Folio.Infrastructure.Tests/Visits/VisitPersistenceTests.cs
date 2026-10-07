@@ -1,6 +1,5 @@
 using Folio.Domain.Common;
 using Folio.Domain.Visits;
-using Folio.Infrastructure.Persistence;
 using Folio.Infrastructure.Visits;
 using Folio.TestKit;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +56,7 @@ public static class VisitPersistenceTests
             Check.True(loaded.Country == "DE" && loaded.Device == DeviceClass.Phone && loaded.Viewport == ViewportBucket.Compact
                        && loaded.Connection == ConnectionType.Moderate && loaded.ReferrerHost == "www.linkedin.com" && loaded.IsReturning,
                 "and every bucket is what was written");
-            Check.True(loaded.TotalDwellMs == 60_000 && loaded.Score == 1 + 3 + 5,
+            Check.True(loaded.TotalDwellMs == 60_000 && Check.Near(loaded.Score, 1 + 3 + 5),
                 $"the score was stored: 1 min + 1 case study (3) + repeat (5) = 9 ({loaded.Score})");
 
             // The second batch: the upsert half of ingestion, through the same row.

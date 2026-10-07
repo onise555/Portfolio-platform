@@ -1,13 +1,13 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Application.Contracts;
+using Folio.Domain.Assistant;
 using Folio.Domain.Common;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Presentation;
 using Folio.Domain.Sharing;
-using Folio.Domain.Assistant;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.Domain.Work;

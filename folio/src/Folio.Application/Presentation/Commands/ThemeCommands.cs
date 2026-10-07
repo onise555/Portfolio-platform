@@ -190,9 +190,9 @@ public sealed class UpdateThemeHandler : ICommandHandler<UpdateThemeCommand, boo
 
     public async Task<Result<bool>> Handle(UpdateThemeCommand c, CancellationToken ct)
     {
-                if (c.Theme is null) return Result<bool>.Fail(ThemeBuilder.MissingTheme);
+        if (c.Theme is null) return Result<bool>.Fail(ThemeBuilder.MissingTheme);
 
-var theme = await _themes.GetById(new PresentationProfileId(c.ThemeId), ct);
+        var theme = await _themes.GetById(new PresentationProfileId(c.ThemeId), ct);
         if (theme is null) return Result<bool>.Fail(ApplicationErrors.ThemeNotFound);
 
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, theme.PortfolioId.Value, c.ActorId, ct);

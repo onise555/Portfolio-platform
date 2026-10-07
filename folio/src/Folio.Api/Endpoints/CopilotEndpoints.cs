@@ -1,5 +1,4 @@
 using Folio.Api.Common;
-using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;

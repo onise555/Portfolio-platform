@@ -1,5 +1,4 @@
 using System.Net;
-using Folio.Domain.Notifications;
 using Folio.Infrastructure.Notifications;
 using Folio.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;

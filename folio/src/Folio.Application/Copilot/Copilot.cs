@@ -4,7 +4,6 @@ using Folio.Application.Contracts;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Visits;
 using Folio.Domain.Work;
-using Folio.Domain.Work.Facets;
 
 namespace Folio.Application.Copilot;
 

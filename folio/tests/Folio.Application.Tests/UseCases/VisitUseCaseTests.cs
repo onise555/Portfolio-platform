@@ -45,7 +45,7 @@ public static class VisitUseCaseTests
         Check.True(w.Pulses.Published.Count == 2, $"every batch told the live stream ({w.Pulses.Published.Count})");
         var pulse = w.Pulses.Published[^1];
         Check.True(pulse.PortfolioId == portfolioId && pulse.Path == "/method" && pulse.Country == "GE"
-                   && pulse.Device == "Desktop" && pulse.Score == session.Score,
+                   && pulse.Device == "Desktop" && Check.Near(pulse.Score, session.Score),
             "and a pulse is the path, the country, the device and the score - nothing else");
 
         Check.Section("Visits / what the headers may and may not contribute");

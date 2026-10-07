@@ -1,17 +1,17 @@
-using Folio.Domain.Users;
-using Microsoft.AspNetCore.Http.Metadata;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using System.Text.RegularExpressions;
-using System.Text;
-using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Folio.Api.Infrastructure;
+using Folio.Domain.Users;
 using Folio.TestKit;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Folio.Guardrails;
 
@@ -855,7 +855,7 @@ public static class HttpContractTests
 
         var insights = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights");
         var insightsBody = insights.IsSuccessStatusCode ? await insights.Content.ReadFromJsonAsync<JsonElement>() : default;
-        Check.True(insights.IsSuccessStatusCode && insightsBody.GetProperty("digest").GetProperty("sentence").GetString()!.EndsWith(".", StringComparison.Ordinal)
+        Check.True(insights.IsSuccessStatusCode && insightsBody.GetProperty("digest").GetProperty("sentence").GetString()!.EndsWith('.')
                    && insightsBody.GetProperty("insights").ValueKind == JsonValueKind.Array,
             $"the owner reads the week and what is worth attention ({(int)insights.StatusCode})");
         Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/copilot/insights")).StatusCode == HttpStatusCode.Unauthorized,
@@ -1205,8 +1205,13 @@ public static class HttpContractTests
         {
             Content = JsonContent.Create(new
             {
-                title = "Method", slug = "method", order = 0, showInFooter = true,
-                metaTitle = (string?)null, metaDescription = (string?)null, ogImageId = asset!.Id,
+                title = "Method",
+                slug = "method",
+                order = 0,
+                showInFooter = true,
+                metaTitle = (string?)null,
+                metaDescription = (string?)null,
+                ogImageId = asset!.Id,
             }),
         };
         pageWithImage.Headers.TryAddWithoutValidation("If-Match", "*");
@@ -5748,15 +5753,23 @@ public static class HttpContractTests
 
         var unknown = await visitor.PostAsJsonAsync("/api/v1/public/portfolios/no-such-portfolio/visits", new
         {
-            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Phone", viewportWidth = 390,
-            pages = new[] { new { path = "/", dwellMs = 1, maxScroll = 1 } }, events = Array.Empty<object>(),
+            sessionId = "tab-http-3",
+            startedAt = DateTimeOffset.UtcNow,
+            device = "Phone",
+            viewportWidth = 390,
+            pages = new[] { new { path = "/", dwellMs = 1, maxScroll = 1 } },
+            events = Array.Empty<object>(),
         });
         Check.True(unknown.StatusCode == HttpStatusCode.NotFound, "a batch for a portfolio that does not exist is 404");
 
         var rubbish = await visitor.PostAsJsonAsync(ingestion, new
         {
-            sessionId = "tab-http-3", startedAt = DateTimeOffset.UtcNow, device = "Toaster", viewportWidth = 390,
-            pages = Array.Empty<object>(), events = Array.Empty<object>(),
+            sessionId = "tab-http-3",
+            startedAt = DateTimeOffset.UtcNow,
+            device = "Toaster",
+            viewportWidth = 390,
+            pages = Array.Empty<object>(),
+            events = Array.Empty<object>(),
         });
         Check.True(rubbish.StatusCode == HttpStatusCode.BadRequest && await CodeOf(rubbish) == "visit.device",
             "and an unknown device class is refused with its own code");
@@ -5840,8 +5853,12 @@ public static class HttpContractTests
 
         var second = await visitor.PostAsJsonAsync(ingestion, new
         {
-            sessionId = "tab-http-1", startedAt = DateTimeOffset.UtcNow.AddMinutes(-2), device = "Desktop", viewportWidth = 1280,
-            pages = new[] { new { path = "/method", dwellMs = 5_000, maxScroll = 30 } }, events = Array.Empty<object>(),
+            sessionId = "tab-http-1",
+            startedAt = DateTimeOffset.UtcNow.AddMinutes(-2),
+            device = "Desktop",
+            viewportWidth = 1280,
+            pages = new[] { new { path = "/method", dwellMs = 5_000, maxScroll = 30 } },
+            events = Array.Empty<object>(),
         }, streamLife.Token);
         Check.True(second.StatusCode == HttpStatusCode.NoContent, "a second batch arrives while the stream is open");
 
