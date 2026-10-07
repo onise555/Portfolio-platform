@@ -3,11 +3,13 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { PortfolioAward, PortfolioSection } from '../../core/api/models';
-import { SECTION_TITLES, SECTION_ICONS } from './labels';
+import { SECTION_TITLES } from './labels';
 
 /**
- * `SectionKind.Awards` - what the kind was added for: somewhere to gather the awards the work
- * items carry. Read from `/awards`, newest first, each line saying which work it was for.
+ * `SectionKind.Awards` - somewhere to gather the awards the work items carry. Read from
+ * `/awards`, newest first, as rows on one list: the horizon dot - the one warm light the palette
+ * keeps for what is alive - beside the title, the issuer and the piece it was for as its facts,
+ * the date on the right, the note under it.
  */
 @Component({
   selector: 'folio-awards-section',
@@ -16,42 +18,51 @@ import { SECTION_TITLES, SECTION_ICONS } from './labels';
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
-    </h2>
+    <header class="section__head">
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+    </header>
 
     <div class="section__body">
-      <ul class="rows rows--grid spec-items">
+      <ul class="rows spec-items">
         @for (a of shown(); track $index) {
-          <li class="row row--logo">
-            <span class="row__logo row__logo--award" aria-hidden="true"><folio-icon name="award" /></span>
-            <p class="meta">
-              <span><time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'MMM yyyy' }}</time></span>
-              <span>{{ a.issuer }}</span>
-            </p>
-            <p class="row__title">
+          <li class="row row--award">
+            <span class="award__dot" aria-hidden="true"></span>
+            <h3 class="row__title">
               @if (a.url) {
-                <a [href]="a.url" rel="noopener">{{ a.title }}</a>
+                <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }}<folio-icon class="row__external" name="external" /></a>
               } @else {
                 {{ a.title }}
               }
-              <span class="awards__for">for <a [routerLink]="['/work', a.workSlug]">{{ a.workTitle }}</a></span>
+            </h3>
+            <p class="row__meta">
+              @if (a.issuer) { <span>{{ a.issuer }}</span> }
+              <span>for <a [routerLink]="['/work', a.workSlug]" queryParamsHandling="preserve">{{ a.workTitle }}</a></span>
             </p>
+            <p class="row__date"><time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'MMM yyyy' }}</time></p>
             @if (!teaser() && a.note) {
-              <p class="row__note">{{ a.note }}</p>
+              <div class="row__body"><p class="row__note">{{ a.note }}</p></div>
             }
           </li>
-        } @empty {
-          <li class="section__empty">No awards yet.</li>
         }
       </ul>
       @if (teaser() && awards().length > shown().length) {
-        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All awards</a>
+        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All awards <folio-icon name="arrow" /></a>
       }
     </div>
   `,
   styles: `
-    .awards__for { color: var(--folio-text-muted); font-size: var(--folio-step-0); }
+    /* No tile: an award has no issuer's mark worth a square. The dot sits on the title's line. */
+    .row.row--award { grid-template-columns: 12px minmax(0, 1fr) auto; }
+    @media (max-width: 599px) { .row.row--award { grid-template-columns: 12px minmax(0, 1fr); } }
+    .award__dot {
+      grid-area: logo;
+      align-self: start;
+      margin-block-start: 0.5em;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--folio-horizon-glow);
+    }
   `
 })
 export class AwardsSection {
@@ -60,7 +71,6 @@ export class AwardsSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Awards;
-  readonly icon = SECTION_ICONS.Awards;
   readonly teaser = computed(() => this.density() === 'teaser');
   readonly shown = computed(() => (this.teaser() ? this.awards().slice(0, 2) : this.awards()));
 }

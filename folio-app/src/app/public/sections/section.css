@@ -1,161 +1,204 @@
 /*
  * What every section shares, once. Each section component imports this and adds only what is
- * its own. The rhythm: a hairline above, the heading, the body at the measure. On wide screens
- * the heading sits left in a 3-column rail and the content takes the other 9, so the page reads
- * as one index down its left edge; below 1024 they stack. Nothing is numbered - the order is
- * the owner's and it shows by being the order.
+ * its own.
+ *
+ * The rhythm is the spec's: 64px between sections on a phone, 96 on a wide screen, a hairline
+ * where one ends and the next begins. The heading is the section title (600), left, with an
+ * optional one-line lead under it; on a wide screen it sits in a 4-column rail and the content
+ * takes the other 8, so a long page reads as one index down its left edge. Nothing is numbered,
+ * nothing has an icon in front of it - the order is the owner's and it shows by being the order.
+ * No box around a section and none around each row: rules and space do the separating.
  */
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--folio-space-3) var(--folio-space-6);
-  padding-block: var(--folio-space-5);
+  gap: var(--folio-space-4) var(--folio-space-5);
+  padding-block: calc(var(--folio-section) / 2);
   border-block-start: 1px solid var(--folio-border);
+  scroll-margin-block-start: var(--folio-anchor-offset, calc(var(--folio-header-height) + var(--folio-space-4)));
 }
 
-@media (min-width: 1024px) {
-  :host { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); }
+@media (min-width: 960px) {
+  :host { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
 }
 
-/* Teasers keep the same rhythm as full sections: one rule, so Home and About scroll alike. */
-:host(.section--teaser) { padding-block: var(--folio-space-5); }
-
-/* A section whose body wants the whole width - the wheel of work - stacks the heading above
-   it at every size. */
+/* A section whose body wants the whole width - the wheel of work - stacks the heading above it. */
 :host(.section--wide) { grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-4); }
-:host(.section--wide) .section__heading { position: static; }
 
-/* A section with nothing for this face is not a section - a film director has no "Skills:
-   none". It stays in the DOM (the anchor exists) and takes no room. */
+/* A section with nothing for this face is not a section: it keeps its anchor and takes no room. */
 :host(.section--empty) { display: none; }
 
-/* The rail heading: one size on every section, so the left column reads as one column down
-   the page. It stays in view while its section scrolls, which is what the rail is for on a
-   long About page. */
+/* ---- the heading ------------------------------------------------------------------------- */
+
+.section__head { display: grid; gap: var(--folio-space-2); align-content: start; align-self: start; min-inline-size: 0; }
+
 .section__heading {
+  margin: 0;
+  font-family: var(--folio-font-display);
   font-size: var(--folio-step-2);
   font-weight: 600;
-  line-height: 1.15;
-  margin: 0;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--folio-text-title);
+  text-wrap: balance;
   align-self: start;
+  scroll-margin-block-start: var(--folio-anchor-offset, calc(var(--folio-header-height) + var(--folio-space-4)));
 }
 
-/* Only when the heading has a rail of its own: stacked above the body on a narrow screen,
-   a sticky heading would slide over its own rows. */
-@media (min-width: 1024px) {
-  .section__heading { position: sticky; inset-block-start: calc(76px + var(--folio-space-3)); }
-}
-
-.section__heading small {
-  display: block;
-  font-family: var(--folio-font-text);
-  font-size: var(--folio-step--1);
-  font-weight: 400;
+.section__lead {
+  margin: 0;
+  max-inline-size: 40ch;
   color: var(--folio-text-muted);
-  margin-block-end: var(--folio-space-1);
+  font-size: var(--folio-step-0);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
+
+/* In the rail the heading stays in view while its rows scroll past - only where the rail is a
+   column of its own; stacked on a phone it would slide over its own rows. */
+@media (min-width: 960px) {
+  :host(:not(.section--wide)) .section__head,
+  :host(:not(.section--wide)) > .section__heading { position: sticky; inset-block-start: var(--folio-anchor-offset, calc(var(--folio-header-height) + var(--folio-space-4))); }
+}
+
+/* The icon slot some sections still draw before their title: the spec has none. */
+.section__icon { display: none; }
 
 .section__body { min-inline-size: 0; }
 
-/* The glyph before a heading: the word's own shape from the icon set, muted, one em. */
-.section__heading { display: flex; align-items: center; gap: var(--folio-space-2); }
-.section__icon {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  flex-shrink: 0;
-  border-radius: var(--folio-radius-1);
-  border: 1px solid var(--folio-border);
-  background: var(--folio-surface);
-  color: var(--folio-text-muted);
-  font-size: 16px;
-}
-.section__icon svg { inline-size: 15px; block-size: 15px; }
-
-/* A row with a mark at its left: the issuer's image where there is one, else the first
-   letter of the name on a tile. The same tile for a company, a school and a certificate,
-   so the About page reads as one list down its left edge. */
-.row--logo {
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: var(--folio-space-3);
-  align-items: center;
-  padding: var(--folio-space-3);
-  background: var(--folio-panel);
-  backdrop-filter: var(--folio-panel-blur);
-  -webkit-backdrop-filter: var(--folio-panel-blur);
-  box-shadow: var(--folio-panel-edge);
-  border: 1px solid var(--folio-border);
-  border-radius: var(--folio-radius-2);
-}
-.row--logo > :not(.row__logo) { grid-column: 2; }
-.row__logo {
-  grid-row: 1 / -1;
-  align-self: center;
-  display: grid;
-  place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--folio-radius-2);
-  border: 1px solid var(--folio-border);
-  background: var(--folio-bg);
-  overflow: hidden;
-  font-family: var(--folio-font-display);
-  font-weight: 600;
-  font-size: var(--folio-step-0);
-  color: var(--folio-text-muted);
-  user-select: none;
-}
-.row__logo folio-media { inline-size: 100%; block-size: 100%; }
-folio-brand.row__logo { --brand-size: 40px; font-size: 14px; }
-/* An award has no issuer's picture; its tile carries the laurel, in the accent. */
-.row__logo--award { color: var(--folio-accent); font-size: var(--folio-step-1); }
-
-/* The way onward from a teaser: a link, underlined, no arrow. */
+/* The way onward from a teaser: a link with the arrow drawn, not typed. */
 .section__more {
-  display: inline-block;
-  margin-block-start: var(--folio-space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--folio-space-2);
+  min-block-size: 44px;
+  margin-block-start: var(--folio-space-3);
   font-size: var(--folio-step-0);
-  font-weight: 500;
-  color: var(--folio-text);
+  font-weight: 600;
+  color: var(--folio-text-title);
+  text-decoration: none;
+  transition: color var(--folio-duration-small) var(--folio-ease);
 }
-.section__more folio-icon { display: none; }
+.section__more folio-icon { inline-size: 18px; block-size: 18px; transition: translate var(--folio-duration-small) var(--folio-ease); }
+.section__more:hover { color: var(--folio-accent); }
+.section__more:hover folio-icon { translate: 3px 0; }
+.section__more:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
 .section__empty { color: var(--folio-text-muted); margin: 0; }
 
-/* A row of small facts: "2024 – now, full-time". Sentence case, the text face. */
-.meta {
+/* ---- rows: one list, hairlines between, no box around each -------------------------------
+   Experience, education, certificates, awards: the mark at the left (44px, the brand's own
+   colours), the title in 600, the place and the facts muted under it, the dates on the right in
+   the faint ink. On a phone the dates join the facts, a line under them. */
+.rows { display: grid; padding: 0; margin: 0; list-style: none; border-block-start: 1px solid var(--folio-border); }
+
+.row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'logo title date'
+    'logo meta  meta'
+    'logo body  body';
+  column-gap: var(--folio-space-3);
+  row-gap: 2px;
+  padding-block: var(--folio-space-3);
+  border-block-end: 1px solid var(--folio-border);
+}
+
+@media (max-width: 599px) {
+  .row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      'logo title'
+      'logo meta'
+      'logo date'
+      'logo body';
+  }
+}
+
+.row__logo {
+  grid-area: logo;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--folio-radius-tile);
+  border: 1px solid var(--folio-border);
+  background: var(--folio-raised);
+  overflow: hidden;
+  color: var(--folio-text-muted);
+  font-family: var(--folio-font-display);
+  font-weight: 600;
+  user-select: none;
+}
+.row__logo folio-media { inline-size: 100%; block-size: 100%; }
+folio-brand.row__logo { --brand-size: 44px; border-radius: var(--folio-radius-tile); }
+
+.row__title {
+  grid-area: title;
+  margin: 0;
+  align-self: center;
+  font-family: var(--folio-font-display);
+  font-size: var(--folio-step-0);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--folio-text-title);
+  text-wrap: balance;
+}
+.row__title a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+.row__title a:hover { color: var(--folio-accent); }
+.row__external { display: inline-block; inline-size: 16px; block-size: 16px; margin-inline-start: 0.25em; vertical-align: -0.1em; color: var(--folio-text-faint); }
+
+.row__meta {
+  grid-area: meta;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--folio-space-1) var(--folio-space-3);
+  align-items: baseline;
+  gap: 0 var(--folio-space-2);
   font-size: var(--folio-step--1);
+  line-height: 1.45;
   color: var(--folio-text-muted);
+}
+.row__meta > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); color: var(--folio-text-faint); }
+.row__meta a { color: var(--folio-text); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+.row__meta a:hover { color: var(--folio-accent); }
+
+.row__date {
+  grid-area: date;
   margin: 0;
-}
-
-/* A chip: a name from the vocabulary. Never a GUID. */
-.chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); padding: 0; margin: 0; list-style: none; }
-
-.chip {
+  align-self: center;
+  justify-self: end;
+  white-space: nowrap;
   font-size: var(--folio-step--1);
-  padding: var(--folio-space-1) var(--folio-space-3);
-  border: 1px solid var(--folio-border);
-  border-radius: 999px;
-  color: var(--folio-text);
+  color: var(--folio-text-faint);
+  font-variant-numeric: tabular-nums;
 }
+@media (max-width: 599px) { .row__date { justify-self: start; align-self: start; } }
 
-.chip--accent { border-color: var(--folio-text); }
+.row__body { grid-area: body; display: grid; gap: var(--folio-space-2); margin-block-start: var(--folio-space-2); max-inline-size: var(--folio-measure); }
+.row__text { margin: 0; color: var(--folio-text); line-height: 1.6; text-wrap: pretty; }
+.row__note { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+.row__list { margin: 0; padding-inline-start: 1.1em; display: grid; gap: var(--folio-space-1); color: var(--folio-text-muted); line-height: 1.55; }
+.row__list li::marker { color: var(--folio-text-faint); }
 
-/* Rows down a list: same edges, same baselines. */
-.rows { display: grid; gap: var(--folio-space-3); padding: 0; margin: 0; list-style: none; }
-/* Short rows - a degree, a certificate, an award - sit two or three abreast on a wide screen,
-   so one line of facts does not stretch across a thousand pixels of panel. */
-.rows--grid { grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); align-items: stretch; }
-.row { display: grid; gap: var(--folio-space-1); }
-.row__title { font-size: var(--folio-step-1); margin: 0; font-family: var(--folio-font-display); font-weight: 600; line-height: 1.25; }
-.row__icon { color: var(--folio-text-muted); margin-inline-end: 0.3em; }
-.row__external { font-size: 0.7em; color: var(--folio-text-muted); }
-.row__title a { text-decoration: none; }
-.row__title a:hover { text-decoration: underline; }
-.row__text { margin: 0; color: var(--folio-text); }
-.row__note { margin: 0; color: var(--folio-text-muted); }
+/* A quiet action among a row's facts - "View" on a certificate. 44px to the finger. */
+.row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--folio-space-1);
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--folio-text);
+  cursor: pointer;
+  transition: color var(--folio-duration-small) var(--folio-ease);
+}
+.row__action::after { content: ''; position: absolute; inset: -12px -6px; }
+.row__action:hover { color: var(--folio-accent); }
+.row__action:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+.row__action folio-icon { inline-size: 16px; block-size: 16px; }

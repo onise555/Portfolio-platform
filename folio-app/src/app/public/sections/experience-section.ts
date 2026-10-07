@@ -4,11 +4,13 @@ import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labels';
+import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
 
 /**
- * `SectionKind.Experience` - the timeline. Every field of `ExperienceDto`: role, company with
- * its link, the years, the type, the summary, the highlights, and the disciplines as labels.
+ * `SectionKind.Experience` - the timeline, as rows on one list. Every field of `ExperienceDto`:
+ * the role as the row's title, the company (with its link) and the type and disciplines as its
+ * facts, the years on the right, the summary and the highlights under it. The company's mark
+ * from the owner's library when there is one, else its brand, else its letter.
  * On Home, the current role in one line; on About and the CV, all of it.
  */
 @Component({
@@ -18,63 +20,51 @@ import { EMPLOYMENT, SECTION_TITLES, label, period, SECTION_ICONS } from './labe
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
-    </h2>
+    <header class="section__head">
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+    </header>
 
     <div class="section__body">
-      <ol class="rows timeline spec-items">
+      <ol class="rows spec-items">
         @for (e of shown(); track $index) {
-          <li class="row row--logo">
+          <li class="row">
             @if (logo(e); as mark) {
-              <span class="row__logo" aria-hidden="true"><folio-media [ref]="mark" sizes="40px" crop="1 / 1" /></span>
+              <span class="row__logo" aria-hidden="true"><folio-media [ref]="mark" sizes="44px" crop="1 / 1" /></span>
             } @else {
               <folio-brand class="row__logo" [icon]="brandKeyOf(e.company)" [name]="e.company" />
             }
-            <p class="meta">
-              <span>{{ years(e) }}</span>
-              <span>{{ type(e) }}</span>
-              @for (d of disciplines(e); track d) {
-                <span>{{ d }}</span>
-              }
-            </p>
-            <p class="row__title">
-              {{ e.role }}
-              <span class="timeline__at">at
+            <h3 class="row__title">{{ e.role }}</h3>
+            <p class="row__meta">
+              <span>
                 @if (e.companyUrl) {
-                  <a [href]="e.companyUrl" rel="noopener">{{ e.company }}</a>
+                  <a [href]="e.companyUrl" rel="noopener" target="_blank">{{ e.company }}<folio-icon class="row__external" name="external" /></a>
                 } @else {
                   {{ e.company }}
                 }
               </span>
+              @if (type(e); as t) { <span>{{ t }}</span> }
+              @for (d of disciplines(e); track d) { <span>{{ d }}</span> }
             </p>
-            @if (!teaser()) {
-              @if (e.summary) {
-                <p class="row__text">{{ e.summary }}</p>
-              }
-              @if (e.highlights && e.highlights.length > 0) {
-                <ul class="timeline__highlights">
-                  @for (h of e.highlights; track $index) {
-                    <li>{{ h }}</li>
-                  }
-                </ul>
-              }
+            @if (years(e); as y) { <p class="row__date">{{ y }}</p> }
+            @if (!teaser() && (e.summary || e.highlights.length)) {
+              <div class="row__body">
+                @if (e.summary) { <p class="row__text">{{ e.summary }}</p> }
+                @if (e.highlights.length > 0) {
+                  <ul class="row__list">
+                    @for (h of e.highlights; track $index) { <li>{{ h }}</li> }
+                  </ul>
+                }
+              </div>
             }
           </li>
-        } @empty {
-          <li class="section__empty">No experience listed yet.</li>
         }
       </ol>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          {{ ordered().length - shown().length }} earlier
+          {{ ordered().length - shown().length }} earlier <folio-icon name="arrow" />
         </a>
       }
     </div>
-  `,
-  styles: `
-    .timeline__at { color: var(--folio-text-muted); }
-    .timeline__highlights { margin: var(--folio-space-1) 0 0; padding-inline-start: 1.2em; color: var(--folio-text-muted); }
   `
 })
 export class ExperienceSection {
@@ -85,7 +75,6 @@ export class ExperienceSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Experience;
-  readonly icon = SECTION_ICONS.Experience;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   /** Newest first, always; an open-ended role before a closed one that started later. */

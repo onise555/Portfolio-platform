@@ -4,11 +4,12 @@ import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { EducationEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { SECTION_TITLES, period, SECTION_ICONS } from './labels';
+import { SECTION_TITLES, period } from './labels';
 
 /**
- * `SectionKind.Education`. Institution, program, the years, the description, the disciplines
- * as labels. On Home, the latest in one line; on About, all of it.
+ * `SectionKind.Education`, as rows on one list: the program as the title, the institution and
+ * the disciplines as the facts, the years on the right, the description under it. On Home, the
+ * latest in one line; on About, all of it.
  */
 @Component({
   selector: 'folio-education-section',
@@ -17,41 +18,35 @@ import { SECTION_TITLES, period, SECTION_ICONS } from './labels';
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
-    </h2>
+    <header class="section__head">
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+    </header>
 
     <div class="section__body">
-      <ol class="rows rows--grid spec-items">
+      <ol class="rows spec-items">
         @for (e of shown(); track $index) {
-          <li class="row row--logo">
+          <li class="row">
             @if (logo(e); as mark) {
-              <span class="row__logo" aria-hidden="true"><folio-media [ref]="mark" sizes="40px" crop="1 / 1" /></span>
+              <span class="row__logo" aria-hidden="true"><folio-media [ref]="mark" sizes="44px" crop="1 / 1" /></span>
             } @else {
               <folio-brand class="row__logo" [icon]="brandKeyOf(e.institution)" [name]="e.institution" />
             }
-            <p class="meta">
-              <span>{{ years(e) }}</span>
-              @for (d of disciplines(e); track d) {
-                <span>{{ d }}</span>
-              }
+            <h3 class="row__title">{{ e.program }}</h3>
+            <p class="row__meta">
+              <span>{{ e.institution }}</span>
+              @for (d of disciplines(e); track d) { <span>{{ d }}</span> }
             </p>
-            <p class="row__title">{{ e.program }} <span class="education__at">· {{ e.institution }}</span></p>
+            @if (years(e); as y) { <p class="row__date">{{ y }}</p> }
             @if (!teaser() && e.description) {
-              <p class="row__text">{{ e.description }}</p>
+              <div class="row__body"><p class="row__text">{{ e.description }}</p></div>
             }
           </li>
-        } @empty {
-          <li class="section__empty">No education listed yet.</li>
         }
       </ol>
       @if (teaser() && ordered().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education</a>
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education <folio-icon name="arrow" /></a>
       }
     </div>
-  `,
-  styles: `
-    .education__at { color: var(--folio-text-muted); }
   `
 })
 export class EducationSection {
@@ -62,7 +57,6 @@ export class EducationSection {
   readonly density = input<'teaser' | 'full'>('full');
 
   readonly title = SECTION_TITLES.Education;
-  readonly icon = SECTION_ICONS.Education;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   readonly ordered = computed(() =>

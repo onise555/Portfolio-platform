@@ -4,14 +4,17 @@ import { Pager, Paged } from '../shell/pager';
 import { RouterLink } from '@angular/router';
 import { Feedback, PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { LoadState, SiteStore } from '../../core/site/site';
-import { SECTION_TITLES, SECTION_ICONS } from './labels';
+import { SECTION_TITLES } from './labels';
 import { Icon } from 'design';
 
 /**
  * `SectionKind.Testimonials`. Published feedback only - the route sees nothing else. Every
  * field of `FeedbackPublicDto`: the body as a quote, the author and their context, the rating
- * as stars, the kind as a label, the date, the owner's reply indented, and the work it was
- * about as a link when the item is known. On Home, one pull quote; on About, all of them.
+ * as stars when there is one, the kind, the date, the owner's reply as an aside, and the work it
+ * was about as a link when the piece is known.
+ *
+ * Set as type, not as cards: the best one large under a thin rule, the rest smaller, two abreast
+ * on a wide screen, each under its own rule. On Home, the one large quote; on About, all of them.
  */
 @Component({
   selector: 'folio-testimonials-section',
@@ -20,53 +23,53 @@ import { Icon } from 'design';
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <folio-icon class="section__icon" [name]="icon" />{{ section().title ?? title }}
-    </h2>
+    <header class="section__head">
+      <h2 class="section__heading" [id]="'section-' + section().key">{{ section().title ?? title }}</h2>
+    </header>
 
     <div class="section__body">
-      <ul class="rows spec-items">
-        @for (f of shown(); track f.id) {
-          <li class="row quote">
-            <blockquote class="quote__body">
-              <p>{{ f.body }}</p>
-            </blockquote>
-            <p class="meta quote__meta">
-              <span class="quote__author">{{ f.authorName }}</span>
-              @if (f.authorContext) {
-                <span>{{ f.authorContext }}</span>
+      @if (shown().length) {
+        <ul class="quotes spec-items">
+          @for (f of shown(); track f.id; let first = $first) {
+            <li class="quote" [class.quote--lead]="first">
+              <figure class="quote__figure">
+                <blockquote class="quote__body"><p>{{ f.body }}</p></blockquote>
+                <figcaption class="quote__by">
+                  <span class="quote__author">{{ f.authorName }}</span>
+                  @if (f.authorContext) { <span>{{ f.authorContext }}</span> }
+                </figcaption>
+              </figure>
+              <p class="quote__meta">
+                @if (f.rating) {
+                  <span class="quote__stars" role="img" [attr.aria-label]="f.rating + ' out of 5'">{{ stars(f.rating) }}</span>
+                }
+                @if (kindLabel(f.kind); as k) { <span>{{ k }}</span> }
+                <span><time [attr.datetime]="f.submittedAt">{{ f.submittedAt | date: 'MMM yyyy' }}</time></span>
+                @if (workFor(f); as w) {
+                  <span>about <a [routerLink]="['/work', w.slug]" queryParamsHandling="preserve">{{ w.title }}</a></span>
+                }
+              </p>
+              @if (f.reply; as r) {
+                <div class="quote__reply">
+                  <p class="quote__reply-by">Reply · <time [attr.datetime]="r.at">{{ r.at | date: 'MMM yyyy' }}</time></p>
+                  <p class="quote__reply-text">{{ r.text }}</p>
+                </div>
               }
-              @if (f.rating) {
-                <span role="img" [attr.aria-label]="f.rating + ' out of 5'">{{ stars(f.rating) }}</span>
-              }
-              @if (kindLabel(f.kind); as k) {
-                <span>{{ k }}</span>
-              }
-              <span><time [attr.datetime]="f.submittedAt">{{ f.submittedAt | date: 'MMM yyyy' }}</time></span>
-              @if (workFor(f); as w) {
-                <span>about <a [routerLink]="['/work', w.slug]">{{ w.title }}</a></span>
-              }
-            </p>
-            @if (f.reply; as r) {
-              <div class="quote__reply">
-                <p class="row__note">{{ r.text }}</p>
-                <p class="meta"><span>Reply</span><span><time [attr.datetime]="r.at">{{ r.at | date: 'MMM yyyy' }}</time></span></p>
-              </div>
-            }
-          </li>
-        } @empty {
-          @if (state() === 'loading') {
-            <li class="section__empty" aria-busy="true">Reading what people said…</li>
-          } @else if (state() === 'failed') {
-            <li class="section__empty">The references could not be read just now.</li>
-          } @else {
-            <li class="section__empty">No references yet.</li>
+            </li>
           }
-        }
-      </ul>
+        </ul>
+      } @else if (state() === 'loading') {
+        <div class="quote quote--lead" aria-busy="true" aria-label="References">
+          <span class="folio-skeleton" style="inline-size: 92%; block-size: 1.4em"></span>
+          <span class="folio-skeleton" style="inline-size: 70%; block-size: 1.4em"></span>
+          <span class="folio-skeleton" style="inline-size: 30%; block-size: 0.8em; margin-block-start: var(--folio-space-3)"></span>
+        </div>
+      } @else if (state() === 'failed') {
+        <p class="section__empty">The references could not be read just now.</p>
+      }
       @if (teaser() && total() > shown().length) {
         <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
-          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? 'reference' : 'references' }}
+          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? 'reference' : 'references' }} <folio-icon name="arrow" />
         </a>
       }
       <!-- In full, past the first page: the rest a page at a time, from the paged route. -->
@@ -74,45 +77,55 @@ import { Icon } from 'design';
     </div>
   `,
   styles: `
-    /* A quote is someone else's words, so it stands on its own panel: the surface colour, a
-       hairline, the page's radius, 24px inside. The same panel on Home and About. */
-    .quote {
-      padding: var(--folio-space-4);
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge);
-      border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
+    .quotes {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--folio-space-5) var(--folio-space-5);
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
+    @media (min-width: 768px) {
+      .quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .quote--lead { grid-column: 1 / -1; }
+    }
+
+    /* Each quote under its own thin rule; the lead one under the title ink, the rest a hairline. */
+    .quote { display: grid; gap: var(--folio-space-3); align-content: start; padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+    .quote--lead { border-block-start-color: var(--folio-text-title); }
+    .quote__figure { margin: 0; display: grid; gap: var(--folio-space-3); }
     .quote__body { margin: 0; }
     .quote__body p {
+      margin: 0;
       font-family: var(--folio-font-display);
       font-size: var(--folio-step-1);
       font-weight: 500;
-      line-height: 1.4;
-      margin: 0;
+      line-height: 1.45;
+      color: var(--folio-text-title);
       text-wrap: pretty;
-      max-inline-size: 40ch;
+      max-inline-size: 52ch;
     }
-    /* On Home one quote carries the section, so it is set a step larger and hangs its opening mark. */
-    :host(.section--teaser) .quote__body p { font-size: var(--folio-step-2); line-height: 1.3; text-indent: -0.4em; }
+    .quote--lead .quote__body p { font-size: var(--folio-step-3); line-height: 1.25; letter-spacing: -0.015em; max-inline-size: 30ch; text-indent: -0.4em; }
     .quote__body p::before { content: '“'; }
     .quote__body p::after { content: '”'; }
-    .quote__meta { margin-block-start: var(--folio-space-3); align-items: baseline; }
-    .quote__author { color: var(--folio-text); font-weight: 500; }
-    /* The reply is the owner's aside, one quiet line, never a second quote. */
-    .quote__reply {
-      margin-block-start: var(--folio-space-3);
-      padding-inline-start: var(--folio-space-3);
-      border-inline-start: 2px solid var(--folio-border);
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--folio-space-2) var(--folio-space-3);
-      align-items: baseline;
-      font-size: var(--folio-step--1);
-    }
-    .quote__reply .row__note { font-size: inherit; }
+
+    .quote__by { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .quote__by > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); color: var(--folio-text-faint); }
+    .quote__author { color: var(--folio-text-title); font-weight: 600; }
+
+    .quote__meta { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .quote__meta > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); }
+    .quote__meta a { color: var(--folio-text); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .quote__meta a:hover { color: var(--folio-accent); }
+    .quote__stars { color: var(--folio-text-muted); letter-spacing: 0.08em; }
+
+    /* The reply is the owner's aside: indented under a short rule, never a second quote. */
+    .quote__reply { display: grid; gap: 2px; padding-inline-start: var(--folio-space-3); border-inline-start: 1px solid var(--folio-border); font-size: var(--folio-step--1); }
+    .quote__reply p { margin: 0; }
+    .quote__reply-by { color: var(--folio-text-faint); }
+    .quote__reply-text { color: var(--folio-text-muted); line-height: 1.5; }
+
+    .quote[aria-busy] { gap: var(--folio-space-2); }
   `
 })
 export class TestimonialsSection {
@@ -131,7 +144,6 @@ export class TestimonialsSection {
   readonly total = computed(() => this.page()?.totalCount ?? this.feedback().length);
 
   readonly title = SECTION_TITLES.Testimonials;
-  readonly icon = SECTION_ICONS.Testimonials;
   readonly teaser = computed(() => this.density() === 'teaser');
 
   /** The highest-rated first; a recruiter reads one and it should be the best one. */
@@ -141,8 +153,9 @@ export class TestimonialsSection {
 
   readonly shown = computed(() => (this.teaser() ? this.ordered().slice(0, 1) : this.ordered()));
 
+  /** The stars given, and only those: a four is four stars, not four and an empty one. */
   stars(rating: number): string {
-    return '★'.repeat(Math.max(0, Math.min(5, rating))) + '☆'.repeat(Math.max(0, 5 - rating));
+    return '★'.repeat(Math.max(0, Math.min(5, rating)));
   }
 
   constructor() {
