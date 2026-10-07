@@ -13,7 +13,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study, all eight block kinds, the facet rail, related) / About / Contact (both forms), the section host and all ten section kinds, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 197 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 197 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
@@ -143,19 +143,19 @@ have rather than more code:
    real SQL Server in containers and proves the degradation SPEC 9 names; without a Docker endpoint
    it prints `SKIPPED` and passes, so a run on this machine proves the Redis row through
    `CacheTests` alone.
-6. **Public routes not built yet:** `/threads`, `/cv`, search and the owner's pages (`/{pageSlug}`). They answer
-   with the in-shell 404, after asking `redirects/resolve`. The API names its public URLs `/p/{portfolio}/{piece}`
-   (sitemap, JSON-LD, llms.txt, search, the assistant's citations) while the site serves `/work/{piece}`; the
-   site answers the API's shape with a 301, and the backend should name the site's own addresses.
+6. **The machine files and the legacy share JSON have no page of their own, by design.** `robots.txt`, the two
+   sitemaps and the two llms files reach the site's origin through the proxy; `/s/{token}` still answers JSON
+   for links sent before the page existed, and nothing calls it. Every other operation has a caller
+   (`docs/admin/ROUND3.md`, "Verified").
 
 ## Next work on the frontend
 
-`docs/FRONTEND-DESIGN.md` §20 is the order; steps 1, 2 and 3 are done (the case study lives in
-`src/app/public/pages/case-study.ts` and the blocks are drawn there, not as library components;
-the share link is `src/app/public/pages/share.ts`, and the case study reads through the token
-on `/s/{token}/work/{slug}`), and so is step 4's 404 with redirect resolution
-(`src/app/public/pages/not-found.ts`). Next: the rest of **step 4** (throughlines, pages, CV with
-print). The admin reaches every operation a browser should (`docs/admin/ROUND2.md`).
+`docs/FRONTEND-DESIGN.md` §20 is the order; steps 1 to 4 are done. The case study is
+`src/app/public/pages/case-study.ts`, drawn from `src/app/public/work/` (`blocks.ts`,
+`facets.ts`, `related.ts`); throughlines, owner pages, the CV and the colophon are beside it in
+`pages/`; the share link is `pages/share.ts`, and the case study reads through the token on
+`/s/{token}/work/{slug}`. Nothing on either side is missing from the other (`docs/admin/ROUND3.md`).
+Next: the design pass - the round three pages are complete and plain.
 
 - `/s/{token}` is the page; the browser reads the share data from `/api/v1/public/share/{token}`
   like any other public read (the API still answers `/s/{token}` with JSON for old links, and

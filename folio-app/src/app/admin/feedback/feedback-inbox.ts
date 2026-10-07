@@ -8,6 +8,7 @@ import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { FeedbackAuthorRights } from './feedback-author-rights';
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, FeedbackAdmin, FeedbackApi, FeedbackPage, FeedbackPolicy, kindLabel } from './feedback-api';
+import { AdminEnums } from '../shared/enums';
 
 type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string };
 
@@ -15,9 +16,8 @@ type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string 
  * Everything visitors wrote, newest first, with the rules for what they may write at the top.
  *
  * The policy panel is the portfolio's own four switches, read from the portfolio and saved as
- * one call. Below it the inbox, filtered by moderation state on the server (Pending is the
- * queue the owner works through) and paged the way the API pages. Kind narrows the rows of the
- * page already loaded, because the API filters by state alone. Each row says what the
+ * one call. Below it the inbox, filtered by moderation state and by kind on the server (Pending
+ * is the queue the owner works through) and paged the way the API pages. Each row says what the
  * automatic screening decided, when something screened it, so an escalated item reads
  * differently from one no model has seen. Deciding happens on the item itself.
  */
@@ -64,8 +64,8 @@ type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string 
             <option value="" [selected]="!status()">All</option>
             @for (s of statuses; track s) { <option [value]="s" [selected]="status() === s">{{ s === 'Rejected' ? 'Rejected or withdrawn' : s }}</option> }
           </select></label>
-        <label class="field filter"><span class="field__label">Kind <em>this page</em></span>
-          <select class="input" (change)="kind.set(asSelect($event).value)">
+        <label class="field filter"><span class="field__label">Kind</span>
+          <select class="input" (change)="kind.set(asSelect($event).value); page.set(1)">
             <option value="" [selected]="!kind()">All</option>
             @for (k of kinds; track k) { <option [value]="k" [selected]="kind() === k">{{ label(k) }}</option> }
           </select></label>
@@ -89,10 +89,15 @@ type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string 
                   </td>
                   <td>{{ label(f.content.kind) }}</td>
                   <td>{{ f.content.rating != null ? f.content.rating + '/5' : '—' }}</td>
-                  <td class="excerpt"><a [routerLink]="['/admin/feedback', f.content.id]">{{ excerpt(f.content.body) }}</a></td>
+                  <td class="excerpt">
+                    <a [routerLink]="['/admin/feedback', f.content.id]">{{ excerpt(f.content.body) }}</a>
+                    @if (f.workTitle) { <br /><small class="note">About {{ f.workTitle }}</small> }
+                  </td>
                   <td>{{ f.content.submittedAt | date: 'd MMM yyyy' }}</td>
                   <td>
-                    <span class="state" [class.state--published]="f.status === 'Published'">{{ f.status }}</span>
+                    <span class="state" [class.state--published]="f.status === 'Published'">{{ f.withdrawn ? 'Withdrawn' : f.status }}</span>
+                    @if (f.publishedAt) { <br /><small class="note">Published {{ f.publishedAt | date: 'd MMM yyyy' }}</small> }
+                    @else if (f.moderatedAt) { <br /><small class="note">Decided {{ f.moderatedAt | date: 'd MMM yyyy' }}</small> }
                     @if (f.source !== 'Visitor') { <br /><small class="note">{{ f.source }}</small> }
                   </td>
                   <td>
@@ -103,8 +108,8 @@ type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string 
               }
             </tbody>
           </table>
-        } @else if (r.page.items.length) {
-          <p class="empty">Nothing of that kind on this page.</p>
+        } @else if (kind()) {
+          <p class="empty">Nothing of that kind{{ status() ? ', ' + status().toLowerCase() : '' }}.</p>
         } @else {
           <p class="empty">{{ status() ? 'Nothing ' + status().toLowerCase() + '.' : 'No feedback yet. When a visitor writes, it lands here.' }}</p>
         }
@@ -130,13 +135,16 @@ type Loaded = { page: FeedbackPage; error: null } | { page: null; error: string 
   `
 })
 export class FeedbackInbox {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(FeedbackApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
 
   private readonly route = inject(ActivatedRoute);
-  readonly statuses = FEEDBACK_STATUSES;
-  readonly kinds = FEEDBACK_KINDS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get statuses() { return this.enums.values('ModerationStatus', FEEDBACK_STATUSES); }
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('FeedbackKind', FEEDBACK_KINDS); }
   readonly label = kindLabel;
 
   /** The moderation queue by default; a link may name another state with `?status=`. */
@@ -146,9 +154,9 @@ export class FeedbackInbox {
   readonly reload = signal(0);
 
   readonly result = toSignal(
-    toObservable(computed(() => ({ id: this.session.portfolio()?.id, status: this.status(), page: this.page(), n: this.reload() }))).pipe(
-      switchMap(({ id, status, page }) => id
-        ? this.api.list(id, status || null, page).pipe(
+    toObservable(computed(() => ({ id: this.session.portfolio()?.id, status: this.status(), kind: this.kind(), page: this.page(), n: this.reload() }))).pipe(
+      switchMap(({ id, status, kind, page }) => id
+        ? this.api.list(id, status || null, page, 20, kind || null).pipe(
             map((p): Loaded => ({ page: p, error: null })),
             catchError((e: ApiProblem) => of<Loaded>({ page: null, error: e.detail || e.title })))
         : of(null))
@@ -156,11 +164,7 @@ export class FeedbackInbox {
     { initialValue: null }
   );
 
-  readonly rows = computed<FeedbackAdmin[]>(() => {
-    const items = this.result()?.page?.items ?? [];
-    const k = this.kind();
-    return k ? items.filter(f => f.content.kind === k) : items;
-  });
+  readonly rows = computed<FeedbackAdmin[]>(() => this.result()?.page?.items ?? []);
 
   readonly statusLabel = computed(() => (this.status() ? this.status().toLowerCase() : 'in all'));
 

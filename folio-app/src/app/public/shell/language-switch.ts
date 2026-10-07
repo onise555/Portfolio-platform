@@ -60,8 +60,16 @@ export class LanguageSwitch {
   });
 }
 
+/**
+ * The supported languages' own names, written down: a browser without the locale's data (and
+ * not every build carries Georgian) would otherwise say "Georgian" on the client where the
+ * server said "ქართული", and the switch would change under the reader as it hydrated.
+ */
+const OWN_NAMES: Record<string, string> = { en: 'English', ka: 'ქართული' };
+
 /** "ka" as "ქართული", "en" as "English": the language's name in itself. */
 export function nativeName(code: string): string {
+  if (OWN_NAMES[code]) return OWN_NAMES[code];
   try {
     const name = new Intl.DisplayNames([code], { type: 'language' }).of(code);
     return name ? name.charAt(0).toLocaleUpperCase(code) + name.slice(1) : code;

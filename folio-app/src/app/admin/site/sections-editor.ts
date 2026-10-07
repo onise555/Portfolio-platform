@@ -3,7 +3,8 @@ import { firstValueFrom } from 'rxjs';
 import { AudienceLens, SectionKind } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
-import { LIMITS, LayoutSpec, MotionSpec, Section, SiteApi, StyleSpec, Tag, normaliseSlug, problemText } from './site-api';
+import { CardSpec, LIMITS, LayoutSpec, MotionSpec, Section, SiteApi, SpecPreset, StyleSpec, Tag, normaliseSlug, problemText } from './site-api';
+import { AdminEnums } from '../shared/enums';
 
 const KINDS: readonly SectionKind[] = [
   'About', 'Skills', 'Work', 'Experience', 'Education', 'Testimonials', 'Contact', 'Languages', 'Certificates', 'Awards'
@@ -15,7 +16,7 @@ const EMPHASES = ['Normal', 'Muted', 'Strong'] as const;
 /** Which public page hosts a kind: Home hosts these, About hosts everything but Work. */
 const ON_HOME: readonly string[] = ['Work', 'About', 'Skills', 'Testimonials', 'Contact'];
 
-type DesignPart = 'layout' | 'motion' | 'style';
+type DesignPart = 'layout' | 'motion' | 'style' | 'card';
 
 interface Row {
   uid: number;
@@ -33,6 +34,7 @@ interface Row {
   layout: LayoutSpec | null;
   motion: MotionSpec | null;
   style: StyleSpec | null;
+  card: CardSpec | null;
   /** The design as editable JSON, and what it was when loaded. */
   text: Record<DesignPart, string>;
   error: string | null;
@@ -50,11 +52,11 @@ let nextUid = 1;
  * hosts every kind but Work; each row says which.
  *
  * The audience lens and the filter are sent every time, because they are edited here. The design
- * - layout, motion, style - is the composition system's and is offered as its own JSON, exactly as
- * the API holds it. It is sent only when it was changed, or when the section's key changed (the
- * API carries an unsent design over by key); otherwise it is left out and the server keeps it. An
- * emptied design box therefore keeps the design rather than removing it: the API has no way to
- * remove one, and the screen says so rather than pretending.
+ * - layout, motion, style and the card the section's items are drawn on - is the composition
+ * system's and is offered as its own JSON, exactly as the API holds it. It is sent only when it
+ * was changed, or when the section's key changed (the API carries an unsent design over by key);
+ * otherwise it is left out and the server keeps it. A saved part is taken off with its own
+ * "Remove" - one request, not a save - and a preset is applied to a saved section the same way.
  */
 @Component({
   selector: 'folio-admin-sections',
@@ -148,10 +150,22 @@ let nextUid = 1;
 
             <details class="sec__design">
               <summary class="field__label">Design <em>{{ designSummary(r) }}</em></summary>
-              <p class="field__help">The section's composition as the API holds it. Left as it is, it is kept. Emptying a box does not remove it: the API keeps a design that is not sent.</p>
+              <p class="field__help">The section's composition as the API holds it, the shape the composition schema documents. Left as it is, it is kept; emptying a box keeps it too. "Remove" takes a saved part off at once.</p>
+              @if (r.savedKey && presets().length) {
+                <div class="actions">
+                  <select class="input input--narrow" aria-label="Preset to apply" (change)="choosePreset(r.savedKey, asSelect($event).value)">
+                    <option value="">Apply a preset…</option>
+                    @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="presetChoice()[r.savedKey] === p.id">{{ p.name }} ({{ p.kind }})</option> }
+                  </select>
+                  <button class="button button--quiet" type="button" (click)="applyPreset(i)" [disabled]="busy() || !presetChoice()[r.savedKey]">Apply</button>
+                </div>
+              }
               @for (part of parts; track part) {
                 <label class="field"><span class="field__label">{{ part }}</span>
                   <textarea class="input input--area input--mono" rows="5" [value]="r.text[part]" (input)="setText(i, part, asTextarea($event).value)" spellcheck="false"></textarea></label>
+                @if (r.savedKey && r[part]) {
+                  <div class="actions"><button class="button button--quiet" type="button" (click)="clearPart(i, part)" [disabled]="busy()">Remove the {{ part }}</button></div>
+                }
               }
             </details>
 
@@ -193,15 +207,22 @@ let nextUid = 1;
   `
 })
 export class SectionsEditor {
+  private readonly enums = inject(AdminEnums);
   private readonly adminApi = inject(AdminApi);
   private readonly api = inject(SiteApi);
   private readonly session = inject(AdminSession);
 
-  readonly kinds = KINDS;
+  /** The domain's section kinds, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('SectionKind', KINDS); }
   readonly lenses = LENSES;
-  readonly facets = FACETS;
-  readonly emphases = EMPHASES;
-  readonly parts: readonly DesignPart[] = ['layout', 'motion', 'style'];
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get facets() { return this.enums.values('FacetKind', FACETS); }
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get emphases() { return this.enums.values('Emphasis', EMPHASES); }
+  readonly parts: readonly DesignPart[] = ['layout', 'motion', 'style', 'card'];
+  readonly presets = signal<SpecPreset[]>([]);
+  /** The preset chosen for each saved section, by key. */
+  readonly presetChoice = signal<Record<string, string>>({});
 
   readonly rows = signal<Row[] | null>(null);
   readonly disciplines = signal<Discipline[]>([]);
@@ -250,6 +271,47 @@ export class SectionsEditor {
       this.tagsError.set(null);
     } catch (e) {
       this.tagsError.set(problemText(e));
+    }
+    try { this.presets.set(await firstValueFrom(this.api.presets(id))); } catch { /* no presets offered */ }
+  }
+
+  choosePreset(key: string, presetId: string): void {
+    this.presetChoice.update(c => ({ ...c, [key]: presetId }));
+  }
+
+  /** Applies the chosen preset to the section as saved; unsaved edits elsewhere in the list are kept on screen. */
+  async applyPreset(i: number): Promise<void> {
+    const id = this.portfolioId();
+    const r = this.rows()?.[i];
+    const presetId = r?.savedKey ? this.presetChoice()[r.savedKey] : null;
+    if (!id || !r?.savedKey || !presetId) return;
+    await this.partCall(i, () => this.api.applyPreset(id, r.savedKey!, presetId), 'The preset is applied.');
+  }
+
+  async clearPart(i: number, part: DesignPart): Promise<void> {
+    const id = this.portfolioId();
+    const r = this.rows()?.[i];
+    if (!id || !r?.savedKey) return;
+    await this.partCall(i, () => this.api.clearSectionPart(id, r.savedKey!, part), `The ${part} is removed; the section falls back to its kind's own.`);
+  }
+
+  /** One part-level request, then the section re-read so the boxes show what the API now holds. */
+  private async partCall(i: number, call: () => ReturnType<SiteApi['applyPreset']>, done: string): Promise<void> {
+    const id = this.portfolioId();
+    if (!id) return;
+    this.busy.set(true);
+    this.note.set(null);
+    try {
+      await firstValueFrom(call());
+      const admin = await firstValueFrom(this.adminApi.portfolio(id));
+      const key = this.rows()?.[i]?.savedKey;
+      const fresh = admin.content.sections.find(s => s.key === key);
+      if (fresh) this.rows.update(list => list?.map((x, j) => (j === i ? { ...toRow(fresh), uid: x.uid } : x)) ?? list);
+      this.note.set({ text: done, bad: false });
+    } catch (e) {
+      this.set(i, { error: problemText(e) });
+    } finally {
+      this.busy.set(false);
     }
   }
 
@@ -357,7 +419,8 @@ export class SectionsEditor {
         lens: { visibleTo: r.visibleTo, emphasis: r.emphasis || null },
         layout: (design.layout ?? null) as LayoutSpec | null,
         motion: (design.motion ?? null) as MotionSpec | null,
-        style: (design.style ?? null) as StyleSpec | null
+        style: (design.style ?? null) as StyleSpec | null,
+        card: (design.card ?? null) as CardSpec | null
       });
     });
 
@@ -373,7 +436,8 @@ export class SectionsEditor {
     const bits = [
       r.layout ? `layout ${r.layout.primitive}` : null,
       r.motion ? `motion ${r.motion.trigger}` : null,
-      r.style ? `style ${r.style.tag}` : null
+      r.style ? `style ${r.style.tag}` : null,
+      r.card ? `card ${r.card.shell}` : null
     ].filter(Boolean);
     return bits.length ? bits.join(' · ') : 'none set';
   }
@@ -388,6 +452,7 @@ function toRow(s: Pick<Section, 'kind' | 'key' | 'order' | 'isVisible'> & Partia
   const layout = s.layout ?? null;
   const motion = s.motion ?? null;
   const style = s.style ?? null;
+  const card = s.card ?? null;
   return {
     uid: nextUid++,
     kind: s.kind,
@@ -400,8 +465,8 @@ function toRow(s: Pick<Section, 'kind' | 'key' | 'order' | 'isVisible'> & Partia
     tagIds: [...(s.filter?.tagIds ?? [])],
     visibleTo: [...(s.lens?.visibleTo ?? [])],
     emphasis: s.lens?.emphasis ?? '',
-    layout, motion, style,
-    text: { layout: pretty(layout), motion: pretty(motion), style: pretty(style) },
+    layout, motion, style, card,
+    text: { layout: pretty(layout), motion: pretty(motion), style: pretty(style), card: pretty(card) },
     error: null
   };
 }

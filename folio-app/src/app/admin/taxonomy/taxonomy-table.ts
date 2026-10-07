@@ -5,6 +5,7 @@ import { Brand } from 'design';
 import { TaxonomyApi } from './taxonomy-api';
 import { TaxonomyForm } from './taxonomy-form';
 import { Draft, FieldProblem, KindKey, Row, categoryLabel, kindSpec, problemText, slugify, toFieldProblem } from './taxonomy-kinds';
+import { AdminEnums } from '../shared/enums';
 
 /**
  * One vocabulary as a table: every entry the API lists, added and corrected in place, deleted
@@ -135,7 +136,8 @@ export class TaxonomyTable implements OnInit {
   private readonly api = inject(TaxonomyApi);
 
   readonly kind = input.required<KindKey>();
-  readonly spec = computed(() => kindSpec(this.api, this.kind()));
+  private readonly enums = inject(AdminEnums);
+  readonly spec = computed(() => kindSpec(this.api, this.kind(), this.enums));
 
   readonly rows = signal<Row[] | null>(null);
   readonly loadError = signal<string | null>(null);

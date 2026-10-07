@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { firstValueFrom } from 'rxjs';
 import { AdminSession } from '../admin-session';
 import { LIMITS, SiteApi, SpecPreset, problemText } from './site-api';
+import { AdminEnums } from '../shared/enums';
 
 const KINDS = ['Layout', 'Motion', 'Card', 'Style'] as const;
 
@@ -101,10 +102,12 @@ interface Draft { name: string; kind: string; spec: string; }
   `
 })
 export class PresetsScreen {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(SiteApi);
   private readonly session = inject(AdminSession);
 
-  readonly kinds = KINDS;
+  /** The domain's preset kinds, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('SpecPresetKind', KINDS); }
   readonly maxName = LIMITS.presetName;
   readonly maxSpec = LIMITS.presetSpec;
 

@@ -15,6 +15,7 @@ export type Section = Schemas['SectionDto'];
 export type LayoutSpec = Schemas['LayoutSpecDto'];
 export type MotionSpec = Schemas['MotionSpecDto'];
 export type StyleSpec = Schemas['StyleSpecDto'];
+export type CardSpec = Schemas['CardSpecDto'];
 export type Redirect = Schemas['RedirectDto'];
 export type RedirectBody = Schemas['RedirectRequest'];
 export type SpecPreset = Schemas['SpecPresetDto'];
@@ -62,6 +63,20 @@ export class SiteApi {
   replaceSections(portfolioId: string, sections: Section[]): Observable<void> {
     return this.http.put<void>(`${this.base}/portfolios/${portfolioId}/sections`, { sections }).pipe(catchError(toProblem));
   }
+  /**
+   * Takes one part of a section's composition off - layout, motion, style, lens or card - and the
+   * section falls back to its kind's own. A whole-list save keeps a part it is not sent, so this
+   * is the one way to remove one.
+   */
+  clearSectionPart(portfolioId: string, key: string, part: 'layout' | 'motion' | 'style' | 'lens' | 'card'): Observable<void> {
+    return this.http.delete<void>(`${this.base}/portfolios/${portfolioId}/sections/${encodeURIComponent(key)}/${part}`).pipe(catchError(toProblem));
+  }
+
+  /** Copies a preset into the part of the section its kind names, checked as a section save is. */
+  applyPreset(portfolioId: string, key: string, presetId: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/portfolios/${portfolioId}/sections/${encodeURIComponent(key)}/preset`, { presetId }).pipe(catchError(toProblem));
+  }
+
 
   /** At most four, no repeats; order is position. */
   setShowcase(portfolioId: string, workItemIds: string[]): Observable<void> {

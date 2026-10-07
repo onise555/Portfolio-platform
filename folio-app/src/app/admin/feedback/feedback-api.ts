@@ -38,10 +38,11 @@ export class FeedbackApi {
 
   // --- the inbox ------------------------------------------------------------------------------
 
-  /** `status` empty is everything; `Pending` is the moderation queue. */
-  list(portfolioId: string, status: string | null, page = 1, size = 20): Observable<FeedbackPage> {
+  /** `status` empty is everything; `Pending` is the moderation queue. `kind` narrows on the server. */
+  list(portfolioId: string, status: string | null, page = 1, size = 20, kind: string | null = null): Observable<FeedbackPage> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (status) params = params.set('status', status);
+    if (kind) params = params.set('kind', kind);
     return this.http.get<FeedbackPage>(`${this.base}/portfolios/${portfolioId}/feedback`, { params }).pipe(catchError(toProblem));
   }
 

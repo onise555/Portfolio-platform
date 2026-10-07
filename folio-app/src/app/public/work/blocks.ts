@@ -1,6 +1,5 @@
-import { isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, afterNextRender, computed, inject, input, signal
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal
 } from '@angular/core';
 import { Block, LayoutSpec, MediaRef } from '../../core/api/models';
 import { markdownToHtml } from '../../core/markdown';
@@ -391,7 +390,7 @@ export class BlockEmbed {
              [class]="slotClass(b)"
              [attr.data-emphasis]="b.style?.emphasis !== 'Normal' ? b.style?.emphasis : null"
              [folioMotion]="b.style?.motion">
-          @switch (kind(b)) {
+          @switch (kind(b.type)) {
             @case ('RichText') { <folio-block-text [block]="b" /> }
             @case ('Media') { <folio-block-media [block]="b" [media]="media()" /> }
             @case ('Code') { <folio-block-code [block]="b" /> }
@@ -457,9 +456,4 @@ export class BlockHost {
       this.styles.classFor({ style: s?.overrides }) ?? ''
     ].filter(Boolean).join(' ');
   }
-}
-
-/** Whether this runs where the reader is - for the few things only a browser can do. */
-export function inBrowser(): boolean {
-  return isPlatformBrowser(inject(PLATFORM_ID));
 }

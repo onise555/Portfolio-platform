@@ -87,6 +87,14 @@ export class PreferencesPanel {
   readonly done = signal(false);
   readonly errors = signal<Record<string, string>>({});
 
+  constructor() {
+    // What is stored, rather than what this browser would guess.
+    void firstValueFrom(this.api.me()).then(a => {
+      this.form.reset({ timeZone: a.timeZone, locale: a.locale });
+      this.avatarId.set(a.avatarId ?? null);
+    }, () => { /* the browser's own zone and language stand in */ });
+  }
+
   pick(asset: MediaAsset | null): void {
     this.avatarId.set(asset?.id ?? null);
     this.done.set(false);

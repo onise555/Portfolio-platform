@@ -7,8 +7,9 @@ import { firstValueFrom, map } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
-import { AudienceApi, LENSES, SHARE_LIMITS, ShareLink, ShareLinkView } from './audience-api';
+import { AudienceApi, LENSES, SHARE_LIMITS, ShareLink, ShareLinkView, Tag } from './audience-api';
 import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from './audience-format';
+import { AdminEnums } from '../shared/enums';
 
 /**
  * One link: who opened it, and what can still be changed about it.
@@ -71,7 +72,7 @@ import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from 
                         <td>{{ country(v.country) }}</td>
                         <td>{{ v.lens === 'None' ? '—' : v.lens }}</td>
                         <td>{{ v.referrerHost || 'direct' }}</td>
-                        <td>@if (v.workSlug) { {{ pieceTitle(v.workSlug) }} } @else { <span class="note">opened the link</span> }</td>
+                        <td>@if (v.workSlug) { {{ v.workTitle || pieceTitle(v.workSlug) }} } @else { <span class="note">opened the link</span> }</td>
                       </tr>
                     }
                   </tbody>
@@ -107,6 +108,8 @@ import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from 
             <input class="input" formControlName="headline" [maxlength]="limits.headline" /></label>
           <label class="field"><span class="field__label">Bio for this reader <em>{{ form.controls.bio.value.length }}/{{ limits.bio }} · empty: the portfolio's own</em></span>
             <textarea class="input input--area" rows="5" formControlName="bio" [maxlength]="limits.bio"></textarea></label>
+          <label class="field"><span class="field__label">Private note <em>{{ form.controls.privateNote.value.length }}/{{ limits.privateNote }} · for you; the reader never sees it</em></span>
+            <textarea class="input input--area" rows="2" formControlName="privateNote" [maxlength]="limits.privateNote"></textarea></label>
 
           <span class="field__label">Put first <em>{{ highlighted().length }}/{{ limits.highlighted }}, in the order you tick them</em></span>
           @if (work().length) {
@@ -133,7 +136,7 @@ import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from 
             <dt>Shows</dt><dd>{{ l.scopedTo ? 'Only “' + titleOf(l.scopedTo) + '”' : 'The whole portfolio' }}</dd>
             <dt>Drafts</dt><dd>{{ l.includesDrafts ? 'Visible through this link' : 'Not visible' }}</dd>
             <dt>Focus</dt><dd>{{ l.focus ? disciplineName(l.focus) : 'None' }}</dd>
-            <dt>Private note</dt><dd>{{ l.privateNote || '—' }}</dd>
+            <dt>Narrowed to</dt><dd>{{ filterText(l) }}</dd>
             <dt>Made by</dt><dd>{{ madeBy(l) }}</dd>
           </dl>
         </section>
@@ -179,6 +182,7 @@ import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from 
   `
 })
 export class ShareLinkDetail {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(AudienceApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -187,7 +191,8 @@ export class ShareLinkDetail {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly limits = SHARE_LIMITS;
-  readonly lenses = LENSES;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get lenses() { return this.enums.values('AudienceLens', LENSES); }
 
   private readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
 
@@ -200,6 +205,7 @@ export class ShareLinkDetail {
 
   readonly work = signal<WorkItemSummary[]>([]);
   readonly disciplines = signal<Discipline[]>([]);
+  readonly tags = signal<Tag[]>([]);
   readonly highlighted = signal<string[]>([]);
 
   readonly busy = signal(false);
@@ -219,7 +225,8 @@ export class ShareLinkDetail {
     lens: ['None'],
     introMessage: ['', Validators.maxLength(SHARE_LIMITS.intro)],
     headline: ['', Validators.maxLength(SHARE_LIMITS.headline)],
-    bio: ['', Validators.maxLength(SHARE_LIMITS.bio)]
+    bio: ['', Validators.maxLength(SHARE_LIMITS.bio)],
+    privateNote: ['', Validators.maxLength(SHARE_LIMITS.privateNote)]
   });
 
   constructor() {
@@ -250,9 +257,12 @@ export class ShareLinkDetail {
   /** Pieces and practices, for the titles in the log and the reach, and for the edit form. */
   private async loadOptions(portfolioId: string): Promise<void> {
     try {
-      const [work, disciplines] = await Promise.all([allWork(this.admin, portfolioId), firstValueFrom(this.admin.disciplines())]);
+      const [work, disciplines, tags] = await Promise.all([
+        allWork(this.admin, portfolioId), firstValueFrom(this.admin.disciplines()), firstValueFrom(this.api.tags())
+      ]);
       this.work.set(work);
       this.disciplines.set(disciplines);
+      this.tags.set(tags);
     } catch {
       // Titles fall back to slugs and ids; the log and the form still work.
     }
@@ -266,7 +276,8 @@ export class ShareLinkDetail {
       lens: l.lens,
       introMessage: l.introMessage ?? '',
       headline: l.headline ?? '',
-      bio: l.bio ?? ''
+      bio: l.bio ?? '',
+      privateNote: l.privateNote ?? ''
     });
     this.highlighted.set([...l.highlighted]);
     if (l.revokedAt) this.form.disable(); else this.form.enable();
@@ -318,6 +329,8 @@ export class ShareLinkDetail {
         introMessage: v.introMessage.trim() || null,
         headline: v.headline.trim(),
         bio: v.bio.trim(),
+        // Sent as a string, empty included: an empty note is how the owner clears it.
+        privateNote: v.privateNote.trim(),
         highlightedWorkItems: this.highlighted()
       }));
       this.fill(await firstValueFrom(this.api.shareLink(id)));
@@ -371,6 +384,17 @@ export class ShareLinkDetail {
 
   country(code: string | null | undefined): string { return countryName(code); }
   pieceTitle(slug: string): string { return this.bySlug().get(slug) ?? slug; }
+
+  /** The kinds, practices and tags the link's work is narrowed to, in words; "Everything" when none. */
+  filterText(l: ShareLink): string {
+    const f = l.filter;
+    const parts = [
+      ...(f?.facets ?? []),
+      ...(f?.disciplineIds ?? []).map(id => this.disciplineName(id)),
+      ...(f?.tagIds ?? []).map(id => `#${this.tags().find(t => t.id === id)?.name ?? id}`)
+    ];
+    return parts.length ? parts.join(', ') : 'Everything';
+  }
   titleOf(id: string): string { return this.byId().get(id) ?? id; }
   disciplineName(id: string): string { return this.disciplines().find(d => d.id === id)?.name ?? id; }
 

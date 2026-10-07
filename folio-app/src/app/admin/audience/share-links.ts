@@ -8,6 +8,7 @@ import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { AudienceApi, FACETS, LENSES, SHARE_LIMITS, ShareLink, Tag } from './audience-api';
 import { allWork, daysFromNow, fromLocalInput, problemText } from './audience-format';
+import { AdminEnums } from '../shared/enums';
 
 /**
  * The links the owner has sent, and the form that makes a new one.
@@ -191,6 +192,7 @@ import { allWork, daysFromNow, fromLocalInput, problemText } from './audience-fo
   `
 })
 export class ShareLinks {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(AudienceApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -198,8 +200,10 @@ export class ShareLinks {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly limits = SHARE_LIMITS;
-  readonly lenses = LENSES;
-  readonly facets = FACETS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get lenses() { return this.enums.values('AudienceLens', LENSES); }
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get facets() { return this.enums.values('FacetKind', FACETS); }
 
   readonly links = signal<ShareLink[] | null>(null);
   readonly listError = signal<string | null>(null);

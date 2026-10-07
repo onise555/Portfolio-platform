@@ -8,6 +8,7 @@ import { MediaPicker } from '../shared/media-picker';
 import {
   CvDraft, CvResult, EMPLOYMENT_TYPES, Education, Experience, SKILL_LEVELS, SKILL_TIERS, StudioApi, problemText
 } from './studio-api';
+import { AdminEnums } from '../shared/enums';
 
 type ProfileKey = 'fullName' | 'headline' | 'bio' | 'location';
 type Section = 'profile' | 'experience' | 'education' | 'skills';
@@ -204,13 +205,17 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
   `
 })
 export class CvImport {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(StudioApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
 
-  readonly employmentTypes = EMPLOYMENT_TYPES;
-  readonly tiers = SKILL_TIERS;
-  readonly levels = SKILL_LEVELS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get employmentTypes() { return this.enums.values('EmploymentType', EMPLOYMENT_TYPES); }
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get tiers() { return this.enums.values('SkillTier', SKILL_TIERS); }
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get levels() { return this.enums.values('SkillLevel', SKILL_LEVELS); }
   readonly profileFields: { key: ProfileKey; label: string }[] = [
     { key: 'fullName', label: 'Name' }, { key: 'headline', label: 'Headline' }, { key: 'location', label: 'Where' }, { key: 'bio', label: 'Bio' }
   ];

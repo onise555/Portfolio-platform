@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
-import { LOCALES, PortfolioApi } from './portfolio-api';
+import { PortfolioApi } from './portfolio-api';
+import { AdminEnums, languageName } from '../shared/enums';
 
 /**
  * The language the portfolio is written in: what the profile, the pages and the sitemap's
@@ -22,7 +23,7 @@ import { LOCALES, PortfolioApi } from './portfolio-api';
       <p class="note">Written in {{ nameOf(current()) }}. Changing it changes no text; each piece keeps the language it was written in.</p>
       <div class="actions">
         <select class="input" style="inline-size:auto" aria-label="Language the portfolio is written in" (change)="choice.set(asSelect($event).value)">
-          @for (l of locales; track l.code) { <option [value]="l.code" [selected]="l.code === choice()">{{ l.name }}</option> }
+          @for (l of locales(); track l.code) { <option [value]="l.code" [selected]="l.code === choice()">{{ l.name }}</option> }
         </select>
         <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || choice() === current() || blocked()">Save the language</button>
       </div>
@@ -32,6 +33,7 @@ import { LOCALES, PortfolioApi } from './portfolio-api';
   `
 })
 export class LocalePanel {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(PortfolioApi);
 
   readonly portfolioId = input.required<string>();
@@ -41,7 +43,8 @@ export class LocalePanel {
   readonly translations = input<string[]>([]);
   readonly saved = output<void>();
 
-  readonly locales = LOCALES;
+  /** The languages the domain supports, from `/public/enums`, each named in English and in itself. */
+  readonly locales = computed(() => this.enums.languages().map(code => ({ code, name: languageName(code) })));
   readonly choice = signal('en');
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
@@ -50,7 +53,7 @@ export class LocalePanel {
 
   constructor() { effect(() => this.choice.set(this.current())); }
 
-  nameOf(code: string): string { return LOCALES.find(l => l.code === code)?.name ?? code; }
+  nameOf(code: string): string { return languageName(code); }
 
   async save(): Promise<void> {
     this.busy.set(true);

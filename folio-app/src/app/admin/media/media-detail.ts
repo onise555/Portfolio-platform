@@ -6,6 +6,7 @@ import { firstValueFrom, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
 import { MEDIA_LIMITS, MediaApi, MediaAsset, MediaVariant, VARIANT_FORMATS, sha256 } from './media-api';
+import { AdminEnums } from '../shared/enums';
 
 type Section = 'load' | 'alt' | 'frame' | 'library' | 'rendition' | 'delete';
 type Note = { text: string; bad: boolean };
@@ -193,13 +194,15 @@ type Note = { text: string; bad: boolean };
   `
 })
 export class MediaDetail {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(MediaApi);
   private readonly admin = inject(AdminApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly limits = MEDIA_LIMITS;
-  readonly formats = VARIANT_FORMATS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get formats() { return this.enums.values('MediaVariantFormat', VARIANT_FORMATS); }
 
   private readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
   readonly asset = signal<MediaAsset | null>(null);

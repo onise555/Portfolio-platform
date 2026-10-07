@@ -6,7 +6,7 @@ import { ThemeApplier } from 'design';
 import { catchError, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
-  ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, PageSummary, PortfolioAward, Profession,
+  ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, Page, PageSummary, PortfolioAward, Profession,
   PublicPortfolio, PublicSite, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
@@ -140,9 +140,14 @@ export class SiteStore {
     initialValue: [] as PortfolioAward[]
   });
 
+  /** Which page of the references is shown; About pages past the first twenty. */
+  readonly feedbackPage = signal(1);
+
   readonly feedback = toSignal(
-    this.api.feedback(this.slug).pipe(catchError(() => of({ items: [] as Feedback[] }))),
-    { initialValue: null }
+    toObservable(this.feedbackPage).pipe(
+      switchMap(page => this.api.feedback(this.slug, page).pipe(catchError(() => of(null as Page<Feedback> | null))))
+    ),
+    { initialValue: null as Page<Feedback> | null }
   );
 
   readonly pages = toSignal(

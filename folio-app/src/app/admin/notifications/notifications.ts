@@ -7,6 +7,7 @@ import { AdminSession } from '../admin-session';
 import {
   Integrations, NotificationPreference, NotificationSettings, NotificationsApi, PushSubscriptionRow, Suppression, TelegramLink, TelegramWebhook
 } from './notifications-api';
+import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 type Urgency = 'Low' | 'Normal' | 'High';
@@ -23,8 +24,8 @@ const URGENCIES: readonly Urgency[] = ['Low', 'Normal', 'High'];
 
 /**
  * Every kind the domain can raise, what raises it, and the one urgency its handler raises it at.
- * The API names a kind only once a rule exists for it, so the list of kinds lives here; a kind the
- * API returns that is not listed is still shown, under its own name.
+ * The kinds themselves are the domain's (`/public/enums`); this catalogue says what each means. A
+ * kind the domain has and this does not describe is still shown, under its own name.
  */
 const KINDS: readonly { kind: string; label: string; when: string; urgency: Urgency }[] = [
   { kind: 'NewFeedback', label: 'New feedback', urgency: 'Normal',
@@ -431,6 +432,7 @@ const POLL_MS = 3000;
   `
 })
 export class NotificationsScreen {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(NotificationsApi);
   private readonly session = inject(AdminSession);
 
@@ -480,8 +482,12 @@ export class NotificationsScreen {
     const prefs = this.settings()?.preferences ?? [];
     const drafts = this.drafts();
     const known = KINDS.map(k => ({ kind: k.kind, label: k.label, when: k.when, urgency: k.urgency as Urgency | null }));
-    const extra = prefs.filter(p => !KINDS.some(k => k.kind === p.kind))
-      .map(p => ({ kind: p.kind, label: p.kind, when: '', urgency: null as Urgency | null }));
+    // The domain's own list of kinds, from /public/enums, so a kind added there is offered here
+    // before this catalogue learns to describe it; and any the API holds a rule for, likewise.
+    const domain = this.enums.values('NotificationKind', KINDS.map(k => k.kind));
+    const extra = [...new Set([...domain, ...prefs.map(p => p.kind)])]
+      .filter(kind => !KINDS.some(k => k.kind === kind))
+      .map(kind => ({ kind, label: kind, when: '', urgency: null as Urgency | null }));
     return [...known, ...extra].map(k => {
       const draft = drafts[k.kind] ?? draftOf(prefs.find(p => p.kind === k.kind));
       const silenced = k.urgency !== null && draft.channels.length > 0

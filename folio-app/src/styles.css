@@ -116,3 +116,14 @@ body {
  */
 [data-emphasis="Muted"] { opacity: 0.72; }
 [data-emphasis="Strong"] { box-shadow: inset 2px 0 0 var(--folio-accent); padding-inline-start: var(--folio-space-3); }
+
+/*
+ * Paper. A printed page is the content alone - the CV is the page this is for - so the site's
+ * chrome steps aside and the ink goes black on white whatever the screen's theme was.
+ */
+@media print {
+  folio-header, folio-footer, folio-tab-bar, folio-assistant-launcher, folio-search, .skip, .no-print { display: none !important; }
+  :root { --folio-bg: #fff; --folio-surface: #fff; --folio-text: #000; --folio-text-muted: #444; --folio-border: #bbb; }
+  body { background: #fff; color: #000; }
+  main { min-block-size: 0; }
+}

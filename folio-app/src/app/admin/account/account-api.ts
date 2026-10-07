@@ -17,6 +17,7 @@ export type RegisterUser = Schemas['RegisterUserRequest'];
 export type UpdateUser = Schemas['UpdateUserRequest'];
 export type SuspendUser = Schemas['SuspendUserRequest'];
 export type SignedInUser = Schemas['CurrentUserDto'];
+export type Account = Schemas['AccountDto'];
 
 /**
  * The account's routes: the signed-in person's own credentials and preferences, and - for an
@@ -32,6 +33,13 @@ export class AccountApi {
   private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
   private readonly base = `${this.origin}/api/v1`;
 
+  // --- who you are ----------------------------------------------------------------------------
+
+  /** Your own account: role and status, whether the authenticator app is on, a password, your preferences. */
+  me(): Observable<Account> {
+    return this.http.get<Account>(`${this.base}/users/me`).pipe(catchError(toProblem));
+  }
+
   // --- password -------------------------------------------------------------------------------
 
   /** Your own (with the current one), or - as an administrator - somebody else's by `userId`. */
@@ -41,9 +49,12 @@ export class AccountApi {
 
   // --- authenticator app ------------------------------------------------------------------------
 
-  /** Refused as `user.totp_enrolled` when one is already set up. */
-  enableTwoFactor(secret: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/auth/two-factor`, { secret }).pipe(catchError(toProblem));
+  /**
+   * The secret and a code the app shows for it, checked by the server before anything is stored
+   * (`user.totp_code` when it does not match). Refused as `user.totp_enrolled` when one is set up.
+   */
+  enableTwoFactor(secret: string, code: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/two-factor`, { secret, code }).pipe(catchError(toProblem));
   }
 
   /** Refused as `user.totp_absent` when none is set up. */

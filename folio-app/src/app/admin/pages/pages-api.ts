@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
@@ -21,6 +21,13 @@ export type ProfileTranslation = Schemas['ProfileTranslationRequest'];
 export type PageTranslation = Schemas['PageTranslationRequest'];
 export type ThreadTranslation = Schemas['ThreadTranslationRequest'];
 export type WorkTranslation = Schemas['TranslationRequest'];
+export type ProfileTranslationRead = Schemas['ProfileTranslationDto'];
+export type PageTranslationRead = Schemas['PageTranslationDto'];
+export type ThreadTranslationRead = Schemas['ThreadTranslationDto'];
+export type WorkTranslationRead = Schemas['WorkTranslationDto'];
+
+/** A read whose version a later write must name. */
+export interface Versioned<T> { value: T; etag: string | null; }
 
 /** Everything the owner's pages, threads and translations screens read, from one call. */
 export interface OwnerContent {
@@ -31,17 +38,8 @@ export interface OwnerContent {
 }
 
 /**
- * The languages a translation may be written in, mirroring `Translation.Supported` in the
- * domain. The API exposes no list of them, so this is the one place the client repeats it; the
- * server still refuses anything else with `translation.language`.
- */
-export const SUPPORTED_LANGUAGES: readonly { code: string; name: string }[] = [
-  { code: 'en', name: 'English' },
-  { code: 'ka', name: 'Georgian' }
-];
-
-/**
- * The kinds a page can be created as, mirroring `PageKind` in the domain. Fixed at creation:
+ * What each page kind is called on screen. The kinds themselves are the domain's, read from
+ * `/public/enums` (`AdminEnums.values('PageKind', …)`); this only names them. Fixed at creation:
  * the update request has no kind, so a privacy notice stays a privacy notice.
  */
 export const PAGE_KINDS: readonly { value: string; name: string }[] = [
@@ -56,15 +54,12 @@ export const PAGE_KINDS: readonly { value: string; name: string }[] = [
  * The owner's standing pages, throughlines and translations - the content that is not a piece
  * of work.
  *
- * The API has no owner-side list or read for pages or threads: the only owner route that
- * returns drafts is the portfolio export, so `content()` reads that and keeps the four parts the
- * screens need. The public reads below are used for one thing only - to show a translation that
- * already exists, because no owner route returns one either.
- *
- * `updatePage` sends `If-Match: *`. The route demands a version and no owner read of a page
- * emits one, so the wildcard is the only value a client can send; it is the documented
- * "overwrite whatever is there" opt-out, and it stays until the API offers a page read with an
- * ETag.
+ * Pages and throughlines are read through their owner routes, drafts included: the list, and
+ * one at a time. A page's read answers its version in the ETag and `updatePage` sends it back as
+ * `If-Match`, so a save made over somebody else's newer one is refused rather than overwriting
+ * it. What is already written in another language is read from each item's own translations
+ * route. `content()` - the portfolio export - remains for the one screen that shows everything
+ * at once, the translations overview.
  */
 @Injectable({ providedIn: 'root' })
 export class PagesApi {
@@ -83,13 +78,31 @@ export class PagesApi {
 
   // --- pages -----------------------------------------------------------------------------------
 
+  /** Every page, drafts included, in the owner's order. */
+  pages(portfolioId: string): Observable<OwnerPage[]> {
+    return this.http.get<OwnerPage[]>(`${this.base}/portfolios/${portfolioId}/pages`).pipe(catchError(toProblem));
+  }
+
+  /** One page and its version, which `updatePage` sends back. */
+  page(id: string): Observable<Versioned<OwnerPage>> {
+    return this.http.get<OwnerPage>(`${this.base}/pages/${id}`, { observe: 'response' }).pipe(
+      map(r => ({ value: r.body as OwnerPage, etag: r.headers.get('ETag') })),
+      catchError(toProblem)
+    );
+  }
+
+  pageTranslations(id: string): Observable<PageTranslationRead[]> {
+    return this.http.get<PageTranslationRead[]>(`${this.base}/pages/${id}/translations`).pipe(catchError(toProblem));
+  }
+
   /** Answers the new page's id. */
   createPage(portfolioId: string, body: CreatePage): Observable<string> {
     return this.http.post<string>(`${this.base}/portfolios/${portfolioId}/pages`, body).pipe(catchError(toProblem));
   }
 
-  updatePage(id: string, body: UpdatePage): Observable<void> {
-    const headers = new HttpHeaders({ 'If-Match': '*' });
+  /** Refused with a precondition failure when the page changed since `etag` was read. */
+  updatePage(id: string, body: UpdatePage, etag: string | null): Observable<void> {
+    const headers = new HttpHeaders({ 'If-Match': etag ?? '*' });
     return this.http.put<void>(`${this.base}/pages/${id}`, body, { headers }).pipe(catchError(toProblem));
   }
 
@@ -112,6 +125,19 @@ export class PagesApi {
 
   // --- threads ---------------------------------------------------------------------------------
 
+  /** Every throughline, its evidence as cards, drafts included. */
+  threads(portfolioId: string): Observable<Thread[]> {
+    return this.http.get<Thread[]>(`${this.base}/portfolios/${portfolioId}/threads`).pipe(catchError(toProblem));
+  }
+
+  thread(id: string): Observable<Thread> {
+    return this.http.get<Thread>(`${this.base}/threads/${id}`).pipe(catchError(toProblem));
+  }
+
+  threadTranslations(id: string): Observable<ThreadTranslationRead[]> {
+    return this.http.get<ThreadTranslationRead[]>(`${this.base}/threads/${id}/translations`).pipe(catchError(toProblem));
+  }
+
   /** Answers the new thread's id. Refused as thread.single_discipline under two practices. */
   createThread(portfolioId: string, body: ThreadWrite): Observable<string> {
     return this.http.post<string>(`${this.base}/portfolios/${portfolioId}/threads`, body).pipe(catchError(toProblem));
@@ -127,6 +153,14 @@ export class PagesApi {
   }
 
   // --- translations ----------------------------------------------------------------------------
+
+  profileTranslations(portfolioId: string): Observable<ProfileTranslationRead[]> {
+    return this.http.get<ProfileTranslationRead[]>(`${this.base}/portfolios/${portfolioId}/translations`).pipe(catchError(toProblem));
+  }
+
+  workTranslations(workItemId: string): Observable<WorkTranslationRead[]> {
+    return this.http.get<WorkTranslationRead[]>(`${this.base}/work/${workItemId}/translations`).pipe(catchError(toProblem));
+  }
 
   setProfileTranslation(portfolioId: string, language: string, body: ProfileTranslation): Observable<void> {
     return this.http.put<void>(`${this.base}/portfolios/${portfolioId}/translations/${language}`, body).pipe(catchError(toProblem));
@@ -158,28 +192,6 @@ export class PagesApi {
 
   removeWorkTranslation(workItemId: string, language: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/work/${workItemId}/translations/${language}`).pipe(catchError(toProblem));
-  }
-
-  // --- what the public site shows in a language (published content only) ----------------------
-
-  publicPortfolio(slug: string, lang: string): Observable<PublicPortfolio> {
-    return this.http.get<PublicPortfolio>(`${this.base}/public/portfolios/${slug}`, { params: this.lang(lang) }).pipe(catchError(toProblem));
-  }
-
-  publicPage(portfolioSlug: string, pageSlug: string, lang: string): Observable<OwnerPage> {
-    return this.http.get<OwnerPage>(`${this.base}/public/portfolios/${portfolioSlug}/pages/${pageSlug}`, { params: this.lang(lang) }).pipe(catchError(toProblem));
-  }
-
-  publicThread(portfolioSlug: string, threadSlug: string, lang: string): Observable<Thread> {
-    return this.http.get<Thread>(`${this.base}/public/portfolios/${portfolioSlug}/threads/${threadSlug}`, { params: this.lang(lang) }).pipe(catchError(toProblem));
-  }
-
-  publicWork(portfolioSlug: string, workSlug: string, lang: string): Observable<OwnerWork> {
-    return this.http.get<OwnerWork>(`${this.base}/public/portfolios/${portfolioSlug}/work/${workSlug}`, { params: this.lang(lang) }).pipe(catchError(toProblem));
-  }
-
-  private lang(lang: string): HttpParams {
-    return new HttpParams().set('lang', lang);
   }
 }
 

@@ -85,3 +85,66 @@ owner route; this round closes what an audit of the whole contract still found, 
 The audit scripts above find nothing missing on either side, `tsc` and `ngc` are clean,
 `run-tests.sh` is green, every admin and public route opens on a seeded verification database,
 and this file says what landed.
+
+## What landed
+
+**Backend** (commit `da2be28`, then this round's last commit):
+
+- Public URLs in the site's shape from one place, `PublicPaths`: sitemap, JSON-LD, llms files,
+  search hits, the assistant's citations and IndexNow name `/work/{piece}`, `/threads/{slug}`
+  and `/{pageSlug}`.
+- Owner reads: pages and throughlines with drafts, a page with its ETag, the translations of the
+  profile, a piece, a page and a throughline, `/users/me`, `/public/enums`, `/public/.../site`.
+- Fields: scheduled publication on the owner's list; feedback's publication and moderation
+  times, moderator, piece title and withdrawal; a share link's filter and private note and each
+  view's piece; taxonomy slugs, icons and sites; a user's lock; a case study's, page's and
+  throughline's served language and translations.
+- Behaviour: enrolling two-factor checks a code; a section part can be cleared and a preset
+  applied (both under the portfolio's If-Match); old page and throughline addresses redirect, and
+  a move back undoes the first rather than looping; quiet hours hold a notice through the outbox;
+  a conversation keeps its citations per turn; the visitor assistant has an owner's switch.
+- Filters: work by state and words, media by words, feedback by kind, sessions paged with
+  `before`; the public list, its cursor and related pieces read their cards in `?lang=`.
+- Composition: card specs, grid span rules, the carousel's wheel behaviour and scene lights
+  reach the API.
+
+**Public site:**
+
+- The owner's theme is inlined into the head of the server render (`ThemeApplier.inline`).
+- Languages: `?lang=` on every translated read, kept across in-site links by a route guard,
+  switched by `folio-language-switch`; `<html lang>`, the canonical link and an hreflang
+  alternate per language the page really exists in, written by the server.
+- The head honours the site settings: favicon, og:site_name, default title, description and
+  image, robots policy and the indexing switch, canonical host. The assistant launcher honours
+  its switch and keeps each answer's citations.
+- New pages: `/threads`, `/threads/{slug}`, `/{pageSlug}` (handing a miss to the redirect-aware
+  404), `/cv` with lens, focus and a print stylesheet, `/architecture`; search as a ⌘K overlay.
+- The case study split into the components the coverage map names: `folio-block-host` and the
+  eight block components, `folio-facet-panel` and one component per facet, `folio-storyboard`
+  (paged panels, shot details, the delivered shot), `folio-systems` (snippet, source, clip),
+  `folio-play-panel`, `folio-facet-gallery`, `folio-facet-provenance` (steps, prompts where
+  public, references, output), the film itself as the opening stage, `folio-related`, `folio-pager`.
+- The composition engine whole: `CompositionStyles` turns a section's or block's layout, style
+  and card spec into a scoped stylesheet (all nine primitives, span rules, responsive overrides,
+  style steps and colour roles, the card's shell, frame, slots and sizing), and `folioMotion`
+  plays a motion spec (merged tracks, keyframe easing including springs, all seven triggers,
+  scroll binding with pin and snap, stagger, the reduced-motion fallback). Blocks carry their
+  variant, full bleed, emphasis, overrides, motion and lens; a piece's custom layout lays them out.
+
+**Admin:** pages and throughlines from their owner reads, a page saved with its ETag; the
+translations screen reads what is written from each item's translations route; every select
+offers the domain's enum values from `/public/enums`; work filters by state, words and kind with
+paging and the scheduled date; media by words and kind; feedback by kind on the server, with its
+new fields; share links edit the private note and show the filter and each view's piece;
+taxonomy shows slugs, marks and sites; users show a sign-in lock; the account panels read
+`/users/me` (two-factor state, stored preferences) and enrolment sends the code; the sections
+editor carries the card spec, removes a saved part and applies a preset; site settings switch
+the assistant; visit sessions page back past the first fifty; the owner's transcript keeps
+citations per answer.
+
+**Verified:** all four suites green; `tsc` and `ng build` clean; every operation in
+`docs/api-surface.txt` has a caller (the notification routes go through a helper, the machine
+files through the proxy, and the legacy `/s/{token}` JSON has none by design); the coverage map's
+51 components are all built and read every field they are given; every admin route and every
+public route opened on a seeded verification database, with Georgian translations and a theme
+added to exercise them.

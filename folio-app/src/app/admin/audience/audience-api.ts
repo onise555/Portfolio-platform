@@ -117,9 +117,13 @@ export class AudienceApi {
     return this.http.get<VisitSummary>(`${this.base}/portfolios/${portfolioId}/visits/summary`, { params }).pipe(catchError(toProblem));
   }
 
-  /** The most recent sessions; `take` is clamped to 1..200 on the server, default 50. */
-  visitSessions(portfolioId: string, take: number): Observable<VisitSession[]> {
-    const params = new HttpParams().set('take', take);
+  /**
+   * The most recent sessions, or - with `before` - the ones that started before that moment,
+   * so the log pages back past the first screen. `take` is clamped to 1..200 on the server.
+   */
+  visitSessions(portfolioId: string, take: number, before: string | null = null): Observable<VisitSession[]> {
+    let params = new HttpParams().set('take', take);
+    if (before) params = params.set('before', before);
     return this.http.get<VisitSession[]>(`${this.base}/portfolios/${portfolioId}/visits/sessions`, { params }).pipe(catchError(toProblem));
   }
 

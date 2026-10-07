@@ -52,8 +52,10 @@ import { SOCIAL, SOCIAL_ICON, label, brandKey } from '../sections/labels';
           <li><a routerLink="/about">About</a></li>
           <li><a routerLink="/contact">Contact</a></li>
           <li><a routerLink="/cv">CV</a></li>
+          <li><a routerLink="/threads">Throughlines</a></li>
+          <li><a routerLink="/architecture">How this site is built</a></li>
           @for (page of site.linkedPages(); track page.id) {
-            <li><a [routerLink]="['/', page.slug]">{{ page.title }}</a></li>
+            <li><a [routerLink]="['/', page.slug]" [attr.lang]="page.language">{{ page.title }}</a></li>
           }
         </ul>
       </div>

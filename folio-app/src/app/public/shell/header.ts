@@ -41,6 +41,10 @@ import { SearchTrigger } from '../search/search';
           <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
           <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
           <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
+          <!-- The colophon is for the engineer: in the header under that lens, in the footer for everyone. -->
+          @if (site.lens() === 'Engineer') {
+            <li><a routerLink="/architecture" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Architecture</a></li>
+          }
           <!-- The owner's pages they asked to have here, in their order, after the site's own. -->
           @for (page of site.headerPages(); track page.id) {
             <li><a [routerLink]="['/', page.slug]" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>

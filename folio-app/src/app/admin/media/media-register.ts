@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { MEDIA_KINDS, MEDIA_LIMITS, MediaApi } from './media-api';
+import { AdminEnums } from '../shared/enums';
 
 /**
  * Registering a file that is already in storage - a film too large for the upload, copied to the
@@ -67,10 +68,12 @@ import { MEDIA_KINDS, MEDIA_LIMITS, MediaApi } from './media-api';
   `
 })
 export class MediaRegister {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(MediaApi);
   private readonly router = inject(Router);
 
-  readonly kinds = MEDIA_KINDS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('MediaKind', MEDIA_KINDS); }
   readonly limits = MEDIA_LIMITS;
 
   readonly storageKey = signal('');
