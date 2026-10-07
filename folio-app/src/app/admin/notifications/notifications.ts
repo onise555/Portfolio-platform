@@ -1,9 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { encodeQr, qrPath } from '../account/qr';
 import { AdminSession } from '../admin-session';
+import { SiteApi } from '../site/site-api';
+import { unsavedGuard } from '../shared/unsaved';
 import {
   Integrations, NotificationPreference, NotificationSettings, NotificationsApi, PushSubscriptionRow, Suppression, TelegramLink, TelegramWebhook
 } from './notifications-api';
@@ -11,6 +14,7 @@ import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 type Urgency = 'Low' | 'Normal' | 'High';
+type StepState = 'done' | 'todo' | 'blocked';
 
 /** The four channels, in the order the domain declares them. The names are the API's. */
 const CHANNELS = [
@@ -39,7 +43,7 @@ const KINDS: readonly { kind: string; label: string; when: string; urgency: Urge
   { kind: 'ChatHandoff', label: 'Assistant handoff', urgency: 'Normal',
     when: 'A visitor asks the assistant for a person; the message says who and what.' },
   { kind: 'BuildFailed', label: 'Build failed', urgency: 'High',
-    when: 'A build of the site fails; the message links the run. Ignores quiet hours.' },
+    when: 'A build of the site fails; the message links the run. Sent even during quiet hours.' },
   { kind: 'LinkRotted', label: 'Link stopped answering', urgency: 'Normal',
     when: 'A link the portfolio points at stops answering; the message says where it is.' },
   { kind: 'WeeklyDigest', label: 'Weekly digest', urgency: 'Low',
@@ -69,25 +73,28 @@ const WORKER = { url: '/sw.js', scope: '/admin/' } as const;
 const POLL_MS = 3000;
 
 /**
- * Where the site reaches the owner. Three things on one page because they are one question -
- * "will I hear about it": the channels and the address each needs, the rule per kind that says
- * which channels it goes to, and the mail addresses the system has stopped writing to.
+ * Where the site reaches the owner, and what it tells them about.
  *
- * Nobody copies an id or a key here. Telegram is connected by a one-time link - shown as a QR
- * code for the phone - and the screen polls until the chat that pressed Start arrives; the
- * webhook that makes the buttons answer is registered with one button. A browser subscribes to
- * push with the server's own public key, through the admin's service worker, which this screen
- * registers when it is missing.
+ * Telegram is one guided path with each step's state read live: the bot and its webhook secret
+ * on the server (set by whoever runs it - System › Integrations says how), the site's public
+ * address (Site settings), Telegram told where to deliver (one button), then the owner's chat
+ * connected by a one-time link shown as a QR code. Connecting is offered only once the webhook
+ * is registered, because before that the Start press never reaches the site. Nobody copies a
+ * chat id.
  *
- * A channel without its address is dropped from routing rather than attempted, so each column
- * of the grid says when its channel is not connected yet. A tick saves at once; unticking the
- * last channel removes the kind's rule with its floor and quiet hours, so that one asks first.
- * Quiet hours are judged in the site's time zone and only save once both ends are given, because
- * the API refuses half a window.
+ * Email and SMS say plainly when the server cannot send on them; web push subscribes a browser
+ * with the server's own key through the admin's service worker, registered when it is missing.
+ * A channel without its address is dropped from routing rather than attempted, so each column of
+ * "What to tell me about" says when its channel cannot carry anything yet. A tick saves at once;
+ * unticking the last channel turns the kind off, so that one asks first. Quiet hours are judged
+ * in the site's time zone, which is shown, and only save once both ends are given.
+ *
+ * The list of addresses the site no longer emails belongs to the whole installation, not to
+ * this portfolio; it is kept at the foot of the page, folded, until it moves to System › Delivery.
  */
 @Component({
   selector: 'folio-admin-notifications',
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -95,7 +102,7 @@ const POLL_MS = 3000;
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Notifications</h1>
-          <p class="screen__lead">Where the site reaches you when something happens, and the addresses it has stopped writing to.</p>
+          <p class="screen__lead">Where the site reaches you when something happens, and what it tells you about.</p>
         </div>
       </header>
 
@@ -103,111 +110,156 @@ const POLL_MS = 3000;
         <p class="note note--bad" role="alert">{{ n.text }} <button class="button button--quiet" type="button" (click)="reload()">Try again</button></p>
       }
 
-      <!-- Channels ------------------------------------------------------------------------- -->
+      <!-- Telegram ------------------------------------------------------------------------- -->
+      <section class="panel" aria-labelledby="n-telegram">
+        <div class="screen__head">
+          <h2 class="panel__title" id="n-telegram">Telegram</h2>
+          @if (settings(); as s) { <span class="state" [class.state--published]="!!s.telegramChatId">{{ s.telegramChatId ? 'Connected' : 'Not connected' }}</span> }
+        </div>
+        <p class="field__help">Notices arrive in your Telegram chat, with Approve, Reject and Reply under each piece of feedback. Until a chat is connected, Telegram is left out of every notice rather than attempted.</p>
+
+        @if (!settings() && !note('load')) {
+          <p class="empty">Loading…</p>
+        } @else if (settings(); as s) {
+          <ol class="steps">
+            <li class="step" [attr.data-state]="steps().bot">
+              <span class="step__mark" aria-hidden="true">{{ mark(steps().bot) }}</span>
+              <div class="step__body">
+                <p class="step__title">A bot on the server <span class="state" [class.state--published]="steps().bot === 'done'">{{ stateWord(steps().bot) }}</span></p>
+                @if (steps().bot !== 'done') {
+                  <p class="field__help">The server has no Telegram bot yet. Whoever runs the server creates one with &#64;BotFather and gives the server its token. <a routerLink="/admin/system/integrations">See System › Integrations</a></p>
+                }
+              </div>
+            </li>
+            <li class="step" [attr.data-state]="steps().secret">
+              <span class="step__mark" aria-hidden="true">{{ mark(steps().secret) }}</span>
+              <div class="step__body">
+                <p class="step__title">A webhook secret on the server <span class="state" [class.state--published]="steps().secret === 'done'">{{ stateWord(steps().secret) }}</span></p>
+                @if (steps().secret !== 'done') {
+                  <p class="field__help">A long random value the server shares with Telegram, so only Telegram’s deliveries are trusted. Also set by whoever runs the server. <a routerLink="/admin/system/integrations">See System › Integrations</a></p>
+                }
+              </div>
+            </li>
+            <li class="step" [attr.data-state]="steps().host">
+              <span class="step__mark" aria-hidden="true">{{ mark(steps().host) }}</span>
+              <div class="step__body">
+                <p class="step__title">The site’s public address <span class="state" [class.state--published]="steps().host === 'done'">{{ stateWord(steps().host) }}</span></p>
+                @if (steps().host === 'done') {
+                  <p class="field__help">{{ canonicalHost() || webhook()?.expectedUrl }}</p>
+                } @else {
+                  <p class="field__help">Telegram needs an address on the internet to deliver to. <a routerLink="/admin/site">Set the canonical host in Site settings</a></p>
+                }
+              </div>
+            </li>
+            <li class="step" [attr.data-state]="steps().webhook">
+              <span class="step__mark" aria-hidden="true">{{ mark(steps().webhook) }}</span>
+              <div class="step__body">
+                <p class="step__title">Telegram knows where to deliver <span class="state" [class.state--published]="steps().webhook === 'done'">{{ stateWord(steps().webhook) }}</span></p>
+                @if (webhookNote(); as w) {
+                  <p class="field__help">{{ w }}</p>
+                } @else if (webhook(); as w) {
+                  @if (steps().webhook === 'done') {
+                    <p class="field__help">Telegram delivers to {{ w.registeredUrl }}.@if (w.pendingUpdates) { {{ w.pendingUpdates }} waiting at Telegram. }</p>
+                  } @else if (w.registeredUrl) {
+                    <p class="field__help">Telegram delivers to {{ w.registeredUrl }}, not to this site ({{ w.expectedUrl || 'no public address yet' }}). Register it again.</p>
+                  } @else {
+                    <p class="field__help">Telegram has not been told this site’s address yet.</p>
+                  }
+                  @if (w.lastError) { <p class="note note--bad">Telegram’s last error: {{ w.lastError }}@if (w.lastErrorAt) { , {{ w.lastErrorAt | date: 'd MMM, HH:mm' }} }</p> }
+                  @if (steps().bot === 'done' && steps().secret === 'done' && steps().host === 'done') {
+                    <div class="actions">
+                      <button class="button" [class.button--quiet]="steps().webhook === 'done'" type="button" (click)="registerWebhook()" [disabled]="busy() === 'webhook'">{{ steps().webhook === 'done' ? 'Register it again' : 'Register the webhook' }}</button>
+                      @if (note('webhook'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+                    </div>
+                  }
+                } @else if (steps().bot === 'done') {
+                  <p class="field__help">Reading Telegram’s account of it…</p>
+                }
+              </div>
+            </li>
+            <li class="step" [attr.data-state]="steps().chat">
+              <span class="step__mark" aria-hidden="true">{{ mark(steps().chat) }}</span>
+              <div class="step__body">
+                <p class="step__title">Your chat <span class="state" [class.state--published]="steps().chat === 'done'">{{ steps().chat === 'done' ? 'Connected' : stateWord(steps().chat) }}</span></p>
+                @if (s.telegramChatId) {
+                  <p class="field__help">Notices go to the chat that pressed Start. To move them to another chat, connect again from there.</p>
+                } @else if (steps().chat === 'blocked') {
+                  <p class="field__help">Connecting opens once Telegram knows where to deliver; before that, pressing Start would never reach the site.</p>
+                } @else {
+                  <p class="field__help">One tap on the phone: scan the code, press <strong>Start</strong>.</p>
+                }
+
+                @if (link(); as l) {
+                  <div class="link">
+                    @if (linkQr(); as q) {
+                      <svg class="link__qr" [attr.viewBox]="'0 0 ' + q.size + ' ' + q.size" role="img" aria-label="QR code that opens the bot in Telegram" shape-rendering="crispEdges">
+                        <rect [attr.width]="q.size" [attr.height]="q.size" fill="#fff" />
+                        <path [attr.d]="q.path" fill="#000" />
+                      </svg>
+                    }
+                    <div class="link__text">
+                      <p class="field__help">Scan it with the phone, or open it here, and press <strong>Start</strong> in &#64;{{ l.bot }}. This page notices when a new chat is connected.</p>
+                      <div class="actions">
+                        <a class="button" [href]="l.url" target="_blank" rel="noopener">Open &#64;{{ l.bot }} in Telegram</a>
+                        <button class="button button--quiet" type="button" (click)="checkNow()" [disabled]="busy() === 'telegram'">I pressed Start</button>
+                        <button class="button button--quiet" type="button" (click)="stopLinking()">Cancel</button>
+                      </div>
+                      <p class="note">Waiting for Start… the link works once and runs out at {{ l.expiresAt | date: 'HH:mm' }}.</p>
+                    </div>
+                  </div>
+                }
+
+                <div class="actions">
+                  @if (!link() && steps().chat !== 'blocked') {
+                    <button class="button" [class.button--quiet]="!!s.telegramChatId" type="button" (click)="startLink()" [disabled]="busy() === 'telegram'">{{ s.telegramChatId ? 'Connect another chat' : 'Connect Telegram' }}</button>
+                  }
+                  @if (s.telegramChatId) {
+                    @if (confirming() === 'telegram') {
+                      <button class="button button--danger" type="button" (click)="disconnectTelegram()" [disabled]="busy() === 'telegram'">Yes, disconnect</button>
+                      <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
+                    } @else {
+                      <button class="button button--danger" type="button" (click)="confirming.set('telegram')">Disconnect</button>
+                    }
+                  }
+                  @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+                </div>
+              </div>
+            </li>
+          </ol>
+        }
+      </section>
+
+      <!-- The other channels ---------------------------------------------------------------- -->
       <section class="panel" aria-labelledby="n-channels">
-        <h2 class="panel__title" id="n-channels">Channels</h2>
+        <h2 class="panel__title" id="n-channels">Email, SMS and web push</h2>
 
         @if (!settings() && !note('load')) {
           <p class="empty">Loading…</p>
         } @else if (settings(); as s) {
           <div class="channel">
-            <h3 class="channel__name">Email</h3>
+            <h3 class="channel__name">Email
+              <span class="state" [class.state--published]="serverReady('Email') === true">{{ serverWord('Email', 'Ready') }}</span>
+            </h3>
             <p class="field__help">
               @if (email(); as e) { Goes to <strong>{{ e }}</strong>, the address you sign in with. } @else { Goes to the address you sign in with. }
-              The server sends it over SMTP (Email:Host, Port, User, Password, From); folio/scripts/test-integrations.ps1
-              sends a test mail to that address to prove those settings. When Telegram fails, the same notice goes by email in the same pass.
+              When Telegram fails, the same notice goes by email in the same pass.
             </p>
-          </div>
-
-          <div class="channel">
-            <h3 class="channel__name">Telegram
-              <span class="state" [class.state--published]="!!s.telegramChatId">{{ s.telegramChatId ? 'Connected' : 'Not connected' }}</span>
-            </h3>
-            @if (integrations(); as i) {
-              @if (!channelReady('Telegram')) {
-                <p class="field__help">The server has no bot yet. In Telegram, open <strong>&#64;BotFather</strong>, send <code>/newbot</code>, and give the token to the server as <code>Telegram:BotToken</code>; then come back here.</p>
-              } @else if (!i.telegramWebhookSecretSet) {
-                <p class="field__help">The bot cannot hear anything until the server has <code>Telegram:WebhookSecret</code> set - any long random value. Then register the webhook below and connect.</p>
-              }
-            }
-            @if (s.telegramChatId) {
-              <p class="field__help">Notices arrive in the chat that started the bot, with Approve, Reject and Reply under each piece of feedback. To move them to another chat, connect again from there.</p>
-            } @else {
-              <p class="field__help">Until a chat is connected, Telegram is left out of every notice rather than attempted. Connecting is one tap on the phone: open the link, press <strong>Start</strong>.</p>
-            }
-
-            @if (link(); as l) {
-              <div class="link">
-                @if (linkQr(); as q) {
-                  <svg class="link__qr" [attr.viewBox]="'0 0 ' + q.size + ' ' + q.size" role="img" aria-label="QR code that opens the bot in Telegram" shape-rendering="crispEdges">
-                    <rect [attr.width]="q.size" [attr.height]="q.size" fill="#fff" />
-                    <path [attr.d]="q.path" fill="#000" />
-                  </svg>
-                }
-                <div class="link__text">
-                  <p class="field__help">Scan it with the phone, or open it here, and press <strong>Start</strong> in &#64;{{ l.bot }}. This page notices the moment the chat is connected.</p>
-                  <div class="actions">
-                    <a class="button" [href]="l.url" target="_blank" rel="noopener">Open &#64;{{ l.bot }} in Telegram</a>
-                    <button class="button button--quiet" type="button" (click)="stopLinking()">Cancel</button>
-                  </div>
-                  <p class="note">Waiting for Start… the link works once and runs out {{ l.expiresAt | date: 'HH:mm' }}.</p>
-                </div>
-              </div>
-            }
-
-            <div class="actions">
-              @if (!link()) {
-                <button class="button" type="button" (click)="startLink()" [disabled]="busy() === 'telegram' || !telegramUsable()">{{ s.telegramChatId ? 'Connect another chat' : 'Connect Telegram' }}</button>
-              }
-              @if (s.telegramChatId) {
-                @if (confirming() === 'telegram') {
-                  <button class="button button--danger" type="button" (click)="disconnectTelegram()" [disabled]="busy() === 'telegram'">Yes, disconnect</button>
-                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirming.set('telegram')">Disconnect</button>
-                }
-              }
-              @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-            </div>
-
-            <!-- The way in without the webhook: the chat's own id, from @userinfobot or the bot's getUpdates. -->
-            <details class="manual">
-              <summary class="field__label">Connect by chat id <em>when the link cannot reach this site</em></summary>
-              <div class="actions">
-                <input class="input input--mono" style="inline-size: min(16rem, 100%)" aria-label="Telegram chat id" placeholder="123456789"
-                       [value]="chatId()" (input)="chatId.set(asInput($event).value)" maxlength="64" />
-                <button class="button button--quiet" type="button" (click)="connectByChatId()" [disabled]="busy() === 'telegram' || !chatId().trim()">Connect this chat</button>
-              </div>
-              <p class="field__help">Send any message to the bot, then read the chat id from @userinfobot or the bot's getUpdates. Notices go to that chat from the next one on.</p>
-            </details>
-
-            @if (webhook(); as w) {
-              <div class="webhook">
-                <p class="field__label">Telegram's webhook <em>where Telegram delivers what you press</em></p>
-                <dl class="facts">
-                  <dt>Should be</dt><dd>{{ w.expectedUrl || 'unknown: set the canonical host under Site & SEO' }}</dd>
-                  <dt>Telegram delivers to</dt><dd>{{ w.registeredUrl || 'nowhere yet' }}
-                    @if (w.registeredUrl && w.registeredUrl === w.expectedUrl) { <span class="state state--published">right</span> }</dd>
-                  @if (w.pendingUpdates) { <dt>Waiting at Telegram</dt><dd>{{ w.pendingUpdates }}</dd> }
-                  @if (w.lastError) { <dt>Last error</dt><dd class="note--bad">{{ w.lastError }}@if (w.lastErrorAt) { , {{ w.lastErrorAt | date: 'd MMM, HH:mm' }} }</dd> }
-                </dl>
-                <div class="actions">
-                  <button class="button button--quiet" type="button" (click)="registerWebhook()" [disabled]="busy() === 'webhook' || !w.expectedUrl || !w.secretSet">{{ w.registeredUrl === w.expectedUrl && w.registeredUrl ? 'Register it again' : 'Register the webhook' }}</button>
-                  @if (note('webhook'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-                </div>
-              </div>
-            } @else if (webhookNote(); as n) {
-              <p class="field__help">{{ n }}</p>
+            @if (serverReady('Email') === false) {
+              <p class="field__help">The server cannot send mail yet, so email is left out. <a routerLink="/admin/system/integrations">See System › Integrations</a></p>
             }
           </div>
 
           <div class="channel">
             <h3 class="channel__name">SMS
-              <span class="state" [class.state--published]="!!s.phoneNumber">{{ s.phoneNumber ? 'Number set' : 'No number' }}</span>
+              <span class="state" [class.state--published]="serverReady('Sms') !== false && !!s.phoneNumber">{{ serverReady('Sms') === false ? 'Not configured on the server' : s.phoneNumber ? 'Number set' : 'No number' }}</span>
             </h3>
-            <p class="field__help">Until a number is set, SMS is left out of every notice rather than attempted. The server also needs its SMS gateway configured.</p>
+            @if (serverReady('Sms') === false) {
+              <p class="field__help">The server has no SMS gateway, so SMS is left out of every notice. A number saved now is used once it has one. <a routerLink="/admin/system/integrations">See System › Integrations</a></p>
+            } @else {
+              <p class="field__help">Until a number is set, SMS is left out of every notice rather than attempted.</p>
+            }
             <div class="row row--2">
-              <label class="field"><span class="field__label">Phone <em>E.164: +, country code, digits - +995555123456</em></span>
+              <label class="field"><span class="field__label">Phone <em>with the country code: +995 555 12 34 56</em></span>
                 <input class="input input--mono" type="tel" [value]="phone()" (input)="phone.set(asInput($event).value)" autocomplete="tel" /></label>
             </div>
             <div class="actions">
@@ -226,17 +278,16 @@ const POLL_MS = 3000;
 
           <div class="channel">
             <h3 class="channel__name">Web push
-              <span class="state" [class.state--published]="s.pushSubscriptions.length > 0">{{ s.pushSubscriptions.length }} of {{ maxPush }} browsers</span>
+              <span class="state" [class.state--published]="s.pushSubscriptions.length > 0">{{ pushSupport() === 'no-key' ? 'Not configured on the server' : s.pushSubscriptions.length + ' of ' + maxPush + ' browsers' }}</span>
             </h3>
-            <p class="field__help">Every subscribed browser shows each notice - its subject and its text - and opens the admin when it is clicked. The notice is encrypted to the browser and signed by the server, so the push service carries it without reading it.</p>
+            <p class="field__help">Every subscribed browser shows each notice and opens the admin when it is clicked. The notice is encrypted to the browser, so the push service carries it without reading it.</p>
             @if (s.pushSubscriptions.length) {
               <table class="table">
-                <thead><tr><th>Browser</th><th>Added</th><th></th></tr></thead>
+                <thead><tr><th>Browser</th><th>Added</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
                 <tbody>
                   @for (p of s.pushSubscriptions; track p.id) {
                     <tr>
-                      <td>{{ browserOf(p) }} @if (p.endpoint === currentEndpoint()) { <span class="state state--published">This browser</span> }
-                        <br /><small class="endpoint" [title]="p.endpoint">{{ p.endpoint }}</small></td>
+                      <td>{{ browserOf(p) }} @if (p.endpoint === currentEndpoint()) { <span class="state state--published">This browser</span> }</td>
                       <td>{{ p.addedAt | date: 'd MMM yyyy, HH:mm' }}</td>
                       <td class="actions">
                         @if (confirming() === 'push:' + p.id) {
@@ -257,14 +308,14 @@ const POLL_MS = 3000;
 
             @switch (pushSupport()) {
               @case ('checking') { <p class="note">Checking this browser…</p> }
-              @case ('unsupported') { <p class="note">This browser has no Push API, so it cannot be subscribed from here.</p> }
-              @case ('no-key') { <p class="note">The server has no VAPID key pair, so no browser can subscribe yet. Generate one with <code>node folio/scripts/vapid-keys.mjs</code> and give it to the server as <code>WebPush:PublicKey</code> and <code>WebPush:PrivateKey</code>.</p> }
+              @case ('unsupported') { <p class="note">This browser cannot receive push notifications, so it cannot be subscribed from here.</p> }
+              @case ('no-key') { <p class="note">The server has no push keys yet, so no browser can subscribe. <a routerLink="/admin/system/integrations">See System › Integrations</a></p> }
               @default {
                 <div class="actions">
                   @if (currentEndpoint() && subscribedHere()) {
                     <span class="note note--ok">This browser is subscribed.</span>
                   } @else {
-                    <button class="button button--quiet" type="button" (click)="enablePush()" [disabled]="busy() === 'push' || s.pushSubscriptions.length >= maxPush">Enable on this browser</button>
+                    <button class="button button--quiet" type="button" (click)="enablePush()" [disabled]="busy() === 'push' || s.pushSubscriptions.length >= maxPush">Turn on for this browser</button>
                   }
                 </div>
               }
@@ -276,11 +327,12 @@ const POLL_MS = 3000;
 
       <!-- Kinds ---------------------------------------------------------------------------- -->
       <section class="panel" aria-labelledby="n-kinds">
-        <h2 class="panel__title" id="n-kinds">Kinds</h2>
+        <h2 class="panel__title" id="n-kinds">What to tell me about</h2>
         <p class="field__help">
-          A kind with no channel ticked is not sent anywhere. <strong>Floor</strong> is the least urgent notice of the kind that is sent;
-          each kind is raised at one urgency, so a floor above it silences the kind. During <strong>quiet hours</strong>, in the site's
-          time zone, notices of the kind are not sent; High urgency ignores them.
+          Tick where each kind of notice should reach you; a kind with nothing ticked is not sent. During <strong>quiet hours</strong> a kind is held back,
+          except a failed build. Quiet hours are in the site’s time zone,
+          @if (timeZone(); as tz) { <strong>{{ tz }}</strong> } @else { as set in Site settings }
+          (<a routerLink="/admin/site">change it</a>).
         </p>
 
         @if (settings(); as s) {
@@ -288,13 +340,12 @@ const POLL_MS = 3000;
             <table class="table grid">
               <thead>
                 <tr>
-                  <th scope="col">Kind</th>
+                  <th scope="col">Notice</th>
                   @for (c of channels; track c.key) {
                     <th scope="col" class="grid__ch">{{ c.label }}
-                      @if (!connected(c.key)) { <br /><small class="note note--bad">not connected</small> }
+                      @if (!carries(c.key)) { <br /><small class="note note--bad">{{ serverReady(c.key) === false ? 'not on the server' : 'not connected' }}</small> }
                     </th>
                   }
-                  <th scope="col">Floor</th>
                   <th scope="col">Quiet hours</th>
                 </tr>
               </thead>
@@ -304,7 +355,7 @@ const POLL_MS = 3000;
                     <th scope="row" class="grid__kind">
                       <span class="grid__label">{{ r.label }}</span>
                       @if (r.when) { <span class="field__help">{{ r.when }}</span> }
-                      @if (r.urgency) { <span class="field__help">Raised at {{ r.urgency }} urgency.</span> }
+                      @if (r.kind === 'WeeklyDigest') { <a class="field__help" routerLink="/admin/studio/copilot">See this week’s digest</a> }
                     </th>
                     @for (c of channels; track c.key) {
                       <td class="grid__ch">
@@ -312,12 +363,6 @@ const POLL_MS = 3000;
                           [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' by ' + c.label" />
                       </td>
                     }
-                    <td>
-                      <select class="input" (change)="setFloor(r.kind, asSelect($event).value)"
-                        [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' floor'">
-                        @for (u of urgencies; track u) { <option [value]="u" [selected]="u === r.draft.floor">{{ u }}</option> }
-                      </select>
-                    </td>
                     <td>
                       <div class="quiet">
                         <input class="input" type="time" [value]="r.draft.quietFrom" (change)="setQuiet(r.kind, 'quietFrom', asInput($event).value)"
@@ -330,14 +375,17 @@ const POLL_MS = 3000;
                   </tr>
                   @if (confirming() === 'off:' + r.kind || note('kind:' + r.kind) || r.silenced) {
                     <tr class="grid__more">
-                      <td [attr.colspan]="channels.length + 3">
+                      <td [attr.colspan]="channels.length + 2">
                         <div class="actions">
                           @if (confirming() === 'off:' + r.kind) {
-                            <span class="note">Turning off the last channel removes this kind's rule, with its floor and quiet hours.</span>
+                            <span class="note">Unticking the last channel turns this notice off, with its quiet hours.</span>
                             <button class="button button--danger" type="button" (click)="turnOff(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Yes, turn it off</button>
                             <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
                           }
-                          @if (r.silenced) { <span class="note note--bad">A {{ r.draft.floor }} floor is above the urgency this kind is raised at, so it is never sent.</span> }
+                          @if (r.silenced) {
+                            <span class="note note--bad">An older setting mutes this notice even though channels are ticked.</span>
+                            <button class="button button--quiet" type="button" (click)="unmute(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Turn it back on</button>
+                          }
                           @if (note('kind:' + r.kind); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
                         </div>
                       </td>
@@ -353,9 +401,9 @@ const POLL_MS = 3000;
       </section>
 
       <!-- Suppressions --------------------------------------------------------------------- -->
-      <section class="panel" aria-labelledby="n-supp">
-        <h2 class="panel__title" id="n-supp">Suppressions</h2>
-        <p class="field__help">Addresses this system will not write to - the CV link included - because they bounced, complained or asked. Writing again to a dead address makes every later mail likelier to land in spam.</p>
+      <details class="panel supp" aria-labelledby="n-supp">
+        <summary class="panel__title" id="n-supp">Addresses the site no longer emails <em class="note">for every portfolio on this installation</em></summary>
+        <p class="field__help">Addresses nothing here writes to - the CV link included - because they bounced, complained or asked. Writing again to a dead address makes every later mail likelier to land in spam. This list is the installation’s, not this portfolio’s; it belongs with System › Delivery.</p>
 
         <form class="supp-form" (submit)="suppress($event)" novalidate>
           <div class="row row--3">
@@ -370,7 +418,7 @@ const POLL_MS = 3000;
           </div>
           <p class="field__help">{{ reasonHelp(suppReason()) }}</p>
           <div class="actions">
-            <button class="button" type="submit" [disabled]="busy() === 'suppress' || !suppAddress().trim()">Suppress the address</button>
+            <button class="button" type="submit" [disabled]="busy() === 'suppress' || !suppAddress().trim()">Stop emailing this address</button>
             @if (note('suppress'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
           </div>
         </form>
@@ -380,23 +428,23 @@ const POLL_MS = 3000;
         } @else if (suppressions() === null) {
           <p class="empty">Loading…</p>
         } @else if (suppressions()!.length === 0) {
-          <p class="empty">No address is suppressed. Every mail the site sends is attempted.</p>
+          <p class="empty">No address is on the list. Every mail the site sends is attempted.</p>
         } @else {
           <div class="grid-wrap">
             <table class="table">
-              <thead><tr><th>Address</th><th>Reason</th><th>Since</th><th>Until</th><th>State</th><th></th></tr></thead>
+              <thead><tr><th>Address</th><th>Reason</th><th>Since</th><th>Until</th><th>State</th><th><span class="visually-hidden">Lift</span></th></tr></thead>
               <tbody>
                 @for (x of suppressions(); track x.address) {
                   <tr>
                     <td>{{ x.address }} @if (x.detail) { <br /><small class="note">{{ x.detail }}</small> }</td>
                     <td>{{ reasonLabel(x.reason) }}</td>
                     <td>{{ x.suppressedAt | date: 'd MMM yyyy' }}</td>
-                    <td>{{ x.expiresAt ? (x.expiresAt | date: 'd MMM yyyy') : 'Permanent' }}</td>
-                    <td><span class="state" [class.state--published]="x.isActive">{{ x.isActive ? 'Active' : 'Expired' }}</span></td>
+                    <td>{{ x.expiresAt ? (x.expiresAt | date: 'd MMM yyyy') : 'For good' }}</td>
+                    <td><span class="state" [class.state--published]="x.isActive">{{ x.isActive ? 'In force' : 'Expired' }}</span></td>
                     <td class="actions">
                       @if (x.isActive && x.reason !== 'Complaint') {
                         @if (confirming() === 'lift:' + x.address) {
-                          <button class="button button--danger" type="button" (click)="lift(x)" [disabled]="busy() === 'lift:' + x.address">Yes, lift</button>
+                          <button class="button button--danger" type="button" (click)="lift(x)" [disabled]="busy() === 'lift:' + x.address">Yes, email it again</button>
                           <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
                         } @else {
                           <button class="button button--danger" type="button" (click)="confirming.set('lift:' + x.address)">Lift</button>
@@ -412,43 +460,45 @@ const POLL_MS = 3000;
             </table>
           </div>
         }
-      </section>
+      </details>
     </div>
   `,
   styles: `
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-3); }
+    .step { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: var(--folio-space-2); align-items: start; }
+    .step__mark { inline-size: 1.75rem; block-size: 1.75rem; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .step[data-state='done'] .step__mark { background: var(--folio-text); color: var(--folio-bg); border-color: var(--folio-text); }
+    .step[data-state='blocked'] .step__body { opacity: 0.6; }
+    .step__body { display: grid; gap: var(--folio-space-2); }
+    .step__title { margin: 0; font-weight: 500; display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; }
     .channel { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
     .channel:first-of-type { border-block-start: 0; padding-block-start: 0; }
     .channel__name { font-size: var(--folio-step-0); font-weight: 500; display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; margin: 0; }
-    .steps { margin: 0; padding-inline-start: 1.25em; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); }
-    code { font-family: var(--folio-font-mono); font-size: 0.95em; }
-    .endpoint { display: inline-block; max-inline-size: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: var(--folio-font-mono); color: var(--folio-text-muted); }
     .grid-wrap { overflow-x: auto; }
-    .grid { min-inline-size: 52rem; }
+    .grid { min-inline-size: 46rem; }
     .grid__kind { text-align: start; font-weight: 400; display: grid; gap: 2px; min-inline-size: 16rem; }
     .grid__label { font-weight: 500; }
     .grid__ch { text-align: center; }
     .grid__tick { inline-size: 18px; block-size: 18px; accent-color: var(--folio-text); }
     .grid__more td { border-block-start: 0; padding-block-start: 0; }
-    .grid select.input { min-inline-size: 6.5rem; }
     .quiet { display: flex; align-items: center; gap: var(--folio-space-1); }
     .quiet .input { inline-size: 7.5rem; }
+    .supp > summary { cursor: pointer; }
+    .supp > summary em { font-style: normal; font-weight: 400; font-size: var(--folio-step--1); margin-inline-start: var(--folio-space-2); }
     .supp-form { display: grid; gap: var(--folio-space-2); }
     .link { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); align-items: center; padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-bg); }
     .link__qr { inline-size: 10rem; block-size: 10rem; border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
     .link__text { display: grid; gap: var(--folio-space-2); flex: 1 1 18rem; }
-    .webhook { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-2); }
-    .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--folio-space-1) var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); }
-    .facts dt { color: var(--folio-text-muted); }
-    .facts dd { margin: 0; overflow-wrap: anywhere; }
+    .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   `
 })
 export class NotificationsScreen {
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(NotificationsApi);
+  private readonly site = inject(SiteApi);
   private readonly session = inject(AdminSession);
 
   readonly channels = CHANNELS;
-  readonly urgencies = URGENCIES;
   readonly reasons = REASONS;
   readonly maxPush = MAX_PUSH;
   readonly maxDetail = MAX_DETAIL;
@@ -470,7 +520,13 @@ export class NotificationsScreen {
   readonly integrations = signal<Integrations | null>(null);
   readonly webhook = signal<TelegramWebhook | null>(null);
   readonly webhookNote = signal<string | null>(null);
+  /** The webhook is an administrator's to read; for anyone else its step cannot be checked. */
+  readonly webhookHidden = signal(false);
+  readonly canonicalHost = signal<string | null>(null);
+  readonly timeZone = signal<string | null>(null);
   readonly link = signal<TelegramLink | null>(null);
+  /** The chat connected when the current link was made; a different one arriving is the success. */
+  private linkBefore: string | null = null;
   readonly linkQr = computed(() => {
     const l = this.link();
     const matrix = l ? encodeQr(l.url) : null;
@@ -484,9 +540,24 @@ export class NotificationsScreen {
 
   readonly email = computed(() => this.session.user()?.email ?? null);
   readonly subscribedHere = computed(() => (this.settings()?.pushSubscriptions ?? []).some(p => p.endpoint === this.currentEndpoint()));
-  /** A link is worth making only when the server has a bot and the webhook can hear it. */
-  readonly telegramUsable = computed(() => { const i = this.integrations(); return !i || (this.channelReady('Telegram') && i.telegramWebhookSecretSet); });
   readonly compactPhone = computed(() => this.phone().replace(/[\s\-.()]/g, ''));
+
+  /** Each Telegram step's state, from what the server, the site and Telegram itself say. */
+  readonly steps = computed(() => {
+    const i = this.integrations();
+    const w = this.webhook();
+    const s = this.settings();
+    const bot: StepState = this.serverReady('Telegram') ? 'done' : 'todo';
+    const secret: StepState = i?.telegramWebhookSecretSet ? 'done' : 'todo';
+    const host: StepState = this.canonicalHost() || w?.expectedUrl ? 'done' : 'todo';
+    const ready = bot === 'done' && secret === 'done' && host === 'done';
+    const registered = !!w?.registeredUrl && w.registeredUrl === w.expectedUrl;
+    const webhook: StepState = registered ? 'done' : ready ? 'todo' : 'blocked';
+    // Someone who may not read the webhook (it is the installation's) is not held back by it:
+    // the link refuses itself on the server if the webhook cannot hear it.
+    const chat: StepState = s?.telegramChatId ? 'done' : webhook === 'done' || this.webhookHidden() ? 'todo' : 'blocked';
+    return { bot, secret, host, webhook, chat };
+  });
 
   /** The catalogue, then any kind the API knows that the catalogue does not, each with its draft. */
   readonly rows = computed(() => {
@@ -498,19 +569,30 @@ export class NotificationsScreen {
     const domain = this.enums.values('NotificationKind', KINDS.map(k => k.kind));
     const extra = [...new Set([...domain, ...prefs.map(p => p.kind)])]
       .filter(kind => !KINDS.some(k => k.kind === kind))
-      .map(kind => ({ kind, label: kind, when: '', urgency: null as Urgency | null }));
+      .map(kind => ({ kind, label: words(kind), when: '', urgency: null as Urgency | null }));
     return [...known, ...extra].map(k => {
       const draft = drafts[k.kind] ?? draftOf(prefs.find(p => p.kind === k.kind));
+      // A rule saved before the floor was dropped from this screen can still mute its kind.
       const silenced = k.urgency !== null && draft.channels.length > 0
         && URGENCIES.indexOf(draft.floor as Urgency) > URGENCIES.indexOf(k.urgency);
       return { ...k, draft, silenced };
     });
   });
 
+  private readonly guard = unsavedGuard(
+    () => this.compactPhone() !== (this.settings()?.phoneNumber ?? '') && !!this.phone().trim() || !!this.suppAddress().trim(),
+    'the number or address you typed');
+  askLeave() { return this.guard.ask(); }
+
   constructor() {
     effect(() => {
       const p = this.session.portfolio();
-      if (p) void this.load(p.id);
+      if (p) {
+        void this.load(p.id);
+        firstValueFrom(this.site.settings(p.id)).then(
+          s => { this.canonicalHost.set(s.canonicalHost ?? null); this.timeZone.set(s.timeZone); },
+          () => { /* the steps fall back to Telegram's own expected address */ });
+      }
     });
     void this.loadSuppressions();
     void this.loadServer();
@@ -519,24 +601,47 @@ export class NotificationsScreen {
 
   /** What the server can send on, Telegram's webhook, and the push key - then whether this browser can subscribe. */
   private async loadServer(): Promise<void> {
-    firstValueFrom(this.api.integrations()).then(i => this.integrations.set(i), () => { /* the channel notes stay generic */ });
-    firstValueFrom(this.api.telegramWebhook()).then(w => this.webhook.set(w), (e: Partial<ApiProblem>) =>
-      this.webhookNote.set(e.code === 'telegram.not_configured' ? null
-        : e.code === 'user.forbidden' ? 'The webhook is the instance’s; an administrator registers it.'
-        : `Telegram’s account of the webhook could not be read: ${e.detail || e.title}`));
+    firstValueFrom(this.api.integrations()).then(i => this.integrations.set(i), () => { /* the steps stay "to do" */ });
+    void this.readWebhook();
     try { this.publicKey.set((await firstValueFrom(this.api.pushKey())).publicKey); } catch { this.publicKey.set(null); }
     await this.checkPush();
   }
 
-  channelReady(channel: string): boolean {
-    return this.integrations()?.channels.find(c => c.channel === channel)?.configured ?? false;
+  private async readWebhook(): Promise<void> {
+    this.webhookNote.set(null);
+    try {
+      this.webhook.set(await firstValueFrom(this.api.telegramWebhook()));
+    } catch (e) {
+      const p = e as Partial<ApiProblem>;
+      this.webhook.set(null);
+      this.webhookHidden.set(p.code === 'user.forbidden' || p.status === 403);
+      this.webhookNote.set(p.code === 'telegram.not_configured' ? 'Waiting for the bot on the server.'
+        : p.code === 'user.forbidden' || p.status === 403 ? 'The webhook belongs to the whole installation; an administrator registers it.'
+        : `Telegram’s account of it could not be read: ${p.detail || p.title}`);
+    }
   }
+
+  /** Whether the server can send on a channel: true, false, or null while unknown. */
+  serverReady(channel: string): boolean | null {
+    const i = this.integrations();
+    if (!i) return null;
+    return i.channels.find(c => c.channel === channel)?.configured ?? false;
+  }
+
+  serverWord(channel: string, ready: string): string {
+    const r = this.serverReady(channel);
+    return r === null ? 'Checking…' : r ? ready : 'Not configured on the server';
+  }
+
+  mark(s: StepState): string { return s === 'done' ? '✓' : s === 'todo' ? '•' : '–'; }
+  stateWord(s: StepState): string { return s === 'done' ? 'Done' : s === 'todo' ? 'To do' : 'After the step above'; }
 
   note(key: string): Note | null { return this.notes()[key] ?? null; }
 
   reload(): void {
     const id = this.session.portfolio()?.id;
     if (id) void this.load(id);
+    void this.loadServer();
   }
 
   private async load(id: string): Promise<void> {
@@ -556,9 +661,10 @@ export class NotificationsScreen {
     this.phone.set(s.phoneNumber ?? '');
   }
 
-  connected(channel: string): boolean {
+  /** Whether a channel can carry a notice now: the server can send on it, and it has its address. */
+  carries(channel: string): boolean {
     const s = this.settings();
-    if (!s) return false;
+    if (!s || this.serverReady(channel) === false) return false;
     switch (channel) {
       case 'Telegram': return !!s.telegramChatId;
       case 'Sms': return !!s.phoneNumber;
@@ -570,16 +676,17 @@ export class NotificationsScreen {
   // --- Telegram -------------------------------------------------------------------------------
 
   /**
-   * A one-time link, then a poll of the settings until the chat that pressed Start arrives. The
-   * poll stops when it does, when the link runs out, or when the owner leaves the screen.
+   * A one-time link, then a poll of the settings until a chat other than the one connected
+   * before arrives. The poll stops when it does, when the link runs out, or when the owner
+   * leaves the screen.
    */
   async startLink(): Promise<void> {
-    const before = this.settings()?.telegramChatId ?? null;
+    this.linkBefore = this.settings()?.telegramChatId ?? null;
     await this.act('telegram', async id => {
       const link = await firstValueFrom(this.api.telegramLink(id));
       this.link.set(link);
       this.stopPolling();
-      this.poll = setInterval(() => void this.checkLinked(id, before), POLL_MS);
+      this.poll = setInterval(() => void this.checkLinked(id), POLL_MS);
       return null;
     });
   }
@@ -594,17 +701,21 @@ export class NotificationsScreen {
     this.poll = null;
   }
 
-  private async checkLinked(portfolioId: string, before: string | null): Promise<void> {
+  private async checkLinked(portfolioId: string): Promise<void> {
     const link = this.link();
     if (!link) { this.stopPolling(); return; }
     if (new Date(link.expiresAt).getTime() <= Date.now()) {
       this.stopLinking();
-      this.setNote('telegram', { text: 'The link ran out before Start was pressed. Make a new one.', bad: true });
+      // Start pressed again in the chat already connected changes nothing the settings show, so
+      // running out is not a failure when a chat is still connected.
+      this.setNote('telegram', this.linkBefore
+        ? { text: 'The link ran out without a new chat. Notices still go to the chat that was connected.', bad: false }
+        : { text: 'The link ran out before Start was pressed. Make a new one.', bad: true });
       return;
     }
     try {
       const s = await firstValueFrom(this.api.settings(portfolioId));
-      if (s.telegramChatId && s.telegramChatId !== before) {
+      if (s.telegramChatId && s.telegramChatId !== this.linkBefore) {
         this.stopLinking();
         this.adopt(s);
         this.setNote('telegram', { text: 'Connected. The bot has said so in the chat too.', bad: false });
@@ -612,26 +723,30 @@ export class NotificationsScreen {
     } catch { /* the next tick asks again */ }
   }
 
+  /** The owner says Start was pressed: look now, and settle the case the poll cannot see. */
+  async checkNow(): Promise<void> {
+    await this.act('telegram', async id => {
+      const s = await firstValueFrom(this.api.settings(id));
+      if (s.telegramChatId && s.telegramChatId !== this.linkBefore) {
+        this.stopLinking();
+        this.adopt(s);
+        return 'Connected. The bot has said so in the chat too.';
+      }
+      if (s.telegramChatId) {
+        this.stopLinking();
+        return 'That chat was already the connected one; notices keep going there.';
+      }
+      throw problem('Nothing has arrived yet. Telegram can take a few seconds; if it stays like this, register the webhook again.');
+    });
+  }
+
   async registerWebhook(): Promise<void> {
     await this.act('webhook', async () => {
       const w = await firstValueFrom(this.api.registerTelegramWebhook());
       this.webhook.set(w);
+      this.webhookNote.set(null);
       return w.registeredUrl === w.expectedUrl ? 'Registered. Telegram delivers here now.' : 'Telegram answered, but reports another address; see above.';
     }, undefined, false);
-  }
-
-  /** A chat id typed in by hand. */
-  readonly chatId = signal('');
-
-  async connectByChatId(): Promise<void> {
-    const chatId = this.chatId().trim();
-    if (!chatId) return;
-    await this.act('telegram', async id => {
-      await firstValueFrom(this.api.connectTelegram(id, chatId));
-      this.patch({ telegramChatId: chatId });
-      this.chatId.set('');
-      return 'Connected. Notices go to that chat now.';
-    });
   }
 
   async disconnectTelegram(): Promise<void> {
@@ -647,7 +762,7 @@ export class NotificationsScreen {
   async savePhone(): Promise<void> {
     const number = this.compactPhone();
     if (number.length > MAX_PHONE || !E164.test(number)) {
-      this.setNote('phone', { text: 'A phone number is E.164: a plus sign, a country code and the digits, such as +995555123456.', bad: true });
+      this.setNote('phone', { text: 'Write the number with a plus sign and the country code, such as +995 555 12 34 56.', bad: true });
       return;
     }
     await this.act('phone', async id => {
@@ -708,12 +823,12 @@ export class NotificationsScreen {
       const json = sub.toJSON();
       const p256dh = json.keys?.['p256dh'];
       const auth = json.keys?.['auth'];
-      if (!json.endpoint || !p256dh || !auth) throw problem('The browser gave a subscription without its keys.');
+      if (!json.endpoint || !p256dh || !auth) throw problem('The browser did not finish subscribing. Try again.');
 
       await firstValueFrom(this.api.addPushSubscription(id, { endpoint: json.endpoint, p256dh, auth }));
       this.currentEndpoint.set(json.endpoint);
       this.adopt(await firstValueFrom(this.api.settings(id)));
-      return 'This browser is subscribed. The next notice routed to web push appears here.';
+      return 'This browser is subscribed. The next notice sent by web push appears here.';
     });
   }
 
@@ -734,14 +849,15 @@ export class NotificationsScreen {
     });
   }
 
+  /** The browser a subscription belongs to, known by its push service. */
   browserOf(p: PushSubscriptionRow): string {
     let host = '';
-    try { host = new URL(p.endpoint).host; } catch { return 'Unknown browser'; }
+    try { host = new URL(p.endpoint).host; } catch { return 'A browser'; }
     if (host.endsWith('fcm.googleapis.com') || host.endsWith('android.googleapis.com')) return 'Chrome';
     if (host.endsWith('mozilla.com')) return 'Firefox';
     if (host.endsWith('push.apple.com')) return 'Safari';
     if (host.endsWith('notify.windows.com')) return 'Edge';
-    return host;
+    return 'A browser';
   }
 
   // --- Kinds ----------------------------------------------------------------------------------
@@ -764,21 +880,22 @@ export class NotificationsScreen {
     void this.saveKind(kind);
   }
 
-  setFloor(kind: string, floor: string): void {
-    this.setDraft(kind, { ...this.draft(kind), floor });
-    void this.saveKind(kind);
-  }
-
   setQuiet(kind: string, end: 'quietFrom' | 'quietTo', value: string): void {
     this.setDraft(kind, { ...this.draft(kind), [end]: value });
     void this.saveKind(kind);
   }
 
-  /** Sends the row as one rule, once it is a rule the API accepts: a channel, and both ends or neither. */
+  unmute(kind: string): void { void this.saveKind(kind); }
+
+  /**
+   * Sends the row as one rule, once it is a rule the API accepts: a channel, and both ends or
+   * neither. Every notice of a ticked kind is sent - the least urgency is always the lowest -
+   * because each kind is raised at one urgency and a higher floor could only silence it.
+   */
   private async saveKind(kind: string): Promise<void> {
     const d = this.draft(kind);
     if (d.channels.length === 0) {
-      this.setNote(`kind:${kind}`, { text: 'Tick a channel to turn this kind on.', bad: false });
+      this.setNote(`kind:${kind}`, { text: 'Tick a channel to turn this notice on.', bad: false });
       return;
     }
     if (!!d.quietFrom !== !!d.quietTo) {
@@ -790,13 +907,14 @@ export class NotificationsScreen {
       return;
     }
     await this.act(`kind:${kind}`, async id => {
-      const body = { channels: d.channels, quietFrom: d.quietFrom || null, quietTo: d.quietTo || null, minimumUrgency: d.floor };
+      const body = { channels: d.channels, quietFrom: d.quietFrom || null, quietTo: d.quietTo || null, minimumUrgency: 'Low' };
       await firstValueFrom(this.api.setPreference(id, kind, body));
       const s = this.settings();
       if (s) {
         const saved: NotificationPreference = { kind, ...body };
         this.settings.set({ ...s, preferences: [...s.preferences.filter(p => p.kind !== kind), saved] });
       }
+      this.setDraft(kind, { ...d, floor: 'Low' });
       return 'Saved.';
     }, () => this.revert(kind));
   }
@@ -852,7 +970,7 @@ export class NotificationsScreen {
       this.suppAddress.set('');
       this.suppDetail.set('');
       await this.loadSuppressions();
-      return `${address.toLowerCase()} is suppressed.`;
+      return `${address.toLowerCase()} is no longer emailed.`;
     }, undefined, false);
   }
 
@@ -883,8 +1001,8 @@ export class NotificationsScreen {
 
   /**
    * One action under one key: the key is busy while it runs, its note says how it went, and a
-   * confirm step that led here is closed. `needsPortfolio` is false for the suppression list,
-   * which belongs to the installation rather than to a portfolio.
+   * confirm step that led here is closed. `needsPortfolio` is false for what belongs to the
+   * installation rather than to a portfolio (the webhook, the suppression list).
    */
   private async act(
     key: string, work: (portfolioId: string) => Promise<string | null>,
@@ -910,13 +1028,18 @@ export class NotificationsScreen {
 function draftOf(p: NotificationPreference | undefined): RowDraft {
   return p
     ? { channels: order([...p.channels]), floor: p.minimumUrgency, quietFrom: p.quietFrom ?? '', quietTo: p.quietTo ?? '' }
-    // A new rule starts with the lowest floor, so ticking a channel delivers every notice of the kind.
     : { channels: [], floor: 'Low', quietFrom: '', quietTo: '' };
 }
 
 function order(channels: string[]): string[] {
   const rank = (c: string) => { const i = CHANNELS.findIndex(x => x.key === c); return i < 0 ? CHANNELS.length : i; };
   return [...channels].sort((a, b) => rank(a) - rank(b));
+}
+
+/** "SomeNewKind" as "Some new kind", for a kind the catalogue does not describe yet. */
+function words(kind: string): string {
+  const spaced = kind.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 function bad(e: unknown): Note {

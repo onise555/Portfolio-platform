@@ -62,14 +62,6 @@ export class NotificationsApi {
     return this.http.post<TelegramLink>(`${this.settingsUrl(portfolioId)}/telegram/link`, {}).pipe(catchError(toProblem));
   }
 
-  /**
-   * Connects a chat by its id, typed in: the way in when the webhook is not registered, so the
-   * deep link's Start never reaches the API. Refused as `notification.telegram_chat` when empty.
-   */
-  connectTelegram(portfolioId: string, chatId: string): Observable<void> {
-    return this.http.put<void>(`${this.settingsUrl(portfolioId)}/telegram`, { chatId }).pipe(catchError(toProblem));
-  }
-
   disconnectTelegram(portfolioId: string): Observable<void> {
     return this.http.delete<void>(`${this.settingsUrl(portfolioId)}/telegram`).pipe(catchError(toProblem));
   }
