@@ -37,7 +37,7 @@ export const routes: Routes = [
   { path: 'p/:portfolio/:slug', redirectTo: ({ params, queryParams }) => inject(Router).createUrlTree(['/work', params['slug']], { queryParams }) },
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) },
   // The address the password-reset email contains, exactly; the token rides in ?token=.
-  { path: 'reset-password', loadComponent: () => import('./admin/portfolio/reset-password').then(m => m.ResetPassword), title: 'A new password' },
+  { path: 'reset-password', loadComponent: () => import('./admin/auth/reset-password').then(m => m.ResetPassword), title: 'A new password' },
   // The owner's own pages, one segment each, behind every fixed route. An address no page
   // answers to is handed to the 404 by the page itself, which asks the redirects first.
   { path: ':pageSlug', canActivate: [keepLanguage], loadComponent: () => import('./public/pages/owner-page').then(m => m.OwnerPageView) },

@@ -11,7 +11,7 @@ import { leaveUnsaved } from './shared/unsaved';
  */
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./login').then(m => m.AdminLogin), title: 'Sign in' },
-  { path: 'forgot', loadComponent: () => import('./portfolio/forgot-password').then(m => m.ForgotPassword), title: 'Forgot your password?' },
+  { path: 'forgot', loadComponent: () => import('./auth/forgot-password').then(m => m.ForgotPassword), title: 'Forgot your password?' },
   {
     path: '',
     canActivate: [adminGuard],

@@ -85,8 +85,10 @@ interface Group { title: string | null; sections: Section[]; }
       </aside>
 
       <main class="shell__main">
-        @if (!session.portfolio()) {
+        @if (session.portfolioMissing()) {
           <p class="shell__first">This account has no portfolio yet. <a routerLink="/admin/portfolio/new">Create it</a>; the other screens fill it in.</p>
+        } @else if (session.portfolioState() === 'error') {
+          <p class="shell__first" role="alert">Your portfolio could not be read just now. <button type="button" class="button button--quiet" (click)="session.ensure()">Try again</button></p>
         }
         @if (tabs(); as t) {
           <nav class="tabs" [attr.aria-label]="current()?.label">
