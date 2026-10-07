@@ -72,7 +72,6 @@ export interface OrbitItem {
       (mouseleave)="hovered.set(false)"
       (focusin)="focused.set(true)"
       (focusout)="focused.set(false)">
-      <div class="orbit__glow" aria-hidden="true"></div>
       <div class="orbit__ring">
         @for (s of slots(); track s.slot) {
           <a
@@ -126,7 +125,7 @@ export interface OrbitItem {
           </p>
           <h3 class="orbit__title"><a [attr.href]="it.href">{{ it.title }}</a></h3>
           <p class="orbit__summary">{{ it.summary }}</p>
-          <a class="orbit__open" [attr.href]="it.href">Open the case study</a>
+          <a class="orbit__open" [attr.href]="it.href">Open the case study<folio-icon name="arrow" /></a>
         </div>
       }
 
@@ -143,8 +142,8 @@ export interface OrbitItem {
           <folio-icon name="arrow" />
         </button>
         @if (turning()) {
-          <button type="button" class="orbit__pause" [attr.aria-pressed]="paused()" (click)="togglePause()">
-            @if (paused()) { <folio-icon name="play" />Play } @else { Pause }
+          <button type="button" class="orbit__step orbit__pause" [attr.aria-label]="paused() ? 'Play' : 'Pause'" [attr.title]="paused() ? 'Play' : 'Pause'" (click)="togglePause()">
+            <folio-icon [name]="paused() ? 'play' : 'pause'" />
           </button>
         }
         <ol class="orbit__dots" aria-label="Pieces">
@@ -188,18 +187,8 @@ export interface OrbitItem {
       /* The clipped edges fade rather than cut. */
       mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
     }
-    .orbit:focus-visible { box-shadow: inset 0 0 0 2px var(--folio-accent); border-radius: var(--folio-radius-2); }
+    .orbit:focus-visible { box-shadow: inset 0 0 0 2px var(--folio-accent); border-radius: var(--folio-radius-media); }
     .orbit--dragging { cursor: grabbing; }
-
-    /* Warmth behind the front card, nothing more. */
-    .orbit__glow {
-      position: absolute;
-      inset-inline: 25%;
-      inset-block: 10% 30%;
-      background: radial-gradient(ellipse at center, color-mix(in oklab, var(--folio-accent) 14%, transparent), transparent 70%);
-      filter: blur(24px);
-      pointer-events: none;
-    }
 
     /* The shelf: the front card at z = 0 in the middle, the rest placed from it. */
     .orbit__ring {
@@ -221,10 +210,10 @@ export interface OrbitItem {
         translateZ(calc(var(--ao) * -1 * var(--back)))
         rotateY(calc(var(--so) * -1 * var(--tilt)));
       backface-visibility: hidden;
-      border-radius: var(--folio-radius-2);
+      border-radius: var(--folio-radius-media);
       overflow: hidden;
-      background: var(--folio-surface);
-      color: #F2EFE9;
+      background: var(--folio-sunk);
+      color: #F2EFE9; /* words on the picture's darkened lower edge: light whatever the theme */
       text-decoration: none;
       box-shadow:
         0 0 0 1px color-mix(in oklab, var(--folio-text) 10%, transparent),
@@ -279,12 +268,17 @@ export interface OrbitItem {
       transition: opacity var(--folio-duration-medium) var(--folio-ease);
     }
     .orbit__tag {
-      font-size: var(--folio-step--1);
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 26px;
+      padding: 0 10px;
+      border-radius: var(--folio-radius-1);
+      background: color-mix(in oklab, var(--folio-surface) 86%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--folio-text-title);
+      font-size: 0.78125rem;
       font-weight: 500;
-      padding: 0.2em 0.7em;
-      border-radius: 999px;
-      background: rgb(255 255 255 / 0.88);
-      color: #161616;
     }
     .orbit__label {
       position: absolute;
@@ -349,62 +343,58 @@ export interface OrbitItem {
       color: var(--folio-text-muted);
     }
     .orbit__title { font-size: var(--folio-step-2); font-weight: 600; line-height: 1.15; margin: 0; }
-    .orbit__title a { text-decoration: none; }
-    .orbit__title a:hover { text-decoration: underline; text-decoration-color: var(--folio-accent); }
+    .orbit__title a { color: var(--folio-text-title); text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .orbit__title a:hover { color: var(--folio-accent); }
     .orbit__summary { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step-0); line-height: 1.5; max-inline-size: 52ch; }
+    /* The way in: the accent, and an arrow that steps forward - never a typed arrow. */
     .orbit__open {
-      display: inline-block;
-      margin-block-start: var(--folio-space-1);
-      font-size: var(--folio-step-0);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-self: start;
+      min-block-size: 44px;
+      font-size: 0.9375rem;
       font-weight: 500;
-      color: var(--folio-text);
+      color: var(--folio-accent);
+      text-decoration: none;
     }
+    .orbit__open folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
+    .orbit__open:hover folio-icon, .orbit__open:focus-visible folio-icon { translate: 3px 0; }
 
     .orbit__controls {
       display: grid;
-      grid-template-columns: auto auto auto auto;
+      grid-template-columns: repeat(4, auto);
       align-items: center;
       justify-content: start;
       gap: var(--folio-space-2) var(--folio-space-3);
     }
     @media (min-width: 768px) { .orbit__controls { justify-content: end; } }
 
+    /* The controls are the site's quiet icon buttons: 44px, a 3:1 edge, the control corner. */
     .orbit__step {
       display: grid;
       place-items: center;
       inline-size: 44px;
       block-size: 44px;
-      border: 1px solid var(--folio-border);
-      border-radius: 50%;
-      background: transparent;
-      color: var(--folio-text);
+      padding: 0;
+      border: 1px solid var(--folio-control);
+      border-radius: var(--folio-radius-control);
+      background: var(--folio-surface);
+      color: var(--folio-text-title);
       cursor: pointer;
       transition:
         border-color var(--folio-duration-small) var(--folio-ease),
         background var(--folio-duration-small) var(--folio-ease),
-        color var(--folio-duration-small) var(--folio-ease);
+        translate 100ms var(--folio-ease);
     }
-    .orbit__step:hover { border-color: var(--folio-text); }
-    .orbit__step:active { background: var(--folio-text); color: var(--folio-bg); }
+    .orbit__step folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .orbit__step:hover { border-color: var(--folio-text-title); background: var(--folio-raised); }
+    .orbit__step:active { translate: 0 1px; }
     .orbit__step-icon--back { rotate: 180deg; }
     .orbit__step:focus-visible, .orbit__pause:focus-visible, .orbit__dot:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 
-    /* Stopping it is a word, not a glyph: the one control that must never be guessed at. */
-    .orbit__pause {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35em;
-      min-block-size: 44px;
-      padding-inline: var(--folio-space-3);
-      border: 1px solid var(--folio-border);
-      border-radius: 999px;
-      background: transparent;
-      color: var(--folio-text);
-      font: inherit;
-      font-size: var(--folio-step--1);
-      cursor: pointer;
-    }
-    .orbit__pause:hover { border-color: var(--folio-text); }
+    /* Pause and play: the same icon button, its name said aloud (aria-label) and on hover. */
+    .orbit__pause folio-icon { inline-size: 16px; block-size: 16px; }
 
     .orbit__index {
       font-variant-numeric: tabular-nums;
