@@ -71,17 +71,23 @@
 
   p { text-wrap: pretty; max-width: var(--folio-measure); }
 
+  /* A link never grows a line on hover - the colour shifts, nothing else moves. In running
+     text a link is weight 600, so it reads as a link without leaning on colour alone; a
+     component that styles its own links (nav, cards, buttons) overrides all of this. */
   a {
     color: inherit;
-    text-decoration-color: color-mix(in oklab, var(--folio-text) 30%, transparent);
-    text-underline-offset: 0.18em;
-    text-decoration-thickness: 1px;
-    transition: text-decoration-color var(--folio-duration-small) var(--folio-ease);
+    text-decoration: none;
+    transition: color var(--folio-duration-small) var(--folio-ease);
   }
+  a:hover { color: var(--folio-accent); }
+  :where(p, dd, figcaption, blockquote, small, label) > a:not([class]),
+  .folio-prose a:not([class]) { font-weight: 600; color: var(--folio-text-title); }
+  :where(p, dd, figcaption, blockquote, small, label) > a:not([class]):hover,
+  .folio-prose a:not([class]):hover { color: var(--folio-accent); }
 
-  a:hover { text-decoration-color: var(--folio-accent); }
+  ::selection { background: color-mix(in oklab, var(--folio-accent) 24%, transparent); color: var(--folio-text-title); }
 
   /* Focus is never removed, only made to match the design. */
-  :focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px;
+  :focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px;
     border-radius: var(--folio-radius-1); }
 }

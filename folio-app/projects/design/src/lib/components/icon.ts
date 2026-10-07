@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 /**
  * One line icon, 1em square, in the current text colour.
  *
- * Geometry after Lucide (ISC) on a 24-unit grid, 1.75-unit stroke, round caps and joins - the
+ * Geometry after Lucide (ISC) on a 24-unit grid, 2-unit stroke, round caps and joins - the
  * set a reader already knows from every editor and dashboard, so a mail glyph reads as mail
  * without a second look. Written as one `<path d>` per icon rather than markup, because the
  * server renderer has no innerHTML for SVG and the sanitizer would strip it anyway; circles and
@@ -18,7 +18,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.aria-hidden]': 'label() ? null : true', '[attr.role]': 'label() ? "img" : null', '[attr.aria-label]': 'label()' },
   template: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path [attr.d]="path()" />
     </svg>
   `,

@@ -43,14 +43,16 @@ import {
     }
   `,
   styles: `
+    /* The tile: 28 / 36 / 44px (--brand-size), the raised ground and a hairline in both themes,
+       a small corner (--folio-radius-tile) - the glyph alone carries the brand's colour. */
     :host {
       display: inline-grid;
       place-items: center;
       inline-size: var(--brand-size, 28px);
       block-size: var(--brand-size, 28px);
-      border-radius: var(--folio-radius-1);
-      border: 1px solid color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 28%, var(--folio-border));
-      background: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 12%, var(--folio-surface));
+      border-radius: var(--brand-radius, var(--folio-radius-tile));
+      border: 1px solid var(--folio-border);
+      background: var(--folio-raised);
       color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;
       overflow: hidden;
@@ -58,11 +60,7 @@ import {
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
     img { inline-size: 64%; block-size: 64%; object-fit: contain; display: block; }
     @media (prefers-color-scheme: dark) {
-      :host {
-        color: var(--brand-ink-dark, var(--folio-text));
-        border-color: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 32%, var(--folio-border));
-        background: color-mix(in oklab, var(--brand-ink, var(--folio-text-muted)) 14%, var(--folio-surface));
-      }
+      :host { color: var(--brand-ink-dark, var(--folio-text)); }
     }
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
