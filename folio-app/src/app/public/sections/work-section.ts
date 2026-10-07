@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Orbit, OrbitItem, WorkCard, Icon } from 'design';
+import { WorkCard, Icon } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { PortfolioSection, WorkItemSummary } from '../../core/api/models';
@@ -10,150 +10,196 @@ import { leadFirst } from '../../core/site/lens';
 import { ALL_FACES, LoadState, SiteStore } from '../../core/site/site';
 import { FolioMotion } from '../composition/motion';
 import { cardCover } from '../media/cover';
-import { FACET, WORK_HEADINGS, facetKinds, label, SECTION_ICONS } from './labels';
+import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
+import { HERO_SHOWS_LEAD } from './hero';
+import { WorkRows } from './work-rows';
 
 /** A narrowed section's own read, and where it stands. */
 interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
 
 /**
- * `SectionKind.Work` - the teaser on Home. FRONTEND-DESIGN §8.
+ * `SectionKind.Work` - the work band on Home. FRONTEND-DESIGN §8, as the owner set it on
+ * 2026-10-08.
  *
- * With three pieces or more the face's work stands on the Orbit primitive: up to nine on a
- * ring, the lead in front, turned by the reader - and by itself, every so often, when the
- * owner's carousel spec says so (`layout.carousel.autoplayMs`). With fewer, the lead-and-two grid
- * draws them instead. An owner who composes the section - a grid with span rules, a carousel, a
- * masonry, a scene - gets exactly that, with every piece the section fetched: the cards are the
- * section's items, laid out by the host's stylesheet, drawn on the section's card spec, and played
- * with its enter, hover and press motions. The section's `filter` is the query it runs - an owner
- * can make this section "Game work only" from the admin and nothing here changes.
+ * By default it is an editorial index at the container's full width: the face's pieces as large
+ * rows, the lead first and a size larger, each row's cover appearing beside it on hover or focus
+ * (inline on a phone) - then the way to every piece, with the real count, and then one full-bleed
+ * still of the second piece on a dark band, 21:9, its title as a caption in the meta face. That
+ * still is the page changing pace between the index and whatever the owner put next.
  *
- * Three states, never a fourth: the cards' outline while the read is on its way, the cards, or a
+ * No ring and no carousel unless the owner composed one: a section the owner laid out in the admin
+ * (a grid with span rules, a carousel, a masonry, a scene) gets exactly that, with every piece the
+ * section fetched, as the card the section's card spec describes, played with its enter, hover and
+ * press motions. The Orbit primitive is no longer drawn on Home (the owner's call, 2026-10-08): a
+ * section set to it reads as the index. The section's `filter` is the query it runs - an owner can
+ * make this section "Game work only" from the admin and nothing here changes.
+ *
+ * Three states, never a fourth: the rows' outline while the read is on its way, the rows, or a
  * sentence that the work could not be read with a way to try again. A face with nothing published
  * says so and offers everything instead.
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, Orbit, RouterLink, Icon, FolioMotion],
+  imports: [WorkCard, WorkRows, RouterLink, Icon, FolioMotion],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': 'wheel()' },
+  host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': '!composed()' },
   styleUrl: './section.css',
   template: `
-    <h2 class="section__heading" [id]="'section-' + section().key">
-      <folio-icon class="section__icon" [name]="icon" />{{ heading() }}
-    </h2>
+    <h2 class="section__heading" [id]="'section-' + section().key">{{ heading() }}</h2>
 
     <div class="section__body">
       @switch (state()) {
         @case ('loading') {
-          <div class="work__grid work__grid--default" aria-busy="true">
-            <p class="work__sr" role="status">Loading the work…</p>
-            @for (n of [0, 1, 2]; track n) { <div class="work__ghost" [class.lead]="n === 0"></div> }
-          </div>
+          <p class="folio-visually-hidden" role="status">Loading the work</p>
+          <folio-work-rows [skeleton]="4" [lead]="true" />
         }
         @case ('failed') {
-          <p class="section__empty" role="alert">The work could not be read just now.</p>
-          <button type="button" class="folio-button work__retry" (click)="retry()">Try again</button>
+          <div class="work__problem" role="alert">
+            <p class="section__empty">The work could not be read just now.</p>
+            <button type="button" class="folio-button folio-button--secondary" (click)="retry()">Try again</button>
+          </div>
         }
         @default {
-          @if (wheel()) {
-            <folio-orbit [items]="orbit()" [label]="heading()" [every]="every()" />
-          } @else if (ordered().length) {
-            <div class="work__grid spec-items" [class.work__grid--default]="!composed()">
-              @for (item of ordered(); track item.id; let first = $first) {
-                @let c = cover(item);
-                <folio-work-card
-                  [title]="item.title"
-                  [summary]="item.summary"
-                  [kind]="kinds(item)"
-                  [kinds]="facetKinds(item.facets)"
-                  [practices]="practices(item)"
-                  [facts]="item.facts ?? []"
-                  [href]="'/work/' + item.slug"
-                  [coverUrl]="c?.url ?? null"
-                  [coverAlt]="c?.alt ?? ''"
-                  [coverWidth]="c?.width ?? null"
-                  [coverHeight]="c?.height ?? null"
-                  [coverSources]="c?.sources ?? []"
-                  [coverColor]="c?.color ?? null"
-                  [coverBlur]="c?.blur ?? null"
-                  [eager]="first"
-                  [publishedAt]="item.publishedAt ?? null"
-                  [language]="item.primaryLanguage"
-                  [lead]="first && !composed()"
-                  [folioMotion]="cardMotion()"
-                  [style.view-transition-name]="'work-' + item.id" />
-              }
-            </div>
+          @if (ordered().length) {
+            @if (composed()) {
+              <div class="work__grid spec-items">
+                @for (item of ordered(); track item.id; let first = $first) {
+                  @let c = cover(item);
+                  <folio-work-card
+                    [title]="item.title"
+                    [summary]="item.summary"
+                    [kind]="kinds(item)"
+                    [kinds]="facetKinds(item.facets)"
+                    [practices]="practices(item)"
+                    [facts]="item.facts ?? []"
+                    [href]="'/work/' + item.slug"
+                    [coverUrl]="c?.url ?? null"
+                    [coverAlt]="c?.alt ?? ''"
+                    [coverWidth]="c?.width ?? null"
+                    [coverHeight]="c?.height ?? null"
+                    [coverSources]="c?.sources ?? []"
+                    [coverColor]="c?.color ?? null"
+                    [coverBlur]="c?.blur ?? null"
+                    [eager]="first"
+                    [publishedAt]="item.publishedAt ?? null"
+                    [language]="item.primaryLanguage"
+                    [folioMotion]="cardMotion()"
+                    [style.view-transition-name]="'work-' + item.id" />
+                }
+              </div>
+            } @else {
+              <folio-work-rows [items]="ordered()" [lead]="true" [echoLead]="echoLead()" [motion]="cardMotion()" />
+            }
+
+            <a class="section__more" routerLink="/work" [queryParams]="site.carried()">
+              {{ total() > 1 ? 'All ' + total() + ' pieces' : 'All work' }}<folio-icon name="arrow" />
+            </a>
           } @else {
             @if (site.profession() && !narrowed()) {
               <p class="section__empty">Nothing is published as {{ site.profession()!.title }} yet.</p>
-              <a class="section__more" routerLink="/work" [queryParams]="everything()">See everything</a>
+              <a class="section__more" routerLink="/work" [queryParams]="everything()">See everything<folio-icon name="arrow" /></a>
             } @else {
               <p class="section__empty">Nothing is published here yet.</p>
             }
           }
-
-          @if (total() > ordered().length) {
-            <a class="section__more" routerLink="/work" [queryParams]="site.carried()">All work ({{ total() }})</a>
-          } @else if (ordered().length > 0) {
-            <a class="section__more" routerLink="/work" [queryParams]="site.carried()">All work</a>
-          }
         }
       }
     </div>
+
+    <!-- The change of pace: the second piece, edge to edge, on a dark band. -->
+    @if (still(); as s) {
+      <figure class="work__still folio-band-dark" data-band="dark">
+        <div class="work__still-frame" [style.background-color]="s.cover.color" [style.background-image]="s.cover.blur ? 'url(&quot;' + s.cover.blur + '&quot;)' : null">
+          <picture>
+            @for (src of s.cover.sources; track src.type) {
+              <source [type]="src.type" [srcset]="src.srcset" sizes="100vw" />
+            }
+            <img [src]="s.cover.url" [alt]="s.cover.alt" [attr.width]="s.cover.width" [attr.height]="s.cover.height"
+                 [attr.sizes]="s.cover.sources.length ? '100vw' : null" loading="lazy" decoding="async" />
+          </picture>
+        </div>
+        <figcaption class="work__still-caption">
+          <a class="work__still-link" [routerLink]="['/work', s.item.slug]" [queryParams]="site.carried()">{{ s.item.title }}</a>
+          @for (m of s.meta; track $index) { <span>{{ m }}</span> }
+        </figcaption>
+      </figure>
+    }
   `,
   styles: `
-    /* The lead takes two of three tracks and both rows; the other two stack beside it. One big
-       picture and two small - the asymmetry FRONTEND-DESIGN §10 asks for, never a row of equal
-       cards. With two pieces the lead is two-thirds and the other one-third. */
-    .work__grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--folio-space-5) var(--folio-space-4);
+    /* The index takes the container's full width, the heading above it: 24px to the rows on a
+       phone, 32 on a wide screen. */
+    :host(.section--wide.section--teaser) { gap: 24px; }
+    @media (min-width: 960px) { :host(.section--wide.section--teaser) { gap: 32px; } }
+
+    .work__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 24px; }
+    .work__problem { display: grid; gap: 16px; justify-items: start; }
+    .section__more { margin-block-start: 24px; }
+
+    /* ---- the still: edge to edge on Home, inside the column anywhere else -------------------
+       Home sets --folio-bleed: 1 and is a size container, so 100cqi is the screen's width; the
+       admin's preview sets nothing and the still stays in its column. */
+    .work__still {
+      position: relative;
+      margin-block: 32px 0;
+      margin-inline: calc(var(--folio-bleed, 0) * (50% - 50cqi));
+      background: var(--folio-bg);
+      color: var(--folio-text);
     }
-    @media (min-width: 768px) {
-      .work__grid--default { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: start; }
-      .work__grid--default > .lead { grid-row: span 2; }
-      .work__grid--default > .work__ghost.lead { grid-column: span 2; }
+    .work__still-frame {
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background-color: var(--folio-sunk);
+      background-size: cover;
+      background-position: center;
     }
-    /* The cards' outline while they are on their way: the same grid, quiet blocks. */
-    .work__ghost {
-      aspect-ratio: 3 / 2;
-      border-radius: var(--folio-radius-2);
-      background: color-mix(in oklab, var(--folio-text) 8%, transparent);
-      animation: work-ghost 1.6s ease-in-out infinite;
+    @media (min-width: 600px) { .work__still-frame { aspect-ratio: 21 / 9; } }
+    .work__still-frame picture { display: contents; }
+    .work__still-frame img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      transition: scale var(--folio-duration-large) var(--folio-ease);
     }
-    @keyframes work-ghost { 50% { opacity: 0.55; } }
-    @media (prefers-reduced-motion: reduce) { .work__ghost { animation: none; } }
-    .work__sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
-    .work__retry { margin-block-start: var(--folio-space-3); }
+    .work__still:hover .work__still-frame img { scale: 1.03; }
+
+    /* The caption lines up with the column's first word, in the meta face. */
+    .work__still-caption {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      padding-block: 16px 24px;
+      padding-inline: calc(var(--folio-bleed, 0) * max(var(--folio-gutter), (100cqi - var(--folio-page)) / 2));
+      font-family: var(--folio-font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      color: var(--folio-text-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .work__still-caption span::before { content: '·'; margin-inline-end: 10px; }
+    .work__still-link { color: var(--folio-text-title); font-weight: 500; text-decoration: none; outline: none; }
+    .work__still-link::after { content: ''; position: absolute; inset: 0; }
+    .work__still-link:focus-visible::after { outline: 2px solid var(--folio-accent); outline-offset: -4px; }
+    .work__still:hover .work__still-link { color: var(--folio-accent); }
   `
 })
 export class WorkSection {
   private readonly api = inject(PortfolioApi);
   readonly site = inject(SiteStore);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  readonly icon = SECTION_ICONS.Work;
 
   readonly section = input.required<PortfolioSection>();
-  /** How many to show; by default nine on the ring, three in the grid, every one fetched when composed. */
+  /** How many to show; by default six rows, every one fetched when composed. */
   readonly limit = input<number | null>(null);
 
   readonly heading = computed(() => this.section().title ?? WORK_HEADINGS[this.site.lens()]);
 
-  /** The owner laid the section out with a primitive other than the ring. */
+  /**
+   * The owner laid the section out with a primitive of their own. The ring (Orbit) is not one
+   * of them any more: on Home it read as something dropped in the middle, so it draws the index.
+   */
   readonly composed = computed(() => {
     const p = this.section().layout?.primitive;
     return !!p && p !== 'Orbit';
-  });
-
-  /** The ring, when there is enough to turn and the owner has not composed something else. */
-  readonly wheel = computed(() => !this.composed() && this.available().length >= 3);
-
-  /** Seconds between turns of the ring, from the owner's carousel spec; none when it has none. */
-  readonly every = computed(() => {
-    const ms = this.section().layout?.carousel?.autoplayMs ?? 0;
-    return ms > 0 ? ms / 1000 : 0;
   });
 
   /** The card spec's own motions, each with its trigger: the entrance, the hover, the press. */
@@ -198,6 +244,7 @@ export class WorkSection {
     return this.site.workState();
   });
 
+  /** Every published piece the section's query matches - the real count, not the ones drawn. */
   readonly total = computed(() => (this.narrowed() ? this.own()?.total ?? 0 : this.site.workTotal()));
 
   retry(): void {
@@ -218,35 +265,29 @@ export class WorkSection {
 
   readonly ordered = computed(() => {
     const all = this.available();
-    const cap = this.limit() ?? (this.composed() ? all.length : this.wheel() ? 9 : 3);
+    const cap = this.limit() ?? (this.composed() ? all.length : 6);
     return all.slice(0, cap);
+  });
+
+  private readonly heroShowsLead = inject(HERO_SHOWS_LEAD, { optional: true }) ?? false;
+
+  /** The hero above shows this band's first piece already (Home, the face's own order). */
+  readonly echoLead = computed(() =>
+    this.heroShowsLead && !!this.ordered()[0] && this.ordered()[0].id === this.site.workByLens()[0]?.id
+  );
+
+  /** The second piece, full-bleed, when it has a picture and the section is the index. */
+  readonly still = computed(() => {
+    if (this.composed() || this.state() !== 'ready') return null;
+    const item = this.ordered()[1];
+    const cover = item ? cardCover(item.coverImage, this.inBrowser) : null;
+    if (!item || !cover) return null;
+    const year = item.publishedAt ? item.publishedAt.slice(0, 4) : '';
+    return { item, cover, meta: [this.kinds(item), year].filter(Boolean) };
   });
 
   /** The index with every face's work, for a face with nothing published. */
   readonly everything = computed(() => ({ ...this.site.carried(), as: ALL_FACES }));
-
-  /** The pieces as the ring wants them - a card's worth each, the API's shape left behind. */
-  readonly orbit = computed<OrbitItem[]>(() =>
-    this.ordered().map(item => {
-      const c = this.cover(item);
-      return {
-        id: item.id,
-        title: item.title,
-        summary: item.summary,
-        href: '/work/' + item.slug,
-        kinds: facetKinds(item.facets),
-        facts: item.facts ?? [],
-        coverUrl: c ? this.api.mediaUrl(c.url) : null,
-        coverAlt: c?.alt ?? '',
-        coverWidth: c?.width ?? null,
-        coverHeight: c?.height ?? null,
-        coverSources: c?.sources ?? [],
-        year: item.publishedAt ? item.publishedAt.slice(0, 4) : null,
-        language: item.primaryLanguage ?? null,
-        color: c?.color ?? null
-      };
-    })
-  );
 
   cover(item: WorkItemSummary) {
     return cardCover(item.coverImage, this.inBrowser);
