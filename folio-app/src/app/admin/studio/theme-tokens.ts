@@ -1,8 +1,10 @@
+import { motionScale } from 'design';
 import { STUDIO_LIMITS, ThemeFont, ThemePalette, ThemePayload } from './studio-api';
 
 /**
  * The arithmetic behind the theme editor: the contrast the domain checks, the scale rules it
- * enforces, the CSS custom properties a preview is drawn with, and where a new theme starts.
+ * enforces, the CSS custom properties a preview is drawn with, the typefaces a theme may name,
+ * and where a new theme starts.
  *
  * The checks here repeat the domain's so the editor can say what will be refused before it is
  * sent; the API stays the authority, and its refusal is what the screen shows when they differ.
@@ -53,32 +55,30 @@ export function contrastChecks(p: ThemePalette): ContrastCheck[] {
   });
 }
 
-/** "14, 16, 20" to numbers; anything that is not a whole number makes the list invalid. */
-export function parseScale(text: string): number[] | null {
-  const parts = text.split(/[\s,]+/).filter(Boolean);
-  if (!parts.length || parts.some(p => !/^\d+$/.test(p))) return null;
-  return parts.map(Number);
-}
-export function formatScale(values: readonly number[]): string { return values.join(', '); }
+/** A scale's limits as the domain sets them: how many steps, and the range of each. */
+export interface ScaleRule { min: number; max: number; lo: number; hi: number }
 
-/** The first rule a scale breaks, worded as the domain words it, or null. */
-export function scaleProblem(values: number[] | null, rule: { min: number; max: number; lo: number; hi: number }, what: string): string | null {
-  if (!values) return `${what}: whole numbers of pixels, separated by commas.`;
-  if (values.length < rule.min || values.length > rule.max) return `${what} needs ${rule.min}..${rule.max} steps.`;
-  if (values.some(v => v < rule.lo || v > rule.hi)) return `${what} steps must be ${rule.lo}..${rule.hi} px.`;
-  for (let i = 1; i < values.length; i++) if (values[i] <= values[i - 1]) return `${what} steps must strictly increase.`;
+/** The first rule a scale breaks, worded for the owner, or null. */
+export function scaleProblem(values: readonly number[], rule: ScaleRule, what: string): string | null {
+  if (values.some(v => !Number.isInteger(v))) return `${what}: whole numbers of pixels only.`;
+  if (values.length < rule.min || values.length > rule.max) return `${what} needs ${rule.min} to ${rule.max} steps.`;
+  if (values.some(v => v < rule.lo || v > rule.hi)) return `${what}: each step is ${rule.lo} to ${rule.hi} px.`;
+  for (let i = 1; i < values.length; i++) if (values[i] <= values[i - 1]) return `${what}: each step must be larger than the one before.`;
   return null;
 }
 
-/** The custom properties a preview element is drawn with: ThemeApplier's names and units. */
+/** The custom properties a preview element is drawn with: ThemeApplier's names, units and motion scale. */
 export function previewVars(t: ThemePayload, dark: boolean): Record<string, string> {
   const p = dark && t.dark ? t.dark : t.light;
+  const scale = motionScale(t.motion.intensity);
   const vars: Record<string, string> = {
     '--folio-bg': p.background, '--folio-surface': p.surface, '--folio-text': p.text,
     '--folio-text-muted': p.mutedText, '--folio-accent': p.accent, '--folio-border': p.border,
     '--folio-font-display': fontStack(t.heading), '--folio-font-text': fontStack(t.body),
-    '--folio-duration-small': `${t.motion.smallMs}ms`, '--folio-duration-medium': `${t.motion.mediumMs}ms`,
-    '--folio-duration-large': `${t.motion.largeMs}ms`
+    '--folio-duration-small': `${Math.round(t.motion.smallMs * scale)}ms`,
+    '--folio-duration-medium': `${Math.round(t.motion.mediumMs * scale)}ms`,
+    '--folio-duration-large': `${Math.round(t.motion.largeMs * scale)}ms`,
+    '--folio-ease': EASING_CURVES[t.motion.easing] ?? EASING_CURVES['Standard']
   };
   t.typeScale.forEach((px, i) => (vars[`--folio-step-${i}`] = `${px / 16}rem`));
   t.spacing.forEach((px, i) => (vars[`--folio-space-${i + 1}`] = `${px / 16}rem`));
@@ -86,11 +86,64 @@ export function previewVars(t: ThemePayload, dark: boolean): Record<string, stri
   return vars;
 }
 
+/** The curves ThemeApplier writes for each easing the editor offers. */
+const EASING_CURVES: Record<string, string> = {
+  Linear: 'linear', Standard: 'cubic-bezier(0.2, 0, 0, 1)', Emphasized: 'cubic-bezier(0.3, 0, 0, 1)'
+};
+
+/** The family first, the Georgian face the site ships second, then the generic family - ThemeApplier's stack. */
 export function fontStack(f: ThemeFont): string {
   const generic = f.fallback === 'Serif' ? 'serif' : f.fallback === 'Mono' ? 'monospace' : 'sans-serif';
-  const name = f.name.trim();
-  return name ? `"${name.replace(/"/g, '')}", ${generic}` : generic;
+  const name = f.name.trim().replace(/"/g, '');
+  return name ? `"${name}", "Noto Sans Georgian", ${generic}` : generic;
 }
+
+/** A typeface a theme may name: the family, the generic family it falls back to, and where it comes from. */
+export interface FontChoice { name: string; fallback: 'Sans' | 'Serif' | 'Mono'; shipped: boolean }
+
+/**
+ * The typefaces a theme can name and be sure of. The first three are the ones the site loads
+ * (index.html and typography.css); the rest are installed on nearly every computer and phone,
+ * so they need no download. A family outside this list would silently fall back to its generic
+ * family for most readers, which is why the editor offers a list rather than a text field.
+ */
+export const FONT_CHOICES: readonly FontChoice[] = [
+  { name: 'Bricolage Grotesque', fallback: 'Sans', shipped: true },
+  { name: 'Noto Sans Georgian', fallback: 'Sans', shipped: true },
+  { name: 'JetBrains Mono', fallback: 'Mono', shipped: true },
+  { name: 'Arial', fallback: 'Sans', shipped: false },
+  { name: 'Helvetica', fallback: 'Sans', shipped: false },
+  { name: 'Verdana', fallback: 'Sans', shipped: false },
+  { name: 'Georgia', fallback: 'Serif', shipped: false },
+  { name: 'Times New Roman', fallback: 'Serif', shipped: false },
+  { name: 'Courier New', fallback: 'Mono', shipped: false }
+];
+
+/**
+ * The built-in default as a theme: the values tokens.css and typography.css declare on `:root`,
+ * written out here because the API has no route that answers the default as a theme. Read from
+ * constants rather than the document, so a new theme always starts from the light default -
+ * never from the dark palette the owner's system happens to show, nor from a theme applied now.
+ * The fluid type steps are taken at their largest size.
+ */
+const BUILT_IN: ThemePayload = {
+  light: { background: '#F4F4F2', surface: '#FFFFFF', text: '#161616', mutedText: '#5F5F5B', accent: '#C8102E', border: '#DDDDD8' },
+  dark: null,
+  heading: { name: 'Bricolage Grotesque', fallback: 'Sans' },
+  body: { name: 'Bricolage Grotesque', fallback: 'Sans' },
+  typeScale: [17, 20, 25, 32, 40, 52],
+  spacing: [4, 8, 16, 24, 40, 64, 104],
+  radius: [0, 2, 6],
+  motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' }
+};
+
+/** The built-in dark palette, as tokens.css declares it, for a theme that adds one. */
+export const BUILT_IN_DARK: ThemePalette = {
+  background: '#111111', surface: '#1A1A1A', text: '#ECECE8', mutedText: '#9A9A94', accent: '#FF4D57', border: '#2A2A2A'
+};
+
+/** Where a new theme starts: a copy of the built-in default. */
+export function builtInDefault(): ThemePayload { return clonePayload(BUILT_IN); }
 
 export function clonePayload(t: ThemePayload): ThemePayload {
   return {
@@ -101,70 +154,28 @@ export function clonePayload(t: ThemePayload): ThemePayload {
   };
 }
 
-/**
- * Where a new theme starts: the built-in default the site is drawn with right now, read from
- * the document's own custom properties. The API has no route that answers the default as a
- * theme, so this is the nearest honest source - the values the visitor sees when no theme is
- * applied. Whatever cannot be read is left empty for the owner to fill, and the domain says so.
- */
-export function starterFromDocument(): ThemePayload {
-  const style = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-  const read = (name: string) => style?.getPropertyValue(name).trim() ?? '';
-  const color = (name: string) => { const v = read(name); return isHex(v) ? normalHex(v) : ''; };
-  const px = (value: string): number | null => {
-    const last = value.startsWith('clamp(') ? value.slice(6, -1).split(',').pop()?.trim() ?? '' : value;
-    const m = /^(-?[\d.]+)(rem|px)?$/.exec(last);
-    if (!m) return value === '0' ? 0 : null;
-    return Math.round(Number(m[1]) * (m[2] === 'rem' ? 16 : 1));
-  };
-  const series = (prefix: string, from: number) => {
-    const out: number[] = [];
-    for (let i = from; i < from + 12; i++) {
-      const v = px(read(`${prefix}${i}`));
-      if (v === null) break;
-      out.push(v);
-    }
-    return out;
-  };
-  const font = (name: string): ThemeFont => {
-    const stack = read(name);
-    const first = stack.split(',')[0]?.trim().replace(/^["']|["']$/g, '') ?? '';
-    const fallback = /monospace/.test(stack) ? 'Mono' : /(^|,)\s*serif/.test(stack) ? 'Serif' : 'Sans';
-    return { name: /^(serif|sans-serif|monospace|system-ui)$/.test(first) ? '' : first, fallback };
-  };
-  const ms = (name: string) => { const m = /^([\d.]+)ms$/.exec(read(name)); return m ? Math.round(Number(m[1])) : 0; };
-
-  return {
-    light: {
-      background: color('--folio-bg'), surface: color('--folio-surface'), text: color('--folio-text'),
-      mutedText: color('--folio-text-muted'), accent: color('--folio-accent'), border: color('--folio-border')
-    },
-    dark: null,
-    heading: font('--folio-font-display'),
-    body: font('--folio-font-text'),
-    typeScale: series('--folio-step-', 0),
-    spacing: series('--folio-space-', 1),
-    radius: series('--folio-radius-', 0),
-    motion: { smallMs: ms('--folio-duration-small'), mediumMs: ms('--folio-duration-medium'), largeMs: ms('--folio-duration-large'), easing: 'Standard', intensity: 'Standard' }
-  };
-}
-
-/** Every problem the editor can see before sending, worded as the domain words it. */
+/** Every problem the editor can see before sending, worded for the owner. */
 export function payloadProblems(name: string, t: ThemePayload): string[] {
   const out: string[] = [];
-  if (!name.trim() || name.trim().length > STUDIO_LIMITS.themeName) out.push(`Theme name is required (max ${STUDIO_LIMITS.themeName} chars).`);
+  if (!name.trim() || name.trim().length > STUDIO_LIMITS.themeName) out.push(`The theme needs a name (at most ${STUDIO_LIMITS.themeName} characters).`);
   const palettes: [string, ThemePalette | null | undefined][] = [['Light', t.light], ['Dark', t.dark]];
   for (const [label, p] of palettes) {
     if (!p) continue;
-    if (PALETTE_KEYS.some(k => !isHex(p[k]))) { out.push(`${label}: every colour must be a #RRGGBB hex value.`); continue; }
-    for (const c of contrastChecks(p)) if (!c.ok) out.push(`${label}: ${c.label} must reach ${c.min}:1 (${c.code}).`);
+    if (PALETTE_KEYS.some(k => !isHex(p[k]))) { out.push(`${label} palette: every colour must be a # followed by six hex digits.`); continue; }
+    for (const c of contrastChecks(p)) if (!c.ok) out.push(`${label} palette: ${c.label.toLowerCase()} must reach ${c.min}:1.`);
   }
   for (const [label, f] of [['Heading', t.heading], ['Body', t.body]] as const) {
-    if (!f.name.trim() || f.name.trim().length > STUDIO_LIMITS.fontName) out.push(`${label} font name is required (max ${STUDIO_LIMITS.fontName} chars).`);
+    if (!f.name.trim() || f.name.trim().length > STUDIO_LIMITS.fontName) out.push(`Choose a ${label.toLowerCase()} typeface.`);
   }
   const d = STUDIO_LIMITS.durationMs;
   const m = t.motion;
   if ([m.smallMs, m.mediumMs, m.largeMs].some(v => !Number.isInteger(v) || v < d.lo || v > d.hi)) out.push(`Durations must be between ${d.lo} and ${d.hi} ms.`);
-  else if (!(m.smallMs < m.mediumMs && m.mediumMs < m.largeMs)) out.push('Durations must satisfy small < medium < large.');
+  else if (!(m.smallMs < m.mediumMs && m.mediumMs < m.largeMs)) out.push('Durations must rise: short, then medium, then long.');
+  for (const [values, rule, what] of [
+    [t.typeScale, STUDIO_LIMITS.typeScale, 'Type sizes'], [t.spacing, STUDIO_LIMITS.spacing, 'Spacing'], [t.radius, STUDIO_LIMITS.radius, 'Corner radius']
+  ] as const) {
+    const p = scaleProblem(values, rule, what);
+    if (p) out.push(p);
+  }
   return out;
 }

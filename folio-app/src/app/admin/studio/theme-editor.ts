@@ -1,40 +1,115 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
+import { catchError, firstValueFrom, map } from 'rxjs';
+import { API_ORIGIN } from '../../core/api/api-origin';
 import { ApiProblem } from '../../core/api/models';
-import { AdminApi } from '../admin-api';
+import { AdminApi, toProblem } from '../admin-api';
 import { AdminSession } from '../admin-session';
+import { AdminEnums } from '../shared/enums';
+import { unsavedGuard } from '../shared/unsaved';
 import { RevisionTable } from './revision-table';
 import {
-  EASINGS, FONT_FALLBACKS, INTENSITIES, MotionTokens, STUDIO_LIMITS, Snapshot, StudioApi, ThemeFont, ThemePalette, ThemePayload, problemText
+  EASINGS, INTENSITIES, MotionTokens, STUDIO_LIMITS, Snapshot, StudioApi, ThemeFont, ThemePalette, ThemePayload, problemText
 } from './studio-api';
 import {
-  PALETTE_KEYS, PALETTE_LABELS, PaletteKey, contrastChecks, formatScale, isHex, normalHex, parseScale, payloadProblems,
-  previewVars, scaleProblem, starterFromDocument
+  BUILT_IN_DARK, FONT_CHOICES, PALETTE_KEYS, PALETTE_LABELS, PaletteKey, ScaleRule, builtInDefault, clonePayload, contrastChecks,
+  fontStack, isHex, normalHex, payloadProblems, previewVars, scaleProblem
 } from './theme-tokens';
-import { AdminEnums } from '../shared/enums';
 
 type Which = 'light' | 'dark';
+type ScaleKind = 'type' | 'space' | 'radius';
+
+const EASING_LABELS: Record<string, string> = { Linear: 'Even (linear)', Standard: 'Smooth', Emphasized: 'Pronounced' };
+const INTENSITY_LABELS: Record<string, string> = { Minimal: 'Subtle - a quarter quicker', Standard: 'Standard', Expressive: 'Expressive - a quarter slower' };
+
+/**
+ * One scale as a row of steps - type sizes, spacing or corner radius - each a number with a
+ * stepper and a sample of what it draws, instead of a comma-separated string. A step is added
+ * after the last (a little larger, since every step must rise) or the last is removed, within
+ * the domain's limits on how many there are.
+ */
+@Component({
+  selector: 'folio-scale-editor',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../admin.css',
+  template: `
+    <div class="field">
+      <span class="field__label">{{ label() }} <em>px · {{ rule().min }} to {{ rule().max }} steps, each larger than the last</em></span>
+      <div class="steps">
+        @for (v of values(); track $index; let i = $index) {
+          <label class="step">
+            <span class="step__sample" aria-hidden="true">
+              @switch (kind()) {
+                @case ('type') { <span [style.font-size.px]="clamp(v, 64)" [style.font-family]="font()">Aa</span> }
+                @case ('space') { <span class="step__bar" [style.inline-size.px]="clamp(v, 120)"></span> }
+                @case ('radius') { <span class="step__box" [style.border-radius.px]="clamp(v, 24)"></span> }
+              }
+            </span>
+            <input class="input" type="number" step="1" [min]="rule().lo" [max]="rule().hi" [value]="v"
+                   (input)="set(i, num($event))" [attr.aria-label]="label() + ', step ' + (i + 1)" />
+          </label>
+        }
+      </div>
+      <div class="actions">
+        <button class="button button--quiet" type="button" (click)="add()" [disabled]="values().length >= rule().max">Add a step</button>
+        <button class="button button--quiet" type="button" (click)="removeLast()" [disabled]="values().length <= rule().min">Remove the last step</button>
+        @if (problem(); as p) { <span class="note note--bad">{{ p }}</span> }
+      </div>
+    </div>
+  `,
+  styles: `
+    .steps { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .step { display: grid; gap: var(--folio-space-1); inline-size: 5.5rem; }
+    .step .input { padding-inline: var(--folio-space-2); }
+    .step__sample { display: flex; align-items: flex-end; min-block-size: 3rem; overflow: hidden; line-height: 1; }
+    .step__bar { display: block; block-size: 8px; background: var(--folio-text); border-radius: 2px; min-inline-size: 1px; }
+    .step__box { display: block; inline-size: 2.5rem; block-size: 2.5rem; border: 2px solid var(--folio-text); }
+  `
+})
+export class ScaleEditor {
+  readonly label = input.required<string>();
+  readonly kind = input.required<ScaleKind>();
+  readonly rule = input.required<ScaleRule>();
+  readonly values = input.required<readonly number[]>();
+  /** The typeface the type samples are set in. */
+  readonly font = input('inherit');
+  readonly changed = output<number[]>();
+
+  readonly problem = computed(() => scaleProblem(this.values(), this.rule(), this.label()));
+
+  set(i: number, v: number): void { this.changed.emit(this.values().map((x, j) => (j === i ? v : x))); }
+  add(): void {
+    const list = this.values();
+    const last = list[list.length - 1] ?? this.rule().lo;
+    const prev = list[list.length - 2] ?? last;
+    this.changed.emit([...list, Math.min(this.rule().hi, last + Math.max(1, last - prev))]);
+  }
+  removeLast(): void { this.changed.emit(this.values().slice(0, -1)); }
+  clamp(v: number, max: number): number { return Math.max(0, Math.min(v || 0, max)); }
+  num(e: Event): number { const n = (e.target as HTMLInputElement).valueAsNumber; return Number.isNaN(n) ? 0 : n; }
+}
 
 /**
  * One theme, edited as the values it is made of: two palettes, two typefaces, three scales and
  * the motion tokens - exactly the fields the API's theme payload holds, nothing invented on top.
  *
  * The preview beside the form is drawn with the edited values as the same custom properties
- * the live site is themed by, set on the preview element only, so what it shows is what the
- * site would show and the admin around it does not change colour. The contrast readout repeats
- * the domain's four checks so a failing palette is visible before it is sent; the API is still
- * the judge, and when it refuses, its code is shown as it sent it, because a contrast refusal
- * names which pair failed and that is the thing the owner has to fix.
+ * the live site is themed by - colours, typefaces, sizes and the motion, intensity included -
+ * set on the preview element only, so what it shows is what the site would show and the admin
+ * around it does not change colour. The contrast readout repeats the domain's four checks so a
+ * failing palette is visible before it is sent; the API is still the judge.
  *
- * A new theme starts from the built-in default the site is wearing now. Applying, deleting and
- * the theme's own revision history live here too, since they are things done to this theme.
+ * A new theme starts from the built-in default as declared, light palette first. Applying puts
+ * the saved theme on the site, so it waits until the edits are saved; leaving with unsaved edits
+ * asks first. Deleting the applied theme says that the site goes back to the built-in default.
+ * The theme's own history is here too, and a revision can be named to keep it.
  */
 @Component({
   selector: 'folio-admin-theme-editor',
-  imports: [RouterLink, RevisionTable, DecimalPipe],
+  imports: [RouterLink, RevisionTable, DecimalPipe, ScaleEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -43,9 +118,9 @@ type Which = 'light' | 'dark';
         <div>
           <h1 class="screen__title">{{ isNew() ? 'New theme' : (name() || 'Theme') }}</h1>
           <p class="screen__lead">
-            <a routerLink="/admin/studio/themes">Themes</a>
-            @if (!isNew()) { · @if (applied()) { Applied to the site. } @else { Not applied. } }
-            @if (isNew()) { · Starts from the built-in default the site wears now. }
+            @if (isNew()) { Starts from the built-in look. Change what you like; nothing is on the site until you apply it. }
+            @else if (applied()) { This theme is on the site. }
+            @else { Not on the site. <a routerLink="/admin/studio/themes">All themes</a> }
           </p>
         </div>
         @if (!isNew() && loaded()) {
@@ -53,42 +128,48 @@ type Which = 'light' | 'dark';
             @if (applied()) {
               <button class="button button--quiet" type="button" (click)="apply(false)" [disabled]="busy()">Take it off the site</button>
             } @else {
-              <button class="button button--quiet" type="button" (click)="apply(true)" [disabled]="busy()">Apply to the site</button>
+              <button class="button button--quiet" type="button" (click)="apply(true)" [disabled]="busy() || dirty()"
+                      [attr.title]="dirty() ? 'Save first: applying puts the saved theme on the site' : null">Apply to the site</button>
             }
-            @if (confirmDelete()) {
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this theme</button>
-              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="confirmDelete.set(true)">Delete</button>
-            }
+            @if (!confirmDelete()) { <button class="button button--danger" type="button" (click)="confirmDelete.set(true)">Delete…</button> }
           </div>
         }
       </header>
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>
+        <div class="actions"><button class="button button--quiet" type="button" (click)="retry()">Try again</button></div>
       } @else if (!loaded()) {
         <p class="empty">Loading…</p>
       } @else {
-        @if (note(); as n) {
-          <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">
-            @if (n.code) { <code>{{ n.code }}</code> · } {{ n.text }}
-          </p>
+        @if (confirmDelete()) {
+          <section class="panel" role="alertdialog" aria-label="Delete this theme">
+            <p class="note">
+              Delete “{{ savedName() }}”? This cannot be undone.
+              @if (applied()) { It is on the site now: deleting it puts the site back on the built-in look. }
+            </p>
+            <div class="actions">
+              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this theme</button>
+              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
+            </div>
+          </section>
         }
+        @if (dirty() && !applied() && !isNew()) { <p class="note">Save first: applying puts the saved version of the theme on the site.</p> }
+        @if (dirty() && applied()) { <p class="note">The site shows the saved version until you save.</p> }
 
         <div class="layout">
           <div class="form">
             <section class="panel">
               <label class="field"><span class="field__label">Name <em>up to {{ limits.themeName }} characters</em></span>
-                <input class="input" [value]="name()" (input)="name.set(asInput($event).value)" [attr.maxlength]="limits.themeName" required /></label>
+                <input class="input" [value]="name()" (input)="name.set(val($event))" [attr.maxlength]="limits.themeName" required /></label>
             </section>
 
             @for (which of palettes(); track which) {
               <section class="panel">
                 <div class="screen__head">
-                  <h2 class="panel__title">{{ which === 'light' ? 'Light palette' : 'Dark palette' }}</h2>
+                  <h2 class="panel__title">{{ which === 'light' ? 'Colours' : 'Colours in dark mode' }}</h2>
                   @if (which === 'dark') {
-                    <button class="button button--quiet" type="button" (click)="dark.set(null)">Remove the dark palette</button>
+                    <button class="button button--quiet" type="button" (click)="dark.set(null)">Remove the dark colours</button>
                   }
                 </div>
                 <div class="colours">
@@ -96,94 +177,97 @@ type Which = 'light' | 'dark';
                     <div class="field">
                       <span class="field__label">{{ labels[k] }}</span>
                       <span class="colour">
-                        <input type="color" class="colour__pick" [value]="pickValue(which, k)" (input)="setColour(which, k, asInput($event).value)"
+                        <input type="color" class="colour__pick" [value]="pickValue(which, k)" (input)="setColour(which, k, val($event))"
                           [attr.aria-label]="labels[k] + ' colour'" />
-                        <input class="input input--mono" [value]="palette(which)[k]" (input)="setColour(which, k, asInput($event).value)"
-                          [attr.aria-label]="labels[k] + ' hex'" maxlength="7" [class.bad]="!isHex(palette(which)[k])" />
+                        <input class="input input--mono" [value]="palette(which)[k]" (input)="setColour(which, k, val($event))"
+                          [attr.aria-label]="labels[k] + ' as a hex code'" maxlength="7" [class.bad]="!isHex(palette(which)[k])" />
                       </span>
                     </div>
                   }
                 </div>
-                <ul class="checks">
+                <ul class="checks" aria-label="Contrast">
                   @for (c of checks(which); track c.code) {
                     <li [class.bad]="!c.ok">
-                      {{ c.label }}: {{ c.ratio === null ? '—' : (c.ratio | number: '1.1-2') + ':1' }} (needs {{ c.min }}:1)
-                      @if (!c.ok) { <code>{{ c.code }}</code> }
+                      {{ c.ok ? '✓' : '✗' }} {{ c.label }}: {{ c.ratio === null ? '—' : (c.ratio | number: '1.1-2') + ':1' }} (needs {{ c.min }}:1)
                     </li>
                   }
                 </ul>
               </section>
             }
             @if (!dark()) {
-              <div class="actions"><button class="button button--quiet" type="button" (click)="addDark()">Add a dark palette</button>
-                <span class="note">Without one, the light palette is used in dark mode too.</span></div>
+              <div class="actions"><button class="button button--quiet" type="button" (click)="addDark()">Add colours for dark mode</button>
+                <span class="note">Without them, readers in dark mode see these colours too.</span></div>
             }
 
             <section class="panel">
               <h2 class="panel__title">Type</h2>
               @for (f of fonts; track f.key) {
-                <div class="row row--2">
-                  <label class="field"><span class="field__label">{{ f.label }} typeface <em>a family the site loads</em></span>
-                    <input class="input" [value]="font(f.key).name" (input)="setFont(f.key, 'name', asInput($event).value)" [attr.maxlength]="limits.fontName" /></label>
-                  <label class="field"><span class="field__label">{{ f.label }} fallback</span>
-                    <select class="input" [value]="font(f.key).fallback" (change)="setFont(f.key, 'fallback', asSelect($event).value)">
-                      @for (o of fallbacks; track o) { <option [value]="o" [selected]="o === font(f.key).fallback">{{ o }}</option> }
-                    </select></label>
+                <div class="field">
+                  <span class="field__label">{{ f.label }} typeface</span>
+                  <select class="input" (change)="setFamily(f.key, val($event))" [attr.aria-label]="f.label + ' typeface'">
+                    <optgroup label="Loaded by the site">
+                      @for (c of shipped; track c.name) { <option [value]="c.name" [selected]="c.name === font(f.key).name">{{ c.name }}</option> }
+                    </optgroup>
+                    <optgroup label="Already on readers' devices">
+                      @for (c of system; track c.name) { <option [value]="c.name" [selected]="c.name === font(f.key).name">{{ c.name }}</option> }
+                    </optgroup>
+                    @if (unlisted(f.key); as u) { <option [value]="u" selected>{{ u }} (may not load for readers)</option> }
+                  </select>
+                  <p class="glyphs" [style.font-family]="stack(font(f.key))">Aa Bb Gg 0123 — ქართული</p>
                 </div>
               }
-              <label class="field"><span class="field__label">Type scale <em>px, {{ limits.typeScale.min }}–{{ limits.typeScale.max }} sizes, {{ limits.typeScale.lo }}–{{ limits.typeScale.hi }}, rising; the first is step 0</em></span>
-                <input class="input input--mono" [value]="typeText()" (input)="typeText.set(asInput($event).value)" />
-                @if (typeProblem(); as p) { <span class="field__help bad">{{ p }}</span> }</label>
+              <folio-scale-editor label="Type sizes" kind="type" [rule]="limits.typeScale" [values]="typeScale()" [font]="stack(body())"
+                                  (changed)="typeScale.set($event)" />
+              <p class="field__help">The first size is body text; the larger ones are headings, in order.</p>
             </section>
 
             <section class="panel">
               <h2 class="panel__title">Space and shape</h2>
-              <label class="field"><span class="field__label">Spacing <em>px, {{ limits.spacing.min }}–{{ limits.spacing.max }} steps, {{ limits.spacing.lo }}–{{ limits.spacing.hi }}, rising</em></span>
-                <input class="input input--mono" [value]="spacingText()" (input)="spacingText.set(asInput($event).value)" />
-                @if (spacingProblem(); as p) { <span class="field__help bad">{{ p }}</span> }</label>
-              <label class="field"><span class="field__label">Radius <em>px, {{ limits.radius.min }}–{{ limits.radius.max }} steps, {{ limits.radius.lo }}–{{ limits.radius.hi }}, rising</em></span>
-                <input class="input input--mono" [value]="radiusText()" (input)="radiusText.set(asInput($event).value)" />
-                @if (radiusProblem(); as p) { <span class="field__help bad">{{ p }}</span> }</label>
+              <folio-scale-editor label="Spacing" kind="space" [rule]="limits.spacing" [values]="spacing()" (changed)="spacing.set($event)" />
+              <folio-scale-editor label="Corner radius" kind="radius" [rule]="limits.radius" [values]="radius()" (changed)="radius.set($event)" />
             </section>
 
             <section class="panel">
               <h2 class="panel__title">Motion</h2>
               <div class="row row--3">
-                <label class="field"><span class="field__label">Small <em>ms</em></span>
-                  <input class="input" type="number" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().smallMs" (input)="setMotion('smallMs', asInput($event).valueAsNumber)" /></label>
-                <label class="field"><span class="field__label">Medium <em>ms</em></span>
-                  <input class="input" type="number" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().mediumMs" (input)="setMotion('mediumMs', asInput($event).valueAsNumber)" /></label>
-                <label class="field"><span class="field__label">Large <em>ms</em></span>
-                  <input class="input" type="number" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().largeMs" (input)="setMotion('largeMs', asInput($event).valueAsNumber)" /></label>
+                <label class="field"><span class="field__label">Short <em>ms · hovers</em></span>
+                  <input class="input" type="number" step="10" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().smallMs" (input)="setMotion('smallMs', num($event))" /></label>
+                <label class="field"><span class="field__label">Medium <em>ms · reveals</em></span>
+                  <input class="input" type="number" step="10" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().mediumMs" (input)="setMotion('mediumMs', num($event))" /></label>
+                <label class="field"><span class="field__label">Long <em>ms · page changes</em></span>
+                  <input class="input" type="number" step="10" [min]="limits.durationMs.lo" [max]="limits.durationMs.hi" [value]="motion().largeMs" (input)="setMotion('largeMs', num($event))" /></label>
               </div>
               <div class="row row--2">
-                <label class="field"><span class="field__label">Easing</span>
-                  <select class="input" [value]="motion().easing" (change)="setMotion('easing', asSelect($event).value)">
-                    @for (o of easings; track o) { <option [value]="o" [selected]="o === motion().easing">{{ o }}</option> }
+                <label class="field"><span class="field__label">Feel</span>
+                  <select class="input" (change)="setMotion('easing', val($event))">
+                    @for (o of easings; track o) { <option [value]="o" [selected]="o === motion().easing">{{ easingLabel(o) }}</option> }
                   </select></label>
-                <label class="field"><span class="field__label">Intensity</span>
-                  <select class="input" [value]="motion().intensity" (change)="setMotion('intensity', asSelect($event).value)">
-                    @for (o of intensities; track o) { <option [value]="o" [selected]="o === motion().intensity">{{ o }}</option> }
+                <label class="field"><span class="field__label">Intensity <em>scales every duration</em></span>
+                  <select class="input" (change)="setMotion('intensity', val($event))">
+                    @for (o of intensities; track o) { <option [value]="o" [selected]="o === motion().intensity">{{ intensityLabel(o) }}</option> }
                   </select></label>
               </div>
+              <p class="field__help">Readers who ask their device for less motion get none, whatever is set here.</p>
             </section>
 
             @if (problems().length) {
               <ul class="checks">@for (p of problems(); track p) { <li class="bad">{{ p }}</li> }</ul>
             }
             <div class="actions">
-              <button class="button" type="button" (click)="save()" [disabled]="busy() || problems().length > 0">{{ isNew() ? 'Create the theme' : 'Save the theme' }}</button>
-              @if (problems().length) { <span class="note">The API would refuse this as it stands.</span> }
+              <button class="button" type="button" (click)="save()" [disabled]="busy() || problems().length > 0 || (!dirty() && !isNew())">{{ isNew() ? 'Create the theme' : 'Save the theme' }}</button>
+              @if (dirty() && !isNew()) { <button class="button button--quiet" type="button" (click)="discard()" [disabled]="busy()">Discard changes</button> }
+              @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+              @if (problems().length) { <span class="note">Fix the points above to save.</span> }
             </div>
           </div>
 
           <aside class="previews" aria-label="Preview">
             @for (which of palettes(); track which) {
               <div class="preview" [style]="previewStyle(which)">
-                <p class="preview__tag">{{ which === 'light' ? 'Light' : 'Dark' }}</p>
+                <p class="preview__tag">{{ which === 'light' ? 'Preview' : 'Preview, dark mode' }}</p>
                 <div class="preview__card">
                   <h3 class="preview__title">A piece of work</h3>
-                  <p class="preview__body">Body text sits on the surface the way a summary does on the site, at step 0 in the body face.</p>
+                  <p class="preview__body">Body text sits on the surface the way a summary does on the site.</p>
                   <p class="preview__muted">Muted text · 2026 · Case study</p>
                   <a class="preview__link" href="#" (click)="$event.preventDefault()">An accent link</a>
                 </div>
@@ -191,6 +275,10 @@ type Which = 'light' | 'dark';
                 <div class="preview__actions">
                   <button type="button" class="preview__button">A button</button>
                   <button type="button" class="preview__button preview__button--quiet">Quiet</button>
+                </div>
+                <div class="preview__motion">
+                  <span class="preview__track"><span class="preview__dot" [class.preview__dot--moved]="moved()"></span></span>
+                  <button type="button" class="preview__button preview__button--quiet" (click)="moved.set(!moved())">Play the motion</button>
                 </div>
               </div>
             }
@@ -200,12 +288,17 @@ type Which = 'light' | 'dark';
         @if (!isNew()) {
           <section class="panel">
             <h2 class="panel__title">History</h2>
-            <p class="field__help">A revision is written when the theme changes. Restoring goes back through the theme's own rules, so it cannot bring back a palette that fails contrast.</p>
-            @if (revisionsError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
-            <folio-revision-table [snapshots]="revisions()" [busy]="revisionBusy()" [errors]="revisionErrors()"
-              restoreNote="Puts this palette, type and scales back over the current ones."
-              emptyText="No revisions of this theme yet."
-              (restore)="restore($event)" />
+            <p class="field__help">A version is kept each time the theme is saved; the last twenty are kept, and any you name are kept for good.
+              Restoring cannot bring back colours that fail the contrast checks.</p>
+            @if (revisionsError(); as e) {
+              <p class="note note--bad" role="alert">{{ e }}</p>
+              <div class="actions"><button class="button button--quiet" type="button" (click)="loadRevisions(id()!)">Try again</button></div>
+            }
+            @if (revisionNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+            <folio-revision-table [snapshots]="revisions()" [labelled]="true" [busy]="revisionBusy()" [errors]="revisionErrors()"
+              restoreNote="Puts these colours, typefaces and sizes back over the current ones."
+              emptyText="No earlier versions of this theme yet. One is kept each time it is saved."
+              (restore)="restore($event)" (label)="label($event.snapshot, $event.label)" />
           </section>
         }
       }
@@ -213,7 +306,7 @@ type Which = 'light' | 'dark';
   `,
   styles: `
     .layout { display: grid; gap: var(--folio-space-4); }
-    @media (min-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .previews { position: sticky; inset-block-start: var(--folio-space-4); } }
+    @media (min-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } .previews { position: sticky; inset-block-start: var(--folio-space-4); } }
     .form { display: grid; gap: var(--folio-space-4); }
     .colours { display: grid; gap: var(--folio-space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .colour { display: flex; gap: var(--folio-space-2); align-items: center; }
@@ -221,13 +314,14 @@ type Which = 'light' | 'dark';
     .checks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .bad, .checks .bad { color: var(--folio-accent); }
     .input.bad { border-color: var(--folio-accent); }
+    .glyphs { margin: 0; font-size: 1.5rem; line-height: 1.3; overflow-wrap: anywhere; }
     .previews { display: grid; gap: var(--folio-space-3); }
     .preview {
       display: grid; gap: var(--folio-space-3); padding: var(--folio-space-4);
       background: var(--folio-bg); color: var(--folio-text); font-family: var(--folio-font-text);
       font-size: var(--folio-step-0); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
     }
-    .preview__tag { margin: 0; font-size: var(--folio-step--1, 0.8rem); color: var(--folio-text-muted); }
+    .preview__tag { margin: 0; font-size: 0.8rem; color: var(--folio-text-muted); }
     .preview__card { display: grid; gap: var(--folio-space-2); padding: var(--folio-space-3); background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); }
     .preview__title { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-2); line-height: 1.15; }
     .preview__body { margin: 0; line-height: 1.5; }
@@ -237,9 +331,16 @@ type Which = 'light' | 'dark';
     .preview__button {
       font: inherit; padding: var(--folio-space-2) var(--folio-space-3); border-radius: var(--folio-radius-2);
       border: 1px solid var(--folio-text); background: var(--folio-text); color: var(--folio-bg); cursor: pointer;
-      transition: background var(--folio-duration-small) ease;
+      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
+    .preview__button:hover { background: var(--folio-accent); border-color: var(--folio-accent); }
     .preview__button--quiet { background: transparent; color: var(--folio-text); border-color: var(--folio-border); }
+    .preview__button--quiet:hover { background: transparent; color: var(--folio-accent); }
+    .preview__motion { display: grid; gap: var(--folio-space-2); }
+    .preview__track { display: block; block-size: 12px; border-radius: 6px; background: var(--folio-surface); border: 1px solid var(--folio-border); position: relative; }
+    .preview__dot { position: absolute; inset-block-start: -1px; inset-inline-start: 0; inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--folio-accent);
+      transition: inset-inline-start var(--folio-duration-large) var(--folio-ease); }
+    .preview__dot--moved { inset-inline-start: calc(100% - 12px); }
   `
 })
 export class ThemeEditor {
@@ -249,61 +350,64 @@ export class ThemeEditor {
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly http = inject(HttpClient);
+  private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
 
   readonly keys = PALETTE_KEYS;
   readonly labels = PALETTE_LABELS;
   readonly limits = STUDIO_LIMITS;
-  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
-  get fallbacks() { return this.enums.values('FontFallback', FONT_FALLBACKS); }
+  readonly shipped = FONT_CHOICES.filter(f => f.shipped);
+  readonly system = FONT_CHOICES.filter(f => !f.shipped);
+  /** The curves the site knows how to draw; the domain's Custom and Spring have no editor yet. */
   readonly easings = EASINGS;
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
   get intensities() { return this.enums.values('MotionIntensity', INTENSITIES); }
-  readonly fonts = [{ key: 'heading', label: 'Heading' }, { key: 'body', label: 'Body' }] as const;
+  readonly fonts = [{ key: 'heading', label: 'Headings' }, { key: 'body', label: 'Body text' }] as const;
   readonly isHex = isHex;
 
-  private readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
+  readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
   readonly isNew = computed(() => this.id() === 'new');
 
   readonly loaded = signal(false);
   readonly loadError = signal<string | null>(null);
   readonly busy = signal(false);
-  readonly note = signal<{ text: string; bad: boolean; code?: string } | null>(null);
+  readonly note = signal<{ text: string; bad: boolean } | null>(null);
   readonly confirmDelete = signal(false);
   readonly applied = signal(false);
+  readonly moved = signal(false);
 
   readonly name = signal('');
-  readonly light = signal<ThemePalette>(emptyPalette());
+  readonly light = signal<ThemePalette>(builtInDefault().light);
   readonly dark = signal<ThemePalette | null>(null);
   readonly heading = signal<ThemeFont>({ name: '', fallback: 'Sans' });
   readonly body = signal<ThemeFont>({ name: '', fallback: 'Sans' });
-  readonly typeText = signal('');
-  readonly spacingText = signal('');
-  readonly radiusText = signal('');
+  readonly typeScale = signal<number[]>([]);
+  readonly spacing = signal<number[]>([]);
+  readonly radius = signal<number[]>([]);
   readonly motion = signal<MotionTokens>({ smallMs: 0, mediumMs: 0, largeMs: 0, easing: 'Standard', intensity: 'Standard' });
+
+  /** The theme as last read or saved, as JSON: what "unsaved" is measured against. */
+  private readonly saved = signal<string>('');
+  readonly savedName = signal('');
 
   readonly revisions = signal<Snapshot[]>([]);
   readonly revisionsError = signal<string | null>(null);
+  readonly revisionNote = signal<{ text: string; bad: boolean } | null>(null);
   readonly revisionBusy = signal<string | null>(null);
   readonly revisionErrors = signal<Record<string, string>>({});
 
   readonly palettes = computed<Which[]>(() => (this.dark() ? ['light', 'dark'] : ['light']));
-  private readonly typeScale = computed(() => parseScale(this.typeText()));
-  private readonly spacing = computed(() => parseScale(this.spacingText()));
-  private readonly radius = computed(() => parseScale(this.radiusText()));
-  readonly typeProblem = computed(() => scaleProblem(this.typeScale(), STUDIO_LIMITS.typeScale, 'Type scale'));
-  readonly spacingProblem = computed(() => scaleProblem(this.spacing(), STUDIO_LIMITS.spacing, 'Spacing'));
-  readonly radiusProblem = computed(() => scaleProblem(this.radius(), STUDIO_LIMITS.radius, 'Radius'));
 
   readonly payload = computed<ThemePayload>(() => ({
     light: this.light(), dark: this.dark(), heading: this.heading(), body: this.body(),
-    typeScale: this.typeScale() ?? [], spacing: this.spacing() ?? [], radius: this.radius() ?? [],
-    motion: this.motion()
+    typeScale: this.typeScale(), spacing: this.spacing(), radius: this.radius(), motion: this.motion()
   }));
 
-  readonly problems = computed(() => [
-    ...payloadProblems(this.name(), this.payload()),
-    ...[this.typeProblem(), this.spacingProblem(), this.radiusProblem()].filter((p): p is string => !!p)
-  ]);
+  readonly problems = computed(() => payloadProblems(this.name(), this.payload()));
+  readonly dirty = computed(() => this.loaded() && snapshot(this.name(), this.payload()) !== this.saved());
+
+  private readonly guard = unsavedGuard(() => this.dirty(), 'the unsaved changes to this theme');
+  askLeave() { return this.guard.ask(); }
 
   constructor() {
     effect(() => {
@@ -313,13 +417,21 @@ export class ThemeEditor {
     });
   }
 
+  retry(): void {
+    const id = this.id();
+    const p = this.session.portfolio();
+    if (id && p) void this.load(id, p.id);
+  }
+
   private async load(id: string, portfolioId: string): Promise<void> {
     this.loaded.set(false);
     this.loadError.set(null);
     this.note.set(null);
+    this.confirmDelete.set(false);
     try {
       if (id === 'new') {
-        this.fill('', starterFromDocument());
+        this.fill('', builtInDefault());
+        this.applied.set(false);
       } else {
         const [theme, portfolio] = await Promise.all([firstValueFrom(this.api.theme(id)), firstValueFrom(this.admin.portfolio(portfolioId))]);
         this.fill(theme.name, theme);
@@ -333,18 +445,27 @@ export class ThemeEditor {
   }
 
   private fill(name: string, t: ThemePayload): void {
+    const c = clonePayload(t);
     this.name.set(name);
-    this.light.set({ ...t.light });
-    this.dark.set(t.dark ? { ...t.dark } : null);
-    this.heading.set({ ...t.heading });
-    this.body.set({ ...t.body });
-    this.typeText.set(formatScale(t.typeScale));
-    this.spacingText.set(formatScale(t.spacing));
-    this.radiusText.set(formatScale(t.radius));
-    this.motion.set({ ...t.motion });
+    this.light.set(c.light);
+    this.dark.set(c.dark ?? null);
+    this.heading.set(c.heading);
+    this.body.set(c.body);
+    this.typeScale.set(c.typeScale);
+    this.spacing.set(c.spacing);
+    this.radius.set(c.radius);
+    this.motion.set(c.motion);
+    this.savedName.set(name);
+    // A new theme counts as unsaved only once something is changed or named.
+    this.saved.set(snapshot(name, c));
   }
 
-  private async loadRevisions(id: string): Promise<void> {
+  discard(): void {
+    const s = JSON.parse(this.saved()) as { name: string; theme: ThemePayload };
+    this.fill(s.name, s.theme);
+  }
+
+  async loadRevisions(id: string): Promise<void> {
     this.revisionsError.set(null);
     try {
       this.revisions.set(await firstValueFrom(this.api.themeRevisions(id)));
@@ -370,17 +491,30 @@ export class ThemeEditor {
 
   checks(which: Which) { return contrastChecks(this.palette(which)); }
 
-  addDark(): void { this.dark.set({ ...this.light() }); }
+  /** Dark colours start from the built-in dark palette, which already clears contrast. */
+  addDark(): void { this.dark.set({ ...BUILT_IN_DARK }); }
 
   font(key: 'heading' | 'body'): ThemeFont { return key === 'heading' ? this.heading() : this.body(); }
+  stack(f: ThemeFont): string { return fontStack(f); }
 
-  setFont(key: 'heading' | 'body', field: 'name' | 'fallback', value: string): void {
-    (key === 'heading' ? this.heading : this.body).update(f => ({ ...f, [field]: value }));
+  /** A stored family the list does not offer, kept selectable so opening a theme does not change it. */
+  unlisted(key: 'heading' | 'body'): string | null {
+    const name = this.font(key).name.trim();
+    return name && !FONT_CHOICES.some(c => c.name === name) ? name : null;
+  }
+
+  /** The family, with the generic family it belongs to: the owner chooses a typeface, not a fallback. */
+  setFamily(key: 'heading' | 'body', name: string): void {
+    const choice = FONT_CHOICES.find(c => c.name === name);
+    (key === 'heading' ? this.heading : this.body).update(f => ({ name, fallback: choice?.fallback ?? f.fallback }));
   }
 
   setMotion(field: keyof MotionTokens, value: string | number): void {
-    this.motion.update(m => ({ ...m, [field]: typeof value === 'number' && Number.isNaN(value) ? 0 : value }));
+    this.motion.update(m => ({ ...m, [field]: value }));
   }
+
+  easingLabel(o: string): string { return EASING_LABELS[o] ?? o; }
+  intensityLabel(o: string): string { return INTENSITY_LABELS[o] ?? o; }
 
   previewStyle(which: Which): Record<string, string> {
     return previewVars(this.payload(), which === 'dark');
@@ -390,14 +524,18 @@ export class ThemeEditor {
     const portfolioId = this.session.portfolio()?.id;
     const id = this.id();
     if (!portfolioId || !id || this.problems().length) return;
-    const body = { name: this.name().trim(), theme: this.payload() };
+    const body = { name: this.name().trim(), theme: clonePayload(this.payload()) };
     await this.run(async () => {
       if (id === 'new') {
         const created = await firstValueFrom(this.api.createTheme(portfolioId, body));
+        // Saved: the move to the theme's own address is not leaving unsaved work.
+        this.saved.set(snapshot(this.name(), this.payload()));
         await this.router.navigate(['/admin/studio/themes', created], { replaceUrl: true });
       } else {
         await firstValueFrom(this.api.updateTheme(id, body));
-        this.note.set({ text: 'The theme is saved.', bad: false });
+        this.saved.set(snapshot(this.name(), this.payload()));
+        this.savedName.set(body.name);
+        this.note.set({ text: this.applied() ? 'Saved. The site shows it now.' : 'Saved.', bad: false });
         void this.loadRevisions(id);
       }
     });
@@ -406,11 +544,11 @@ export class ThemeEditor {
   async apply(on: boolean): Promise<void> {
     const portfolioId = this.session.portfolio()?.id;
     const id = this.id();
-    if (!portfolioId || !id || id === 'new') return;
+    if (!portfolioId || !id || id === 'new' || (on && this.dirty())) return;
     await this.run(async () => {
       await firstValueFrom(this.api.applyTheme(portfolioId, on ? id : null));
       this.applied.set(on);
-      this.note.set({ text: on ? 'The site now wears this theme.' : 'The site is back on the built-in default.', bad: false });
+      this.note.set({ text: on ? 'The site now uses this theme.' : 'The site is back on the built-in look.', bad: false });
     });
   }
 
@@ -419,6 +557,8 @@ export class ThemeEditor {
     if (!id || id === 'new') return;
     await this.run(async () => {
       await firstValueFrom(this.api.deleteTheme(id));
+      // Gone: nothing unsaved is left to protect.
+      this.saved.set(snapshot(this.name(), this.payload()));
       await this.router.navigate(['/admin/studio/themes']);
     });
     this.confirmDelete.set(false);
@@ -426,15 +566,16 @@ export class ThemeEditor {
 
   async restore(s: Snapshot): Promise<void> {
     const id = this.id();
-    const portfolioId = this.session.portfolio()?.id;
-    if (!id || !portfolioId) return;
+    if (!id) return;
+    if (!(await this.guard.confirmDiscard())) return;
     this.revisionBusy.set(s.id);
+    this.revisionNote.set(null);
     this.revisionErrors.update(e => ({ ...e, [s.id]: '' }));
     try {
       await firstValueFrom(this.api.restoreThemeRevision(id, s.id));
       const theme = await firstValueFrom(this.api.theme(id));
       this.fill(theme.name, theme);
-      this.note.set({ text: `Revision #${s.revision} is back.`, bad: false });
+      this.revisionNote.set({ text: `Version ${s.revision} is back${this.applied() ? ', and on the site' : ''}.`, bad: false });
       await this.loadRevisions(id);
     } catch (e) {
       this.revisionErrors.update(x => ({ ...x, [s.id]: problemText(e) }));
@@ -443,8 +584,28 @@ export class ThemeEditor {
     }
   }
 
-  asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
-  asSelect(e: Event): HTMLSelectElement { return e.target as HTMLSelectElement; }
+  /** Names a version, which keeps it past the twenty the history holds; an empty name removes the name. */
+  async label(s: Snapshot, label: string | null): Promise<void> {
+    const id = this.id();
+    if (!id) return;
+    this.revisionBusy.set(s.id);
+    this.revisionNote.set(null);
+    this.revisionErrors.update(e => ({ ...e, [s.id]: '' }));
+    try {
+      await firstValueFrom(this.http.put<void>(`${this.origin}/api/v1/themes/${id}/revisions/${s.id}/label`, { label }).pipe(catchError(toProblem)));
+      this.revisionNote.set({ text: label ? `Version ${s.revision} is named “${label}” and kept for good.` : `Version ${s.revision} has no name now.`, bad: false });
+      await this.loadRevisions(id);
+    } catch (e) {
+      const p = e as Partial<ApiProblem>;
+      const missing = (p.status === 404 || p.status === 405) && !p.code;
+      this.revisionErrors.update(x => ({ ...x, [s.id]: missing ? 'Naming a theme version needs a server update that is not installed yet.' : problemText(e) }));
+    } finally {
+      this.revisionBusy.set(null);
+    }
+  }
+
+  val(e: Event): string { return (e.target as HTMLInputElement).value; }
+  num(e: Event): number { const n = (e.target as HTMLInputElement).valueAsNumber; return Number.isNaN(n) ? 0 : n; }
 
   private async run(work: () => Promise<void>): Promise<void> {
     this.busy.set(true);
@@ -452,14 +613,13 @@ export class ThemeEditor {
     try {
       await work();
     } catch (e) {
-      const p = e as Partial<ApiProblem>;
-      this.note.set({ text: problemText(e), bad: true, code: p.code });
+      this.note.set({ text: problemText(e), bad: true });
     } finally {
       this.busy.set(false);
     }
   }
 }
 
-function emptyPalette(): ThemePalette {
-  return { background: '', surface: '', text: '', mutedText: '', accent: '', border: '' };
+function snapshot(name: string, theme: ThemePayload): string {
+  return JSON.stringify({ name, theme: clonePayload(theme) });
 }

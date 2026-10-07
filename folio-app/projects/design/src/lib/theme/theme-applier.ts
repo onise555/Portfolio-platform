@@ -22,7 +22,7 @@ export interface ThemeTokens {
   typeScale: number[];
   spacing: number[];
   radius: number[];
-  motion: { smallMs: number; mediumMs: number; largeMs: number; easing?: string | null };
+  motion: { smallMs: number; mediumMs: number; largeMs: number; easing?: string | null; intensity?: string | null };
   heading?: ThemeFont | null;
   body?: ThemeFont | null;
 }
@@ -100,9 +100,14 @@ function scaleVars(tokens: ThemeTokens): Record<string, string> {
   tokens.typeScale.forEach((px, i) => (vars[`--folio-step-${i}`] = `${px / 16}rem`));
   tokens.spacing.forEach((px, i) => (vars[`--folio-space-${i + 1}`] = `${px / 16}rem`));
   tokens.radius.forEach((px, i) => (vars[`--folio-radius-${i}`] = `${px}px`));
-  vars['--folio-duration-small'] = `${tokens.motion.smallMs}ms`;
-  vars['--folio-duration-medium'] = `${tokens.motion.mediumMs}ms`;
-  vars['--folio-duration-large'] = `${tokens.motion.largeMs}ms`;
+  // The intensity scales every duration at once, so "Expressive" is the same choreography played
+  // slower and "Minimal" the same played quicker; the factor is also written out for any
+  // animation that wants to scale a distance or a delay by it.
+  const scale = motionScale(tokens.motion.intensity);
+  vars['--folio-duration-small'] = `${Math.round(tokens.motion.smallMs * scale)}ms`;
+  vars['--folio-duration-medium'] = `${Math.round(tokens.motion.mediumMs * scale)}ms`;
+  vars['--folio-duration-large'] = `${Math.round(tokens.motion.largeMs * scale)}ms`;
+  vars['--folio-motion-scale'] = String(scale);
   const ease = easing(tokens.motion.easing);
   if (ease) vars['--folio-ease'] = ease;
   if (tokens.heading?.name?.trim()) vars['--folio-font-display'] = stack(tokens.heading);
@@ -117,6 +122,19 @@ function scaleVars(tokens: ThemeTokens): Record<string, string> {
 function stack(f: ThemeFont): string {
   const generic = f.fallback === 'Serif' ? 'serif' : f.fallback === 'Mono' ? 'monospace' : 'sans-serif';
   return `"${f.name.trim().replace(/["\\;{}<>]/g, '')}", "Noto Sans Georgian", ${generic}`;
+}
+
+/**
+ * The domain's motion intensity as a factor on every duration: Minimal plays the theme's motion
+ * at three quarters of its length, Standard as written, Expressive a quarter longer. An unknown
+ * or missing intensity is Standard.
+ */
+export function motionScale(intensity: string | null | undefined): number {
+  switch ((intensity ?? '').toLowerCase()) {
+    case 'minimal': return 0.75;
+    case 'expressive': return 1.25;
+    default: return 1;
+  }
 }
 
 /** The domain's easing kinds as curves; a custom curve or a spring is left to the stylesheet. */
