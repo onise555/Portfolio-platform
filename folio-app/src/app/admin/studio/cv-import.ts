@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiProblem } from '../../core/api/models';
+import { EMPLOYMENT, SKILL_LEVEL, SKILL_TIER } from '../../public/sections/labels';
 import { AdminApi, Discipline, PortfolioAdmin } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { MediaPicker } from '../shared/media-picker';
+import { count } from '../shared/plural';
+import { unsavedGuard } from '../shared/unsaved';
 import {
   CvDraft, CvResult, EMPLOYMENT_TYPES, Education, Experience, SKILL_LEVELS, SKILL_TIERS, StudioApi, problemText
 } from './studio-api';
@@ -24,8 +26,8 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
  *
  * Each part is written only if ticked. The profile lines are merged - a line left empty keeps
  * the current value - but experience, education and skills each replace the current list
- * whole, so the screen says how many entries would go before the owner confirms. Skills that
- * the taxonomy lacks are created as technologies, and the result says how many.
+ * whole, so the screen says how many entries would go and asks once more before it writes.
+ * Skills that the taxonomy lacks are created as technologies, and the result says how many.
  */
 @Component({
   selector: 'folio-admin-cv-import',
@@ -36,8 +38,8 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Import a CV</h1>
-          <p class="screen__lead">Read a PDF into a draft, check it against what the site says now, then write the parts you choose.</p>
+          <h1 class="screen__title">Fill from a CV</h1>
+          <p class="screen__lead">Read a PDF into a draft, check it against what your profile says now, then write the parts you choose.</p>
         </div>
       </header>
 
@@ -47,14 +49,14 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
         <div class="actions">
           <button class="button" type="button" (click)="read()" [disabled]="busy() || !file()">Read it</button>
           @if (busy() && !draft()) { <span class="note">Reading…</span> }
-          @if (readError(); as e) { <span class="note note--bad" role="alert">@if (e.code) { <code>{{ e.code }}</code> · } {{ e.text }}</span> }
+          @if (readError(); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
         </div>
       </section>
 
-      @if (loadError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
+      @if (loadError(); as e) { <p class="note note--bad" role="alert">What your profile says now could not be read: {{ e }} <button class="button button--quiet" type="button" (click)="retryCurrent()">Try again</button></p> }
 
       @if (draft(); as d) {
-        <p class="note">Read by {{ d.readBy }}.</p>
+        <p class="note">{{ readByLabel(d.readBy) }} Check every line before you write it.</p>
         @if (d.warnings.length) {
           <ul class="note note--bad warnings">@for (w of d.warnings; track $index) { <li>{{ w }}</li> }</ul>
         }
@@ -88,9 +90,9 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
         <section class="panel">
           <div class="screen__head">
             <h2 class="panel__title">Experience</h2>
-            <label class="check"><input type="checkbox" [checked]="pick().experience" (change)="setPick('experience', asInput($event).checked)" /> Replace the {{ now()?.experience?.length ?? 0 }} current entries with these {{ d.experience.length }}</label>
+            <label class="check"><input type="checkbox" [checked]="pick().experience" (change)="setPick('experience', asInput($event).checked)" /> Write these {{ entries(d.experience.length) }}, replacing the current {{ entries(now()?.experience?.length ?? 0) }}</label>
           </div>
-          <details><summary class="note">Now: {{ now()?.experience?.length ?? 0 }} entries</summary>
+          <details><summary class="note">Now: {{ entries(now()?.experience?.length ?? 0) }}</summary>
             <ul class="now-list">@for (x of now()?.experience ?? []; track $index) { <li>{{ x.role }} · {{ x.company }} · {{ x.start }}–{{ x.end || 'now' }}</li> }</ul>
           </details>
           @for (x of d.experience; track $index; let i = $index) {
@@ -102,7 +104,7 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
               <div class="row row--3">
                 <label class="field"><span class="field__label">Kind</span>
                   <select class="input" [value]="x.type" (change)="setExperience(i, 'type', asSelect($event).value)">
-                    @for (t of employmentTypes; track t) { <option [value]="t" [selected]="t === x.type">{{ t }}</option> }
+                    @for (t of employmentTypes; track t) { <option [value]="t" [selected]="t === x.type">{{ employment(t) }}</option> }
                   </select></label>
                 <label class="field"><span class="field__label">From</span><input class="input" type="date" [value]="x.start" (input)="setExperience(i, 'start', asInput($event).value)" /></label>
                 <label class="field"><span class="field__label">To <em>empty is now</em></span><input class="input" type="date" [value]="x.end ?? ''" (input)="setExperience(i, 'end', asInput($event).value || null)" /></label>
@@ -125,9 +127,9 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
         <section class="panel">
           <div class="screen__head">
             <h2 class="panel__title">Education</h2>
-            <label class="check"><input type="checkbox" [checked]="pick().education" (change)="setPick('education', asInput($event).checked)" /> Replace the {{ now()?.education?.length ?? 0 }} current entries with these {{ d.education.length }}</label>
+            <label class="check"><input type="checkbox" [checked]="pick().education" (change)="setPick('education', asInput($event).checked)" /> Write these {{ entries(d.education.length) }}, replacing the current {{ entries(now()?.education?.length ?? 0) }}</label>
           </div>
-          <details><summary class="note">Now: {{ now()?.education?.length ?? 0 }} entries</summary>
+          <details><summary class="note">Now: {{ entries(now()?.education?.length ?? 0) }}</summary>
             <ul class="now-list">@for (x of now()?.education ?? []; track $index) { <li>{{ x.program }} · {{ x.institution }} · {{ x.start }}–{{ x.end || 'now' }}</li> }</ul>
           </details>
           @for (x of d.education; track $index; let i = $index) {
@@ -156,9 +158,9 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
         <section class="panel">
           <div class="screen__head">
             <h2 class="panel__title">Skills</h2>
-            <label class="check"><input type="checkbox" [checked]="pick().skills" (change)="setPick('skills', asInput($event).checked)" /> Replace the {{ now()?.skills?.length ?? 0 }} current skills with these {{ d.skills.length }}</label>
+            <label class="check"><input type="checkbox" [checked]="pick().skills" (change)="setPick('skills', asInput($event).checked)" /> Write these {{ skillsCount(d.skills.length) }}, replacing the current {{ skillsCount(now()?.skills?.length ?? 0) }}</label>
           </div>
-          <p class="field__help">Now: {{ currentSkills() || 'none' }}. Names the taxonomy lacks become new technologies, filed under Other.</p>
+          <p class="field__help">Now: {{ currentSkills() || 'none' }}. A name not yet in Tags &amp; categories is added there as a new technology, under Other.</p>
           @if (d.skills.length) {
             <table class="table">
               <thead><tr><th>Name</th><th>Tier</th><th>Level</th><th></th></tr></thead>
@@ -167,10 +169,10 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
                   <tr>
                     <td><input class="input" [value]="s.name" (input)="setSkill(i, 'name', asInput($event).value)" aria-label="Skill name" /></td>
                     <td><select class="input" [value]="s.tier" (change)="setSkill(i, 'tier', asSelect($event).value)" aria-label="Tier">
-                      @for (t of tiers; track t) { <option [value]="t" [selected]="t === s.tier">{{ t }}</option> }</select></td>
+                      @for (t of tiers; track t) { <option [value]="t" [selected]="t === s.tier">{{ tier(t) }}</option> }</select></td>
                     <td><select class="input" [value]="s.level ?? ''" (change)="setSkill(i, 'level', asSelect($event).value || null)" aria-label="Level">
-                      <option value="" [selected]="!s.level">—</option>
-                      @for (l of levels; track l) { <option [value]="l" [selected]="l === s.level">{{ l }}</option> }</select></td>
+                      <option value="" [selected]="!s.level">Not stated</option>
+                      @for (l of levels; track l) { <option [value]="l" [selected]="l === s.level">{{ level(l) }}</option> }</select></td>
                     <td><button class="button button--danger" type="button" (click)="removeEntry('skills', i)">Leave out</button></td>
                   </tr>
                 }
@@ -180,17 +182,33 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
           <div class="actions"><button class="button button--quiet" type="button" (click)="addSkill()">Add a skill</button></div>
         </section>
 
-        <div class="actions">
-          <button class="button" type="button" (click)="confirm()" [disabled]="busy() || !anything()">Write the ticked parts</button>
-          <button class="button button--quiet" type="button" (click)="discard()" [disabled]="busy()">Discard the draft</button>
-          @if (confirmError(); as e) { <span class="note note--bad" role="alert">@if (e.code) { <code>{{ e.code }}</code> · } {{ e.text }}</span> }
-        </div>
+        @if (confirming()) {
+          <div class="panel confirm" role="alertdialog" aria-label="Replace these lists?">
+            <p>{{ replacing() }}</p>
+            <div class="actions">
+              <button class="button button--danger" type="button" (click)="confirm()" [disabled]="busy()">{{ busy() ? 'Writing…' : 'Yes, replace them' }}</button>
+              <button class="button button--quiet" type="button" (click)="confirming.set(false)" [disabled]="busy()">Not yet</button>
+            </div>
+          </div>
+        } @else {
+          <div class="actions">
+            <button class="button" type="button" (click)="write()" [disabled]="busy() || !anything()">Write the ticked parts</button>
+            @if (confirmDiscard()) {
+              <button class="button button--danger" type="button" (click)="discard()">Yes, throw the draft away</button>
+              <button class="button button--quiet" type="button" (click)="confirmDiscard.set(false)">Keep it</button>
+            } @else {
+              <button class="button button--quiet" type="button" (click)="confirmDiscard.set(true)" [disabled]="busy()">Discard the draft</button>
+            }
+          </div>
+        }
+        @if (confirmError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
       }
 
       @if (result(); as r) {
         <p class="note note--ok" role="status">
-          Written. Profile {{ r.profileUpdated ? 'updated' : 'unchanged' }}; {{ r.experience }} experience, {{ r.education }} education and
-          {{ r.skills }} skills entries; {{ r.technologiesCreated }} new technologies. <a routerLink="/admin/profile">See the profile</a>
+          Written. Profile {{ r.profileUpdated ? 'updated' : 'unchanged' }}; {{ entries(r.experience) }} of experience, {{ entries(r.education) }} of education,
+          {{ skillsCount(r.skills) }}@if (r.technologiesCreated) {, {{ techCount(r.technologiesCreated) }} added to Tags &amp; categories }.
+          <a routerLink="/admin/profile">See the profile</a> · <a routerLink="/admin/history/experience">See the experience</a>
         </p>
       }
     </div>
@@ -202,6 +220,8 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
     tr.changed td:first-child { font-weight: 500; }
     tr.changed td:first-child::after { content: ' · changes'; color: var(--folio-accent); font-weight: 400; }
     .now-list { margin: var(--folio-space-2) 0 0; padding-inline-start: 1.2em; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .confirm { border-color: var(--folio-accent); }
+    .confirm p { margin: 0; }
   `
 })
 export class CvImport {
@@ -227,9 +247,21 @@ export class CvImport {
   readonly pick = signal<Record<Section, boolean>>({ profile: true, experience: true, education: true, skills: true });
   readonly busy = signal(false);
   readonly loadError = signal<string | null>(null);
-  readonly readError = signal<{ text: string; code?: string } | null>(null);
-  readonly confirmError = signal<{ text: string; code?: string } | null>(null);
+  readonly readError = signal<string | null>(null);
+  readonly confirmError = signal<string | null>(null);
   readonly result = signal<CvResult | null>(null);
+  readonly confirming = signal(false);
+  readonly confirmDiscard = signal(false);
+
+  readonly employment = (t: string) => EMPLOYMENT[t] ?? t;
+  readonly tier = (t: string) => SKILL_TIER[t] ?? t;
+  readonly level = (l: string) => SKILL_LEVEL[l] ?? l;
+  readonly entries = (n: number) => count(n, 'entry', 'entries');
+  readonly skillsCount = (n: number) => count(n, 'skill');
+  readonly techCount = (n: number) => count(n, 'new technology', 'new technologies');
+
+  private readonly guard = unsavedGuard(() => !!this.draft(), 'the draft read from your CV');
+  askLeave() { return this.guard.ask(); }
 
   readonly now = computed(() => this.portfolio()?.content ?? null);
   readonly currentSkills = computed(() => (this.now()?.skills ?? []).map(s => s.technologyName ?? '').filter(Boolean).join(', '));
@@ -247,6 +279,33 @@ export class CvImport {
     });
   }
 
+  retryCurrent(): void {
+    const id = this.session.portfolio()?.id;
+    if (id) void this.loadCurrent(id);
+  }
+
+  /** What would be lost: the ticked lists that replace entries the profile holds now. */
+  readonly replacing = computed(() => {
+    const now = this.now(), p = this.pick();
+    const parts: string[] = [];
+    if (p.experience && now?.experience?.length) parts.push(`${this.entries(now.experience.length)} of experience`);
+    if (p.education && now?.education?.length) parts.push(`${this.entries(now.education.length)} of education`);
+    if (p.skills && now?.skills?.length) parts.push(this.skillsCount(now.skills.length));
+    if (!parts.length) return '';
+    const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+    return `This replaces your current ${list} with what is in the draft. The current ones are not kept.`;
+  });
+
+  readByLabel(by: string): string {
+    return by === 'model' ? 'Read by the AI model.' : by === 'text' ? 'Read from the PDF’s text, without the AI model.' : 'Read.';
+  }
+
+  /** Asks first when a ticked list would replace entries the profile has now. */
+  write(): void {
+    if (this.replacing()) this.confirming.set(true);
+    else void this.confirm();
+  }
+
   private async loadCurrent(id: string): Promise<void> {
     this.loadError.set(null);
     try {
@@ -261,12 +320,14 @@ export class CvImport {
   choose(input: HTMLInputElement): void {
     this.file.set(input.files?.[0] ?? null);
     this.readError.set(null);
+    this.confirming.set(false);
   }
 
   async read(): Promise<void> {
     const id = this.session.portfolio()?.id;
     const file = this.file();
     if (!id || !file) return;
+    if (!(await this.guard.confirmDiscard())) return;
     this.busy.set(true);
     this.readError.set(null);
     this.result.set(null);
@@ -279,7 +340,7 @@ export class CvImport {
         experience: d.experience.length > 0, education: d.education.length > 0, skills: d.skills.length > 0
       });
     } catch (e) {
-      this.readError.set({ text: problemText(e), code: (e as Partial<ApiProblem>).code });
+      this.readError.set(problemText(e));
     } finally {
       this.busy.set(false);
     }
@@ -298,9 +359,11 @@ export class CvImport {
       }));
       this.result.set(r);
       this.draft.set(null);
+      this.confirming.set(false);
       await this.loadCurrent(id);
     } catch (e) {
-      this.confirmError.set({ text: problemText(e), code: (e as Partial<ApiProblem>).code });
+      this.confirming.set(false);
+      this.confirmError.set(problemText(e));
     } finally {
       this.busy.set(false);
     }
@@ -309,6 +372,8 @@ export class CvImport {
   discard(): void {
     this.draft.set(null);
     this.confirmError.set(null);
+    this.confirmDiscard.set(false);
+    this.confirming.set(false);
   }
 
   current(key: ProfileKey): string { return this.now()?.[key] ?? ''; }
@@ -317,7 +382,10 @@ export class CvImport {
     return v != null && v !== '' && v !== this.current(key);
   }
 
-  setPick(section: Section, on: boolean): void { this.pick.update(p => ({ ...p, [section]: on })); }
+  setPick(section: Section, on: boolean): void {
+    this.pick.update(p => ({ ...p, [section]: on }));
+    this.confirming.set(false);
+  }
 
   setProfile(key: ProfileKey, value: string): void {
     this.patch(d => ({ ...d, [key]: value === '' ? null : value }));

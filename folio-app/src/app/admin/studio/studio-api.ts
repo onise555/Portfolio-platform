@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError } from 'rxjs';
+import { Observable, catchError, map, switchMap } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import { ApiProblem } from '../../core/api/models';
 import type { components } from '../../core/api/schema';
@@ -20,7 +20,6 @@ export type ConversationSummary = Schemas['ConversationSummaryDto'];
 export type ConversationTurn = Schemas['ConversationTurnDto'];
 export type PendingAction = Schemas['PendingActionDto'];
 export type ToolOutcome = Schemas['ToolOutcomeDto'];
-export type Handoff = Schemas['HandoffRequest'];
 export type CopilotInsights = Schemas['CopilotInsightsDto'];
 export type InterviewPrepRequest = Schemas['InterviewPrepRequest'];
 export type InterviewPrep = Schemas['InterviewPrepDto'];
@@ -30,6 +29,8 @@ export type CvResult = Schemas['CvImportResultDto'];
 export type Experience = Schemas['ExperienceDto'];
 export type Education = Schemas['EducationDto'];
 export type CvSkill = Schemas['CvSkillDraftDto'];
+type SiteSettings = Schemas['SiteSettingsDto'];
+type SiteSettingsBody = Schemas['SiteSettingsRequest'];
 
 /** The domain's enums and limits, so the forms refuse what the API would. */
 export const FONT_FALLBACKS = ['Sans', 'Serif', 'Mono', 'Display'] as const;
@@ -143,7 +144,33 @@ export class StudioApi {
 
   // --- the assistant --------------------------------------------------------------------------
 
-  /** Every conversation on the portfolio, visitors' and the owner's, newest activity first. */
+  /** Whether visitors are offered the assistant - the site settings' switch, read on its own. */
+  assistantEnabled(portfolioId: string): Observable<boolean> {
+    return this.http.get<SiteSettings>(`${this.base}/portfolios/${portfolioId}/site`).pipe(
+      map(s => s.assistantEnabled), catchError(toProblem));
+  }
+
+  /**
+   * Turns the assistant on or off for visitors. The site settings are one document written
+   * whole, so they are read first and sent back as they were with only the switch changed -
+   * nothing the Site settings screen holds is overwritten with a default.
+   */
+  setAssistantEnabled(portfolioId: string, on: boolean): Observable<void> {
+    const url = `${this.base}/portfolios/${portfolioId}/site`;
+    return this.http.get<SiteSettings>(url).pipe(
+      switchMap(s => {
+        const body: SiteSettingsBody = {
+          siteName: s.siteName, defaultMetaTitle: s.defaultMetaTitle ?? null, defaultMetaDescription: s.defaultMetaDescription ?? null,
+          defaultOgImageId: s.defaultOgImageId ?? null, faviconId: s.faviconId ?? null, robots: s.robots,
+          indexingEnabled: s.indexingEnabled, canonicalHost: s.canonicalHost ?? null, timeZone: s.timeZone,
+          assistantEnabled: on
+        };
+        return this.http.put<void>(url, body);
+      }),
+      catchError(toProblem));
+  }
+
+  /** Every conversation on the portfolio, visitors' and the owner's, newest activity first; `take` is 1..200. */
   conversations(portfolioId: string, take = 50): Observable<ConversationSummary[]> {
     const params = new HttpParams().set('take', take);
     return this.http.get<ConversationSummary[]>(`${this.base}/portfolios/${portfolioId}/assistant/conversations`, { params }).pipe(catchError(toProblem));
@@ -165,7 +192,7 @@ export class StudioApi {
     return this.http.get<Conversation>(`${this.base}/assistant/conversations/${id}`, { params }).pipe(catchError(toProblem));
   }
 
-  /** Drops the transcript rather than archiving it. */
+  /** Deletes the transcript rather than archiving it. */
   endConversation(id: string, sessionKey: string): Observable<void> {
     const params = new HttpParams().set('sessionKey', sessionKey);
     return this.http.delete<void>(`${this.base}/assistant/conversations/${id}`, { params }).pipe(catchError(toProblem));
@@ -182,11 +209,6 @@ export class StudioApi {
 
   reject(id: string, sessionKey: string): Observable<void> {
     return this.http.post<void>(`${this.base}/assistant/conversations/${id}/reject`, { sessionKey }).pipe(catchError(toProblem));
-  }
-
-  /** A visitor's conversation only; the owner's copilot has nobody to hand off to. */
-  handoff(id: string, body: Handoff): Observable<string> {
-    return this.http.post<string>(`${this.base}/assistant/conversations/${id}/handoff`, body).pipe(catchError(toProblem));
   }
 
   /**
