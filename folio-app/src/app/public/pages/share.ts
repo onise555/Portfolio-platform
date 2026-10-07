@@ -2,7 +2,7 @@ import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, RESPONSE_INIT, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { WorkCard } from 'design';
+import { Icon, WorkCard } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import {
@@ -57,34 +57,34 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
   selector: 'folio-share',
   imports: [
     WorkCard, AboutSection, SkillsSection, ExperienceSection, EducationSection, CertificatesSection, AwardsSection,
-    LanguagesSection, TestimonialsSection, ContactSection, PageState, NotFound, Media, DatePipe, RouterLink
+    LanguagesSection, TestimonialsSection, ContactSection, PageState, NotFound, Media, DatePipe, RouterLink, Icon
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (portfolio(); as p) {
       <article class="share">
-        @if (opened()?.introMessage; as letter) {
-          <section class="share__letter" aria-label="A note for you">
-            @for (para of paragraphs(letter); track $index) { <p>{{ para }}</p> }
-            <p class="share__from">{{ p.fullName }}</p>
-          </section>
-        }
-
-        <header class="share__head">
-          <div class="share__who">
-            @if (portrait(); as a) { <folio-media class="share__portrait" [ref]="a" sizes="72px" crop="1 / 1" [priority]="true" /> }
-            <h1 class="share__name">{{ p.fullName }}</h1>
+        <header class="letter folio-band-dark" aria-labelledby="share-title">
+          <div class="letter__inner">
+            <div class="letter__from">
+              @if (portrait(); as a) { <folio-media class="letter__portrait" [ref]="a" sizes="48px" crop="1 / 1" [priority]="true" /> }
+              <h1 class="letter__title" id="share-title">Sent by {{ p.fullName }}</h1>
+            </div>
+            @if (opened()?.headline || p.headline; as line) { <p class="letter__headline">{{ line }}</p> }
+            @if (opened()?.introMessage; as letter) {
+              <div class="letter__body">
+                @for (para of paragraphs(letter); track $index) { <p>{{ para }}</p> }
+              </div>
+            }
+            <p class="letter__facts">
+              @if (p.location) { <span>{{ p.location }}</span> }
+              @if (p.contact.email) { <a [href]="'mailto:' + p.contact.email">{{ p.contact.email }}</a> }
+            </p>
           </div>
-          @if (opened()?.headline || p.headline; as line) { <p class="share__headline">{{ line }}</p> }
-          <p class="share__facts">
-            @if (p.location) { <span>{{ p.location }}</span> }
-            @if (p.contact.email) { <a [href]="'mailto:' + p.contact.email">{{ p.contact.email }}</a> }
-          </p>
         </header>
 
         @if (work().length) {
           <section class="share__work" aria-labelledby="share-work">
-            <h2 class="share__title" id="share-work">{{ opened()?.highlighted?.length ? 'What I would show you first' : 'The work' }}</h2>
+            <h2 class="share__heading" id="share-work">{{ opened()?.highlighted?.length ? 'What I would show you first' : 'The work' }}</h2>
             <div class="share__grid">
               @for (w of work(); track w.id; let first = $first) {
                 @let c = cover(w);
@@ -105,26 +105,31 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
                   [eager]="first"
                   [publishedAt]="w.publishedAt ?? null"
                   [language]="w.primaryLanguage"
+                  [award]="awardFor(w)"
                   [lead]="first && work().length > 1"
+                  [size]="first && work().length > 1 ? 'wide' : 'standard'"
                   [style.view-transition-name]="'work-' + w.id" />
               }
             </div>
           </section>
         }
 
-        <folio-about-section [section]="section('About')" [portfolio]="p" density="full" />
-        @if (p.experience.length) { <folio-experience-section [section]="section('Experience')" [entries]="p.experience" density="full" /> }
-        @if (p.education.length) { <folio-education-section [section]="section('Education')" [entries]="p.education" density="full" /> }
-        @if (p.certificates.length) { <folio-certificates-section [section]="section('Certificates')" [entries]="p.certificates" density="full" /> }
-        @if (site.awards().length) { <folio-awards-section [section]="section('Awards')" [awards]="site.awards()" density="full" /> }
-        @if (p.languages.length) { <folio-languages-section [section]="section('Languages')" [languages]="p.languages" density="full" /> }
-        @if (p.skills.length) { <folio-skills-section [section]="section('Skills')" [skills]="p.skills" density="full" /> }
-        @if (site.testimonials().length) {
-          <folio-testimonials-section [section]="section('Testimonials')" [feedback]="site.testimonials()" [state]="site.feedbackState()" density="full" />
-        }
-        <folio-contact-section [section]="section('Contact')" [contact]="p.contact" density="full" />
+        <div class="share__person">
+          <folio-about-section [section]="section('About')" [portfolio]="p" density="full" />
+          @if (p.experience.length) { <folio-experience-section [section]="section('Experience')" [entries]="p.experience" density="full" /> }
+          @if (p.education.length) { <folio-education-section [section]="section('Education')" [entries]="p.education" density="full" /> }
+          @if (p.certificates.length) { <folio-certificates-section [section]="section('Certificates')" [entries]="p.certificates" density="full" /> }
+          @if (site.awards().length) { <folio-awards-section [section]="section('Awards')" [awards]="site.awards()" density="full" /> }
+          @if (p.languages.length) { <folio-languages-section [section]="section('Languages')" [languages]="p.languages" density="full" /> }
+          @if (p.skills.length) { <folio-skills-section [section]="section('Skills')" [skills]="p.skills" density="full" /> }
+          @if (site.testimonials().length) {
+            <folio-testimonials-section [section]="section('Testimonials')" [feedback]="site.testimonials()" [state]="site.feedbackState()" density="full" />
+          }
+          <folio-contact-section [section]="section('Contact')" [contact]="p.contact" density="full" />
+        </div>
 
         <footer class="share__foot">
+          <folio-icon name="clock" />
           <p>
             Sent by {{ p.fullName }}. This page was made for you and is not listed anywhere@if (opened()?.expiresAt; as until) {; it stays open until {{ until | date: 'd MMMM yyyy' }}}.
           </p>
@@ -136,50 +141,79 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
           <folio-not-found />
         }
         @case ('gone') {
-          <div class="share__gone">
-            <h1>This link has expired.</h1>
-            <p>Links are sent for a while, not forever. Ask for a new one, or read the public site.</p>
-            <p><a routerLink="/">The public site</a></p>
-          </div>
+          <section class="gone" aria-labelledby="gone-title">
+            <p class="gone__code">410</p>
+            <h1 class="gone__title" id="gone-title">This link has expired.</h1>
+            <p class="gone__text">Links are sent for a while, not forever. Ask for a new one, or read the public site.</p>
+            <a class="folio-link" routerLink="/">The public site <folio-icon name="arrow" /></a>
+          </section>
         }
         @default {
           <folio-page-state [problem]="pr" [retry]="again" />
         }
       }
     } @else {
-      <folio-page-state loading="Opening the link…" shape="home" />
+      <folio-page-state loading="Opening the link" shape="home" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); }
+    :host {
+      display: block;
+      max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
+      margin-inline: auto;
+      padding-inline: var(--folio-gutter);
+    }
 
-    /* The letter: the owner's words to this reader, before anything else. */
-    .share__letter { max-inline-size: 52ch; padding-block: var(--folio-space-5) 0; }
-    .share__letter p { margin: 0 0 var(--folio-space-3); font-size: var(--folio-step-1); line-height: 1.5; }
-    .share__from { color: var(--folio-text-muted); font-size: var(--folio-step-0); }
+    /* The letter: the owner's words to this reader, before anything else - the page's one dark
+       band (the rest stays on paper), its ground carried out to both edges of the window by a
+       border image, which paints past the box without widening the page. */
+    .letter {
+      border-image: conic-gradient(var(--folio-bg) 0 0) fill 0 // 0 100vmax;
+      padding-block: var(--folio-space-6);
+    }
+    .letter__inner { display: grid; gap: var(--folio-space-3); max-inline-size: 46rem; }
+    .letter__from { display: flex; align-items: center; gap: var(--folio-space-3); }
+    .letter__portrait { inline-size: 48px; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 1px var(--folio-border); }
+    .letter__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; }
+    .letter__headline { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); max-inline-size: 52ch; }
+    .letter__body { display: grid; gap: var(--folio-space-3); margin-block-start: var(--folio-space-3); padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+    .letter__body p { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-2); line-height: 1.4; letter-spacing: -0.01em; color: var(--folio-text-title); max-inline-size: 40ch; text-wrap: pretty; }
+    .letter__facts { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) var(--folio-space-4); margin: var(--folio-space-3) 0 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .letter__facts a { color: var(--folio-accent); font-weight: 600; text-decoration: none; }
 
-    .share__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-5); max-inline-size: 60ch; }
-    .share__who { display: flex; align-items: center; gap: var(--folio-space-3); }
-    .share__portrait { inline-size: 72px; border-radius: 50%; box-shadow: 0 0 0 1px var(--folio-border); flex-shrink: 0; }
-    .share__name { font-size: var(--folio-step-4); }
-    .share__headline { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); }
-    .share__facts { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-
-    .share__work { padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .share__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
+    .share__work { padding-block: var(--folio-section) calc(var(--folio-section) / 2); }
+    .share__heading { margin: 0 0 var(--folio-space-4); font-size: var(--folio-step-2); line-height: 1.2; letter-spacing: -0.01em; color: var(--folio-text-title); }
     .share__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-5) var(--folio-space-4); }
     @media (min-width: 768px) {
-      .share__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+      .share__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .share__grid > .lead { grid-column: 1 / -1; }
+    }
+    @media (min-width: 1100px) {
+      .share__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .share__grid > .lead { grid-column: span 2; grid-row: span 2; }
     }
 
-    .share__foot { padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .share__foot p { margin: 0; }
+    .share__person { display: block; }
+    /* The person opens under a rule here: the work comes before it, not a page title. */
+    .share__person > folio-about-section { border-block-start: 1px solid var(--folio-border); padding-block-start: calc(var(--folio-section) / 2); }
 
-    .share__gone { padding-block: var(--folio-space-7); max-inline-size: 48ch; display: grid; gap: var(--folio-space-3); }
-    .share__gone h1 { font-size: var(--folio-step-3); }
-    .share__gone p { margin: 0; color: var(--folio-text-muted); }
-    .share__gone a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--folio-text); }
+    .share__foot {
+      display: flex;
+      gap: var(--folio-space-2);
+      align-items: flex-start;
+      padding-block: var(--folio-space-4) var(--folio-section);
+      border-block-start: 1px solid var(--folio-border);
+      color: var(--folio-text-faint);
+      font-size: var(--folio-step--1);
+    }
+    .share__foot folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; margin-block-start: 0.15em; }
+    .share__foot p { margin: 0; max-inline-size: 60ch; }
+
+    .gone { display: grid; gap: var(--folio-space-3); justify-items: start; padding-block: var(--folio-space-7) var(--folio-section); max-inline-size: 40rem; }
+    .gone__code { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .gone__title { margin: 0; font-size: var(--folio-step-5); line-height: 1.05; letter-spacing: -0.025em; color: var(--folio-text-title); }
+    .gone__text { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.5; }
+    .gone a { min-block-size: 44px; }
   `
 })
 export class SharePage {
@@ -280,6 +314,11 @@ export class SharePage {
   /** The sections on this page are the page's, not the owner's `sections[]`: one each, in this order. */
   section(kind: SectionKind): PortfolioSection {
     return { kind, key: `share-${kind.toLowerCase()}`, order: 0, isVisible: true };
+  }
+
+  /** The award a piece carries, for the card's chip: the first the site lists for it. */
+  awardFor(w: WorkItemSummary): string | null {
+    return this.site.awards().find(a => a.workSlug === w.slug)?.title ?? null;
   }
 
   cover(w: WorkItemSummary) {
