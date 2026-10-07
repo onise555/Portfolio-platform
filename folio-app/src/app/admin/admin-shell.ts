@@ -6,6 +6,7 @@ import { Icon, IconName } from 'design';
 import { AccountAccess } from './account/account-access';
 import { AdminSession } from './admin-session';
 import { UnsavedPrompt } from './shared/unsaved';
+import { ToastHost } from './shared/ui/toasts';
 
 /** One screen inside a section: a tab under the section's heading. */
 interface Tab { label: string; path: string; exact?: boolean; adminOnly?: boolean; }
@@ -28,7 +29,7 @@ interface Group { title: string | null; sections: Section[]; }
  */
 @Component({
   selector: 'folio-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, ToastHost],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -84,7 +85,13 @@ interface Group { title: string | null; sections: Section[]; }
         </div>
       </aside>
 
-      <main class="shell__main">
+      @if (open()) {
+        <!-- The dimmed page behind the phone menu: a tap on it closes the menu. -->
+        <button type="button" class="shell__scrim" aria-label="Close the menu" (click)="open.set(false)"></button>
+      }
+
+      <!-- Not <main>: the app shell already has one, and a page has one main landmark. -->
+      <div class="shell__main">
         @if (session.portfolioMissing()) {
           <p class="shell__first">This account has no portfolio yet. <a routerLink="/admin/portfolio/new">Create it</a>; the other screens fill it in.</p>
         } @else if (session.portfolioState() === 'error') {
@@ -98,8 +105,10 @@ interface Group { title: string | null; sections: Section[]; }
           </nav>
         }
         <router-outlet />
-      </main>
+      </div>
     </div>
+
+    <folio-admin-toasts />
 
     @if (jumping()) {
       <div class="jump" role="presentation" (click)="jumping.set(false)">
@@ -188,6 +197,8 @@ interface Group { title: string | null; sections: Section[]; }
       content: ""; position: absolute; inset-block-start: 10px; inset-inline-start: 50%; translate: -50% 0;
       inline-size: 36px; block-size: 4px; border-radius: 999px; background: var(--folio-border);
     }
+    .shell__scrim { position: fixed; inset: 0; z-index: 18; border: 0; padding: 0; background: transparent; cursor: default; }
+    @media (min-width: 960px) { .shell__scrim { display: none; } }
     @keyframes shell-sheet { from { translate: 0 24px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
     @media (min-width: 960px) {
       .shell__side, .shell--open .shell__side {
@@ -456,6 +467,8 @@ export class AdminShell {
       if (this.jumping()) this.jumping.set(false); else this.openJump();
     } else if (e.key === 'Escape' && this.jumping()) {
       this.jumping.set(false);
+    } else if (e.key === 'Escape' && this.open()) {
+      this.open.set(false);
     }
   }
 
