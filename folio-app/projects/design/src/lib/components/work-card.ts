@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, UrlTree } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { Icon, IconName } from './icon';
 import { Brand } from './brand';
 
@@ -122,14 +125,26 @@ const GEOMETRY = `
  */
 @Component({
   selector: 'folio-work-card',
-  imports: [DatePipe, Icon, Brand],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, Icon, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The grid item is this element, not the article inside it - so the span the lead card
   // takes has to be on the host, or the grid never sees it.
   host: { '[class.lead]': 'lead()' },
   template: `
     <article class="card" [class.card--wide]="wide()" [attr.lang]="language()">
-      <a class="card__link" [attr.href]="href()" [attr.aria-labelledby]="id + '-title'" [attr.aria-describedby]="id + '-meta ' + id + '-summary'">
+      <!-- A page of this site is a router link carrying the face and the language; anything else is a plain link. -->
+      @if (route(); as tree) {
+        <a class="card__link" [routerLink]="tree" [attr.aria-labelledby]="id + '-title'" [attr.aria-describedby]="id + '-meta ' + id + '-summary'">
+          <ng-container [ngTemplateOutlet]="content" />
+        </a>
+      } @else {
+        <a class="card__link" [attr.href]="href()" [attr.aria-labelledby]="id + '-title'" [attr.aria-describedby]="id + '-meta ' + id + '-summary'">
+          <ng-container [ngTemplateOutlet]="content" />
+        </a>
+      }
+    </article>
+
+    <ng-template #content>
         <div class="card__cover" data-slot="media" [style.background-color]="coverColor()" [style.background-image]="blur()">
           @if (coverUrl(); as cover) {
             <picture>
@@ -195,8 +210,7 @@ const GEOMETRY = `
             }
           </div>
         }
-      </a>
-    </article>
+    </ng-template>
   `,
   styles: GEOMETRY + `
     .card__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; }
@@ -325,8 +339,34 @@ export class WorkCard {
   /** The words of the way in; null leaves the foot to the logos. */
   readonly cta = input<string | null>('Read the case study');
 
+  /** The query parameters a link to another page of the site keeps from the current address. */
+  readonly carry = input<readonly string[]>(['as', 'lang']);
+
   /** Unique per card, for the link's accessible name and description. */
   readonly id = `work-card-${nextId++}`;
+
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.router.url)),
+    { initialValue: this.router.url }
+  );
+
+  /**
+   * An address on this site ("/work/signal-loss") as a router link, with the reader's face and
+   * language carried from the current address unless the href names its own - followed by the
+   * router, so nothing reloads and `?as=` and `?lang=` survive. Null for anything else ("#", an
+   * absolute URL), which stays a plain href.
+   */
+  readonly route = computed<UrlTree | null>(() => {
+    const href = this.href();
+    if (!href.startsWith('/') || href.startsWith('//')) return null;
+    const tree = this.router.parseUrl(href);
+    const here = this.router.parseUrl(this.url()).queryParams;
+    for (const key of this.carry()) {
+      if (tree.queryParams[key] == null && here[key] != null) tree.queryParams[key] = here[key];
+    }
+    return tree;
+  });
 
   readonly wide = computed(() => this.lead() || this.size() === 'wide');
   readonly blur = computed(() => (this.coverBlur() ? `url("${this.coverBlur()}")` : null));
