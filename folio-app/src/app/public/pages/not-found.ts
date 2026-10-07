@@ -4,8 +4,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
+import { SearchState } from '../search/search';
 
 /** How many redirects one miss may follow before it is admitted as a miss. */
 const MAX_HOPS = 3;
@@ -26,32 +28,54 @@ const MAX_HOPS = 3;
  */
 @Component({
   selector: 'folio-not-found',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (moving()) {
-      <p class="nf__text" role="status">Following the address to where it moved…</p>
+      <div class="nf nf--moving" aria-busy="true">
+        <p class="folio-visually-hidden" role="status">Following the address to where it moved</p>
+        <span class="folio-skeleton nf__sk nf__sk--title"></span>
+        <span class="folio-skeleton nf__sk nf__sk--line"></span>
+      </div>
     } @else {
-      <h1 class="nf__title">Nothing at this address.</h1>
-      <p class="nf__text">It may have moved, or it is not written yet.</p>
-      <nav class="nf__links" aria-label="Onward">
-        <a routerLink="/work" [queryParams]="site.carried()">The work</a>
-        <a routerLink="/about" [queryParams]="site.carried()">About {{ site.ownerName() ?? '' }}</a>
-        <a routerLink="/" [queryParams]="site.carried()">Home</a>
-      </nav>
+      <section class="nf" aria-labelledby="nf-title">
+        <p class="nf__code">404</p>
+        <h1 class="nf__title" id="nf-title">Nothing at this address.</h1>
+        <p class="nf__text">It may have moved, or it was never written. Search the work, or go on from here.</p>
+        <div class="nf__actions">
+          <button type="button" class="folio-button folio-button--primary" (click)="search.open.set(true)" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+            <folio-icon name="search" />Search the work
+          </button>
+        </div>
+        <nav class="nf__links" aria-label="Onward">
+          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">The work <folio-icon name="arrow" /></a>
+          <a class="folio-link" routerLink="/about" [queryParams]="site.carried()">About {{ site.ownerName() ?? 'me' }} <folio-icon name="arrow" /></a>
+          <a class="folio-link" routerLink="/" [queryParams]="site.carried()">Home <folio-icon name="arrow" /></a>
+        </nav>
+      </section>
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding: var(--folio-space-7) var(--folio-space-4); }
-    .nf__title { font-size: var(--folio-step-4); }
-    .nf__text { color: var(--folio-text-muted); margin-block: var(--folio-space-3) var(--folio-space-5); }
-    .nf__links { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); }
-    .nf__links a { display: inline-flex; align-items: center; gap: 0.4em; min-block-size: 44px; text-decoration: none; }
-    .nf__links a:hover { text-decoration: underline; }
+    :host {
+      display: block;
+      max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
+      margin-inline: auto;
+      padding: var(--folio-space-7) var(--folio-gutter) var(--folio-section);
+    }
+    .nf { display: grid; gap: var(--folio-space-3); justify-items: start; max-inline-size: 40rem; }
+    .nf__code { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+    .nf__title { margin: 0; font-size: var(--folio-step-5); line-height: 1.05; letter-spacing: -0.025em; color: var(--folio-text-title); text-wrap: balance; }
+    .nf__text { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 46ch; text-wrap: pretty; }
+    .nf__actions { margin-block-start: var(--folio-space-3); }
+    .nf__links { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-4); margin-block-start: var(--folio-space-2); }
+    .nf__links a { min-block-size: 44px; }
+    .nf__sk--title { block-size: clamp(2.6rem, 6vw, 3.25rem); inline-size: min(28rem, 85%); }
+    .nf__sk--line { block-size: 1.1rem; inline-size: min(22rem, 70%); }
   `
 })
 export class NotFound {
   readonly site = inject(SiteStore);
+  readonly search = inject(SearchState);
   private readonly api = inject(PortfolioApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

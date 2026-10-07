@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, computed, effect, inject, input, signal
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PortfolioSection, PublicPortfolio, SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles, tagRole } from '../composition/composition';
@@ -12,6 +16,7 @@ import { ExperienceSection } from './experience-section';
 import { LanguagesSection } from './languages-section';
 import { SkillsSection } from './skills-section';
 import { TestimonialsSection } from './testimonials-section';
+import { SECTION_TITLES } from './labels';
 import { WorkSection } from './work-section';
 
 /**
@@ -38,11 +43,24 @@ import { WorkSection } from './work-section';
   selector: 'folio-section-host',
   imports: [
     AboutSection, AwardsSection, CertificatesSection, ContactSection, EducationSection,
-    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection, FolioMotion
+    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection, FolioMotion, RouterLink
   ],
+  host: { '[class.host--indexed]': 'indexed()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = portfolio();
+    @if (indexed()) {
+      <nav class="host__index" aria-label="On this page">
+        <ul>
+          @for (s of shown(); track s.key) {
+            <li>
+              <a [routerLink]="[]" [fragment]="'section-' + s.key" queryParamsHandling="preserve"
+                 [attr.aria-current]="active() === s.key ? 'location' : null">{{ titleOf(s) }}</a>
+            </li>
+          }
+        </ul>
+      </nav>
+    }
     @for (s of shown(); track s.key) {
       @switch (s.kind) {
         @case ('Work') {
@@ -86,6 +104,41 @@ import { WorkSection } from './work-section';
   `,
   styles: `
     :host { display: block; }
+
+    /* The in-page index (About): the sections this page holds, in its order, as one line that
+       stays under the header while the page scrolls - a wide screen's convenience; a phone
+       scrolls the page itself. The one in view carries the accent rule under it. */
+    .host__index { display: none; }
+    @media (min-width: 960px) {
+      :host(.host--indexed) { --folio-anchor-offset: calc(var(--folio-header-height) + 52px + var(--folio-space-4)); }
+      .host__index {
+        display: block;
+        position: sticky;
+        inset-block-start: var(--folio-header-height);
+        z-index: 2;
+        margin-block-end: var(--folio-space-3);
+        background: var(--folio-panel);
+        backdrop-filter: var(--folio-panel-blur);
+        -webkit-backdrop-filter: var(--folio-panel-blur);
+        border-block-end: 1px solid var(--folio-border);
+      }
+      .host__index ul { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-4); margin: 0; padding: 0; list-style: none; }
+      .host__index a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 52px;
+        border-block-end: 2px solid transparent;
+        margin-block-end: -1px;
+        font-size: var(--folio-step--1);
+        font-weight: 500;
+        color: var(--folio-text-muted);
+        text-decoration: none;
+        transition: color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+      }
+      .host__index a:hover { color: var(--folio-text-title); }
+      .host__index a[aria-current] { color: var(--folio-text-title); border-block-end-color: var(--folio-accent); }
+      .host__index a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    }
     .host__unknown { color: var(--folio-accent); border: 1px dashed var(--folio-accent); padding: var(--folio-space-3); }
   `
 })
@@ -97,8 +150,44 @@ export class SectionHost {
   /** The kinds this page hosts. Empty means all of them. */
   readonly only = input<readonly SectionKind[]>([]);
 
+  /** Draw the in-page index above the sections (About), when there are two or more to move between. */
+  readonly index = input(false);
+  readonly indexed = computed(() => this.index() && this.shown().length > 1);
+  /** The section in view, for the index's marker. */
+  readonly active = signal<string | null>(null);
+
   readonly production = typeof ngDevMode === 'undefined' || !ngDevMode;
   private readonly styles = inject(CompositionStyles);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  constructor() {
+    if (!this.inBrowser) return;
+    // Which section is in view: the one crossing a line a third of the way down the screen.
+    let spy: IntersectionObserver | null = null;
+    inject(DestroyRef).onDestroy(() => spy?.disconnect());
+    effect(() => {
+      if (!this.indexed()) return;
+      this.shown();
+      setTimeout(() => {
+        spy?.disconnect();
+        if (typeof IntersectionObserver === 'undefined') return;
+        spy = new IntersectionObserver(entries => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            const id = (e.target as HTMLElement).getAttribute('aria-labelledby') ?? '';
+            if (id.startsWith('section-')) this.active.set(id.slice('section-'.length));
+          }
+        }, { rootMargin: '-30% 0px -65% 0px' });
+        this.host.nativeElement.querySelectorAll('[aria-labelledby^="section-"]').forEach(el => spy!.observe(el));
+      });
+    });
+  }
+
+  /** A section's name in the index: the owner's title, else the kind's. */
+  titleOf(s: PortfolioSection): string {
+    return s.title ?? SECTION_TITLES[s.kind as SectionKind] ?? s.kind;
+  }
 
   /** The class that lays this section out as the owner composed it; empty when they did not. */
   specClass(s: PortfolioSection): string {
@@ -143,6 +232,7 @@ export class SectionHost {
   private hasContent(kind: string): boolean {
     const p = this.portfolio();
     switch (kind as SectionKind) {
+      case 'About': return !!p.bio?.trim() || !!p.avatarId;
       case 'Experience': return p.experience.some(e => this.site.shows(e.disciplineIds));
       case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
       case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));
@@ -157,7 +247,7 @@ export class SectionHost {
 }
 
 /** The parts of the person a page draws even when the owner never made a section for them. */
-const DEFAULT_KINDS: readonly SectionKind[] = ['Experience', 'Education', 'Certificates', 'Awards', 'Languages'];
+const DEFAULT_KINDS: readonly SectionKind[] = ['About', 'Experience', 'Education', 'Certificates', 'Awards', 'Languages'];
 
 /** The usual order of a profile, which places a default section beside its neighbours. */
 const ORDER: readonly SectionKind[] = [
