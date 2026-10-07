@@ -14,6 +14,7 @@ import {
   PALETTE_KEYS, PALETTE_LABELS, PaletteKey, contrastChecks, formatScale, isHex, normalHex, parseScale, payloadProblems,
   previewVars, scaleProblem, starterFromDocument
 } from './theme-tokens';
+import { AdminEnums } from '../shared/enums';
 
 type Which = 'light' | 'dark';
 
@@ -242,6 +243,7 @@ type Which = 'light' | 'dark';
   `
 })
 export class ThemeEditor {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(StudioApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -251,9 +253,11 @@ export class ThemeEditor {
   readonly keys = PALETTE_KEYS;
   readonly labels = PALETTE_LABELS;
   readonly limits = STUDIO_LIMITS;
-  readonly fallbacks = FONT_FALLBACKS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get fallbacks() { return this.enums.values('FontFallback', FONT_FALLBACKS); }
   readonly easings = EASINGS;
-  readonly intensities = INTENSITIES;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get intensities() { return this.enums.values('MotionIntensity', INTENSITIES); }
   readonly fonts = [{ key: 'heading', label: 'Heading' }, { key: 'body', label: 'Body' }] as const;
   readonly isHex = isHex;
 

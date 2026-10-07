@@ -15,9 +15,9 @@ public static class MediaEndpoints
     {
         var group = app.MapGroup("/api/v1/media").WithTags("Media").WithFolioProblems();
 
-        group.MapGet("/", (string? kind, int? page, int? size, ICurrentUser user,
+        group.MapGet("/", (string? kind, int? page, int? size, string? q, ICurrentUser user,
                 IQueryHandler<ListMediaAssetsQuery, Page<MediaAssetDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListMediaAssetsQuery(actor, kind, page, size), ct)))
+            user.Guarded(actor => h.Ask(new ListMediaAssetsQuery(actor, kind, page, size, q), ct)))
             .WithName("ListMediaAssets")
             .Produces<Page<MediaAssetDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");

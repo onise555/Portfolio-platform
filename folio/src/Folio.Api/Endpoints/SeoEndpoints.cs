@@ -179,6 +179,17 @@ public static class SeoEndpoints
                          + "the names behind every disciplineIds, technologyIds, toolIds and tagIds "
                          + "the public routes return.");
 
+        // Public for the same reason the vocabulary is: an enum's values are part of the contract,
+        // and the only place they were written down was the domain.
+        app.MapGet("/api/v1/public/enums", async (
+                IQueryHandler<GetEnumsQuery, EnumsDto> h, HttpContext http, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new GetEnumsQuery(), ct)))
+            .WithTags("Public")
+            .WithFolioProblems(ownerOnly: false)
+            .WithName("GetEnums")
+            .Produces<EnumsDto>(StatusCodes.Status200OK)
+            .WithSummary("Every enum the domain declares, values in declaration order, and the supported languages.");
+
         app.MapGet("/robots.txt", (HttpContext http) =>
         {
             var origin = $"{http.Request.Scheme}://{http.Request.Host}";

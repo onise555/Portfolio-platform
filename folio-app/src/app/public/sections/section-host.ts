@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { PortfolioSection, PublicPortfolio, SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
+import { CompositionStyles, tagRole } from '../composition/composition';
+import { FolioMotion } from '../composition/motion';
 import { AboutSection } from './about-section';
 import { AwardsSection } from './awards-section';
 import { CertificatesSection } from './certificates-section';
@@ -25,14 +27,18 @@ import { WorkSection } from './work-section';
  * hosts the person and not the work.
  *
  * The lens spec on a section (`lens.visibleTo`) is honoured here: a section the owner marked
- * for engineers only is not rendered for a recruiter. The layout, motion and style specs are
- * applied as attributes for the stylesheet to read - the hosts apply specs, never display them.
+ * for engineers only is not rendered for a recruiter, and its `emphasis` is drawn for the
+ * reader it is shown to. The layout, style and card specs become one scoped stylesheet
+ * (`CompositionStyles`) - the grid and its span rules, the carousel, the scene, the sticky
+ * offset, the responsive overrides, the type and colour roles, the card's shell and slots - and
+ * the motion spec is played on the section's items (`folioMotion`). The style's semantic tag
+ * is the section's landmark role. The hosts apply specs, never display them.
  */
 @Component({
   selector: 'folio-section-host',
   imports: [
     AboutSection, AwardsSection, CertificatesSection, ContactSection, EducationSection,
-    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection
+    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection, FolioMotion
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -40,34 +46,34 @@ import { WorkSection } from './work-section';
     @for (s of shown(); track s.key) {
       @switch (s.kind) {
         @case ('Work') {
-          <folio-work-section [section]="s" [attr.data-layout]="s.layout?.primitive" [attr.data-emphasis]="s.style?.tag" />
+          <folio-work-section [section]="s" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-layout]="s.layout?.primitive" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('About') {
-          <folio-about-section [section]="s" [portfolio]="p" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-about-section [section]="s" [portfolio]="p" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Skills') {
-          <folio-skills-section [section]="s" [skills]="p.skills" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-skills-section [section]="s" [skills]="p.skills" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Experience') {
-          <folio-experience-section [section]="s" [entries]="p.experience" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-experience-section [section]="s" [entries]="p.experience" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Education') {
-          <folio-education-section [section]="s" [entries]="p.education" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-education-section [section]="s" [entries]="p.education" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Certificates') {
-          <folio-certificates-section [section]="s" [entries]="p.certificates" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-certificates-section [section]="s" [entries]="p.certificates" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Awards') {
-          <folio-awards-section [section]="s" [awards]="site.awards()" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-awards-section [section]="s" [awards]="site.awards()" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Languages') {
-          <folio-languages-section [section]="s" [languages]="p.languages" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-languages-section [section]="s" [languages]="p.languages" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Testimonials') {
-          <folio-testimonials-section [section]="s" [feedback]="site.testimonials()" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-testimonials-section [section]="s" [feedback]="site.testimonials()" [work]="site.work()" [page]="site.feedback()" (go)="site.feedbackPage.set($event)" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Contact') {
-          <folio-contact-section [section]="s" [contact]="p.contact" [density]="density()" [attr.data-emphasis]="s.style?.tag" />
+          <folio-contact-section [section]="s" [contact]="p.contact" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @default {
           <!-- A kind the server has and this host does not. Loud in development, silent in production. -->
@@ -92,6 +98,17 @@ export class SectionHost {
   readonly only = input<readonly SectionKind[]>([]);
 
   readonly production = typeof ngDevMode === 'undefined' || !ngDevMode;
+  private readonly styles = inject(CompositionStyles);
+
+  /** The class that lays this section out as the owner composed it; empty when they did not. */
+  specClass(s: PortfolioSection): string {
+    return this.styles.classFor({ layout: s.layout, style: s.style, card: s.card }) ?? '';
+  }
+
+  /** The landmark the style's semantic tag names; a section is a region unless it says otherwise. */
+  role(s: PortfolioSection): string {
+    return tagRole(s.style?.tag) ?? 'region';
+  }
 
   readonly shown = computed<PortfolioSection[]>(() => {
     const only = this.only();

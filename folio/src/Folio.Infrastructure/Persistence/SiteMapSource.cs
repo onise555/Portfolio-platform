@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Folio.Infrastructure.Persistence;
 
 /// <summary>
-/// Two projected reads, one per table, which is what ARCHITECTURE 06 budgets a public page.
+/// Four projected reads, one per table: the portfolio, its work, its pages and its throughlines.
+/// ARCHITECTURE 06 budgets a public page two; the sitemap is allowed four because it is the one
+/// route whose job is to list every kind of page there is, and each kind is its own table.
 ///
 /// <para><c>UpdatedAtUtc</c> is a shadow column added centrally by the timestamp interceptor, so
 /// it is reachable only through <c>EF.Property</c> - which is exactly why it used to be fetched
@@ -49,6 +51,17 @@ public sealed class SiteMapSource : ISiteMapSource
             })
             .ToListAsync(ct);
 
+        var pages = await _db.Pages.AsNoTracking()
+            .Where(p => p.PortfolioId == portfolio.Id && p.State == PublicationState.Published)
+            .Select(p => new { p.Slug, UpdatedAt = EF.Property<DateTimeOffset>(p, TimestampInterceptor.UpdatedAt) })
+            .ToListAsync(ct);
+
+        // A throughline has no draft state: it is public from the moment it exists.
+        var threads = await _db.Threads.AsNoTracking()
+            .Where(t => t.PortfolioId == portfolio.Id)
+            .Select(t => new { t.Slug, UpdatedAt = EF.Property<DateTimeOffset>(t, TimestampInterceptor.UpdatedAt) })
+            .ToListAsync(ct);
+
         return new SiteMapPage(
             portfolio.Slug.Value,
             portfolio.PublishedAt,
@@ -60,6 +73,8 @@ public sealed class SiteMapSource : ISiteMapSource
                     w.UpdatedAt,
                     w.PrimaryLanguage,
                     (w.Translations ?? new List<Translation>()).Select(t => t.Language).ToList()))
-                .ToList());
+                .ToList(),
+            pages.Select(p => new SiteMapLink(p.Slug.Value, p.UpdatedAt)).ToList(),
+            threads.Select(t => new SiteMapLink(t.Slug.Value, t.UpdatedAt)).ToList());
     }
 }

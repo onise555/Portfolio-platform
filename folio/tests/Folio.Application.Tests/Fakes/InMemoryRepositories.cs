@@ -186,9 +186,15 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
         Task.FromResult(Items.Values.Any(w => w.PortfolioId == portfolioId && w.Slug.Value == slug));
 
     public Task<Page<WorkItemListRow>> ListByPortfolio(
-        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct,
+        WorkListNarrowing? narrowing = null)
     {
-        var all = Filtered(portfolioId, filter, publishedOnly).ToList();
+        var all = Filtered(portfolioId, filter, publishedOnly)
+            .Where(w => narrowing?.State is not { } state || w.State == state)
+            .Where(w => string.IsNullOrWhiteSpace(narrowing?.Text)
+                        || w.Title.Contains(narrowing.Text.Trim(), StringComparison.OrdinalIgnoreCase)
+                        || w.Summary.Contains(narrowing.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
         var rows = all
             .OrderByDescending(w => w.PublishedAt)
             .Skip(page.Skip)
@@ -199,7 +205,7 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
                 w.Disciplines.Select(d => d.Value).ToList(),
                 w.Title, w.Summary, w.Slug.Value,
                 w.CoverImage?.Value, null, w.State, w.PublishedAt, w.Period.Start, w.Period.End,
-                w.PrimaryLanguage))
+                w.PrimaryLanguage, ScheduledPublishAt: w.ScheduledPublishAt))
             .ToList();
 
         return Task.FromResult(new Page<WorkItemListRow>(rows, all.Count, page.Number, page.Size));
@@ -232,10 +238,12 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
         Task.FromResult<Feedback?>(Items.TryGetValue(id, out var f) ? f : null);
 
     public Task<Page<Feedback>> ListByPortfolio(
-        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct,
+        FeedbackKind? kind = null)
     {
         var all = Items.Values
-            .Where(f => f.PortfolioId == portfolioId && (status is null || f.Status == status))
+            .Where(f => f.PortfolioId == portfolioId && (status is null || f.Status == status)
+                        && (kind is null || f.Kind == kind))
             .ToList();
         return Task.FromResult(Paged(all, page));
     }
@@ -337,10 +345,13 @@ public sealed class FakeMediaAssetRepository : IMediaAssetRepository
     public Task<IReadOnlyList<MediaAsset>> GetByIds(IReadOnlyList<MediaId> ids, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<MediaAsset>>(ids.Where(Items.ContainsKey).Select(id => Items[id]).ToList());
 
-    public Task<Page<MediaAsset>> List(UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct)
+    public Task<Page<MediaAsset>> List(UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct, string? text = null)
     {
         var all = Items.Values
             .Where(m => m.OwnerId == ownerId && (kind is null || m.Kind == kind))
+            .Where(m => string.IsNullOrWhiteSpace(text)
+                        || new[] { m.StorageKey, m.Title, m.OriginalFileName, m.AltText }
+                            .Any(f => f?.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) == true))
             .ToList();
         return Task.FromResult(new Page<MediaAsset>(
             all.Skip(page.Skip).Take(page.Size).ToList(), all.Count, page.Number, page.Size));

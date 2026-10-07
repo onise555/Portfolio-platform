@@ -173,8 +173,8 @@ interface Bar { date: string; visits: number; unique: number; cv: number; x: num
                 </tbody>
               </table>
             </div>
-            @if (all.length === take() && take() < limits.sessionsMax) {
-              <div class="actions"><button class="button button--quiet" type="button" (click)="more()" [disabled]="sessionsBusy()">Show more</button></div>
+            @if (hasOlder()) {
+              <div class="actions"><button class="button button--quiet" type="button" (click)="more()" [disabled]="sessionsBusy()">Older sessions</button></div>
             }
           } @else {
             <p class="empty">No sessions yet.</p>
@@ -281,7 +281,27 @@ export class VisitsDashboard {
     if (id) void this.loadSessionsFor(id, this.take());
   }
 
-  more(): void { this.take.update(n => Math.min(n * 2, SHARE_LIMITS.sessionsMax)); }
+  /** Whether the last page was full, so there may be sessions before it. */
+  readonly hasOlder = signal(false);
+
+  /** The page before the oldest one shown, appended: the log reads back as far as retention goes. */
+  async more(): Promise<void> {
+    const id = this.session.portfolio()?.id;
+    const shown = this.sessions() ?? [];
+    const oldest = shown[shown.length - 1];
+    if (!id || !oldest) return;
+    this.sessionsBusy.set(true);
+    try {
+      const older = await firstValueFrom(this.api.visitSessions(id, this.take(), oldest.startedAt));
+      const seen = new Set(shown.map(s => s.id));
+      this.sessions.set([...shown, ...older.filter(s => !seen.has(s.id))]);
+      this.hasOlder.set(older.length === this.take());
+    } catch (e) {
+      this.sessionsError.set(problemText(e));
+    } finally {
+      this.sessionsBusy.set(false);
+    }
+  }
 
   private async loadSummaryFor(id: string, days: number): Promise<void> {
     this.summaryError.set(null);
@@ -296,7 +316,9 @@ export class VisitsDashboard {
     this.sessionsBusy.set(true);
     this.sessionsError.set(null);
     try {
-      this.sessions.set(await firstValueFrom(this.api.visitSessions(id, take)));
+      const page = await firstValueFrom(this.api.visitSessions(id, take));
+      this.sessions.set(page);
+      this.hasOlder.set(page.length === take);
     } catch (e) {
       this.sessionsError.set(problemText(e));
     } finally {

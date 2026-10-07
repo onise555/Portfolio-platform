@@ -51,8 +51,8 @@ export class Home {
     effect(() => {
       const p = this.site.portfolio();
       if (!p) return;
-      this.seo.write(p.seo, { title: p.fullName, description: p.headline }, this.site.media());
-      this.seo.language(p.defaultLocale);
+      // <html lang> is the shell's: it writes the language the profile was served in on every page.
+      this.seo.write(p.seo, { title: p.fullName, description: p.headline, home: true }, this.site.media());
     });
   }
 }

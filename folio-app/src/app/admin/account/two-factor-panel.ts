@@ -12,14 +12,14 @@ type Known = 'on' | 'off' | 'unknown';
  * The authenticator app: a six-digit code asked for at sign-in, after the password.
  *
  * Setting up follows the API's contract - the browser makes the secret, shows it once as a QR
- * code, as text and as the otpauth:// address, and sends it once. The API stores whatever it is
- * sent without asking for a code, so the screen asks for one first and checks it here: a secret
- * that never reached the phone would otherwise lock the owner out at the next sign-in.
+ * code, as text and as the otpauth:// address, and sends it once with a code the app shows for
+ * it. The server checks the code before it stores anything (`user.totp_code`), so a secret that
+ * never reached the phone cannot lock the owner out at the next sign-in; the screen checks it
+ * first too, to say so without a round trip.
  *
- * The API does not report whether the app is already set up, so the panel starts by saying so
- * and offers both directions; the answer it gets back (`user.totp_enrolled`, `user.totp_absent`,
- * or success) is what it then shows. Turning it off asks for nothing on the API's side, so the
- * confirmation step here is the only thing between a click and a weaker account.
+ * Whether the app is set up is read from the account (`/users/me`). Turning it off asks for
+ * nothing on the API's side, so the confirmation step here is the only thing between a click and
+ * a weaker account.
  */
 @Component({
   selector: 'folio-account-two-factor',
@@ -102,8 +102,15 @@ export class TwoFactorPanel {
   private readonly api = inject(AccountApi);
   private readonly session = inject(AdminSession);
 
-  /** What this session has learned from the API's answers; it is never told up front. */
+  /** Read from the account; 'unknown' only until that read answers, or if it fails. */
   readonly known = signal<Known>('unknown');
+
+  constructor() {
+    void firstValueFrom(this.api.me()).then(
+      a => this.known.set(a.twoFactorEnabled ? 'on' : 'off'),
+      () => { /* the panel offers both directions and learns from the answer */ }
+    );
+  }
   readonly secret = signal<string | null>(null);
   readonly code = signal('');
   readonly busy = signal(false);
@@ -113,7 +120,7 @@ export class TwoFactorPanel {
   readonly copied = signal<'key' | 'uri' | null>(null);
 
   readonly codeReady = computed(() => /^\d{6}$/.test(this.code().replace(/\s/g, '')));
-  readonly stateLabel = computed(() => ({ on: 'On', off: 'Off', unknown: 'Status not reported' })[this.known()]);
+  readonly stateLabel = computed(() => ({ on: 'On', off: 'Off', unknown: 'Checking…' })[this.known()]);
   readonly grouped = computed(() => groupSecret(this.secret() ?? ''));
   readonly uri = computed(() => {
     const s = this.secret();
@@ -151,7 +158,7 @@ export class TwoFactorPanel {
         this.problem.set('That code does not match this key. Check the app added the key above and that the phone\'s clock is right, then try the newest code.');
         return;
       }
-      await firstValueFrom(this.api.enableTwoFactor(secret));
+      await firstValueFrom(this.api.enableTwoFactor(secret, this.code().replace(/\s/g, '')));
       this.secret.set(null);
       this.known.set('on');
       this.done.set('The authenticator app is on. Sign-in will ask for its code.');
@@ -161,6 +168,8 @@ export class TwoFactorPanel {
         this.secret.set(null);
         this.known.set('on');
         this.problem.set('An authenticator app is already set up. Turn it off first to move to a new one; the key above was not saved.');
+      } else if (p.code === 'user.totp_code') {
+        this.problem.set(p.detail || 'The server did not accept that code. Check the phone\'s clock and try the newest code.');
       } else {
         this.problem.set(p.detail || p.title || 'The authenticator app was not turned on.');
       }

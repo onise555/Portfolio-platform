@@ -28,15 +28,22 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
         static DateTimeOffset Modified(DateTimeOffset updated, DateTimeOffset? published, DateTimeOffset floor) =>
             updated > published ? updated : published ?? floor;
 
+        var home = Modified(page.UpdatedAt, page.PublishedAt, page.UpdatedAt);
+
+        // Every page the site serves, by the site's own addresses (PublicPaths): Home and the
+        // fixed pages change when the portfolio does; a piece, an owner page and a throughline
+        // each when it does.
         var entries = new List<SiteMapEntryDto>
         {
-            new($"/p/{page.Slug}",
-                Modified(page.UpdatedAt, page.PublishedAt, page.UpdatedAt),
-                "weekly", "1.0")
+            new(PublicPaths.Home, home, "weekly", "1.0"),
+            new(PublicPaths.WorkIndex, home, "weekly", "0.9"),
+            new(PublicPaths.About, home, "monthly", "0.7"),
+            new(PublicPaths.Cv, home, "monthly", "0.6"),
+            new(PublicPaths.Contact, home, "yearly", "0.5"),
         };
 
         entries.AddRange(page.Items.Select(w =>
-            new SiteMapEntryDto($"/p/{page.Slug}/{w.Slug}",
+            new SiteMapEntryDto(PublicPaths.Work(w.Slug),
                 Modified(w.UpdatedAt, w.PublishedAt, page.UpdatedAt), "monthly", "0.8",
                 // The primary language plus whatever this item was translated into. Listed only
                 // when there is more than one, because an hreflang set of one says nothing.
@@ -44,6 +51,15 @@ public sealed class GetSiteMapHandler : IQueryHandler<GetSiteMapQuery, SiteMapDt
                     ? null
                     : new[] { w.PrimaryLanguage }.Concat(w.Translations).ToList(),
                 w.PrimaryLanguage)));
+
+        var threads = page.Threads ?? [];
+        if (threads.Count > 0)
+        {
+            entries.Add(new SiteMapEntryDto(PublicPaths.Threads, threads.Max(t => t.UpdatedAt), "monthly", "0.6"));
+            entries.AddRange(threads.Select(t => new SiteMapEntryDto(PublicPaths.Thread(t.Slug), t.UpdatedAt, "monthly", "0.6")));
+        }
+
+        entries.AddRange((page.Pages ?? []).Select(p => new SiteMapEntryDto(PublicPaths.Page(p.Slug), p.UpdatedAt, "monthly", "0.5")));
 
         return Result<SiteMapDto>.Ok(new SiteMapDto(entries));
     }
@@ -106,7 +122,7 @@ public sealed class GetLlmsTxtHandler : IQueryHandler<GetLlmsTxtQuery, LlmsTxtDt
         {
             sb.AppendLine("## Work");
             foreach (var item in items)
-                sb.AppendLine($"- [{item.Title}](/p/{portfolio.Slug.Value}/{item.Slug.Value}): {item.Summary}");
+                sb.AppendLine($"- [{item.Title}]({PublicPaths.Work(item.Slug.Value)}): {item.Summary}");
             sb.AppendLine();
         }
 
@@ -175,7 +191,6 @@ public sealed class GetLlmsFullTxtHandler : IQueryHandler<GetLlmsFullTxtQuery, L
         var threads = await _threads.ListByPortfolio(portfolio.Id, ct);
 
         var published = items.ToDictionary(i => i.Id);
-        var site = $"/p/{portfolio.Slug.Value}";
 
         var sb = new StringBuilder();
         sb.AppendLine($"# {portfolio.Profile.FullName}");
@@ -184,7 +199,7 @@ public sealed class GetLlmsFullTxtHandler : IQueryHandler<GetLlmsFullTxtQuery, L
         if (!string.IsNullOrWhiteSpace(portfolio.Profile.Location)) sb.AppendLine($"Location: {portfolio.Profile.Location}");
         sb.AppendLine($"Availability: {portfolio.Profile.Availability}");
         sb.AppendLine($"Contact: {portfolio.Contact.Email.Value}");
-        sb.AppendLine($"Site: {site}");
+        sb.AppendLine($"Site: {PublicPaths.Home}");
         sb.AppendLine();
 
         if (!string.IsNullOrWhiteSpace(portfolio.Profile.Bio))
@@ -217,7 +232,7 @@ public sealed class GetLlmsFullTxtHandler : IQueryHandler<GetLlmsFullTxtQuery, L
             {
                 sb.AppendLine($"### {item.Title} {{#work-{item.Slug.Value}}}");
                 sb.AppendLine();
-                sb.AppendLine($"Link: {site}/{item.Slug.Value}");
+                sb.AppendLine($"Link: {PublicPaths.Work(item.Slug.Value)}");
                 if (item.PublishedAt is { } at) sb.AppendLine($"Published: {at:yyyy-MM-dd}");
                 sb.AppendLine($"Period: {item.Period.Start:yyyy-MM} — {item.Period.End?.ToString("yyyy-MM") ?? "present"}");
                 sb.AppendLine();
@@ -238,7 +253,7 @@ public sealed class GetLlmsFullTxtHandler : IQueryHandler<GetLlmsFullTxtQuery, L
             {
                 sb.AppendLine($"### {page.Title} {{#page-{page.Slug.Value}}}");
                 sb.AppendLine();
-                sb.AppendLine($"Link: {site}/{page.Slug.Value}");
+                sb.AppendLine($"Link: {PublicPaths.Page(page.Slug.Value)}");
                 sb.AppendLine();
 
                 foreach (var block in page.Blocks.OrderBy(b => b.Order))

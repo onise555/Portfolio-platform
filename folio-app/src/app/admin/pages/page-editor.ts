@@ -8,6 +8,7 @@ import { AdminSession } from '../admin-session';
 import { MediaPicker } from '../shared/media-picker';
 import { BlockEditor } from './block-editor';
 import { Block, OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
+import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 type Panel = 'head' | 'basics' | 'body' | 'create';
@@ -130,6 +131,7 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
   `
 })
 export class PageEditor {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(PagesApi);
   private readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
@@ -139,7 +141,11 @@ export class PageEditor {
   private readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id'))), { initialValue: null as string | null });
   readonly isNew = computed(() => this.id() === 'new');
 
-  readonly kinds = PAGE_KINDS;
+  /** The domain's page kinds, named for the screen. */
+  get kinds() {
+    return this.enums.values('PageKind', PAGE_KINDS.map(k => k.value))
+      .map(value => ({ value, name: PAGE_KINDS.find(k => k.value === value)?.name ?? value }));
+  }
   readonly page = signal<OwnerPage | null>(null);
   readonly blocks = signal<Block[]>([]);
   readonly missing = signal(false);
@@ -176,10 +182,19 @@ export class PageEditor {
     });
   }
 
-  private async load(portfolioId: string, id: string): Promise<void> {
+  /** The version the page was read at; a save names it, so a newer save elsewhere is not overwritten. */
+  private etag: string | null = null;
+
+  private async load(_portfolioId: string, id: string): Promise<void> {
     try {
-      const content = await firstValueFrom(this.api.content(portfolioId));
-      const p = content.pages.find(x => x.id === id) ?? null;
+      let p: OwnerPage | null = null;
+      try {
+        const read = await firstValueFrom(this.api.page(id));
+        p = read.value;
+        this.etag = read.etag;
+      } catch (e) {
+        if ((e as ApiProblem).code !== 'page.not_found') throw e;
+      }
       this.missing.set(!p);
       this.page.set(p);
       if (!p) return;
@@ -216,7 +231,7 @@ export class PageEditor {
         title: v.title, slug: v.slug, order: Number(v.order), showInHeader: v.showInHeader, showInFooter: v.showInFooter,
         metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null,
         ogImageId: this.ogImage()
-      }));
+      }, this.etag));
       await this.reload();
       this.ok('basics', 'Saved.');
     });

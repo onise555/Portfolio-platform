@@ -260,7 +260,7 @@ public static class FacetMap
 /// One transcript line as stored. The role travels as its name rather than its number so a
 /// stored conversation stays readable after somebody reorders the enum.
 /// </summary>
-public sealed record TurnSnap(int Order, string Role, string Text, DateTimeOffset At);
+public sealed record TurnSnap(int Order, string Role, string Text, DateTimeOffset At, List<string>? Citations = null);
 
 public sealed record ActionSnap(string Tool, string Arguments, DateTimeOffset RequestedAt);
 

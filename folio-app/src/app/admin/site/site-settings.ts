@@ -6,6 +6,7 @@ import { AdminApi, PortfolioAdmin } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { MediaPicker } from '../shared/media-picker';
 import { LIMITS, SiteApi, normaliseSlug, problemText } from './site-api';
+import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean } | null;
 
@@ -88,9 +89,7 @@ const HOSTNAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9]
           <div class="row row--2">
             <label class="field"><span class="field__label">Robots policy</span>
               <select class="input" formControlName="robots">
-                <option value="Allow">Allow</option>
-                <option value="Deny">Deny</option>
-                <option value="Custom">Custom</option>
+                @for (r of robotsPolicies; track r) { <option [value]="r">{{ r }}</option> }
               </select></label>
             <label class="field"><span class="field__label">Canonical host <em>a hostname, no scheme or path</em></span>
               <input class="input input--mono" formControlName="canonicalHost" placeholder="example.com" /></label>
@@ -98,6 +97,8 @@ const HOSTNAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9]
           @if (site.controls.canonicalHost.invalid) { <p class="note note--bad">A hostname is dotted labels of letters, digits and hyphens, optionally with a port.</p> }
           <label class="check"><input type="checkbox" formControlName="indexingEnabled" /> Let search engines index the site</label>
           <p class="field__help">Off is a kill switch: nothing is indexed, whatever the robots policy says.</p>
+          <label class="check"><input type="checkbox" formControlName="assistantEnabled" /> Offer visitors the assistant <em>"Ask about my work"</em></label>
+          <p class="field__help">Off removes the launcher from every page and refuses new conversations; the ones already open can still be read.</p>
           <label class="field"><span class="field__label">Time zone <em>an IANA zone; the site's dates are yours</em></span>
             <input class="input" formControlName="timeZone" list="site-zones" required [maxlength]="L.timeZone" /></label>
           <datalist id="site-zones">@for (z of zones; track z) { <option [value]="z"></option> }</datalist>
@@ -149,6 +150,9 @@ const HOSTNAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9]
   `
 })
 export class SiteSettingsScreen {
+  private readonly enums = inject(AdminEnums);
+  /** The domain's robots policies, from `/public/enums`; the build's copy until it answers. */
+  get robotsPolicies() { return this.enums.values('RobotsPolicy', ['Allow', 'Deny', 'Custom']); }
   private readonly adminApi = inject(AdminApi);
   private readonly api = inject(SiteApi);
   private readonly session = inject(AdminSession);
@@ -170,7 +174,8 @@ export class SiteSettingsScreen {
     robots: ['Allow'],
     indexingEnabled: [true],
     canonicalHost: ['', [Validators.maxLength(253), Validators.pattern(HOSTNAME)]],
-    timeZone: ['UTC', [Validators.required, Validators.maxLength(LIMITS.timeZone)]]
+    timeZone: ['UTC', [Validators.required, Validators.maxLength(LIMITS.timeZone)]],
+    assistantEnabled: [true]
   });
   readonly defaultOgImageId = signal<string | null>(null);
   readonly faviconId = signal<string | null>(null);
@@ -223,7 +228,8 @@ export class SiteSettingsScreen {
         robots: settings.robots,
         indexingEnabled: settings.indexingEnabled,
         canonicalHost: settings.canonicalHost ?? '',
-        timeZone: settings.timeZone
+        timeZone: settings.timeZone,
+        assistantEnabled: settings.assistantEnabled
       });
       this.defaultOgImageId.set(settings.defaultOgImageId ?? null);
       this.faviconId.set(settings.faviconId ?? null);
@@ -283,7 +289,8 @@ export class SiteSettingsScreen {
         robots: v.robots,
         indexingEnabled: v.indexingEnabled,
         canonicalHost: v.canonicalHost.trim() || null,
-        timeZone: v.timeZone.trim()
+        timeZone: v.timeZone.trim(),
+        assistantEnabled: v.assistantEnabled
       }));
       return 'The site settings are saved.';
     });

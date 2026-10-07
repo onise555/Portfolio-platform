@@ -1,4 +1,5 @@
 using Folio.Application.Abstractions;
+using Folio.Application.Common;
 using Folio.Domain.Work;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
@@ -35,10 +36,8 @@ public sealed class PublishedContentAnnouncer : IOutboxMessageHandler
     {
         var published = JsonStore.Read<WorkItemPublished>(message.Payload);
 
-        var portfolio = await _db.Portfolios.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == published.PortfolioId, ct);
-
-        if (portfolio is null) return;
+        // A portfolio deleted since the event was raised has nothing left to announce.
+        if (!await _db.Portfolios.AsNoTracking().AnyAsync(p => p.Id == published.PortfolioId, ct)) return;
 
         var host = await _db.SiteSettings.AsNoTracking()
             .Where(s => s.PortfolioId == published.PortfolioId && s.CanonicalHost != null)
@@ -48,6 +47,6 @@ public sealed class PublishedContentAnnouncer : IOutboxMessageHandler
         if (string.IsNullOrWhiteSpace(host)) return;
 
         await _ping.Announce(
-            $"https://{host}/p/{portfolio.Slug.Value}/{published.Slug}", ct);
+            PublicPaths.Absolute($"https://{host}", PublicPaths.Work(published.Slug)), ct);
     }
 }

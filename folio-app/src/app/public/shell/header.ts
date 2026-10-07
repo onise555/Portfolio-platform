@@ -6,7 +6,9 @@ import { filter, map, startWith } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
 import { FaceMenu } from './face-menu';
+import { LanguageSwitch } from './language-switch';
 import { ProfessionSwitch } from './profession-switch';
+import { SearchTrigger } from '../search/search';
 
 /**
  * The header - FRONTEND-DESIGN §3. Sticky, 56px, the paper blurred behind it, and a hairline
@@ -23,7 +25,7 @@ import { ProfessionSwitch } from './profession-switch';
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, FaceMenu, Media],
+  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, FaceMenu, Media, LanguageSwitch, SearchTrigger],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.header--scrolled]': 'scrolled()', '[class.header--away]': 'away()', '[class.header--share]': 'onShare()' },
   template: `
@@ -39,8 +41,19 @@ import { ProfessionSwitch } from './profession-switch';
           <li><a routerLink="/work" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
           <li><a routerLink="/about" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
           <li><a routerLink="/contact" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
+          <!-- The colophon is for the engineer: in the header under that lens, in the footer for everyone. -->
+          @if (site.lens() === 'Engineer') {
+            <li><a routerLink="/architecture" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Architecture</a></li>
+          }
+          <!-- The owner's pages they asked to have here, in their order, after the site's own. -->
+          @for (page of site.headerPages(); track page.id) {
+            <li><a [routerLink]="['/', page.slug]" queryParamsHandling="preserve" routerLinkActive="header__link--active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
+          }
         </ul>
       </nav>
+
+      <folio-search-trigger class="header__search" />
+      <folio-language-switch />
 
       <!-- Rendered in the browser only: the pill is measured from layout, and a control whose
            markup depends on a measurement cannot be claimed from the server's HTML. -->

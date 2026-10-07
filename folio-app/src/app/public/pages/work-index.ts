@@ -9,6 +9,7 @@ import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { FACET, FACET_ICON, facetKinds, label } from '../sections/labels';
 import { PageState } from './page-state';
+import { Pager } from '../shell/pager';
 
 /**
  * The index - FRONTEND-DESIGN §2, §10. Every published piece, as cards, with chips to narrow
@@ -17,7 +18,7 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkCard, RouterLink, PageState],
+  imports: [WorkCard, RouterLink, PageState, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="index__head">
@@ -85,17 +86,7 @@ import { PageState } from './page-state';
         }
       </div>
 
-      @if (p.totalPages > 1) {
-        <nav class="index__pager" aria-label="Pages">
-          @if (p.hasPrevious) {
-            <a routerLink="/work" [queryParams]="{ page: p.pageNumber - 1 }" queryParamsHandling="merge">Newer</a>
-          }
-          <span>{{ p.pageNumber }} of {{ p.totalPages }}</span>
-          @if (p.hasNext) {
-            <a routerLink="/work" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge">Older</a>
-          }
-        </nav>
-      }
+      <folio-pager [page]="p" [link]="true" label="Pages of work" />
     } @else {
       <folio-page-state [problem]="site.problem()" loading="Loading the work…" />
     }
@@ -146,7 +137,6 @@ import { PageState } from './page-state';
     .index__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
     .index__empty { color: var(--folio-text-muted); grid-column: 1 / -1; padding-block: var(--folio-space-5); }
     .index__empty a { color: var(--folio-text); margin-inline-start: var(--folio-space-2); }
-    .index__pager { display: flex; justify-content: center; gap: var(--folio-space-4); margin-block-start: var(--folio-space-5); color: var(--folio-text-muted); }
   `
 })
 export class WorkIndex {
@@ -203,7 +193,8 @@ export class WorkIndex {
    * vocabulary is.
    */
   private readonly request = computed(() => ({
-    ...this.query(), disciplineId: this.disciplineId(), tagId: this.tagId(), face: this.site.disciplineIds()
+    ...this.query(), disciplineId: this.disciplineId(), tagId: this.tagId(), face: this.site.disciplineIds(),
+    lang: this.site.language()
   }));
 
   readonly page = toSignal(
@@ -216,7 +207,7 @@ export class WorkIndex {
               // A chip narrows to one discipline; otherwise the face decides.
               disciplineIds: r.disciplineId ? [r.disciplineId] : r.face,
               tagIds: r.tagId ? [r.tagId] : null
-            }, r.page, 12).pipe(catchError(() => of(null)))
+            }, r.page, 12, r.lang).pipe(catchError(() => of(null)))
       )
     ),
     { initialValue: null }

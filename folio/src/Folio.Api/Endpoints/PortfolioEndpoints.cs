@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Portfolios;
+using Folio.Application.Content;
 using Folio.Application.Work;
 using Folio.Domain.Common;
 
@@ -108,6 +109,25 @@ public static class PortfolioEndpoints
             .WithName("ReplaceSections")
             .Produces(StatusCodes.Status204NoContent);
 
+        // A replace carries an omitted part over, so a reorder cannot wipe a design; this is how
+        // a design is taken off on purpose, one part at a time.
+        group.MapDelete("/{id:guid}/sections/{key}/{part}", (Guid id, string key, string part, ICurrentUser user,
+                ICommandHandler<ClearSectionPartCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ClearSectionPartCommand(actor, id, key, part), ct)))
+            .WithName("ClearSectionPart")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("part is layout, motion, style, lens or card; the section falls back to its kind's own.");
+
+        // Under the section it changes rather than under the preset, because the write is to the
+        // portfolio: it answers to the portfolio's If-Match like every other section save.
+        group.MapPost("/{id:guid}/sections/{key}/preset", (Guid id, string key, ApplyPresetRequest r, ICurrentUser user,
+                ICommandHandler<ApplyPresetCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ApplyPresetCommand(actor, id, key, r.PresetId), ct)))
+            .WithName("ApplyPreset")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Copies the preset into the section part its kind names - Layout, Motion, Style or Card - "
+                         + "checked exactly as a section save checks it.");
+
         group.MapPut("/{id:guid}/showcase", (Guid id, ShowcaseRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioShowcaseCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetPortfolioShowcaseCommand(actor, id, r.WorkItemIds ?? Array.Empty<Guid>()), ct)))
@@ -187,6 +207,13 @@ public static class PortfolioEndpoints
             .WithName("SetProfileTranslation")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");
+
+        group.MapGet("/{id:guid}/translations", (Guid id, ICurrentUser user,
+                IQueryHandler<ListProfileTranslationsQuery, IReadOnlyList<ProfileTranslationDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListProfileTranslationsQuery(actor, id), ct)))
+            .WithName("ListProfileTranslations")
+            .Produces<IReadOnlyList<ProfileTranslationDto>>(StatusCodes.Status200OK)
+            .WithSummary("The profile's translations, section titles included.");
 
         group.MapDelete("/{id:guid}/translations/{language}", (Guid id, string language, ICurrentUser user,
                 ICommandHandler<RemoveProfileTranslationCommand, bool> h, CancellationToken ct) =>

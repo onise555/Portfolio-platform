@@ -3,7 +3,8 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
 import { BlockEditor } from './block-editor';
-import { Block, OwnerContent, OwnerPage, OwnerWork, PagesApi, SUPPORTED_LANGUAGES, Thread, kindName } from './pages-api';
+import { Block, OwnerContent, OwnerPage, OwnerWork, PagesApi, Thread, kindName } from './pages-api';
+import { AdminEnums, languageName } from '../shared/enums';
 
 type Kind = 'profile' | 'page' | 'thread' | 'work';
 type Note = { text: string; bad: boolean };
@@ -279,16 +280,17 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
 export class Translations {
   private readonly api = inject(PagesApi);
   private readonly session = inject(AdminSession);
+  private readonly enums = inject(AdminEnums);
 
   readonly limits = LIMITS;
   readonly content = signal<OwnerContent | null>(null);
   readonly problem = signal<string | null>(null);
   readonly lang = signal('');
 
-  /** Every supported language but the one the portfolio is written in. */
+  /** Every language the domain supports but the one the portfolio is written in. */
   readonly languages = computed(() => {
     const own = this.content()?.portfolio.content.defaultLocale;
-    return SUPPORTED_LANGUAGES.filter(l => l.code !== own);
+    return this.enums.languages().filter(code => code !== own).map(code => ({ code, name: languageName(code) }));
   });
   /** One element while a language is chosen: re-renders the items, closed, when it changes. */
   readonly current = computed(() => (this.lang() ? [this.lang()] : []));
@@ -377,98 +379,65 @@ export class Translations {
     this.pages.update(d => ({ ...d, [k]: { title: d[k]?.title || p.title, blocks } }));
   }
 
-  // --- opening an item: read what the public site shows in this language -----------------------
+  // --- opening an item: read what is already written in this language -----------------------
 
+  /**
+   * Opening an item reads its translations from its own owner route - drafts and unpublished
+   * portfolios included - and fills the form with the one in the chosen language, if there is one.
+   */
   async opened(kind: Kind, id: string, e: Event): Promise<void> {
     if (!(e.target as HTMLDetailsElement).open) return;
     const c = this.content();
-    const slug = this.session.portfolio()?.slug;
     const lang = this.lang();
-    if (!c || !slug || !lang) return;
+    if (!c || !lang) return;
     const k = `${id}|${lang}`;
 
-    if (kind === 'profile') {
-      if (this.profiles()[k]) return;
-      const own = c.portfolio.content;
-      const draft: ProfileDraft = { headline: '', bio: '', availabilityNote: '', sectionTitles: {} };
-      this.profiles.update(d => ({ ...d, [k]: draft }));
-      this.patchMeta('profile', id, { known: 'reading' }, lang);
-      const exists = this.has(own.translations, lang);
-      try {
-        const shown = await firstValueFrom(this.api.publicPortfolio(slug, lang));
-        if (shown.language === lang) {
-          const titles: Record<string, string> = {};
-          for (const s of shown.sections) {
-            const original = own.sections.find(x => x.key === s.key)?.title ?? null;
-            if (s.title && s.title !== original) titles[s.key] = s.title;
-          }
+    try {
+      if (kind === 'profile') {
+        if (this.profiles()[k]) return;
+        this.profiles.update(d => ({ ...d, [k]: { headline: '', bio: '', availabilityNote: '', sectionTitles: {} } }));
+        this.patchMeta('profile', id, { known: 'reading' }, lang);
+        const found = (await firstValueFrom(this.api.profileTranslations(id))).find(t => t.language === lang);
+        if (found) {
           this.profiles.update(d => ({ ...d, [k]: {
-            headline: differs(shown.headline, own.headline), bio: differs(shown.bio, own.bio),
-            availabilityNote: differs(shown.availabilityNote, own.availabilityNote), sectionTitles: titles
+            headline: found.headline ?? '', bio: found.bio ?? '', availabilityNote: found.availabilityNote ?? '',
+            sectionTitles: { ...found.sectionTitles }
           } }));
         }
-        this.patchMeta('profile', id, { known: exists ? 'exists' : 'none' }, lang);
-      } catch {
-        this.patchMeta('profile', id, { known: exists ? 'unknown' : 'none' }, lang);
+        this.patchMeta('profile', id, { known: found ? 'exists' : 'none' }, lang);
+        return;
       }
-      return;
-    }
 
-    if (kind === 'page') {
-      if (this.pages()[k]) return;
-      const page = c.pages.find(x => x.id === id);
-      if (!page) return;
-      this.pages.update(d => ({ ...d, [k]: { title: '', blocks: [] } }));
-      this.patchMeta('page', id, { known: 'reading' }, lang);
-      try {
-        const shown = await firstValueFrom(this.api.publicPage(slug, page.slug, lang));
-        if (shown.language === lang) {
-          this.pages.update(d => ({ ...d, [k]: { title: shown.title, blocks: shown.blocks.map(b => ({ ...b })) } }));
-          this.patchMeta('page', id, { known: 'exists' }, lang);
-        } else {
-          this.patchMeta('page', id, { known: 'none' }, lang);
-        }
-      } catch {
-        this.patchMeta('page', id, { known: 'unknown' }, lang);
+      if (kind === 'page') {
+        if (this.pages()[k]) return;
+        this.pages.update(d => ({ ...d, [k]: { title: '', blocks: [] } }));
+        this.patchMeta('page', id, { known: 'reading' }, lang);
+        const found = (await firstValueFrom(this.api.pageTranslations(id))).find(t => t.language === lang);
+        if (found) this.pages.update(d => ({ ...d, [k]: { title: found.title, blocks: found.blocks.map(b => ({ ...b })) } }));
+        this.patchMeta('page', id, { known: found ? 'exists' : 'none' }, lang);
+        return;
       }
-      return;
-    }
 
-    if (kind === 'thread') {
-      if (this.threads()[k]) return;
-      const thread = c.threads.find(x => x.id === id);
-      if (!thread) return;
-      this.threads.update(d => ({ ...d, [k]: { title: '', claim: '' } }));
-      this.patchMeta('thread', id, { known: 'reading' }, lang);
-      try {
-        const shown = await firstValueFrom(this.api.publicThread(slug, thread.slug, lang));
-        if (shown.language === lang) {
-          this.threads.update(d => ({ ...d, [k]: { title: shown.title, claim: shown.claim } }));
-          this.patchMeta('thread', id, { known: 'exists' }, lang);
-        } else {
-          this.patchMeta('thread', id, { known: 'none' }, lang);
-        }
-      } catch {
-        this.patchMeta('thread', id, { known: 'unknown' }, lang);
+      if (kind === 'thread') {
+        if (this.threads()[k]) return;
+        this.threads.update(d => ({ ...d, [k]: { title: '', claim: '' } }));
+        this.patchMeta('thread', id, { known: 'reading' }, lang);
+        const found = (await firstValueFrom(this.api.threadTranslations(id))).find(t => t.language === lang);
+        if (found) this.threads.update(d => ({ ...d, [k]: { title: found.title, claim: found.claim } }));
+        this.patchMeta('thread', id, { known: found ? 'exists' : 'none' }, lang);
+        return;
       }
-      return;
-    }
 
-    if (this.works()[k]) return;
-    const work = c.work.find(x => x.id === id);
-    if (!work || work.primaryLanguage === lang) return;
-    this.works.update(d => ({ ...d, [k]: { title: '', summary: '' } }));
-    this.patchMeta('work', id, { known: 'reading' }, lang);
-    try {
-      const shown = await firstValueFrom(this.api.publicWork(slug, work.slug, lang));
-      if (shown.title !== work.title || shown.summary !== work.summary) {
-        this.works.update(d => ({ ...d, [k]: { title: shown.title, summary: shown.summary } }));
-        this.patchMeta('work', id, { known: 'exists' }, lang);
-      } else {
-        this.patchMeta('work', id, { known: 'none' }, lang);
-      }
+      if (this.works()[k]) return;
+      const work = c.work.find(x => x.id === id);
+      if (!work || work.primaryLanguage === lang) return;
+      this.works.update(d => ({ ...d, [k]: { title: '', summary: '' } }));
+      this.patchMeta('work', id, { known: 'reading' }, lang);
+      const found = (await firstValueFrom(this.api.workTranslations(id))).find(t => t.language === lang);
+      if (found) this.works.update(d => ({ ...d, [k]: { title: found.title, summary: found.summary } }));
+      this.patchMeta('work', id, { known: found ? 'exists' : 'none' }, lang);
     } catch {
-      this.patchMeta('work', id, { known: 'unknown' }, lang);
+      this.patchMeta(kind, id, { known: 'unknown' }, lang);
     }
   }
 
@@ -607,15 +576,15 @@ export class Translations {
 
   knownText(kind: Kind, id: string): string {
     switch (this.metaOf(kind, id).known) {
-      case 'exists': return 'A translation exists; the form shows it as the site does. Saving replaces it.';
+      case 'exists': return 'A translation exists; the form shows it. Saving replaces it.';
       case 'none': return 'No translation yet; the site shows the original.';
-      case 'reading': return 'Reading what the site shows in this language…';
-      default: return 'Not readable while this is a draft or the portfolio is unpublished, so the form starts empty. Saving replaces any translation there is.';
+      case 'reading': return 'Reading the translations…';
+      default: return 'The translations could not be read just now, so the form starts empty. Saving replaces any translation there is.';
     }
   }
 
   has(list: string[] | null | undefined, lang: string): boolean { return (list ?? []).includes(lang); }
-  languageName(code: string): string { return SUPPORTED_LANGUAGES.find(l => l.code === code)?.name ?? code; }
+  languageName(code: string): string { return languageName(code); }
   kindName(type: string): string { return kindName(type); }
   text(e: Event): string { return (e.target as HTMLInputElement).value; }
 
@@ -628,11 +597,6 @@ export class Translations {
     ];
     return parts.filter((x): x is string => !!x && x.trim().length > 0).join('\n\n') || '—';
   }
-}
-
-/** The translated value when it says something the original does not; empty otherwise. */
-function differs(shown: string | null | undefined, original: string | null | undefined): string {
-  return shown && shown !== original ? shown : '';
 }
 
 function problemText(e: unknown): string {

@@ -1,0 +1,19 @@
+namespace Folio.Application.Contracts;
+
+// What the owner has already written in another language, read back (SPEC 19). Each mirrors
+// the request that writes it, so the admin can show a translation, edit it and send it again
+// without reading the public site to find out what is there.
+
+/// <summary>A piece in another language: its title and summary.</summary>
+public sealed record WorkTranslationDto(string Language, string Title, string Summary);
+
+/// <summary>The profile in another language; section titles are keyed by section key.</summary>
+public sealed record ProfileTranslationDto(
+    string Language, string? Headline, string? Bio, string? AvailabilityNote,
+    IReadOnlyDictionary<string, string> SectionTitles);
+
+/// <summary>An owner page in another language, title and blocks together.</summary>
+public sealed record PageTranslationDto(string Language, string Title, IReadOnlyList<BlockDto> Blocks);
+
+/// <summary>A throughline in another language: its title and claim.</summary>
+public sealed record ThreadTranslationDto(string Language, string Title, string Claim);

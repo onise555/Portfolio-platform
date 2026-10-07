@@ -47,7 +47,7 @@ public static class SemanticSearchTests
                 $"with one, a word nothing contains finds the piece it means ({byMeaning.TotalCount} hits)");
             Check.True(byMeaning.Items.All(h => h.Title != "Unfinished"),
                 "and the corpus holds only what is published");
-            Check.True(byMeaning.Items.All(h => h.Path.StartsWith("/p/", StringComparison.Ordinal) && h.Kind == "work"),
+            Check.True(byMeaning.Items.All(h => h.Path.StartsWith("/work/", StringComparison.Ordinal) && h.Kind == "work"),
                 "a semantic hit links where an exact one does");
             Check.True(corpus.Has(portfolioId) && corpus.ChunkCount(portfolioId) >= 4,
                 $"the first search built the corpus ({corpus.ChunkCount(portfolioId)} chunks)");

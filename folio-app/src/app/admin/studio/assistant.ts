@@ -82,8 +82,9 @@ const KEYS = 'folio.studio.assistant.keys';
                 <li class="turn" [class.turn--mine]="t.role === 'Owner' || t.role === 'Visitor'" [class.turn--system]="t.role === 'System'">
                   <span class="turn__who">{{ t.role }} · {{ t.at | date: 'HH:mm' }}</span>
                   <p class="turn__text">{{ t.text }}</p>
-                  @if (last && t.role === 'Assistant' && citations().length) {
-                    <p class="cites">Sources: @for (u of citations(); track u) { <a [href]="u" target="_blank" rel="noopener">{{ u }}</a> }</p>
+                  <!-- Each answer keeps the pieces it was grounded in; the last falls back to the stream's own. -->
+                  @if (t.role === 'Assistant' && (t.citations?.length || (last && citations().length))) {
+                    <p class="cites">Sources: @for (u of (t.citations?.length ? t.citations! : citations()); track u) { <a [href]="u" target="_blank" rel="noopener">{{ u }}</a> }</p>
                   }
                 </li>
               } @empty {

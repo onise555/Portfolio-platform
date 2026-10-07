@@ -43,3 +43,21 @@ public sealed class ListUsersHandler : IQueryHandler<ListUsersQuery, IReadOnlyLi
         return Result<IReadOnlyList<UserDto>>.Ok(all.Select(EngagementProjection.ToDto).ToList());
     }
 }
+
+/// <summary>Your own account. Any active user may read theirs; nobody reads another's through this.</summary>
+public sealed record GetMyAccountQuery(Guid ActorId) : IQuery<AccountDto>;
+
+public sealed class GetMyAccountHandler : IQueryHandler<GetMyAccountQuery, AccountDto>
+{
+    private readonly IUserRepository _users;
+
+    public GetMyAccountHandler(IUserRepository users) => _users = users;
+
+    public async Task<Result<AccountDto>> Handle(GetMyAccountQuery q, CancellationToken ct)
+    {
+        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        return actor.IsFailure
+            ? Result<AccountDto>.Fail(actor.Error)
+            : Result<AccountDto>.Ok(EngagementProjection.ToAccount(actor.Value));
+    }
+}

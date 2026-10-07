@@ -8,6 +8,7 @@ import { AdminSession } from '../admin-session';
 import { AccountAccess } from './account-access';
 import { AccountApi, UserRecord } from './account-api';
 import { PASSWORD_MIN_LENGTH } from './password-panel';
+import { AdminEnums } from '../shared/enums';
 
 /** UserRole on the server, in its order. No route lists them; the API refuses anything else as `user.role`. */
 const ROLES = ['Administrator', 'Owner', 'Collaborator'] as const;
@@ -87,6 +88,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
                       <td>
                         <span class="state" [class.state--published]="u.status === 'Active'">{{ u.status }}</span>
                         @if (u.suspensionReason) { <br /><small class="note">{{ u.suspensionReason }}</small> }
+                        @if (locked(u)) { <br /><small class="note note--bad">Locked after failed sign-ins until {{ u.lockedUntil | date: 'd MMM, HH:mm' }}</small> }
                       </td>
                       <td>{{ u.registeredAt | date: 'd MMM yyyy' }}</td>
                       <td>{{ u.lastSignInAt ? (u.lastSignInAt | date: 'd MMM yyyy, HH:mm') : 'Never' }}</td>
@@ -190,12 +192,19 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
   `
 })
 export class UsersScreen {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(AccountApi);
   private readonly access = inject(AccountAccess);
   private readonly session = inject(AdminSession);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  readonly roles = ROLES;
+  /** Too many failed sign-ins: the account opens again by itself at `lockedUntil`. */
+  locked(u: UserRecord): boolean {
+    return !!u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now();
+  }
+
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get roles() { return this.enums.values('UserRole', ROLES); }
   readonly nameMax = NAME_MAX;
   readonly min = PASSWORD_MIN_LENGTH;
   readonly me = computed(() => this.session.user()?.userId ?? null);

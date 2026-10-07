@@ -11,7 +11,9 @@ public sealed record UpdateShareLinkCommand(
     // Null leaves the pitch as it is, rather than clearing it - an editor changing an expiry
     // has no reason to carry the owner's own words, and losing them to an omission would be
     // worse than being unable to blank them in one call.
-    string? Headline = null, string? Bio = null) : ICommand<bool>;
+    string? Headline = null, string? Bio = null,
+    // The same rule for the owner's private note: null leaves it, an empty string clears it.
+    string? PrivateNote = null) : ICommand<bool>;
 
 /// <summary>
 /// Completes the share-link lifecycle. Editing keeps the token, so a link already sent can be
@@ -44,6 +46,6 @@ public sealed class UpdateShareLinkHandler : ShareLinkCommandHandler<UpdateShare
 
         return link.Update(c.Label, c.ExpiresAt, _clock,
             c.HighlightedWorkItems.Select(id => new WorkItemId(id)).ToList(),
-            c.IntroMessage, lens.Value, pitch);
+            c.IntroMessage, lens.Value, pitch, c.PrivateNote);
     }
 }

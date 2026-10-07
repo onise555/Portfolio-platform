@@ -9,7 +9,11 @@ public interface IVisitSessionRepository
     Task<VisitSession?> GetBySession(PortfolioId portfolioId, string sessionId, CancellationToken ct);
 
     /// <summary>The most recently seen sessions, newest first, untracked.</summary>
-    Task<IReadOnlyList<VisitSession>> ListRecent(PortfolioId portfolioId, int take, CancellationToken ct);
+    /// <summary>
+    /// Newest first. <paramref name="before"/> pages back: the sessions last seen earlier than the
+    /// oldest one the previous page showed.
+    /// </summary>
+    Task<IReadOnlyList<VisitSession>> ListRecent(PortfolioId portfolioId, int take, CancellationToken ct, DateTimeOffset? before = null);
 
     void Add(VisitSession session);
 }

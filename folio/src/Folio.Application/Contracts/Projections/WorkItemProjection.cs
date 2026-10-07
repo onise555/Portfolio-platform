@@ -9,13 +9,26 @@ namespace Folio.Application.Contracts;
 public static class WorkItemProjection
 {
     /// <summary>From the light list row - no content blocks are loaded for a list view.</summary>
-    public static WorkItemSummaryDto ToSummary(WorkItemListRow r) =>
-        new(r.Id, r.Facets.Select(f => f.ToString()).ToList(), r.Disciplines,
-            r.Title, r.Summary, r.Slug,
+    public static WorkItemSummaryDto ToSummary(WorkItemListRow r) => ToSummary(r, null);
+
+    /// <summary>
+    /// A card in the language the reader asked for, falling back to the piece's own the way
+    /// <c>WorkItem.InLanguage</c> does - title, summary and language together, never mixed.
+    /// </summary>
+    public static WorkItemSummaryDto ToSummary(WorkItemListRow r, string? language)
+    {
+        var code = (language ?? string.Empty).Trim().ToLowerInvariant();
+        var match = code.Length == 0
+            ? null
+            : r.Translations?.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+
+        return new(r.Id, r.Facets.Select(f => f.ToString()).ToList(), r.Disciplines,
+            match?.Title ?? r.Title, match?.Summary ?? r.Summary, r.Slug,
             r.CoverImageId,
             r.CoverImage is { } c ? new CoverImageDto(c.Id, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder) : null,
-            r.State.ToString(), r.PublishedAt, r.Start, r.End, r.PrimaryLanguage,
-            TagIds: r.Tags ?? [], Facts: r.Facts ?? []);
+            r.State.ToString(), r.PublishedAt, r.Start, r.End, match?.Language ?? r.PrimaryLanguage,
+            TagIds: r.Tags ?? [], Facts: r.Facts ?? [], ScheduledPublishAt: r.ScheduledPublishAt);
+    }
 
     // From the aggregate, which holds the cover's id and not the asset: the media library is a
     // different aggregate, and ARCHITECTURE 05 puts no reference across that boundary. The
@@ -27,7 +40,8 @@ public static class WorkItemProjection
             w.Title, w.Summary, w.Slug.Value,
             w.CoverImage?.Value, cover, w.State.ToString(), w.PublishedAt, w.Period.Start, w.Period.End,
             w.PrimaryLanguage, w.DeletedAt, w.Tags.Select(t => t.Value).ToList(),
-            WorkFacts.Describe(w.Facets, technologyName ?? (_ => null)));
+            WorkFacts.Describe(w.Facets, technologyName ?? (_ => null)),
+            w.ScheduledPublishAt);
 
     /// <summary>
     /// The whole item. What used to be a switch over three subtypes, grafting a different set of
@@ -75,5 +89,7 @@ public static class WorkItemProjection
             w.Awards.Select(a => new AwardDto(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value)).ToList(),
             media,
             w.PrimaryLanguage,
-            w.ScheduledPublishAt);
+            w.ScheduledPublishAt,
+            text.Language,
+            w.Translations.Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList());
 }

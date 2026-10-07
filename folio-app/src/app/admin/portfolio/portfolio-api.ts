@@ -13,8 +13,6 @@ export type Contact = Schemas['ContactDto'];
 
 /** The domain's vocabularies and limits for the forms in this folder. */
 export const SOCIAL_KINDS = ['GitHub', 'LinkedIn', 'Upwork', 'Behance', 'YouTube', 'Telegram', 'X', 'Website', 'Other'] as const;
-/** `Translation.Supported`: the languages a portfolio can be written in. */
-export const LOCALES = [{ code: 'en', name: 'English' }, { code: 'ka', name: 'ქართული (Georgian)' }] as const;
 export const PORTFOLIO_LIMITS = { socialLabel: 40, slugMin: 3, slugMax: 80, phoneDigitsMin: 7, phoneDigitsMax: 15 } as const;
 
 /**

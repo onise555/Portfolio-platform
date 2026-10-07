@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
 import { AdminApi, MediaAsset } from './admin-api';
+import { AdminEnums } from './shared/enums';
 
 /** One file waiting to go up, with the alt text it must carry. */
 interface Pending { file: File; alt: string; preview: string; status: 'waiting' | 'sending' | 'done' | 'failed'; note: string }
@@ -29,7 +30,7 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Media</h1>
-          <p class="screen__lead">{{ items().length }} assets. Covers, block pictures, posters, films: everything a page can show starts here.</p>
+          <p class="screen__lead">{{ total() }} {{ words() || kind() ? 'matching' : '' }} assets. Covers, block pictures, posters, films: everything a page can show starts here.</p>
         </div>
         <div class="actions">
           <a class="button button--quiet" routerLink="/admin/media/collections">Collections</a>
@@ -42,6 +43,15 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
       </header>
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+
+      <div class="actions" role="search">
+        <input class="input" type="search" placeholder="Words in the alt text, title or file name" aria-label="Search the library"
+               [value]="words()" (input)="search(asInput($event).value)" maxlength="100" style="inline-size: min(24rem, 100%)" />
+        <select class="input" style="inline-size:auto" aria-label="Kind" (change)="kind.set(asInput($event).value); load()">
+          <option value="" [selected]="!kind()">Every kind</option>
+          @for (k of kinds; track k) { <option [value]="k" [selected]="k === kind()">{{ k }}</option> }
+        </select>
+      </div>
 
       @if (pending().length) {
         <section class="panel">
@@ -154,6 +164,20 @@ interface Pending { file: File; alt: string; preview: string; status: 'waiting' 
 })
 export class MediaLibrary {
   private readonly api = inject(AdminApi);
+  private readonly enums = inject(AdminEnums);
+
+  readonly words = signal('');
+  readonly kind = signal('');
+  readonly total = signal(0);
+  private searching: ReturnType<typeof setTimeout> | null = null;
+  get kinds() { return this.enums.values('MediaKind', ['Image', 'Video', 'Model']); }
+
+  /** Words are typed a letter at a time; the library is asked once the typing pauses. */
+  search(value: string): void {
+    this.words.set(value);
+    if (this.searching) clearTimeout(this.searching);
+    this.searching = setTimeout(() => void this.load(), 250);
+  }
 
   readonly items = signal<MediaAsset[]>([]);
   readonly loaded = signal(false);
@@ -171,10 +195,11 @@ export class MediaLibrary {
     void this.load();
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     try {
-      const page = await firstValueFrom(this.api.media(1, 200));
+      const page = await firstValueFrom(this.api.media(1, 200, { kind: this.kind() || null, q: this.words() }));
       this.items.set(page.items);
+      this.total.set(page.totalCount);
     } catch (e) {
       this.fail(e);
     } finally {

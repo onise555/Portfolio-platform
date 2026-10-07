@@ -198,19 +198,22 @@ export class ThreadEditor {
 
   private async load(portfolioId: string, id: string): Promise<void> {
     try {
-      const [content, disciplines] = await Promise.all([
+      // The pieces with their blocks come from the export: a proof can land on one block, and
+      // only the whole piece names them. The throughline itself is read on its own.
+      const [content, disciplines, threads] = await Promise.all([
         firstValueFrom(this.api.content(portfolioId)),
-        firstValueFrom(this.admin.disciplines())
+        firstValueFrom(this.admin.disciplines()),
+        firstValueFrom(this.api.threads(portfolioId))
       ]);
       this.disciplines.set([...disciplines].sort((a, b) => a.order - b.order));
       this.work.set([...content.work].sort((a, b) => a.title.localeCompare(b.title)));
       if (id === 'new') {
         this.thread.set(null);
         this.missing.set(false);
-        this.draft.set({ slug: '', title: '', claim: '', order: content.threads.length });
+        this.draft.set({ slug: '', title: '', claim: '', order: threads.length });
         this.proofs.set([]);
       } else {
-        const t = content.threads.find(x => x.id === id) ?? null;
+        const t = threads.find(x => x.id === id) ?? null;
         this.missing.set(!t);
         this.thread.set(t);
         if (t) {

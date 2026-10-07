@@ -5,6 +5,7 @@ import { ApiProblem } from '../../core/api/models';
 import { AdminApi, MediaAsset } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { COLLECTION_ABOUT, COLLECTION_KINDS, MEDIA_LIMITS, MediaApi, MediaCollection, WorkSummary } from './media-api';
+import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 
@@ -164,11 +165,13 @@ type Note = { text: string; bad: boolean };
   `
 })
 export class MediaCollections {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(MediaApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
 
-  readonly kinds = COLLECTION_KINDS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('MediaCollectionKind', COLLECTION_KINDS); }
   readonly about = COLLECTION_ABOUT;
   readonly limits = MEDIA_LIMITS;
 

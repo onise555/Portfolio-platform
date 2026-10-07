@@ -420,7 +420,7 @@ public static class HttpContractTests
         foreach (var (route, budget, description) in new[]
         {
             ($"/api/v1/public/portfolios/system-probe", 2, "the public home, cold"),
-            ($"/api/v1/public/portfolios/system-probe/sitemap.xml", 2, "the sitemap"),
+            ($"/api/v1/public/portfolios/system-probe/sitemap.xml", 4, "the sitemap, which lists pages and throughlines as well"),
             ($"/api/v1/public/portfolios/system-probe/cv?lens=Recruiter", 2, "the CV"),
             ($"/api/v1/public/portfolios/system-probe/llms.txt", 3, "llms.txt, which reads the taxonomy too"),
             ($"/api/v1/public/portfolios/system-probe/llms-full.txt", 5, "llms-full.txt, which reads pages and threads as well"),
@@ -3962,6 +3962,7 @@ public static class HttpContractTests
         }
 
         await TheChannelsAreSetUpWithoutSecrets(client, visitor, portfolioId, app);
+        await NothingOnOneSideIsMissingOnTheOther(client, visitor, portfolioId);
 
         Check.Section("HTTP / a visitor asks the assistant for a person");
 
@@ -4958,9 +4959,20 @@ public static class HttpContractTests
         // The RFC's own secret, so the codes below are the ones its Appendix B publishes.
         const string secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
-        var enabled = await client.PostAsJsonAsync("/api/v1/auth/two-factor", new { secret });
+        // Enrolment proves the secret reached the authenticator: a secret alone, or with a code
+        // that does not match it, is refused and two-factor stays off.
+        var noCode = await client.PostAsJsonAsync("/api/v1/auth/two-factor", new { secret });
+        Check.True(noCode.StatusCode == HttpStatusCode.BadRequest && await CodeOf(noCode) == "user.totp_code",
+            $"a secret with no code is refused ({(int)noCode.StatusCode} {await CodeOf(noCode)})");
+        var mistyped = await client.PostAsJsonAsync("/api/v1/auth/two-factor", new { secret, code = "000000" });
+        Check.True(mistyped.StatusCode == HttpStatusCode.BadRequest && await CodeOf(mistyped) == "user.totp_code",
+            "and so is a code the secret does not produce, so a misscanned key never locks the owner out");
+
+        Totp.TryDecodeBase32(secret, out var enrolKey);
+        var enrolCode = Totp.Generate(enrolKey, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        var enabled = await client.PostAsJsonAsync("/api/v1/auth/two-factor", new { secret, code = enrolCode });
         Check.True(enabled.IsSuccessStatusCode,
-            $"the owner enrols an authenticator ({(int)enabled.StatusCode})");
+            $"the owner enrols an authenticator with the code it shows ({(int)enabled.StatusCode})");
 
         if (!enabled.IsSuccessStatusCode) return;
 
@@ -5871,6 +5883,302 @@ public static class HttpContractTests
     /// webhook registered at the canonical host, a chat connected by a one-time link from
     /// <c>/start</c> rather than by a pasted id, and the push key a browser subscribes with.
     /// </summary>
+    /// <summary>
+    /// Round 3's rule over the wire: every read the owner lacked, every field a DTO dropped, every
+    /// filter and behaviour the audit found missing - each driven once, read back, and refused
+    /// where it should be.
+    /// </summary>
+    private static async Task NothingOnOneSideIsMissingOnTheOther(HttpClient client, HttpClient visitor, Guid portfolioId)
+    {
+        Check.Section("HTTP / the owner reads what they write, and nothing is write-only");
+
+        static async Task<JsonDocument> Json(HttpResponseMessage r) =>
+            JsonDocument.Parse(r.IsSuccessStatusCode ? await r.Content.ReadAsStringAsync() : "null");
+
+        // --- enums and the account ---
+        using (var enums = await Json(await visitor.GetAsync("/api/v1/public/enums")))
+        {
+            var root = enums.RootElement;
+            Check.True(root.ValueKind == JsonValueKind.Object
+                       && root.GetProperty("enums").GetProperty("PageKind").EnumerateArray().Any(v => v.GetString() == "Custom")
+                       && root.GetProperty("enums").GetProperty("SkillLevel").EnumerateArray().First().GetString() == "Learning"
+                       && root.GetProperty("languages").EnumerateArray().Any(v => v.GetString() == "ka"),
+                "every enum is listed by name in declaration order, with the supported languages, for anyone");
+        }
+
+        using (var account = await Json(await client.GetAsync("/api/v1/users/me")))
+            Check.True(account.RootElement.ValueKind == JsonValueKind.Object
+                       && account.RootElement.GetProperty("role").GetString() is "Administrator" or "Owner"
+                       && account.RootElement.TryGetProperty("twoFactorEnabled", out _)
+                       && account.RootElement.TryGetProperty("timeZone", out _),
+                "the signed-in owner reads their own account: role, two-factor state, preferences");
+        Check.True((await visitor.GetAsync("/api/v1/users/me")).StatusCode == HttpStatusCode.Unauthorized,
+            "and a visitor reads no account");
+
+        // --- pages: the owner's list and read, the version, the translations, a move ---
+        var created = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/pages",
+            new { kind = "Custom", slug = "r3-notes", title = "Notes", showInFooter = false, order = 7 });
+        Check.True(created.StatusCode == HttpStatusCode.Created, $"a page is created ({(int)created.StatusCode} {await CodeOf(created)})");
+        var pageId = created.IsSuccessStatusCode ? await created.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+
+        using (var pages = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/pages")))
+            Check.True(pages.RootElement.ValueKind == JsonValueKind.Array
+                       && pages.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == pageId
+                                                                    && x.GetProperty("state").GetString() == "Draft"),
+                "the owner's page list holds the draft the public list never shows");
+
+        var read = await client.GetAsync($"/api/v1/pages/{pageId}");
+        var etag = read.Headers.ETag?.Tag;
+        Check.True(read.IsSuccessStatusCode && etag is not null, $"one page reads with its version in the ETag ({etag})");
+
+        var saved = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/pages/{pageId}")
+        {
+            Content = JsonContent.Create(new { title = "Notes", slug = "r3-notes", order = 7, showInFooter = false, showInHeader = false }),
+        };
+        saved.Headers.TryAddWithoutValidation("If-Match", etag ?? "*");
+        var savedResponse = await client.SendAsync(saved);
+        Check.True(savedResponse.StatusCode == HttpStatusCode.NoContent,
+            $"and that version is what the update's If-Match takes, so no client has to send * ({(int)savedResponse.StatusCode})");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/translations/ka",
+                new { title = "ჩანაწერები", blocks = new[] { new { type = "RichText", markdown = "ტექსტი." } } }))
+            .StatusCode == HttpStatusCode.NoContent, "a page is translated");
+        using (var translations = await Json(await client.GetAsync($"/api/v1/pages/{pageId}/translations")))
+            Check.True(translations.RootElement.ValueKind == JsonValueKind.Array
+                       && translations.RootElement.EnumerateArray().Any(t => t.GetProperty("language").GetString() == "ka"
+                                                                           && t.GetProperty("title").GetString() == "ჩანაწერები"),
+                "and its translation reads back whole, before the page is published");
+
+        await client.PutAsJsonAsync($"/api/v1/pages/{pageId}/blocks",
+            new { blocks = new[] { new { type = "RichText", markdown = "Notes on the work." } } });
+        await client.PostAsync($"/api/v1/pages/{pageId}/publish", null);
+
+        var moved = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/pages/{pageId}")
+        {
+            Content = JsonContent.Create(new { title = "Notes", slug = "r3-notes-moved", order = 7, showInFooter = false, showInHeader = false }),
+        };
+        moved.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(moved)).StatusCode == HttpStatusCode.NoContent, "a published page moves to a new address");
+        using (var resolved = await Json(await visitor.GetAsync("/api/v1/public/portfolios/system-probe/redirects/resolve?from=/r3-notes")))
+            Check.True(resolved.RootElement.ValueKind == JsonValueKind.Object
+                       && resolved.RootElement.GetProperty("toPath").GetString() == "/r3-notes-moved"
+                       && resolved.RootElement.GetProperty("statusCode").GetInt32() == 301,
+                "and its old address answers with the new one, permanently");
+
+        // --- throughlines: the owner's list, the read, the translations, a move and back ---
+        // The throughline the lifecycle above made is deleted by now, so this one is its own:
+        // two published pieces, cited under two disciplines, which is the rule a thread keeps.
+        var disciplineIds = new List<Guid>();
+        using (var disciplines = await Json(await client.GetAsync("/api/v1/disciplines")))
+            if (disciplines.RootElement.ValueKind == JsonValueKind.Array)
+                disciplineIds.AddRange(disciplines.RootElement.EnumerateArray().Select(d => d.GetProperty("id").GetGuid()));
+        var citedIds = new List<Guid>();
+        using (var published = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Published&size=2")))
+            if (published.RootElement.ValueKind == JsonValueKind.Object)
+                citedIds.AddRange(published.RootElement.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("id").GetGuid()));
+        var madeThread = disciplineIds.Count >= 2 && citedIds.Count >= 2
+            ? await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/threads", new
+            {
+                slug = "r3-chains",
+                title = "Chains",
+                claim = "The same chain, built in two practices.",
+                order = 0,
+                evidence = new[]
+                {
+                    new { workItemId = citedIds[0], disciplineId = disciplineIds[0], note = "One.", anchorBlockId = (Guid?)null },
+                    new { workItemId = citedIds[1], disciplineId = disciplineIds[1], note = "Two.", anchorBlockId = (Guid?)null },
+                },
+            })
+            : null;
+        Check.True(madeThread?.StatusCode == HttpStatusCode.Created,
+            $"a throughline is made to read back ({(int?)madeThread?.StatusCode})");
+
+        Guid threadId;
+        string? threadSlug;
+        using (var threads = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/threads")))
+        {
+            var first = threads.RootElement.ValueKind == JsonValueKind.Array
+                ? threads.RootElement.EnumerateArray().FirstOrDefault(t => t.GetProperty("slug").GetString() == "r3-chains")
+                : default;
+            Check.True(first.ValueKind == JsonValueKind.Object
+                       && first.GetProperty("evidence").GetArrayLength() == 2
+                       && first.GetProperty("evidence").EnumerateArray().All(e => e.TryGetProperty("work", out var w) && w.ValueKind == JsonValueKind.Object),
+                "the owner's throughline list carries the evidence as cards");
+            threadId = first.ValueKind == JsonValueKind.Object ? first.GetProperty("id").GetGuid() : Guid.Empty;
+            threadSlug = first.ValueKind == JsonValueKind.Object ? first.GetProperty("slug").GetString() : null;
+        }
+
+        using (var thread = await Json(await client.GetAsync($"/api/v1/threads/{threadId}")))
+        {
+            var t = thread.RootElement;
+            Check.True(t.ValueKind == JsonValueKind.Object && t.GetProperty("slug").GetString() == threadSlug,
+                "one throughline reads as its owner sees it");
+
+            if (t.ValueKind == JsonValueKind.Object)
+            {
+                object Body(string slug) => new
+                {
+                    slug,
+                    title = t.GetProperty("title").GetString(),
+                    claim = t.GetProperty("claim").GetString(),
+                    order = t.GetProperty("order").GetInt32(),
+                    evidence = t.GetProperty("evidence").EnumerateArray().Select(e => new
+                    {
+                        workItemId = e.GetProperty("workItemId").GetGuid(),
+                        disciplineId = e.GetProperty("disciplineId").GetGuid(),
+                        note = e.GetProperty("note").GetString(),
+                        anchorBlockId = (Guid?)null,
+                    }).ToList(),
+                };
+
+                Check.True((await client.PutAsJsonAsync($"/api/v1/threads/{threadId}", Body(threadSlug + "-moved"))).StatusCode
+                           == HttpStatusCode.NoContent, "a throughline moves");
+                using (var resolved = await Json(await visitor.GetAsync(
+                           $"/api/v1/public/portfolios/system-probe/redirects/resolve?from=/threads/{threadSlug}")))
+                    Check.True(resolved.RootElement.ValueKind == JsonValueKind.Object
+                               && resolved.RootElement.GetProperty("toPath").GetString() == $"/threads/{threadSlug}-moved",
+                        "and its old address answers with the new one");
+                Check.True((await client.PutAsJsonAsync($"/api/v1/threads/{threadId}", Body(threadSlug!))).StatusCode
+                           == HttpStatusCode.NoContent, "and it moves back without a loop");
+                Check.True((await visitor.GetAsync(
+                               $"/api/v1/public/portfolios/system-probe/redirects/resolve?from=/threads/{threadSlug}")).StatusCode
+                           == HttpStatusCode.NotFound,
+                    "the address that is live again is no longer redirected away");
+            }
+        }
+
+        await client.PutAsJsonAsync($"/api/v1/threads/{threadId}/translations/ka", new { title = "ჯაჭვები", claim = "ერთი ჯაჭვი, ორჯერ." });
+        using (var threadTranslations = await Json(await client.GetAsync($"/api/v1/threads/{threadId}/translations")))
+            Check.True(threadTranslations.RootElement.ValueKind == JsonValueKind.Array
+                       && threadTranslations.RootElement.EnumerateArray().Any(t =>
+                           t.GetProperty("language").GetString() == "ka" && t.GetProperty("title").GetString() == "ჯაჭვები"),
+                "a throughline's translations read back");
+        await client.DeleteAsync($"/api/v1/threads/{threadId}");
+
+        // --- a piece's and the profile's translations ---
+        Guid workId;
+        using (var work = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Published&size=1")))
+            workId = work.RootElement.ValueKind == JsonValueKind.Object
+                ? work.RootElement.GetProperty("items").EnumerateArray().First().GetProperty("id").GetGuid()
+                : Guid.Empty;
+        await client.PutAsJsonAsync($"/api/v1/work/{workId}/translations/ka", new { title = "სათაური", summary = "მოკლედ." });
+        using (var workTranslations = await Json(await client.GetAsync($"/api/v1/work/{workId}/translations")))
+            Check.True(workTranslations.RootElement.ValueKind == JsonValueKind.Array
+                       && workTranslations.RootElement.EnumerateArray().Any(t => t.GetProperty("title").GetString() == "სათაური"),
+                "a piece's translations read back, title and summary");
+        // The public list reads its cards in the language asked for, and falls back without it.
+        using (var listedKa = await Json(await visitor.GetAsync("/api/v1/public/portfolios/system-probe/work?lang=ka&size=100")))
+            Check.True(listedKa.RootElement.ValueKind == JsonValueKind.Object
+                       && listedKa.RootElement.GetProperty("items").EnumerateArray().Any(i =>
+                           i.GetProperty("id").GetGuid() == workId
+                           && i.GetProperty("title").GetString() == "სათაური"
+                           && i.GetProperty("primaryLanguage").GetString() == "ka"),
+                "the public list reads a card in the language the reader asked for, with that language on it");
+        using (var cursorKa = await Json(await visitor.GetAsync("/api/v1/public/portfolios/system-probe/work/cursor?lang=ka&size=100")))
+            Check.True(cursorKa.RootElement.ValueKind == JsonValueKind.Object
+                       && cursorKa.RootElement.GetProperty("items").EnumerateArray().Any(i =>
+                           i.GetProperty("id").GetGuid() == workId && i.GetProperty("title").GetString() == "სათაური"),
+                "and so does the cursor list");
+        await client.DeleteAsync($"/api/v1/work/{workId}/translations/ka");
+
+        using (var profileTranslations = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/translations")))
+            Check.True(profileTranslations.RootElement.ValueKind == JsonValueKind.Array, "and so do the profile's");
+
+        // --- filters ---
+        var badState = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Shelved");
+        Check.True(badState.StatusCode == HttpStatusCode.BadRequest && await CodeOf(badState) == "filter.state",
+            $"the owner's work list refuses a state that does not exist ({await CodeOf(badState)})");
+        using (var narrowed = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Draft&q=zzzz-nothing")))
+            Check.True(narrowed.RootElement.ValueKind == JsonValueKind.Object && narrowed.RootElement.GetProperty("totalCount").GetInt32() == 0,
+                "and narrows by state and words");
+        Check.True((await client.GetAsync("/api/v1/media?q=cover")).IsSuccessStatusCode, "the media library narrows by words");
+        Check.True((await client.GetAsync($"/api/v1/portfolios/{portfolioId}/feedback?kind=Testimonial")).IsSuccessStatusCode,
+            "feedback narrows by kind");
+        Check.True((await client.GetAsync(
+                $"/api/v1/portfolios/{portfolioId}/visits/sessions?before={Uri.EscapeDataString(DateTimeOffset.UtcNow.ToString("O"))}")).IsSuccessStatusCode,
+            "and visit sessions page back past the newest");
+
+        // --- sections: a preset applied, a card and span rules round trip, a part cleared ---
+        string sectionKey;
+        using (var admin = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}")))
+            sectionKey = admin.RootElement.GetProperty("content").GetProperty("sections").EnumerateArray().First().GetProperty("key").GetString()!;
+
+        async Task<Guid> Preset(string kind, string spec)
+        {
+            var made = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/presets", new { name = $"r3 {kind}", kind, spec });
+            return made.IsSuccessStatusCode ? await made.Content.ReadFromJsonAsync<Guid>() : Guid.Empty;
+        }
+
+        var grid = await Preset("Layout", """{"primitive":"Grid","grid":{"columns":3,"gapPx":24,"spanRules":[{"index":0,"columnSpan":2,"rowSpan":1,"aspect":{"width":16,"height":9}}]}}""");
+        var card = await Preset("Card", """{"shell":"Glass","aspect":{"width":3,"height":2},"mediaFit":"Cover","slots":["Media","Title","Meta"],"sizing":{"minPx":200,"maxPx":480}}""");
+        var broken = await Preset("Style", "{");
+
+        Check.True((await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/preset", new { presetId = grid })).StatusCode == HttpStatusCode.NoContent,
+            "a layout preset is applied to a section");
+        Check.True((await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/preset", new { presetId = card })).StatusCode == HttpStatusCode.NoContent,
+            "and a card preset - the card spec a section could never carry before");
+        var unreadable = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/preset", new { presetId = broken });
+        Check.True(unreadable.StatusCode == HttpStatusCode.BadRequest && await CodeOf(unreadable) == "preset.shape",
+            "a preset that does not read as its kind is refused rather than half-applied");
+        var nowhere = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/sections/no-such-section/preset", new { presetId = grid });
+        Check.True(nowhere.StatusCode == HttpStatusCode.NotFound && await CodeOf(nowhere) == "section.not_found",
+            $"and applying to a section that does not exist names the miss ({(int)nowhere.StatusCode})");
+
+        using (var admin = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}")))
+        {
+            var section = admin.RootElement.GetProperty("content").GetProperty("sections").EnumerateArray()
+                .First(x => x.GetProperty("key").GetString() == sectionKey);
+            Check.True(section.GetProperty("layout").GetProperty("grid").GetProperty("spanRules").EnumerateArray()
+                           .Any(r => r.GetProperty("columnSpan").GetInt32() == 2 && r.GetProperty("aspect").GetProperty("width").GetInt32() == 16),
+                "the grid's span rules read back, aspect included");
+            Check.True(section.GetProperty("card").GetProperty("shell").GetString() == "Glass"
+                       && section.GetProperty("card").GetProperty("slots").GetArrayLength() == 3,
+                "and the card's shell and slots");
+        }
+
+        Check.True((await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/card")).StatusCode
+                   == HttpStatusCode.NoContent, "a section's card is taken off on purpose");
+        var badPart = await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/colour");
+        Check.True(badPart.StatusCode == HttpStatusCode.BadRequest && await CodeOf(badPart) == "section.part",
+            "and a part that does not exist is refused by name");
+        using (var admin = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}")))
+        {
+            var section = admin.RootElement.GetProperty("content").GetProperty("sections").EnumerateArray()
+                .First(x => x.GetProperty("key").GetString() == sectionKey);
+            Check.True(!section.TryGetProperty("card", out var gone) || gone.ValueKind == JsonValueKind.Null,
+                "after which the section has no card and falls back to its kind's");
+        }
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/sections/{sectionKey}/layout");
+
+        // --- the public site settings and the assistant's switch ---
+        using (var site = await Json(await visitor.GetAsync("/api/v1/public/portfolios/system-probe/site")))
+            Check.True(site.RootElement.ValueKind == JsonValueKind.Object
+                       && site.RootElement.GetProperty("assistantEnabled").GetBoolean()
+                       && site.RootElement.TryGetProperty("indexingEnabled", out _),
+                "a visitor's page reads the settings it honours, the assistant on by default");
+
+        JsonElement settings;
+        using (var owned = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/site")))
+            settings = owned.RootElement.Clone();
+        object SettingsWith(bool assistant) => new
+        {
+            siteName = settings.GetProperty("siteName").GetString(),
+            robots = settings.GetProperty("robots").GetString(),
+            indexingEnabled = settings.GetProperty("indexingEnabled").GetBoolean(),
+            canonicalHost = settings.TryGetProperty("canonicalHost", out var h) ? h.GetString() : null,
+            timeZone = settings.GetProperty("timeZone").GetString(),
+            assistantEnabled = assistant,
+        };
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/site", SettingsWith(false))).StatusCode
+                   == HttpStatusCode.NoContent, "the owner turns the visitor assistant off");
+        var refused = await visitor.PostAsJsonAsync("/api/v1/assistant/conversations",
+            new { portfolioSlug = "system-probe", sessionKey = "r3-switched-off" });
+        Check.True(!refused.IsSuccessStatusCode && await CodeOf(refused) == "assistant.disabled",
+            $"after which a visitor cannot start a conversation, and is told why ({(int)refused.StatusCode} {await CodeOf(refused)})");
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/site", SettingsWith(true))).StatusCode
+                   == HttpStatusCode.NoContent, "and turns it back on");
+    }
+
     private static async Task TheChannelsAreSetUpWithoutSecrets(
         HttpClient client, HttpClient visitor, Guid portfolioId, FolioAppFactory app)
     {
@@ -6567,6 +6875,8 @@ public static class HttpContractTests
             ["portfolioSlug"] = "rubbish-probe",
             ["language"] = "ka",
             ["kind"] = "NewFeedback",
+            // A section key: every portfolio is made with its sections, the work among them.
+            ["key"] = "work",
         };
 
         // Everything else the write surface is addressed by. Without these the sweep skips two

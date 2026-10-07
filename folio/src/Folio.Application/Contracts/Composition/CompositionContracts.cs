@@ -24,13 +24,45 @@ public sealed record MotionSpecDto(
     ScrollBindingDto? Scroll = null,
     MotionSpecDto? ReducedMotionFallback = null);
 
-public sealed record GridSpecDto(int Columns, int GapPx, bool AutoFit = false, bool FlowDense = false);
+public sealed record AspectRatioDto(int Width, int Height);
+
+/// <summary>One cell of a grid that breaks the rhythm: the nth child spans columns and rows.</summary>
+public sealed record SpanRuleDto(int Index, int ColumnSpan, int RowSpan = 1, AspectRatioDto? Aspect = null);
+
+// Three fields the domain has always had and the wire dropped: a grid's span rules, a
+// carousel's wheel behaviour and a scene's lights. Each was stored, read back and rendered by
+// nothing, because no request could set one and no response said what it was.
+
+public sealed record GridSpecDto(
+    int Columns, int GapPx, bool AutoFit = false, bool FlowDense = false,
+    IReadOnlyList<SpanRuleDto>? SpanRules = null);
 
 public sealed record CarouselSpecDto(
     string Axis, bool Loop, string SnapAlign, int PerspectivePx,
-    decimal Depth, int? AutoplayMs, decimal DragInertia, decimal TiltDeg);
+    decimal Depth, int? AutoplayMs, decimal DragInertia, decimal TiltDeg,
+    string Wheel = "ScrollPage");
 
-public sealed record Scene3DSpecDto(int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance);
+public sealed record SceneLightDto(string Kind, string Colour, decimal Intensity, decimal X = 0, decimal Y = 0, decimal Z = 0);
+
+public sealed record Scene3DSpecDto(
+    int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance,
+    IReadOnlyList<SceneLightDto>? Lights = null);
+
+public sealed record SizingDto(int MinPx, int MaxPx);
+
+/// <summary>
+/// How the cards inside a section are drawn: the shell (Flat, Elevated, Outlined, Glass, Bare),
+/// the cover's proportion and fit, which slots appear and in what order, the size a card may
+/// take, and how it moves as it arrives, under the pointer and when pressed.
+///
+/// <para>The domain has held <c>CardSpec</c> since the composition system was written, and
+/// nothing referenced it: no section carried one, no request built one, no page drew one. Five
+/// shells and six slots were a sentence in the brief and a type nobody could reach.</para>
+/// </summary>
+public sealed record CardSpecDto(
+    string Shell, AspectRatioDto Aspect, string MediaFit, IReadOnlyList<string> Slots, SizingDto Sizing,
+    MotionSpecDto? Enter = null, MotionSpecDto? Hover = null, MotionSpecDto? Press = null,
+    int? TitleFontStep = null);
 
 public sealed record StickySpecDto(int TopOffsetPx);
 

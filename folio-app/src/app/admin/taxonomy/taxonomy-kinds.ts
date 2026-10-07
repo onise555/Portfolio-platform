@@ -1,6 +1,7 @@
 import { Observable, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { TaxonomyApi } from './taxonomy-api';
+import { AdminEnums } from '../shared/enums';
 
 /**
  * What differs between the four vocabularies, said once, so the one table and the one form can
@@ -64,9 +65,9 @@ export interface KindSpec {
   remove(id: string): Observable<void>;
 }
 
-/** Mirrors Folio.Domain.Taxonomy.TechCategory; no route lists it. */
+/** Folio.Domain.Taxonomy.TechCategory as the build knows it; `/public/enums` is the authority (see kindSpec). */
 export const TECH_CATEGORIES = ['Language', 'Framework', 'Database', 'Cloud', 'DevOps', 'Testing', 'Ai', 'Other'] as const;
-/** Mirrors Folio.Domain.Taxonomy.ToolCategory; no route lists it. */
+/** Folio.Domain.Taxonomy.ToolCategory as the build knows it; `/public/enums` is the authority (see kindSpec). */
 export const TOOL_CATEGORIES = ['AiVideo', 'AiImage', 'VideoEditing', 'Design', 'Audio', 'Other'] as const;
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -140,19 +141,24 @@ export function toFieldProblem(e: unknown): FieldProblem {
 
 const nullIfBlank = (s: string): string | null => (s.trim() ? s.trim() : null);
 
-export function kindSpec(api: TaxonomyApi, key: KindKey): KindSpec {
+/**
+ * `enums` answers the domain's own category lists once `/public/enums` has been read, so a
+ * category added to the domain is offered here without an edit to this file.
+ */
+export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): KindSpec {
+  const values = <T extends string>(name: string, fallback: readonly T[]) => enums?.values(name, fallback) ?? fallback;
   switch (key) {
     case 'technologies':
       return {
         key, label: 'Technologies', singular: 'technology',
         lead: 'What the work is built with. The site and the icon key are facts about the technology, so they live here once.',
-        nameMax: 60, categories: TECH_CATEGORIES, hasOrder: false,
-        hasPresentation: true, presentationReadable: true, slugReadable: false, slugOptional: false,
+        nameMax: 60, categories: values('TechCategory', TECH_CATEGORIES), hasOrder: false,
+        hasPresentation: true, presentationReadable: true, slugReadable: true, slugOptional: false,
         list: () => api.technologies().pipe(map(xs => xs.map(t => ({
-          id: t.id, name: t.name, slug: null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
         get: id => api.technology(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         }))),
         create: d => api.createTechnology({ name: d.name.trim(), slug: d.slug, category: d.category }),
         update: (id, d) => api.updateTechnology(id, { name: d.name.trim(), slug: d.slug, category: d.category }),
@@ -163,13 +169,13 @@ export function kindSpec(api: TaxonomyApi, key: KindKey): KindSpec {
       return {
         key, label: 'Tools', singular: 'tool',
         lead: 'What the work is made with rather than built on: an editor, a renderer, a generator.',
-        nameMax: 60, categories: TOOL_CATEGORIES, hasOrder: false,
-        hasPresentation: true, presentationReadable: false, slugReadable: false, slugOptional: false,
+        nameMax: 60, categories: values('ToolCategory', TOOL_CATEGORIES), hasOrder: false,
+        hasPresentation: true, presentationReadable: true, slugReadable: true, slugOptional: false,
         list: () => api.tools().pipe(map(xs => xs.map(t => ({
-          id: t.id, name: t.name, slug: null, category: t.category, order: null, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
         get: id => api.tool(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: null, category: t.category, order: null, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         }))),
         create: d => api.createTool({ name: d.name.trim(), slug: d.slug, category: d.category }),
         update: (id, d) => api.updateTool(id, { name: d.name.trim(), slug: d.slug, category: d.category }),

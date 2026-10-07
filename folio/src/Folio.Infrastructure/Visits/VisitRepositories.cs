@@ -16,9 +16,10 @@ public sealed class VisitSessionRepository : IVisitSessionRepository
     public Task<VisitSession?> GetBySession(PortfolioId portfolioId, string sessionId, CancellationToken ct) =>
         _db.VisitSessions.FirstOrDefaultAsync(s => s.PortfolioId == portfolioId && s.SessionId == sessionId, ct);
 
-    public async Task<IReadOnlyList<VisitSession>> ListRecent(PortfolioId portfolioId, int take, CancellationToken ct) =>
+    public async Task<IReadOnlyList<VisitSession>> ListRecent(
+        PortfolioId portfolioId, int take, CancellationToken ct, DateTimeOffset? before = null) =>
         await _db.VisitSessions.AsNoTracking()
-            .Where(s => s.PortfolioId == portfolioId)
+            .Where(s => s.PortfolioId == portfolioId && (before == null || s.LastSeenAt < before))
             .OrderByDescending(s => s.LastSeenAt)
             .Take(take)
             .ToListAsync(ct);

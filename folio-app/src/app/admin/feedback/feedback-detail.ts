@@ -6,6 +6,7 @@ import { Observable, firstValueFrom, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { FeedbackAuthorRights } from './feedback-author-rights';
 import { FEEDBACK_LIMITS, FeedbackAdmin, FeedbackApi, kindLabel } from './feedback-api';
+import { AdminSession } from '../admin-session';
 
 type Section = 'load' | 'consent' | 'screen' | 'decide' | 'withdraw' | 'reply' | 'delete';
 
@@ -50,7 +51,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'withdraw' | 'reply' |
             <dt>Email</dt><dd>{{ f.authorEmail || '—' }}</dd>
             <dt>Role or context</dt><dd>{{ f.content.authorContext || '—' }}</dd>
             <dt>Rating</dt><dd>{{ f.content.rating != null ? f.content.rating + ' of 5' : '—' }}</dd>
-            <dt>About</dt><dd>@if (f.content.workItemId) { <a [routerLink]="['/admin/work', f.content.workItemId]">a piece of work</a> } @else { the portfolio }</dd>
+            <dt>About</dt><dd>@if (f.content.workItemId) { <a [routerLink]="['/admin/work', f.content.workItemId]">{{ f.workTitle || 'a piece of work' }}</a> } @else { the portfolio }</dd>
           </dl>
         </section>
 
@@ -116,8 +117,14 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'withdraw' | 'reply' |
               <div class="actions"><button class="button button--quiet" type="button" (click)="withdraw()" [disabled]="busy() || !withdrawReason().trim()">Withdraw from the site</button></div>
             }
             @default {
-              <p class="note">{{ f.status }}.@if (f.rejectionReason) { Reason: {{ f.rejectionReason }} }</p>
+              <p class="note">{{ f.withdrawn ? 'Withdrawn from the site after it was published' : f.status }}.@if (f.rejectionReason) { Reason: {{ f.rejectionReason }} }</p>
             }
+          }
+          @if (f.publishedAt || f.moderatedAt) {
+            <dl class="facts">
+              @if (f.publishedAt) { <dt>Published</dt><dd>{{ f.publishedAt | date: 'd MMM yyyy, HH:mm' }}</dd> }
+              @if (f.moderatedAt) { <dt>Decided</dt><dd>{{ f.moderatedAt | date: 'd MMM yyyy, HH:mm' }}@if (f.moderatedBy) { , {{ moderator(f.moderatedBy) }} }</dd> }
+            </dl>
           }
           @if (notes()['decide']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
         </section>
@@ -171,6 +178,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'withdraw' | 'reply' |
 })
 export class FeedbackDetail {
   private readonly api = inject(FeedbackApi);
+  private readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -266,6 +274,11 @@ export class FeedbackDetail {
 
   onErased(count: number): void {
     if (count > 0) void this.router.navigate(['/admin/feedback']);
+  }
+
+  /** Who decided: you, or another account on this installation (the API names an id, not a person). */
+  moderator(id: string): string {
+    return id === this.session.user()?.userId ? 'by you' : 'by another account';
   }
 
   sourceLabel(source: string): string {

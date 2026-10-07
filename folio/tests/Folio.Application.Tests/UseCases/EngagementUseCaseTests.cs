@@ -68,7 +68,7 @@ public static class EngagementUseCaseTests
             "and keeps where it came from, as a country and a host");
         w.Feedback.Items.Remove(placedRow.Id);
 
-        var list = new ListFeedbackHandler(w.Feedback, w.Portfolios);
+        var list = new ListFeedbackHandler(w.Feedback, w.Portfolios, w.Work);
         var queue = await list.Handle(new ListFeedbackQuery(owner, portfolioId, "Pending", null, null), default);
         Check.True(queue.Value.TotalCount == 2,
             "the moderation queue shows both pending items, consented or not");
@@ -245,7 +245,7 @@ public static class EngagementUseCaseTests
 
         // The view log: one row per opening, with where it came from reduced to what SPEC §4.4
         // allows - a country code and a host, never a path and never an address.
-        var views = new ListShareLinkViewsHandler(w.Links, w.Portfolios);
+        var views = new ListShareLinkViewsHandler(w.Links, w.Portfolios, w.Work);
         var logged = await views.Handle(new ListShareLinkViewsQuery(owner, link.Value.ShareLinkId), default);
         Check.True(logged.IsSuccess && logged.Value.Count == 1, "an opening is one row in the view log");
         Check.True(logged.Value[0] is { Country: "DE", ReferrerHost: "www.linkedin.com", WorkSlug: null, Lens: "Recruiter" },

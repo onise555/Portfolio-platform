@@ -118,7 +118,7 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
 
 public sealed record ListWorkItemsQuery(
     Guid ActorId, Guid PortfolioId, string? Facets, string? DisciplineIds, string? TagIds,
-    int? Page, int? Size)
+    int? Page, int? Size, string? State = null, string? Text = null)
     : IQuery<Page<WorkItemSummaryDto>>;
 
 public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>>
@@ -140,15 +140,33 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
         var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
         if (filter.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(filter.Error);
 
+        PublicationState? state = null;
+        if (!string.IsNullOrWhiteSpace(q.State))
+        {
+            if (!Enum.TryParse<PublicationState>(q.State.Trim(), ignoreCase: true, out var parsed)
+                || !Enum.IsDefined(parsed))
+                return Result<Page<WorkItemSummaryDto>>.Fail(new Error("filter.state",
+                    $"A state is one of {string.Join(", ", Enum.GetNames<PublicationState>())}; leave it out for every state."));
+            state = parsed;
+        }
+
+        // Words beyond the limit are dropped rather than refused, as search drops them: a long
+        // phrase should narrow badly, not fail.
+        var text = q.Text?.Trim();
+        if (text is { Length: > WorkListNarrowing.MaxText }) text = text[..WorkListNarrowing.MaxText];
+
         var page = await _work.ListByPortfolio(
-            portfolio.Value.Id, filter.Value, publishedOnly: false, PageRequest.Of(q.Page, q.Size), ct);
+            portfolio.Value.Id, filter.Value, publishedOnly: false, PageRequest.Of(q.Page, q.Size), ct,
+            new WorkListNarrowing(state, text));
 
         return Result<Page<WorkItemSummaryDto>>.Ok(page.Map(WorkItemProjection.ToSummary));
     }
 }
 
+/// <summary><paramref name="Language"/> is the language the cards are read in; null is each piece's own.</summary>
 public sealed record ListPublishedWorkQuery(
-    string PortfolioSlug, string? Facets, string? DisciplineIds, string? TagIds, int? Page, int? Size)
+    string PortfolioSlug, string? Facets, string? DisciplineIds, string? TagIds, int? Page, int? Size,
+    string? Language = null)
     : IQuery<Page<WorkItemSummaryDto>>;
 
 public sealed class ListPublishedWorkHandler : IQueryHandler<ListPublishedWorkQuery, Page<WorkItemSummaryDto>>
@@ -174,7 +192,7 @@ public sealed class ListPublishedWorkHandler : IQueryHandler<ListPublishedWorkQu
         var page = await _work.ListByPortfolio(
             portfolio.Id, filter.Value, publishedOnly: true, PageRequest.Of(q.Page, q.Size), ct);
 
-        return Result<Page<WorkItemSummaryDto>>.Ok(page.Map(WorkItemProjection.ToSummary));
+        return Result<Page<WorkItemSummaryDto>>.Ok(page.Map(r => WorkItemProjection.ToSummary(r, q.Language)));
     }
 }
 
@@ -250,7 +268,7 @@ public sealed class RemoveTranslationHandler : ICommandHandler<RemoveTranslation
 
 public sealed record ListPublishedWorkByCursorQuery(
     string PortfolioSlug, string? Facets, string? DisciplineIds, string? TagIds,
-    string? Cursor, int? Size) : IQuery<CursorPage<WorkItemSummaryDto>>;
+    string? Cursor, int? Size, string? Language = null) : IQuery<CursorPage<WorkItemSummaryDto>>;
 
 public sealed class ListPublishedWorkByCursorHandler
     : IQueryHandler<ListPublishedWorkByCursorQuery, CursorPage<WorkItemSummaryDto>>
@@ -292,6 +310,10 @@ public sealed class ListPublishedWorkByCursorHandler
             : null;
 
         return Result<CursorPage<WorkItemSummaryDto>>.Ok(new CursorPage<WorkItemSummaryDto>(
-            items.Select(w => WorkItemProjection.ToSummary(w)).ToList(), next));
+            items.Select(w =>
+            {
+                var text = w.InLanguage(q.Language);
+                return WorkItemProjection.ToSummary(w) with { Title = text.Title, Summary = text.Summary, PrimaryLanguage = text.Language };
+            }).ToList(), next));
     }
 }

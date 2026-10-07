@@ -18,11 +18,13 @@ public sealed class ListShareLinkViewsHandler : IQueryHandler<ListShareLinkViews
 
     private readonly IShareLinkRepository _links;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
 
-    public ListShareLinkViewsHandler(IShareLinkRepository links, IPortfolioRepository portfolios)
+    public ListShareLinkViewsHandler(IShareLinkRepository links, IPortfolioRepository portfolios, IWorkItemRepository work)
     {
         _links = links;
         _portfolios = portfolios;
+        _work = work;
     }
 
     public async Task<Result<IReadOnlyList<ShareLinkViewDto>>> Handle(ListShareLinkViewsQuery q, CancellationToken ct)
@@ -35,8 +37,16 @@ public sealed class ListShareLinkViewsHandler : IQueryHandler<ListShareLinkViews
 
         var take = Math.Clamp(q.Take, 1, MaxTake);
         var views = await _links.ListViews(link.Id, take, ct);
+
+        // Titles by slug, read once for the list and only when a piece was read through the link.
+        var titles = views.Any(v => v.WorkSlug is not null)
+            ? (await _work.ListAll(link.PortfolioId, publishedOnly: false, ct))
+                .ToDictionary(w => w.Slug.Value, w => w.Title, StringComparer.Ordinal)
+            : new Dictionary<string, string>(StringComparer.Ordinal);
+
         return Result<IReadOnlyList<ShareLinkViewDto>>.Ok(views
-            .Select(v => new ShareLinkViewDto(v.OpenedAt, v.Lens.ToString(), v.Country, v.ReferrerHost, v.WorkSlug))
+            .Select(v => new ShareLinkViewDto(v.OpenedAt, v.Lens.ToString(), v.Country, v.ReferrerHost, v.WorkSlug,
+                v.WorkSlug is { } slug ? titles.GetValueOrDefault(slug) : null))
             .ToList());
     }
 }

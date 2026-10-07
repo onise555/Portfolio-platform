@@ -130,13 +130,19 @@ public sealed class UpdateThreadHandler : ICommandHandler<UpdateThreadCommand, b
 {
     private readonly IThreadRepository _threads;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IRedirectRepository _redirects;
     private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
 
-    public UpdateThreadHandler(IThreadRepository threads, IPortfolioRepository portfolios, IUnitOfWork uow)
+    public UpdateThreadHandler(
+        IThreadRepository threads, IPortfolioRepository portfolios, IRedirectRepository redirects,
+        IUnitOfWork uow, IDateTimeProvider clock)
     {
         _threads = threads;
         _portfolios = portfolios;
+        _redirects = redirects;
         _uow = uow;
+        _clock = clock;
     }
 
     public async Task<Result<bool>> Handle(UpdateThreadCommand c, CancellationToken ct)
@@ -165,11 +171,19 @@ public sealed class UpdateThreadHandler : ICommandHandler<UpdateThreadCommand, b
         var renamed = thread.Rename(c.Title, c.Claim);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
+        // The old address answers with the new one: a throughline is in the sitemap now, so its
+        // address is held by search engines as well as by whoever it was sent to.
+        var previous = thread.Slug.Value;
         var readdressed = thread.ChangeSlug(slug.Value);
         if (readdressed.IsFailure) return Result<bool>.Fail(readdressed.Error);
 
         var reordered = thread.Reorder(c.Order);
         if (reordered.IsFailure) return Result<bool>.Fail(reordered.Error);
+
+        // Last, once nothing else can refuse the edit, so a refused save writes no redirect.
+        var kept = await AddressMoves.Record(_redirects, thread.PortfolioId,
+            PublicPaths.Thread(previous), PublicPaths.Thread(slug.Value.Value), _clock, ct);
+        if (kept.IsFailure) return Result<bool>.Fail(kept.Error);
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
@@ -318,7 +332,8 @@ public static class ThreadMapper
             t.Evidence
                 .Select(e => new ThreadEvidenceDto(e.Work.Value, e.Discipline.Value, e.Note, e.Anchor?.Value))
                 .ToList(),
-            text.Language ?? defaultLocale);
+            text.Language ?? defaultLocale,
+            t.Translations.Select(x => x.Language).OrderBy(l => l, StringComparer.Ordinal).ToList());
     }
 
     public static Result<List<ThreadEvidence>> ToDomain(IReadOnlyList<ThreadEvidenceDto> dtos)

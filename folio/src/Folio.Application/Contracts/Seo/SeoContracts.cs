@@ -37,7 +37,10 @@ public sealed record VideoSiteMapEntryDto(
 
 public sealed record VideoSiteMapDto(IReadOnlyList<VideoSiteMapEntryDto> Entries);
 
-public sealed record ConversationTurnDto(int Order, string Role, string Text, DateTimeOffset At);
+public sealed record ConversationTurnDto(
+    int Order, string Role, string Text, DateTimeOffset At,
+    // What this answer was grounded in; a transcript read later keeps every answer's links.
+    IReadOnlyList<string>? Citations = null);
 
 /// <summary>What a tool did when it ran: the sentence the transcript records, and a link when there is one.</summary>
 public sealed record ToolOutcomeDto(string Tool, string Summary, string? Url = null, Guid? Id = null);
@@ -57,7 +60,11 @@ public sealed record ConversationDto(
     IReadOnlyList<string>? Citations = null,
     // What a confirmation-free tool just did (show_project, download_cv): the renderer acts on
     // it - opens the piece, offers the file - and the transcript keeps the sentence.
-    ToolOutcomeDto? Outcome = null);
+    ToolOutcomeDto? Outcome = null,
+    // The key that continues the conversation. Only ever on the owner's read of their own
+    // copilot conversation, so one begun in another tab can be carried on here; a visitor's key
+    // is theirs, never handed to anyone, the owner included.
+    string? SessionKey = null);
 
 /// <summary>One conversation in the owner's list of transcripts (SPEC §3.2, §11).</summary>
 public sealed record ConversationSummaryDto(
@@ -118,7 +125,8 @@ public sealed record RelatedCandidate(
     IReadOnlyList<Folio.Domain.Common.DisciplineId> Disciplines,
     int SharedThreads, int SharedTechnologies, int SharedTags,
     DateTimeOffset? PublishedAt,
-    Abstractions.CoverImageRow? Cover = null);
+    Abstractions.CoverImageRow? Cover = null,
+    IReadOnlyList<Folio.Domain.Work.Translation>? Translations = null);
 
 /// <summary>
 /// <paramref name="Reason"/> is part of the contract, not decoration: ARCHITECTURE 02.3 asks for

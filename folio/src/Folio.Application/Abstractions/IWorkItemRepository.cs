@@ -18,8 +18,13 @@ public interface IWorkItemRepository
     Task<WorkItem?> GetBySlug(PortfolioId portfolioId, string slug, CancellationToken ct);
     Task<bool> SlugExists(PortfolioId portfolioId, string slug, CancellationToken ct);
 
+    /// <summary>
+    /// A page of rows. <paramref name="narrowing"/> is the owner's: a state and words, which the
+    /// public lists never send.
+    /// </summary>
     Task<Page<WorkItemListRow>> ListByPortfolio(
-        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct);
+        PortfolioId portfolioId, WorkFilter filter, bool publishedOnly, PageRequest page, CancellationToken ct,
+        WorkListNarrowing? narrowing = null);
 
     /// <summary>Unpaged, for cascade deletes and sitemap generation only.</summary>
     Task<IReadOnlyList<WorkItem>> ListAll(PortfolioId portfolioId, bool publishedOnly, CancellationToken ct);
@@ -94,4 +99,18 @@ public sealed record WorkItemListRow(
     IReadOnlyList<Guid>? Tags = null,
     // Up to three short facts chosen from the facets (see WorkFacts): what a card says on its
     // meta line without a request per card.
-    IReadOnlyList<string>? Facts = null);
+    IReadOnlyList<string>? Facts = null,
+    // When a draft will publish itself, so the owner's list can say so; null on everything live.
+    DateTimeOffset? ScheduledPublishAt = null,
+    // The title and summary in every language the owner wrote, so a reader who asked for one
+    // sees the cards in it - the same fallback a single piece applies, from the same column.
+    IReadOnlyList<Folio.Domain.Work.Translation>? Translations = null);
+
+/// <summary>
+/// The owner's narrowing of their own list: one state, and words the title or summary contains.
+/// A hundred pieces is a list nobody scrolls; "the drafts that mention Unity" is the question.
+/// </summary>
+public sealed record WorkListNarrowing(PublicationState? State = null, string? Text = null)
+{
+    public const int MaxText = 100;
+}

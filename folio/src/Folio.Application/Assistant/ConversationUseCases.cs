@@ -39,16 +39,18 @@ public sealed class StartConversationHandler : ICommandHandler<StartConversation
     private readonly IConversationRepository _conversations;
     private readonly IPortfolioRepository _portfolios;
     private readonly IUserRepository _users;
+    private readonly ISiteSettingsRepository _settings;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
 
     public StartConversationHandler(
         IConversationRepository conversations, IPortfolioRepository portfolios,
-        IUserRepository users, IUnitOfWork uow, IDateTimeProvider clock)
+        IUserRepository users, ISiteSettingsRepository settings, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _conversations = conversations;
         _portfolios = portfolios;
         _users = users;
+        _settings = settings;
         _uow = uow;
         _clock = clock;
     }
@@ -74,6 +76,11 @@ public sealed class StartConversationHandler : ICommandHandler<StartConversation
                 ownerId = actor.Value.Id;
             }
         }
+
+        // The owner's switch is for visitors; the owner's own copilot is not theirs to turn off here.
+        if (face == ConversationFace.Visitor && await _settings.ForPortfolio(portfolio.Id, ct) is { AssistantEnabled: false })
+            return Result<ConversationDto>.Fail(new Error("assistant.disabled",
+                "The owner has turned the assistant off; write to them through the contact page instead."));
 
         var conversation = Conversation.Create(portfolio.Id, face, c.SessionKey, _clock, ownerId);
         if (conversation.IsFailure) return Result<ConversationDto>.Fail(conversation.Error);
@@ -119,7 +126,7 @@ public sealed class SendMessageHandler : ICommandHandler<SendMessageCommand, Con
         var reply = await _responder.Respond(conversation, c.Text, ct);
         if (reply.IsFailure) return Result<ConversationDto>.Fail(reply.Error);
 
-        var answered = conversation.AddTurn(TurnRole.Assistant, reply.Value.Text, _clock);
+        var answered = conversation.AddTurn(TurnRole.Assistant, reply.Value.Text, _clock, reply.Value.Citations);
         if (answered.IsFailure) return Result<ConversationDto>.Fail(answered.Error);
 
         // A tool that reaches nobody - open a piece, hand over the CV file - runs at once and
@@ -273,7 +280,10 @@ public sealed class ReadConversationHandler : IQueryHandler<ReadConversationQuer
         if (conversation is null || conversation.PortfolioId != portfolio.Value.Id)
             return Result<ConversationDto>.Fail(ApplicationErrors.ConversationNotFound);
 
-        return Result<ConversationDto>.Ok(ConversationMapper.FromDomain(conversation));
+        var dto = ConversationMapper.FromDomain(conversation);
+        return Result<ConversationDto>.Ok(conversation.Face == ConversationFace.Owner && conversation.OwnerId?.Value == q.ActorId
+            ? dto with { SessionKey = conversation.SessionKey }
+            : dto);
     }
 }
 
@@ -455,7 +465,7 @@ public static class ConversationMapper
     public static ConversationDto FromDomain(Conversation c) =>
         new(c.Id.Value, c.Face.ToString(), c.ExpiresAt,
             c.Turns.OrderBy(t => t.Order)
-                .Select(t => new ConversationTurnDto(t.Order, t.Role.ToString(), t.Text, t.At))
+                .Select(t => new ConversationTurnDto(t.Order, t.Role.ToString(), t.Text, t.At, t.Citations))
                 .ToList(),
             c.Pending is { } p ? new PendingActionDto(p.Tool, p.Arguments, p.RequestedAt) : null);
 }

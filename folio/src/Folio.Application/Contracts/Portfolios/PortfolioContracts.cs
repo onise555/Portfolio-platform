@@ -37,7 +37,10 @@ public sealed record WorkFilterDto(
 public sealed record SectionDto(
     string Kind, string Key, int Order, bool IsVisible, string? Title, WorkFilterDto? Filter = null,
     LayoutSpecDto? Layout = null, MotionSpecDto? Motion = null, StyleSpecDto? Style = null,
-    LensSpecDto? Lens = null);
+    LensSpecDto? Lens = null,
+    // How the section's cards are drawn - shell, aspect, slots, card motion. Null is the
+    // section kind's own card.
+    CardSpecDto? Card = null);
 
 /// <summary>
 /// A skill, and the practices it was proved in. Without the attribution "C#" appears once and

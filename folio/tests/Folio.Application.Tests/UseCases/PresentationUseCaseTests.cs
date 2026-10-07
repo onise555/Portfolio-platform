@@ -319,13 +319,16 @@ public static class PresentationUseCaseTests
 
         var sitemap = await new GetSiteMapHandler(w.Timestamps)
             .Handle(new GetSiteMapQuery("onise-dev"), default);
-        Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/p/onise-dev",
-            "sitemap lists the portfolio and its published work");
+        Check.True(sitemap.Value.Entries.Count >= 2 && sitemap.Value.Entries[0].Path == "/"
+                   && sitemap.Value.Entries.Any(e => e.Path.StartsWith("/work/", StringComparison.Ordinal)),
+            "sitemap lists the portfolio and its published work, by the site's own addresses");
+        Check.True(sitemap.Value.Entries.All(e => !e.Path.StartsWith("/p/", StringComparison.Ordinal)),
+            "and none of them in the /p/ shape the site never served");
 
         // SCHEMA warned about this and the fields were added without the sitemap being rewired to
         // them: a page edited after publication kept its original lastmod, so a crawler was told
         // nothing had changed and the edit waited for a recrawl that had no reason to come.
-        var itemEntry = sitemap.Value.Entries.First(e => e.Path != "/p/onise-dev");
+        var itemEntry = sitemap.Value.Entries.First(e => e.Path.StartsWith("/work/", StringComparison.Ordinal));
         var publishedAt = itemEntry.LastModified;
 
         var edited = w.Clock.UtcNow.AddDays(30);
@@ -442,7 +445,7 @@ public static class PresentationUseCaseTests
             "llms.txt carries identity and work sections for an agent to quote");
 
         w.Search.Hits.Add(new SearchHitDto("Software", Guid.NewGuid(), "Subtitle Translator",
-            "Chrome MV3 extension.", "/p/onise-dev/subtitle-translator"));
+            "Chrome MV3 extension.", "/work/subtitle-translator"));
 
         var search = new SearchPortfolioHandler(w.Portfolios, w.Search);
         Check.Fails(await search.Handle(new SearchPortfolioQuery("onise-dev", "a", null, null), default),

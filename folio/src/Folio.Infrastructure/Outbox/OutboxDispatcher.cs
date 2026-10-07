@@ -226,6 +226,18 @@ public sealed class OutboxDispatcher : BackgroundService
                     "Outbox {EventType} {MessageId} dispatched to {HandlerCount} handler(s).",
                     message.Type, message.MessageId, matching.Count);
             }
+            catch (OutboxDeferredException deferred)
+            {
+                // Not a failure: no attempt counted, no error kept. The handlers that already ran
+                // are recorded above and are skipped when the message comes round again.
+                message.NextAttemptAt = deferred.Until > now ? deferred.Until : now;
+                message.LastError = null;
+                Release(message);
+
+                _logger.LogInformation(
+                    "Outbox {EventType} {MessageId} deferred until {Until}: {Reason}",
+                    message.Type, message.MessageId, deferred.Until, deferred.Message);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 message.Attempts++;

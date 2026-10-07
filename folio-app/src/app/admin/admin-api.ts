@@ -71,8 +71,15 @@ export class AdminApi {
 
   // --- the work -------------------------------------------------------------------------------
 
-  work(portfolioId: string, page = 1, size = 50): Observable<Page<WorkItemSummary>> {
-    const params = new HttpParams().set('page', page).set('size', size);
+  /**
+   * Every piece, drafts included, narrowed when asked: one `state` (Draft, Published, Archived),
+   * words the title or summary contains (`q`), and facet kinds.
+   */
+  work(portfolioId: string, page = 1, size = 50, filter: { state?: string | null; q?: string | null; facets?: readonly string[] | null } = {}): Observable<Page<WorkItemSummary>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (filter.state) params = params.set('state', filter.state);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    if (filter.facets?.length) params = params.set('facets', filter.facets.join(','));
     return this.http.get<Page<WorkItemSummary>>(`${this.base}/portfolios/${portfolioId}/work`, { params }).pipe(catchError(toProblem));
   }
 
@@ -123,8 +130,11 @@ export class AdminApi {
     return this.http.post<MediaAsset>(`${this.base}/media/upload`, form).pipe(catchError(toProblem));
   }
 
-  media(page = 1, size = 60): Observable<Page<MediaAsset>> {
-    const params = new HttpParams().set('page', page).set('size', size);
+  /** The library, narrowed by kind (Image, Video, Model) and by words in the alt text, title or file name. */
+  media(page = 1, size = 60, filter: { kind?: string | null; q?: string | null } = {}): Observable<Page<MediaAsset>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (filter.kind) params = params.set('kind', filter.kind);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
     return this.http.get<Page<MediaAsset>>(`${this.base}/media`, { params }).pipe(catchError(toProblem));
   }
 

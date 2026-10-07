@@ -7,18 +7,21 @@ using Folio.Domain.Work;
 
 namespace Folio.Application.Feedbacks;
 
-public sealed record ListFeedbackQuery(Guid ActorId, Guid PortfolioId, string? Status, int? Page, int? Size)
+public sealed record ListFeedbackQuery(
+    Guid ActorId, Guid PortfolioId, string? Status, int? Page, int? Size, string? Kind = null)
     : IQuery<Page<FeedbackAdminDto>>;
 
 public sealed class ListFeedbackHandler : IQueryHandler<ListFeedbackQuery, Page<FeedbackAdminDto>>
 {
     private readonly IFeedbackRepository _feedback;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
 
-    public ListFeedbackHandler(IFeedbackRepository feedback, IPortfolioRepository portfolios)
+    public ListFeedbackHandler(IFeedbackRepository feedback, IPortfolioRepository portfolios, IWorkItemRepository work)
     {
         _feedback = feedback;
         _portfolios = portfolios;
+        _work = work;
     }
 
     public async Task<Result<Page<FeedbackAdminDto>>> Handle(ListFeedbackQuery q, CancellationToken ct)
@@ -29,10 +32,20 @@ public sealed class ListFeedbackHandler : IQueryHandler<ListFeedbackQuery, Page<
         var status = Mapping.ToOptionalEnum<ModerationStatus>(q.Status, "feedback.status");
         if (status.IsFailure) return Result<Page<FeedbackAdminDto>>.Fail(status.Error);
 
-        var page = await _feedback.ListByPortfolio(
-            portfolio.Value.Id, status.Value, PageRequest.Of(q.Page, q.Size), ct);
+        var kind = Mapping.ToOptionalEnum<FeedbackKind>(q.Kind, "feedback.kind");
+        if (kind.IsFailure) return Result<Page<FeedbackAdminDto>>.Fail(kind.Error);
 
-        return Result<Page<FeedbackAdminDto>>.Ok(page.Map(EngagementProjection.ToAdmin));
+        var page = await _feedback.ListByPortfolio(
+            portfolio.Value.Id, status.Value, PageRequest.Of(q.Page, q.Size), ct, kind.Value);
+
+        // The titles of the pieces feedback is about, in one read for the page rather than one
+        // per row - and only when a row on this page is about a piece at all.
+        var titles = page.Items.Any(f => f.Target.WorkItemId is not null)
+            ? (await _work.ListAll(portfolio.Value.Id, publishedOnly: false, ct)).ToDictionary(w => w.Id, w => w.Title)
+            : new Dictionary<WorkItemId, string>();
+
+        return Result<Page<FeedbackAdminDto>>.Ok(page.Map(f => EngagementProjection.ToAdmin(f,
+            f.Target.WorkItemId is { } id ? titles.GetValueOrDefault(id) : null)));
     }
 }
 

@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { Icon, IconName } from 'design';
 import { ApiProblem } from '../../core/api/models';
 import { Contact, PORTFOLIO_LIMITS, PortfolioApi, SOCIAL_KINDS, SocialLink, phoneProblem } from './portfolio-api';
+import { AdminEnums } from '../shared/enums';
 
 /** The icon each social kind is drawn with on the site, so the form shows the same mark. */
 const KIND_ICONS: Record<string, IconName> = {
@@ -73,13 +74,15 @@ const KIND_ICONS: Record<string, IconName> = {
   `
 })
 export class ContactPanel {
+  private readonly enums = inject(AdminEnums);
   private readonly api = inject(PortfolioApi);
 
   readonly portfolioId = input.required<string>();
   readonly contact = input.required<Contact>();
   readonly saved = output<void>();
 
-  readonly kinds = SOCIAL_KINDS;
+  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
+  get kinds() { return this.enums.values('SocialKind', SOCIAL_KINDS); }
   readonly limits = PORTFOLIO_LIMITS;
 
   readonly email = signal('');

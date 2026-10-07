@@ -13,9 +13,10 @@ public sealed class FakeVisitSessionRepository : IVisitSessionRepository
     public Task<VisitSession?> GetBySession(PortfolioId portfolioId, string sessionId, CancellationToken ct) =>
         Task.FromResult(Items.FirstOrDefault(s => s.PortfolioId == portfolioId && s.SessionId == sessionId));
 
-    public Task<IReadOnlyList<VisitSession>> ListRecent(PortfolioId portfolioId, int take, CancellationToken ct) =>
+    public Task<IReadOnlyList<VisitSession>> ListRecent(
+        PortfolioId portfolioId, int take, CancellationToken ct, DateTimeOffset? before = null) =>
         Task.FromResult<IReadOnlyList<VisitSession>>(Items
-            .Where(s => s.PortfolioId == portfolioId)
+            .Where(s => s.PortfolioId == portfolioId && (before == null || s.LastSeenAt < before))
             .OrderByDescending(s => s.LastSeenAt)
             .Take(take)
             .ToList());

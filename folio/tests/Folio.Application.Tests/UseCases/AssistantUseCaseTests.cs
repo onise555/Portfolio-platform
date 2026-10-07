@@ -26,7 +26,7 @@ public static class AssistantUseCaseTests
         var slug = w.Portfolios.Items[new PortfolioId(portfolioId)].Slug.Value;
         var responder = new ScriptedResponder();
         var tools = new RecordingToolExecutor();
-        var start = new StartConversationHandler(w.Conversations, w.Portfolios, w.Users, w.Uow, w.Clock);
+        var start = new StartConversationHandler(w.Conversations, w.Portfolios, w.Users, w.Settings, w.Uow, w.Clock);
         var send = new SendMessageHandler(w.Conversations, responder, tools, w.Uow, w.Clock);
         var confirm = new ConfirmActionHandler(w.Conversations, tools, w.Uow, w.Clock);
 

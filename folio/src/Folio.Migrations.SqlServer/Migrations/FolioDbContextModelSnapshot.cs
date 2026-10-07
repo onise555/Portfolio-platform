@@ -871,6 +871,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AssistantEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("CanonicalHost")
                         .HasMaxLength(253)
                         .HasColumnType("nvarchar(253)");

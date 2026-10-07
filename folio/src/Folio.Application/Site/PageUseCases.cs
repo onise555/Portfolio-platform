@@ -203,13 +203,19 @@ public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
 {
     private readonly IPageRepository _pages;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IRedirectRepository _redirects;
     private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
 
-    public UpdatePageHandler(IPageRepository pages, IPortfolioRepository portfolios, IUnitOfWork uow)
+    public UpdatePageHandler(
+        IPageRepository pages, IPortfolioRepository portfolios, IRedirectRepository redirects,
+        IUnitOfWork uow, IDateTimeProvider clock)
     {
         _pages = pages;
         _portfolios = portfolios;
+        _redirects = redirects;
         _uow = uow;
+        _clock = clock;
     }
 
     public async Task<Result<bool>> Handle(UpdatePageCommand c, CancellationToken ct)
@@ -227,8 +233,18 @@ public sealed class UpdatePageHandler : ICommandHandler<UpdatePageCommand, bool>
         var renamed = page.Value.Rename(c.Title, c.Order, c.ShowInFooter, c.ShowInHeader);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
+        // A published page that moves leaves its old address answering with the new one; a
+        // draft has no address anybody holds.
+        var previous = page.Value.Slug.Value;
         var moved = page.Value.ChangeSlug(slug.Value);
         if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+
+        if (page.Value.State == PublicationState.Published)
+        {
+            var kept = await AddressMoves.Record(_redirects, page.Value.PortfolioId,
+                PublicPaths.Page(previous), PublicPaths.Page(slug.Value.Value), _clock, ct);
+            if (kept.IsFailure) return Result<bool>.Fail(kept.Error);
+        }
 
         var seo = SeoMetadata.Create(c.MetaTitle, c.MetaDescription,
             c.OgImageId is { } og ? new MediaId(og) : null);
@@ -393,6 +409,7 @@ public static class PageMapper
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             text.Blocks.Select(BlockMapper.FromDomain).ToList(),
             media ?? [],
-            text.Language ?? defaultLocale);
+            text.Language ?? defaultLocale,
+            p.Translations.Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList());
     }
 }

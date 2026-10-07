@@ -50,12 +50,13 @@ public static class VisitEndpoints
             .WithSummary("Totals and top lists for the last ?days= days (default 30), from the daily "
                          + "rollups - so it answers the same after the raw sessions have been forgotten.");
 
-        owner.MapGet("/sessions", (Guid portfolioId, int? take, ICurrentUser user,
+        owner.MapGet("/sessions", (Guid portfolioId, int? take, DateTimeOffset? before, ICurrentUser user,
                 IQueryHandler<ListRecentVisitSessionsQuery, IReadOnlyList<VisitSessionDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListRecentVisitSessionsQuery(actor, portfolioId, take), ct)))
+            user.Guarded(actor => h.Ask(new ListRecentVisitSessionsQuery(actor, portfolioId, take, before), ct)))
             .WithName("ListVisitSessions")
             .Produces<IReadOnlyList<VisitSessionDto>>(StatusCodes.Status200OK)
-            .WithSummary("The most recent sessions (?take=, default 50): buckets, counts and paths. Nothing a person could be recognised by.");
+            .WithSummary("The most recent sessions (?take=, default 50; ?before=<lastSeenAt of the last row> for the page "
+                         + "after): buckets, counts and paths. Nothing a person could be recognised by.");
 
         owner.MapGet("/stream", async (Guid portfolioId, ICurrentUser user,
             IQueryHandler<OpenVisitStreamQuery, bool> h, IVisitStream stream,

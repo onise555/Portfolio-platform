@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { Pager, Paged } from '../shell/pager';
 import { RouterLink } from '@angular/router';
 import { Feedback, PortfolioSection, WorkItemSummary } from '../../core/api/models';
 import { SECTION_TITLES, SECTION_ICONS } from './labels';
@@ -13,7 +14,7 @@ import { Icon } from 'design';
  */
 @Component({
   selector: 'folio-testimonials-section',
-  imports: [RouterLink, DatePipe, Icon],
+  imports: [RouterLink, DatePipe, Icon, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -23,7 +24,7 @@ import { Icon } from 'design';
     </h2>
 
     <div class="section__body">
-      <ul class="rows">
+      <ul class="rows spec-items">
         @for (f of shown(); track f.id) {
           <li class="row quote">
             <blockquote class="quote__body">
@@ -56,11 +57,13 @@ import { Icon } from 'design';
           <li class="section__empty">Nothing said yet.</li>
         }
       </ul>
-      @if (teaser() && feedback().length > shown().length) {
+      @if (teaser() && total() > shown().length) {
         <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
-          {{ feedback().length - shown().length }} more →
+          {{ total() - shown().length }} more →
         </a>
       }
+      <!-- In full, past the first page: the rest a page at a time, from the paged route. -->
+      @if (!teaser() && page(); as pg) { <folio-pager [page]="pg" label="Pages of references" previous="Earlier" next="More" (go)="go.emit($event)" /> }
     </div>
   `,
   styles: `
@@ -111,6 +114,12 @@ export class TestimonialsSection {
   /** The work items known to the page, so "about Signal Loss" can be a link. */
   readonly work = input<readonly WorkItemSummary[]>([]);
   readonly density = input<'teaser' | 'full'>('full');
+  /** The page these came from, so the full section can page; null shows what it was given. */
+  readonly page = input<Paged | null>(null);
+  readonly go = output<number>();
+
+  /** Everything published, not only this page of it. */
+  readonly total = computed(() => this.page()?.totalCount ?? this.feedback().length);
 
   readonly title = SECTION_TITLES.Testimonials;
   readonly icon = SECTION_ICONS.Testimonials;

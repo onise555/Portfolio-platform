@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**532 fields** on **83 schemas** from **28 public GET routes**: 399 shown, 76 spec, 13 head, 44 mechanics.
+**580 fields** on **90 schemas** from **31 public GET routes**: 398 shown, 104 spec, 25 head, 53 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -46,7 +46,7 @@ Four destinations:
 | `SectionDto` | `kind`, `order`, `isVisible`, `key` | `folio-section-host` — dispatch, order, visibility, anchor |
 | `SectionDto` | `title` | every section component — the heading |
 | `SectionDto` | `filter` | `folio-work-section` — the query the section runs |
-| `SectionDto` | `layout`, `motion`, `style`, `lens` | spec — applied by `folio-section-host` |
+| `SectionDto` | `layout`, `motion`, `style`, `lens`, `card` | spec — applied by `folio-section-host` |
 | `WorkFilterDto` | `facets`, `disciplineIds`, `tagIds` | `folio-work-section` — the facets, disciplines and tags the section asks `/work` for |
 | `SkillDto` | `technologyName`, `tier`, `level`, `note` | About › `folio-skills-section` — name, tier, level, note |
 | `SkillDto` | `evidence` | mechanics — the work ids the skill cites; `evidenceWork` is their resolved form |
@@ -71,7 +71,7 @@ Four destinations:
 | `WorkItemSummaryDto` | `disciplineIds` | Work › `folio-work-index` — filter chips and the lens |
 | `WorkItemSummaryDto` | `tagIds` | Work › `folio-work-index` — the tag chips, and the tag a card is filed under |
 | `WorkItemSummaryDto` | `facts` | Work, Home › `folio-work-index`, `folio-work-section` — the card's meta line: up to three facts the server chose from the facets ("Unity 6 · Web, Windows · 15 minutes") |
-| `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt` | mechanics — identity; state is always Published on a public route; deletedAt is never set there |
+| `WorkItemSummaryDto` | `id`, `coverImageId`, `state`, `deletedAt`, `scheduledPublishAt` | mechanics — identity; state is always Published on a public route; deletedAt and scheduledPublishAt are never set there |
 | `WorkItemSummaryDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Work › `folio-pager` |
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
 | `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
@@ -83,6 +83,7 @@ Four destinations:
 | `WorkItemDto` | `disciplineIds` | Case study — the lens decides which facet leads |
 | `WorkItemDto` | `media` | `folio-media` — the resolved assets behind every media id the item mentions: cover, og:image, blocks, facets |
 | `WorkItemDto` | `seo` | head — `folio-seo` |
+| `WorkItemDto` | `language`, `translations` | head — `folio-seo` writes `<html lang>` from the language the title is in and an hreflang alternate per translation the piece has |
 | `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
 | `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
 | `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study` — the awards this work received |
@@ -128,7 +129,7 @@ Four destinations:
 | `FeedbackPublicDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | About › `folio-pager` |
 | `OwnerReplyDto` | `text`, `at` | `folio-testimonials-section` — the reply, indented |
 | `ThreadDto` | `title`, `claim`, `evidence`, `order` | Throughline › `folio-thread` — title, claim, evidence; the list is ordered by order |
-| `ThreadDto` | `language` | head — `folio-seo` sets `<html lang>` from it |
+| `ThreadDto` | `language`, `translations` | head — `folio-seo` sets `<html lang>` from it and writes an hreflang alternate per translation |
 | `ThreadDto` | `id`, `slug` | mechanics — routing, identity |
 | `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
 | `ThreadEvidenceDto` | `work` | Throughline › `folio-thread` — the card itself, a `folio-work-card` from the summary; null when the work is not published |
@@ -137,7 +138,7 @@ Four destinations:
 | `ShareLinkOpenedDto` | `portfolioSlug`, `viewCount` | mechanics — which portfolio the page is, and the count the owner sees elsewhere |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
-| `PageDto` | `language` | head — `folio-seo` sets `<html lang>` from it |
+| `PageDto` | `language`, `translations` | head — `folio-seo` sets `<html lang>` from it and writes an hreflang alternate per translation |
 | `PageSummaryDto` | `language` | head — the `lang` attribute on the link, written by `folio-seo`'s page head |
 | `PageDto` | `media` | `folio-media` — the resolved assets behind the blocks and the og:image |
 | `PageDto` | `showInFooter`, `showInHeader`, `order` | `folio-site` decides whether and where it is linked; `folio-footer` links it, `folio-header` when the owner put it there |
@@ -159,9 +160,12 @@ Four destinations:
 | `DisciplineDto` | `id` | mechanics — the key every `disciplineIds` points at |
 | `TechnologyDto` | `name`, `category` | `folio-facet-code` — the stack chips behind `technologyIds`; CV |
 | `TechnologyDto` | `id` | mechanics — the key `technologyIds` points at |
+| `TechnologyDto` | `slug` | mechanics — the stable key an import (a CV, a repository) matches a technology by; the site shows the name |
 | `TechnologyDto` | `icon`, `websiteUrl` | About › `folio-skills-section` — the brand mark on each skill, linked to the technology's site |
 | `ToolDto` | `name`, `category` | `folio-facet-film`, `folio-facet-design` — the tools behind `toolIds` |
 | `ToolDto` | `id` | mechanics — the key `toolIds` points at |
+| `ToolDto` | `slug` | mechanics — the stable key an import matches a tool by; the site shows the name |
+| `ToolDto` | `icon`, `websiteUrl` | Case study › `folio-facet-film`, `folio-facet-design` — the tool's mark beside its name, the name linked to the tool's site |
 | `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |
 | `TagDto` | `id` | mechanics — the key `tagIds` points at |
 | `MediaRefDto` | `url`, `kind`, `altText`, `width`, `height`, `placeholder`, `focalX`, `focalY`, `durationMs`, `variants` | `folio-media` — src, `<img>` vs `<video>`, alt, aspect, blur-up, object-position, srcset |
@@ -182,9 +186,17 @@ Four destinations:
 | `StyleSpecDto` | `tag`, `fontStep`, `textRole`, `backgroundRole`, `paddingStep`, `marginStep`, `radiusStep`, `shadowStep`, `maxWidthPx`, `align` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `LensSpecDto` | `visibleTo`, `emphasis` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `LayoutSpecDto` | `primitive`, `grid`, `carousel`, `scene`, `sticky`, `responsive` | spec — applied by `folio-section-host` / `folio-block-host` |
-| `GridSpecDto` | `columns`, `gapPx`, `autoFit`, `flowDense` | spec — applied by `folio-section-host` / `folio-block-host` |
-| `CarouselSpecDto` | `axis`, `loop`, `snapAlign`, `perspectivePx`, `depth`, `autoplayMs`, `dragInertia`, `tiltDeg` | spec — applied by `folio-section-host` / `folio-block-host` |
-| `Scene3DSpecDto` | `fov`, `parallaxDepth`, `layerCount`, `cameraDistance` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `GridSpecDto` | `columns`, `gapPx`, `autoFit`, `flowDense`, `spanRules` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `CarouselSpecDto` | `axis`, `loop`, `snapAlign`, `perspectivePx`, `depth`, `autoplayMs`, `dragInertia`, `tiltDeg`, `wheel` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `Scene3DSpecDto` | `fov`, `parallaxDepth`, `layerCount`, `cameraDistance`, `lights` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `StickySpecDto` | `topOffsetPx` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `ResponsiveOverrideDto` | `breakpoint`, `layout` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `SpanRuleDto` | `index`, `columnSpan`, `rowSpan`, `aspect` | spec — applied by `folio-section-host`: the nth item of a grid spans these tracks at this ratio |
+| `AspectRatioDto` | `width`, `height` | spec — applied by `folio-section-host`: a span rule's or a card's frame ratio |
+| `SceneLightDto` | `kind`, `colour`, `intensity`, `x`, `y`, `z` | spec — applied by `folio-section-host`: a scene's light, as the tint and direction of the layers' shading |
+| `CardSpecDto` | `shell`, `slots`, `aspect`, `sizing`, `mediaFit`, `titleFontStep`, `hover`, `press`, `enter` | spec — applied by `folio-section-host`: the card every item of the section is drawn on |
+| `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
+| `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
+| `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
+| `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |
 | `PushKeyDto` | `publicKey` | mechanics — the VAPID key the admin's notifications screen (`folio-admin-notifications`) hands to `PushManager.subscribe`; read by code, shown to nobody |

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -6,7 +6,9 @@ import { Header } from './public/shell/header';
 import { Footer } from './public/shell/footer';
 import { TabBar } from './public/shell/tab-bar';
 import { AssistantLauncher } from './public/assistant/assistant-launcher';
-import { PORTFOLIO_SLUG } from './core/site/site';
+import { Search } from './public/search/search';
+import { PORTFOLIO_SLUG, SiteStore } from './core/site/site';
+import { SeoWriter } from './core/site/seo';
 import { StructuredData } from './core/site/structured-data';
 import { VisitBeacon } from './core/site/visits';
 
@@ -22,7 +24,7 @@ import { VisitBeacon } from './core/site/visits';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Header, Footer, TabBar, AssistantLauncher],
+  imports: [RouterOutlet, Header, Footer, TabBar, AssistantLauncher, Search],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip" href="#main">Skip to content</a>
@@ -39,6 +41,7 @@ import { VisitBeacon } from './core/site/visits';
       <folio-footer />
       <folio-tab-bar />
       <folio-assistant-launcher />
+      <folio-search />
     }
   `,
   styles: `
@@ -75,8 +78,24 @@ export class App {
   /** The owner's zone, and the reset page the owner reaches from an email: no public chrome. */
   readonly admin = computed(() => /^\/(admin|reset-password)(\/|\?|$)/.test(this.url()));
 
+  /** The route without its query or fragment: what a canonical link and an alternate are built on. */
+  private readonly path = computed(() => this.url().split(/[?#]/)[0] || '/');
+
   constructor() {
     inject(StructuredData).write(inject(PORTFOLIO_SLUG));
+
+    // The head every page shares: the owner's settings once they arrive, then on each navigation
+    // the canonical address, <html lang> and an alternate per language the page exists in.
+    const site = inject(SiteStore);
+    const seo = inject(SeoWriter);
+    effect(() => seo.site(site.settings()));
+    effect(() => {
+      if (this.admin()) return;
+      const page = site.pageLanguages();
+      const served = page?.served ?? site.served();
+      seo.language(served);
+      seo.addresses(this.path(), page?.languages ?? site.languages(), served);
+    });
     const beacon = inject(VisitBeacon);
     afterNextRender(() => beacon.start());
   }

@@ -173,7 +173,7 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
     public Result Update(
         string label, DateTimeOffset expiresAt, IDateTimeProvider clock,
         IReadOnlyList<WorkItemId> highlighted, string? introMessage, AudienceLens lens,
-        Pitch? pitch = null)
+        Pitch? pitch = null, string? privateNote = null)
     {
         if (RevokedAt is not null)
             return Result.Fail(new Error("sharelink.revoked", "A revoked link cannot be edited."));
@@ -206,6 +206,9 @@ public sealed class ShareLink : AggregateRoot<ShareLinkId>
         // omitted them is a worse failure than being unable to blank it in one call. Pitch.None
         // is how it is deliberately silenced.
         if (pitch is not null) Pitch = pitch;
+        // The owner's own note about who the link went to, on the same rule: null leaves it, and
+        // an empty string is how it is cleared on purpose.
+        if (privateNote is not null) PrivateNote = string.IsNullOrWhiteSpace(privateNote) ? null : privateNote.Trim();
         _highlighted.Clear();
         _highlighted.AddRange(copy);
 

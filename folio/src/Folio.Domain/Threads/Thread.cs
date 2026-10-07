@@ -157,9 +157,10 @@ public sealed class Thread : AggregateRoot<ThreadId>
     }
 
     /// <summary>
-    /// Moves the thread to a new address. The old one stops working: threads are not indexed and
-    /// are shared by hand, so the redirect machinery the work items carry would be answering a
-    /// question nobody asks. Renaming is <see cref="Rename"/> and does not touch this.
+    /// Moves the thread to a new address. The old one keeps answering: the use case records an
+    /// owner redirect from it, because a throughline is listed in the sitemap and so is held by
+    /// search engines as well as by whoever it was sent to. Renaming is <see cref="Rename"/> and
+    /// does not touch this.
     /// </summary>
     public Result ChangeSlug(Slug slug)
     {

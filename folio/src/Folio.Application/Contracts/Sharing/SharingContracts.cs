@@ -34,7 +34,10 @@ public sealed record ShareLinkDto(
     // Focus is: an owner holding six links needs to see which one made which case, and an editor
     // that cannot read a field back is one PUT away from carrying a null over the owner's own
     // words. Null in either means the portfolio's own headline or bio is what the reader gets.
-    string? Headline = null, string? Bio = null);
+    string? Headline = null, string? Bio = null,
+    // Which practices, kinds and tags the link narrows the work to - set at creation, never
+    // readable until now, so an owner could not tell two links with the same label apart.
+    WorkFilterDto? Filter = null);
 
 /// <summary>
 /// One opening, for the owner. Country is an ISO code or null; the referrer is a host or null;
@@ -42,7 +45,10 @@ public sealed record ShareLinkDto(
 /// and no user agent to show, because none was kept (SPEC §4.4).
 /// </summary>
 public sealed record ShareLinkViewDto(
-    DateTimeOffset OpenedAt, string Lens, string? Country, string? ReferrerHost, string? WorkSlug);
+    DateTimeOffset OpenedAt, string Lens, string? Country, string? ReferrerHost, string? WorkSlug,
+    // The piece's title, so the opens list reads "read Signal Loss" rather than a slug; null when
+    // the link itself was opened, or the piece has since been deleted.
+    string? WorkTitle = null);
 
 /// <summary>What the visitor receives when a targeted link is opened.</summary>
 public sealed record ShareLinkOpenedDto(

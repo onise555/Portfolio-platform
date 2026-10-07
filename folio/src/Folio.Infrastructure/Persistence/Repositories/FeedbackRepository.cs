@@ -16,10 +16,12 @@ public sealed class FeedbackRepository : IFeedbackRepository
         _db.Feedbacks.FirstOrDefaultAsync(f => f.Id == id, ct);
 
     public async Task<Page<Feedback>> ListByPortfolio(
-        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct,
+        FeedbackKind? kind = null)
     {
         var query = _db.Feedbacks.AsNoTracking().Where(f => f.PortfolioId == portfolioId);
         if (status is { } value) query = query.Where(f => f.Status == value);
+        if (kind is { } k) query = query.Where(f => f.Kind == k);
         return await Paged(query, page, ct);
     }
 

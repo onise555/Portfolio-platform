@@ -40,9 +40,10 @@ const MAX_TEXT = 2000;
  * a reload finds the same conversation, and never sent anywhere but the assistant's own routes.
  * Nothing is started until the first question - opening the panel costs the API nothing.
  *
- * There is no public switch that says the assistant is on, so the launcher appears wherever the
- * portfolio itself was read, and if the API refuses to start a conversation the panel says why
- * and the launcher goes for the rest of the visit.
+ * The owner's switch decides whether it appears at all: `assistantEnabled` on the site's public
+ * settings. While those have not arrived it appears wherever the portfolio was read, and if the
+ * API refuses to start a conversation the panel says why and the launcher goes for the rest of
+ * the visit.
  */
 @Component({
   selector: 'folio-assistant-launcher',
@@ -244,8 +245,9 @@ export class AssistantLauncher {
   private held: Held | null = null;
   private restored = false;
 
-  /** Wherever the portfolio was read, which is the only sign there is that the site is up. */
-  readonly visible = computed(() => this.ready() && this.site.portfolio() !== null);
+  /** Wherever the portfolio was read, unless the owner has switched the assistant off. */
+  readonly visible = computed(() =>
+    this.ready() && this.site.portfolio() !== null && this.site.settings()?.assistantEnabled !== false);
   readonly firstName = computed(() => this.site.portfolio()?.fullName?.split(' ')[0] || 'the owner');
 
   constructor() {
@@ -388,7 +390,7 @@ export class AssistantLauncher {
     } catch (e) {
       const p = e as ApiProblem;
       this.problem.set(p.detail || p.title);
-      if (p.code === 'portfolio.not_found' || p.code === 'assistant.unavailable') this.gone.set(true);
+      if (p.code === 'portfolio.not_found' || p.code === 'assistant.unavailable' || p.code === 'assistant.disabled') this.gone.set(true);
       return null;
     }
   }
@@ -448,15 +450,23 @@ function turn(role: Turn['role'], text: string): Turn {
   return { role, text, citations: [], proposal: null, outcome: null, decided: null };
 }
 
-/** The transcript as the API keeps it; the citations and any waiting proposal belong to its last answer. */
+/**
+ * The transcript as the API keeps it. Each answer carries the pieces it was grounded in; any
+ * waiting proposal and the last outcome belong to the last answer.
+ */
 function fromConversation(c: Conversation): Turn[] {
   const turns = [...c.turns]
     .sort((a, b) => a.order - b.order)
     .filter(t => t.role === 'Visitor' || t.role === 'Assistant')
-    .map(t => turn(t.role === 'Visitor' ? 'visitor' : 'assistant', t.text));
+    .map(t => ({ ...turn(t.role === 'Visitor' ? 'visitor' : 'assistant', t.text), citations: t.citations ?? [] }));
   const last = turns.length - 1;
   if (last >= 0 && turns[last].role === 'assistant') {
-    turns[last] = { ...turns[last], citations: c.citations ?? [], proposal: c.pending ?? null, outcome: c.outcome ?? null };
+    turns[last] = {
+      ...turns[last],
+      citations: turns[last].citations.length ? turns[last].citations : c.citations ?? [],
+      proposal: c.pending ?? null,
+      outcome: c.outcome ?? null
+    };
   }
   return turns;
 }

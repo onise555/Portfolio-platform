@@ -95,6 +95,34 @@ public static class RaisedKindsTests
         Check.True(gone?.Body.Contains("moderation queue", StringComparison.Ordinal) == true,
             "and a note that is gone by delivery time still gets a line rather than a throw");
 
+        Check.Section("Notifications / quiet hours hold a notice for the morning");
+
+        // A hand-off is Normal urgency, so the 23:00-08:00 window covers it at three in the
+        // morning - and it is held for 08:00, not dropped as quiet hours used to drop it.
+        DateTimeOffset? heldUntil = null;
+        try
+        {
+            await Deliver(harness,
+                (db, s) => new ChatHandoffNotificationHandler(db, s, NullLogger<ChatHandoffNotificationHandler>.Instance),
+                nameof(ConversationHandedOff),
+                new ConversationHandedOff(ConversationId.New(), portfolioId, feedbackId, night), night);
+        }
+        catch (OutboxDeferredException deferred)
+        {
+            heldUntil = deferred.Until;
+        }
+
+        Check.True(heldUntil == new DateTimeOffset(2026, 10, 3, 8, 0, 0, TimeSpan.Zero),
+            $"a hand-off at 03:00 is deferred to the end of the window, 08:00 ({heldUntil:u})");
+
+        // And when it comes back at 08:00 it goes: the pass is judged at the time it was held for.
+        var morning = await Deliver(harness,
+            (db, s) => new ChatHandoffNotificationHandler(db, s, NullLogger<ChatHandoffNotificationHandler>.Instance),
+            nameof(ConversationHandedOff),
+            new ConversationHandedOff(ConversationId.New(), portfolioId, feedbackId, night), night, heldUntil);
+        Check.True(morning?.Subject == "Somebody wants to reach you",
+            "and delivered when it comes round again at eight");
+
         Check.Section("Ops / the webhook gate signs the body");
 
         var closed = new OpsOptions();
@@ -182,7 +210,7 @@ public static class RaisedKindsTests
     private static async Task<(string Address, string Subject, string Body)?> Deliver(
         SqliteHarness harness,
         Func<FolioDbContext, INotificationSender[], NotificationHandler> make,
-        string type, object payload, DateTimeOffset at)
+        string type, object payload, DateTimeOffset at, DateTimeOffset? scheduledFor = null)
     {
         await using var db = harness.NewContext();
 
@@ -195,6 +223,7 @@ public static class RaisedKindsTests
             Type = type,
             Payload = JsonStore.WriteObject(payload),
             OccurredAt = at,
+            NextAttemptAt = scheduledFor,
         }, CancellationToken.None);
 
         return recorder.Sent;

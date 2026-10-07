@@ -58,12 +58,14 @@ import { IconName } from './icon';
     .card {
       --cover-ratio: 3 / 2;
       block-size: 100%;
-      padding: var(--folio-space-2);
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge);
-      border: 1px solid var(--folio-border);
+      /* A section's card spec reaches here as custom properties - the shell, the frame, the
+         slots, the title size - so the owner's card is this card, not a second component. */
+      padding: var(--card-pad, var(--folio-space-2));
+      background: var(--card-bg, var(--folio-panel));
+      backdrop-filter: var(--card-backdrop, var(--folio-panel-blur));
+      -webkit-backdrop-filter: var(--card-backdrop, var(--folio-panel-blur));
+      box-shadow: var(--card-shadow, var(--folio-panel-edge));
+      border: var(--card-border, 1px solid var(--folio-border));
       border-radius: var(--folio-radius-2);
       transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
@@ -71,18 +73,19 @@ import { IconName } from './icon';
 
     /* The lead card is wider and taller. The asymmetry is the point: a grid where every cell
        is identical is the single strongest tell of a generated portfolio. */
-    :host { display: block; min-inline-size: 0; }
+    :host { display: block; min-inline-size: 0; max-inline-size: var(--card-max, none); }
     /* Only where the grid has the tracks: on one column a span of two made an empty track
        and a screen of nothing under the lead card on a phone. */
     @media (min-width: 768px) { :host(.lead) { grid-column: span 2; } }
-    :host(.lead) .card__title { font-size: var(--folio-step-2); }
+    :host(.lead) .card__title { font-size: var(--card-title-size, var(--folio-step-2)); }
     .card--lead { --cover-ratio: 16 / 10; }
-    .card--lead .card__title { font-size: var(--folio-step-2); }
+    .card--lead .card__title { font-size: var(--card-title-size, var(--folio-step-2)); }
 
     .card__link { display: block; text-decoration: none; }
     .card__body { padding: 0 var(--folio-space-2) var(--folio-space-2); }
 
     .card__cover {
+      display: var(--card-media, block);
       aspect-ratio: var(--cover-ratio);
       overflow: hidden;
       background: var(--folio-bg);
@@ -93,7 +96,7 @@ import { IconName } from './icon';
     .card__cover img {
       inline-size: 100%;
       block-size: 100%;
-      object-fit: cover;
+      object-fit: var(--card-fit, cover);
       transition: scale var(--folio-duration-large) var(--folio-ease);
     }
 
@@ -110,14 +113,16 @@ import { IconName } from './icon';
       margin: 0 0 var(--folio-space-2);
     }
 
-    .card__kind { display: inline; }
+    .card__kind { display: var(--card-tags, inline); }
     .card__facet + .card__facet::before { content: ', '; }
     /* The three facts the server chose - "Unity 6 · Web, Windows · 15 minutes" - as one quiet
        run after the kind; a middle dot between them, never a pictogram. */
-    .card__facts { display: inline; }
+    .card__facts { display: var(--card-meta, inline); }
+    .card__meta time { display: var(--card-meta, inline); }
     .card__fact + .card__fact::before { content: ' · '; }
     .card__title {
-      font-size: var(--folio-step-1);
+      display: var(--card-title, block);
+      font-size: var(--card-title-size, var(--folio-step-1));
       font-weight: 600;
       margin-block-end: var(--folio-space-2);
       text-decoration: underline;
@@ -127,7 +132,7 @@ import { IconName } from './icon';
       transition: text-decoration-color var(--folio-duration-medium) var(--folio-ease);
     }
     .card__link:hover .card__title { text-decoration-color: var(--folio-text); }
-    .card__summary { color: var(--folio-text-muted); margin: 0; font-size: var(--folio-step--1); line-height: 1.5; }
+    .card__summary { display: var(--card-summary, block); color: var(--folio-text-muted); margin: 0; font-size: var(--folio-step--1); line-height: 1.5; }
   `
 })
 export class WorkCard {

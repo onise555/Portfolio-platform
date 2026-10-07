@@ -95,8 +95,8 @@ export class PageList {
 
   private async load(portfolioId: string): Promise<void> {
     try {
-      const content = await firstValueFrom(this.api.content(portfolioId));
-      this.pages.set([...content.pages].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)));
+      const pages = await firstValueFrom(this.api.pages(portfolioId));
+      this.pages.set([...pages].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title)));
       this.problem.set(null);
     } catch (e) {
       const p = e as ApiProblem;

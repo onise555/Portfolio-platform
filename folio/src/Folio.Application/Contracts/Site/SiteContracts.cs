@@ -6,7 +6,20 @@ namespace Folio.Application.Contracts;
 public sealed record SiteSettingsDto(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     Guid? DefaultOgImageId, Guid? FaviconId,
-    string Robots, bool IndexingEnabled, string? CanonicalHost, string TimeZone);
+    string Robots, bool IndexingEnabled, string? CanonicalHost, string TimeZone,
+    bool AssistantEnabled = true);
+
+/// <summary>
+/// What the public site reads of the site settings: its name and default head, the favicon,
+/// the robots policy and the indexing switch, the canonical host, and whether visitors are
+/// offered the assistant. Stored since the settings existed; nothing public could read them, so a
+/// favicon chosen in the admin never reached a tab and "do not index" was honoured by nobody.
+/// The time zone is the owner's and stays out.
+/// </summary>
+public sealed record PublicSiteDto(
+    string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
+    string Robots, bool IndexingEnabled, string? CanonicalHost, bool AssistantEnabled,
+    MediaRefDto? Favicon, MediaRefDto? DefaultOgImage);
 
 /// <summary>
 /// A redirect the owner wrote. <c>HitCount</c> is here because the list exists to be pruned and
@@ -34,7 +47,9 @@ public sealed record PageDto(
     // Every asset the blocks and the og:image point at, resolved once. See MediaRefDto.
     IReadOnlyList<MediaRefDto> Media,
     // The language the title and blocks are in; see PageSummaryDto.
-    string? Language = null);
+    string? Language = null,
+    // Every language the page has a translation in - its hreflang alternates.
+    IReadOnlyList<string>? Translations = null);
 
 public sealed record MediaCollectionDto(
     Guid Id, string Name, string Kind, Guid? WorkItemId, IReadOnlyList<Guid> MediaIds);
