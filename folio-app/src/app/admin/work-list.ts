@@ -69,6 +69,7 @@ import { AdminSession } from './admin-session';
                 <td class="actions">
                   @if (w.state === 'Published') {
                     <button class="button button--quiet" type="button" (click)="unpublish(w)" [disabled]="busy() === w.id">Take down</button>
+                    <button class="button button--quiet" type="button" (click)="archive(w)" [disabled]="busy() === w.id" title="Finished: off the site and out of the index, kept as it is, publishable again">Archive</button>
                   } @else {
                     <button class="button button--quiet" type="button" (click)="publish(w)" [disabled]="busy() === w.id">Publish</button>
                   }
@@ -143,6 +144,9 @@ export class WorkList {
 
   async publish(w: WorkItemSummary): Promise<void> { await this.act(w, () => this.api.publish(w.id)); }
   async unpublish(w: WorkItemSummary): Promise<void> { await this.act(w, () => this.api.unpublish(w.id)); }
+
+  /** Files a published piece away as finished - not a draft to come back to, not a deletion. */
+  async archive(w: WorkItemSummary): Promise<void> { await this.act(w, () => this.api.archive(w.id)); }
 
   private async act(w: WorkItemSummary, call: () => ReturnType<AdminApi['publish']>): Promise<void> {
     this.busy.set(w.id);

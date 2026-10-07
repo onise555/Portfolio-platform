@@ -58,6 +58,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
           @if (item(); as w) {
             @if (w.state === 'Published') {
               <button class="button button--quiet" type="button" (click)="unpublish()" [disabled]="busy()">Take down</button>
+              <button class="button button--quiet" type="button" (click)="archive()" [disabled]="busy()" title="Finished: off the site and out of the index, kept as it is, publishable again">Archive</button>
             } @else {
               <button class="button" type="button" (click)="publish()" [disabled]="busy()">Publish</button>
             }
@@ -506,6 +507,16 @@ export class WorkEditor {
     const w = this.item();
     if (!w) return;
     await this.run(async () => { await firstValueFrom(this.api.unpublish(w.id)); await this.load(w.id, true); this.ok('Taken down.'); });
+  }
+
+  /**
+   * Files a published piece away as finished. Unlike "Take down" it does not become a draft to
+   * come back to, and unlike the bin it is not on its way out; Publish brings it back.
+   */
+  async archive(): Promise<void> {
+    const w = this.item();
+    if (!w) return;
+    await this.run(async () => { await firstValueFrom(this.api.archive(w.id)); await this.load(w.id, true); this.ok('Archived. Publish brings it back.'); });
   }
 
   // --- blocks -----------------------------------------------------------------------------------
