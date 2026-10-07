@@ -20,15 +20,15 @@ import { AdminEnums, languageName } from '../shared/enums';
   template: `
     <section class="panel">
       <h2 class="panel__title">Language</h2>
-      <p class="note">Written in {{ nameOf(current()) }}. Changing it changes no text; each piece keeps the language it was written in.</p>
+      <p class="note">The site is written in {{ nameOf(current()) }}. Changing it changes no text; each piece keeps the language it was written in.</p>
       <div class="actions">
         <select class="input" style="inline-size:auto" aria-label="Language the portfolio is written in" (change)="choice.set(asSelect($event).value)">
           @for (l of locales(); track l.code) { <option [value]="l.code" [selected]="l.code === choice()">{{ l.name }}</option> }
         </select>
         <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || choice() === current() || blocked()">Save the language</button>
+        @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
       </div>
       @if (blocked()) { <p class="note note--bad">The profile is translated into {{ nameOf(choice()) }}. Remove that translation under <a routerLink="/admin/translations">Translations</a> first.</p> }
-      @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
     </section>
   `
 })

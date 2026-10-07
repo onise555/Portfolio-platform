@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, firstValueFrom } from 'rxjs';
+import { Observable, catchError, firstValueFrom, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { WorkItemSummary } from '../../core/api/models';
@@ -21,6 +21,8 @@ export type RedirectBody = Schemas['RedirectRequest'];
 export type SpecPreset = Schemas['SpecPresetDto'];
 export type SpecPresetBody = Schemas['SpecPresetRequest'];
 export type Tag = Schemas['TagDto'];
+/** One piece's address and search snippet, as the overview reads them. */
+export interface WorkSnippet { id: string; slug: string; seo: Schemas['SeoDto']; }
 
 /**
  * The owner's routes for the site as a whole: what it is called and what search engines are
@@ -136,6 +138,18 @@ export class SiteApi {
   }
 
   // --- a piece's own address and snippet ------------------------------------------------------
+
+  /**
+   * Every piece's slug and search snippet in one read. The work list does not carry a piece's
+   * SEO and the API has no list that does, so this takes the work out of the portfolio's export -
+   * one request instead of one per piece. When the API lists snippets itself, only this changes.
+   */
+  workSnippets(portfolioId: string): Observable<WorkSnippet[]> {
+    return this.http.get<Schemas['PortfolioExportDto']>(`${this.base}/portfolios/${portfolioId}/export`).pipe(
+      map(x => x.work.map(w => ({ id: w.id, slug: w.slug, seo: w.seo }))),
+      catchError(toProblem)
+    );
+  }
 
   workSeo(workItemId: string, body: WorkSeoBody): Observable<void> {
     return this.http.put<void>(`${this.base}/work/${workItemId}/seo`, body).pipe(catchError(toProblem));

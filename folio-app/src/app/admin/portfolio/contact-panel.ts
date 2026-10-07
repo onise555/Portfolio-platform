@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Icon, IconName } from 'design';
 import { ApiProblem } from '../../core/api/models';
@@ -18,7 +18,8 @@ const KIND_ICONS: Record<string, IconName> = {
  *
  * Saved as one record, because the API takes it as one. The phone is checked the way the domain
  * checks it (7 to 15 digits, a leading + allowed); the same address twice is refused, and the
- * form says which row before sending.
+ * form says which row before sending. Edits survive the record being read again after another
+ * panel saves, and the profile screen asks before leaving with them unsaved.
  */
 @Component({
   selector: 'folio-portfolio-contact',
@@ -40,7 +41,7 @@ const KIND_ICONS: Record<string, IconName> = {
 
       <div class="field">
         <span class="field__label">Elsewhere</span>
-        @for (s of socials(); track $index; let i = $index) {
+        @for (s of socials(); track $index; let i = $index, first = $first, last = $last) {
           <div class="social">
             <folio-icon [name]="icon(s.kind)" />
             <select class="input" (change)="set(i, { kind: asSelect($event).value })" [attr.aria-label]="'Kind of link ' + (i + 1)">
@@ -49,20 +50,22 @@ const KIND_ICONS: Record<string, IconName> = {
             <input class="input" type="url" [value]="s.url" (input)="set(i, { url: asInput($event).value })" [attr.aria-label]="'Address of link ' + (i + 1)" placeholder="https://…" />
             <input class="input" [attr.maxlength]="limits.socialLabel" [value]="s.label ?? ''" (input)="set(i, { label: asInput($event).value || null })" [attr.aria-label]="'Label of link ' + (i + 1)" [placeholder]="s.kind" />
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Move link ' + (i + 1) + ' up'">Up</button>
+              <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move link ' + (i + 1) + ' up'">Up</button>
+              <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move link ' + (i + 1) + ' down'">Down</button>
               <button class="button button--quiet" type="button" (click)="remove(i)">Remove</button>
             </span>
             @if (duplicateAt() === i) { <span class="note note--bad social__error">The same address is already listed above.</span> }
           </div>
         } @empty {
-          <p class="note">No links.</p>
+          <p class="empty">No links yet. Add your GitHub, LinkedIn or anywhere else people can find your work.</p>
         }
         <div class="actions"><button class="button button--quiet" type="button" (click)="add()">Add a link</button></div>
       </div>
 
-      @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
       <div class="actions">
-        <button class="button" type="button" (click)="save()" [disabled]="busy() || !email().trim() || !!phoneError() || duplicateAt() !== null">Save the contact</button>
+        <button class="button" type="button" (click)="save()" [disabled]="busy() || !dirty() || !email().trim() || !!phoneError() || duplicateAt() !== null">Save the contact</button>
+        @if (dirty()) { <button class="button button--quiet" type="button" (click)="take(contact())" [disabled]="busy()">Discard changes</button> }
+        @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
       </div>
     </section>
   `,
@@ -105,14 +108,29 @@ export class ContactPanel {
     return null;
   });
 
+  /** The form as the record last read it: what "unsaved" is measured against. */
+  private readonly baseline = signal<string | null>(null);
+  private readonly current = computed(() => JSON.stringify([this.email(), this.phone(), this.booking(), this.socials()]));
+  /** Whether the form holds edits not yet saved; the profile screen asks before they are lost. */
+  readonly dirty = computed(() => this.baseline() !== null && this.current() !== this.baseline());
+
   constructor() {
+    // The parent reads the record again whenever any panel saves. A re-read must not wipe what is
+    // being typed here, so it is taken only when this form has nothing unsaved.
     effect(() => {
       const c = this.contact();
-      this.email.set(c.email);
-      this.phone.set(c.phone ?? '');
-      this.booking.set(c.bookingUrl ?? '');
-      this.socials.set(c.socials.map(s => ({ ...s, label: s.label === s.kind ? null : s.label })));
+      untracked(() => { if (!this.dirty()) this.take(c); });
     });
+  }
+
+  /** Fills the form from a stored record and makes that the unsaved baseline. */
+  take(c: Contact): void {
+    this.email.set(c.email);
+    this.phone.set(c.phone ?? '');
+    this.booking.set(c.bookingUrl ?? '');
+    this.socials.set(c.socials.map(s => ({ ...s, label: s.label === s.kind ? null : s.label })));
+    this.baseline.set(this.current());
+    this.note.set(null);
   }
 
   icon(kind: string): IconName { return KIND_ICONS[kind] ?? 'link'; }
@@ -140,7 +158,8 @@ export class ContactPanel {
         bookingUrl: this.booking().trim() || null,
         socials: this.socials().filter(s => s.url.trim()).map(s => ({ kind: s.kind, url: s.url.trim(), label: s.label?.trim() || null }))
       }));
-      this.note.set({ text: 'The contact is saved.', bad: false });
+      this.baseline.set(this.current());
+      this.note.set({ text: 'Saved.', bad: false });
       this.saved.emit();
     } catch (e) {
       const p = e as Partial<ApiProblem>;

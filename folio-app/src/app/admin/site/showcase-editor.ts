@@ -1,29 +1,33 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
+import { count } from '../shared/plural';
+import { unsavedGuard } from '../shared/unsaved';
 import { LIMITS, SiteApi, allWork, problemText } from './site-api';
 
 /**
- * The few pieces Home leads with, in order.
+ * The few pieces the site puts first, in order.
  *
- * The API holds at most four, without repeats, and in the order sent - so this is a short ordered
- * list beside the whole body of work to pick from. The public Work band puts these first among
- * what it shows; it only ever shows published pieces, so a draft may be chosen here but will not
+ * The API holds at most four, without repeats, in the order sent. Wherever the public site lists
+ * work - every Work section on Home and the Work page - these come first, then the rest in their
+ * usual order. Only published pieces are ever shown, so a draft may be pinned here but will not
  * appear until it is published, and the row says so. An id the API still holds for a piece that
  * is gone is shown as such and can be dropped.
  */
 @Component({
   selector: 'folio-admin-showcase',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Showcase</h1>
-          <p class="screen__lead">The pieces Home leads with, first to last. At most {{ max }}.</p>
+          <h1 class="screen__title">Pinned work</h1>
+          <p class="screen__lead">Pinned pieces come first wherever the site lists work: every Work section and the Work page. Up to {{ max }}.</p>
         </div>
       </header>
 
@@ -34,67 +38,83 @@ import { LIMITS, SiteApi, allWork, problemText } from './site-api';
         <p class="empty">Loading…</p>
       } @else {
         <section class="panel" aria-labelledby="sc-chosen">
-          <h2 class="panel__title" id="sc-chosen">Leading with {{ chosen().length }} of {{ max }}</h2>
+          <h2 class="panel__title" id="sc-chosen">Pinned: {{ chosen().length }} of {{ max }}</h2>
           @if (chosen().length) {
-            <table class="table">
-              <thead><tr><th>#</th><th>Piece</th><th>State</th><th></th></tr></thead>
-              <tbody>
-                @for (id of chosen(); track id; let i = $index, first = $first, last = $last) {
-                  <tr>
-                    <td>{{ i + 1 }}</td>
-                    @if (byId().get(id); as w) {
-                      <td>{{ w.title }}<br /><small class="note">/work/{{ w.slug }}</small></td>
-                      <td>
+            <ol class="list">
+              @for (id of chosen(); track id; let i = $index, first = $first, last = $last) {
+                <li class="item">
+                  <span class="item__pos">{{ i + 1 }}</span>
+                  @if (byId().get(id); as w) {
+                    <span class="item__thumb">@if (thumb(w); as src) { <img [src]="src" alt="" loading="lazy" /> }</span>
+                    <span class="item__text">
+                      <a [routerLink]="['/admin/work', w.id]">{{ w.title }}</a>
+                      <small class="note">
                         <span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span>
-                        @if (w.state !== 'Published') { <br /><small class="note">not shown until published</small> }
-                      </td>
-                    } @else {
-                      <td colspan="2"><span class="note note--bad">A piece that is no longer in the work list</span></td>
-                    }
-                    <td class="actions">
-                      <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" aria-label="Move up">Up</button>
-                      <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" aria-label="Move down">Down</button>
-                      <button class="button button--quiet" type="button" (click)="drop(id)">Take out</button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+                        @if (w.state === 'Published') { <a [href]="'/work/' + w.slug" target="_blank" rel="noopener">See it on the site</a> }
+                        @else { not shown until published }
+                      </small>
+                    </span>
+                  } @else {
+                    <span class="item__thumb"></span>
+                    <span class="item__text note note--bad">A piece that is no longer in the work list</span>
+                  }
+                  <span class="actions">
+                    <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (i + 1) + ' up'">Up</button>
+                    <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (i + 1) + ' down'">Down</button>
+                    <button class="button button--quiet" type="button" (click)="drop(id)">Unpin</button>
+                  </span>
+                </li>
+              }
+            </ol>
           } @else {
-            <p class="empty">Nothing chosen: Home's Work band shows the work in its usual order.</p>
+            <p class="empty">Nothing pinned: the site lists work in its usual order. Pin a piece from the list below.</p>
           }
-          @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
           <div class="actions">
-            <button class="button" type="button" (click)="save()" [disabled]="busy() || !dirty()">Save the showcase</button>
+            <button class="button" type="button" (click)="save()" [disabled]="busy() || !dirty()">Save the order</button>
             @if (dirty()) { <button class="button button--quiet" type="button" (click)="chosen.set(saved())" [disabled]="busy()">Discard changes</button> }
+            @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
           </div>
         </section>
 
         <section class="panel" aria-labelledby="sc-pick">
-          <h2 class="panel__title" id="sc-pick">The work</h2>
+          <h2 class="panel__title" id="sc-pick">The rest of the work <em class="note">{{ count(rest().length, 'piece') }}</em></h2>
           @if (rest().length) {
-            <table class="table">
-              <thead><tr><th>Piece</th><th>Kind</th><th>State</th><th></th></tr></thead>
-              <tbody>
-                @for (w of rest(); track w.id) {
-                  <tr>
-                    <td>{{ w.title }}<br /><small class="note">/work/{{ w.slug }}</small></td>
-                    <td>{{ w.facets.join(', ') || '—' }}</td>
-                    <td><span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span></td>
-                    <td class="actions"><button class="button button--quiet" type="button" (click)="pick(w.id)" [disabled]="full()">Lead with this</button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            @if (full()) { <p class="note">The showcase is full; take one out to add another.</p> }
+            <ul class="list">
+              @for (w of rest(); track w.id) {
+                <li class="item">
+                  <span class="item__thumb">@if (thumb(w); as src) { <img [src]="src" alt="" loading="lazy" /> }</span>
+                  <span class="item__text">
+                    <a [routerLink]="['/admin/work', w.id]">{{ w.title }}</a>
+                    <small class="note"><span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span></small>
+                  </span>
+                  <span class="actions"><button class="button button--quiet" type="button" (click)="pick(w.id)" [disabled]="full()">Pin</button></span>
+                </li>
+              }
+            </ul>
+            @if (full()) { <p class="note">Four pieces are pinned; unpin one to pin another.</p> }
           } @else if (work()!.length) {
-            <p class="empty">Every piece is in the showcase.</p>
+            <p class="empty">Every piece is pinned.</p>
           } @else {
-            <p class="empty">No work yet. Pieces appear here once they are created.</p>
+            <p class="empty">No work yet. Add a piece under <a routerLink="/admin/work">Work</a>, then pin it here.</p>
           }
         </section>
       }
     </div>
+  `,
+  styles: `
+    .list { list-style: none; margin: 0; padding: 0; display: grid; }
+    .item { display: grid; grid-template-columns: auto 64px minmax(0, 1fr); gap: var(--folio-space-2) var(--folio-space-3); align-items: center;
+      padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); }
+    .item > .actions { grid-column: 1 / -1; justify-content: flex-end; }
+    @media (min-width: 720px) { .item { grid-template-columns: auto 64px minmax(0, 1fr) auto; } .item > .actions { grid-column: auto; } }
+    ul.list .item { grid-template-columns: 64px minmax(0, 1fr); }
+    @media (min-width: 720px) { ul.list .item { grid-template-columns: 64px minmax(0, 1fr) auto; } }
+    .item__pos { font-variant-numeric: tabular-nums; color: var(--folio-text-muted); inline-size: 1.5ch; }
+    .item__thumb { inline-size: 64px; aspect-ratio: 4 / 3; border-radius: var(--folio-radius-1); background: var(--folio-bg); overflow: hidden; }
+    .item__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    .item__text { display: grid; gap: 2px; min-inline-size: 0; }
+    .item__text small { display: flex; gap: var(--folio-space-2); align-items: center; flex-wrap: wrap; }
+    .panel__title em { font-style: normal; font-weight: 400; }
   `
 })
 export class ShowcaseEditor {
@@ -103,6 +123,7 @@ export class ShowcaseEditor {
   private readonly session = inject(AdminSession);
 
   readonly max = LIMITS.showcase;
+  readonly count = count;
   readonly work = signal<WorkItemSummary[] | null>(null);
   readonly saved = signal<string[]>([]);
   readonly chosen = signal<string[]>([]);
@@ -114,6 +135,9 @@ export class ShowcaseEditor {
   readonly rest = computed(() => (this.work() ?? []).filter(w => !this.chosen().includes(w.id)));
   readonly full = computed(() => this.chosen().length >= LIMITS.showcase);
   readonly dirty = computed(() => this.chosen().join() !== this.saved().join());
+
+  private readonly guard = unsavedGuard(() => this.dirty(), 'the new order of the pinned work');
+  askLeave() { return this.guard.ask(); }
 
   private readonly portfolioId = computed(() => this.session.portfolio()?.id ?? null);
 
@@ -139,6 +163,10 @@ export class ShowcaseEditor {
     } catch (e) {
       this.loadError.set(problemText(e));
     }
+  }
+
+  thumb(w: WorkItemSummary): string | null {
+    return w.coverImage ? this.adminApi.mediaUrl(w.coverImage.storageKey) : null;
   }
 
   pick(id: string): void {
@@ -172,7 +200,7 @@ export class ShowcaseEditor {
       const ids = this.chosen();
       await firstValueFrom(this.api.setShowcase(id, ids));
       this.saved.set([...ids]);
-      this.note.set({ text: 'The showcase is saved.', bad: false });
+      this.note.set({ text: 'Saved.', bad: false });
     } catch (e) {
       this.note.set({ text: problemText(e), bad: true });
     } finally {
