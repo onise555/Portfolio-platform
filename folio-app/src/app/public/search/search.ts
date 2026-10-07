@@ -35,10 +35,12 @@ export class SearchState {
     .trigger {
       display: inline-flex; align-items: center; gap: var(--folio-space-2);
       min-block-size: 44px; min-inline-size: 44px; justify-content: center; padding-inline: var(--folio-space-2);
-      font: inherit; font-size: var(--folio-step--1); color: var(--folio-text-muted);
-      background: none; border: 0; border-radius: var(--folio-radius-2); cursor: pointer;
+      font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--folio-text-muted);
+      background: none; border: 0; border-radius: var(--folio-radius-control); cursor: pointer;
+      transition: color var(--folio-duration-small) var(--folio-ease), background var(--folio-duration-small) var(--folio-ease);
     }
-    .trigger:hover { color: var(--folio-text); }
+    .trigger folio-icon { inline-size: 18px; block-size: 18px; }
+    .trigger:hover { color: var(--folio-text-title); background: var(--folio-raised); }
     .trigger:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
     @media (max-width: 767px) { .trigger__word { display: none; } }
   `
@@ -64,7 +66,7 @@ const PAGE_SIZE = 10;
  */
 @Component({
   selector: 'folio-search',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'key($event)'
@@ -74,15 +76,16 @@ const PAGE_SIZE = 10;
       <div class="scrim" (click)="close()" aria-hidden="true"></div>
       <section #dialog class="search" role="dialog" aria-modal="true" aria-label="Search the work" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
         <form class="search__form" role="search" (submit)="first($event)">
+          <folio-icon class="search__icon" name="search" />
           <input #box class="search__box" type="search" name="q" autocomplete="off" spellcheck="false"
                  placeholder="Search the work: a technology, a tool, a client"
                  aria-label="Search" [value]="query()" (input)="type($event)" />
-          <button type="button" class="search__close" (click)="close()">Close</button>
+          <button type="button" class="folio-button folio-button--ghost folio-button--small search__close" (click)="close()" aria-label="Close search"><kbd>Esc</kbd></button>
         </form>
 
         <div class="search__results" aria-live="polite">
           @if (problem(); as p) {
-            <p class="search__note" role="alert">{{ problemText(p) }}</p>
+            <p class="search__note search__note--bad" role="alert"><folio-icon name="alert" />{{ problemText(p) }}</p>
           } @else if (result(); as r) {
             @if (r.totalCount === 0) {
               <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool, a discipline or a tag.</p>
@@ -103,14 +106,19 @@ const PAGE_SIZE = 10;
               }
               @if (r.hasPrevious || r.hasNext) {
                 <nav class="search__pager" aria-label="Results pages">
-                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasPrevious" (click)="page.set(r.pageNumber - 1)">Previous</button>
+                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasPrevious" (click)="page.set(r.pageNumber - 1)"><folio-icon name="chevron-left" />Previous</button>
                   <span>{{ r.items.length }} of {{ r.totalCount }}, {{ r.pageSize }} a page</span>
-                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasNext" (click)="page.set(r.pageNumber + 1)">Next</button>
+                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasNext" (click)="page.set(r.pageNumber + 1)">Next<folio-icon name="chevron-right" /></button>
                 </nav>
               }
             }
           } @else if (query().trim().length >= 2) {
-            <p class="search__note">Searching…</p>
+            <div class="search__waiting" aria-busy="true">
+              <p class="folio-visually-hidden" role="status">Searching</p>
+              @for (n of [0, 1, 2]; track n) {
+                <div class="search__sk"><span class="folio-skeleton" style="inline-size: 45%; block-size: 1em"></span><span class="folio-skeleton" style="inline-size: 80%; block-size: 0.8em"></span></div>
+              }
+            </div>
           } @else {
             <p class="search__note">Two letters or more. Enter opens the first result.</p>
           }
@@ -119,28 +127,46 @@ const PAGE_SIZE = 10;
     }
   `,
   styles: `
-    .scrim { position: fixed; inset: 0; z-index: 40; background: color-mix(in oklab, var(--folio-bg) 70%, transparent); backdrop-filter: blur(6px); }
+    .scrim { position: fixed; inset: 0; z-index: 40; background: color-mix(in oklab, var(--folio-text-title) 40%, transparent); }
+    @media (prefers-reduced-transparency: no-preference) { .scrim { backdrop-filter: blur(4px); } }
     .search {
-      position: fixed; z-index: 41; inset-inline: var(--folio-space-3); inset-block-start: 10vh;
+      position: fixed; z-index: 41; inset-inline: var(--folio-gutter); inset-block-start: 10vh;
       max-inline-size: 40rem; margin-inline: auto; max-block-size: 75vh; display: flex; flex-direction: column;
-      background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
-      box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.45);
+      background: var(--folio-surface); color: var(--folio-text);
+      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
+      box-shadow: var(--folio-shadow-float);
     }
-    .search__form { display: flex; gap: var(--folio-space-2); padding: var(--folio-space-3); border-block-end: 1px solid var(--folio-border); }
-    .search__box { flex: 1; min-block-size: 44px; font: inherit; font-size: var(--folio-step-1); border: 0; background: none; color: var(--folio-text); outline: none; }
-    .search__box:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .search__close { min-block-size: 44px; font: inherit; color: var(--folio-text-muted); background: none; border: 0; cursor: pointer; }
-    .search__results { overflow: auto; padding: var(--folio-space-3); display: grid; gap: var(--folio-space-2); }
-    .search__note, .search__count { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .search__kind { font-size: var(--folio-step--1); font-weight: 600; margin-block-start: var(--folio-space-3); }
-    .search__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-1); }
-    .search__hit { display: grid; gap: 2px; min-block-size: 44px; padding: var(--folio-space-2); border-radius: var(--folio-radius-2); text-decoration: none; color: var(--folio-text); }
-    .search__hit:hover, .search__hit:focus-visible { background: color-mix(in oklab, var(--folio-text) 6%, transparent); outline: none; }
-    .search__hit:focus-visible { box-shadow: inset 0 0 0 2px var(--folio-accent); }
-    .search__title { font-weight: 500; }
-    .search__snippet { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .search__pager .folio-button { min-block-size: 44px; }
-    .search__pager { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-2); margin-block-start: var(--folio-space-3); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .search__form { display: flex; align-items: center; gap: var(--folio-space-2); padding: var(--folio-space-2) var(--folio-space-2) var(--folio-space-2) var(--folio-space-3); border-block-end: 1px solid var(--folio-border); }
+    .search__icon { inline-size: 20px; block-size: 20px; color: var(--folio-text-faint); flex-shrink: 0; }
+    .search__box {
+      flex: 1; min-inline-size: 0; min-block-size: 48px;
+      font: inherit; font-size: var(--folio-step-1); color: var(--folio-text-title);
+      border: 0; background: none; outline: none;
+    }
+    .search__box::placeholder { color: var(--folio-text-faint); }
+    .search__box::-webkit-search-cancel-button { display: none; }
+    .search__form:has(.search__box:focus-visible) { box-shadow: inset 0 -2px 0 var(--folio-accent); }
+    .search__close kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; color: var(--folio-text-muted); }
+
+    .search__results { overflow: auto; padding: var(--folio-space-2) var(--folio-space-2) var(--folio-space-3); display: grid; gap: var(--folio-space-1); align-content: start; }
+    .search__note, .search__count { margin: 0; padding: var(--folio-space-2); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .search__note--bad { display: flex; gap: 6px; align-items: flex-start; color: var(--folio-error); }
+    .search__note--bad folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
+    .search__count { color: var(--folio-text-faint); padding-block-end: 0; }
+    .search__kind { margin: var(--folio-space-3) 0 0; padding-inline: var(--folio-space-2); font-size: 0.8125rem; font-weight: 600; color: var(--folio-text-faint); }
+    .search__list { list-style: none; margin: 0; padding: 0; display: grid; }
+    .search__hit {
+      display: grid; gap: 2px; min-block-size: 44px; padding: var(--folio-space-2);
+      border-radius: var(--folio-radius-1); text-decoration: none; color: var(--folio-text-title);
+      transition: background var(--folio-duration-small) var(--folio-ease);
+    }
+    .search__hit:hover, .search__hit:focus-visible { background: var(--folio-raised); outline: none; }
+    .search__hit:focus-visible { box-shadow: inset 2px 0 0 var(--folio-accent); }
+    .search__title { font-weight: 600; }
+    .search__snippet { font-size: var(--folio-step--1); color: var(--folio-text-muted); line-height: 1.45; }
+    .search__pager { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-2); margin-block-start: var(--folio-space-3); padding-inline: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .search__waiting { display: grid; gap: var(--folio-space-1); padding-block-start: var(--folio-space-2); }
+    .search__sk { display: grid; gap: 6px; padding: var(--folio-space-2); }
   `
 })
 export class Search {
