@@ -6,6 +6,7 @@ import { ApiProblem } from '../core/api/models';
 import { PasskeySignIn } from './account/passkey-sign-in';
 import { AdminSession } from './admin-session';
 import { TOO_MANY } from './auth/auth-api';
+import { AuthFrame, GATE_STYLES } from './auth/auth-frame';
 import { PasswordField } from './auth/password-field';
 
 /** The second step's code: six digits. */
@@ -24,18 +25,20 @@ const CODE = /^\d{6}$/;
  */
 @Component({
   selector: 'folio-admin-login',
-  imports: [ReactiveFormsModule, RouterLink, PasskeySignIn, PasswordField],
+  imports: [ReactiveFormsModule, RouterLink, PasskeySignIn, PasswordField, AuthFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
-    <div class="login">
-      <form class="login__form panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <h1 class="login__title">Sign in</h1>
-        @if (expired) {
-          <p class="note" role="status">Your session ended. Sign in again to carry on where you were.</p>
-        } @else {
-          <p class="screen__lead">The owner's side of the site.</p>
-        }
+    <folio-auth-frame>
+      <form class="gate__form panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <header class="gate__head">
+          <h1 class="gate__title">Sign in</h1>
+          @if (expired) {
+            <p class="note" role="status">Your session ended. Sign in again to carry on where you were.</p>
+          } @else {
+            <p class="screen__lead">The owner's side of the site.</p>
+          }
+        </header>
 
         <label class="field">
           <span class="field__label">Email</span>
@@ -53,13 +56,13 @@ const CODE = /^\d{6}$/;
             <span class="field__help">Open the app and type the six digits it shows for this site now.</span>
           </label>
         }
-        <label class="check">
+        <label class="check login__keep">
           <input type="checkbox" formControlName="remember" />
-          Keep me signed in <span class="note">&nbsp;on a computer only you use</span>
+          <span>Keep me signed in <span class="note">on a computer only you use</span></span>
         </label>
 
         @if (problem(); as p) {
-          <p class="note note--bad" role="alert">{{ p }}
+          <p class="note note--bad login__problem" role="alert">{{ p }}
             @if (misses() >= 2) {
               After several wrong tries an account is locked for a while, even to the right password.
               Not sure of it? <a routerLink="/admin/forgot" [queryParams]="{ email: form.controls.email.value }">Reset it</a>.
@@ -67,21 +70,21 @@ const CODE = /^\d{6}$/;
           </p>
         }
 
-        <div class="actions">
-          <button class="button" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Signing in…' : needsCode() ? 'Continue' : 'Sign in' }}</button>
-          <a class="login__forgot" routerLink="/admin/forgot" [queryParams]="{ email: form.controls.email.value || null }">Forgot your password?</a>
-        </div>
+        <button class="button gate__submit" type="submit" [disabled]="form.invalid || busy()" [attr.aria-busy]="busy() || null">{{ busy() ? 'Signing in…' : needsCode() ? 'Continue' : 'Sign in' }}</button>
         <folio-passkey-sign-in [conditional]="true" (signedIn)="landed()" />
+        <div class="gate__ways">
+          <a class="gate__link" routerLink="/admin/forgot" [queryParams]="{ email: form.controls.email.value || null }">Forgot your password?</a>
+        </div>
       </form>
-    </div>
+    </folio-auth-frame>
   `,
-  styles: `
-    .login { min-block-size: 100svh; display: grid; place-items: center; padding: var(--folio-space-4); }
-    .login__form { inline-size: min(100%, 26rem); }
-    .login__title { font-size: var(--folio-step-3); }
-    .login__code { max-inline-size: 10rem; letter-spacing: 0.2em; }
-    .login__forgot { font-size: var(--folio-step--1); color: var(--folio-text-muted); min-block-size: 44px; display: inline-flex; align-items: center; }
-  `
+  styles: [GATE_STYLES, `
+    .login__code { max-inline-size: 10rem; letter-spacing: 0.2em; font-size: 1.0625rem; }
+    .check.login__keep { align-items: flex-start; padding-block: 12px; min-block-size: 0; }
+    .check.login__keep .note { display: block; font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .login__problem { padding: 10px 14px; border-radius: var(--folio-radius-control, 8px); background: var(--admin-danger-soft); }
+    .login__problem a { color: inherit; }
+  `]
 })
 export class AdminLogin {
   private readonly fb = inject(FormBuilder).nonNullable;

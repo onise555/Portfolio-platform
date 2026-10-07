@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { PASSWORD_MIN_LENGTH } from '../account/password-panel';
 import { AuthApi, TOO_MANY } from './auth-api';
+import { AuthFrame, GATE_STYLES } from './auth-frame';
 import { PasswordField } from './password-field';
 
 /**
@@ -21,46 +22,46 @@ import { PasswordField } from './password-field';
  */
 @Component({
   selector: 'folio-reset-password',
-  imports: [RouterLink, PasswordField],
+  imports: [RouterLink, PasswordField, AuthFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
-    <div class="gate">
+    <folio-auth-frame>
       <form class="gate__form panel" (submit)="$event.preventDefault(); reset()" novalidate>
-        <h1 class="gate__title">A new password</h1>
+        <header class="gate__head">
+          <h1 class="gate__title">A new password</h1>
+        </header>
         @if (done()) {
-          <p class="note note--ok" role="status">Your password is changed, and every other session has been signed out. Sign in with the new one.</p>
-          <div class="actions"><a class="button" routerLink="/admin/login" [queryParams]="{ email: email().trim() }">Sign in</a></div>
+          <p class="note note--ok gate__done" role="status">Your password is changed, and every other session has been signed out. Sign in with the new one.</p>
+          <a class="button gate__submit" routerLink="/admin/login" [queryParams]="{ email: email().trim() }">Sign in</a>
         } @else if (!token) {
-          <p class="note note--bad">This address has no reset code in it. Open the link from the email exactly as it is, or ask for a new one.</p>
-          <div class="actions"><a class="button" routerLink="/admin/forgot">Ask for a new link</a></div>
+          <p class="note note--bad gate__problem">This address has no reset code in it. Open the link from the email exactly as it is, or ask for a new one.</p>
+          <a class="button gate__submit" routerLink="/admin/forgot">Ask for a new link</a>
         } @else {
           <label class="field"><span class="field__label">Email <em>the address the link was sent to</em></span>
-            <input class="input" type="email" required autocomplete="username" autofocus [value]="email()" (input)="email.set(asInput($event).value)" />
+            <input class="input" type="email" required autocomplete="username" autofocus [value]="email()" (input)="email.set(asInput($event).value)"
+                   [attr.aria-invalid]="errors()['email'] ? true : null" />
             @if (errors()['email']; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }</label>
           <label class="field"><span class="field__label">New password <em>at least {{ min }} characters</em></span>
             <folio-password-field><input class="input" type="password" required autocomplete="new-password" [attr.minlength]="min" [value]="password()" (input)="password.set(asInput($event).value)" /></folio-password-field>
-            @if (password() && password().length < min) { <span class="note note--bad">{{ password().length }} of {{ min }} characters.</span> }
+            @if (password() && password().length < min) { <span class="field__help">{{ password().length }} of {{ min }} characters.</span> }
             @if (errors()['password']; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }</label>
           <label class="field"><span class="field__label">New password, again</span>
-            <folio-password-field><input class="input" type="password" required autocomplete="new-password" [value]="again()" (input)="again.set(asInput($event).value)" /></folio-password-field>
+            <folio-password-field><input class="input" type="password" required autocomplete="new-password" [value]="again()" (input)="again.set(asInput($event).value)"
+                   [attr.aria-invalid]="again() && again() !== password() ? true : null" /></folio-password-field>
             @if (again() && again() !== password()) { <span class="note note--bad">The two passwords differ.</span> }</label>
           @if (errors()['form']; as p) {
-            <p class="note note--bad" role="alert">{{ p }}</p>
+            <p class="note note--bad gate__problem" role="alert">{{ p }}</p>
           }
-          <div class="actions">
-            <button class="button" type="submit" [disabled]="!ready() || busy()">{{ busy() ? 'Changing…' : 'Set the password' }}</button>
-            @if (spent()) { <a class="button button--quiet" routerLink="/admin/forgot" [queryParams]="{ email: email().trim() }">Ask for a new link</a> }
-          </div>
+          <button class="button gate__submit" type="submit" [disabled]="!ready() || busy()" [attr.aria-busy]="busy() || null">{{ busy() ? 'Changing…' : 'Set the password' }}</button>
+          @if (spent()) {
+            <div class="gate__ways"><a class="gate__link" routerLink="/admin/forgot" [queryParams]="{ email: email().trim() }">Ask for a new link</a></div>
+          }
         }
       </form>
-    </div>
+    </folio-auth-frame>
   `,
-  styles: `
-    .gate { min-block-size: 100svh; display: grid; place-items: center; padding: var(--folio-space-4); }
-    .gate__form { inline-size: min(100%, 26rem); }
-    .gate__title { font-size: var(--folio-step-3); }
-  `
+  styles: [GATE_STYLES]
 })
 export class ResetPassword {
   private readonly api = inject(AuthApi);

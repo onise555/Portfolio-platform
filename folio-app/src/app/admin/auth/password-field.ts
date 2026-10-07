@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { Icon } from 'design';
 
 /**
  * A password input with a Show button beside it.
@@ -14,14 +15,19 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '
  */
 @Component({
   selector: 'folio-password-field',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <ng-content />
-    <button class="button button--quiet" type="button" (click)="toggle()" [attr.aria-pressed]="shown()"
-            [attr.aria-label]="shown() ? 'Hide the password' : 'Show the password'">{{ shown() ? 'Hide' : 'Show' }}</button>
+    <button class="button button--quiet reveal" type="button" (click)="toggle()" [attr.aria-pressed]="shown()"
+            [attr.aria-label]="shown() ? 'Hide the password' : 'Show the password'"><folio-icon [name]="shown() ? 'eye-off' : 'eye'" />{{ shown() ? 'Hide' : 'Show' }}</button>
   `,
-  styles: `:host { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: center; }`
+  styles: `
+    :host { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: center; }
+    /* Wide enough for either word, so the field does not shift when it flips. */
+    .reveal { min-inline-size: 6.25rem; padding-inline: 14px; }
+  `
 })
 export class PasswordField {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

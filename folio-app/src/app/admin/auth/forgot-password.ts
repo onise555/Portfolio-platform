@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AuthApi, TOO_MANY } from './auth-api';
+import { AuthFrame, GATE_STYLES } from './auth-frame';
 
 /**
  * Locked out: the address in, a link out by email. The answer is the same whether or not the
@@ -16,38 +17,36 @@ import { AuthApi, TOO_MANY } from './auth-api';
  */
 @Component({
   selector: 'folio-admin-forgot',
-  imports: [RouterLink],
+  imports: [RouterLink, AuthFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
-    <div class="gate">
+    <folio-auth-frame>
       <form class="gate__form panel" (submit)="$event.preventDefault(); send()" novalidate>
-        <h1 class="gate__title">Forgot your password?</h1>
+        <header class="gate__head">
+          <h1 class="gate__title">Forgot your password?</h1>
+          @if (!sent()) { <p class="screen__lead">The address you sign in with. A link to set a new password goes there.</p> }
+        </header>
         @if (sent()) {
-          <p class="note note--ok" role="status">If {{ email() }} has an account, a link to set a new password is on its way. It works once and expires within the hour.</p>
+          <p class="note note--ok gate__done" role="status">If {{ email() }} has an account, a link to set a new password is on its way. It works once and expires within the hour.</p>
           <p class="field__help">Nothing after a few minutes? Look in the spam folder. If this site has no email set up, no message will come: sign in with a passkey instead, or ask an administrator to set a new password for you.</p>
-          <div class="actions">
-            <a class="button" routerLink="/admin/login">Back to sign in</a>
-            <button class="button button--quiet" type="button" (click)="sent.set(false)">Use another address</button>
+          <a class="button gate__submit" routerLink="/admin/login">Back to sign in</a>
+          <div class="gate__ways">
+            <button class="gate__link gate__link--button" type="button" (click)="sent.set(false)">Use another address</button>
           </div>
         } @else {
-          <p class="screen__lead">The address you sign in with. A link to set a new password goes there.</p>
           <label class="field"><span class="field__label">Email</span>
             <input class="input" type="email" required autocomplete="username" autofocus [value]="email()" (input)="email.set(asInput($event).value)" /></label>
-          @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
-          <div class="actions">
-            <button class="button" type="submit" [disabled]="busy() || !email().includes('@')">{{ busy() ? 'Sending…' : 'Send the link' }}</button>
-            <a class="button button--quiet" routerLink="/admin/login">Back to sign in</a>
+          @if (problem(); as p) { <p class="note note--bad gate__problem" role="alert">{{ p }}</p> }
+          <button class="button gate__submit" type="submit" [disabled]="busy() || !email().includes('@')" [attr.aria-busy]="busy() || null">{{ busy() ? 'Sending…' : 'Send the link' }}</button>
+          <div class="gate__ways">
+            <a class="gate__link" routerLink="/admin/login">Back to sign in</a>
           </div>
         }
       </form>
-    </div>
+    </folio-auth-frame>
   `,
-  styles: `
-    .gate { min-block-size: 100svh; display: grid; place-items: center; padding: var(--folio-space-4); }
-    .gate__form { inline-size: min(100%, 26rem); }
-    .gate__title { font-size: var(--folio-step-3); }
-  `
+  styles: [GATE_STYLES]
 })
 export class ForgotPassword {
   private readonly api = inject(AuthApi);
