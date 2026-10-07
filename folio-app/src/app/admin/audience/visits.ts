@@ -1,6 +1,8 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription, firstValueFrom, map } from 'rxjs';
 import { AdminSession } from '../admin-session';
 import { AudienceApi, SHARE_LIMITS, StreamState, VisitPulse, VisitSession, VisitSummary } from './audience-api';
 import { countryName, dwell, problemText } from './audience-format';
@@ -21,6 +23,10 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
  * as it arrives. It is opened when the screen opens and closed when it is left, because the
  * server holds a connection for every listener; the browser's own reconnect handles a drop, and
  * the screen says whether it is live so a quiet feed is not mistaken for a quiet site.
+ *
+ * A link may name one day (`?day=2026-10-03`, as the copilot's "traffic jumped" does): the
+ * window widens to include it, its bar is marked, and the sessions list shows that day alone
+ * until the owner asks for every day again.
  */
 @Component({
   selector: 'folio-admin-visits',
@@ -34,8 +40,8 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
           <h1 class="screen__title">Visits</h1>
           <p class="screen__lead">Who came to the public site. No addresses and no cookies: countries, devices, pages, time spent.</p>
         </div>
-        <label class="field window"><span class="field__label">Window</span>
-          <select class="input" (change)="setDays($event)">
+        <label class="field window"><span class="field__label">Window @if (summaryBusy()) { <em>loading…</em> }</span>
+          <select class="input" (change)="setDays($event)" [disabled]="summaryBusy()">
             @for (d of windows; track d) { <option [value]="d" [selected]="d === days()">Last {{ d }} days</option> }
           </select></label>
       </header>
@@ -48,7 +54,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
         @if (live().length) {
           <div class="scroll">
             <table class="table">
-              <thead><tr><th>At</th><th>Page</th><th>Where</th><th>Device</th><th>Score</th></tr></thead>
+              <thead><tr><th>At</th><th>Page</th><th>Where</th><th>Device</th><th>Interest</th></tr></thead>
               <tbody>
                 @for (p of live(); track $index) {
                   <tr [class.hot]="p.highIntent">
@@ -56,7 +62,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
                     <td class="mono">{{ p.path }}</td>
                     <td>{{ country(p.country) }}</td>
                     <td>{{ p.device }}</td>
-                    <td>{{ p.score | number: '1.0-1' }} @if (p.highIntent) { <span class="state state--published">high intent</span> }</td>
+                    <td>{{ p.score | number: '1.0-2' }} @if (p.highIntent) { <span class="state state--published">reading closely</span> }</td>
                   </tr>
                 }
               </tbody>
@@ -70,7 +76,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
       @if (summaryError(); as e) {
         <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="loadSummary()">Try again</button></p>
       } @else if (summary(); as s) {
-        <section class="panel">
+        <section class="panel" [class.is-busy]="summaryBusy()" [attr.aria-busy]="summaryBusy()">
           <div class="screen__head">
             <h2 class="panel__title">{{ s.from | date: 'd MMM' }} – {{ s.to | date: 'd MMM yyyy' }}</h2>
             <span class="note">{{ s.days }} days</span>
@@ -87,7 +93,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
               <svg [attr.viewBox]="'0 0 ' + bars().length * 10 + ' 60'" preserveAspectRatio="none" role="img"
                 [attr.aria-label]="'Visits per day, ' + s.from + ' to ' + s.to + ', highest ' + peak()">
                 @for (b of bars(); track b.date) {
-                  <rect [attr.x]="b.x + 1" [attr.y]="60 - b.h" width="8" [attr.height]="b.h" [class.zero]="b.visits === 0">
+                  <rect [attr.x]="b.x + 1" [attr.y]="60 - b.h" width="8" [attr.height]="b.h" [class.zero]="b.visits === 0" [class.picked]="b.date === day()">
                     <title>{{ b.date }}: {{ b.visits }} visits, {{ b.unique }} sessions, {{ b.cv }} CV downloads@if (b.computedAt) {, counted {{ b.computedAt | date: 'd MMM, HH:mm' }}}</title>
                   </rect>
                 }
@@ -131,22 +137,26 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
 
       <section class="panel">
         <div class="screen__head">
-          <h2 class="panel__title">Recent sessions</h2>
-          <button class="button button--quiet" type="button" (click)="loadSessions()" [disabled]="sessionsBusy()">Refresh</button>
+          <h2 class="panel__title">@if (day(); as d) { Sessions on {{ d | date: 'd MMM yyyy' }} } @else { Recent sessions }</h2>
+          <div class="actions">
+            @if (day()) { <button class="button button--quiet" type="button" (click)="allDays()">Show every day</button> }
+            <button class="button button--quiet" type="button" (click)="loadSessions()" [disabled]="sessionsBusy()">{{ sessionsBusy() ? 'Loading…' : 'Refresh' }}</button>
+          </div>
         </div>
+        <p class="note">Interest runs from 0 to 1: time spent, case studies read, a CV taken. A marked row is a visitor who read closely.</p>
         @if (sessionsError(); as e) {
-          <p class="note note--bad" role="alert">{{ e }}</p>
+          <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="loadSessions()">Try again</button></p>
         } @else if (sessions(); as all) {
           @if (all.length) {
             <div class="scroll">
               <table class="table">
-                <thead><tr><th>Started</th><th>Where</th><th>Device</th><th>Came from</th><th>Pages</th><th>Time</th><th>Did</th><th>Score</th><th></th></tr></thead>
+                <thead><tr><th>Started</th><th>Where</th><th>Device</th><th>Came from</th><th>Pages</th><th>Time</th><th>Did</th><th>Interest</th><th></th></tr></thead>
                 <tbody>
                   @for (v of all; track v.id) {
                     <tr [class.hot]="!!v.highIntentRaisedAt">
                       <td>{{ v.startedAt | date: 'd MMM, HH:mm' }}@if (v.isReturning) { <br /><small class="note">returning</small> }</td>
                       <td>{{ country(v.country) }}</td>
-                      <td>{{ v.device }}<br /><small class="note">{{ v.viewport }}{{ v.connection ? ' · ' + v.connection : '' }}</small></td>
+                      <td>{{ v.device }}<br /><small class="note">{{ screenOf(v) }}</small></td>
                       <td>
                         {{ v.referrerHost || 'direct' }}
                         @if (v.utm; as u) { @if (u.source || u.medium || u.campaign) { <br /><small class="note">{{ utm(u) }}</small> } }
@@ -154,7 +164,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
                       <td class="n">{{ v.pagesRead }}</td>
                       <td>{{ dwellOf(v.totalDwellMs) }}</td>
                       <td>{{ did(v) }}</td>
-                      <td>{{ v.score | number: '1.0-1' }} @if (v.highIntentRaisedAt) { <br /><small class="note">high intent {{ v.highIntentRaisedAt | date: 'HH:mm' }}</small> }</td>
+                      <td>{{ v.score | number: '1.0-2' }} @if (v.highIntentRaisedAt) { <br /><small class="note">reading closely from {{ v.highIntentRaisedAt | date: 'HH:mm' }}</small> }</td>
                       <td><button class="button button--quiet" type="button" (click)="toggleOpen(v.id)" [attr.aria-expanded]="open() === v.id">Path</button></td>
                     </tr>
                     @if (open() === v.id) {
@@ -167,7 +177,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
                               }
                             </ol>
                           } @else { <span class="note">No pages recorded.</span> }
-                          <small class="note">Last seen {{ v.lastSeenAt | date: 'd MMM, HH:mm:ss' }} · tab <span class="mono">{{ v.sessionId }}</span></small>
+                          <small class="note">Last seen {{ v.lastSeenAt | date: 'd MMM, HH:mm:ss' }}</small>
                         </td>
                       </tr>
                     }
@@ -179,7 +189,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
               <div class="actions"><button class="button button--quiet" type="button" (click)="more()" [disabled]="sessionsBusy()">Older sessions</button></div>
             }
           } @else {
-            <p class="empty">No sessions yet.</p>
+            <p class="empty">{{ day() ? 'No sessions are kept for that day. Older sessions pass retention; the counts above still include them.' : 'No sessions yet. They appear here as visitors arrive.' }}</p>
           }
         } @else {
           <p class="empty">Loading…</p>
@@ -201,6 +211,9 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
     .bars rect { fill: var(--folio-text); opacity: 0.75; }
     .bars rect:hover { opacity: 1; }
     .bars rect.zero { fill: var(--folio-border); opacity: 1; }
+    .bars rect.picked { fill: var(--folio-accent); opacity: 1; }
+    .is-busy { opacity: 0.6; transition: opacity var(--folio-duration-small) var(--folio-ease); }
+    .window em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); }
     .axis { display: flex; justify-content: space-between; }
     .tops { display: grid; gap: var(--folio-space-4); }
     @media (min-width: 720px) { .tops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -212,14 +225,21 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
 export class VisitsDashboard {
   private readonly api = inject(AudienceApi);
   private readonly session = inject(AdminSession);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** The one day a link asked for, as `YYYY-MM-DD`; null for the ordinary log. */
+  readonly day = toSignal(this.route.queryParamMap.pipe(map(q => validDay(q.get('day')))),
+    { initialValue: validDay(this.route.snapshot.queryParamMap.get('day')) });
 
   readonly limits = SHARE_LIMITS;
   readonly windows = [7, 30, 90, 365];
   private readonly liveCap = 50;
 
-  readonly days = signal(30);
+  readonly days = signal(this.windowFor(this.day()));
   readonly summary = signal<VisitSummary | null>(null);
   readonly summaryError = signal<string | null>(null);
+  readonly summaryBusy = signal(false);
 
   readonly take = signal(50);
   readonly sessions = signal<VisitSession[] | null>(null);
@@ -264,8 +284,16 @@ export class VisitsDashboard {
     effect(() => {
       const id = this.session.portfolio()?.id;
       if (!id) return;
-      void this.loadSessionsFor(id, this.take());
-      this.openStream(id);
+      void this.loadSessionsFor(id, this.take(), this.day());
+    });
+    effect(() => {
+      const id = this.session.portfolio()?.id;
+      if (id) this.openStream(id);
+    });
+    // A day asked for later (a second copilot link) widens the window when it must.
+    effect(() => {
+      const wanted = this.windowFor(this.day());
+      if (wanted > untracked(this.days)) this.days.set(wanted);
     });
     inject(DestroyRef).onDestroy(() => this.closeStream());
   }
@@ -282,7 +310,18 @@ export class VisitsDashboard {
 
   loadSessions(): void {
     const id = this.session.portfolio()?.id;
-    if (id) void this.loadSessionsFor(id, this.take());
+    if (id) void this.loadSessionsFor(id, this.take(), this.day());
+  }
+
+  allDays(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { day: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** The smallest window that still holds the day, counted back from today. */
+  private windowFor(day: string | null): number {
+    if (!day) return 30;
+    const ago = Math.ceil((Date.now() - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) + 1;
+    return this.windows.find(w => w >= ago) ?? SHARE_LIMITS.daysMax;
   }
 
   /** Whether the last page was full, so there may be sessions before it. */
@@ -298,8 +337,10 @@ export class VisitsDashboard {
     try {
       const older = await firstValueFrom(this.api.visitSessions(id, this.take(), oldest.startedAt));
       const seen = new Set(shown.map(s => s.id));
-      this.sessions.set([...shown, ...older.filter(s => !seen.has(s.id))]);
-      this.hasOlder.set(older.length === this.take());
+      const day = this.day();
+      const kept = older.filter(s => !seen.has(s.id) && (!day || s.startedAt.slice(0, 10) === day));
+      this.sessions.set([...shown, ...kept]);
+      this.hasOlder.set(older.length === this.take() && (!day || kept.length === older.length));
     } catch (e) {
       this.sessionsError.set(problemText(e));
     } finally {
@@ -309,20 +350,29 @@ export class VisitsDashboard {
 
   private async loadSummaryFor(id: string, days: number): Promise<void> {
     this.summaryError.set(null);
+    this.summaryBusy.set(true);
     try {
       this.summary.set(await firstValueFrom(this.api.visitSummary(id, days)));
     } catch (e) {
       this.summaryError.set(problemText(e));
+    } finally {
+      this.summaryBusy.set(false);
     }
   }
 
-  private async loadSessionsFor(id: string, take: number): Promise<void> {
+  /**
+   * The newest page of sessions; for one day, those that started before its end, kept to the
+   * ones that started on it (the API pages by start time, not by day).
+   */
+  private async loadSessionsFor(id: string, take: number, day: string | null): Promise<void> {
     this.sessionsBusy.set(true);
     this.sessionsError.set(null);
     try {
-      const page = await firstValueFrom(this.api.visitSessions(id, take));
+      const before = day ? new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString() : null;
+      const raw = await firstValueFrom(this.api.visitSessions(id, take, before));
+      const page = day ? raw.filter(s => s.startedAt.slice(0, 10) === day) : raw;
       this.sessions.set(page);
-      this.hasOlder.set(page.length === take);
+      this.hasOlder.set(raw.length === take && page.length === raw.length);
     } catch (e) {
       this.sessionsError.set(problemText(e));
     } finally {
@@ -355,6 +405,13 @@ export class VisitsDashboard {
     return [u.source, u.medium, u.campaign].filter(Boolean).join(' / ');
   }
 
+  /** "Ultrawide · fast connection": the buckets the browser reported, in words. */
+  screenOf(v: VisitSession): string {
+    const parts = [v.viewport];
+    if (v.connection) parts.push(`${v.connection.toLowerCase()} connection`);
+    return parts.filter(Boolean).join(' · ');
+  }
+
   did(v: VisitSession): string {
     const parts: string[] = [];
     if (v.caseStudiesRead) parts.push(`${v.caseStudiesRead} case ${v.caseStudiesRead === 1 ? 'study' : 'studies'}`);
@@ -362,4 +419,9 @@ export class VisitsDashboard {
     if (v.chatEngaged) parts.push('chat');
     return parts.join(', ') || '—';
   }
+}
+
+/** A `YYYY-MM-DD` that parses, or null: a hand-edited address must not break the screen. */
+function validDay(value: string | null): string | null {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? value : null;
 }

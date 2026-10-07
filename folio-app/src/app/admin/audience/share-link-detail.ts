@@ -7,7 +7,9 @@ import { firstValueFrom, map } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
+import { unsavedGuard } from '../shared/unsaved';
 import { AudienceApi, LENSES, SHARE_LIMITS, ShareLink, ShareLinkView, Tag } from './audience-api';
+import { PeopleNames } from './people';
 import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from './audience-format';
 import { AdminEnums } from '../shared/enums';
 
@@ -36,7 +38,7 @@ import { AdminEnums } from '../shared/enums';
       <a class="note" routerLink="/admin/share-links">← Share links</a>
 
       @if (loadError(); as e) {
-        <p class="note note--bad" role="alert">{{ e }}</p>
+        <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="retry()">Try again</button></p>
       } @else if (link(); as l) {
         <header class="screen__head">
           <div>
@@ -70,7 +72,7 @@ import { AdminEnums } from '../shared/enums';
                       <tr>
                         <td>{{ v.openedAt | date: 'd MMM yyyy, HH:mm' }}</td>
                         <td>{{ country(v.country) }}</td>
-                        <td>{{ v.lens === 'None' ? '—' : v.lens }}</td>
+                        <td>{{ lensLabel(v.lens) }}</td>
                         <td>{{ v.referrerHost || 'direct' }}</td>
                         <td>@if (v.workSlug) { {{ v.workTitle || pieceTitle(v.workSlug) }} } @else { <span class="note">opened the link</span> }</td>
                       </tr>
@@ -93,23 +95,24 @@ import { AdminEnums } from '../shared/enums';
           <h2 class="panel__title">Edit</h2>
           @if (l.revokedAt) { <p class="note">A revoked link cannot be edited. Make a new one instead.</p> }
           <div class="row row--2">
-            <label class="field"><span class="field__label">Label</span>
-              <input class="input" formControlName="label" [maxlength]="limits.label" required /></label>
+            <label class="field"><span class="field__label">For <em>their name or company</em></span>
+              <input class="input" formControlName="label" [attr.maxlength]="limits.label" required />
+              <span class="field__help">Shown to the reader: “Sent by you for {{ form.controls.label.value.trim() || '…' }}”.</span></label>
             <label class="field"><span class="field__label">Stops working at</span>
               <input class="input" type="datetime-local" formControlName="expiresAt" required /></label>
           </div>
           <label class="field"><span class="field__label">Lens</span>
             <select class="input" formControlName="lens">
-              @for (x of lenses; track x) { <option [value]="x">{{ x === 'None' ? 'No lens' : x }}</option> }
+              @for (x of lenses; track x) { <option [value]="x" [selected]="x === form.controls.lens.value">{{ lensLabel(x) }}</option> }
             </select></label>
           <label class="field"><span class="field__label">Intro message <em>{{ form.controls.introMessage.value.length }}/{{ limits.intro }}</em></span>
-            <textarea class="input input--area" rows="3" formControlName="introMessage" [maxlength]="limits.intro"></textarea></label>
+            <textarea class="input input--area" rows="3" formControlName="introMessage" [attr.maxlength]="limits.intro"></textarea></label>
           <label class="field"><span class="field__label">Headline for this reader <em>empty: the portfolio's own</em></span>
-            <input class="input" formControlName="headline" [maxlength]="limits.headline" /></label>
+            <input class="input" formControlName="headline" [attr.maxlength]="limits.headline" /></label>
           <label class="field"><span class="field__label">Bio for this reader <em>{{ form.controls.bio.value.length }}/{{ limits.bio }} · empty: the portfolio's own</em></span>
-            <textarea class="input input--area" rows="5" formControlName="bio" [maxlength]="limits.bio"></textarea></label>
+            <textarea class="input input--area" rows="5" formControlName="bio" [attr.maxlength]="limits.bio"></textarea></label>
           <label class="field"><span class="field__label">Private note <em>{{ form.controls.privateNote.value.length }}/{{ limits.privateNote }} · for you; the reader never sees it</em></span>
-            <textarea class="input input--area" rows="2" formControlName="privateNote" [maxlength]="limits.privateNote"></textarea></label>
+            <textarea class="input input--area" rows="2" formControlName="privateNote" [attr.maxlength]="limits.privateNote"></textarea></label>
 
           <span class="field__label">Put first <em>{{ highlighted().length }}/{{ limits.highlighted }}, in the order you tick them</em></span>
           @if (work().length) {
@@ -118,7 +121,7 @@ import { AdminEnums } from '../shared/enums';
                 <label class="check">
                   <input type="checkbox" [checked]="highlighted().includes(w.id)" (change)="toggleHighlight(w.id)"
                     [disabled]="!!l.revokedAt || (!highlighted().includes(w.id) && highlighted().length >= limits.highlighted)" />
-                  <span>{{ order(w.id) }}{{ w.title }} @if (w.state !== 'Published') { <small class="note">({{ w.state }})</small> }</span>
+                  <span>{{ order(w.id) }}{{ w.title }} @if (w.state !== 'Published') { <small class="note">(not on the site yet)</small> }</span>
                 </label>
               }
             </div>
@@ -134,10 +137,10 @@ import { AdminEnums } from '../shared/enums';
           <h2 class="panel__title">Reach <em class="note">set when the link was made</em></h2>
           <dl class="facts">
             <dt>Shows</dt><dd>{{ l.scopedTo ? 'Only “' + titleOf(l.scopedTo) + '”' : 'The whole portfolio' }}</dd>
-            <dt>Drafts</dt><dd>{{ l.includesDrafts ? 'Visible through this link' : 'Not visible' }}</dd>
+            <dt>Pieces not on the site yet</dt><dd>{{ l.includesDrafts ? 'Visible through this link' : 'Not visible' }}</dd>
             <dt>Focus</dt><dd>{{ l.focus ? disciplineName(l.focus) : 'None' }}</dd>
             <dt>Narrowed to</dt><dd>{{ filterText(l) }}</dd>
-            <dt>Made by</dt><dd>{{ madeBy(l) }}</dd>
+            <dt>Made by</dt><dd>{{ people.name(l.createdBy, true) }}</dd>
           </dl>
         </section>
 
@@ -189,6 +192,7 @@ export class ShareLinkDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
+  readonly people = inject(PeopleNames);
 
   readonly limits = SHARE_LIMITS;
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
@@ -207,6 +211,7 @@ export class ShareLinkDetail {
   readonly disciplines = signal<Discipline[]>([]);
   readonly tags = signal<Tag[]>([]);
   readonly highlighted = signal<string[]>([]);
+  private readonly savedHighlighted = signal<string[]>([]);
 
   readonly busy = signal(false);
   readonly saveNote = signal<{ text: string; bad: boolean } | null>(null);
@@ -229,7 +234,13 @@ export class ShareLinkDetail {
     privateNote: ['', Validators.maxLength(SHARE_LIMITS.privateNote)]
   });
 
+  private readonly guard = unsavedGuard(
+    () => !this.busy() && (this.form.dirty || this.highlighted().join() !== this.savedHighlighted().join()),
+    'the changes to this link');
+  askLeave() { return this.guard.ask(); }
+
   constructor() {
+    void this.people.load();
     effect(() => {
       const id = this.id();
       if (id) void this.load(id);
@@ -238,6 +249,11 @@ export class ShareLinkDetail {
       const p = this.session.portfolio();
       if (p) void this.loadOptions(p.id);
     });
+  }
+
+  retry(): void {
+    const id = this.id();
+    if (id) void this.load(id);
   }
 
   private async load(id: string): Promise<void> {
@@ -280,6 +296,7 @@ export class ShareLinkDetail {
       privateNote: l.privateNote ?? ''
     });
     this.highlighted.set([...l.highlighted]);
+    this.savedHighlighted.set([...l.highlighted]);
     if (l.revokedAt) this.form.disable(); else this.form.enable();
   }
 
@@ -365,6 +382,8 @@ export class ShareLinkDetail {
     this.dangerError.set(null);
     try {
       await firstValueFrom(this.api.deleteShareLink(id));
+      this.form.markAsPristine();
+      this.savedHighlighted.set(this.highlighted());
       await this.router.navigate(['/admin/share-links']);
     } catch (e) {
       this.dangerError.set(problemText(e));
@@ -398,11 +417,7 @@ export class ShareLinkDetail {
   titleOf(id: string): string { return this.byId().get(id) ?? id; }
   disciplineName(id: string): string { return this.disciplines().find(d => d.id === id)?.name ?? id; }
 
-  madeBy(l: ShareLink): string {
-    if (!l.createdBy) return '—';
-    const me = this.session.user();
-    return me && me.userId === l.createdBy ? `You${me.displayName ? ` (${me.displayName})` : ''}` : l.createdBy;
-  }
+  lensLabel(lens: string): string { return lens === 'None' ? 'No lens' : `For a ${lens.toLowerCase()}`; }
 
   stateOf(l: ShareLink): string {
     if (l.revokedAt) return 'Revoked';

@@ -71,3 +71,14 @@ export async function allWork(api: AdminApi, portfolioId: string): Promise<WorkI
   }
   return out;
 }
+
+/**
+ * A path the server answers for a public page (a share link's `/s/…`) as the address to send:
+ * on the site's canonical host when Site settings name one, otherwise on the origin the admin
+ * itself is served from. An address that is already absolute is kept.
+ */
+export function publicUrl(path: string, canonicalHost: string | null, origin: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = canonicalHost ? `${/^(localhost|127\.0\.0\.1)(:|$)/.test(canonicalHost) ? 'http' : 'https'}://${canonicalHost}` : origin;
+  return new URL(path, base).href;
+}
