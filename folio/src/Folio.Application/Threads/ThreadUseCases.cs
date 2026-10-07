@@ -293,7 +293,7 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
             w => w.Id.Value,
             w => WorkItemProjection.ToSummary(w,
                 w.CoverImage is { } c && covers.TryGetValue(c.Value, out var cover)
-                    ? new CoverImageDto(cover.Id, cover.Url["/media/".Length..], cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                    ? CoverImageDto.From(cover)
                     : null));
 
         var dto = ThreadMapper.FromDomain(thread, q.Language, portfolio.DefaultLocale);

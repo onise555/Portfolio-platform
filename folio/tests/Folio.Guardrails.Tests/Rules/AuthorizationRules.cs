@@ -217,7 +217,8 @@ public static class AuthorizationRules
             ("user.owns_portfolio", 409),
             ("user.self_delete", 400),
             ("user.last_administrator", 409),
-            ("auth.confirmation_required", 400)
+            ("auth.confirmation_required", 400),
+            ("http.rate_limited", 429)
         };
 
         foreach (var (code, expected) in cases)

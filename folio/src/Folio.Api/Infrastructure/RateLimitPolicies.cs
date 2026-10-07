@@ -59,6 +59,23 @@ public static class RateLimitPolicies
     public const string Upload = "upload";
 
     /// <summary>
+    /// Starting a passkey sign-in. Separate from <see cref="Credentials"/> because the login page
+    /// now asks for a challenge on every load, so the browser can offer a passkey in the address
+    /// field before anybody types - and five page loads in five minutes would otherwise lock a
+    /// person out of the password form they had not touched yet. Starting a ceremony proves
+    /// nothing and grants nothing: the challenge is useless without the authenticator, and the
+    /// completion, where a guess would be checked, stays under the credential limit.
+    /// </summary>
+    public const string PasskeyBegin = "passkey-begin";
+
+    /// <summary>
+    /// The refusal a limiter answers with, in the same shape as every other refusal here. A bare
+    /// 429 with no body was the one failure a client could not branch on by code.
+    /// </summary>
+    public static readonly Folio.Domain.Common.Error RateLimited = new("http.rate_limited",
+        "Too many requests; wait the number of seconds in Retry-After and try again.");
+
+    /// <summary>
     /// Reads its numbers from configuration, defaulting to the values that were compiled in
     /// before it did.
     ///
@@ -79,12 +96,32 @@ public static class RateLimitPolicies
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+            // A problem body with a stable code, and Retry-After. The windowed limiters know when
+            // the next permit frees up and say so; the concurrency limiter does not, so it says
+            // one second, which is the honest order of magnitude for an upload finishing.
+            options.OnRejected = async (context, ct) =>
+            {
+                var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                    ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                    : 1;
+
+                context.HttpContext.Response.Headers.RetryAfter =
+                    seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                await Common.ApiResults.Problem(RateLimited).ExecuteAsync(context.HttpContext);
+            };
+
             var credentials = Fixed(configuration, "Credentials", permits: 5, minutes: 5);
             var cv = Fixed(configuration, "CvRequest", permits: 3, minutes: 60);
             var feedback = Sliding(configuration, "Feedback", permits: 5, minutes: 10);
             var assistant = Bucket(configuration, "Assistant", tokens: 20, perPeriod: 10, seconds: 60);
             var upload = Concurrent(configuration, "Upload", permits: 2);
             var visits = Fixed(configuration, "Visits", permits: 120, minutes: 10);
+            var passkeyBegin = Fixed(configuration, "PasskeyBegin", permits: 60, minutes: 5);
+
+            options.AddPolicy(PasskeyBegin, context => RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: Caller(context),
+                factory: _ => passkeyBegin));
 
             options.AddPolicy(Visits, context => RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

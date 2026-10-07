@@ -241,6 +241,7 @@ public static class DependencyInjection
         else
             services.AddSingleton<IEmbeddingProvider, NoEmbeddingProvider>();
         services.AddScoped<IReferenceGuard, ReferenceGuard>();
+        services.AddScoped<IUsageReader, UsageReader>();
         services.AddScoped<IPortfolioCascade, PortfolioCascade>();
         services.AddScoped<IOutboxReader, OutboxReader>();
         services.AddScoped<IOutboxRetry, OutboxRetry>();

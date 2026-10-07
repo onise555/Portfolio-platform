@@ -123,11 +123,11 @@ public static class WorkEndpoints
 
         scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
                 int? page, int? size, string? state, string? q, ICurrentUser user,
-                IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>> h, CancellationToken ct) =>
+                IQueryHandler<ListWorkItemsQuery, Page<OwnerWorkItemSummaryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(
                 new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size, state, q), ct)))
             .WithName("ListWorkItems")
-            .Produces<Page<WorkItemSummaryDto>>(StatusCodes.Status200OK)
+            .Produces<Page<OwnerWorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
 
         scoped.MapPost("/", async (Guid portfolioId, CreateWorkItemRequest r, ICurrentUser user,

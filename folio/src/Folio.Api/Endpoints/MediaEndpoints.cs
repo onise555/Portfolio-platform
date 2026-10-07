@@ -22,6 +22,15 @@ public static class MediaEndpoints
             .Produces<Page<MediaAssetDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");
 
+        // The places behind a refused delete's count, so the owner can go and change them.
+        group.MapGet("/{mediaId:guid}/usages", (Guid mediaId, ICurrentUser user,
+                IQueryHandler<ListMediaUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListMediaUsagesQuery(actor, mediaId), ct)))
+            .WithName("ListMediaUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the asset is used: [{kind, id, title, field}], the bin included. Empty means "
+                         + "nothing holds it and it can be deleted.");
+
         group.MapGet("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 IQueryHandler<GetMediaAssetQuery, MediaAssetDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetMediaAssetQuery(actor, mediaId), ct)))

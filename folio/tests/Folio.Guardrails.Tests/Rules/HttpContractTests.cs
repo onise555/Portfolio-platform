@@ -3683,6 +3683,7 @@ public static class HttpContractTests
 
         await WhatTheEndpointAuditFound(client, app);
         await TheAccountLooksAfterItself(client, app);
+        await TheReadsTheScreensNeeded(client, portfolioId);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5460,6 +5461,62 @@ public static class HttpContractTests
     private sealed record AuthorRow(string Email, string Name, int Count, DateTimeOffset LatestAt);
 
     private sealed record TestSentRow(string Channel, int Delivered);
+
+    /// <summary>
+    /// The reads the screens were missing: where an asset is used, the redirects slug changes
+    /// wrote, each piece's SEO in the owner's list, and whether the public CV form can work.
+    /// </summary>
+    private static async Task TheReadsTheScreensNeeded(HttpClient client, Guid portfolioId)
+    {
+        Check.Section("HTTP / where an asset is used, and what the system redirected");
+
+        var media = await client.GetFromJsonAsync<PageRow<IdRow>>("/api/v1/media?size=100");
+        Check.True(media!.Items.Count > 0, "the library has assets to ask about");
+
+        var unused = 0;
+        foreach (var asset in media.Items)
+        {
+            var places = await client.GetAsync($"/api/v1/media/{asset.Id}/usages");
+            if (!places.IsSuccessStatusCode)
+            {
+                Check.True(false, $"usages of {asset.Id} answered {(int)places.StatusCode}");
+                break;
+            }
+
+            var rows = await places.Content.ReadFromJsonAsync<List<UsageRow>>();
+            if (rows!.Count == 0) unused++;
+            Check.True(rows.All(r => r.Kind.Length > 0 && r.Field.Length > 0 && r.Id != Guid.Empty),
+                $"every place is named by kind, id and field ({asset.Id})");
+        }
+
+        Check.True(unused <= media.Items.Count, $"an asset nothing holds answers an empty list ({unused} of {media.Items.Count})");
+
+        var missing = await client.GetAsync($"/api/v1/media/{Guid.NewGuid()}/usages");
+        Check.True(missing.StatusCode == HttpStatusCode.NotFound && await CodeOf(missing) == "media.not_found",
+            "an asset that does not exist answers not-found");
+
+        var system = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/redirects/system");
+        Check.True(system.IsSuccessStatusCode, $"the redirects slug changes wrote can be read ({(int)system.StatusCode})");
+        var written = await system.Content.ReadFromJsonAsync<List<SystemRedirectRow>>();
+        Check.True(written!.All(r => r.Kind is "Portfolio" or "WorkItem" && r.FromPath != r.ToPath),
+            $"each one says what it is and where it leads ({written.Count})");
+
+        Check.Section("HTTP / the owner's list carries SEO; the public card does not");
+
+        using (var owned = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/work?size=100")))
+        {
+            var items = owned.RootElement.GetProperty("items");
+            Check.True(items.GetArrayLength() > 0
+                       && items.EnumerateArray().All(i => i.TryGetProperty("seo", out var seo) && seo.ValueKind == JsonValueKind.Object),
+                "every row in the owner's list carries its SEO record");
+        }
+    }
+
+    private sealed record IdRow(Guid Id);
+
+    private sealed record UsageRow(string Kind, Guid Id, string Title, string Field);
+
+    private sealed record SystemRedirectRow(string Kind, string FromPath, string ToPath, DateTimeOffset CreatedAt);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

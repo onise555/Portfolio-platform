@@ -84,8 +84,9 @@ public static class AuthEndpoints
             h.Send(new BeginPasskeyAuthenticationCommand(), ct))
             .WithName("BeginPasskeyAuthentication")
             .Produces<CeremonyStartDto>(StatusCodes.Status200OK)
-            .WithSummary("Names no account: the authenticator says who it is, so nobody can probe.")
-            .RequireRateLimiting(RateLimitPolicies.Credentials);
+            .WithSummary("Names no account: the authenticator says who it is, so nobody can probe. "
+                         + "Limited on its own, looser window: the login page asks once per load.")
+            .RequireRateLimiting(RateLimitPolicies.PasskeyBegin);
 
         group.MapPost("/passkeys/login/complete", async (PasskeyAssertionRequest r, HttpContext http,
             ICommandHandler<CompletePasskeyAuthenticationCommand, SignedInUserDto> h,

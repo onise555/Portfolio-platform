@@ -73,6 +73,7 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.Period,
                 w.PrimaryLanguage,
                 w.ScheduledPublishAt,
+                w.Seo,
 
                 // The facets, for the three facts a card says (WorkFacts). FacetsJson is small -
                 // a handful of ids and short strings - where BlocksJson is the case study itself,
@@ -96,7 +97,13 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 // the type mapping both sides and has no such seam.
                 Cover = _db.MediaAssets
                     .Where(m => m.Id == w.CoverImage)
-                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .Select(m => new
+                    {
+                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        // The renditions ride in the same column read, so a card can offer a
+                        // srcset without a second request per cover.
+                        Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
+                    })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -148,14 +155,16 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 r.Title, r.Summary, r.Slug.Value,
                 r.CoverImage?.Value,
                 r.Cover is { } c
-                    ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder)
+                    ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder,
+                        Renditions(c.Rendition))
                     : null,
                 r.State, r.PublishedAt, r.Period.Start, r.Period.End,
                 r.PrimaryLanguage,
                 tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>(),
                 WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null),
                 r.ScheduledPublishAt,
-                r.Translations))
+                r.Translations,
+                r.Seo))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);
@@ -292,7 +301,13 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 // The same correlated lookup the list uses, for the same reason: see ListByPortfolio.
                 Cover = _db.MediaAssets
                     .Where(m => m.Id == w.CoverImage)
-                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .Select(m => new
+                    {
+                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        // The renditions ride in the same column read, so a card can offer a
+                        // srcset without a second request per cover.
+                        Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
+                    })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -339,11 +354,16 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 sharedTags.GetValueOrDefault(c.Id),
                 c.PublishedAt,
                 c.Cover is { } cover
-                    ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                    ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder,
+                        Renditions(cover.Rendition))
                     : null,
                 c.Translations))
             .ToList();
     }
+
+    private static IReadOnlyList<CoverVariantRow> Renditions(Folio.Domain.Media.MediaRendition? rendition) =>
+        rendition?.Variants.Select(v => new CoverVariantRow(v.Format.ToString(), v.Width, v.StorageKey)).ToList()
+        ?? (IReadOnlyList<CoverVariantRow>)Array.Empty<CoverVariantRow>();
 
     public void Add(WorkItem item) => _db.WorkItems.Add(item);
     public void Remove(WorkItem item) => _db.WorkItems.Remove(item);

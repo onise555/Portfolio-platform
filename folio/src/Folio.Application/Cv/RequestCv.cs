@@ -20,8 +20,11 @@ namespace Folio.Application.Cv;
 /// if the rate limiter is ever misconfigured. The rate limits themselves are per address and per
 /// IP and live on the endpoint, where the IP is known.</para>
 /// </summary>
+/// <param name="RequestHost">The host the request arrived on, used for the emailed link only when
+/// the site has no canonical host set. A link in an email has nowhere to be relative to.</param>
 public sealed record RequestCvCommand(
-    string PortfolioSlug, string Email, string? Name, string? Context) : ICommand<bool>;
+    string PortfolioSlug, string Email, string? Name, string? Context, string? RequestHost = null)
+    : ICommand<bool>;
 
 public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
 {
@@ -35,7 +38,11 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
     /// <summary>Long enough to read on a commute, short enough that a forwarded link goes stale.</summary>
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromDays(14);
 
+    /// <summary>What the reader sees above the CV. Neutral, because nobody wrote it to them.</summary>
+    public const string Intro = "The CV you asked for.";
+
     private readonly IPortfolioRepository _portfolios;
+    private readonly ISiteSettingsRepository _site;
     private readonly IShareLinkRepository _links;
     private readonly IEmailDeliverability _deliverability;
     private readonly IEnumerable<INotificationSender> _senders;
@@ -45,9 +52,10 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
     public RequestCvHandler(
         IPortfolioRepository portfolios, IShareLinkRepository links,
         IEmailDeliverability deliverability, IEnumerable<INotificationSender> senders,
-        IUnitOfWork uow, IDateTimeProvider clock)
+        IUnitOfWork uow, IDateTimeProvider clock, ISiteSettingsRepository site)
     {
         _portfolios = portfolios;
+        _site = site;
         _links = links;
         _deliverability = deliverability;
         _senders = senders;
@@ -83,11 +91,22 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
             return Result<bool>.Fail(new Error("cv.daily_cap",
                 "This portfolio has issued its CV links for today."));
 
-        // A real ShareLink, so it expires, records views, and can be revoked. The label carries
-        // who asked, which is the attribution SPEC 20 says comes free.
-        var label = string.IsNullOrWhiteSpace(c.Name)
-            ? $"CV request - {address}"
-            : $"CV request - {c.Name!.Trim()} ({address})";
+        // A real ShareLink, so it expires, records views, and can be revoked.
+        //
+        // The label is shown to the reader as well as to the owner, so it names the person by the
+        // name they gave and never by their address: an address on a page is an address a
+        // forwarded link hands to whoever it is forwarded to. Who asked, at which address and
+        // what for is the owner's to know, and goes in the private note, which only the owner
+        // reads - the attribution SPEC 20 says comes free, kept where it belongs.
+        //
+        // The visitor's "what is it for" used to become the link's intro, which the page shows as
+        // a letter from the owner: the requester's own words, signed by somebody who never wrote
+        // them. The intro is now one neutral line.
+        var name = string.IsNullOrWhiteSpace(c.Name) ? null : c.Name.Trim();
+        var label = name is null ? "CV request" : Shorten($"CV for {name}", 80);
+        var note = Shorten(
+            $"Requested by {(name is null ? address : $"{name} <{address}>")}"
+            + (string.IsNullOrWhiteSpace(c.Context) ? "." : $". For: {c.Context.Trim()}"), 500);
 
         // The channel is checked before anything is written: a request nothing can mail must not
         // mint a link, tell the owner somebody asked, or count toward the daily cap.
@@ -101,9 +120,8 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
 
         var link = ShareLink.Create(
             portfolio.Id, label, _clock.UtcNow.Add(LinkLifetime), _clock,
-            Array.Empty<Domain.Common.WorkItemId>(),
-            string.IsNullOrWhiteSpace(c.Context) ? null : c.Context.Trim(),
-            AudienceLens.Recruiter);
+            Array.Empty<Domain.Common.WorkItemId>(), Intro, AudienceLens.Recruiter,
+            privateNote: note);
 
         if (link.IsFailure) return Result<bool>.Fail(link.Error);
 
@@ -117,10 +135,20 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
 
         await _uow.SaveChangesAsync(ct);
 
+        // Absolute, because a mail client has no page to resolve a relative link against - the
+        // bare /s/... it used to send opened nothing. The site's canonical host when it has one,
+        // since that is the address the owner chose; otherwise the host the request came in on,
+        // which is at least the address the visitor was just looking at.
+        var site = await _site.ForPortfolio(portfolio.Id, ct);
+        var host = (site?.CanonicalHost is { Length: > 0 } canonical ? canonical : c.RequestHost)?.Trim().TrimEnd('/');
+        var origin = string.IsNullOrWhiteSpace(host) ? string.Empty
+            : host.Contains("://", StringComparison.Ordinal) ? host : $"https://{host}";
+
         var body =
             $"{portfolio.Profile.FullName} shared their CV with you.\n\n"
-            + $"/s/{link.Value.Plaintext}\n\n"
-            + $"The link works for {LinkLifetime.TotalDays:0} days.";
+            + $"{origin}/s/{link.Value.Plaintext}\n\n"
+            + string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"The link works for {LinkLifetime.TotalDays:0} days.");
 
         var sent = await sender.Send(address, $"{portfolio.Profile.FullName} - CV", body, ct);
 
@@ -129,4 +157,6 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
         // that somebody asked at all.
         return sent.IsFailure ? Result<bool>.Fail(sent.Error) : Result<bool>.Ok(true);
     }
+
+    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max];
 }

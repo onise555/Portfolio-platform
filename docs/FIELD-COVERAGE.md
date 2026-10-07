@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**581 fields** on **90 schemas** from **31 public GET routes**: 399 shown, 104 spec, 25 head, 53 mechanics.
+**583 fields** on **90 schemas** from **31 public GET routes**: 401 shown, 104 spec, 25 head, 53 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -76,6 +76,7 @@ Four destinations:
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
 | `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
 | `CoverImageDto` | `id`, `storageKey` | mechanics — identity; url is derived from storageKey |
+| `CoverImageDto` | `variants` | the cover's `srcset`, once the card reads it — the renditions in the shape `MediaVariantRefDto` already has, so a phone stops loading the original |
 | `WorkItemDto` | `title`, `summary`, `start`, `end`, `publishedAt`, `primaryLanguage`, `tagIds`, `awards` | Case study › `folio-case-study` — title, summary, period, published date, language, tags, awards |
 | `WorkItemDto` | `coverImageId` | Case study › `folio-case-study` — the cover as the opening image |
 | `WorkItemDto` | `facets` | Case study › `folio-facet-panel` |
@@ -198,6 +199,7 @@ Four destinations:
 | `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
+| `PublicSiteDto` | `cvByEmail` | Contact › the CV request form, once it reads the flag — it hides itself while this server cannot send email, instead of failing after the visitor typed an address |
 | `PublicSiteDto` | `turnstileSiteKey` | Contact › `folio-contact-forms` — the human check: `folio-turnstile` renders Cloudflare's widget with it and each form sends its token; absent while the check is off, and so is the widget |
 | `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |
 | `PushKeyDto` | `publicKey` | mechanics — the VAPID key the admin's notifications screen (`folio-admin-notifications`) hands to `PushManager.subscribe`; read by code, shown to nobody |

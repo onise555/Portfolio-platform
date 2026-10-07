@@ -166,6 +166,13 @@ public static class SiteEndpoints
             .Produces<IReadOnlyList<RedirectDto>>(StatusCodes.Status200OK)
             .WithSummary("Least used first: the list exists to be pruned.");
 
+        redirects.MapGet("/system", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListSystemRedirectsQuery, IReadOnlyList<SystemRedirectDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListSystemRedirectsQuery(actor, portfolioId), ct)))
+            .WithName("ListSystemRedirects")
+            .Produces<IReadOnlyList<SystemRedirectDto>>(StatusCodes.Status200OK)
+            .WithSummary("The redirects slug changes wrote - read-only, newest first. Owner redirects are the list above.");
+
         redirects.MapPost("/", async (Guid portfolioId, RedirectRequest r, ICurrentUser user,
             ICommandHandler<CreateRedirectCommand, Guid> h, CancellationToken ct) =>
         {

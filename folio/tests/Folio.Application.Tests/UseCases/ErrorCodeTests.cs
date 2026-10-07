@@ -114,7 +114,7 @@ public static class ErrorCodeTests
             .Handle(new PublishPortfolioCommand(owner, other.Value), default);
 
         var bounces = new ScriptedDeliverability { Receives = false };
-        var noChannel = new RequestCvHandler(w.Portfolios, w.Links, bounces, Array.Empty<INotificationSender>(), w.Uow, w.Clock);
+        var noChannel = new RequestCvHandler(w.Portfolios, w.Links, bounces, Array.Empty<INotificationSender>(), w.Uow, w.Clock, w.Settings);
         Check.Fails(await noChannel.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane", null), default),
             "cv.undeliverable", "an address whose domain takes no mail is refused before a link is minted");
 
@@ -122,13 +122,30 @@ public static class ErrorCodeTests
         Check.Fails(await noChannel.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane", null), default),
             "cv.no_email_channel", "a portfolio with no email sender cannot send the CV");
 
-        var unconfigured = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { new EmailRecorder { Configured = false } }, w.Uow, w.Clock);
+        var unconfigured = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { new EmailRecorder { Configured = false } }, w.Uow, w.Clock, w.Settings);
         Check.Fails(await unconfigured.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane", null), default),
             "cv.no_email_channel", "and so can one whose SMTP section is unset, rather than telling the visitor a mail left");
 
         var mailbox = new EmailRecorder();
-        var withMail = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { mailbox }, w.Uow, w.Clock);
-        var issued = 0;
+        var withMail = new RequestCvHandler(w.Portfolios, w.Links, bounces, new INotificationSender[] { mailbox }, w.Uow, w.Clock, w.Settings);
+
+        Check.Section("CV request / the link a stranger is sent");
+
+        Check.Ok(await withMail.Handle(new RequestCvCommand("error-codes", "jane@example.com", "Jane",
+                "A backend role at our studio.", "folio.example"), default),
+            "a recruiter asks for the CV");
+        var sentLink = w.Links.Items.Values.Where(l => l.PortfolioId == new Folio.Domain.Common.PortfolioId(other.Value))
+            .OrderByDescending(l => l.CreatedAt).First();
+        Check.True(mailbox.LastBody?.Contains("https://folio.example/s/", StringComparison.Ordinal) == true,
+            $"the emailed link is absolute, on the host the request came in on when no canonical host is set ({mailbox.LastBody})");
+        Check.True(sentLink.Label == "CV for Jane" && !sentLink.Label.Contains('@'),
+            $"the label the reader sees names them by name, never by address ({sentLink.Label})");
+        Check.True(sentLink.IntroMessage == RequestCvHandler.Intro,
+            "the intro is one neutral line, not the requester's words signed by the owner");
+        Check.True(sentLink.PrivateNote == "Requested by Jane <jane@example.com>. For: A backend role at our studio.",
+            $"who asked, at which address and what for, kept in the owner's private note ({sentLink.PrivateNote})");
+
+        var issued = 1;
         Result<bool> last = Result<bool>.Ok(true);
         for (var i = 0; i < RequestCvHandler.DailyCap + 1 && last.IsSuccess; i++)
         {
@@ -196,9 +213,12 @@ public static class ErrorCodeTests
 
         public Channel Channel => Channel.Email;
 
+        public string? LastBody { get; private set; }
+
         public Task<Result> Send(string address, string subject, string body, CancellationToken ct)
         {
             Sent++;
+            LastBody = body;
             return Task.FromResult(Result.Ok());
         }
     }

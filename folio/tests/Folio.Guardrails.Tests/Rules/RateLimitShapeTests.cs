@@ -25,6 +25,49 @@ public static class RateLimitShapeTests
         await SlidingWindowOnFeedback();
         await TokenBucketOnTheAssistant();
         await ConcurrencyOnUpload();
+        await PasskeyBeginIsLimitedOnItsOwn();
+    }
+
+    /// <summary>
+    /// The refusal is a problem body with a code and a Retry-After, and starting a passkey sign-in
+    /// - which the login page does on every load - spends its own allowance, not the password's.
+    /// </summary>
+    private static async Task PasskeyBeginIsLimitedOnItsOwn()
+    {
+        Check.Section("Rate limits / a refusal says when to come back; passkey begin has its own limit");
+
+        await using var app = new FolioAppFactory(new Dictionary<string, string>
+        {
+            ["RateLimits:Credentials:PermitLimit"] = "1",
+            ["RateLimits:Credentials:WindowMinutes"] = "60",
+            ["RateLimits:PasskeyBegin:PermitLimit"] = "3",
+            ["RateLimits:PasskeyBegin:WindowMinutes"] = "60",
+        });
+
+        var visitor = app.CreateClient();
+        var begins = new List<int>();
+        for (var attempt = 0; attempt < 4; attempt++)
+            begins.Add((int)(await visitor.PostAsync("/api/v1/auth/passkeys/login/begin", null)).StatusCode);
+
+        Check.True(begins.Take(3).All(s => s != 429) && begins[3] == 429,
+            $"three passkey starts get through and the fourth is refused (saw {string.Join(", ", begins)})");
+
+        var login = await visitor.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "nobody@example.com", password = "not-a-real-password" });
+        Check.True(login.StatusCode != HttpStatusCode.TooManyRequests,
+            $"while the password form still has its own allowance ({(int)login.StatusCode})");
+
+        var refused = await visitor.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "nobody@example.com", password = "not-a-real-password" });
+        Check.True(refused.StatusCode == HttpStatusCode.TooManyRequests, "until it, too, is spent");
+        Check.True(refused.Content.Headers.ContentType?.MediaType == "application/problem+json",
+            $"the refusal is a problem body ({refused.Content.Headers.ContentType?.MediaType})");
+
+        using var body = System.Text.Json.JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+        Check.True(body.RootElement.TryGetProperty("code", out var code) && code.GetString() == "http.rate_limited",
+            "with a stable code a client can branch on");
+        Check.True(refused.Headers.RetryAfter?.Delta is { TotalSeconds: > 0 },
+            $"and a Retry-After in seconds ({refused.Headers.RetryAfter})");
     }
 
     private static async Task SlidingWindowOnFeedback()

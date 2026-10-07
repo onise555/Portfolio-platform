@@ -39,5 +39,6 @@ await MetricsTests.Run();
 // A world of its own: it counts the people who left feedback, and a shared queue would make the
 // count whatever the other suites happened to submit.
 await MessagingUseCaseTests.Run();
+await ReadsUseCaseTests.Run();
 
 return Check.Exit();

@@ -24,7 +24,7 @@ public static class WorkItemProjection
         return new(r.Id, r.Facets.Select(f => f.ToString()).ToList(), r.Disciplines,
             match?.Title ?? r.Title, match?.Summary ?? r.Summary, r.Slug,
             r.CoverImageId,
-            r.CoverImage is { } c ? new CoverImageDto(c.Id, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder) : null,
+            r.CoverImage is { } c ? CoverImageDto.From(c) : null,
             r.State.ToString(), r.PublishedAt, r.Start, r.End, match?.Language ?? r.PrimaryLanguage,
             TagIds: r.Tags ?? [], Facts: r.Facts ?? [], ScheduledPublishAt: r.ScheduledPublishAt);
     }

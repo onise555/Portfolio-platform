@@ -35,3 +35,16 @@ public sealed record MediaAssetDto(
     /// null rather than walk every reference once per row.
     /// </summary>
     int? Usages = null);
+
+/// <summary>
+/// One place something is used, so a refused delete can show where instead of how many.
+///
+/// <para><c>Kind</c> names what holds the reference: WorkItem, Portfolio, Skill, Profession,
+/// Section, Experience, Education, Certificate, Thread, ShareLink, MediaCollection,
+/// SiteSettings, User or Page. <c>Id</c> is that thing's own id - for the parts of a portfolio
+/// (a skill, a section, a profession, an entry) it is the portfolio's, because those have no id
+/// of their own and are edited on the portfolio's screens. <c>Title</c> is what a person
+/// recognises it by; <c>Field</c> says which part of it holds the reference, such as
+/// <c>coverImage</c>, <c>blocks</c>, <c>facets.code.techStack</c> or <c>filter.tags</c>.</para>
+/// </summary>
+public sealed record UsageDto(string Kind, Guid Id, string Title, string Field);

@@ -23,7 +23,11 @@ public sealed record PublicSiteDto(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     string Robots, bool IndexingEnabled, string? CanonicalHost, bool AssistantEnabled,
     MediaRefDto? Favicon, MediaRefDto? DefaultOgImage,
-    string? TurnstileSiteKey = null);
+    string? TurnstileSiteKey = null,
+    // Whether asking for the CV by email can work here: true only while this server has email
+    // configured. The CV form hides itself when false, rather than taking an address and
+    // answering cv.no_email_channel after the visitor has typed it.
+    bool CvByEmail = false);
 
 /// <summary>
 /// A redirect the owner wrote. <c>HitCount</c> is here because the list exists to be pruned and
@@ -31,6 +35,15 @@ public sealed record PublicSiteDto(
 /// </summary>
 public sealed record RedirectDto(
     Guid Id, string FromPath, string ToPath, int StatusCode, DateTimeOffset CreatedAt, int HitCount);
+
+/// <summary>
+/// A redirect the system wrote when a slug changed, beside the ones the owner wrote. Read-only:
+/// it exists so an old address keeps working, it is rewritten when the slug moves again, and
+/// editing it by hand would let the owner point a piece's old address at something else entirely.
+/// <c>Kind</c> is Portfolio or WorkItem; the paths are site paths for a piece and the bare slugs
+/// for the portfolio, which has no path of its own on a one-portfolio site.
+/// </summary>
+public sealed record SystemRedirectDto(string Kind, string FromPath, string ToPath, DateTimeOffset CreatedAt);
 
 public sealed record SpecPresetDto(
     Guid Id, string Name, string Kind, string Spec, DateTimeOffset CreatedAt);

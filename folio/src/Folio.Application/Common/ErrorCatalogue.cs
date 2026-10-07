@@ -494,6 +494,7 @@ public static class ErrorCatalogue
         new("assistant.piece_not_found", "There is no published piece with that address."),
         new("assistant.message_required", "A message needs some words in it."),
         new("booking.unavailable", "No calendar is connected; use the booking address on the contact card."),
+        new("http.rate_limited", "Too many requests; wait the number of seconds in Retry-After and try again."),
         new("translation.empty", "A translation has to say something: a headline, a bio, a note or a section title."),
         new("translation.section_title", "A section title is required (max 80 chars)."),
         new("translation.section_titles", "At most 20 section titles."),

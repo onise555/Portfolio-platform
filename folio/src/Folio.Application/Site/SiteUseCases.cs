@@ -161,6 +161,36 @@ public sealed class ListRedirectsHandler : IQueryHandler<ListRedirectsQuery, IRe
     }
 }
 
+/// <summary>
+/// The redirects the system wrote when a slug changed - the portfolio's and its pieces' - which
+/// the owner's list never showed, so an owner could not see why an old address still worked.
+/// Separate from <see cref="ListRedirectsQuery"/> rather than mixed into it with a flag: those
+/// rows are edited and deleted from that list, and these may be neither.
+/// </summary>
+public sealed record ListSystemRedirectsQuery(Guid ActorId, Guid PortfolioId)
+    : IQuery<IReadOnlyList<SystemRedirectDto>>;
+
+public sealed class ListSystemRedirectsHandler
+    : IQueryHandler<ListSystemRedirectsQuery, IReadOnlyList<SystemRedirectDto>>
+{
+    private readonly ISlugRedirectStore _store;
+    private readonly IPortfolioRepository _portfolios;
+
+    public ListSystemRedirectsHandler(ISlugRedirectStore store, IPortfolioRepository portfolios)
+    {
+        _store = store;
+        _portfolios = portfolios;
+    }
+
+    public async Task<Result<IReadOnlyList<SystemRedirectDto>>> Handle(ListSystemRedirectsQuery q, CancellationToken ct)
+    {
+        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        if (portfolio.IsFailure) return Result<IReadOnlyList<SystemRedirectDto>>.Fail(portfolio.Error);
+
+        return Result<IReadOnlyList<SystemRedirectDto>>.Ok(await _store.List(portfolio.Value.Slug.Value, ct));
+    }
+}
+
 public sealed class CreateRedirectHandler : ICommandHandler<CreateRedirectCommand, Guid>
 {
     private readonly IRedirectRepository _redirects;
@@ -451,14 +481,16 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
     private readonly IPortfolioRepository _portfolios;
     private readonly IMediaAssetRepository _media;
     private readonly ITurnstileVerifier _turnstile;
+    private readonly IIntegrationStatus _integrations;
 
     public GetPublicSiteHandler(ISiteSettingsRepository settings, IPortfolioRepository portfolios, IMediaAssetRepository media,
-        ITurnstileVerifier turnstile)
+        ITurnstileVerifier turnstile, IIntegrationStatus integrations)
     {
         _settings = settings;
         _portfolios = portfolios;
         _media = media;
         _turnstile = turnstile;
+        _integrations = integrations;
     }
 
     public async Task<Result<PublicSiteDto>> Handle(GetPublicSiteQuery q, CancellationToken ct)
@@ -467,10 +499,14 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
         if (portfolio is null || portfolio.State != PublicationState.Published)
             return Result<PublicSiteDto>.Fail(ApplicationErrors.PortfolioNotFound);
 
+        // The same test the CV request itself applies, so the form and the route cannot disagree.
+        var cvByEmail = Notifications.ChannelAvailability
+            .Require(_integrations, Domain.Notifications.Channel.Email).IsSuccess;
+
         var s = await _settings.ForPortfolio(portfolio.Id, ct);
         if (s is null)
             return Result<PublicSiteDto>.Ok(new PublicSiteDto(portfolio.Profile.FullName, null, null,
-                nameof(RobotsPolicy.Allow), true, null, true, null, null, _turnstile.SiteKey));
+                nameof(RobotsPolicy.Allow), true, null, true, null, null, _turnstile.SiteKey, cvByEmail));
 
         var wanted = new[] { s.Favicon, s.DefaultOgImage }.OfType<MediaId>().ToHashSet();
         var media = (await MediaRefs.Resolve(_media, wanted, ct)).ToDictionary(m => m.Id);
@@ -480,6 +516,6 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
             s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.AssistantEnabled,
             s.Favicon is { } f ? media.GetValueOrDefault(f.Value) : null,
             s.DefaultOgImage is { } o ? media.GetValueOrDefault(o.Value) : null,
-            _turnstile.SiteKey));
+            _turnstile.SiteKey, cvByEmail));
     }
 }

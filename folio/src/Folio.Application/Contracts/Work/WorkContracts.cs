@@ -17,14 +17,31 @@ public sealed record SeoDto(string? MetaTitle, string? MetaDescription, Guid? Og
 /// not show one. Width and height ride along because the design system asks for them on every
 /// image, so nothing shifts when it loads; the placeholder covers the moment before it does.
 /// </summary>
+/// <para><c>Variants</c> are the renditions the media pipeline made - the same shape a media
+/// reference carries - so a card can write a <c>srcset</c> and a phone stops downloading the
+/// full-size original. Empty while the renditions are still being made, or for a format that has
+/// none; the original at <c>Url</c> is always there.</para>
 public sealed record CoverImageDto(
-    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder)
+    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder,
+    IReadOnlyList<MediaVariantRefDto>? Variants = null)
 {
+    /// <summary>A cover from a resolved media reference, which already carries its renditions.</summary>
+    public static CoverImageDto From(MediaRefDto media) =>
+        new(media.Id, media.Url["/media/".Length..], media.AltText, media.Width, media.Height,
+            media.Placeholder, media.Variants);
+
+    /// <summary>A cover from a list row, its renditions turned into served addresses.</summary>
+    public static CoverImageDto From(Abstractions.CoverImageRow row) =>
+        new(row.Id, row.StorageKey, row.AltText, row.Width, row.Height, row.Placeholder,
+            (row.Variants ?? []).Select(v => new MediaVariantRefDto(v.Format, v.Width, $"/media/{v.StorageKey}")).ToList());
+
     /// <summary>Where the bytes are. The file route is outside /api/v1 and keyed by storage key.</summary>
     public string Url => $"/media/{StorageKey}";
 }
 
-public sealed record WorkItemSummaryDto(
+/// <remarks>Not sealed: the owner's list answers <see cref="OwnerWorkItemSummaryDto"/>, which is
+/// this card and the fields only the owner reads, so the public contract stays exactly as it was.</remarks>
+public record WorkItemSummaryDto(
     Guid Id, IReadOnlyList<string> Facets, IReadOnlyList<Guid> DisciplineIds,
     string Title, string Summary, string Slug,
     Guid? CoverImageId, CoverImageDto? CoverImage, string State, DateTimeOffset? PublishedAt,
@@ -83,3 +100,19 @@ public sealed record WorkItemDto(
     // Every language the piece has a translation in, so a page can write an hreflang alternate
     // for each address that really answers in another language - and none for one that falls back.
     IReadOnlyList<string>? Translations = null);
+
+/// <summary>
+/// A card in the owner's own list: the public card, and what only the owner's screens read.
+///
+/// <para><c>Seo</c> is the piece's SEO record, the same shape <c>WorkItemDto.Seo</c> has. The
+/// per-piece SEO screen lists every piece with its title and description, and the only way to
+/// get forty SEO records was to read the whole portfolio export. A derived type rather than a
+/// field on the card, so the public list's contract does not grow a field it would always send
+/// as null.</para>
+/// </summary>
+public sealed record OwnerWorkItemSummaryDto : WorkItemSummaryDto
+{
+    public OwnerWorkItemSummaryDto(WorkItemSummaryDto card, SeoDto seo) : base(card) => Seo = seo;
+
+    public SeoDto Seo { get; init; }
+}

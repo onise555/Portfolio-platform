@@ -81,6 +81,10 @@ public static class ApiResults
             // it today, but the catalogue has to describe it with the status it really carries.
             var r when r.EndsWith("unavailable", StringComparison.Ordinal) => StatusCodes.Status503ServiceUnavailable,
 
+            // The limiter's refusal, sent by RateLimitPolicies.OnRejected; listed so the catalogue
+            // publishes the status it really carries.
+            var r when r == "rate_limited" => StatusCodes.Status429TooManyRequests,
+
             // A conditional write whose version had moved. 412 rather than the 409 the conflicts
             // below get, because the client sent a precondition and it failed - which is what 412
             // is for, and what IfMatchFilter answers for the routes that check this at the edge.
@@ -120,6 +124,7 @@ public static class ApiResults
         StatusCodes.Status410Gone => "No longer available.",
         StatusCodes.Status409Conflict => "Conflict.",
         StatusCodes.Status503ServiceUnavailable => "Temporarily unavailable.",
+        StatusCodes.Status429TooManyRequests => "Too many requests.",
         _ => "Invalid request."
     };
 

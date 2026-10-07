@@ -205,7 +205,7 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
                 w.Disciplines.Select(d => d.Value).ToList(),
                 w.Title, w.Summary, w.Slug.Value,
                 w.CoverImage?.Value, null, w.State, w.PublishedAt, w.Period.Start, w.Period.End,
-                w.PrimaryLanguage, ScheduledPublishAt: w.ScheduledPublishAt))
+                w.PrimaryLanguage, ScheduledPublishAt: w.ScheduledPublishAt, Seo: w.Seo))
             .ToList();
 
         return Task.FromResult(new Page<WorkItemListRow>(rows, all.Count, page.Number, page.Size));
@@ -608,6 +608,15 @@ public sealed class FakeSlugRedirectStore : ISlugRedirectStore
 
     public Task<string?> ResolveWorkItem(string portfolioSlug, string oldSlug, CancellationToken ct) =>
         Task.FromResult(WorkItems.TryGetValue((portfolioSlug, oldSlug), out var current) ? current : null);
+
+    public Task<IReadOnlyList<Folio.Application.Contracts.SystemRedirectDto>> List(string portfolioSlug, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Folio.Application.Contracts.SystemRedirectDto>>(
+            Portfolios.Where(p => p.Value == portfolioSlug)
+                .Select(p => new Folio.Application.Contracts.SystemRedirectDto("Portfolio", p.Key, p.Value, DateTimeOffset.UnixEpoch))
+                .Concat(WorkItems.Where(w => w.Key.Scope == portfolioSlug)
+                    .Select(w => new Folio.Application.Contracts.SystemRedirectDto(
+                        "WorkItem", $"/work/{w.Key.Old}", $"/work/{w.Value}", DateTimeOffset.UnixEpoch)))
+                .ToList());
 }
 
 /// <summary>
