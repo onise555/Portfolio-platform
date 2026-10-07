@@ -8,12 +8,12 @@ import { filter } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
 
 /**
- * The navigation on a phone: five tabs in a glass capsule at the bottom of the screen, under
- * the thumb, each a glyph and its word. Home, Work, About and Contact are the site's shape; the
+ * The navigation on a phone: five tabs in a flat bar at the bottom of the screen, under the
+ * thumb, each a glyph and its word. Home, Work, About and Contact are the site's shape; the
  * fifth, More, opens a small sheet above the bar with the rest of what the header links - the
  * pages the owner put in the header and how this site is built - so nothing the header offers on
- * a desktop is out of reach on a phone. The header keeps the name and the face chip and nothing
- * else. Shown under 768px only; the header's own links take over above that.
+ * a desktop is out of reach on a phone. The header keeps the name and its Menu (the faces live
+ * there). Shown under 768px only; the header's own links take over above that.
  *
  * The links carry the face and the language (`SiteStore.carried`), not the whole query: the CV's
  * own lens choice stays on the CV.
@@ -51,72 +51,90 @@ import { SiteStore } from '../../core/site/site';
     </nav>
   `,
   styles: `
+    /* A flat bar on the page's own ground, a hairline above it - no capsule, no glass. Each tab
+       a 20px icon over its word; the page you are on in ink with a 1px accent rule over it. */
     :host { display: none; }
     @media (max-width: 767px) {
       :host {
-        display: grid;
-        gap: var(--folio-space-2);
+        display: block;
         position: fixed;
-        inset-inline: var(--folio-space-3);
-        inset-block-end: calc(var(--folio-space-3) + env(safe-area-inset-bottom, 0px));
+        inset-inline: 0;
+        inset-block-end: 0;
         z-index: 10;
       }
     }
-    .bar__list, .sheet {
-      border: 1px solid var(--folio-border);
-      border-radius: 28px;
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge), 0 16px 40px -18px rgba(0, 0, 0, 0.6);
+    .bar {
+      border-block-start: 1px solid var(--folio-border);
+      background: var(--folio-bg);
+      padding-block-end: env(safe-area-inset-bottom, 0px);
     }
     .bar__list {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 2px;
       margin: 0;
-      padding: 6px;
+      padding: 0 var(--folio-space-2);
       list-style: none;
     }
     .bar__tab {
+      position: relative;
       display: grid;
       justify-items: center;
       align-content: center;
-      gap: 2px;
+      gap: 4px;
       inline-size: 100%;
-      min-block-size: 44px;
-      padding: 6px 0 5px;
+      min-block-size: 56px;
+      padding: 0;
       border: 0;
-      border-radius: 22px;
       background: none;
       text-decoration: none;
       color: var(--folio-text-muted);
       font: inherit;
-      font-size: 11px;
+      font-size: 0.6875rem;
       font-weight: 500;
       line-height: 1;
       cursor: pointer;
-      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+      transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .bar__tab folio-icon { font-size: 20px; }
-    .bar__tab--active { color: var(--folio-text); background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
-    .bar__tab:focus-visible, .sheet__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .bar__tab folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
+    .bar__tab:hover { color: var(--folio-text-title); }
+    .bar__tab--active { color: var(--folio-text-title); }
+    .bar__tab--active::before {
+      content: '';
+      position: absolute;
+      inset-block-start: -1px;
+      inset-inline: 30%;
+      block-size: 1px;
+      background: var(--folio-accent);
+    }
+    .bar__tab:focus-visible, .sheet__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: var(--folio-radius-1); }
 
-    /* The rest of the header's links, in a panel of the same glass above the bar. */
-    .sheet { padding: var(--folio-space-2); border-radius: var(--folio-radius-2); }
+    /* The rest of the header's links, on a solid panel above the bar. */
+    .sheet {
+      position: absolute;
+      inset-inline: var(--folio-space-3);
+      inset-block-end: calc(100% + var(--folio-space-2));
+      padding: 6px;
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-control);
+      background: var(--folio-surface);
+      box-shadow: var(--folio-shadow-float);
+      animation: more-in var(--folio-duration-medium) var(--folio-ease) both;
+    }
+    @keyframes more-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
     .sheet__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
     .sheet__link {
       display: flex;
       align-items: center;
       min-block-size: 44px;
       padding-inline: var(--folio-space-3);
-      border-radius: var(--folio-radius-2);
+      border-radius: var(--folio-radius-1);
       text-decoration: none;
-      color: var(--folio-text);
+      color: var(--folio-text-title);
+      font-size: 0.9375rem;
       font-weight: 500;
     }
-    .sheet__link:hover { background: color-mix(in oklab, var(--folio-text) 6%, transparent); }
-    .sheet__link--active { background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
+    .sheet__link:hover { background: var(--folio-raised); color: var(--folio-text-title); }
+    .sheet__link--active { color: var(--folio-text-title); text-decoration: underline; text-decoration-color: var(--folio-accent); text-decoration-thickness: 1px; text-underline-offset: 6px; }
   `
 })
 export class TabBar {

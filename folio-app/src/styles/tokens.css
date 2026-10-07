@@ -82,7 +82,7 @@
 
   /* ---- layout: the container, its gutter, and the rhythm between sections ----
      Gutter 16 / 24 / 32 at 0 / 600 / 960. A section is 64 apart on a phone, 96 from 960; the
-     one big step on Home (hero to the work) is 96 / 128. The header is 60 on a phone, 72 above. */
+     one big step on Home (hero to the work) is 96 / 128. The header is 60 on a phone, 72 from 768. */
   --folio-gutter: 16px;
   --folio-section: 64px;
   --folio-section-lead: 96px;
@@ -101,8 +101,9 @@
 }
 
 @media (min-width: 600px) { :root { --folio-gutter: 24px; } }
+@media (min-width: 768px) { :root { --folio-header-height: 72px; } }
 @media (min-width: 960px) {
-  :root { --folio-gutter: 32px; --folio-section: 96px; --folio-section-lead: 128px; --folio-header-height: 72px; }
+  :root { --folio-gutter: 32px; --folio-section: 96px; --folio-section-lead: 128px; }
 }
 
 /*

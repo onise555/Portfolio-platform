@@ -1,129 +1,167 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, signal
 } from '@angular/core';
+import { Icon } from 'design';
 import { SiteStore } from '../../core/site/site';
 
 /**
- * The face switch where a row of four words does not fit: one chip that names the chosen
- * face - the red dot, "Fullstack" - and opens a small panel with all of them. The same
- * `chooseProfession` behind it as the segmented control, so the address and the back button
- * behave the same whichever control was used. The panel closes on a choice, on Escape and on
- * a click anywhere else; ↑ and ↓ move along it.
+ * Which face of the portfolio this is, as a quiet text control: the chosen face's name and a
+ * chevron ("Engineer ▾"), no chip, no box. It opens a small menu of every face with its
+ * headline; the chosen one carries the accent's mark. The same `chooseProfession` behind it as
+ * everywhere, so the address and the back button behave the same whichever control was used.
+ * The menu closes on a choice, on Escape (focus back on the button) and on a click anywhere
+ * else; ↑ and ↓ move along it, Home and End go to its ends.
+ *
+ * `variant="list"` is the same choice laid out in place - the phone menu's sheet - as a column of
+ * faces with their headlines, no popover.
+ *
+ * Not rendered when the owner defined fewer than two faces: a switch with one position is not one.
  */
 @Component({
   selector: 'folio-face-menu',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.face--list]': "variant() === 'list'" },
   template: `
     @if (site.professions().length > 1) {
-      <button
-        type="button"
-        class="chip"
-        [attr.aria-expanded]="open()"
-        aria-haspopup="menu"
-        aria-label="Which of my faces to show"
-        (click)="open.set(!open())"
-        (keydown)="onKey($event)">
-        <span class="chip__dot" aria-hidden="true"></span>
-        <span class="chip__word">{{ site.faceLabel(site.profession()) || 'Everything' }}</span>
-        <span class="chip__all" aria-hidden="true">{{ site.professions().length }}</span>
-      </button>
-
-      @if (open()) {
-        <div class="menu" role="menu" (keydown)="onKey($event)">
+      @if (variant() === 'list') {
+        <div class="list" role="group" aria-label="Viewing as">
           @for (p of site.professions(); track p.slug) {
             <button
               type="button"
-              role="menuitemradio"
-              class="menu__item"
-              [attr.aria-checked]="site.profession()?.slug === p.slug"
-              [class.menu__item--active]="site.profession()?.slug === p.slug"
+              class="item"
+              [class.item--on]="site.profession()?.slug === p.slug"
+              [attr.aria-pressed]="site.profession()?.slug === p.slug"
               (click)="choose(p.slug)">
-              <span class="chip__dot" aria-hidden="true"></span>
-              <span class="menu__title">{{ p.title }}</span>
-              @if (p.headline) { <span class="menu__line">{{ p.headline }}</span> }
+              <span class="item__title">{{ p.title }}</span>
+              @if (p.headline) { <span class="item__line">{{ p.headline }}</span> }
             </button>
           }
         </div>
+      } @else {
+        <button
+          type="button"
+          class="trigger"
+          [attr.aria-expanded]="open()"
+          aria-haspopup="menu"
+          [attr.aria-label]="'Viewing as ' + (site.faceLabel(site.profession()) || 'everything') + '. Change'"
+          (click)="toggle()"
+          (keydown)="onKey($event)">
+          <span>{{ site.faceLabel(site.profession()) || 'Everything' }}</span>
+          <folio-icon name="chevron-down" class="trigger__chevron" />
+        </button>
+
+        @if (open()) {
+          <div class="menu" role="menu" aria-label="Viewing as" (keydown)="onKey($event)">
+            @for (p of site.professions(); track p.slug) {
+              <button
+                type="button"
+                role="menuitemradio"
+                class="item"
+                [class.item--on]="site.profession()?.slug === p.slug"
+                [attr.aria-checked]="site.profession()?.slug === p.slug"
+                (click)="choose(p.slug)">
+                <span class="item__title">{{ p.title }}</span>
+                @if (p.headline) { <span class="item__line">{{ p.headline }}</span> }
+              </button>
+            }
+          </div>
+        }
       }
     }
   `,
   styles: `
     :host { position: relative; display: inline-block; }
+    :host(.face--list) { display: block; }
 
-    .chip {
-      display: inline-flex; align-items: center; gap: 0.5em;
+    /* A word and a chevron at the links' size and weight: muted until hovered or open. */
+    .trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       min-block-size: 44px;
-      padding: 0 var(--folio-space-2) 0 var(--folio-space-3);
-      border: 1px solid var(--folio-border);
-      border-radius: 999px;
-      background: var(--folio-surface);
-      color: var(--folio-text);
-      font: inherit;
-      font-size: var(--folio-step--1);
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: border-color var(--folio-duration-small) var(--folio-ease);
-    }
-    .chip:hover, .chip[aria-expanded='true'] { border-color: var(--folio-text); }
-    .chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .chip__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-accent); flex-shrink: 0; }
-    /* How many faces there are, on a small tile: the hint that this opens. */
-    .chip__all {
-      display: inline-grid; place-items: center;
-      inline-size: 22px; block-size: 22px;
-      border-radius: 50%;
-      background: color-mix(in oklab, var(--folio-text) 8%, transparent);
+      padding: 0;
+      border: 0;
+      background: none;
       color: var(--folio-text-muted);
-      font-size: 11px; font-weight: 600;
+      font: inherit;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--folio-duration-small) var(--folio-ease);
     }
+    .trigger:hover, .trigger[aria-expanded='true'] { color: var(--folio-text-title); }
+    .trigger:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .trigger__chevron { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: rotate var(--folio-duration-small) var(--folio-ease); }
+    .trigger[aria-expanded='true'] .trigger__chevron { rotate: 180deg; }
 
     .menu {
       position: absolute;
       inset-inline-end: 0;
-      inset-block-start: calc(100% + 8px);
-      min-inline-size: 16rem;
-      max-inline-size: min(22rem, calc(100vw - 2 * var(--folio-space-4)));
-      padding: 6px;
+      inset-block-start: calc(100% + 4px);
+      z-index: 20;
       display: grid;
       gap: 2px;
-      z-index: 20;
+      min-inline-size: 16rem;
+      max-inline-size: min(22rem, calc(100vw - 2 * var(--folio-gutter)));
+      padding: 6px;
       border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
-      /* Denser than a panel: a menu floats over text and must be read, not seen through. */
-      background: color-mix(in oklab, var(--folio-surface) 94%, transparent);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge), 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+      border-radius: var(--folio-radius-control);
+      background: var(--folio-surface);
+      box-shadow: var(--folio-shadow-float);
       animation: menu-in var(--folio-duration-medium) var(--folio-ease) both;
     }
     @keyframes menu-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
 
-    .menu__item {
+    /* One face: its title, its headline under it; the chosen one marked by a short accent rule. */
+    .item {
+      position: relative;
       display: grid;
-      grid-template-columns: 8px minmax(0, 1fr);
-      column-gap: var(--folio-space-2);
-      align-items: center;
-      text-align: start;
-      padding: var(--folio-space-2) var(--folio-space-3);
+      gap: 2px;
+      inline-size: 100%;
+      padding: 10px 12px 10px 16px;
       border: 0;
       border-radius: var(--folio-radius-1);
       background: transparent;
-      color: var(--folio-text);
+      color: var(--folio-text-title);
       font: inherit;
+      text-align: start;
       cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease);
     }
-    .menu__item .chip__dot { background: transparent; border: 1.5px solid currentColor; color: var(--folio-text-muted); }
-    .menu__item--active .chip__dot { background: var(--folio-accent); border-color: var(--folio-accent); }
-    .menu__item:hover, .menu__item:focus-visible { background: color-mix(in oklab, var(--folio-text) 8%, transparent); outline: none; }
-    .menu__title { font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); }
-    .menu__line { grid-column: 2; font-size: var(--folio-step--1); color: var(--folio-text-muted); line-height: 1.35; }
+    .item::before {
+      content: '';
+      position: absolute;
+      inset-inline-start: 4px;
+      inset-block: 12px;
+      inline-size: 2px;
+      border-radius: 1px;
+      background: transparent;
+    }
+    .item--on::before { background: var(--folio-accent); }
+    .item:hover { background: var(--folio-raised); }
+    .item:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
+    .item__title { font-size: 0.9375rem; font-weight: 500; }
+    .item--on .item__title { font-weight: 600; }
+    .item__line { font-size: 0.8125rem; line-height: 1.4; color: var(--folio-text-muted); }
+
+    /* In place, in the phone sheet: the same items, a hairline between them. */
+    .list { display: grid; }
+    .list .item { padding-block: 12px; border-radius: 0; border-block-start: 1px solid var(--folio-border); }
+    .list .item:last-child { border-block-end: 1px solid var(--folio-border); }
+    .list .item::before { inset-inline-start: 0; }
+    .list .item:hover { background: transparent; }
+    .list .item:hover .item__title { color: var(--folio-accent); }
   `
 })
 export class FaceMenu {
   readonly site = inject(SiteStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroy = inject(DestroyRef);
+
+  /** `menu`: the quiet text control with a popover (header). `list`: the faces in place (phone sheet). */
+  readonly variant = input<'menu' | 'list'>('menu');
 
   readonly open = signal(false);
 
@@ -136,19 +174,43 @@ export class FaceMenu {
     });
   }
 
+  toggle(): void {
+    this.open.update(o => !o);
+    if (this.open()) setTimeout(() => this.items()[this.chosenIndex()]?.focus());
+  }
+
   choose(slug: string): void {
+    const wasOpen = this.open();
     this.open.set(false);
     this.site.chooseProfession(slug);
+    if (wasOpen) setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.trigger')?.focus());
   }
 
   onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') { this.open.set(false); return; }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.key === 'Escape' && this.open()) {
+      e.stopPropagation();
+      this.open.set(false);
+      this.host.nativeElement.querySelector<HTMLButtonElement>('.trigger')?.focus();
+      return;
+    }
+    if (e.key === 'Tab' && this.open()) { this.open.set(false); return; }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
-    if (!this.open()) { this.open.set(true); return; }
-    const items = [...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('.menu__item')];
+    if (!this.open()) { this.toggle(); return; }
+    const items = this.items();
     const at = items.indexOf(this.host.nativeElement.ownerDocument.activeElement as HTMLButtonElement);
-    const to = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    const to = e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+      : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
     items[to]?.focus();
+  }
+
+  private items(): HTMLButtonElement[] {
+    return [...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('.menu .item')];
+  }
+
+  private chosenIndex(): number {
+    const i = this.site.professions().findIndex(p => p.slug === this.site.profession()?.slug);
+    return i < 0 ? 0 : i;
   }
 }

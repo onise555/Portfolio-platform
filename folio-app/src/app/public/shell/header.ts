@@ -1,193 +1,285 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { SiteStore } from '../../core/site/site';
-import { Media } from '../media/media';
 import { FaceMenu } from './face-menu';
 import { LanguageSwitch } from './language-switch';
-import { ProfessionSwitch } from './profession-switch';
-import { SearchTrigger } from '../search/search';
+import { LocalTime } from './local-time';
 
 /**
- * The header - FRONTEND-DESIGN §3. Sticky, 56px, the paper blurred behind it, and a hairline
- * that appears once the page has scrolled - at the top there is nothing to separate from.
+ * The header. Not a bar with things in it: the name and, beside it in the faint mono, where the
+ * owner is and their time; at the other end Work · About · Contact as plain words and the face
+ * as a quiet text control. Transparent over the top of the page; past 24px of scroll it takes the
+ * page's own ground and a hairline under it - no glass, no blur, no capsule. 72px tall from 768,
+ * 60 on a phone, its sides on the page gutter so the name starts where the content does.
  *
- * Every link is a route. Work, About and Contact are the site's shape; the owner's pages marked
- * `showInHeader` follow them, and on a phone they are under the tab bar's More. Each link carries
- * the face and the language, not the whole query. Nothing here is an anchor:
- * the first mock-up linked `#work` and `#about` on one long page, and a header that says three
- * things that all mean "scroll down" is not navigation.
+ * Every link is a route carrying the face and the language (`SiteStore.carried`). The owner's
+ * pages marked `showInHeader` follow Contact; under the Engineer lens so does the colophon. The
+ * active page is said by `aria-current` and drawn as a 1px accent rule under the word - a tab
+ * marker, never a hover effect. Search has no control here: Ctrl/⌘K opens it from anywhere, and
+ * the footer and the phone menu name it.
  *
- * The profession switch - which face of the portfolio this is - sits at the right on every
- * page. It is the site's one control, so it is never more than a glance away.
+ * On a phone: the name, and "Menu" - a full-screen sheet (a modal <dialog>, so focus stays in it
+ * and Escape closes it) with the three links large, the owner's other pages, the faces, the
+ * languages, the email and the local time.
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, ProfessionSwitch, FaceMenu, Media, LanguageSwitch, SearchTrigger],
+  imports: [RouterLink, RouterLinkActive, FaceMenu, LanguageSwitch, LocalTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--scrolled]': 'scrolled()', '[class.header--away]': 'away()', '[class.header--share]': 'onShare()' },
+  host: { '[class.header--solid]': 'scrolled()', '[class.header--share]': 'onShare()' },
   template: `
     <div class="header__inner">
-      <a class="header__name" routerLink="/" [queryParams]="site.carried()">
-        @if (avatar(); as a) { <folio-media class="header__mark" [ref]="a" sizes="28px" crop="1 / 1" /> }
-        @if (site.ownerName(); as name) {
-          <span class="header__word header__word--full">{{ name }}</span>
-          <span class="header__word header__word--short" aria-hidden="true">{{ firstName() }}</span>
-        } @else {
-          <span class="header__word">Home</span>
-        }
-      </a>
+      <div class="header__who">
+        <a class="header__name" routerLink="/" [queryParams]="site.carried()">
+          @if (site.ownerName(); as name) {
+            <span class="header__word--full">{{ name }}</span>
+            <span class="header__word--short" aria-hidden="true">{{ firstName() }}</span>
+          } @else {
+            Home
+          }
+        </a>
+        <folio-local-time class="header__time" />
+      </div>
 
       <nav class="header__nav" aria-label="Site">
         <ul class="header__list">
-          <li><a routerLink="/work" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Work</a></li>
-          <li><a routerLink="/about" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">About</a></li>
-          <li><a routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">Contact</a></li>
-          <!-- The colophon is for the engineer: in the header under that lens, in the footer for everyone. -->
+          <li><a class="header__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a></li>
+          <li><a class="header__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a></li>
+          <li><a class="header__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a></li>
+          <!-- The colophon is for the engineer: here under that lens, in the footer for everyone. -->
           @if (site.lens() === 'Engineer') {
-            <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page">How this site is built</a></li>
+            <li><a class="header__link" routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">How this site is built</a></li>
           }
-          <!-- The owner's pages they asked to have here, in their order, after the site's own. -->
           @for (page of site.headerPages(); track page.id) {
-            <li><a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="header__link--active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
+            <li><a class="header__link" [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
           }
         </ul>
       </nav>
 
-      <folio-search-trigger class="header__search" />
-      <folio-language-switch />
+      @if (!onShare()) { <folio-face-menu class="header__face" /> }
 
-      <!-- Rendered in the browser only: the pill is measured from layout, and a control whose
-           markup depends on a measurement cannot be claimed from the server's HTML. -->
-      <folio-profession-switch class="header__faces" [short]="true" ngSkipHydration />
-      <folio-face-menu class="header__face" ngSkipHydration />
+      <button #menuButton type="button" class="header__menu" aria-haspopup="dialog" [attr.aria-expanded]="sheetOpen()" (click)="openSheet()">Menu</button>
     </div>
+
+    <dialog #sheet class="sheet" aria-label="Menu" (close)="closed()" (cancel)="closed()">
+      <div class="sheet__inner">
+        <div class="sheet__top">
+          <a class="header__name" routerLink="/" [queryParams]="site.carried()">{{ site.ownerName() || 'Home' }}</a>
+          <button type="button" class="header__menu sheet__close" (click)="closeSheet()">Close</button>
+        </div>
+
+        <nav class="sheet__nav" aria-label="Site">
+          <ul class="sheet__links">
+            <li><a class="sheet__link" routerLink="/" [queryParams]="site.carried()" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Home</a></li>
+            <li><a class="sheet__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a></li>
+            <li><a class="sheet__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a></li>
+            <li><a class="sheet__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a></li>
+          </ul>
+          <ul class="sheet__more">
+            @for (page of site.headerPages(); track page.id) {
+              <li><a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
+            }
+            <li><a routerLink="/cv" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">CV</a></li>
+            <li><a routerLink="/threads" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Throughlines</a></li>
+            <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">How this site is built</a></li>
+          </ul>
+        </nav>
+
+        @if (!onShare() && site.professions().length > 1) {
+          <section class="sheet__group" aria-labelledby="sheet-faces">
+            <h2 class="sheet__label" id="sheet-faces">Viewing as</h2>
+            <folio-face-menu variant="list" />
+          </section>
+        }
+
+        <div class="sheet__langs"><folio-language-switch /></div>
+
+        <div class="sheet__foot">
+          @if (site.portfolio()?.contact?.email; as email) {
+            <a class="sheet__email" [href]="'mailto:' + email">{{ email }}</a>
+          }
+          <folio-local-time />
+        </div>
+      </div>
+    </dialog>
   `,
   styles: `
-    /* The navigation is an island: a glass capsule floating 12px under the top edge, the page
-       scrolling beneath it, its shadow deepening once there is something under it to shade.
-       Not a bar across the viewport - a bar is 2012; the island is of the page's own tiles. */
     :host {
       position: sticky;
       inset-block-start: 0;
       z-index: 10;
       display: block;
-      padding: var(--folio-space-3) var(--folio-space-3) 0;
-      pointer-events: none;
+      block-size: var(--folio-header-height);
+      background-color: transparent;
+      border-block-end: 1px solid transparent;
+      transition:
+        background-color var(--folio-duration-small) var(--folio-ease),
+        border-color var(--folio-duration-small) var(--folio-ease);
     }
+    /* Past the first 24px: the page's own ground and a hairline. Nothing blurs. */
+    :host(.header--solid) { background-color: var(--folio-bg); border-block-end-color: var(--folio-border); }
 
     .header__inner {
-      pointer-events: auto;
-      max-inline-size: calc(var(--folio-page) - 2 * var(--folio-space-4));
-      margin-inline: auto;
-      min-block-size: 52px;
-      padding: 6px 8px 6px 14px;
       display: flex;
       align-items: center;
-      gap: var(--folio-space-3);
-      border: 1px solid var(--folio-border);
-      border-radius: 28px;
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge), 0 12px 32px -20px rgba(0, 0, 0, 0.45);
-      transition: box-shadow var(--folio-duration-medium) var(--folio-ease);
+      gap: var(--folio-space-4);
+      block-size: 100%;
+      inline-size: 100%;
+      max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
+      margin-inline: auto;
+      padding-inline: var(--folio-gutter);
     }
-    :host(.header--scrolled) .header__inner { box-shadow: var(--folio-panel-edge), 0 16px 40px -18px rgba(0, 0, 0, 0.6); }
-    /* Reading down, the island steps out of the way; a scroll back up brings it back. */
-    .header__inner { transition: box-shadow var(--folio-duration-medium) var(--folio-ease), translate var(--folio-duration-medium) var(--folio-ease), opacity var(--folio-duration-medium) var(--folio-ease); }
-    :host(.header--away) .header__inner { translate: 0 calc(-100% - var(--folio-space-4)); opacity: 0; pointer-events: none; }
 
-    @media (min-width: 768px) { .header__inner { gap: var(--folio-space-5); } }
+    .header__who { display: flex; align-items: baseline; gap: 12px; flex: 1 1 auto; min-inline-size: 0; }
 
-    /* The name gives way before the links do: on a 375px screen "Onise Tsotskhalashvili" trims to
-       what fits and Work · About · Contact stay whole, because they are the way onward. */
     .header__name {
       display: inline-flex;
       align-items: center;
-      gap: var(--folio-space-2);
-      font-family: var(--folio-font-display);
-      font-size: var(--folio-step-0);
-      font-weight: 600;
+      min-block-size: 44px;
+      min-inline-size: 0;
+      color: var(--folio-text-title);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      letter-spacing: -0.005em;
       text-decoration: none;
       white-space: nowrap;
-      /* Basis zero: on a wrapping row the name never forces the links down, it shrinks. */
-      flex: 1 1 0;
-      min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
-    /* The owner's portrait, 28px and round, is the site's mark: an identity the backend
-       holds, not a logotype drawn for the occasion. The name trims; the mark does not. */
-    .header__mark { inline-size: 28px; block-size: 28px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px var(--folio-border); }
-    .header__word { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-    /* On a phone the surname does not fit beside three links; the first name says who this is. */
+    .header__name:hover { color: var(--folio-text-title); }
     .header__word--short { display: none; }
-    @media (max-width: 479px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
+    @media (max-width: 379px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
 
-    /* Three words at reading size. Small capitals made the way onward look like fine print. */
-    /* The links sit in the middle of the island, the name and the switch at its ends. */
-    .header__nav { flex: 0 0 auto; margin-inline: auto; font-size: var(--folio-step-0); }
-    .header__list { display: flex; gap: var(--folio-space-1); margin: 0; padding: 0; list-style: none; }
+    .header__time { display: none; }
+    @media (min-width: 900px) { .header__time { display: inline-flex; } }
 
-    /* Each link is a quiet tile the height of a touch target: muted until hovered, and the
-       page you are on sits on the surface colour in ink with a short accent under the word -
-       the same tile language the rest of the site uses, so the navigation is of the page and
-       not a bar laid over it. */
-    .header__nav a {
-      position: relative;
+    .header__nav { display: none; }
+    .header__list { display: flex; align-items: center; gap: var(--folio-space-4); margin: 0; padding: 0; list-style: none; }
+    .header__link {
       display: inline-flex;
       align-items: center;
       min-block-size: 44px;
-      padding-inline: var(--folio-space-3);
-      border-radius: var(--folio-radius-2);
-      text-decoration: none;
-      font-weight: 500;
       color: var(--folio-text-muted);
-      transition:
-        color var(--folio-duration-small) var(--folio-ease),
-        background var(--folio-duration-small) var(--folio-ease);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .header__nav a::after {
-      content: '';
-      position: absolute;
-      inset-inline: var(--folio-space-3);
-      inset-block-end: 5px;
-      block-size: 2px;
-      border-radius: 1px;
-      background: var(--folio-accent);
-      transform: scaleX(0);
-      transform-origin: left;
-      transition: transform var(--folio-duration-medium) var(--folio-ease);
+    .header__link:hover { color: var(--folio-text-title); }
+    /* The page you are on: ink, and a 1px accent rule 6px under the baseline. */
+    .header__link.is-active, .sheet__link.is-active {
+      color: var(--folio-text-title);
+      text-decoration: underline;
+      text-decoration-color: var(--folio-accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 6px;
     }
-    .header__nav a:hover { color: var(--folio-text); background: color-mix(in oklab, var(--folio-text) 6%, transparent); }
-    .header__nav a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .header__link--active, .header__link--active:hover { color: var(--folio-text); background: var(--folio-surface); box-shadow: inset 0 0 0 1px var(--folio-border); }
-    .header__link--active::after { transform: scaleX(1); }
+    .header__link:focus-visible, .header__name:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
-    /* One control, two forms: the segmented row where four words fit, the face chip where
-       they do not. Never both, never a second row. On a share link the owner chose the face,
-       so neither shows. */
-    .header__faces { display: none; flex: 0 0 auto; }
-    .header__face { display: inline-block; flex: 0 0 auto; }
-    @media (min-width: 1024px) { .header__faces { display: flex; } .header__face { display: none; } }
-    :host(.header--share) .header__faces, :host(.header--share) .header__face { display: none; }
-    /* Under 768 the links live in the tab bar at the bottom of the screen; the island keeps
-       the name and the face chip. */
-    @media (max-width: 767px) { .header__nav { display: none; } .header__face { margin-inline-start: auto; } }
+    .header__face { display: none; }
+
+    .header__menu {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--folio-text-title);
+      font: inherit;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .header__menu:hover { color: var(--folio-accent); }
+    .header__menu:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+
+    @media (min-width: 768px) {
+      .header__nav { display: block; }
+      .header__face { display: inline-block; }
+      .header__menu:not(.sheet__close) { display: none; }
+    }
+    :host(.header--share) .header__face { display: none; }
+
+    /* ---- the phone menu: the whole screen, the page's own ground --------------------- */
+    .sheet {
+      position: fixed;
+      inset: 0;
+      inline-size: 100%;
+      max-inline-size: none;
+      block-size: 100dvh;
+      max-block-size: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--folio-bg);
+      color: var(--folio-text);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .sheet::backdrop { background: transparent; }
+    .sheet[open] { animation: sheet-in var(--folio-duration-medium) var(--folio-ease) both; }
+    @keyframes sheet-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+    .sheet__inner {
+      display: grid;
+      align-content: start;
+      gap: var(--folio-space-5);
+      min-block-size: 100%;
+      padding: 0 var(--folio-gutter) calc(var(--folio-space-5) + env(safe-area-inset-bottom, 0px));
+    }
+    .sheet__top { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); block-size: var(--folio-header-height); }
+
+    .sheet__nav { display: grid; gap: var(--folio-space-4); }
+    .sheet__links, .sheet__more { display: grid; margin: 0; padding: 0; list-style: none; }
+    .sheet__link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 52px;
+      color: var(--folio-text-title);
+      font-family: var(--folio-font-display);
+      font-size: 2rem;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+    }
+    .sheet__link.is-active { text-underline-offset: 8px; }
+    .sheet__more a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      color: var(--folio-text-muted);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .sheet__more a.is-active { color: var(--folio-text-title); }
+    .sheet a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+
+    .sheet__group { display: grid; gap: var(--folio-space-2); }
+    .sheet__label { margin: 0; font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-faint); letter-spacing: 0; }
+
+    .sheet__foot { display: grid; gap: var(--folio-space-2); align-self: end; }
+    .sheet__email { justify-self: start; color: var(--folio-accent); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
   `
 })
 export class Header {
   readonly site = inject(SiteStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly sheet = viewChild<ElementRef<HTMLDialogElement>>('sheet');
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
+  /** Past 24px of scroll: the header takes the page's ground and a hairline. */
   readonly scrolled = signal(false);
-  /** Scrolling down past the first screen, the island is away; any scroll up returns it. */
-  readonly away = signal(false);
+  readonly sheetOpen = signal(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -198,34 +290,48 @@ export class Header {
     { initialValue: this.router.url }
   );
 
-  /** The portrait from the profile, resolved from the portfolio's media list. */
-  readonly avatar = computed(() => {
-    const id = this.site.portfolio()?.avatarId;
-    return id ? this.site.media().get(id) ?? null : null;
-  });
-
   /** The first word of the name, for the narrowest header. */
   readonly firstName = computed(() => (this.site.ownerName() ?? '').split(/\s+/)[0]);
 
-  readonly onHome = computed(() => (this.url().split('?')[0] || '/') === '/');
-  /** A share link has its face chosen by the owner; the switch stays away. */
+  /** A share link has its face chosen by the owner; the face control stays away. */
   readonly onShare = computed(() => this.url().startsWith('/s/'));
 
   constructor() {
-    // Only a browser scrolls; the server renders the top of the page, where the line is off.
+    // A choice in the sheet is a navigation; the sheet goes with it.
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => this.closeSheet(false));
+
+    const destroy = inject(DestroyRef);
+    // Only a browser scrolls; the server renders the top of the page, where the header is clear.
     afterNextRender(() => {
       const win = this.document.defaultView;
       if (!win) return;
-      let last = win.scrollY;
-      const read = () => {
-        const y = win.scrollY;
-        this.scrolled.set(y > 8);
-        if (y < 120 || y < last - 4) this.away.set(false);
-        else if (y > last + 4) this.away.set(true);
-        last = y;
-      };
+      const read = () => this.scrolled.set(win.scrollY > 24);
       read();
       win.addEventListener('scroll', read, { passive: true });
+      destroy.onDestroy(() => win.removeEventListener('scroll', read));
     });
+  }
+
+  openSheet(): void {
+    const dialog = this.sheet()?.nativeElement;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    this.sheetOpen.set(true);
+    // The page under the sheet stays where it was.
+    this.document.documentElement.style.overflow = 'hidden';
+  }
+
+  closeSheet(returnFocus = true): void {
+    const dialog = this.sheet()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.closed(returnFocus);
+  }
+
+  /** The dialog closed - by Close, by Escape or by a navigation. */
+  closed(returnFocus = true): void {
+    if (!this.sheetOpen()) return;
+    this.sheetOpen.set(false);
+    this.document.documentElement.style.overflow = '';
+    if (returnFocus) this.menuButton()?.nativeElement.focus();
   }
 }
