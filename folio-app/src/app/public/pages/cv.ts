@@ -2,6 +2,7 @@ import { DOCUMENT, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, AudienceLens, Cv } from '../../core/api/models';
@@ -22,31 +23,36 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
  * the focus is the discipline the reader came for, which "changes the order and the emphasis,
  * not the membership" - nothing is hidden from a reader who chose differently.
  *
- * On screen the choices are links above the sheet; on paper they disappear with the rest of the
- * site's chrome, and the sheet is all there is. The choice of lens here orders this sheet only:
+ * On screen the choices are chips above an A4-proportioned sheet, with the one action - print,
+ * which is also where a PDF comes from (the API has no file of its own to download); on paper
+ * they disappear with the rest of the site's chrome, and the sheet is all there is. The choice of lens here orders this sheet only:
  * the site neither adopts nor remembers a `?lens=` read on this page (`SiteStore.onCv`). "Print" opens the browser's own dialog, which is
  * also where a PDF comes from.
  */
 @Component({
   selector: 'folio-cv',
-  imports: [RouterLink, DatePipe, PageState],
+  imports: [RouterLink, DatePipe, PageState, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="cv__controls no-print">
-      <nav class="cv__choice" aria-label="Who the CV is for">
-        @for (l of lenses; track l.lens) {
-          <a [routerLink]="[]" [queryParams]="{ lens: l.lens }" queryParamsHandling="merge" [attr.aria-current]="lens() === l.lens ? 'true' : null" [class.cv__on]="lens() === l.lens">{{ l.name }}</a>
-        }
-      </nav>
-      @if (disciplines().length > 1) {
-        <nav class="cv__choice" aria-label="The discipline it leads with">
-          <a [routerLink]="[]" [queryParams]="{ focus: null }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null" [class.cv__on]="!focusSlug()">Everything</a>
-          @for (d of disciplines(); track d.id) {
-            <a [routerLink]="[]" [queryParams]="{ focus: d.slug }" queryParamsHandling="merge" [attr.aria-current]="focusSlug() === d.slug ? 'true' : null" [class.cv__on]="focusSlug() === d.slug">{{ d.name }}</a>
+    <div class="toolbar no-print">
+      <div class="toolbar__choices">
+        <nav class="toolbar__group" aria-label="Who the CV is for">
+          @for (l of lenses; track l.lens) {
+            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ lens: l.lens }" queryParamsHandling="merge" [attr.aria-current]="lens() === l.lens ? 'true' : null">{{ l.name }}</a>
           }
         </nav>
-      }
-      <button type="button" class="folio-button folio-button--primary" (click)="print()">Print CV</button>
+        @if (disciplines().length > 1) {
+          <nav class="toolbar__group" aria-label="The discipline it leads with">
+            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: null }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null">Everything</a>
+            @for (d of disciplines(); track d.id) {
+              <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: d.slug }" queryParamsHandling="merge" [attr.aria-current]="focusSlug() === d.slug ? 'true' : null">{{ d.name }}</a>
+            }
+          </nav>
+        }
+      </div>
+      <div class="toolbar__actions">
+        <button type="button" class="folio-button folio-button--primary" (click)="print()" [disabled]="!cv()"><folio-icon name="print" />Print or save as PDF</button>
+      </div>
     </div>
 
     @if (cv(); as c) {
@@ -63,25 +69,25 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
           <p class="sheet__availability">{{ availability(c.availability) }}</p>
         </header>
 
-        @if (c.summary) { <section class="sheet__part"><p class="sheet__summary">{{ c.summary }}</p></section> }
+        @if (c.summary) { <section class="part" aria-label="Summary"><p class="sheet__summary">{{ c.summary }}</p></section> }
 
         @if (c.skills.length) {
-          <section class="sheet__part">
-            <h2>Skills</h2>
-            <p>{{ c.skills.join(', ') }}</p>
+          <section class="part" aria-labelledby="cv-skills">
+            <h2 class="part__title" id="cv-skills">Skills</h2>
+            <p class="part__text">{{ c.skills.join(', ') }}</p>
           </section>
         }
 
         @if (c.projects.length) {
-          <section class="sheet__part">
-            <h2>Selected work</h2>
+          <section class="part" aria-labelledby="cv-work">
+            <h2 class="part__title" id="cv-work">Selected work</h2>
             @for (p of c.projects; track p.title) {
               <div class="entry">
-                <p class="entry__line"><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b><span>{{ p.period }}</span></p>
+                <p class="entry__line"><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b><span class="entry__when">{{ p.period }}</span></p>
                 @if (p.client || p.disciplines?.length) {
                   <p class="entry__sub">@if (p.client) {{{ p.client }}}@if (p.client && p.disciplines?.length) { · }@if (p.disciplines?.length) {{{ p.disciplines!.join(', ') }}}</p>
                 }
-                <p>{{ p.summary }}</p>
+                <p class="entry__text">{{ p.summary }}</p>
                 @if (p.technologies.length) { <p class="entry__sub">{{ p.technologies.join(', ') }}</p> }
               </div>
             }
@@ -89,87 +95,132 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         }
 
         @if (c.experience.length) {
-          <section class="sheet__part">
-            <h2>Experience</h2>
+          <section class="part" aria-labelledby="cv-experience">
+            <h2 class="part__title" id="cv-experience">Experience</h2>
             @for (e of c.experience; track e.role + e.company) {
               <div class="entry">
-                <p class="entry__line"><b>{{ e.role }}, @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b><span>{{ years(e.start, e.end) }}</span></p>
-                <p class="entry__sub">{{ employment(e.type) }}</p>
-                @if (e.summary) { <p>{{ e.summary }}</p> }
-                @if (e.highlights.length) { <ul>@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
+                <p class="entry__line"><b>{{ e.role }}, @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
+                @if (employment(e.type); as t) { <p class="entry__sub">{{ t }}</p> }
+                @if (e.summary) { <p class="entry__text">{{ e.summary }}</p> }
+                @if (e.highlights.length) { <ul class="entry__list">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
               </div>
             }
           </section>
         }
 
         @if (c.education.length) {
-          <section class="sheet__part">
-            <h2>Education</h2>
+          <section class="part" aria-labelledby="cv-education">
+            <h2 class="part__title" id="cv-education">Education</h2>
             @for (e of c.education; track e.institution + e.program) {
               <div class="entry">
-                <p class="entry__line"><b>{{ e.program }}, {{ e.institution }}</b><span>{{ years(e.start, e.end) }}</span></p>
-                @if (e.description) { <p>{{ e.description }}</p> }
+                <p class="entry__line"><b>{{ e.program }}, {{ e.institution }}</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
+                @if (e.description) { <p class="entry__text">{{ e.description }}</p> }
               </div>
             }
           </section>
         }
 
         @if (c.certificates.length) {
-          <section class="sheet__part">
-            <h2>Certificates</h2>
+          <section class="part" aria-labelledby="cv-certificates">
+            <h2 class="part__title" id="cv-certificates">Certificates</h2>
             @for (x of c.certificates; track x.title) {
-              <p class="entry__line"><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b><span>{{ x.issuer }}, {{ x.issuedOn | date: 'yyyy' }}</span></p>
+              <p class="entry__line entry__line--single"><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b><span class="entry__when">{{ x.issuer }}, {{ x.issuedOn | date: 'yyyy' }}</span></p>
             }
           </section>
         }
 
         @if (c.languages.length) {
-          <section class="sheet__part">
-            <h2>Languages</h2>
-            <p>@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ', ' }}}</p>
+          <section class="part" aria-labelledby="cv-languages">
+            <h2 class="part__title" id="cv-languages">Languages</h2>
+            <p class="part__text">@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ', ' }}}</p>
           </section>
         }
 
         <p class="sheet__lens">Ordered for {{ lensName(c.lens) }}.</p>
       </article>
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV…" shape="sheet" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV" shape="sheet" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: 52rem; margin-inline: auto; padding: var(--folio-space-5) var(--folio-space-4) var(--folio-space-6); }
-    .cv__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-3) var(--folio-space-5); margin-block-end: var(--folio-space-5); }
-    .cv__choice { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) var(--folio-space-3); font-size: var(--folio-step--1); }
-    .cv__choice a { min-block-size: 44px; display: inline-flex; align-items: center; color: var(--folio-text-muted); text-decoration: none; }
-    .cv__choice a:hover { color: var(--folio-text); }
-    .cv__choice a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .cv__on { color: var(--folio-text) !important; font-weight: 600; text-decoration: underline !important; text-underline-offset: 0.25em; }
+    :host {
+      display: block;
+      max-inline-size: calc(210mm + 2 * var(--folio-gutter));
+      margin-inline: auto;
+      padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section);
+    }
 
-    .sheet { background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); padding: var(--folio-space-5); display: grid; gap: var(--folio-space-4); }
+    /* On screen: the choices and the one action, above the sheet; gone on paper. */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--folio-space-3) var(--folio-space-4);
+      margin-block-end: var(--folio-space-4);
+    }
+    .toolbar__choices { display: grid; gap: var(--folio-space-2); min-inline-size: 0; }
+    .toolbar__group { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .toolbar__actions { display: flex; gap: var(--folio-space-2); }
+
+    /* The sheet: A4's proportions on screen - 210 wide, at least 297 tall - so what prints is
+       what was seen. A hairline edge, the smallest corner, no shadow. */
+    .sheet {
+      display: grid;
+      gap: var(--folio-space-4);
+      align-content: start;
+      inline-size: 100%;
+      aspect-ratio: 210 / 297;
+      padding: clamp(var(--folio-space-4), 7vw, 18mm);
+      background: var(--folio-surface);
+      color: var(--folio-text);
+      border: 1px solid var(--folio-border);
+      border-radius: var(--folio-radius-1);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
     .sheet p { margin: 0; }
-    .sheet__head { display: grid; gap: var(--folio-space-1); }
-    .sheet__name { font-size: var(--folio-step-4); }
-    .sheet__headline { font-size: var(--folio-step-1); color: var(--folio-text-muted); }
-    .sheet__contact { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); font-size: var(--folio-step--1); }
-    .sheet__availability { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .sheet__part { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .sheet__part h2 { font-size: var(--folio-step-0); font-weight: 600; }
-    .sheet__summary { line-height: 1.55; }
+    .sheet a { color: inherit; text-decoration: none; }
+    .sheet__head { display: grid; gap: var(--folio-space-1); padding-block-end: var(--folio-space-2); }
+    .sheet__name { margin: 0; font-size: var(--folio-step-4); line-height: 1.05; letter-spacing: -0.02em; color: var(--folio-text-title); }
+    .sheet__headline { font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.4; }
+    .sheet__contact { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); margin-block-start: var(--folio-space-2) !important; font-size: var(--folio-step--1); color: var(--folio-text); }
+    .sheet__contact a { font-weight: 600; }
+    .sheet__contact a:hover { color: var(--folio-accent); }
+    .sheet__availability { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .sheet__summary { line-height: 1.6; max-inline-size: 70ch; }
+
+    .part { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); break-inside: avoid-page; }
+    .part__title { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--folio-text-title); }
+    .part__text { line-height: 1.55; }
+
     .entry { display: grid; gap: 2px; margin-block-end: var(--folio-space-2); break-inside: avoid; }
-    .entry__line { display: flex; justify-content: space-between; gap: var(--folio-space-3); }
-    .entry__line span { color: var(--folio-text-muted); font-size: var(--folio-step--1); white-space: nowrap; }
+    .entry__line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--folio-space-3); }
+    .entry__line b { font-weight: 600; color: var(--folio-text-title); }
+    .entry__line a:hover { color: var(--folio-accent); }
+    .entry__line--single { margin-block-end: var(--folio-space-1) !important; }
+    .entry__when { flex-shrink: 0; color: var(--folio-text-faint); font-size: var(--folio-step--1); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .entry__sub { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .entry ul { margin: var(--folio-space-1) 0 0; padding-inline-start: 1.2em; }
-    .sheet__lens { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .entry__text { max-inline-size: 72ch; }
+    .entry__list { margin: var(--folio-space-1) 0 0; padding-inline-start: 1.1em; color: var(--folio-text); }
+    .sheet__lens { margin-block-start: var(--folio-space-2) !important; font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+
+    @media (max-width: 599px) {
+      .sheet { aspect-ratio: auto; }
+      .entry__line { flex-direction: column; gap: 0; }
+    }
 
     /* On paper: the sheet alone, black on white, at the paper's own margins. */
+    @page { size: A4; margin: 16mm 16mm 18mm; }
     @media print {
       :host { max-inline-size: none; padding: 0; }
       .no-print { display: none !important; }
-      .sheet { border: 0; padding: 0; background: none; color: #000; gap: 10pt; }
-      .sheet a { color: inherit; text-decoration: none; }
-      .sheet__name { font-size: 22pt; }
-      .sheet__part { border-color: #bbb; }
+      .sheet { aspect-ratio: auto; border: 0; border-radius: 0; padding: 0; background: none; color: #000; gap: 10pt; font-size: 10pt; }
+      .sheet__name { font-size: 22pt; color: #000; }
+      .sheet__headline { font-size: 12pt; }
+      .entry__line b, .part__title { color: #000; }
+      .part { border-color: #bbb; }
+      .entry__when, .entry__sub, .sheet__availability, .sheet__lens { color: #444; }
     }
   `
 })
