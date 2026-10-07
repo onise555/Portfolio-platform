@@ -269,6 +269,16 @@ public static class SiteEndpoints
             .WithName("RemoveNotificationPreference")
             .Produces(StatusCodes.Status204NoContent);
 
+        // Sent now and answered now, so "does this reach me" is settled on the settings screen
+        // rather than by the first real notice that never arrives.
+        notifications.MapPost("/test", (Guid portfolioId, TestNotificationRequest r, ICurrentUser user,
+                ICommandHandler<SendTestNotificationCommand, TestNotificationDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new SendTestNotificationCommand(actor, portfolioId, r.Channel), ct)))
+            .WithName("SendTestNotification")
+            .Produces<TestNotificationDto>(StatusCodes.Status200OK)
+            .WithSummary("channel = Telegram | Email | Sms | WebPush. Refused per channel when the server lacks "
+                         + "it, or the portfolio has nowhere to send on it.");
+
         notifications.MapPut("/telegram", (Guid portfolioId, TelegramRequest r, ICurrentUser user,
                 ICommandHandler<ConnectTelegramCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(

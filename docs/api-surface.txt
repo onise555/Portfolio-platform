@@ -58,6 +58,7 @@ GET /api/v1/portfolios/{portfolioId}/assistant/conversations -> 200,400,401,403,
 GET /api/v1/portfolios/{portfolioId}/assistant/conversations/{conversationId} -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/copilot/insights -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{portfolioId}/feedback/authors -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/feedback/authors/{email}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/notifications -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/pages -> 200,400,401,403,404,409,500
@@ -146,8 +147,11 @@ POST /api/v1/auth/reset-password -> 204,400,404,409,500
 POST /api/v1/auth/two-factor -> 200,400,404,409,500
 POST /api/v1/auth/two-factor/recovery-codes -> 200,400,404,409,500
 POST /api/v1/disciplines -> 201,400,401,403,404,409,500
+POST /api/v1/feedback/{feedbackId}/answer -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/consent -> 204,400,401,403,404,409,500
+POST /api/v1/feedback/{feedbackId}/handled -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/moderate -> 204,400,401,403,404,409,500
+POST /api/v1/feedback/{feedbackId}/reopen -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/reply -> 204,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/screen -> 200,400,401,403,404,409,500
 POST /api/v1/feedback/{feedbackId}/withdraw -> 204,400,401,403,404,409,500
@@ -168,6 +172,7 @@ POST /api/v1/portfolios/{portfolioId}/cv/import/confirm -> 200,400,401,403,404,4
 POST /api/v1/portfolios/{portfolioId}/feedback/import -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/notifications/push-subscriptions -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/notifications/telegram/link -> 200,400,401,403,404,409,500
+POST /api/v1/portfolios/{portfolioId}/notifications/test -> 200,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/pages -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/presets -> 201,400,401,403,404,409,500
 POST /api/v1/portfolios/{portfolioId}/redirects -> 201,400,401,403,404,409,500

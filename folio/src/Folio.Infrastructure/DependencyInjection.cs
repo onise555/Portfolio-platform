@@ -86,6 +86,7 @@ public static class DependencyInjection
         // The last event that was raised with nothing listening. A welcome note, sent through the
         // same sender as the reset mail and quiet when SMTP is absent.
         services.AddScoped<IOutboxMessageHandler, Notifications.WelcomeEmailHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.FeedbackAnswerEmailHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.LinkRottedNotificationHandler>();
 
         // SPEC 4: visitor intelligence. The weights and the threshold come from the Visits

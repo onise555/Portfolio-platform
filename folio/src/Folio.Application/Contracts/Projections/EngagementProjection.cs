@@ -25,7 +25,7 @@ public static class EngagementProjection
             // Withdrawn is rejected after having been published: the status is the same, the
             // history is not, and the owner answering "why did my testimonial disappear" needs it.
             f.Status == ModerationStatus.Rejected && f.PublishedAt is not null,
-            workTitle);
+            workTitle, f.ConversationId?.Value, f.HandledAt, f.Answer, f.AnsweredAt);
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,

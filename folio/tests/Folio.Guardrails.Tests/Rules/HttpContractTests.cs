@@ -4091,7 +4091,12 @@ public static class HttpContractTests
             Check.True(noteContent.GetProperty("authorName").GetString() == "Nino"
                        && root.GetProperty("authorEmail").GetString() == "nino@studio.example",
                 "and the name and address the visitor chose to leave");
+
+            Check.True(root.TryGetProperty("conversationId", out var from) && from.GetString() == handoffConversation.ToString(),
+                "and the conversation it came from, so the whole transcript is one click away");
         }
+
+        await ThePrivateSideOfTheQueue(client, app, portfolioId, noteId);
 
         var handoffTranscript = await visitor.GetFromJsonAsync<TranscriptRow>(
             $"/api/v1/assistant/conversations/{handoffConversation}?sessionKey=handoff-session");
@@ -5375,6 +5380,86 @@ public static class HttpContractTests
 
     private sealed record OutboxStateRow(
         Guid MessageId, string Payload, DateTimeOffset? ParkedAt, DateTimeOffset? NextAttemptAt);
+
+    /// <summary>
+    /// A handed-off note is dealt with, not moderated: approving it is refused, it is marked
+    /// handled and reopened, answering it waits for email, and the people who left an address can
+    /// be picked from a list. Then a test message through each channel, which names what is missing.
+    /// </summary>
+    private static async Task ThePrivateSideOfTheQueue(HttpClient client, FolioAppFactory app, Guid portfolioId, Guid noteId)
+    {
+        Check.Section("HTTP / a private note is handled, not published");
+
+        var approve = await client.PostAsJsonAsync($"/api/v1/feedback/{noteId}/moderate", new { approve = true });
+        Check.True(approve.StatusCode == HttpStatusCode.BadRequest && await CodeOf(approve) == "feedback.private_note",
+            $"approving a note written to the owner alone is refused ({(int)approve.StatusCode} {await CodeOf(approve)})");
+
+        var handled = await client.PostAsync($"/api/v1/feedback/{noteId}/handled", null);
+        Check.True(handled.StatusCode == HttpStatusCode.NoContent,
+            $"it is marked handled instead ({(int)handled.StatusCode} {await CodeOf(handled)})");
+
+        using (var doc = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/feedback/{noteId}")))
+        {
+            Check.True(doc.RootElement.GetProperty("status").GetString() == "Handled"
+                       && doc.RootElement.GetProperty("handledAt").ValueKind == JsonValueKind.String,
+                "and reads back as handled, with when");
+        }
+
+        var handledList = await client.GetFromJsonAsync<PageRow<FeedbackAdminRow>>(
+            $"/api/v1/portfolios/{portfolioId}/feedback?status=Handled");
+        Check.True(handledList!.Items.Any(f => f.Content.Id == noteId), "the list filters on it");
+
+        Check.True((await client.PostAsync($"/api/v1/feedback/{noteId}/reopen", null)).StatusCode == HttpStatusCode.NoContent,
+            "and it can be opened again");
+        var again = await client.PostAsync($"/api/v1/feedback/{noteId}/reopen", null);
+        Check.True(again.StatusCode == HttpStatusCode.BadRequest && await CodeOf(again) == "feedback.not_handled",
+            "but not twice");
+
+        var answered = await client.PostAsJsonAsync($"/api/v1/feedback/{noteId}/answer", new { body = "Yes - write with the dates." });
+        Check.True(answered.StatusCode == HttpStatusCode.BadRequest && await CodeOf(answered) == "notification.email_not_configured",
+            $"answering by email waits for a configured server, and says so ({(int)answered.StatusCode} {await CodeOf(answered)})");
+
+        var authors = await client.GetFromJsonAsync<List<AuthorRow>>($"/api/v1/portfolios/{portfolioId}/feedback/authors");
+        Check.True(authors!.Any(a => a.Email == "nino@studio.example" && a.Count >= 1),
+            "the people who left an address can be picked from a list");
+        Check.True(authors.Select(a => a.LatestAt).SequenceEqual(authors.Select(a => a.LatestAt).OrderByDescending(t => t)),
+            "newest first");
+
+        Check.Section("HTTP / a test message names what each channel is missing");
+
+        var mail = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/test", new { channel = "Email" });
+        Check.True(mail.StatusCode == HttpStatusCode.BadRequest && await CodeOf(mail) == "notification.email_not_configured",
+            $"no SMTP here, and the refusal says which setting ({(int)mail.StatusCode} {await CodeOf(mail)})");
+
+        var sms = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/test", new { channel = "Sms" });
+        Check.True(await CodeOf(sms) is "notification.sms_not_configured" or "notification.no_address",
+            $"nor SMS ({(int)sms.StatusCode} {await CodeOf(sms)})");
+
+        var push = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/test", new { channel = "WebPush" });
+        Check.True(await CodeOf(push) is "notification.webpush_not_configured" or "notification.no_address",
+            $"nor web push ({(int)push.StatusCode} {await CodeOf(push)})");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+        var unlinked = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/test", new { channel = "Telegram" });
+        Check.True(unlinked.StatusCode == HttpStatusCode.BadRequest && await CodeOf(unlinked) == "notification.no_address",
+            $"Telegram is configured, but no chat is connected yet ({(int)unlinked.StatusCode} {await CodeOf(unlinked)})");
+
+        Check.True((await client.PutAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram",
+            new { chatId = "5550001" })).IsSuccessStatusCode, "a chat is connected");
+
+        var before = app.Telegram.Sent.Count;
+        var pinged = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/notifications/test", new { channel = "telegram" });
+        var reply = pinged.IsSuccessStatusCode ? await pinged.Content.ReadFromJsonAsync<TestSentRow>() : null;
+        Check.True(reply is { Channel: "Telegram", Delivered: 1 }
+                   && app.Telegram.Sent.Skip(before).Any(m => m.ChatId == "5550001"),
+            $"and the test reaches it, now rather than through the outbox ({(int)pinged.StatusCode} {await CodeOf(pinged)})");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
+    }
+
+    private sealed record AuthorRow(string Email, string Name, int Count, DateTimeOffset LatestAt);
+
+    private sealed record TestSentRow(string Channel, int Delivered);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

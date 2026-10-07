@@ -149,6 +149,10 @@ public sealed record ChangeEmailRequest(string Email, string Password);
 
 public sealed record LabelRequest(string? Label);
 
+public sealed record AnswerFeedbackRequest(string Body);
+
+public sealed record TestNotificationRequest(string Channel);
+
 public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 
 public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.AwardDto>? Awards);

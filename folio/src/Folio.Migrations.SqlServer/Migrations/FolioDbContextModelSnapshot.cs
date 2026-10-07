@@ -142,6 +142,13 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Answer")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Author")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -163,7 +170,13 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset?>("ConsentedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("HandledAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int>("Kind")

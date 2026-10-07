@@ -52,6 +52,10 @@ public sealed class FeedbackScreeningHandler : IOutboxMessageHandler
         var feedback = await _feedback.GetById(submitted.FeedbackId, ct);
         if (feedback is null || feedback.Status != ModerationStatus.Pending || feedback.Screening is not null) return;
 
+        // A private note is handled, never published or rejected, so a model has nothing to
+        // decide about it - and reading somebody's note to the owner is not a model's business.
+        if (feedback.Kind == FeedbackKind.PrivateNote) return;
+
         var portfolio = await _portfolios.GetById(feedback.PortfolioId, ct);
         if (portfolio is null) return;
 

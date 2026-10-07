@@ -36,4 +36,8 @@ await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
 // No world of its own: it subscribes a MeterListener and drives the real decorator directly.
 await MetricsTests.Run();
 
+// A world of its own: it counts the people who left feedback, and a shared queue would make the
+// count whatever the other suites happened to submit.
+await MessagingUseCaseTests.Run();
+
 return Check.Exit();

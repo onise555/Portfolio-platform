@@ -131,7 +131,8 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
         var id = feedback.Id.Value.ToString("N");
         var actions = new List<NoticeAction>();
 
-        if (feedback.Status == ModerationStatus.Pending)
+        // A private note is handled, not published or rejected, so it gets neither button.
+        if (feedback.Status == ModerationStatus.Pending && feedback.Kind != FeedbackKind.PrivateNote)
         {
             actions.Add(new NoticeAction(new Text("Approve", "დამტკიცება"), $"fb:approve:{id}"));
             actions.Add(new NoticeAction(new Text("Reject", "უარყოფა"), $"fb:reject:{id}"));

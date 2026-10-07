@@ -82,6 +82,25 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
 
     public DateTimeOffset? ScreenedAt { get; private set; }
 
+    /// <summary>
+    /// The assistant conversation this was handed off from, when it was. The note carries the
+    /// transcript's gist in its body; this is the way back to the whole of it.
+    /// </summary>
+    public ConversationId? ConversationId { get; private set; }
+
+    /// <summary>When the owner marked it dealt with. Null while it is open.</summary>
+    public DateTimeOffset? HandledAt { get; private set; }
+
+    public const int MaxAnswerLength = 5_000;
+
+    /// <summary>
+    /// What the owner last wrote back privately, by email, and when. Kept so the queue shows that
+    /// the person was answered and with what - the mail itself leaves no trace here otherwise.
+    /// </summary>
+    public string? Answer { get; private set; }
+
+    public DateTimeOffset? AnsweredAt { get; private set; }
+
     public static Result<Feedback> Submit(
         PortfolioId portfolioId, FeedbackPolicy policy, FeedbackTarget target, FeedbackKind kind,
         Author author, Rating? rating, FeedbackBody body, IDateTimeProvider clock,
@@ -91,7 +110,10 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
             return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
         if (!policy.AllowsAnonymous && author.IsAnonymous)
             return Result<Feedback>.Fail(new Error("feedback.auth_required", "Anonymous feedback is not allowed."));
-        if (policy.RequiresRating && rating is null)
+        // A rating is a testimonial's: stars on a question or on a private note rate nothing, and
+        // a policy that asks for them is asking about endorsements. Requiring one everywhere made
+        // a visitor invent a score to send a recruiter's note.
+        if (kind == FeedbackKind.Testimonial && policy.RequiresRating && rating is null)
             return Result<Feedback>.Fail(new Error("feedback.rating_required", "A rating is required."));
 
         var feedback = new Feedback(FeedbackId.New(), portfolioId, target, kind, author, rating, body,
@@ -140,14 +162,18 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     /// here as well would tell them twice about one message.</para>
     /// </summary>
     public static Result<Feedback> HandOff(
-        PortfolioId portfolioId, FeedbackPolicy policy, Author author, FeedbackBody body, IDateTimeProvider clock)
+        PortfolioId portfolioId, FeedbackPolicy policy, Author author, FeedbackBody body, IDateTimeProvider clock,
+        ConversationId? conversation = null)
     {
         if (!policy.AcceptsFeedback)
             return Result<Feedback>.Fail(new Error("feedback.closed", "This portfolio is not accepting feedback."));
 
         return Result<Feedback>.Ok(new Feedback(
             FeedbackId.New(), portfolioId, FeedbackTarget.ForPortfolio(), FeedbackKind.PrivateNote,
-            author, null, body, clock.UtcNow, FeedbackSource.Assistant));
+            author, null, body, clock.UtcNow, FeedbackSource.Assistant)
+        {
+            ConversationId = conversation,
+        });
     }
 
     public static Result<Feedback> Import(
@@ -211,8 +237,18 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         : text.Trim().Length > MaxConsentText ? text.Trim()[..MaxConsentText]
         : text.Trim();
 
+    /// <summary>
+    /// A private note is not a candidate for the page, so it is neither published nor rejected:
+    /// approving one would publish words written to the owner alone, and rejecting one would tell
+    /// the queue it was judged. It is handled (<see cref="MarkHandled"/>) instead.
+    /// </summary>
+    private static readonly Error PrivateNoteNotModerated = new("feedback.private_note",
+        "A private note is handled, not published or rejected; mark it handled instead.");
+
     public Result Approve(IDateTimeProvider clock, UserId? moderatedBy = null)
     {
+        if (Kind == FeedbackKind.PrivateNote) return Result.Fail(PrivateNoteNotModerated);
+
         if (Status != ModerationStatus.Pending)
             return Result.Fail(new Error("feedback.not_pending", "Only pending feedback can be approved."));
 
@@ -246,6 +282,9 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
     /// </summary>
     public Result Screen(ScreeningVerdict verdict, string note, IDateTimeProvider clock)
     {
+        // Screening decides publish or reject, and a private note is neither.
+        if (Kind == FeedbackKind.PrivateNote) return Result.Fail(PrivateNoteNotModerated);
+
         if (Status != ModerationStatus.Pending)
             return Result.Fail(new Error("feedback.not_pending", "Only pending feedback can be screened."));
         if (Screening is not null)
@@ -291,6 +330,8 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
 
     public Result Reject(string reason)
     {
+        if (Kind == FeedbackKind.PrivateNote) return Result.Fail(PrivateNoteNotModerated);
+
         if (Status != ModerationStatus.Pending)
             return Result.Fail(new Error("feedback.not_pending", "Only pending feedback can be rejected."));
         if (string.IsNullOrWhiteSpace(reason))
@@ -325,6 +366,72 @@ public sealed class Feedback : AggregateRoot<FeedbackId>
         if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > 2000)
             return Result.Fail(new Error("feedback.reply_invalid", "Reply is required (max 2000 chars)."));
         Reply = new OwnerReply(text.Trim(), clock.UtcNow);
+        return Result.Ok();
+    }
+
+    private static readonly Error NotPrivate = new("feedback.not_private",
+        "Only a private note or a question is handled or answered privately; a testimonial is published or rejected.");
+
+    /// <summary>
+    /// Marks a private note or a question as dealt with. Out of the open queue, still in the
+    /// record, and nothing about it becomes public - which is the whole difference from approving.
+    /// </summary>
+    public Result MarkHandled(IDateTimeProvider clock)
+    {
+        if (Kind == FeedbackKind.Testimonial) return Result.Fail(NotPrivate);
+
+        if (Status != ModerationStatus.Pending)
+            return Result.Fail(new Error("feedback.not_pending", "Only open feedback can be marked handled."));
+
+        Status = ModerationStatus.Handled;
+        HandledAt = clock.UtcNow;
+        return Result.Ok();
+    }
+
+    /// <summary>Back to open, for a note marked handled too soon. Its answer, if any, stays.</summary>
+    public Result Reopen()
+    {
+        if (Status != ModerationStatus.Handled)
+            return Result.Fail(new Error("feedback.not_handled", "Only handled feedback can be reopened."));
+
+        Status = ModerationStatus.Pending;
+        HandledAt = null;
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// Answers the author privately, by email. The mail is sent from the outbox off the event this
+    /// raises; what stays here is the text and when, so the queue says the person was answered.
+    ///
+    /// <para>A private note that was open is handled by being answered - answering is dealing with
+    /// it. A question is left where it is, because a question may still go on the page with a
+    /// public reply, and handling it would take that choice away.</para>
+    ///
+    /// <para>Answering again is allowed and replaces what is kept: a conversation by email has
+    /// more than one turn, and the latest is the one the owner needs to see.</para>
+    /// </summary>
+    public Result AnswerPrivately(string? text, IDateTimeProvider clock)
+    {
+        if (Kind == FeedbackKind.Testimonial) return Result.Fail(NotPrivate);
+
+        if (Author.Email is not { } to)
+            return Result.Fail(new Error("feedback.no_author_email",
+                "The author left no email address, so there is nowhere to send an answer."));
+
+        if (string.IsNullOrWhiteSpace(text) || text.Trim().Length > MaxAnswerLength)
+            return Result.Fail(new Error("feedback.answer_invalid",
+                $"An answer is required (max {MaxAnswerLength} chars)."));
+
+        Answer = text.Trim();
+        AnsweredAt = clock.UtcNow;
+
+        if (Kind == FeedbackKind.PrivateNote && Status == ModerationStatus.Pending)
+        {
+            Status = ModerationStatus.Handled;
+            HandledAt = clock.UtcNow;
+        }
+
+        Raise(new FeedbackAnswered(Id, PortfolioId, to.Value, Author.DisplayName, Answer, clock.UtcNow));
         return Result.Ok();
     }
 }

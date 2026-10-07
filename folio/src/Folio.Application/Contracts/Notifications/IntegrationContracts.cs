@@ -35,3 +35,6 @@ public sealed record IntegrationsDto(
 
 /// <summary>The VAPID public key (RFC 8292), base64url, which a browser's PushManager subscribes with.</summary>
 public sealed record PushKeyDto(string PublicKey);
+
+/// <summary>A test sent through one channel: which, and to how many addresses (one, or every subscribed browser).</summary>
+public sealed record TestNotificationDto(string Channel, int Delivered);

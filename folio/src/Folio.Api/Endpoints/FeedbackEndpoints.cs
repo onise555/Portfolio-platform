@@ -69,6 +69,14 @@ public static class FeedbackEndpoints
         // and a self-service portal would itself be a way to read strangers' addresses out of the
         // database. The request arrives as an email; these are how it gets honoured.
 
+        // The people the two routes below are about, to pick from instead of typing an address.
+        group.MapGet("/authors", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListFeedbackAuthorsQuery, IReadOnlyList<FeedbackAuthorDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListFeedbackAuthorsQuery(actor, portfolioId), ct)))
+            .WithName("ListFeedbackAuthors")
+            .Produces<IReadOnlyList<FeedbackAuthorDto>>(StatusCodes.Status200OK)
+            .WithSummary("Everyone who left an address: email, latest name, how many, when last. Newest first.");
+
         group.MapGet("/authors/{email}/export", (Guid portfolioId, string email, ICurrentUser user,
                 IQueryHandler<ExportFeedbackAuthorQuery, FeedbackAuthorExportDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ExportFeedbackAuthorQuery(actor, portfolioId, email), ct)))
@@ -138,6 +146,29 @@ public static class FeedbackEndpoints
             user.Guarded(actor => h.SendNoContent(new ReplyToFeedbackCommand(actor, feedbackId, r.Text), ct)))
             .WithName("ReplyToFeedback")
             .Produces(StatusCodes.Status204NoContent);
+
+        // The private side: a note or a question is dealt with, not published. Handled takes it
+        // out of the open queue and leaves the record; reopen puts it back.
+        single.MapPost("/handled", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<MarkFeedbackHandledCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new MarkFeedbackHandledCommand(actor, feedbackId), ct)))
+            .WithName("MarkFeedbackHandled")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Private notes and questions only; nothing becomes public. A testimonial is moderated instead.");
+
+        single.MapPost("/reopen", (Guid feedbackId, ICurrentUser user,
+                ICommandHandler<ReopenFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReopenFeedbackCommand(actor, feedbackId), ct)))
+            .WithName("ReopenFeedback")
+            .Produces(StatusCodes.Status204NoContent);
+
+        single.MapPost("/answer", (Guid feedbackId, AnswerFeedbackRequest r, ICurrentUser user,
+                ICommandHandler<AnswerFeedbackCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new AnswerFeedbackCommand(actor, feedbackId, r.Body), ct)))
+            .WithName("AnswerFeedback")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Emails the author through the outbox and records answeredAt. Needs email configured "
+                         + "and an author address; an open private note is handled by being answered.");
 
         single.MapDelete("/", (Guid feedbackId, ICurrentUser user,
                 ICommandHandler<DeleteFeedbackCommand, bool> h, CancellationToken ct) =>

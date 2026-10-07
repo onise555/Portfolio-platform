@@ -21,6 +21,7 @@ public sealed class FeedbackConfiguration : IEntityTypeConfiguration<Feedback>
         b.Property(x => x.ConsentText).HasMaxLength(Feedback.MaxConsentText);
         b.Property(x => x.Screening).HasConversion<string>().HasMaxLength(16);
         b.Property(x => x.ScreeningNote).HasMaxLength(Feedback.MaxScreeningNote);
+        b.Property(x => x.Answer).HasMaxLength(Feedback.MaxAnswerLength);
 
         b.Ignore(x => x.DomainEvents);
     }
