@@ -265,7 +265,7 @@ export class MediaLibrary {
 
   async saveAlt(m: MediaAsset): Promise<void> {
     await this.run(async () => {
-      await firstValueFrom(this.api.updateMedia(m.id, this.alt().trim()));
+      await firstValueFrom(this.api.updateMedia(m, this.alt().trim()));
       this.patch(m.id, { altText: this.alt().trim() });
       this.ok('Alt text saved.');
     });
@@ -285,7 +285,7 @@ export class MediaLibrary {
     const x = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
     const y = Math.min(1, Math.max(0, (e.clientY - box.top) / box.height));
     await this.run(async () => {
-      await firstValueFrom(this.api.setFraming(m.id, x, y));
+      await firstValueFrom(this.api.setFraming(m, x, y));
       this.patch(m.id, { focalX: x, focalY: y });
       this.ok('The subject is marked.');
     });

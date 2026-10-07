@@ -85,13 +85,13 @@ const MAX_EVIDENCE = 12;
               <div class="row row--2">
                 <label class="field"><span class="field__label">Work</span>
                   <select class="input" [value]="e.workItemId" (change)="setWork(i, text($event))">
-                    <option value="">Choose a piece…</option>
-                    @for (w of work(); track w.id) { <option [value]="w.id">{{ w.title }}{{ w.state === 'Published' ? '' : ' (' + w.state + ')' }}</option> }
+                    <option value="" [selected]="!e.workItemId">Choose a piece…</option>
+                    @for (w of work(); track w.id) { <option [value]="w.id" [selected]="w.id === e.workItemId">{{ w.title }}{{ w.state === 'Published' ? '' : ' (' + w.state + ')' }}</option> }
                   </select></label>
                 <label class="field"><span class="field__label">Read as <em>the practice this proof stands for</em></span>
                   <select class="input" [value]="e.disciplineId" (change)="setProof(i, 'disciplineId', text($event))" [disabled]="!e.workItemId">
-                    <option value="">Choose a practice…</option>
-                    @for (d of practicesFor(e.workItemId); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                    <option value="" [selected]="!e.disciplineId">Choose a practice…</option>
+                    @for (d of practicesFor(e.workItemId); track d.id) { <option [value]="d.id" [selected]="d.id === e.disciplineId">{{ d.name }}</option> }
                   </select></label>
               </div>
               <label class="field"><span class="field__label">What it proves <em>{{ e.note.length }} of {{ maxNote }}</em></span>
@@ -99,8 +99,8 @@ const MAX_EVIDENCE = 12;
               <div class="actions actions--split">
                 <label class="field field--grow"><span class="field__label">Land on <em>the block of the case study that supports it</em></span>
                   <select class="input" [value]="e.anchorBlockId ?? ''" (change)="setProof(i, 'anchorBlockId', text($event) || null)" [disabled]="!e.workItemId">
-                    <option value="">The top of the case study</option>
-                    @for (b of anchorsFor(e.workItemId); track b.id) { <option [value]="b.id">{{ b.label }}</option> }
+                    <option value="" [selected]="!e.anchorBlockId">The top of the case study</option>
+                    @for (b of anchorsFor(e.workItemId); track b.id) { <option [value]="b.id" [selected]="b.id === e.anchorBlockId">{{ b.label }}</option> }
                   </select></label>
                 <button class="button button--danger" type="button" (click)="removeProof(i)">Remove</button>
               </div>

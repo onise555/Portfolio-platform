@@ -247,7 +247,7 @@ export class MediaDetail {
   }
 
   async saveAlt(m: MediaAsset): Promise<void> {
-    await this.act('alt', () => firstValueFrom(this.admin.updateMedia(m.id, this.alt().trim())), 'Alt text saved.');
+    await this.act('alt', () => firstValueFrom(this.admin.updateMedia(m, this.alt().trim())), 'Alt text saved.');
   }
 
   async suggest(m: MediaAsset): Promise<void> {
@@ -262,7 +262,7 @@ export class MediaDetail {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
     const y = Math.min(1, Math.max(0, (e.clientY - box.top) / box.height));
-    await this.act('frame', () => firstValueFrom(this.admin.setFraming(m.id, x, y)), 'The subject is marked.');
+    await this.act('frame', () => firstValueFrom(this.admin.setFraming(m, x, y)), 'The subject is marked.');
   }
 
   setFiling(key: 'title' | 'originalFileName' | 'checksum' | 'license' | 'attribution', value: string): void {

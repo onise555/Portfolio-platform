@@ -127,7 +127,7 @@ type Which = 'light' | 'dark';
                     <input class="input" [value]="font(f.key).name" (input)="setFont(f.key, 'name', asInput($event).value)" [attr.maxlength]="limits.fontName" /></label>
                   <label class="field"><span class="field__label">{{ f.label }} fallback</span>
                     <select class="input" [value]="font(f.key).fallback" (change)="setFont(f.key, 'fallback', asSelect($event).value)">
-                      @for (o of fallbacks; track o) { <option [value]="o">{{ o }}</option> }
+                      @for (o of fallbacks; track o) { <option [value]="o" [selected]="o === font(f.key).fallback">{{ o }}</option> }
                     </select></label>
                 </div>
               }
@@ -159,11 +159,11 @@ type Which = 'light' | 'dark';
               <div class="row row--2">
                 <label class="field"><span class="field__label">Easing</span>
                   <select class="input" [value]="motion().easing" (change)="setMotion('easing', asSelect($event).value)">
-                    @for (o of easings; track o) { <option [value]="o">{{ o }}</option> }
+                    @for (o of easings; track o) { <option [value]="o" [selected]="o === motion().easing">{{ o }}</option> }
                   </select></label>
                 <label class="field"><span class="field__label">Intensity</span>
                   <select class="input" [value]="motion().intensity" (change)="setMotion('intensity', asSelect($event).value)">
-                    @for (o of intensities; track o) { <option [value]="o">{{ o }}</option> }
+                    @for (o of intensities; track o) { <option [value]="o" [selected]="o === motion().intensity">{{ o }}</option> }
                   </select></label>
               </div>
             </section>

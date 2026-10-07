@@ -54,8 +54,8 @@ type Scope = 'portfolio' | 'work';
         @if (work().length) {
           <label class="field"><span class="field__label">Piece</span>
             <select class="input" [value]="workId() ?? ''" (change)="pick(asSelect($event).value)">
-              <option value="">Choose a piece…</option>
-              @for (w of work(); track w.id) { <option [value]="w.id">{{ w.title }} ({{ w.state }})</option> }
+              <option value="" [selected]="!workId()">Choose a piece…</option>
+              @for (w of work(); track w.id) { <option [value]="w.id" [selected]="w.id === workId()">{{ w.title }} ({{ w.state }})</option> }
             </select></label>
         } @else if (workLoaded()) {
           <p class="empty">No pieces yet, so no history of one.</p>

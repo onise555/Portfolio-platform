@@ -138,14 +138,23 @@ export class AdminApi {
     return this.http.get<Page<MediaAsset>>(`${this.base}/media`, { params }).pipe(catchError(toProblem));
   }
 
-  /** The alt text is the one thing an image cannot be without; this is where it is corrected. */
-  updateMedia(id: string, altText: string): Observable<void> {
-    return this.http.put<void>(`${this.base}/media/${id}`, { altText }).pipe(catchError(toProblem));
+  /**
+   * The alt text is the one thing an image cannot be without; this is where it is corrected.
+   * The route writes the dimensions too, and an absent one is stored as unknown - so the asset's
+   * own width and height go back with it, or correcting a sentence would forget the picture's size.
+   */
+  updateMedia(asset: Pick<MediaAsset, 'id' | 'width' | 'height'>, altText: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/media/${asset.id}`, { altText, width: asset.width ?? null, height: asset.height ?? null })
+      .pipe(catchError(toProblem));
   }
 
-  /** Where the subject is, 0..1 each way, so a crop keeps it. */
-  setFraming(id: string, focalX: number, focalY: number): Observable<void> {
-    return this.http.put<void>(`${this.base}/media/${id}/framing`, { focalX, focalY }).pipe(catchError(toProblem));
+  /**
+   * Where the subject is, 0..1 each way, so a crop keeps it. The route also sets the low-quality
+   * placeholder and stores an absent one as none, so the asset's own goes back with the point.
+   */
+  setFraming(asset: Pick<MediaAsset, 'id' | 'placeholder'>, focalX: number, focalY: number): Observable<void> {
+    return this.http.put<void>(`${this.base}/media/${asset.id}/framing`, { focalX, focalY, placeholder: asset.placeholder ?? null })
+      .pipe(catchError(toProblem));
   }
 
   /** A proposed sentence for the owner to correct. Empty when no model is configured. */

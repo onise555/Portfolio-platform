@@ -58,7 +58,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
         @if (languages().length) {
           <label class="field field--inline"><span class="field__label">Translate into</span>
             <select class="input" [value]="lang()" (change)="lang.set(text($event))">
-              @for (l of languages(); track l.code) { <option [value]="l.code">{{ l.name }} ({{ l.code }})</option> }
+              @for (l of languages(); track l.code) { <option [value]="l.code" [selected]="l.code === lang()">{{ l.name }} ({{ l.code }})</option> }
             </select></label>
         }
       </header>

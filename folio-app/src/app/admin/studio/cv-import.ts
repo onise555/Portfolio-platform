@@ -102,7 +102,7 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
               <div class="row row--3">
                 <label class="field"><span class="field__label">Kind</span>
                   <select class="input" [value]="x.type" (change)="setExperience(i, 'type', asSelect($event).value)">
-                    @for (t of employmentTypes; track t) { <option [value]="t">{{ t }}</option> }
+                    @for (t of employmentTypes; track t) { <option [value]="t" [selected]="t === x.type">{{ t }}</option> }
                   </select></label>
                 <label class="field"><span class="field__label">From</span><input class="input" type="date" [value]="x.start" (input)="setExperience(i, 'start', asInput($event).value)" /></label>
                 <label class="field"><span class="field__label">To <em>empty is now</em></span><input class="input" type="date" [value]="x.end ?? ''" (input)="setExperience(i, 'end', asInput($event).value || null)" /></label>
@@ -167,10 +167,10 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
                   <tr>
                     <td><input class="input" [value]="s.name" (input)="setSkill(i, 'name', asInput($event).value)" aria-label="Skill name" /></td>
                     <td><select class="input" [value]="s.tier" (change)="setSkill(i, 'tier', asSelect($event).value)" aria-label="Tier">
-                      @for (t of tiers; track t) { <option [value]="t">{{ t }}</option> }</select></td>
+                      @for (t of tiers; track t) { <option [value]="t" [selected]="t === s.tier">{{ t }}</option> }</select></td>
                     <td><select class="input" [value]="s.level ?? ''" (change)="setSkill(i, 'level', asSelect($event).value || null)" aria-label="Level">
-                      <option value="">—</option>
-                      @for (l of levels; track l) { <option [value]="l">{{ l }}</option> }</select></td>
+                      <option value="" [selected]="!s.level">—</option>
+                      @for (l of levels; track l) { <option [value]="l" [selected]="l === s.level">{{ l }}</option> }</select></td>
                     <td><button class="button button--danger" type="button" (click)="removeEntry('skills', i)">Leave out</button></td>
                   </tr>
                 }
