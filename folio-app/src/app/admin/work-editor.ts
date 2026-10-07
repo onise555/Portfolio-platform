@@ -8,6 +8,7 @@ import { map } from 'rxjs';
 import { ApiProblem, Block, WorkItem } from '../core/api/models';
 import { AdminApi, Discipline, MediaAsset } from './admin-api';
 import { AdminSession } from './admin-session';
+import { BlockDesign } from './shared/block-design';
 import { MediaPicker } from './shared/media-picker';
 import { FacetsEditor } from './work/facets/facets-editor';
 import { WorkApi } from './work/work-api';
@@ -36,7 +37,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
  */
 @Component({
   selector: 'folio-admin-work-editor',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, MediaPicker, FacetsEditor, WorkTagsPanel, WorkSchedulePanel, WorkLayoutPanel],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, MediaPicker, BlockDesign, FacetsEditor, WorkTagsPanel, WorkSchedulePanel, WorkLayoutPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -201,6 +202,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
                   </div>
                   <label class="field"><span class="field__label">Code</span>
                     <textarea class="input input--area input--mono" rows="8" [value]="b.code ?? ''" (input)="set(i, 'code', asInput($event).value)"></textarea></label>
+                  <label class="check"><input type="checkbox" [checked]="b.scrollReveal" (change)="set(i, 'scrollReveal', asInput($event).checked)" /> Reveal line by line as the reader scrolls</label>
                 }
                 @case ('Metrics') {
                   @for (m of b.metrics ?? []; track $index; let j = $index) {
@@ -226,9 +228,12 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
                   <label class="field"><span class="field__label">Caption</span><input class="input" [value]="b.caption ?? ''" (input)="set(i, 'caption', asInput($event).value || null)" /></label>
                 }
                 @case ('Diagram') {
+                  <label class="field"><span class="field__label">Source <em>the diagram's own text, when it has one</em></span>
+                    <textarea class="input input--area input--mono" rows="4" [value]="b.diagramSource ?? ''" (input)="set(i, 'diagramSource', asInput($event).value || null)"></textarea></label>
                   <label class="field"><span class="field__label">Steps <em>one per line; each is a version of the diagram</em></span>
                     <textarea class="input input--area input--mono" rows="6" [value]="(b.steps ?? []).join('\n')" (input)="set(i, 'steps', splitLines(asInput($event).value))"></textarea></label>
                   <label class="field"><span class="field__label">Caption</span><input class="input" [value]="b.caption ?? ''" (input)="set(i, 'caption', asInput($event).value || null)" /></label>
+                  <label class="check"><input type="checkbox" [checked]="b.interactive" (change)="set(i, 'interactive', asInput($event).checked)" /> The reader can step through it</label>
                 }
                 @case ('Comparison') {
                   <div class="row row--3">
@@ -243,6 +248,7 @@ type BlockKind = 'RichText' | 'Media' | 'Code' | 'Metrics' | 'Decision' | 'Embed
                   </div>
                 }
               }
+              <folio-block-design [style]="b.style" [disabled]="busy()" (changed)="set(i, 'style', $event)" />
             </div>
           } @empty {
             <p class="note">No content yet. A piece cannot be published without at least one block.</p>

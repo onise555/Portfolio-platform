@@ -27,12 +27,14 @@ public static class SearchTests
         var csharp = Technology.Create("C#", "csharp", TechCategory.Language).Value;
         var resolve = Tool.Create("DaVinci Resolve", "davinci-resolve", ToolCategory.VideoEditing).Value;
         var retro = Tag.Create("Retro", "retro").Value;
+        var unity = Discipline.Create("Unity", Slug.Create("unity").Value, 0).Value;
 
         await using (var db = harness.NewContext())
         {
             db.Technologies.Add(csharp);
             db.Tools.Add(resolve);
             db.Tags.Add(retro);
+            db.Disciplines.Add(unity);
 
             // Three published pieces whose title and summary say nothing about the term each is
             // found by. That is the point: if any of these could be found from its prose the
@@ -51,6 +53,11 @@ public static class SearchTests
                 DesignFacet.Create(DisciplineId.New()).Value);
             poster.ReplaceTags(new[] { retro.Id });
 
+            // A jam game whose engine is its discipline and nowhere in its words.
+            var jam = Published(portfolioId, clock, "Lantern Run", "lantern-run",
+                "Carry a light through a cave that only exists where it falls.",
+                CodeFacet.Create(new[] { TechnologyId.New() }).Value, unity.Id);
+
             // A title that really contains a LIKE metacharacter, so escaping can be shown to
             // preserve meaning rather than merely to suppress it.
             var literal = Published(portfolioId, clock, "100% coverage", "full-coverage",
@@ -65,7 +72,7 @@ public static class SearchTests
                 new[] { DisciplineId.New() }).Value;
             draft.SetFacet(CodeFacet.Create(new[] { csharp.Id }).Value);
 
-            db.WorkItems.AddRange(game, film, poster, literal, draft);
+            db.WorkItems.AddRange(game, film, poster, literal, draft, jam);
             await db.SaveChangesAsync();
         }
 
@@ -89,6 +96,10 @@ public static class SearchTests
             var byTag = await index.Search(portfolioId, "retro", PageRequest.Default, default);
             Check.True(byTag.Items.Any(h => h.Title == "Fair Weather"),
                 "a tag is findable by name");
+
+            var byDiscipline = await index.Search(portfolioId, "unity", PageRequest.Default, default);
+            Check.True(byDiscipline.Items.Any(h => h.Title == "Lantern Run"),
+                "a discipline is findable by name");
 
             var byTitle = await index.Search(portfolioId, "Ability Forge", PageRequest.Default, default);
             Check.True(byTitle.Items.Count == 1 && byTitle.Items[0].Title == "Ability Forge",
@@ -190,11 +201,11 @@ public static class SearchTests
 
     private static WorkItem Published(
         PortfolioId portfolioId, FixedClock clock,
-        string title, string slug, string summary, WorkFacet facet)
+        string title, string slug, string summary, WorkFacet facet, DisciplineId? discipline = null)
     {
         var item = WorkItem.Create(portfolioId, title, summary, Slug.Create(slug).Value,
             DateRange.Create(new DateOnly(2026, 1, 1), null).Value,
-            new[] { DisciplineId.New() }).Value;
+            new[] { discipline ?? DisciplineId.New() }).Value;
 
         item.SetCover(MediaId.New());
         item.ReplaceBlocks(new ContentBlock[]

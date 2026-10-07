@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, PublicPortfolio } from '../../core/api/models';
+import { SiteStore } from '../../core/site/site';
 import { VisitBeacon } from '../../core/site/visits';
+import { Turnstile } from '../shell/turnstile';
 
 type Sent = 'idle' | 'sending' | 'sent' | 'failed';
 
@@ -19,10 +21,15 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
  * The visit beacon hears that a form was begun, and - when the reader leaves the page with one
  * begun and not sent - that it was abandoned: SPEC 4.1's two form events, by the form's name and
  * nothing that was typed into it.
+ *
+ * Both forms carry the three things the API's form guard reads (SPEC 7.3): a `website` field a
+ * person never sees and a script always fills, the moment the form opened, and - when the owner
+ * switched the human check on - the token from Cloudflare's widget. Until they did, a configured
+ * check refused every message, and the timing check had nothing to time.
  */
 @Component({
   selector: 'folio-contact-forms',
-  imports: [ReactiveFormsModule, Icon],
+  imports: [ReactiveFormsModule, Icon, Turnstile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="forms">
@@ -60,6 +67,10 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <input type="checkbox" formControlName="consentsToPublication" />
           <span>You may quote this on the site, with my name.</span>
         </label>
+        <div class="form__trap" aria-hidden="true">
+          <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        @if (siteKey(); as key) { <folio-turnstile #noteCheck [siteKey]="key" (token)="noteToken.set($event)" /> }
 
         @if (noteState() === 'sent') {
           <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />{{ policy().requiresApproval ? 'Sent. I read everything; what I may quote appears once I have.' : 'Sent. I answer within a day, usually sooner.' }}</p>
@@ -67,7 +78,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <p class="form__result form__result--bad" role="alert">{{ noteProblem()?.detail || noteProblem()?.title || 'It did not go through. Try once more.' }}</p>
         }
 
-        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="note.invalid || noteState() === 'sending'">
+        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="note.invalid || noteState() === 'sending' || (!!siteKey() && !noteToken())">
           {{ noteState() === 'sending' ? 'Sending…' : 'Send the note' }} <folio-icon name="arrow" />
         </button>
       </form>
@@ -94,6 +105,10 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <span class="field__label">What is it for? <em>optional</em></span>
           <input class="field__input" type="text" formControlName="context" placeholder="A backend role in Berlin, a Unity contract…" />
         </label>
+        <div class="form__trap" aria-hidden="true">
+          <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        @if (siteKey(); as key) { <folio-turnstile #cvCheck [siteKey]="key" (token)="cvToken.set($event)" /> }
 
         @if (cvState() === 'sent') {
           <p class="form__result form__result--ok" role="status"><folio-icon name="download" />On its way. Check the inbox in a few minutes.</p>
@@ -101,7 +116,7 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
           <p class="form__result form__result--bad" role="alert">{{ cvProblem()?.detail || cvProblem()?.title || 'It did not go through. Try once more.' }}</p>
         }
 
-        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="cv.invalid || cvState() === 'sending'">
+        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="cv.invalid || cvState() === 'sending' || (!!siteKey() && !cvToken())">
           {{ cvState() === 'sending' ? 'Sending…' : 'Request the CV' }} <folio-icon name="arrow" />
         </button>
       </form>
@@ -153,6 +168,9 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
 
     .form__submit { justify-self: start; }
 
+    /* The honeypot: out of sight and out of the tab order, but in the DOM a script reads. */
+    .form__trap { position: absolute; inset-inline-start: -10000px; inline-size: 1px; block-size: 1px; overflow: hidden; }
+
     .form__result { display: inline-flex; align-items: center; gap: 0.5em; margin: 0; }
     .form__result--ok { color: var(--folio-text); }
     .form__result--ok folio-icon { color: var(--folio-text-muted); }
@@ -164,6 +182,9 @@ export class ContactForms {
   private readonly api = inject(PortfolioApi);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly beacon = inject(VisitBeacon);
+  private readonly site = inject(SiteStore);
+  /** When this page put the forms in front of the reader; the API refuses a send under two seconds later. */
+  private readonly openedAt = new Date().toISOString();
   /** The forms begun on this page and not yet sent. */
   private readonly begun = new Set<'note' | 'cv'>();
   private readonly sent = new Set<'note' | 'cv'>();
@@ -175,8 +196,16 @@ export class ContactForms {
     authorEmail: ['', [Validators.required, Validators.email]],
     body: ['', [Validators.required, Validators.minLength(10)]],
     rating: [null as number | null],
-    consentsToPublication: [false]
+    consentsToPublication: [false],
+    website: ['']
   });
+
+  /** The human check's public key: present only when the API verifies tokens. */
+  readonly siteKey = computed(() => this.site.settings()?.turnstileSiteKey ?? null);
+  readonly noteToken = signal<string | null>(null);
+  readonly cvToken = signal<string | null>(null);
+  private readonly noteCheck = viewChild<Turnstile>('noteCheck');
+  private readonly cvCheck = viewChild<Turnstile>('cvCheck');
 
   /**
    * What the owner's policy asks of the form. The API refuses what the policy forbids, so this
@@ -206,7 +235,8 @@ export class ContactForms {
   readonly cv = this.fb.group({
     name: [''],
     email: ['', [Validators.required, Validators.email]],
-    context: ['']
+    context: [''],
+    website: ['']
   });
 
   readonly noteState = signal<Sent>('idle');
@@ -225,15 +255,20 @@ export class ContactForms {
     const v = this.note.getRawValue();
     this.noteState.set('sending');
     this.api.submitFeedback(this.portfolio().id, {
-      kind: v.consentsToPublication ? 'Testimonial' : 'Note',
+      // A note the reader did not let me quote is a private one. "Note" is not a kind the API
+      // knows, and sending it refused every message that left the box unticked.
+      kind: v.consentsToPublication ? 'Testimonial' : 'PrivateNote',
       authorName: v.authorName || null,
       authorEmail: v.authorEmail,
       body: v.body,
       rating: v.rating ?? null,
-      consentsToPublication: v.consentsToPublication
+      consentsToPublication: v.consentsToPublication,
+      website: v.website || null,
+      formOpenedAt: this.openedAt,
+      turnstileToken: this.noteToken()
     }).subscribe({
-      next: () => { this.noteState.set('sent'); this.sent.add('note'); this.note.reset(); },
-      error: (p: ApiProblem) => { this.noteProblem.set(p); this.noteState.set('failed'); }
+      next: () => { this.noteState.set('sent'); this.sent.add('note'); this.note.reset(); this.noteCheck()?.reset(); },
+      error: (p: ApiProblem) => { this.noteProblem.set(p); this.noteState.set('failed'); this.noteCheck()?.reset(); }
     });
   }
 
@@ -244,10 +279,13 @@ export class ContactForms {
     this.api.requestCv(this.portfolio().slug, {
       email: v.email,
       name: v.name || null,
-      context: v.context || null
+      context: v.context || null,
+      website: v.website || null,
+      formOpenedAt: this.openedAt,
+      turnstileToken: this.cvToken()
     }).subscribe({
-      next: () => { this.cvState.set('sent'); this.sent.add('cv'); this.cv.reset(); },
-      error: (p: ApiProblem) => { this.cvProblem.set(p); this.cvState.set('failed'); }
+      next: () => { this.cvState.set('sent'); this.sent.add('cv'); this.cv.reset(); this.cvCheck()?.reset(); },
+      error: (p: ApiProblem) => { this.cvProblem.set(p); this.cvState.set('failed'); this.cvCheck()?.reset(); }
     });
   }
 }

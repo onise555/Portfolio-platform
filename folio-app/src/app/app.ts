@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -12,6 +13,9 @@ import { SeoWriter } from './core/site/seo';
 import { StructuredData } from './core/site/structured-data';
 import { VisitBeacon } from './core/site/visits';
 
+/** Addresses the browser fetches itself: the API, stored files, and the machine files at the root. */
+const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
+
 /**
  * The shell: a skip link, the header, the page, the footer. The header and footer read the
  * site store; a page reads it too, and the first one to ask makes the request for all three.
@@ -21,11 +25,15 @@ import { VisitBeacon } from './core/site/visits';
  * Two things start here because they belong to the visit rather than to a page: the JSON-LD the
  * server render puts in the head, and - in the browser, after the first paint - the visit beacon.
  * The assistant's launcher sits beside the footer, on the site's pages only.
+ *
+ * And one listener: a plain link to a page of this site is followed by the router, not the
+ * browser (see `follow`).
  */
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, Header, Footer, TabBar, AssistantLauncher, Search],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:click)': 'follow($event)' },
   template: `
     <a class="skip" href="#main">Skip to content</a>
 
@@ -65,6 +73,7 @@ import { VisitBeacon } from './core/site/visits';
 })
 export class App {
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -97,6 +106,32 @@ export class App {
       seo.addresses(this.path(), page?.languages ?? site.languages(), served);
     });
     const beacon = inject(VisitBeacon);
-    afterNextRender(() => beacon.start());
+    afterNextRender(() => {
+      beacon.start();
+      site.restoreLens();
+    });
+  }
+
+  /**
+   * A plain `<a href>` to a page of this site, followed by the router. The design library's
+   * cards and the Orbit wheel know nothing of a router and render plain links; followed by the
+   * browser, every click on one reloaded the application and dropped `?lang=`, so a reader in
+   * Georgian who opened a piece landed on its English page. Through the router the language
+   * guard carries the language over and nothing reloads. A `routerLink` has already handled its
+   * own click; a modified click, another window, a download or another origin is the browser's.
+   */
+  follow(e: MouseEvent): void {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    // An SVG <a> has an animated href object rather than a string; it is left to the browser.
+    if (!a || typeof a.href !== 'string' || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    const here = this.document.defaultView?.location;
+    if (!here) return;
+    const url = new URL(a.href, here.href);
+    if (url.origin !== here.origin || NOT_A_PAGE.test(url.pathname)) return;
+    // A fragment on this same page is the browser's to scroll to.
+    if (url.pathname === here.pathname && url.search === here.search && url.hash) return;
+    e.preventDefault();
+    void this.router.navigateByUrl(url.pathname + url.search + url.hash);
   }
 }

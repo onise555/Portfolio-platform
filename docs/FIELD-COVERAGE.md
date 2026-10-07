@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**580 fields** on **90 schemas** from **31 public GET routes**: 398 shown, 104 spec, 25 head, 53 mechanics.
+**581 fields** on **90 schemas** from **31 public GET routes**: 399 shown, 104 spec, 25 head, 53 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -198,5 +198,6 @@ Four destinations:
 | `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
+| `PublicSiteDto` | `turnstileSiteKey` | Contact › `folio-contact-forms` — the human check: `folio-turnstile` renders Cloudflare's widget with it and each form sends its token; absent while the check is off, and so is the widget |
 | `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |
 | `PushKeyDto` | `publicKey` | mechanics — the VAPID key the admin's notifications screen (`folio-admin-notifications`) hands to `PushManager.subscribe`; read by code, shown to nobody |

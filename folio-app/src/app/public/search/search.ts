@@ -84,7 +84,7 @@ const PAGE_SIZE = 10;
             <p class="search__note">{{ p.detail ?? p.title }}</p>
           } @else if (result(); as r) {
             @if (r.totalCount === 0) {
-              <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool or a client.</p>
+              <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool, a discipline or a tag.</p>
             } @else {
               <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? 'result' : 'results' }}@if (r.totalPages > 1) {, page {{ r.pageNumber }} of {{ r.totalPages }}}</p>
               @for (g of groups(); track g.kind) {

@@ -76,6 +76,19 @@ public static class FormGuardTests
         Check.True(cvInstant.StatusCode == HttpStatusCode.BadRequest && cvInstantCode == "form.bot_suspected",
             $"and so is a CV request ({(int)cvInstant.StatusCode})");
 
+        // A visitor whose clock runs ahead of the server's: the form "opened" in the future. That
+        // is a fast laptop, not a fast script, and it reaches the handler.
+        var fastClock = await visitor.PostAsJsonAsync(Cv, new
+        {
+            email = "ahead@example.com",
+            name = "Nino",
+            context = "For a role.",
+            formOpenedAt = DateTimeOffset.UtcNow.AddMinutes(3),
+            turnstileToken = "let-me-in",
+        });
+        Check.True(fastClock.StatusCode == HttpStatusCode.NotFound,
+            $"a form opened by a clock running ahead is not read as a bot ({(int)fastClock.StatusCode})");
+
         // ---- the challenge ----
 
         var noToken = await visitor.PostAsJsonAsync(Feedback, new
@@ -159,6 +172,8 @@ public static class FormGuardTests
         public OneTokenVerifier(string accepted) => _accepted = accepted;
 
         public bool IsEnabled => true;
+
+        public string? SiteKey => "test-site-key";
 
         public Task<bool> Verify(string? token, CancellationToken ct) =>
             Task.FromResult(token == _accepted);

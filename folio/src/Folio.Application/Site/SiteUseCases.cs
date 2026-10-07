@@ -450,12 +450,15 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
     private readonly ISiteSettingsRepository _settings;
     private readonly IPortfolioRepository _portfolios;
     private readonly IMediaAssetRepository _media;
+    private readonly ITurnstileVerifier _turnstile;
 
-    public GetPublicSiteHandler(ISiteSettingsRepository settings, IPortfolioRepository portfolios, IMediaAssetRepository media)
+    public GetPublicSiteHandler(ISiteSettingsRepository settings, IPortfolioRepository portfolios, IMediaAssetRepository media,
+        ITurnstileVerifier turnstile)
     {
         _settings = settings;
         _portfolios = portfolios;
         _media = media;
+        _turnstile = turnstile;
     }
 
     public async Task<Result<PublicSiteDto>> Handle(GetPublicSiteQuery q, CancellationToken ct)
@@ -467,7 +470,7 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
         var s = await _settings.ForPortfolio(portfolio.Id, ct);
         if (s is null)
             return Result<PublicSiteDto>.Ok(new PublicSiteDto(portfolio.Profile.FullName, null, null,
-                nameof(RobotsPolicy.Allow), true, null, true, null, null));
+                nameof(RobotsPolicy.Allow), true, null, true, null, null, _turnstile.SiteKey));
 
         var wanted = new[] { s.Favicon, s.DefaultOgImage }.OfType<MediaId>().ToHashSet();
         var media = (await MediaRefs.Resolve(_media, wanted, ct)).ToDictionary(m => m.Id);
@@ -476,6 +479,7 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
             s.SiteName, s.DefaultMetaTitle, s.DefaultMetaDescription,
             s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.AssistantEnabled,
             s.Favicon is { } f ? media.GetValueOrDefault(f.Value) : null,
-            s.DefaultOgImage is { } o ? media.GetValueOrDefault(o.Value) : null));
+            s.DefaultOgImage is { } o ? media.GetValueOrDefault(o.Value) : null,
+            _turnstile.SiteKey));
     }
 }

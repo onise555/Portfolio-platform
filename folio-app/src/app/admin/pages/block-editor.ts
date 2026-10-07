@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
 import { MediaAsset } from '../admin-api';
+import { BlockDesign } from '../shared/block-design';
 import { MediaPicker } from '../shared/media-picker';
 import { Block, kindName } from './pages-api';
 
@@ -12,15 +13,16 @@ type Kind = 'richtext' | 'media' | 'code' | 'metrics' | 'decision' | 'embed' | '
  *
  * The list is a two-way `blocks` model; this component never saves. Whoever holds it decides
  * when the list goes to the API, so the same editor serves both a page and its translation.
- * A block keeps its `id` and `style` untouched through every edit, so replacing the list does
- * not re-mint ids a thread anchors to, or drop a design the owner set elsewhere.
+ * A block keeps its `id` through every edit, so replacing the list does not re-mint ids a thread
+ * anchors to; its design - width, emphasis, lens, motion - is edited under it by
+ * `folio-block-design`, the same panel the case study's blocks use.
  *
  * Media ids are chosen with the shared media picker, which offers images; a film already on a
  * block is kept, and shown as chosen-but-not-an-image.
  */
 @Component({
   selector: 'folio-block-editor',
-  imports: [MediaPicker],
+  imports: [MediaPicker, BlockDesign],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -116,6 +118,7 @@ type Kind = 'richtext' | 'media' | 'code' | 'metrics' | 'decision' | 'embed' | '
               <p class="note">This block is a kind this editor does not know ({{ b.type }}). It is kept as it is.</p>
             }
           }
+          <folio-block-design [style]="b.style" [disabled]="disabled()" (changed)="set(i, 'style', $event)" />
         </div>
       } @empty {
         <p class="empty">{{ emptyText() }}</p>

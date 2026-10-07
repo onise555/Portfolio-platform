@@ -15,11 +15,15 @@ public sealed record SiteSettingsDto(
 /// offered the assistant. Stored since the settings existed; nothing public could read them, so a
 /// favicon chosen in the admin never reached a tab and "do not index" was honoured by nobody.
 /// The time zone is the owner's and stays out.
+/// <para><c>TurnstileSiteKey</c> is the human check's public key, present only when the check is
+/// on: the two public forms render the challenge with it, and without it a configured check
+/// refused every message and CV request the site sent.</para>
 /// </summary>
 public sealed record PublicSiteDto(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     string Robots, bool IndexingEnabled, string? CanonicalHost, bool AssistantEnabled,
-    MediaRefDto? Favicon, MediaRefDto? DefaultOgImage);
+    MediaRefDto? Favicon, MediaRefDto? DefaultOgImage,
+    string? TurnstileSiteKey = null);
 
 /// <summary>
 /// A redirect the owner wrote. <c>HitCount</c> is here because the list exists to be pruned and

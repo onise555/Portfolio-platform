@@ -26,6 +26,17 @@ export const PROFESSION_PARAM = 'as';
 /** The query parameter that names a language: `/work/signal-loss?lang=ka`. Absent is the owner's own. */
 export const LANGUAGE_PARAM = 'lang';
 
+/** The query parameter that names the reader's lens: `/work?lens=Engineer`. */
+export const LENS_PARAM = 'lens';
+
+/** Where a lens a link brought is remembered, so the next visit reads the same way. */
+const LENS_KEY = 'folio.lens';
+const LENSES: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];
+
+function asLens(value: string | null | undefined): AudienceLens | null {
+  return LENSES.find(l => l.toLowerCase() === value?.trim().toLowerCase()) ?? null;
+}
+
 /**
  * What every page needs and nothing should fetch twice.
  *
@@ -243,8 +254,26 @@ export class SiteStore {
     { initialValue: [] as WorkItemSummary[] }
   );
 
-  /** The audience emphasis (FRONTEND-DESIGN §7). Kept as state; the profession is the visible switch. */
+  /**
+   * The audience emphasis (FRONTEND-DESIGN §7). Kept as state; the profession is the visible
+   * switch. A link carries it - `?lens=Engineer` - and the browser remembers the last one a link
+   * brought, as CLAUDE.md has it; a share link sets its own. Until this read the address, only a
+   * share link ever changed it, so a block the owner showed to engineers alone reached nobody.
+   */
   readonly lens = signal<AudienceLens>('Recruiter');
+
+  /**
+   * The remembered lens, for a visit whose address names none. Called after the first paint:
+   * the server rendered the default, and reading storage before hydration would make the page
+   * the browser builds disagree with the one it was sent.
+   */
+  restoreLens(): void {
+    if (asLens(this.param(LENS_PARAM))) return;
+    try {
+      const kept = asLens(this.document.defaultView?.localStorage.getItem(LENS_KEY));
+      if (kept) this.lens.set(kept);
+    } catch { /* storage refused: the default stands */ }
+  }
 
   /** The face's six, the lead first: the leading discipline's work before the rest. */
   readonly workByLens = computed(() => {
@@ -304,6 +333,12 @@ export class SiteStore {
   }
 
   constructor() {
+    effect(() => {
+      const asked = asLens(this.param(LENS_PARAM));
+      if (!asked) return;
+      this.lens.set(asked);
+      try { this.document.defaultView?.localStorage?.setItem(LENS_KEY, asked); } catch { /* not kept, still used */ }
+    });
     effect(() => {
       const t = this.theme();
       if (!t) return;

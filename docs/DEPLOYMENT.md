@@ -137,6 +137,7 @@ that differ per environment:
 | `ForwardedHeaders:KnownProxies` | the proxy's address; empty means forwarded headers are ignored |
 | `Media:Root` | the mounted volume |
 | `Serilog:WriteTo` | file sink path on the volume, or stdout only if the platform collects it |
+| `Turnstile:SecretKey`, `Turnstile:SiteKey` | the human check on the two public forms; both or neither - a secret without the site key refuses every form, and the preflight will not start |
 
 Supplied as environment variables (`ConnectionStrings__Folio`), not as a checked-in file. The
 cookie policy is already environment-aware - `CookieSecurePolicy.Always` outside Development - so

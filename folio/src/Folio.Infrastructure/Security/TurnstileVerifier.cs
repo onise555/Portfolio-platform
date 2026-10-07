@@ -11,6 +11,12 @@ public sealed class TurnstileOptions
     /// <summary>The site's secret. Nothing is verified without one, and nothing is refused either.</summary>
     public string? SecretKey { get; set; }
 
+    /// <summary>
+    /// The public key the page renders the widget with. Without it a configured secret refuses
+    /// every form, because no page can mint the token it checks - the preflight says so.
+    /// </summary>
+    public string? SiteKey { get; set; }
+
     public string Endpoint { get; set; } = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(SecretKey);
@@ -38,6 +44,8 @@ public sealed class TurnstileVerifier : ITurnstileVerifier
     }
 
     public bool IsEnabled => _options.Value.IsConfigured;
+
+    public string? SiteKey => IsEnabled && !string.IsNullOrWhiteSpace(_options.Value.SiteKey) ? _options.Value.SiteKey : null;
 
     public async Task<bool> Verify(string? token, CancellationToken ct)
     {

@@ -47,6 +47,7 @@ import { OUTBOX_VIEWS, OutboxMessage, SystemApi } from './system-api';
               <span class="note">{{ m.occurredAt | date: 'd MMM, HH:mm:ss' }}@if (m.attempts) { · {{ m.attempts }} {{ m.attempts === 1 ? 'attempt' : 'attempts' }} }@if (m.processedAt) { · done {{ m.processedAt | date: 'HH:mm:ss' }} }</span>
             </summary>
             @if (m.lastError) { <p class="note note--bad">{{ m.lastError }}</p> }
+            <p class="note">Message <code>{{ m.messageId }}</code> · number {{ m.sequence }}</p>
             <pre class="payload">{{ pretty(m.payload) }}</pre>
           </details>
         } @empty {

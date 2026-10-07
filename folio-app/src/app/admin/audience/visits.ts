@@ -5,7 +5,7 @@ import { AdminSession } from '../admin-session';
 import { AudienceApi, SHARE_LIMITS, StreamState, VisitPulse, VisitSession, VisitSummary } from './audience-api';
 import { countryName, dwell, problemText } from './audience-format';
 
-interface Bar { date: string; visits: number; unique: number; cv: number; x: number; h: number }
+interface Bar { date: string; visits: number; unique: number; cv: number; computedAt: string | null; x: number; h: number }
 
 /**
  * Who came to the public site: a summary of the window the owner picks, the recent sessions,
@@ -88,12 +88,14 @@ interface Bar { date: string; visits: number; unique: number; cv: number; x: num
                 [attr.aria-label]="'Visits per day, ' + s.from + ' to ' + s.to + ', highest ' + peak()">
                 @for (b of bars(); track b.date) {
                   <rect [attr.x]="b.x + 1" [attr.y]="60 - b.h" width="8" [attr.height]="b.h" [class.zero]="b.visits === 0">
-                    <title>{{ b.date }}: {{ b.visits }} visits, {{ b.unique }} sessions, {{ b.cv }} CV downloads</title>
+                    <title>{{ b.date }}: {{ b.visits }} visits, {{ b.unique }} sessions, {{ b.cv }} CV downloads@if (b.computedAt) {, counted {{ b.computedAt | date: 'd MMM, HH:mm' }}}</title>
                   </rect>
                 }
               </svg>
               <figcaption class="axis note"><span>{{ bars()[0].date | date: 'd MMM' }}</span><span>peak {{ peak() }}</span><span>{{ bars()[bars().length - 1].date | date: 'd MMM' }}</span></figcaption>
             </figure>
+            <!-- The days are rolled up hourly; this says how fresh the newest count is. -->
+            @if (countedAt(); as c) { <p class="note">Counted up to {{ c | date: 'd MMM, HH:mm' }}; today fills in as the hourly roll-up runs.</p> }
           }
 
           <div class="tops">
@@ -165,7 +167,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; x: num
                               }
                             </ol>
                           } @else { <span class="note">No pages recorded.</span> }
-                          <small class="note">Last seen {{ v.lastSeenAt | date: 'd MMM, HH:mm:ss' }}</small>
+                          <small class="note">Last seen {{ v.lastSeenAt | date: 'd MMM, HH:mm:ss' }} · tab <span class="mono">{{ v.sessionId }}</span></small>
                         </td>
                       </tr>
                     }
@@ -244,12 +246,14 @@ export class VisitsDashboard {
     for (let t = start; t <= end && days.length <= SHARE_LIMITS.daysMax; t += 86_400_000) {
       const date = new Date(t).toISOString().slice(0, 10);
       const d = byDate.get(date);
-      days.push({ date, visits: d?.visits ?? 0, unique: d?.uniqueSessions ?? 0, cv: d?.cvDownloads ?? 0 });
+      days.push({ date, visits: d?.visits ?? 0, unique: d?.uniqueSessions ?? 0, cv: d?.cvDownloads ?? 0, computedAt: d?.computedAt ?? null });
     }
     const max = Math.max(1, ...days.map(d => d.visits));
     return days.map((d, i) => ({ ...d, x: i * 10, h: d.visits === 0 ? 1 : Math.max(2, Math.round((d.visits / max) * 58)) }));
   });
   readonly peak = computed(() => Math.max(0, ...this.bars().map(b => b.visits)));
+  /** When the newest day was rolled up. */
+  readonly countedAt = computed(() => this.bars().map(b => b.computedAt).filter((c): c is string => !!c).sort().at(-1) ?? null);
 
   constructor() {
     effect(() => {

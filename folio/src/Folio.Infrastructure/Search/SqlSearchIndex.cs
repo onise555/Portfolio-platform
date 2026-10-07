@@ -65,6 +65,11 @@ public sealed class SqlSearchIndex : ISearchIndex
                             || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                 && _db.Tags.Any(t => t.Id == r.TagId
                                     && EF.Functions.Like(t.Name, pattern, Escaper)))
+                            // The discipline is the broadest thing a piece is: "Unity" or "AI film"
+                            // names a jam game or a short better than any word its summary used.
+                            || _db.Set<WorkItemDisciplineRow>().Any(r => r.WorkItemId == w.Id
+                                && _db.Disciplines.Any(d => d.Id == r.DisciplineId
+                                    && EF.Functions.Like(d.Name, pattern, Escaper)))
                             // And the writing itself, which is the part somebody spent a week on
                             // and the only part that was never searchable: the bodies live in
                             // BlocksJson, and a JSON column is one opaque string to a LIKE.
@@ -85,6 +90,9 @@ public sealed class SqlSearchIndex : ISearchIndex
                                      || _db.Set<WorkItemTagRow>().Any(r => r.WorkItemId == w.Id
                                          && _db.Tags.Any(t => t.Id == r.TagId
                                              && EF.Functions.Like(t.Name, extra, Escaper)))
+                                     || _db.Set<WorkItemDisciplineRow>().Any(r => r.WorkItemId == w.Id
+                                         && _db.Disciplines.Any(d => d.Id == r.DisciplineId
+                                             && EF.Functions.Like(d.Name, extra, Escaper)))
                                      || _db.Set<WorkItemBlockRow>().Any(r => r.WorkItemId == w.Id
                                          && EF.Functions.Like(r.Text, extra, Escaper)));
         }

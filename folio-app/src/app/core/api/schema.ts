@@ -4640,6 +4640,7 @@ export interface components {
             assistantEnabled: boolean;
             favicon?: components["schemas"]["MediaRefDto"] | null;
             defaultOgImage?: components["schemas"]["MediaRefDto"] | null;
+            turnstileSiteKey?: string | null;
         };
         PushKeyDto: {
             publicKey: string;
