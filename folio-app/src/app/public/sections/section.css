@@ -3,7 +3,7 @@
  * its own.
  *
  * The rhythm is the spec's: 64px between sections on a phone, 96 on a wide screen, a hairline
- * where one ends and the next begins. The heading is the section title (600), left, with an
+ * where one ends and the next begins; 24px from a heading to its content on a phone, 32 wide. The heading is the section title (600), left, with an
  * optional one-line lead under it; on a wide screen it sits in a 4-column rail and the content
  * takes the other 8, so a long page reads as one index down its left edge. Nothing is numbered,
  * nothing has an icon in front of it - the order is the owner's and it shows by being the order.
@@ -12,18 +12,19 @@
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--folio-space-4) var(--folio-space-5);
+  --section-head-gap: var(--folio-space-4);
+  gap: var(--section-head-gap) var(--folio-space-5);
   padding-block: calc(var(--folio-section) / 2);
   border-block-start: 1px solid var(--folio-border);
   scroll-margin-block-start: var(--folio-anchor-offset, calc(var(--folio-header-height) + var(--folio-space-4)));
 }
 
 @media (min-width: 960px) {
-  :host { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  :host { --section-head-gap: calc(var(--folio-space-3) * 2); grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
 }
 
 /* A section whose body wants the whole width - the wheel of work - stacks the heading above it. */
-:host(.section--wide) { grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-4); }
+:host(.section--wide) { grid-template-columns: minmax(0, 1fr); gap: var(--section-head-gap); }
 
 /* A section with nothing for this face is not a section: it keeps its anchor and takes no room. */
 :host(.section--empty) { display: none; }

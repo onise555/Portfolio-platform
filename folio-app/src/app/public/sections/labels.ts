@@ -81,7 +81,7 @@ export const SKILL_TIER: Record<string, string> = {
 };
 
 export const FACET: Record<string, string> = {
-  Code: 'Code',
+  Code: 'Software',
   Game: 'Game',
   Film: 'Film',
   Sequence: 'Storyboard',
