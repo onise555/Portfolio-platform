@@ -43,6 +43,13 @@ import { PageState } from './page-state';
           <p class="study__meta">
             <span>{{ kinds(w) }}</span>
             <span>{{ years(w) }}</span>
+            @if (practices().length) {
+              <span class="study__practices">
+                @for (d of practices(); track d.id; let last = $last) {
+                  <a routerLink="/work" [queryParams]="{ discipline: d.slug }">{{ d.name }}</a>@if (!last) {, }
+                }
+              </span>
+            }
             @if (w.publishedAt) { <span>Published <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
           </p>
           <h1 class="study__title">{{ w.title }}</h1>
@@ -128,6 +135,8 @@ import { PageState } from './page-state';
 
     .study__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-4); max-inline-size: 60ch; }
     .study__meta { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .study__practices a { color: inherit; }
+    .study__practices a:hover { color: var(--folio-text); }
     .study__title { font-size: var(--folio-step-4); }
     .study__summary { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.45; }
 
@@ -209,6 +218,19 @@ export class CaseStudy {
     return (this.item()?.tagIds ?? []).map(id => all.find(t => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
   });
 
+  /**
+   * The practices the piece is filed under, named, each linking to the index narrowed by it -
+   * less any the kind already says: a film filed under Film reads "Film", not "Film · Film".
+   */
+  readonly practices = computed(() => {
+    const w = this.item();
+    const all = this.site.vocabulary()?.disciplines ?? [];
+    const kinds = new Set((w?.facets ?? []).map(f => label(FACET, facetKind(f.type)).toLowerCase()));
+    return (w?.disciplineIds ?? [])
+      .map(id => all.find(d => d.id === id))
+      .filter((d): d is NonNullable<typeof d> => !!d && !kinds.has(d.name.toLowerCase()));
+  });
+
   /** What people said about this piece in particular. */
   readonly references = computed(() => {
     const id = this.item()?.id;
@@ -225,11 +247,19 @@ export class CaseStudy {
     { initialValue: [] as RelatedWork[] }
   );
 
-  private readonly game = computed(() => ({
-    slug: this.slug(),
-    token: this.token(),
-    game: this.item()?.facets.some(f => facetKind(f.type) === 'Game') ?? false
-  }));
+  /**
+   * Keyed on the piece that has loaded, not on the address: between a click on a related piece
+   * and its arrival the address is already the new one while the item is still the old, and a
+   * game's facet must not send the next piece's slug to the play route.
+   */
+  private readonly game = computed(() => {
+    const w = this.item();
+    return {
+      slug: w && w.slug === this.slug() ? w.slug : '',
+      token: this.token(),
+      game: w?.facets.some(f => facetKind(f.type) === 'Game') ?? false
+    };
+  }, { equal: (a, b) => a.slug === b.slug && a.token === b.token && a.game === b.game });
 
   readonly playable = toSignal(
     toObservable(this.game).pipe(

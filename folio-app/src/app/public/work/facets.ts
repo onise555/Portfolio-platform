@@ -11,7 +11,7 @@ import {
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
 import { Media } from '../media/media';
-import { FACET, label } from '../sections/labels';
+import { FACET, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
 
 /**
@@ -303,7 +303,7 @@ export class Systems {
       <p><span class="k">Format</span>{{ format(m.format) }}@if (m.aspect) {, {{ m.aspect.width }}:{{ m.aspect.height }}}@if (m.durationSeconds) {, {{ minutes(m.durationSeconds) }}}</p>
       <p><span class="k">Role</span>{{ role(m.role) }}</p>
       @if (m.client) { <p><span class="k">Client</span>{{ m.client }}</p> }
-      @if (m.spokenLanguage) { <p><span class="k">Language</span>{{ m.spokenLanguage }}@if (m.subtitles?.length) {, subtitles in {{ m.subtitles!.join(', ') }}}</p> }
+      @if (m.spokenLanguage) { <p><span class="k">Language</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
       @if (tools().length) { <div><span class="k">Made with</span><folio-taxonomy-chips [items]="tools()" /></div> }
       @if (m.externalUrl) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
       @if (m.credits?.length) {
@@ -344,6 +344,8 @@ export class FacetFilm {
   format(f: string): string { return label(FORMAT, f); }
   role(r: string): string { return label(PRODUCTION_ROLE, r); }
   creditRole(r: string): string { return label(CREDIT_ROLE, r); }
+  language = languageLabel;
+  languages(codes: readonly string[]): string { return codes.map(languageLabel).join(', '); }
 }
 
 /** The tools behind the ids, with what a chip shows of each. */

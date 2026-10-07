@@ -127,6 +127,16 @@ export function label(table: Record<string, string>, key: string | null | undefi
   return table[key] ?? key;
 }
 
+/** A language code as a reader says it: "ka" is "Georgian". The code itself when the runtime has no name for it. */
+export function languageLabel(code: string | null | undefined): string {
+  if (!code) return '';
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /** "2023 – 2025", "2024 – now", or "2024" when the end is the start. */
 export function period(start: string | null | undefined, end: string | null | undefined): string {
   const from = start ? start.slice(0, 4) : '';

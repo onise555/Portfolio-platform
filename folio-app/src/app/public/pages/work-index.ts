@@ -31,19 +31,21 @@ import { Pager } from '../shell/pager';
     <!-- Two rows, because "Game" is both a kind of piece and a practice: a game's case study
          and the discipline it was filed under. Labelled so the two chips never read as one. -->
     <nav class="index__chips" aria-label="Narrow by">
-      <p class="index__row">
-        <span class="index__label">Type</span>
-        <a class="chip" [class.chip--on]="!facet()" [attr.aria-current]="!facet() ? 'true' : null" routerLink="/work" [queryParams]="{ facet: null }" queryParamsHandling="merge">All</a>
-        @for (f of facets; track f) {
-          <a class="chip" [class.chip--on]="facet() === f" [attr.aria-current]="facet() === f ? 'true' : null" routerLink="/work" [queryParams]="{ facet: f }" queryParamsHandling="merge">{{ facetLabel(f) }}</a>
-        }
-      </p>
+      @if (facets().length > 1 || facet()) {
+        <p class="index__row">
+          <span class="index__label">Type</span>
+          <a class="chip" [class.chip--on]="!facet()" [attr.aria-current]="!facet() ? 'true' : null" routerLink="/work" [queryParams]="{ facet: null, page: null }" queryParamsHandling="merge">All</a>
+          @for (f of facets(); track f) {
+            <a class="chip" [class.chip--on]="facet() === f" [attr.aria-current]="facet() === f ? 'true' : null" routerLink="/work" [queryParams]="{ facet: f, page: null }" queryParamsHandling="merge">{{ facetLabel(f) }}</a>
+          }
+        </p>
+      }
       @if (practices().length > 1) {
         <p class="index__row">
           <span class="index__label">Practice</span>
-          <a class="chip" [class.chip--on]="!discipline()" [attr.aria-current]="!discipline() ? 'true' : null" routerLink="/work" [queryParams]="{ facet: facet() || null }" queryParamsHandling="merge">All</a>
+          <a class="chip" [class.chip--on]="!discipline()" [attr.aria-current]="!discipline() ? 'true' : null" routerLink="/work" [queryParams]="{ discipline: null, page: null }" queryParamsHandling="merge">All</a>
           @for (d of practices(); track d.id) {
-            <a class="chip" [class.chip--on]="discipline() === d.slug" [attr.aria-current]="discipline() === d.slug ? 'true' : null" routerLink="/work" [queryParams]="{ discipline: d.slug, facet: facet() || null }" queryParamsHandling="merge">{{ d.name }}</a>
+            <a class="chip" [class.chip--on]="discipline() === d.slug" [attr.aria-current]="discipline() === d.slug ? 'true' : null" routerLink="/work" [queryParams]="{ discipline: d.slug, facet: facet() || null, page: null }" queryParamsHandling="merge">{{ d.name }}</a>
           }
         </p>
       }
@@ -145,7 +147,7 @@ export class WorkIndex {
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
 
-  readonly facets = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'];
+  private static readonly KINDS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'];
 
   private readonly query = toSignal(this.route.queryParamMap.pipe(map(q => ({
     facet: q.get('facet'),
@@ -157,6 +159,24 @@ export class WorkIndex {
   readonly facet = computed(() => this.query().facet);
   readonly discipline = computed(() => this.query().discipline);
   readonly tag = computed(() => this.query().tag);
+
+  /**
+   * Every piece this face shows, unfiltered, read once per face and language: the Type chips
+   * offer only the kinds something is published under, so no chip leads to an empty index.
+   */
+  private readonly everything = toSignal(
+    toObservable(computed(() => ({ face: this.site.disciplineIds(), lang: this.site.language() }))).pipe(
+      switchMap(r => this.api.work(this.site.slug, { disciplineIds: r.face }, 1, 100, r.lang).pipe(catchError(() => of(null))))
+    ),
+    { initialValue: null }
+  );
+
+  /** The kinds published under this face, in the vocabulary's order; the chosen one always stays. */
+  readonly facets = computed(() => {
+    const used = new Set((this.everything()?.items ?? []).flatMap(i => i.facets));
+    const current = this.facet();
+    return WorkIndex.KINDS.filter(k => used.has(k) || k === current);
+  });
 
   /** The owner's tags, as chips - only the ones at least one listed piece is filed under. */
   readonly tags = computed(() => {
