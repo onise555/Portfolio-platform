@@ -17,7 +17,7 @@ type Key = 'pub' | 'general' | 'search' | 'slug';
 const HOSTNAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?::\d{1,5})?$/;
 
 /** The part of the site settings the General panel edits. */
-interface General { siteName: string; faviconId: string | null; assistantEnabled: boolean; timeZone: string; }
+interface General { siteName: string; faviconId: string | null; timeZone: string; }
 
 /** What a search engine and a shared link are told: the site's defaults and Home's own snippet. */
 interface Search {
@@ -110,8 +110,6 @@ interface Search {
             </select></label>
           <p class="field__help">Dates the site shows - when a piece was published, when feedback arrived - are written in this zone.
             Your notifications' quiet hours follow your own time zone, set under <a routerLink="/admin/account">Account &amp; security</a>.</p>
-          <label class="check"><input type="checkbox" [checked]="g().assistantEnabled" (change)="patchG({ assistantEnabled: checked($event) })" /> Offer visitors the assistant ("Ask about my work")</label>
-          <p class="field__help">Off removes it from every page and refuses new conversations; ones already open can still be read.</p>
           <div class="actions">
             <button class="button" type="submit" [disabled]="!generalDirty() || !!generalError() || busy() === 'general'">Save general settings</button>
             @if (generalDirty()) { <button class="button button--quiet" type="button" (click)="g.set(savedGeneral())" [disabled]="busy() === 'general'">Discard changes</button> }
@@ -261,7 +259,7 @@ export class SiteSettingsScreen {
   /** The settings row as last read or saved: what each panel's save fills the other panel's fields from. */
   private readonly savedRow = signal<SiteSettings | null>(null);
 
-  readonly savedGeneral = signal<General>({ siteName: '', faviconId: null, assistantEnabled: true, timeZone: 'UTC' });
+  readonly savedGeneral = signal<General>({ siteName: '', faviconId: null, timeZone: 'UTC' });
   readonly g = signal<General>(this.savedGeneral());
   readonly savedSearch = signal<Search>(emptySearch());
   readonly s = signal<Search>(this.savedSearch());
@@ -363,7 +361,7 @@ export class SiteSettingsScreen {
 
   private takeSettings(row: SiteSettings): void {
     this.savedRow.set(row);
-    const general: General = { siteName: row.siteName, faviconId: row.faviconId ?? null, assistantEnabled: row.assistantEnabled, timeZone: row.timeZone };
+    const general: General = { siteName: row.siteName, faviconId: row.faviconId ?? null, timeZone: row.timeZone };
     this.savedGeneral.set(general);
     this.g.set(general);
   }
@@ -513,7 +511,8 @@ export class SiteSettingsScreen {
     return {
       siteName: g.siteName.trim(),
       faviconId: g.faviconId,
-      assistantEnabled: g.assistantEnabled,
+      // The assistant is switched on the Assistant screen; whatever was read is sent back unchanged.
+      assistantEnabled: row?.assistantEnabled ?? true,
       timeZone: g.timeZone,
       defaultMetaTitle: s.defaultMetaTitle.trim() || null,
       defaultMetaDescription: s.defaultMetaDescription.trim() || null,
