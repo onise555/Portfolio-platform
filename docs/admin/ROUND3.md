@@ -150,3 +150,50 @@ screen now offers it beside the deep link; the coverage map's
 51 components are all built and read every field they are given; every admin route and every
 public route opened on a seeded verification database, with Georgian translations and a theme
 added to exercise them.
+
+## The third pass (2026-10-07)
+
+The first two passes asked whether every operation has a caller and every public field a home.
+This one asked the two questions they did not: whether every field of every request body is
+written by something a person can operate, and whether every field an owner read returns is shown.
+A script followed each operation from its URL to the method that sends it and to every file that
+calls that method; what it flagged was then read by hand, because a spec edited as JSON in a box
+names none of its fields in code. The running site was driven through each answer.
+
+What it found, and what changed:
+
+- **A block's design had no editor.** `BlockStyleDto` - width, emphasis, full bleed, motion,
+  overrides, lens - reached the contract and the case study renders all of it, but neither block
+  editor could set any of it. `folio-block-design` is now under every block in both, the case
+  study's and a page's (its translation included): the width, the emphasis and full bleed as
+  controls, the lens as who it is shown to, motion and overrides as JSON in the composition
+  schema's shapes.
+- **The case study's block editor lagged the page's:** a diagram's source, "the reader can step
+  through it" and a code block's line-by-line reveal were editable on a page and not on a piece.
+- **The two public forms never sent the form guard's fields.** No honeypot, no opening time, no
+  Turnstile token: switching the human check on would have refused every message and CV request.
+  Both forms now carry all three, and `PublicSiteDto.turnstileSiteKey` gives the page the public
+  key to render the widget with (`Turnstile:SiteKey`; the preflight refuses a secret without it).
+  The timing check no longer reads a visitor's fast clock as a bot.
+- **A note the reader did not let me quote was refused.** The form sent the kind `Note`, which the
+  API does not know; it sends `PrivateNote`.
+- **An account with no password could not set one.** The API sets a first password without the
+  current one; the form asked for it regardless. It now asks only when `hasPassword` says so.
+- **The audience lens was read from nowhere but a share link.** `?lens=` now sets it and the
+  browser remembers it, as CLAUDE.md always said; still no visible switch (FRONTEND-DESIGN §7).
+  Without it a block shown to engineers alone reached nobody.
+- **A plain link reloaded the site and dropped `?lang=`.** The design library's cards and the
+  Orbit wheel render `<a href>`; the shell now follows those through the router, so the language
+  guard carries the language and nothing reloads.
+- **Search did not know disciplines:** "unity" found nothing, though a jam game is filed under it.
+  It does now, and the empty-result line names what is searched.
+- **Four owner fields were never shown:** an outbox message's id, a visit's tab id, and when a
+  day of visits was counted. (A page's `pageSize`, a portfolio's `ownerId` and the export file's
+  fields are mechanics or travel in the file, and are not on screen.)
+
+**Verified:** all four suites green (3761 checks); both format gates clean; 62 analyser rules
+against a ceiling of 62; `tsc` and the production `ng build` clean; every admin and public route
+opened on a seeded database; each fix driven in the browser - a block saved as Wide for recruiters
+and hidden under `?lens=Engineer`, a Georgian reader's card click landing on `?lang=ka` without a
+reload, a note sent unticked, "unity" finding Lantern Run, and the Turnstile widget drawn (and
+the send held back until it answers) when the API was started with Cloudflare's test keys.

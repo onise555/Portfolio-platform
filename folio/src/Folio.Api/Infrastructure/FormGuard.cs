@@ -56,7 +56,11 @@ public sealed class FormGuardFilter : IEndpointFilter
         if (!string.IsNullOrWhiteSpace(form.Website))
             return ApiResults.Problem(BotSuspected);
 
-        if (form.FormOpenedAt is { } opened && clock.UtcNow - opened < MinimumFill)
+        // The timestamp is the visitor's clock and the comparison is this one's. A clock that runs
+        // ahead puts the form's opening in the future, which says nothing about who filled it in;
+        // refusing it refused every person whose laptop was a few seconds fast.
+        if (form.FormOpenedAt is { } opened && clock.UtcNow - opened is var elapsed
+            && elapsed >= TimeSpan.Zero && elapsed < MinimumFill)
             return ApiResults.Problem(BotSuspected);
 
         var turnstile = services.GetRequiredService<ITurnstileVerifier>();

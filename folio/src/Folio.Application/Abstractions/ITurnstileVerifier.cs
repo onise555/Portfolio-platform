@@ -14,6 +14,13 @@ public interface ITurnstileVerifier
     bool IsEnabled { get; }
 
     /// <summary>
+    /// The challenge's public half, which the page needs to render the widget that mints a token.
+    /// Null when the check is off: a page given a key while nothing verifies would make visitors
+    /// solve a challenge nobody reads.
+    /// </summary>
+    string? SiteKey { get; }
+
+    /// <summary>
     /// Whether the token the form carried is one the challenge issued. The visitor's address is
     /// not sent along, though siteverify would take it: ARCHITECTURE 19 keeps the address out of
     /// everything but the rate limiter, and a token is already bound to the page that minted it.

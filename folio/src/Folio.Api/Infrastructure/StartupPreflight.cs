@@ -2,6 +2,7 @@ using Folio.Infrastructure.Caching;
 using Folio.Infrastructure.Media;
 using Folio.Infrastructure.Notifications;
 using Folio.Infrastructure.Passkeys;
+using Folio.Infrastructure.Security;
 using Microsoft.Extensions.Options;
 
 namespace Folio.Api.Infrastructure;
@@ -87,6 +88,13 @@ public static class StartupPreflight
         if (config.GetValue<bool>("Diagnostics:ExposeQueryCount"))
             faults.Add("Diagnostics:ExposeQueryCount is on. That header reports internal query "
                        + "counts to anyone who asks for a page.");
+
+        // The secret switches the check on; the site key is what lets a page pass it. One without
+        // the other refuses every message and CV request with form.turnstile_failed.
+        var turnstile = app.Services.GetRequiredService<IOptions<TurnstileOptions>>().Value;
+        if (turnstile.IsConfigured && string.IsNullOrWhiteSpace(turnstile.SiteKey))
+            faults.Add("Turnstile:SecretKey is set and Turnstile:SiteKey is not. The check is on, "
+                       + "but no page can render the challenge, so every public form is refused.");
 
         // ---- notices: switched off, which may well be intended ----
 
