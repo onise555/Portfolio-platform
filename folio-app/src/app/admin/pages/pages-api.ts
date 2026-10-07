@@ -4,6 +4,7 @@ import { Observable, catchError, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { toProblem } from '../admin-api';
+import { BLOCK_KINDS } from '../shared/content/block-words';
 
 type Schemas = components['schemas'];
 export type Block = Schemas['BlockDto'];
@@ -29,13 +30,6 @@ export type WorkTranslationRead = Schemas['WorkTranslationDto'];
 /** A read whose version a later write must name. */
 export interface Versioned<T> { value: T; etag: string | null; }
 
-/** Everything the owner's pages, threads and translations screens read, from one call. */
-export interface OwnerContent {
-  portfolio: PortfolioAdmin;
-  pages: OwnerPage[];
-  threads: Thread[];
-  work: OwnerWork[];
-}
 
 /**
  * What each page kind is called on screen. The kinds themselves are the domain's, read from
@@ -58,23 +52,13 @@ export const PAGE_KINDS: readonly { value: string; name: string }[] = [
  * one at a time. A page's read answers its version in the ETag and `updatePage` sends it back as
  * `If-Match`, so a save made over somebody else's newer one is refused rather than overwriting
  * it. What is already written in another language is read from each item's own translations
- * route. `content()` - the portfolio export - remains for the one screen that shows everything
- * at once, the translations overview.
+ * route.
  */
 @Injectable({ providedIn: 'root' })
 export class PagesApi {
   private readonly http = inject(HttpClient);
   private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
   private readonly base = `${this.origin}/api/v1`;
-
-  // --- reading ---------------------------------------------------------------------------------
-
-  content(portfolioId: string): Observable<OwnerContent> {
-    return this.http.get<Schemas['PortfolioExportDto']>(`${this.base}/portfolios/${portfolioId}/export`).pipe(
-      map(x => ({ portfolio: x.portfolio, pages: x.pages, threads: x.threads, work: x.work })),
-      catchError(toProblem)
-    );
-  }
 
   // --- pages -----------------------------------------------------------------------------------
 
@@ -197,17 +181,9 @@ export class PagesApi {
 
 /** A short line naming a block, for lists and pickers: its kind and its first words. */
 export function blockGist(b: Block): string {
-  const kind = kindName(b.type);
+  const kind = BLOCK_KINDS.find(k => k.value.toLowerCase() === b.type.toLowerCase())?.name ?? 'Block';
   const text = b.markdown ?? b.title ?? b.caption ?? b.code ?? b.url ?? (b.steps ?? [])[0] ?? '';
   const words = text.replace(/[#*_`>\[\]()]/g, '').replace(/\s+/g, ' ').trim();
   return words ? `${kind}: ${words.length > 60 ? words.slice(0, 60) + '…' : words}` : kind;
 }
 
-const KIND_NAMES: Record<string, string> = {
-  richtext: 'Text', media: 'Picture or film', code: 'Code', metrics: 'Numbers', decision: 'Decision',
-  embed: 'Embed', diagram: 'Diagram', comparison: 'Before and after'
-};
-
-export function kindName(type: string): string {
-  return KIND_NAMES[type.toLowerCase()] ?? type;
-}
