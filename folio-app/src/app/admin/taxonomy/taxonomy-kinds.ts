@@ -1,13 +1,13 @@
 import { Observable, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
-import { TaxonomyApi } from './taxonomy-api';
+import { TaxonomyApi, Usage } from './taxonomy-api';
 import { AdminEnums } from '../shared/enums';
 
 /**
  * What differs between the four vocabularies, said once, so the one table and the one form can
  * serve all four. A technology and a tool have a category and a presentation (a site and an icon
- * key); a tag has only a name and an optional address; a discipline has an order. What the API
- * sends back differs too: a discipline has an order and no presentation, a tag neither.
+ * key); a tag has only a name and an optional address; a practice (the API's discipline) has an
+ * order, which the table changes with Up and Down rather than a typed number.
  */
 
 export type KindKey = 'technologies' | 'tools' | 'tags' | 'disciplines';
@@ -20,7 +20,7 @@ export interface Row {
   slug: string | null;
   category: string | null;
   order: number | null;
-  /** Null for the kinds without a presentation (tags, disciplines). */
+  /** Null for the kinds without a presentation (tags, practices). */
   icon: string | null;
   websiteUrl: string | null;
 }
@@ -34,8 +34,6 @@ export interface Draft {
   order: number;
   icon: string;
   websiteUrl: string;
-  /** For a tool, whose stored presentation is not readable: only send it when the owner changed it. */
-  presentationTouched: boolean;
 }
 
 export interface KindSpec {
@@ -48,10 +46,6 @@ export interface KindSpec {
   categories: readonly string[] | null;
   hasOrder: boolean;
   hasPresentation: boolean;
-  /** True when the list carries icon and websiteUrl. */
-  presentationReadable: boolean;
-  /** True when the list carries the slug. */
-  slugReadable: boolean;
   /** True when an empty slug is allowed and the API derives it from the name. */
   slugOptional: boolean;
   list(): Observable<Row[]>;
@@ -60,6 +54,8 @@ export interface KindSpec {
   update(id: string, d: Draft): Observable<void>;
   present: ((id: string, d: Draft) => Observable<void>) | null;
   remove(id: string): Observable<void>;
+  usages(id: string): Observable<Usage[]>;
+  merge(id: string, intoId: string): Observable<void>;
 }
 
 /** Folio.Domain.Taxonomy.TechCategory as the build knows it; `/public/enums` is the authority (see kindSpec). */
@@ -105,19 +101,59 @@ export function fieldOf(code: string): FieldKey {
   return 'form';
 }
 
+/** How many places an in-use refusal counted, or null when it is not one. */
+export function inUseCount(e: unknown): number | null {
+  const p = e as Partial<ApiProblem>;
+  if (!p?.code?.endsWith('in_use')) return null;
+  const n = Number(/(\d+)/.exec(p.detail ?? '')?.[1]);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * True when the API answered "no such route" rather than "no such entry": a 404 or 405 with no
+ * problem code. The server has not been updated with that route yet.
+ */
+export function routeMissing(e: unknown): boolean {
+  const p = e as Partial<ApiProblem>;
+  return (p?.status === 404 || p?.status === 405) && !p.code;
+}
+
 /** A refusal as a sentence: an in-use count reads as where it is used, anything else as the API said it. */
 export function problemText(e: unknown): string {
+  const n = inUseCount(e);
+  if (n !== null) return n > 0 ? `Still used in ${n} ${n === 1 ? 'place' : 'places'}.` : 'Still used somewhere.';
+  if (routeMissing(e)) return 'This needs a server update that is not installed yet.';
   const p = e as Partial<ApiProblem>;
-  if (p.code?.endsWith('in_use')) {
-    const n = Number(/(\d+)/.exec(p.detail ?? '')?.[1]);
-    if (Number.isFinite(n) && n > 0) return `Used in ${n} ${n === 1 ? 'place' : 'places'}; remove it there first.`;
-  }
   return p.detail || p.title || 'That did not go through.';
 }
 
 export function toFieldProblem(e: unknown): FieldProblem {
   const code = (e as Partial<ApiProblem>).code ?? '';
   return { field: fieldOf(code), text: problemText(e) };
+}
+
+/** Where in the admin a usage is edited, by the kind of thing the API says it is; null when there is no screen for it. */
+export function usageLink(u: Usage): string[] | null {
+  switch (u.kind.toLowerCase().replace(/[^a-z]/g, '')) {
+    case 'work': case 'workitem': case 'piece': case 'facet': return ['/admin/work', u.id];
+    case 'page': return ['/admin/pages', u.id];
+    case 'thread': case 'throughline': return ['/admin/threads', u.id];
+    case 'section': return ['/admin/site/sections'];
+    case 'profession': case 'face': case 'portfolio': case 'skill': return ['/admin/profile'];
+    case 'sharelink': return ['/admin/share-links', u.id];
+    case 'experience': return ['/admin/history/experience'];
+    default: return null;
+  }
+}
+
+/** What a usage is, in a word the owner uses. */
+export function usageKind(u: Usage): string {
+  const k = u.kind.toLowerCase().replace(/[^a-z]/g, '');
+  const words: Record<string, string> = {
+    work: 'Piece', workitem: 'Piece', piece: 'Piece', facet: 'Piece', page: 'Page', thread: 'Throughline', throughline: 'Throughline',
+    section: 'Section', profession: 'Face', face: 'Face', portfolio: 'Profile', skill: 'Skill', sharelink: 'Share link', experience: 'Experience'
+  };
+  return words[k] ?? u.kind.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
 const nullIfBlank = (s: string): string | null => (s.trim() ? s.trim() : null);
@@ -128,13 +164,14 @@ const nullIfBlank = (s: string): string | null => (s.trim() ? s.trim() : null);
  */
 export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): KindSpec {
   const values = <T extends string>(name: string, fallback: readonly T[]) => enums?.values(name, fallback) ?? fallback;
+  const shared = { usages: (id: string) => api.usages(key, id), merge: (id: string, intoId: string) => api.merge(key, id, intoId) };
   switch (key) {
     case 'technologies':
       return {
-        key, label: 'Technologies', singular: 'technology',
-        lead: 'What the work is built with. The site and the icon key are facts about the technology, so they live here once.',
+        key, label: 'Technologies', singular: 'technology', ...shared,
+        lead: 'What the work is built with: languages, frameworks, databases. The icon and the website are facts about the technology, so they live here once.',
         nameMax: 60, categories: values('TechCategory', TECH_CATEGORIES), hasOrder: false,
-        hasPresentation: true, presentationReadable: true, slugReadable: true, slugOptional: false,
+        hasPresentation: true, slugOptional: false,
         list: () => api.technologies().pipe(map(xs => xs.map(t => ({
           id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
@@ -148,10 +185,10 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       };
     case 'tools':
       return {
-        key, label: 'Tools', singular: 'tool',
+        key, label: 'Tools', singular: 'tool', ...shared,
         lead: 'What the work is made with rather than built on: an editor, a renderer, a generator.',
         nameMax: 60, categories: values('ToolCategory', TOOL_CATEGORIES), hasOrder: false,
-        hasPresentation: true, presentationReadable: true, slugReadable: true, slugOptional: false,
+        hasPresentation: true, slugOptional: false,
         list: () => api.tools().pipe(map(xs => xs.map(t => ({
           id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
@@ -165,10 +202,10 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       };
     case 'tags':
       return {
-        key, label: 'Tags', singular: 'tag',
-        lead: 'Topical labels. The address is what a filter link is built from: /work?tag=performance.',
+        key, label: 'Tags', singular: 'tag', ...shared,
+        lead: 'Topical labels a visitor can filter the work by. The address is what a filter link is built from: /work?tag=performance.',
         nameMax: 40, categories: null, hasOrder: false,
-        hasPresentation: false, presentationReadable: false, slugReadable: true, slugOptional: true,
+        hasPresentation: false, slugOptional: true,
         list: () => api.tags().pipe(map(xs => xs.map(t => ({
           id: t.id, name: t.name, slug: t.slug, category: null, order: null, icon: null, websiteUrl: null
         })))),
@@ -182,10 +219,10 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       };
     case 'disciplines':
       return {
-        key, label: 'Disciplines', singular: 'discipline',
-        lead: 'Fields of practice. The order is the vocabulary\'s own: it decides how they line up wherever they are listed together.',
+        key, label: 'Practices', singular: 'practice', ...shared,
+        lead: 'Your fields of practice - backend, film, games. Their order here is how they line up wherever they are listed together.',
         nameMax: 60, categories: null, hasOrder: true,
-        hasPresentation: false, presentationReadable: false, slugReadable: true, slugOptional: false,
+        hasPresentation: false, slugOptional: false,
         list: () => api.disciplines().pipe(map(xs => [...xs].sort((a, b) => a.order - b.order).map(t => ({
           id: t.id, name: t.name, slug: t.slug, category: null, order: t.order, icon: null, websiteUrl: null
         })))),

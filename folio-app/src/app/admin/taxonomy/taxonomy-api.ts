@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { toProblem } from '../admin-api';
@@ -14,6 +14,10 @@ export type TaxonomyBody = Schemas['TaxonomyRequest'];
 export type TagBody = Schemas['TagRequest'];
 export type DisciplineBody = Schemas['DisciplineRequest'];
 export type PresentationBody = Schemas['PresentationRequest'];
+/** The route segment of each vocabulary. */
+export type TaxonomyKind = 'technologies' | 'tools' | 'tags' | 'disciplines';
+/** One place an entry is named: what kind of thing it is, which one, and its title. */
+export interface Usage { kind: string; id: string; title: string; }
 
 /**
  * The shared vocabulary: technologies, tools, tags and disciplines. One list each for the whole
@@ -124,5 +128,23 @@ export class TaxonomyApi {
 
   deleteDiscipline(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/disciplines/${id}`).pipe(catchError(toProblem));
+  }
+
+  // --- any kind -------------------------------------------------------------------------------
+
+  /**
+   * Where an entry is named: each piece, page, face or section, with its id for a link into the
+   * admin. Read as a list or as `{ items }`, whichever the route answers.
+   */
+  usages(kind: TaxonomyKind, id: string): Observable<Usage[]> {
+    return this.http.get<Usage[] | { items: Usage[] }>(`${this.base}/${kind}/${id}/usages`).pipe(
+      map(r => (Array.isArray(r) ? r : r?.items ?? [])),
+      catchError(toProblem)
+    );
+  }
+
+  /** Moves every reference from one entry to another of the same kind, then deletes the first. */
+  merge(kind: TaxonomyKind, id: string, intoId: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/${kind}/${id}/merge`, { intoId }).pipe(catchError(toProblem));
   }
 }

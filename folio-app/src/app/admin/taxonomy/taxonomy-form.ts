@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, input, linkedSignal, output, signal, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, input, linkedSignal, output, signal, viewChild
 } from '@angular/core';
 import { Brand, brandKeyOf } from 'design';
 import {
@@ -12,9 +12,10 @@ import {
  * see the neighbours while doing it.
  *
  * The address follows the name, normalised the way the domain normalises it, until the owner
- * types into it; from then on it is theirs. The icon key is shown as the public site draws it,
- * with the keys the site knows offered beside it, because a key is otherwise a guess: one the
- * mark set does not know still saves, and the site shows the name's letter for it. The form
+ * types into it; from then on it is theirs. The icon is shown as the public site draws it, with
+ * the marks the site can draw offered beside it to search and pick from, because a typed key is
+ * otherwise a guess: one the mark set does not know still saves, and the site shows the name's
+ * letter for it. The form
  * checks what the domain checks (lengths, a slug of three letters or more, an absolute http(s)
  * site) before sending, and a refusal from the API lands under the field it is about.
  */
@@ -42,49 +43,38 @@ import {
           } @else if (normalised() !== d().slug.trim() && normalised()) {
             <span class="field__help">Stored as <code>{{ normalised() }}</code></span>
           }
-          @if (mode() === 'edit' && !spec().slugReadable) {
-            <span class="field__help">The API does not send the stored address back, so this is proposed from the name. Changing the name, the address or the category saves it.</span>
-          }
         </label>
       </div>
 
-      @if (spec().categories || spec().hasOrder) {
+      @if (spec().categories; as cats) {
         <div class="row row--2">
-          @if (spec().categories; as cats) {
-            <label class="field">
-              <span class="field__label">Category</span>
-              <select class="input" [value]="d().category" (change)="patch({ category: text($event) })" [attr.aria-invalid]="!!err('category')">
-                @for (c of cats; track c) { <option [value]="c" [selected]="c === d().category">{{ label(c) }}</option> }
-              </select>
-              @if (err('category'); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
-            </label>
-          }
-          @if (spec().hasOrder) {
-            <label class="field">
-              <span class="field__label">Order <em>lower comes first</em></span>
-              <input class="input" type="number" min="0" step="1" [value]="d().order" (input)="patch({ order: num($event) })"
-                     [attr.aria-invalid]="!!err('order')" />
-              @if (err('order'); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
-            </label>
-          }
+          <label class="field">
+            <span class="field__label">Category</span>
+            <select class="input" (change)="patch({ category: text($event) })" [attr.aria-invalid]="!!err('category')">
+              @for (c of cats; track c) { <option [value]="c" [selected]="c === d().category">{{ label(c) }}</option> }
+            </select>
+            @if (err('category'); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
+          </label>
         </div>
       }
+      @if (err('order'); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
 
       @if (spec().hasPresentation) {
         <div class="row row--2">
           <div class="field">
-            <label class="field__label" [attr.for]="iconId">Icon key <em>how the site draws it</em></label>
+            <label class="field__label" [attr.for]="iconId">Icon <em>search the marks below, or leave empty for the first letter</em></label>
             <div class="txf__icon">
               <folio-brand [icon]="d().icon.trim() || null" [name]="d().name.trim() || '?'" />
               <input class="input input--mono" [id]="iconId" [value]="d().icon" (input)="setIcon(text($event))" [attr.maxlength]="iconMax"
-                     placeholder="dotnet" [attr.aria-invalid]="!!err('icon')" />
+                     placeholder="search: react, figma…" [attr.aria-invalid]="!!err('icon')" autocomplete="off" spellcheck="false" />
+              @if (d().icon.trim()) { <button class="button button--quiet" type="button" (click)="setIcon('')">No icon</button> }
             </div>
             @if (err('icon'); as e) {
               <span class="note note--bad" role="alert">{{ e }}</span>
             } @else if (d().icon.trim()) {
-              <span class="field__help">{{ known() ? 'A key the site knows: it draws the mark.' : 'A key the site does not know: it shows a letter instead.' }}</span>
+              <span class="field__help">{{ known() ? 'The site draws this mark, as shown.' : 'No mark by that name: the site shows the first letter, as shown. Pick one below.' }}</span>
             } @else {
-              <span class="field__help">No key: the site shows the name's letter.</span>
+              <span class="field__help">No icon: the site shows the first letter of the name.</span>
             }
           </div>
           <label class="field">
@@ -95,8 +85,8 @@ import {
           </label>
         </div>
         <div class="field">
-          <span class="field__label">Keys the site knows <em>{{ keyFilter() ? 'matching what you typed' : 'pick one' }}</em></span>
-          <div class="txf__keys" role="group" aria-label="Icon keys">
+          <span class="field__label">Marks the site can draw <em>{{ keyFilter() ? 'matching what you typed' : 'pick one; the likeliest come first' }}</em></span>
+          <div class="txf__keys" role="group" aria-label="Icons">
             @for (k of keys(); track k) {
               <button type="button" class="txf__key" [class.txf__key--on]="k === d().icon.trim().toLowerCase()"
                       [attr.aria-pressed]="k === d().icon.trim().toLowerCase()" (click)="setIcon(k)">
@@ -105,9 +95,6 @@ import {
             }
           </div>
         </div>
-        @if (mode() === 'edit' && !spec().presentationReadable) {
-          <p class="field__help">The API does not send a {{ spec().singular }}'s stored site and icon back. Leave both untouched to keep them; anything typed here replaces them, and clearing both after typing removes them.</p>
-        }
       }
 
       <div class="actions">
@@ -146,6 +133,8 @@ export class TaxonomyForm {
 
   readonly save = output<Draft>();
   readonly cancel = output<void>();
+  /** Whether the fields differ from what the form opened with, each time that changes. */
+  readonly dirtyChange = output<boolean>();
 
   readonly d = linkedSignal(() => ({ ...this.initial() }));
   private readonly tried = signal(false);
@@ -204,8 +193,15 @@ export class TaxonomyForm {
     return out;
   });
 
+  /** The fields differ from what the form opened with. */
+  readonly dirty = computed(() => {
+    const a = this.d(), b = this.initial();
+    return a.name !== b.name || a.slug !== b.slug || a.category !== b.category || a.icon !== b.icon || a.websiteUrl !== b.websiteUrl;
+  });
+
   constructor() {
     afterNextRender(() => this.nameInput()?.nativeElement.focus());
+    effect(() => this.dirtyChange.emit(this.dirty()));
   }
 
   /** The local check once a save was tried, else the API's refusal for that field. */
@@ -230,8 +226,8 @@ export class TaxonomyForm {
     this.d.update(v => ({ ...v, slug, slugTouched: slug.trim() !== '' }));
     if (!slug.trim()) this.d.update(v => ({ ...v, slug: this.spec().slugOptional ? '' : slugify(v.name) }));
   }
-  setIcon(icon: string): void { this.patch({ icon, presentationTouched: true }); }
-  setSite(websiteUrl: string): void { this.patch({ websiteUrl, presentationTouched: true }); }
+  setIcon(icon: string): void { this.patch({ icon }); }
+  setSite(websiteUrl: string): void { this.patch({ websiteUrl }); }
 
   submit(e: Event): void {
     e.preventDefault();
@@ -241,7 +237,6 @@ export class TaxonomyForm {
   }
 
   text(e: Event): string { return (e.target as HTMLInputElement | HTMLSelectElement).value; }
-  num(e: Event): number { const n = (e.target as HTMLInputElement).valueAsNumber; return Number.isNaN(n) ? -1 : n; }
 }
 
 function isWebUrl(raw: string): boolean {
