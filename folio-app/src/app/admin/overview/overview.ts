@@ -64,21 +64,27 @@ type Feedback = Schemas['FeedbackAdminDto'];
       </div>
 
       @if (visits(); as v) {
-        @if (v.series.length) {
           <section class="panel">
-            <h2 class="panel__title">The last {{ v.days }} days</h2>
-            <svg class="spark" [attr.viewBox]="'0 0 ' + v.series.length * 10 + ' 40'" preserveAspectRatio="none" role="img" [attr.aria-label]="v.visits + ' visits over ' + v.days + ' days'">
-              @for (d of v.series; track $index; let i = $index) {
-                <rect [attr.x]="i * 10 + 1" [attr.width]="8" [attr.y]="40 - bar(d.visits)" [attr.height]="bar(d.visits)" rx="1" />
+            <div class="chart__head">
+              <h2 class="panel__title">The last {{ v.days }} days</h2>
+              <p class="note">{{ v.visits | number }} visits · peak {{ peak() | number }} a day@if (v.cvDownloads) { · {{ v.cvDownloads }} CV {{ v.cvDownloads === 1 ? 'download' : 'downloads' }}}</p>
+            </div>
+            <!-- One bar per calendar day, zeros included: the API sends only the days that had a
+                 visit, and drawn as they came a single busy day filled the whole width. -->
+            <div class="chart" role="img" [attr.aria-label]="v.visits + ' visits over ' + v.days + ' days'">
+              @for (d of calendar(); track d.date) {
+                <span class="chart__day" [class.chart__day--zero]="!d.visits" [style.--h]="share(d.visits)"
+                      [attr.title]="(d.date | date: 'd MMM') + ': ' + d.visits + (d.visits === 1 ? ' visit' : ' visits')"></span>
               }
-            </svg>
+            </div>
+            <div class="chart__axis"><span>{{ v.from | date: 'd MMM' }}</span><span>{{ v.to | date: 'd MMM' }}</span></div>
+            @if (!v.visits) { <p class="empty">No visits in this window yet.</p> }
             <div class="row row--3">
               <div><p class="field__label">Pages</p>@for (e of v.topPages.slice(0, 5); track e.key) { <p class="note">{{ e.key }} · {{ e.count }}</p> } @empty { <p class="empty">None yet.</p> }</div>
               <div><p class="field__label">From</p>@for (e of v.topReferrers.slice(0, 5); track e.key) { <p class="note">{{ e.key }} · {{ e.count }}</p> } @empty { <p class="empty">None yet.</p> }</div>
               <div><p class="field__label">Countries</p>@for (e of v.countries.slice(0, 5); track e.key) { <p class="note">{{ e.key }} · {{ e.count }}</p> } @empty { <p class="empty">None yet.</p> }</div>
             </div>
           </section>
-        }
       } @else if (failed().visits) {
         <p class="note note--bad">The visits could not be read.</p>
       }
@@ -118,8 +124,19 @@ type Feedback = Schemas['FeedbackAdminDto'];
     .tile__value { font-family: var(--folio-font-display); font-size: var(--folio-step-3); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .tile__value--hot { color: var(--folio-accent); }
     .tile__note { font-size: 12px; color: var(--folio-text-muted); }
-    .spark { inline-size: 100%; block-size: 64px; }
-    .spark rect { fill: color-mix(in oklab, var(--folio-text) 70%, transparent); }
+    .chart__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--folio-space-2); }
+    .chart { display: flex; align-items: flex-end; gap: 3px; block-size: 96px; padding-block-end: 1px; border-block-end: 1px solid var(--folio-border); }
+    .chart__day {
+      flex: 1 1 0; min-inline-size: 2px;
+      block-size: calc(var(--h) * 100%);
+      min-block-size: 3px;
+      border-radius: 3px 3px 0 0;
+      background: color-mix(in oklab, var(--folio-text) 72%, transparent);
+      transition: background var(--folio-duration-small) var(--folio-ease);
+    }
+    .chart__day:hover { background: var(--folio-accent); }
+    .chart__day--zero { background: color-mix(in oklab, var(--folio-text) 12%, transparent); }
+    .chart__axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--folio-text-muted); margin-block-start: calc(-1 * var(--folio-space-2)); }
     .line { display: flex; justify-content: space-between; gap: var(--folio-space-3); padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); text-decoration: none; color: var(--folio-text); font-size: var(--folio-step--1); }
     .line:last-child { border-block-end: 0; }
     .line:hover .line__main { text-decoration: underline; }
@@ -144,7 +161,22 @@ export class AdminOverview {
   readonly activeLinks = computed(() => (this.links() ?? []).filter(l => l.isActive).length);
   readonly recentLinks = computed(() =>
     (this.links() ?? []).filter(l => l.lastViewedAt).sort((a, b) => (b.lastViewedAt ?? '').localeCompare(a.lastViewedAt ?? '')).slice(0, 5));
-  private readonly peak = computed(() => Math.max(1, ...(this.visits()?.series ?? []).map(d => d.visits)));
+  /** Every day of the window, oldest first, a day without a row counted as nought. */
+  readonly calendar = computed(() => {
+    const v = this.visits();
+    if (!v) return [];
+    const byDate = new Map(v.series.map(d => [d.date, d.visits]));
+    const out: { date: string; visits: number }[] = [];
+    const day = new Date(v.from + 'T00:00:00Z');
+    const end = new Date(v.to + 'T00:00:00Z');
+    while (day <= end && out.length < 400) {
+      const key = day.toISOString().slice(0, 10);
+      out.push({ date: key, visits: byDate.get(key) ?? 0 });
+      day.setUTCDate(day.getUTCDate() + 1);
+    }
+    return out;
+  });
+  readonly peak = computed(() => Math.max(0, ...this.calendar().map(d => d.visits)));
   readonly dwell = computed(() => {
     const ms = this.visits()?.avgDwellMs ?? 0;
     return ms ? `${Math.round(ms / 1000)} s on average` : 'no dwell yet';
@@ -152,7 +184,8 @@ export class AdminOverview {
 
   constructor() { void this.load(); }
 
-  bar(visits: number): number { return Math.max(1, Math.round((visits / this.peak()) * 38)); }
+  /** A day's height as a share of the busiest day's. */
+  share(visits: number): number { return this.peak() ? visits / this.peak() : 0; }
 
   private async load(): Promise<void> {
     const id = this.session.portfolio()?.id;
