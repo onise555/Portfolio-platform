@@ -125,8 +125,10 @@ export class SectionHost {
       .filter(s => s.isVisible)
       .filter(s => !s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens));
 
-    // A kind the owner made and hid stays hidden; only a kind with no section at all is added.
-    for (const kind of DEFAULT_KINDS) {
+    // A kind the owner made and hid stays hidden; only a kind with no section at all is added -
+    // and only on the full profile (About). Home is a teaser: it shows what the owner put there,
+    // and the CV-shaped lists stay one click away instead of doubling its length.
+    for (const kind of this.density() === 'full' ? DEFAULT_KINDS : []) {
       if (made.has(kind)) continue;
       const at = list.reduce((last, s, i) => (rank(s.kind) < rank(kind) ? i : last), -1);
       list.splice(at + 1, 0, { kind, key: `default-${kind.toLowerCase()}`, order: 0, isVisible: true });
