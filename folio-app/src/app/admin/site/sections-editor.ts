@@ -1,22 +1,35 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AudienceLens, SectionKind } from '../../core/api/models';
+import { SectionKind } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { CardSpec, LIMITS, LayoutSpec, MotionSpec, Section, SiteApi, SpecPreset, StyleSpec, Tag, normaliseSlug, problemText } from './site-api';
 import { AdminEnums } from '../shared/enums';
+import { ChipOption, ChipPicker } from '../shared/chip-picker';
+import { CardSpecForm } from '../shared/composition/card-spec-form';
+import { LayoutSpecForm } from '../shared/composition/layout-spec-form';
+import { LensSpecForm } from '../shared/composition/lens-spec-form';
+import { MotionSpecForm } from '../shared/composition/motion-spec-form';
+import { SaveAsPreset } from '../shared/composition/save-as-preset';
+import {
+  LensSpec, SectionPart, SpecKind, cardIssues, cardSummary, completeSpec, layoutIssues, layoutSummary, motionIssues,
+  motionSummary, partAbsence, sameJson, styleIssues, styleSummary
+} from '../shared/composition/spec-kit';
+import { StyleSpecForm } from '../shared/composition/style-spec-form';
 
 const KINDS: readonly SectionKind[] = [
   'About', 'Skills', 'Work', 'Experience', 'Education', 'Testimonials', 'Contact', 'Languages', 'Certificates', 'Awards'
 ];
-const LENSES: readonly AudienceLens[] = ['Recruiter', 'Engineer', 'Client'];
 const FACETS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'] as const;
-const EMPHASES = ['Normal', 'Muted', 'Strong'] as const;
 
 /** Which public page hosts a kind: Home hosts these, About hosts everything but Work. */
 const ON_HOME: readonly string[] = ['Work', 'About', 'Skills', 'Testimonials', 'Contact'];
 
-type DesignPart = 'layout' | 'motion' | 'style' | 'card';
+type DesignPart = SectionPart;
+type Design = { layout: LayoutSpec | null; motion: MotionSpec | null; style: StyleSpec | null; card: CardSpec | null };
+
+const PART_KIND: Record<DesignPart, SpecKind> = { layout: 'Layout', motion: 'Motion', style: 'Style', card: 'Card' };
+const PART_NAME: Record<DesignPart, string> = { layout: 'Layout', motion: 'Motion', style: 'Style', card: 'Card' };
 
 interface Row {
   uid: number;
@@ -24,19 +37,20 @@ interface Row {
   key: string;
   /** The key the API holds this section under; null for a section added here. */
   savedKey: string | null;
+  /** The owner set the key by hand; until then a new section's key follows its title. */
+  keyEdited: boolean;
+  /** The key's field is open for editing. */
+  keyOpen: boolean;
   isVisible: boolean;
   title: string;
   facets: string[];
   disciplineIds: string[];
   tagIds: string[];
-  visibleTo: string[];
-  emphasis: string;
-  layout: LayoutSpec | null;
-  motion: MotionSpec | null;
-  style: StyleSpec | null;
-  card: CardSpec | null;
-  /** The design as editable JSON, and what it was when loaded. */
-  text: Record<DesignPart, string>;
+  lens: LensSpec;
+  /** The design as the API holds it. */
+  saved: Design;
+  /** The design as edited here, sent with the next save. */
+  draft: Design;
   error: string | null;
 }
 
@@ -52,16 +66,23 @@ let nextUid = 1;
  * hosts every kind but Work; each row says which.
  *
  * The audience lens and the filter are sent every time, because they are edited here. The design
- * - layout, motion, style and the card the section's items are drawn on - is the composition
- * system's and is offered as its own JSON, exactly as the API holds it. It is sent only when it
- * was changed, or when the section's key changed (the API carries an unsent design over by key);
- * otherwise it is left out and the server keeps it. A saved part is taken off with its own
- * "Remove" - one request, not a save - and a preset is applied to a saved section the same way.
+ * - layout, motion, style and the card the section's items are drawn on - is edited with the
+ * shared composition forms, and like everything else on the screen it is a draft until "Save the
+ * sections": applying a preset fills the form, "None" empties it, and either can be discarded. A
+ * part is sent only when it changed, or when the section's key changed (the API carries an
+ * unsent part over by key); a part the owner set to None cannot be said in that payload - the API
+ * reads an absent part as "keep" - so it is taken off with the part-level request right after the
+ * list is saved. Parts a kind does not draw are not offered: About has no list to lay out, and
+ * only the Work band draws cards.
+ *
+ * A section's key is its anchor on the page (`#work`). A new section's key follows its title until
+ * the owner edits it; a saved section keeps its key, because links to it already exist.
  */
 @Component({
   selector: 'folio-admin-sections',
+  imports: [ChipPicker, CardSpecForm, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/composition/composition.css'],
   template: `
     <div class="screen">
       <header class="screen__head">
@@ -96,53 +117,44 @@ let nextUid = 1;
               </span>
             </div>
 
-            <div class="row row--3">
+            <div class="row row--2">
               <label class="field"><span class="field__label">Title <em>empty uses the kind's own</em></span>
-                <input class="input" [value]="r.title" [placeholder]="r.kind" (input)="set(i, { title: asInput($event).value })" /></label>
+                <input class="input" [value]="r.title" [placeholder]="r.kind" (input)="setTitle(i, asInput($event).value)" /></label>
               <label class="field"><span class="field__label">Kind</span>
-                <select class="input" (change)="set(i, { kind: asSelect($event).value })">
+                <select class="input" (change)="setKind(i, asSelect($event).value)">
                   @for (k of kinds; track k) { <option [value]="k" [selected]="k === r.kind">{{ k }}</option> }
                 </select></label>
-              <label class="field"><span class="field__label">Key <em>#{{ norm(r.key) || '…' }}</em></span>
-                <input class="input input--mono" [value]="r.key" (input)="set(i, { key: asInput($event).value })" /></label>
             </div>
-
-            <fieldset class="sec__set">
-              <legend class="field__label">For <em>none ticked: everyone</em></legend>
+            @if (r.keyOpen) {
               <div class="actions">
-                @for (l of lenses; track l) {
-                  <label class="check"><input type="checkbox" [checked]="r.visibleTo.includes(l)" (change)="toggle(i, 'visibleTo', l)" /> {{ l }}</label>
-                }
-                <label class="check">Emphasis
-                  <select class="input input--narrow" (change)="set(i, { emphasis: asSelect($event).value })">
-                    <option value="" [selected]="!r.emphasis">As designed</option>
-                    @for (e of emphases; track e) { <option [value]="e" [selected]="e === r.emphasis">{{ e }}</option> }
-                  </select>
-                </label>
+                <label class="field"><span class="field__label">Link <em>#{{ norm(r.key) || '…' }}{{ r.savedKey ? ' · links to the old one stop working' : '' }}</em></span>
+                  <input class="input input--mono" [value]="r.key" (input)="set(i, { key: asInput($event).value, keyEdited: true })" /></label>
+                <button class="button button--quiet" type="button" (click)="set(i, { keyOpen: false })">Done</button>
               </div>
-            </fieldset>
+            } @else {
+              <div class="actions">
+                <span class="note">Link: #{{ norm(r.key) || '…' }}</span>
+                <button class="button button--quiet" type="button" (click)="set(i, { keyOpen: true })" [attr.aria-label]="'Edit the link of ' + (r.title || r.kind)">Edit</button>
+              </div>
+            }
+
+            <folio-lens-spec-form [spec]="r.lens" (specChange)="setLens(i, $event)" [nullable]="false" emphasisLabel="Emphasis" emphasisNone="As designed" />
 
             @if (r.kind === 'Work' || r.facets.length || r.disciplineIds.length || r.tagIds.length) {
               <fieldset class="sec__set">
-                <legend class="field__label">Pieces in this band <em>nothing ticked: all published work</em></legend>
+                <legend class="field__label">Pieces in this band <em>nothing chosen: all published work</em></legend>
                 <div class="actions">
                   @for (f of facets; track f) {
                     <label class="check"><input type="checkbox" [checked]="r.facets.includes(f)" (change)="toggle(i, 'facets', f)" /> {{ f }}</label>
                   }
                 </div>
-                @if (disciplines().length) {
-                  <div class="actions">
-                    @for (d of disciplines(); track d.id) {
-                      <label class="check"><input type="checkbox" [checked]="r.disciplineIds.includes(d.id)" (change)="toggle(i, 'disciplineIds', d.id)" /> {{ d.name }}</label>
-                    }
-                  </div>
+                @if (disciplineOptions().length) {
+                  <div class="field"><span class="field__label">Disciplines</span>
+                    <folio-chip-picker [options]="disciplineOptions()" [value]="r.disciplineIds" (changed)="set(i, { disciplineIds: $event })" label="Disciplines" empty="Any discipline." /></div>
                 }
-                @if (tags().length) {
-                  <div class="actions">
-                    @for (t of tags(); track t.id) {
-                      <label class="check"><input type="checkbox" [checked]="r.tagIds.includes(t.id)" (change)="toggle(i, 'tagIds', t.id)" /> #{{ t.name }}</label>
-                    }
-                  </div>
+                @if (tagOptions().length) {
+                  <div class="field"><span class="field__label">Tags</span>
+                    <folio-chip-picker [options]="tagOptions()" [value]="r.tagIds" (changed)="set(i, { tagIds: $event })" label="Tags" empty="Any tag." /></div>
                 }
                 @if (tagsError(); as te) { <p class="note note--bad">Tags could not be read: {{ te }}</p> }
               </fieldset>
@@ -150,22 +162,42 @@ let nextUid = 1;
 
             <details class="sec__design">
               <summary class="field__label">Design <em>{{ designSummary(r) }}</em></summary>
-              <p class="field__help">The section's composition as the API holds it, the shape the composition schema documents. Left as it is, it is kept; emptying a box keeps it too. "Remove" takes a saved part off at once.</p>
-              @if (r.savedKey && presets().length) {
+              <p class="field__help">How this band is arranged, how it moves and how it looks. Changes here are saved with the sections.</p>
+              @if (presets().length) {
                 <div class="actions">
-                  <select class="input input--narrow" aria-label="Preset to apply" (change)="choosePreset(r.savedKey, asSelect($event).value)">
-                    <option value="">Apply a preset…</option>
-                    @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="presetChoice()[r.savedKey] === p.id">{{ p.name }} ({{ p.kind }})</option> }
+                  <select class="input input--narrow" aria-label="Preset to apply" (change)="choosePreset(r.uid, asSelect($event).value)">
+                    <option value="" [selected]="!presetChoice()[r.uid]">Apply a preset…</option>
+                    @for (p of presets(); track p.id) { <option [value]="p.id" [selected]="presetChoice()[r.uid] === p.id">{{ p.name }} ({{ p.kind }})</option> }
                   </select>
-                  <button class="button button--quiet" type="button" (click)="applyPreset(i)" [disabled]="busy() || !presetChoice()[r.savedKey]">Apply</button>
+                  <button class="button button--quiet" type="button" (click)="applyPreset(i)" [disabled]="!presetChoice()[r.uid]">Apply</button>
                 </div>
               }
               @for (part of parts; track part) {
-                <label class="field"><span class="field__label">{{ part }}</span>
-                  <textarea class="input input--area input--mono" rows="5" [value]="r.text[part]" (input)="setText(i, part, asTextarea($event).value)" spellcheck="false"></textarea></label>
-                @if (r.savedKey && r[part]) {
-                  <div class="actions"><button class="button button--quiet" type="button" (click)="clearPart(i, part)" [disabled]="busy()">Remove the {{ part }}</button></div>
-                }
+                <details class="spec__disclose sec__part">
+                  <summary class="field__label">{{ partName[part] }} <em>{{ partLine(r, part) }}</em></summary>
+                  <div class="spec spec__nested">
+                    @if (absence(r.kind, part); as why) {
+                      <p class="note">{{ why }}</p>
+                      @if (r.draft[part]) {
+                        <div class="actions"><button class="button button--quiet" type="button" (click)="setPart(i, part, null)">Remove the {{ part }} it still carries</button></div>
+                      }
+                    } @else {
+                      @switch (part) {
+                        @case ('layout') { <folio-layout-spec-form [spec]="r.draft.layout" (specChange)="setPart(i, 'layout', $event)" noneText="No layout of its own: the kind's default arrangement." addText="Give it a layout" /> }
+                        @case ('motion') { <folio-motion-spec-form [spec]="r.draft.motion" (specChange)="setPart(i, 'motion', $event)" noneText="No motion: the band rests where it is drawn." addText="Give it motion" /> }
+                        @case ('style') { <folio-style-spec-form [spec]="r.draft.style" (specChange)="setPart(i, 'style', $event)" noneText="No style of its own: the theme decides." addText="Give it a style" /> }
+                        @case ('card') { <folio-card-spec-form [spec]="r.draft.card" (specChange)="setPart(i, 'card', $event)" noneText="No card of its own: the standard work card." addText="Design the card" /> }
+                      }
+                      @if (partChanged(r, part)) {
+                        <div class="actions">
+                          <span class="note">{{ r.draft[part] ? 'Changed' : 'Removed' }}; saved with the sections.</span>
+                          <button class="button button--quiet" type="button" (click)="setPart(i, part, r.saved[part])">Undo</button>
+                        </div>
+                      }
+                      <folio-save-as-preset [kind]="partKind[part]" [spec]="r.draft[part]" (saved)="loadPresets()" />
+                    }
+                  </div>
+                </details>
               }
             </details>
 
@@ -200,7 +232,7 @@ let nextUid = 1;
     .sec__n { font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-muted); min-inline-size: 1.5em; }
     .sec__tools { margin-inline-start: auto; }
     .sec--off { opacity: 0.7; }
-    .sec__set { border: 0; padding: 0; margin: 0; display: grid; gap: var(--folio-space-1); }
+    .sec__set { border: 0; padding: 0; margin: 0; display: grid; gap: var(--folio-space-2); }
     .sec__design summary { cursor: pointer; }
     .sec__design[open] { display: grid; gap: var(--folio-space-2); }
     .input--narrow { inline-size: auto; min-block-size: 32px; padding-block: 0; }
@@ -214,15 +246,14 @@ export class SectionsEditor {
 
   /** The domain's section kinds, from `/public/enums`; the build's copy until it answers. */
   get kinds() { return this.enums.values('SectionKind', KINDS); }
-  readonly lenses = LENSES;
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
   get facets() { return this.enums.values('FacetKind', FACETS); }
-  /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
-  get emphases() { return this.enums.values('Emphasis', EMPHASES); }
   readonly parts: readonly DesignPart[] = ['layout', 'motion', 'style', 'card'];
+  readonly partName = PART_NAME;
+  readonly partKind = PART_KIND;
   readonly presets = signal<SpecPreset[]>([]);
-  /** The preset chosen for each saved section, by key. */
-  readonly presetChoice = signal<Record<string, string>>({});
+  /** The preset chosen for each row, by its uid. */
+  readonly presetChoice = signal<Record<number, string>>({});
 
   readonly rows = signal<Row[] | null>(null);
   readonly disciplines = signal<Discipline[]>([]);
@@ -233,6 +264,9 @@ export class SectionsEditor {
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
   readonly removing = signal<number | null>(null);
   readonly addKind = signal<string>('Work');
+
+  readonly disciplineOptions = computed<ChipOption[]>(() => this.disciplines().map(d => ({ id: d.id, name: d.name })));
+  readonly tagOptions = computed<ChipOption[]>(() => this.tags().map(t => ({ id: t.id, name: `#${t.name}` })));
 
   /** Saving is allowed, but publishing needs one shown section, so say it before it bites. */
   readonly noneVisible = computed(() => { const r = this.rows(); return !!r && r.length > 0 && !r.some(x => x.isVisible); });
@@ -255,6 +289,7 @@ export class SectionsEditor {
     this.loadError.set(null);
     this.note.set(null);
     this.removing.set(null);
+    this.presetChoice.set({});
     try {
       const [admin, disciplines] = await Promise.all([
         firstValueFrom(this.adminApi.portfolio(id)),
@@ -272,54 +307,44 @@ export class SectionsEditor {
     } catch (e) {
       this.tagsError.set(problemText(e));
     }
+    await this.loadPresets();
+  }
+
+  async loadPresets(): Promise<void> {
+    const id = this.portfolioId();
+    if (!id) return;
     try { this.presets.set(await firstValueFrom(this.api.presets(id))); } catch { /* no presets offered */ }
   }
 
-  choosePreset(key: string, presetId: string): void {
-    this.presetChoice.update(c => ({ ...c, [key]: presetId }));
+  choosePreset(uid: number, presetId: string): void {
+    this.presetChoice.update(c => ({ ...c, [uid]: presetId }));
   }
 
-  /** Applies the chosen preset to the section as saved; unsaved edits elsewhere in the list are kept on screen. */
-  async applyPreset(i: number): Promise<void> {
-    const id = this.portfolioId();
+  /**
+   * Puts the chosen preset into the part its kind names, on screen only: the section is saved with
+   * the rest of the list, and "Undo" or "Discard changes" takes it back. Every other unsaved edit
+   * to the section stays as it is.
+   */
+  applyPreset(i: number): void {
     const r = this.rows()?.[i];
-    const presetId = r?.savedKey ? this.presetChoice()[r.savedKey] : null;
-    if (!id || !r?.savedKey || !presetId) return;
-    await this.partCall(i, () => this.api.applyPreset(id, r.savedKey!, presetId), 'The preset is applied.');
-  }
-
-  async clearPart(i: number, part: DesignPart): Promise<void> {
-    const id = this.portfolioId();
-    const r = this.rows()?.[i];
-    if (!id || !r?.savedKey) return;
-    await this.partCall(i, () => this.api.clearSectionPart(id, r.savedKey!, part), `The ${part} is removed; the section falls back to its kind's own.`);
-  }
-
-  /** One part-level request, then the section re-read so the boxes show what the API now holds. */
-  private async partCall(i: number, call: () => ReturnType<SiteApi['applyPreset']>, done: string): Promise<void> {
-    const id = this.portfolioId();
-    if (!id) return;
-    this.busy.set(true);
-    this.note.set(null);
-    try {
-      await firstValueFrom(call());
-      const admin = await firstValueFrom(this.adminApi.portfolio(id));
-      const key = this.rows()?.[i]?.savedKey;
-      const fresh = admin.content.sections.find(s => s.key === key);
-      if (fresh) this.rows.update(list => list?.map((x, j) => (j === i ? { ...toRow(fresh), uid: x.uid } : x)) ?? list);
-      this.note.set({ text: done, bad: false });
-    } catch (e) {
-      this.set(i, { error: problemText(e) });
-    } finally {
-      this.busy.set(false);
+    const preset = r ? this.presets().find(p => p.id === this.presetChoice()[r.uid]) : null;
+    if (!r || !preset) return;
+    let raw: unknown = null;
+    try { raw = JSON.parse(preset.spec); } catch { /* reported below */ }
+    const spec = completeSpec(preset.kind, raw);
+    const part = (Object.keys(PART_KIND) as DesignPart[]).find(p => PART_KIND[p] === preset.kind);
+    if (!spec || !part) {
+      this.set(i, { error: `The preset "${preset.name}" is not readable as a ${preset.kind.toLowerCase()}.` });
+      return;
     }
+    const why = partAbsence(r.kind, part);
+    this.setPart(i, part, spec as Design[typeof part]);
+    this.note.set({ text: `"${preset.name}" is in the ${part} of ${r.title || r.kind}; save the sections to keep it.${why ? ' ' + why : ''}`, bad: false });
   }
 
   add(): void {
     const kind = this.addKind();
-    const taken = new Set((this.rows() ?? []).map(r => normaliseSlug(r.key)));
-    let key = kind.toLowerCase();
-    for (let n = 2; taken.has(key); n++) key = `${kind.toLowerCase()}-${n}`;
+    const key = this.uniqueKey(kind, -1);
     this.rows.update(list => [...(list ?? []), toRow({ kind, key, order: list?.length ?? 0, isVisible: true }, null)]);
   }
 
@@ -340,14 +365,31 @@ export class SectionsEditor {
   }
 
   set(i: number, patch: Partial<Row>): void {
-    this.rows.update(list => list?.map((r, j) => (j === i ? { ...r, ...patch, error: null } : r)) ?? list);
+    this.rows.update(list => list?.map((r, j) => (j === i ? { ...r, ...patch, error: patch.error ?? null } : r)) ?? list);
   }
 
-  setText(i: number, part: DesignPart, value: string): void {
-    this.rows.update(list => list?.map((r, j) => (j === i ? { ...r, text: { ...r.text, [part]: value }, error: null } : r)) ?? list);
+  /** A new section's link follows its title (or its kind) until the owner edits the link; a saved one keeps its own. */
+  setTitle(i: number, title: string): void {
+    const r = this.rows()?.[i];
+    if (!r) return;
+    this.set(i, { title, ...(r.savedKey === null && !r.keyEdited ? { key: this.uniqueKey(title || r.kind, i) } : {}) });
   }
 
-  toggle(i: number, field: 'visibleTo' | 'facets' | 'disciplineIds' | 'tagIds', value: string): void {
+  setKind(i: number, kind: string): void {
+    const r = this.rows()?.[i];
+    if (!r) return;
+    this.set(i, { kind, ...(r.savedKey === null && !r.keyEdited && !r.title ? { key: this.uniqueKey(kind, i) } : {}) });
+  }
+
+  setLens(i: number, lens: LensSpec | null): void {
+    this.set(i, { lens: lens ?? { visibleTo: [], emphasis: null } });
+  }
+
+  setPart(i: number, part: DesignPart, spec: Design[DesignPart]): void {
+    this.rows.update(list => list?.map((r, j) => (j === i ? { ...r, draft: { ...r.draft, [part]: spec }, error: null } : r)) ?? list);
+  }
+
+  toggle(i: number, field: 'facets', value: string): void {
     this.rows.update(list => list?.map((r, j) => {
       if (j !== i) return r;
       const now = r[field];
@@ -369,7 +411,9 @@ export class SectionsEditor {
 
     this.busy.set(true);
     try {
-      await firstValueFrom(this.api.replaceSections(id, built));
+      await firstValueFrom(this.api.replaceSections(id, built.sections));
+      // The parts set to None: the list's payload can only keep them, so they come off one by one.
+      for (const c of built.clears) await firstValueFrom(this.api.clearSectionPart(id, c.key, c.part));
       await this.load(id);
       this.note.set({ text: 'The sections are saved.', bad: false });
     } catch (e) {
@@ -379,34 +423,29 @@ export class SectionsEditor {
     }
   }
 
-  /** Builds the payload, marking each row that cannot be sent. Null when any row failed. */
-  private build(list: Row[]): Section[] | null {
+  /** Builds the payload and the parts to take off after it, marking each row that cannot be sent. Null when any row failed. */
+  private build(list: Row[]): { sections: Section[]; clears: { key: string; part: DesignPart }[] } | null {
     const seen = new Map<string, number>();
     const errors: (string | null)[] = list.map(() => null);
     const out: Section[] = [];
+    const clears: { key: string; part: DesignPart }[] = [];
 
     list.forEach((r, i) => {
       const key = normaliseSlug(r.key);
-      if (key.length < LIMITS.slugMin) errors[i] = `The key needs at least ${LIMITS.slugMin} latin letters, digits or hyphens.`;
-      else if (key.length > LIMITS.slugMax) errors[i] = `The key is at most ${LIMITS.slugMax} characters.`;
-      else if (seen.has(key)) errors[i] = `The key "${key}" is already used by section ${seen.get(key)! + 1}.`;
+      if (key.length < LIMITS.slugMin) errors[i] = `The link needs at least ${LIMITS.slugMin} latin letters, digits or hyphens.`;
+      else if (key.length > LIMITS.slugMax) errors[i] = `The link is at most ${LIMITS.slugMax} characters.`;
+      else if (seen.has(key)) errors[i] = `The link "#${key}" is already used by section ${seen.get(key)! + 1}.`;
       seen.set(key, i);
 
       const keyMoved = r.savedKey !== key;
-      const design: Partial<Record<DesignPart, unknown>> = {};
+      const send: Partial<Design> = {};
       for (const part of this.parts) {
-        const loaded = r[part];
-        const text = r.text[part].trim();
-        if (text === pretty(loaded).trim() || text === '') {
-          // Unchanged (or emptied, which the API cannot express): leave it out unless the key moved.
-          design[part] = keyMoved ? loaded : null;
-          continue;
-        }
-        try {
-          design[part] = JSON.parse(text);
-        } catch {
-          errors[i] ??= `The ${part} is not valid JSON.`;
-        }
+        const draft = r.draft[part];
+        const issue = issuesOf(part, draft)[0];
+        if (issue) errors[i] ??= `${PART_NAME[part]}: ${issue}`;
+        // Unchanged parts stay out so the server keeps them - unless the key moved, which would lose them.
+        send[part] = (!sameJson(draft, r.saved[part]) || keyMoved ? draft : null) as never;
+        if (!draft && r.saved[part] && !keyMoved) clears.push({ key, part });
       }
 
       out.push({
@@ -416,61 +455,82 @@ export class SectionsEditor {
         isVisible: r.isVisible,
         title: r.title.trim() || null,
         filter: { facets: r.facets, disciplineIds: r.disciplineIds, tagIds: r.tagIds },
-        lens: { visibleTo: r.visibleTo, emphasis: r.emphasis || null },
-        layout: (design.layout ?? null) as LayoutSpec | null,
-        motion: (design.motion ?? null) as MotionSpec | null,
-        style: (design.style ?? null) as StyleSpec | null,
-        card: (design.card ?? null) as CardSpec | null
+        lens: { visibleTo: r.lens.visibleTo ?? [], emphasis: r.lens.emphasis || null },
+        layout: send.layout ?? null,
+        motion: send.motion ?? null,
+        style: send.style ?? null,
+        card: send.card ?? null
       });
     });
 
     this.rows.set(list.map((r, i) => ({ ...r, error: errors[i] })));
-    return errors.every(e => e === null) ? out : null;
+    return errors.every(e => e === null) ? { sections: out, clears } : null;
+  }
+
+  /** A key no other row has, from a title or a kind: "work", then "work-2". */
+  private uniqueKey(from: string, self: number): string {
+    const taken = new Set((this.rows() ?? []).filter((_, j) => j !== self).map(r => normaliseSlug(r.key)));
+    let base = normaliseSlug(from).slice(0, LIMITS.slugMax - 4);
+    if (base.length < LIMITS.slugMin) base = normaliseSlug(`${base}-section`).replace(/^-/, '') || 'section';
+    let key = base;
+    for (let n = 2; taken.has(key); n++) key = `${base}-${n}`;
+    return key;
   }
 
   hostOf(kind: string): string {
     return kind === 'Work' ? 'on Home' : ON_HOME.includes(kind) ? 'on Home and About' : 'on About';
   }
 
+  absence(kind: string, part: DesignPart): string | null { return partAbsence(kind, part); }
+  partChanged(r: Row, part: DesignPart): boolean { return !sameJson(r.draft[part], r.saved[part]); }
+
+  partLine(r: Row, part: DesignPart): string {
+    const d = r.draft;
+    const line = part === 'layout' ? layoutSummary(d.layout) : part === 'motion' ? motionSummary(d.motion)
+      : part === 'style' ? styleSummary(d.style) : cardSummary(d.card);
+    const why = partAbsence(r.kind, part);
+    return why ? `not used by ${r.kind}` : `${line}${this.partChanged(r, part) ? ' · unsaved' : ''}`;
+  }
+
   designSummary(r: Row): string {
-    const bits = [
-      r.layout ? `layout ${r.layout.primitive}` : null,
-      r.motion ? `motion ${r.motion.trigger}` : null,
-      r.style ? `style ${r.style.tag}` : null,
-      r.card ? `card ${r.card.shell}` : null
-    ].filter(Boolean);
-    return bits.length ? bits.join(' · ') : 'none set';
+    const bits = this.parts
+      .filter(p => r.draft[p] && !partAbsence(r.kind, p))
+      .map(p => `${p}${this.partChanged(r, p) ? '*' : ''}`);
+    const removed = this.parts.filter(p => !r.draft[p] && r.saved[p]);
+    return [bits.length ? bits.join(' · ') : 'none set', removed.length ? `removing ${removed.join(', ')}` : null].filter(Boolean).join(' · ');
   }
 
   norm(key: string): string { return normaliseSlug(key); }
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
   asSelect(e: Event): HTMLSelectElement { return e.target as HTMLSelectElement; }
-  asTextarea(e: Event): HTMLTextAreaElement { return e.target as HTMLTextAreaElement; }
+}
+
+function issuesOf(part: DesignPart, spec: unknown): string[] {
+  switch (part) {
+    case 'layout': return layoutIssues(spec as LayoutSpec | null);
+    case 'motion': return motionIssues(spec as MotionSpec | null);
+    case 'style': return styleIssues(spec as StyleSpec | null);
+    default: return cardIssues(spec as CardSpec | null);
+  }
 }
 
 function toRow(s: Pick<Section, 'kind' | 'key' | 'order' | 'isVisible'> & Partial<Section>, savedKey: string | null = s.key): Row {
-  const layout = s.layout ?? null;
-  const motion = s.motion ?? null;
-  const style = s.style ?? null;
-  const card = s.card ?? null;
+  const saved: Design = { layout: s.layout ?? null, motion: s.motion ?? null, style: s.style ?? null, card: s.card ?? null };
   return {
     uid: nextUid++,
     kind: s.kind,
     key: s.key,
     savedKey,
+    keyEdited: false,
+    keyOpen: false,
     isVisible: s.isVisible,
     title: s.title ?? '',
     facets: [...(s.filter?.facets ?? [])],
     disciplineIds: [...(s.filter?.disciplineIds ?? [])],
     tagIds: [...(s.filter?.tagIds ?? [])],
-    visibleTo: [...(s.lens?.visibleTo ?? [])],
-    emphasis: s.lens?.emphasis ?? '',
-    layout, motion, style, card,
-    text: { layout: pretty(layout), motion: pretty(motion), style: pretty(style), card: pretty(card) },
+    lens: { visibleTo: [...(s.lens?.visibleTo ?? [])], emphasis: s.lens?.emphasis ?? null },
+    saved,
+    draft: { ...saved },
     error: null
   };
-}
-
-function pretty(v: unknown): string {
-  return v == null ? '' : JSON.stringify(v, null, 2);
 }

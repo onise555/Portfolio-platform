@@ -2,14 +2,11 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import type { components } from '../../core/api/schema';
 import { LayoutSpec, StyleSpec } from '../../core/api/models';
+import { BREAKPOINTS, LayoutBehaviours, ORDER } from './layout-behaviour';
 
 type Schemas = components['schemas'];
 export type CardSpec = Schemas['CardSpecDto'];
 type GridSpec = Schemas['GridSpecDto'];
-
-/** Where a responsive override starts. The domain's four, the site's own widths. */
-const BREAKPOINTS: Record<string, number> = { Sm: 480, Md: 768, Lg: 1024, Xl: 1440 };
-const ORDER = ['Sm', 'Md', 'Lg', 'Xl'];
 
 /** What the owner set on a section or a block, in the parts that become CSS. */
 export interface SpecSet {
@@ -33,10 +30,15 @@ export interface SpecSet {
  * A component opts its items in with `spec-items` on the element that holds them; the layout
  * primitives lay out that element's children. The style applies to the element carrying the
  * class, and the card spec is handed to `folio-work-card` as the custom properties it reads.
+ *
+ * What a stylesheet cannot do - a carousel's controls, autoplay, drag and wheel, a marquee's
+ * pause - is handed to `LayoutBehaviours` with the class, and attached in the browser to every
+ * element that carries it.
  */
 @Injectable({ providedIn: 'root' })
 export class CompositionStyles {
   private readonly document = inject(DOCUMENT);
+  private readonly behaviours = inject(LayoutBehaviours);
   private readonly written = new Set<string>();
 
   /** The class that applies these specs, or null when there is nothing to apply. */
@@ -47,6 +49,7 @@ export class CompositionStyles {
     if (!this.written.has(cls)) {
       this.written.add(cls);
       this.write(cls, specCss(cls, specs));
+      if (specs.layout) this.behaviours.register(cls, specs.layout);
     }
     return cls;
   }
@@ -200,15 +203,19 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
     case 'Carousel': {
       const c = l.carousel;
       const vertical = c?.axis === 'Vertical';
-      const snap = c?.snapAlign === 'Center' ? 'center' : 'start';
+      const snap = c?.snapAlign === 'Center' ? 'center' : c?.snapAlign === 'End' ? 'end' : 'start';
       css += vertical
         ? `${items}{display:grid;grid-auto-flow:row;gap:${gap(g)};max-block-size:80vh;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory}`
         : `${items}{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(var(--card-min,min(18rem,85%)),var(--card-max,1fr));gap:${gap(g)};overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-block:var(--folio-space-2)}`;
       css += `${child}{scroll-snap-align:${snap}}`;
+      // The tilt and depth are motion as much as shape - the slides turn as they are reached - so a
+      // reader who asked for less motion gets the flat strip.
       if (c && (c.perspectivePx > 0 || c.tiltDeg || c.depth)) {
+        css += '@media (prefers-reduced-motion: no-preference){';
         css += `${items}{perspective:${Math.max(c.perspectivePx, 1)}px}`;
         css += `${child}{transform:rotate${vertical ? 'X' : 'Y'}(${c.tiltDeg}deg) translateZ(${-Math.abs(c.depth)}px);transition:transform var(--folio-duration-medium) var(--folio-ease)}`;
         css += `${child}:hover,${child}:focus-within{transform:none}`;
+        css += '}';
       }
       break;
     }
@@ -229,6 +236,8 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
       css += `${scope}{overflow:hidden}${items}{display:flex;gap:${gap(g)};inline-size:max-content;animation:folio-marquee 40s linear infinite alternate}`;
       css += `${child}{flex:0 0 auto;inline-size:min(20rem,80vw)}`;
       css += '@keyframes folio-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}';
+      // Held still under the pointer, with focus inside, and by its pause button (LayoutBehaviours).
+      css += `${items}:hover,${items}:focus-within,${items}.is-paused{animation-play-state:paused}`;
       css += `@media (prefers-reduced-motion: reduce){${items}{animation:none;flex-wrap:wrap;inline-size:auto}}`;
       break;
 

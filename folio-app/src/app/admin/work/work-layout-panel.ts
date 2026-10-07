@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
-import { SchemaBrowser, SchemaDoc } from '../shared/schema-browser';
+import { LayoutSpecForm } from '../shared/composition/layout-spec-form';
+import { SaveAsPreset } from '../shared/composition/save-as-preset';
+import { completeSpec, layoutIssues, sameJson } from '../shared/composition/spec-kit';
 import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
 
 /**
@@ -10,21 +12,21 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
  * the preset every case study shares. Most pieces have none, and clearing one hands the piece
  * back to the preset.
  *
- * It is edited as the JSON the API holds, exactly as the section designs are, with two helps:
- * a saved layout preset can be loaded as the starting point, and the composition schema the API
- * publishes is beside the box, browsable, with every primitive and enum value it accepts. The
- * screen checks only that the box is JSON with a primitive; the API checks the rest and its
- * refusal names the field.
+ * It is edited with the layout form the section editor and the presets use: the arrangement,
+ * its options, and the screen sizes at which it changes. A saved layout preset can be loaded as
+ * the starting point, and the layout on screen can be kept as a new preset. Nothing is saved
+ * until "Save the layout"; "None" in the form followed by a save clears it, as the clear button
+ * does at once.
  */
 @Component({
   selector: 'folio-work-layout',
-  imports: [SchemaBrowser],
+  imports: [LayoutSpecForm, SaveAsPreset],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <section class="panel">
       <h2 class="panel__title">Layout of this piece</h2>
-      <p class="note">{{ item().customLayout ? 'This piece has its own layout: ' + item().customLayout!.primitive + '.' : 'None: the case-study preset decides.' }}</p>
+      <p class="note">{{ item().customLayout ? 'This piece has its own layout.' : 'None: the case-study preset decides.' }}</p>
 
       @if (layoutPresets().length) {
         <div class="actions">
@@ -32,37 +34,23 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
             <option value="" [selected]="!picked()">Start from a saved layout…</option>
             @for (p of layoutPresets(); track p.id) { <option [value]="p.id" [selected]="p.id === picked()">{{ p.name }}</option> }
           </select>
-          <button class="button button--quiet" type="button" (click)="usePreset()" [disabled]="!picked()">Load it into the box</button>
+          <button class="button button--quiet" type="button" (click)="usePreset()" [disabled]="!picked()">Load it into the form</button>
         </div>
       }
 
-      <label class="field"><span class="field__label">LayoutSpec <em>JSON; empty clears it</em></span>
-        <textarea class="input input--area input--mono" rows="10" spellcheck="false" [value]="text()" (input)="text.set(asArea($event).value)" placeholder='{ "primitive": "Stack" }'></textarea></label>
-      @if (parseError(); as e) { <p class="note note--bad">{{ e }}</p> }
-
-      <details class="ref" (toggle)="openReference($event)">
-        <summary class="field__label">What a layout can say <em>from the API’s composition schema</em></summary>
-        @if (schema(); as s) {
-          <folio-schema-browser [doc]="s" root="LayoutSpecDto" />
-        } @else if (schemaError(); as e) {
-          <p class="note note--bad">{{ e }}</p>
-        } @else {
-          <p class="note">Reading the schema…</p>
-        }
-      </details>
+      <folio-layout-spec-form [spec]="draft()" (specChange)="draft.set($event)" [disabled]="busy()"
+        noneText="No layout of its own: the case-study preset decides." addText="Give this piece its own layout" />
+      <folio-save-as-preset kind="Layout" [spec]="draft()" [disabled]="busy()" (saved)="loadPresets()" />
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
       <div class="actions">
-        <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || !!parseError() || !changed()">Save the layout</button>
+        <button class="button button--quiet" type="button" (click)="save()" [disabled]="busy() || !!issues().length || !changed()">Save the layout</button>
+        @if (changed()) { <button class="button button--quiet" type="button" (click)="draft.set(stored())" [disabled]="busy()">Discard changes</button> }
         @if (item().customLayout) {
           <button class="button button--quiet" type="button" (click)="clear()" [disabled]="busy()">Clear it, use the preset</button>
         }
       </div>
     </section>
-  `,
-  styles: `
-    .ref summary { cursor: pointer; }
-    .ref[open] { display: grid; gap: var(--folio-space-2); }
   `
 })
 export class WorkLayoutPanel {
@@ -72,58 +60,40 @@ export class WorkLayoutPanel {
   readonly item = input.required<WorkItemDto>();
   readonly saved = output<void>();
 
-  readonly text = signal('');
+  readonly draft = signal<LayoutSpec | null>(null);
   readonly presets = signal<SpecPreset[]>([]);
   readonly picked = signal('');
-  readonly schema = signal<SchemaDoc | null>(null);
-  readonly schemaError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
 
   readonly layoutPresets = computed(() => this.presets().filter(p => p.kind === 'Layout'));
-  private readonly stored = computed(() => pretty(this.item().customLayout ?? null));
-  readonly changed = computed(() => this.text().trim() !== this.stored().trim());
-  readonly parsed = computed<{ value: LayoutSpec | null } | { error: string }>(() => {
-    const t = this.text().trim();
-    if (!t) return { value: null };
-    try {
-      const v = JSON.parse(t) as LayoutSpec;
-      if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: 'A layout is one JSON object.' };
-      if (typeof v.primitive !== 'string' || !v.primitive) return { error: 'A layout needs its "primitive": Stack, Grid, Masonry and so on.' };
-      return { value: v };
-    } catch (e) {
-      return { error: `That is not JSON yet: ${(e as Error).message}` };
-    }
-  });
-  readonly parseError = computed(() => { const p = this.parsed(); return 'error' in p ? p.error : null; });
+  readonly stored = computed(() => this.item().customLayout ?? null);
+  readonly changed = computed(() => !sameJson(this.draft(), this.stored()));
+  readonly issues = computed(() => layoutIssues(this.draft()));
 
   constructor() {
-    effect(() => this.text.set(this.stored()));
+    effect(() => this.draft.set(this.stored()));
     void this.loadPresets();
   }
 
+  /** The preset's layout, made whole, as the starting point; a preset that is not readable as a layout is said so. */
   usePreset(): void {
     const p = this.presets().find(x => x.id === this.picked());
     if (!p) return;
-    try { this.text.set(pretty(JSON.parse(p.spec))); } catch { this.text.set(p.spec); }
+    let raw: unknown = null;
+    try { raw = JSON.parse(p.spec); } catch { /* reported below */ }
+    const layout = completeSpec('Layout', raw) as LayoutSpec | null;
+    if (layout) { this.draft.set(layout); this.note.set(null); }
+    else this.note.set({ text: `The preset "${p.name}" is not readable as a layout.`, bad: true });
   }
 
   async save(): Promise<void> {
-    const p = this.parsed();
-    if ('error' in p) return;
-    await this.run(p.value, p.value ? 'The layout is saved.' : 'Cleared: the preset decides.');
+    const layout = this.draft();
+    await this.run(layout, layout ? 'The layout is saved.' : 'Cleared: the preset decides.');
   }
 
   async clear(): Promise<void> { await this.run(null, 'Cleared: the preset decides.'); }
 
-  openReference(e: Event): void {
-    if (!(e.target as HTMLDetailsElement).open || this.schema()) return;
-    firstValueFrom(this.api.compositionSchema()).then(
-      s => this.schema.set(s),
-      (p: Partial<ApiProblem>) => this.schemaError.set(`The schema could not be read: ${p.detail || p.title}`));
-  }
-
-  asArea(e: Event): HTMLTextAreaElement { return e.target as HTMLTextAreaElement; }
   asSelect(e: Event): HTMLSelectElement { return e.target as HTMLSelectElement; }
 
   private async run(layout: LayoutSpec | null, done: string): Promise<void> {
@@ -139,11 +109,9 @@ export class WorkLayoutPanel {
     } finally { this.busy.set(false); }
   }
 
-  private async loadPresets(): Promise<void> {
+  async loadPresets(): Promise<void> {
     const id = this.session.portfolio()?.id;
     if (!id) return;
-    try { this.presets.set(await firstValueFrom(this.api.presets(id))); } catch { /* no presets offered; the box still works */ }
+    try { this.presets.set(await firstValueFrom(this.api.presets(id))); } catch { /* no presets offered; the form still works */ }
   }
 }
-
-function pretty(v: unknown): string { return v === null || v === undefined ? '' : JSON.stringify(v, null, 2); }

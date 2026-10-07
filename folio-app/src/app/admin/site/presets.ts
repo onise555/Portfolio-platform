@@ -4,25 +4,40 @@ import { firstValueFrom } from 'rxjs';
 import { AdminSession } from '../admin-session';
 import { LIMITS, SiteApi, SpecPreset, problemText } from './site-api';
 import { AdminEnums } from '../shared/enums';
+import { CardSpecForm } from '../shared/composition/card-spec-form';
+import { JsonPeek } from '../shared/composition/json-peek';
+import { LayoutSpecForm } from '../shared/composition/layout-spec-form';
+import { MotionSpecForm } from '../shared/composition/motion-spec-form';
+import {
+  AnySpec, CardSpec, LayoutSpec, MotionSpec, StyleSpec, cardIssues, completeSpec, defaultFor, layoutIssues, motionIssues,
+  styleIssues, summaryFor
+} from '../shared/composition/spec-kit';
+import { StyleSpecForm } from '../shared/composition/style-spec-form';
 
 const KINDS = ['Layout', 'Motion', 'Card', 'Style'] as const;
 
-interface Draft { name: string; kind: string; spec: string; }
+interface Draft { name: string; kind: string; spec: AnySpec; }
 
 /**
  * Saved pieces of composition: a layout, a motion, a card or a style, named and kept so a good
  * arrangement can be reused instead of set again by hand.
  *
- * A preset is a name, a kind and a spec - the composition as JSON text. The API stores the text
- * as written (up to twenty thousand characters) and does not check it against a shape, so this
- * screen checks only that it is JSON. The kind is fixed once created, because a layout preset
- * that became a motion preset would carry a payload nothing could read; an edit changes the
- * name and the spec. Applying a preset copies its values, so deleting one never breaks the
- * section it was applied to - which is why delete asks only once more, not with a warning.
+ * A preset is a name, a kind and a spec. The spec is edited with the same form the section, block
+ * and work editors use for that kind, and stored as the JSON the API applies; the API keeps the
+ * text as given (up to twenty thousand characters) and checks its shape only when the preset is
+ * applied, so this screen checks it against the domain's rules before saving. Choosing another
+ * kind for a new preset starts that kind's form afresh - a layout's values mean nothing to a
+ * motion. The kind is fixed once created, because a layout preset that became a motion preset
+ * would carry a payload nothing could read; an edit changes the name and the spec. Applying a
+ * preset copies its values, so deleting one never breaks the section it was applied to - which
+ * is why delete asks only once more, not with a warning.
+ *
+ * A stored spec that cannot be read as its kind (hand-written before this form existed) opens on
+ * the kind's default and says so; saving replaces it.
  */
 @Component({
   selector: 'folio-admin-presets',
-  imports: [DatePipe],
+  imports: [DatePipe, CardSpecForm, JsonPeek, LayoutSpecForm, MotionSpecForm, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -30,7 +45,7 @@ interface Draft { name: string; kind: string; spec: string; }
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Presets</h1>
-          <p class="screen__lead">Named layouts, motions, cards and styles, kept as JSON to reuse.</p>
+          <p class="screen__lead">Named layouts, motions, cards and styles, kept to reuse on any section.</p>
         </div>
       </header>
 
@@ -40,12 +55,16 @@ interface Draft { name: string; kind: string; spec: string; }
           <label class="field"><span class="field__label">Name <em>{{ draft().name.length }}/{{ maxName }}</em></span>
             <input class="input" [value]="draft().name" (input)="patch({ name: asInput($event).value })" [attr.maxlength]="maxName" /></label>
           <label class="field"><span class="field__label">Kind <em>fixed once saved</em></span>
-            <select class="input" (change)="patch({ kind: asSelect($event).value })">
+            <select class="input" (change)="setKind(asSelect($event).value)">
               @for (k of kinds; track k) { <option [value]="k" [selected]="k === draft().kind">{{ k }}</option> }
             </select></label>
         </div>
-        <label class="field"><span class="field__label">Spec <em>JSON · {{ draft().spec.length }}/{{ maxSpec }}</em></span>
-          <textarea class="input input--area input--mono" rows="8" spellcheck="false" [value]="draft().spec" (input)="patch({ spec: asTextarea($event).value })" [attr.maxlength]="maxSpec"></textarea></label>
+        @switch (draft().kind) {
+          @case ('Motion') { <folio-motion-spec-form [spec]="asMotion(draft().spec)" (specChange)="setSpec($event)" [clearable]="false" /> }
+          @case ('Card') { <folio-card-spec-form [spec]="asCard(draft().spec)" (specChange)="setSpec($event)" [clearable]="false" /> }
+          @case ('Style') { <folio-style-spec-form [spec]="asStyle(draft().spec)" (specChange)="setSpec($event)" [clearable]="false" /> }
+          @default { <folio-layout-spec-form [spec]="asLayout(draft().spec)" (specChange)="setSpec($event)" [clearable]="false" /> }
+        }
         @if (createError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
         <div class="actions"><button class="button" type="submit" [disabled]="busy() === 'new'">Save the preset</button></div>
       </form>
@@ -64,8 +83,13 @@ interface Draft { name: string; kind: string; spec: string; }
                   <input class="input" [value]="edit().name" (input)="patchEdit({ name: asInput($event).value })" [attr.maxlength]="maxName" /></label>
                 <div class="field"><span class="field__label">Kind</span><span class="note">{{ p.kind }}</span></div>
               </div>
-              <label class="field"><span class="field__label">Spec <em>JSON · {{ edit().spec.length }}/{{ maxSpec }}</em></span>
-                <textarea class="input input--area input--mono" rows="10" spellcheck="false" [value]="edit().spec" (input)="patchEdit({ spec: asTextarea($event).value })" [attr.maxlength]="maxSpec"></textarea></label>
+              @if (unreadable()) { <p class="note note--bad">The stored spec could not be read as a {{ p.kind.toLowerCase() }}; the form starts from the default, and saving replaces it.</p> }
+              @switch (p.kind) {
+                @case ('Motion') { <folio-motion-spec-form [spec]="asMotion(edit().spec)" (specChange)="setEditSpec($event)" [clearable]="false" /> }
+                @case ('Card') { <folio-card-spec-form [spec]="asCard(edit().spec)" (specChange)="setEditSpec($event)" [clearable]="false" /> }
+                @case ('Style') { <folio-style-spec-form [spec]="asStyle(edit().spec)" (specChange)="setEditSpec($event)" [clearable]="false" /> }
+                @default { <folio-layout-spec-form [spec]="asLayout(edit().spec)" (specChange)="setEditSpec($event)" [clearable]="false" /> }
+              }
               <div class="actions">
                 <button class="button" type="button" (click)="update(p)" [disabled]="busy() === p.id">Save</button>
                 <button class="button button--quiet" type="button" (click)="editing.set(null)">Cancel</button>
@@ -74,6 +98,7 @@ interface Draft { name: string; kind: string; spec: string; }
               <div class="screen__head">
                 <div>
                   <strong>{{ p.name }}</strong> <span class="state">{{ p.kind }}</span>
+                  <p class="note">{{ line(p) }}</p>
                   <p class="note">Saved {{ p.createdAt | date: 'd MMM yyyy' }}</p>
                 </div>
                 <div class="actions">
@@ -86,7 +111,7 @@ interface Draft { name: string; kind: string; spec: string; }
                   }
                 </div>
               </div>
-              <details><summary class="field__label">Spec</summary><pre class="spec">{{ show(p.spec) }}</pre></details>
+              <folio-json-peek [value]="stored(p)" />
             }
             @if (rowErrors()[p.id]; as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
           </section>
@@ -95,10 +120,6 @@ interface Draft { name: string; kind: string; spec: string; }
         }
       }
     </div>
-  `,
-  styles: `
-    .spec { margin: var(--folio-space-2) 0 0; padding: var(--folio-space-3); background: var(--folio-bg); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); font-family: var(--folio-font-mono); font-size: var(--folio-step--1); white-space: pre-wrap; word-break: break-word; max-block-size: 24rem; overflow: auto; }
-    details summary { cursor: pointer; }
   `
 })
 export class PresetsScreen {
@@ -109,17 +130,17 @@ export class PresetsScreen {
   /** The domain's preset kinds, from `/public/enums`; the build's copy until it answers. */
   get kinds() { return this.enums.values('SpecPresetKind', KINDS); }
   readonly maxName = LIMITS.presetName;
-  readonly maxSpec = LIMITS.presetSpec;
 
   readonly list = signal<SpecPreset[] | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
 
-  readonly draft = signal<Draft>({ name: '', kind: 'Layout', spec: '' });
+  readonly draft = signal<Draft>({ name: '', kind: 'Layout', spec: defaultFor('Layout') });
   readonly createError = signal<string | null>(null);
 
   readonly editing = signal<string | null>(null);
-  readonly edit = signal<Draft>({ name: '', kind: '', spec: '' });
+  readonly edit = signal<Draft>({ name: '', kind: 'Layout', spec: defaultFor('Layout') });
+  readonly unreadable = signal(false);
   readonly deleting = signal<string | null>(null);
   readonly rowErrors = signal<Record<string, string>>({});
 
@@ -149,6 +170,13 @@ export class PresetsScreen {
   patch(p: Partial<Draft>): void { this.draft.update(d => ({ ...d, ...p })); this.createError.set(null); }
   patchEdit(p: Partial<Draft>): void { this.edit.update(d => ({ ...d, ...p })); }
 
+  /** Another kind starts from that kind's default; nothing of the previous kind's spec carries over. */
+  setKind(kind: string): void { this.patch({ kind, spec: defaultFor(kind) }); }
+
+  /** The forms never clear here (no "None"), so a null is ignored rather than stored. */
+  setSpec(spec: AnySpec | null): void { if (spec) this.patch({ spec }); }
+  setEditSpec(spec: AnySpec | null): void { if (spec) this.patchEdit({ spec }); }
+
   async create(): Promise<void> {
     const id = this.portfolioId();
     if (!id) return;
@@ -158,8 +186,8 @@ export class PresetsScreen {
     this.busy.set('new');
     this.createError.set(null);
     try {
-      await firstValueFrom(this.api.createPreset(id, { name: d.name.trim(), kind: d.kind, spec: d.spec.trim() }));
-      this.draft.set({ name: '', kind: d.kind, spec: '' });
+      await firstValueFrom(this.api.createPreset(id, { name: d.name.trim(), kind: d.kind, spec: JSON.stringify(d.spec) }));
+      this.draft.set({ name: '', kind: d.kind, spec: defaultFor(d.kind) });
       await this.load(id);
     } catch (e) {
       this.createError.set(problemText(e));
@@ -171,7 +199,9 @@ export class PresetsScreen {
   startEdit(p: SpecPreset): void {
     this.deleting.set(null);
     this.editing.set(p.id);
-    this.edit.set({ name: p.name, kind: p.kind, spec: this.show(p.spec) });
+    const spec = completeSpec(p.kind, parse(p.spec));
+    this.unreadable.set(!spec);
+    this.edit.set({ name: p.name, kind: p.kind, spec: spec ?? defaultFor(p.kind) });
     this.setRowError(p.id, '');
   }
 
@@ -183,7 +213,7 @@ export class PresetsScreen {
     if (problem) { this.setRowError(p.id, problem); return; }
     await this.act(p, async () => {
       // The kind travels because the request type has it; the API keeps the one it was created with.
-      await firstValueFrom(this.api.updatePreset(p.id, { name: d.name.trim(), kind: p.kind, spec: d.spec.trim() }));
+      await firstValueFrom(this.api.updatePreset(p.id, { name: d.name.trim(), kind: p.kind, spec: JSON.stringify(d.spec) }));
       this.editing.set(null);
       await this.load(id);
     });
@@ -199,14 +229,21 @@ export class PresetsScreen {
     });
   }
 
-  /** Stored JSON is shown indented; anything that is not JSON is shown as it was stored. */
-  show(spec: string): string {
-    try { return JSON.stringify(JSON.parse(spec), null, 2); } catch { return spec; }
+  /** What a saved preset does, in a line. */
+  line(p: SpecPreset): string {
+    const spec = completeSpec(p.kind, parse(p.spec));
+    return spec ? summaryFor(p.kind, spec) : `Not readable as a ${p.kind.toLowerCase()}.`;
   }
 
+  /** The stored spec for the read-only view: parsed when it is JSON, the text as stored when not. */
+  stored(p: SpecPreset): unknown { return parse(p.spec) ?? p.spec; }
+
+  asLayout(s: AnySpec): LayoutSpec { return s as LayoutSpec; }
+  asMotion(s: AnySpec): MotionSpec { return s as MotionSpec; }
+  asCard(s: AnySpec): CardSpec { return s as CardSpec; }
+  asStyle(s: AnySpec): StyleSpec { return s as StyleSpec; }
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
   asSelect(e: Event): HTMLSelectElement { return e.target as HTMLSelectElement; }
-  asTextarea(e: Event): HTMLTextAreaElement { return e.target as HTMLTextAreaElement; }
 
   private async act(p: SpecPreset, work: () => Promise<void>): Promise<void> {
     this.busy.set(p.id);
@@ -219,11 +256,18 @@ export class PresetsScreen {
   }
 }
 
+function parse(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/** The name, the size the API allows, and the domain's own rules for the kind - refused here rather than when applied. */
 function check(d: Draft): string | null {
   const name = d.name.trim();
   if (!name || name.length > LIMITS.presetName) return `A name is required (max ${LIMITS.presetName} characters).`;
-  const spec = d.spec.trim();
-  if (!spec || spec.length > LIMITS.presetSpec) return `A preset needs a spec (max ${LIMITS.presetSpec} characters).`;
-  try { JSON.parse(spec); } catch { return 'The spec is not valid JSON.'; }
-  return null;
+  if (JSON.stringify(d.spec).length > LIMITS.presetSpec) return `This preset is too large (max ${LIMITS.presetSpec} characters).`;
+  const issues = d.kind === 'Motion' ? motionIssues(d.spec as MotionSpec)
+    : d.kind === 'Card' ? cardIssues(d.spec as CardSpec)
+    : d.kind === 'Style' ? styleIssues(d.spec as StyleSpec)
+    : layoutIssues(d.spec as LayoutSpec);
+  return issues.length ? `Fix this first: ${issues[0]}` : null;
 }

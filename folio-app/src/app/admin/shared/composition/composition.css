@@ -1,0 +1,15 @@
+/*
+ * The structure every composition form shares: a group of fields without the browser's
+ * fieldset frame, a list whose items are set apart by a rule, and a line of small numbers.
+ * Visual design stays with admin.css; this only arranges.
+ */
+.spec { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
+.spec__group { border: 0; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); min-inline-size: 0; }
+.spec__group > legend { padding: 0; margin-block-end: var(--folio-space-1); }
+.spec__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); }
+.spec__item { display: grid; gap: var(--folio-space-2); padding-block: var(--folio-space-2); border-block-start: 1px solid var(--folio-border); }
+.spec__item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--folio-space-2); }
+.spec__nums { display: grid; gap: var(--folio-space-2); grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); align-items: end; }
+.spec__nested { padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); }
+.spec__issues { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); }
+.spec details > summary, .spec__disclose > summary { cursor: pointer; }

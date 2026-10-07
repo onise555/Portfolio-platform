@@ -1,0 +1,542 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import type { components } from '../../core/api/schema';
+import { LayoutSpec } from '../../core/api/models';
+
+type CarouselSpec = components['schemas']['CarouselSpecDto'];
+
+/** Where a responsive override starts. The domain's four, the site's own widths. */
+export const BREAKPOINTS: Record<string, number> = { Sm: 480, Md: 768, Lg: 1024, Xl: 1440 };
+export const ORDER = ['Sm', 'Md', 'Lg', 'Xl'];
+
+/** The carousel a spec names when it names none of its own options: the domain's defaults. */
+const PLAIN_CAROUSEL: CarouselSpec = {
+  axis: 'Horizontal', loop: false, snapAlign: 'Start', perspectivePx: 0, depth: 0,
+  autoplayMs: null, dragInertia: 0, tiltDeg: 0, wheel: 'ScrollPage'
+};
+
+/** How fast a glide dies away, per 16 ms frame: the inertia decides how fast it starts. */
+const GLIDE_DECAY = 0.95;
+/** How far a pointer moves before a press becomes a drag, so a click on a card is still a click. */
+const DRAG_THRESHOLD = 6;
+
+/**
+ * The half of a layout a stylesheet cannot say: a carousel's controls, autoplay, drag and wheel,
+ * and a marquee's pause.
+ *
+ * `CompositionStyles` registers every layout class it writes; when the class names a carousel or
+ * a marquee - at any width - the elements carrying it are found as they reach the page and given
+ * their behaviour, and lose it as they leave. A watcher on the document rather than a directive
+ * on each host, because a layout reaches the page through several hosts (the section host, the
+ * block host, a gallery facet) and the class is the one thing they share. Browser only: the
+ * server renders the strip as the stylesheet lays it out, scrollable with or without script.
+ */
+@Injectable({ providedIn: 'root' })
+export class LayoutBehaviours {
+  private readonly document = inject(DOCUMENT);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly layouts = new Map<string, LayoutSpec>();
+  private readonly attached = new Map<Element, Behaviour>();
+  private observer: MutationObserver | null = null;
+  private pending = false;
+
+  register(cls: string, layout: LayoutSpec): void {
+    if (!this.browser || this.layouts.has(cls) || !moves(layout)) return;
+    this.layouts.set(cls, layout);
+    this.watch();
+    this.schedule();
+  }
+
+  private watch(): void {
+    if (this.observer || typeof MutationObserver === 'undefined' || !this.document.body) return;
+    this.observer = new MutationObserver(() => this.schedule());
+    this.observer.observe(this.document.body, { childList: true, subtree: true });
+    writeUiStyles(this.document);
+  }
+
+  /** Once per frame at most, and after hydration has placed the server's nodes. */
+  private schedule(): void {
+    const win = this.document.defaultView;
+    if (this.pending || !win) return;
+    this.pending = true;
+    win.requestAnimationFrame(() => {
+      this.pending = false;
+      this.sync();
+    });
+  }
+
+  private sync(): void {
+    for (const [el, b] of this.attached) {
+      if (!el.isConnected || !el.classList.contains(b.cls)) {
+        b.destroy();
+        this.attached.delete(el);
+      }
+    }
+    for (const [cls, layout] of this.layouts) {
+      for (const el of Array.from(this.document.getElementsByClassName(cls))) {
+        if (!this.attached.has(el)) this.attached.set(el, new Behaviour(el as HTMLElement, cls, layout, this.document));
+      }
+    }
+  }
+}
+
+/** Whether a layout - or one of its overrides - is a carousel or a marquee. */
+function moves(l: LayoutSpec): boolean {
+  const p = (x: LayoutSpec) => x.primitive === 'Carousel' || x.primitive === 'Marquee';
+  return p(l) || (l.responsive ?? []).some(o => p(o.layout));
+}
+
+/** The layout in force at the window's width: the base, or the widest override reached. */
+function activeLayout(l: LayoutSpec, win: Window): LayoutSpec {
+  let active = l;
+  const overrides = [...(l.responsive ?? [])]
+    .filter(o => BREAKPOINTS[o.breakpoint])
+    .sort((a, b) => ORDER.indexOf(a.breakpoint) - ORDER.indexOf(b.breakpoint));
+  for (const o of overrides) if (win.matchMedia(`(min-width:${BREAKPOINTS[o.breakpoint]}px)`).matches) active = o.layout;
+  return active;
+}
+
+/** One element's behaviour, rebuilt whenever its width crosses a breakpoint or the motion preference changes. */
+class Behaviour {
+  private teardown: (() => void)[] = [];
+  private queries: (() => void)[] = [];
+
+  constructor(private readonly scope: HTMLElement, readonly cls: string, private readonly layout: LayoutSpec, private readonly doc: Document) {
+    const win = doc.defaultView!;
+    const media = [
+      '(prefers-reduced-motion: reduce)',
+      ...(layout.responsive ?? []).filter(o => BREAKPOINTS[o.breakpoint]).map(o => `(min-width:${BREAKPOINTS[o.breakpoint]}px)`)
+    ].map(q => win.matchMedia(q));
+    const again = () => this.build();
+    for (const m of media) {
+      m.addEventListener('change', again);
+      this.queries.push(() => m.removeEventListener('change', again));
+    }
+    this.build();
+  }
+
+  destroy(): void {
+    this.clear();
+    for (const q of this.queries) q();
+    this.queries = [];
+  }
+
+  private clear(): void {
+    for (const t of this.teardown.reverse()) t();
+    this.teardown = [];
+  }
+
+  private build(): void {
+    this.clear();
+    const win = this.doc.defaultView!;
+    const track = (this.scope.classList.contains('spec-items') ? this.scope : this.scope.querySelector('.spec-items')) as HTMLElement | null;
+    if (!track) return;
+    const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const active = activeLayout(this.layout, win);
+    if (active.primitive === 'Carousel') new Carousel(this.scope, track, { ...PLAIN_CAROUSEL, ...(active.carousel ?? {}) }, reduced, win, this.teardown);
+    else if (active.primitive === 'Marquee' && !reduced) marquee(track, this.doc, this.teardown);
+  }
+}
+
+// --- the marquee ----------------------------------------------------------------------------
+
+/**
+ * A pause button for a strip that drifts on its own for longer than five seconds (WCAG 2.2.2).
+ * The stylesheet already holds it still under the pointer and with focus inside; this holds it
+ * still until the reader asks for it again.
+ */
+function marquee(track: HTMLElement, doc: Document, teardown: (() => void)[]): void {
+  const bar = doc.createElement('div');
+  bar.className = 'flay__controls';
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'flay__btn';
+  const paint = () => {
+    const paused = track.classList.contains('is-paused');
+    button.textContent = paused ? 'Play' : 'Pause';
+    button.setAttribute('aria-label', paused ? 'Play the moving strip' : 'Pause the moving strip');
+  };
+  const toggle = () => { track.classList.toggle('is-paused'); paint(); };
+  button.addEventListener('click', toggle);
+  paint();
+  bar.appendChild(button);
+  track.parentElement?.insertBefore(bar, track);
+  teardown.push(() => { button.removeEventListener('click', toggle); bar.remove(); track.classList.remove('is-paused'); });
+}
+
+// --- the carousel ---------------------------------------------------------------------------
+
+/**
+ * A carousel as the WAI-ARIA pattern describes it, over the scroll-snapped strip the stylesheet
+ * draws: previous and next buttons, a "3 of 8" position, the strip itself focusable and moved by
+ * the arrow keys, Home and End.
+ *
+ * The spec's options that need script are honoured here:
+ * - `autoplayMs` advances a slide at that interval. It pauses under the pointer, while focus is
+ *   inside, while the tab is hidden and while the strip is off screen; a Pause/Play button is
+ *   shown whenever it is on (WCAG 2.2.2); and it never starts for a reader who asked for reduced
+ *   motion. Without `loop` it stops at the last slide.
+ * - `dragInertia` scales the glide after a mouse or pen drag: the release speed times the
+ *   inertia, dying away, then settling on the nearest slide. 0 stops dead; reduced motion too.
+ *   Touch is left to the browser, whose own swipe already glides.
+ * - `loop` wraps: next from the last slide goes to the first, previous from the first to the last.
+ * - `wheel`: ScrollPage leaves the wheel to the page - a vertical strip passes it on instead of
+ *   trapping it; AdvanceSlides turns one notch into one slide, handing the wheel back to the page
+ *   at either end so nobody is trapped; Ignore keeps the strip from moving under the wheel at all.
+ */
+class Carousel {
+  private readonly vertical: boolean;
+  private readonly status: HTMLElement;
+  private readonly prev: HTMLButtonElement;
+  private readonly next: HTMLButtonElement;
+  private readonly play: HTMLButtonElement | null = null;
+  private readonly bar: HTMLElement;
+
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private frame = 0;
+  private playing: boolean;
+  private hovered = false;
+  private focused = false;
+  private visible = true;
+
+  constructor(
+    private readonly scope: HTMLElement,
+    private readonly track: HTMLElement,
+    private readonly spec: CarouselSpec,
+    private readonly reduced: boolean,
+    private readonly win: Window,
+    private readonly teardown: (() => void)[]
+  ) {
+    const doc = win.document;
+    this.vertical = spec.axis === 'Vertical';
+    this.playing = !!spec.autoplayMs && !reduced;
+
+    // The region: the host is usually already one (a section), so it only learns what kind.
+    const restore = attrs(scope, ['role', 'aria-roledescription', 'aria-label']);
+    if (!scope.getAttribute('role')) scope.setAttribute('role', 'region');
+    scope.setAttribute('aria-roledescription', 'carousel');
+    if (!scope.getAttribute('aria-label') && !scope.getAttribute('aria-labelledby')) scope.setAttribute('aria-label', 'Carousel');
+    const restoreTrack = attrs(track, ['tabindex']);
+    if (!track.hasAttribute('tabindex')) track.tabIndex = 0;
+    track.classList.add('flay__track');
+    teardown.push(() => { restore(); restoreTrack(); track.classList.remove('flay__track', 'is-dragging'); track.style.scrollSnapType = ''; });
+
+    this.bar = doc.createElement('div');
+    this.bar.className = 'flay__controls';
+    this.prev = button(doc, this.vertical ? 'Up' : 'Previous', 'Previous slide');
+    this.next = button(doc, this.vertical ? 'Down' : 'Next', 'Next slide');
+    this.status = doc.createElement('span');
+    this.status.className = 'flay__status';
+    this.bar.append(this.prev, this.status, this.next);
+    if (spec.autoplayMs && !reduced) {
+      this.play = button(doc, '', '');
+      this.bar.appendChild(this.play);
+    }
+    track.parentElement?.insertBefore(this.bar, track);
+    teardown.push(() => this.bar.remove());
+
+    this.listen(this.prev, 'click', () => this.step(-1, true));
+    this.listen(this.next, 'click', () => this.step(1, true));
+    if (this.play) this.listen(this.play, 'click', () => this.togglePlay());
+    this.listen(track, 'keydown', e => this.key(e as KeyboardEvent));
+    this.listen(track, 'scroll', () => this.paintSoon(), { passive: true });
+    this.wheel();
+    this.drag();
+    this.autoplay();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => this.paint());
+      ro.observe(track);
+      teardown.push(() => ro.disconnect());
+    }
+    teardown.push(() => { if (this.timer) clearTimeout(this.timer); cancelAnimationFrame(this.frame); });
+    this.paint();
+  }
+
+  // --- position ---
+
+  private slides(): HTMLElement[] {
+    return (Array.from(this.track.children) as HTMLElement[]).filter(el => el.getClientRects().length > 0);
+  }
+
+  private pos(): number { return this.vertical ? this.track.scrollTop : this.track.scrollLeft; }
+  private max(): number { return this.vertical ? this.track.scrollHeight - this.track.clientHeight : this.track.scrollWidth - this.track.clientWidth; }
+
+  /** Where the strip scrolls to put a slide at its snap position, clamped to what it can scroll. */
+  private target(el: HTMLElement): number {
+    const t = this.track.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const offset = this.vertical ? r.top - t.top - this.track.clientTop + this.track.scrollTop : r.left - t.left - this.track.clientLeft + this.track.scrollLeft;
+    const size = this.vertical ? r.height : r.width;
+    const view = this.vertical ? this.track.clientHeight : this.track.clientWidth;
+    const at = this.spec.snapAlign === 'Center' ? offset - (view - size) / 2 : this.spec.snapAlign === 'End' ? offset - (view - size) : offset;
+    return Math.min(Math.max(at, 0), this.max());
+  }
+
+  /** The slide nearest its snap position now. */
+  private current(): number {
+    const slides = this.slides();
+    const now = this.pos();
+    let best = 0, gap = Infinity;
+    slides.forEach((el, i) => { const d = Math.abs(this.target(el) - now); if (d < gap) { gap = d; best = i; } });
+    return best;
+  }
+
+  private go(i: number): void {
+    const el = this.slides()[i];
+    if (!el) return;
+    const to = this.target(el);
+    this.track.scrollTo({ [this.vertical ? 'top' : 'left']: to, behavior: this.reduced ? 'auto' : 'smooth' });
+  }
+
+  /** One slide on, wrapping when the spec loops; false when it is at an end and does not. */
+  private step(by: -1 | 1, byHand = false): boolean {
+    const count = this.slides().length;
+    if (!count) return false;
+    const atStart = this.pos() <= 1;
+    const atEnd = this.pos() >= this.max() - 1;
+    let i = this.current() + by;
+    if (by > 0 && (atEnd || i >= count)) {
+      if (!this.spec.loop) return false;
+      i = 0;
+    } else if (by < 0 && (atStart || i < 0)) {
+      if (!this.spec.loop) return false;
+      i = count - 1;
+    }
+    if (byHand) this.restart();
+    this.go(i);
+    return true;
+  }
+
+  private paintSoon(): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = this.win.requestAnimationFrame(() => this.paint());
+  }
+
+  /** The controls as the strip now stands: hidden when everything fits, the ends disabled unless it loops. */
+  private paint(): void {
+    const count = this.slides().length;
+    const overflowing = this.max() > 1;
+    this.bar.hidden = !overflowing;
+    const loop = this.spec.loop;
+    this.prev.disabled = !loop && this.pos() <= 1;
+    this.next.disabled = !loop && this.pos() >= this.max() - 1;
+    const atEnd = this.pos() >= this.max() - 1;
+    this.status.textContent = count ? `${atEnd ? count : Math.min(this.current() + 1, count)} of ${count}` : '';
+    // Announced when the reader moves it, silent while it moves itself (the APG's rule).
+    this.status.setAttribute('aria-live', this.running() ? 'off' : 'polite');
+    if (this.play) {
+      this.play.textContent = this.playing ? 'Pause' : 'Play';
+      this.play.setAttribute('aria-label', this.playing ? 'Pause the slideshow' : 'Play the slideshow');
+    }
+  }
+
+  // --- keyboard ---
+
+  private key(e: KeyboardEvent): void {
+    if (e.target !== this.track) return;
+    const back = this.vertical ? 'ArrowUp' : 'ArrowLeft';
+    const on = this.vertical ? 'ArrowDown' : 'ArrowRight';
+    if (e.key === back) this.step(-1, true);
+    else if (e.key === on) this.step(1, true);
+    else if (e.key === 'Home') this.go(0);
+    else if (e.key === 'End') this.go(this.slides().length - 1);
+    else return;
+    e.preventDefault();
+  }
+
+  // --- the wheel ---
+
+  private wheel(): void {
+    const mode = this.spec.wheel;
+    if (mode === 'ScrollPage' && !this.vertical) return; // the page takes the wheel; sideways gestures move the strip, as browsers do
+    let resting = 0;
+    this.listen(this.track, 'wheel', ev => {
+      const e = ev as WheelEvent;
+      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.win.innerHeight : 1;
+      const dx = e.deltaX * scale, dy = e.deltaY * scale;
+      const along = this.vertical ? dy : (Math.abs(dx) > Math.abs(dy) ? dx : dy);
+      if (mode === 'ScrollPage') {
+        // A vertical strip would swallow the page's scroll until its end; hand it on instead.
+        e.preventDefault();
+        this.win.scrollBy({ top: dy, left: 0 });
+        return;
+      }
+      if (mode === 'Ignore') {
+        if (this.vertical || Math.abs(dx) > Math.abs(dy)) e.preventDefault();
+        if (this.vertical) this.win.scrollBy({ top: dy, left: 0 });
+        return;
+      }
+      // AdvanceSlides: one notch, one slide; at an end that does not loop, the page scrolls on.
+      if (Math.abs(along) < 4) return;
+      const by: -1 | 1 = along > 0 ? 1 : -1;
+      const atEdge = by > 0 ? this.pos() >= this.max() - 1 : this.pos() <= 1;
+      if (atEdge && !this.spec.loop) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now < resting) return;
+      resting = now + 450;
+      this.step(by, true);
+    }, { passive: false });
+  }
+
+  // --- drag ---
+
+  private drag(): void {
+    let id: number | null = null;
+    let start = 0, origin = 0, dragging = false;
+    let samples: { t: number; p: number }[] = [];
+    let swallowClick = false;
+
+    const at = (e: PointerEvent) => (this.vertical ? e.clientY : e.clientX);
+    const set = (v: number) => { if (this.vertical) this.track.scrollTop = v; else this.track.scrollLeft = v; };
+
+    this.listen(this.track, 'pointerdown', ev => {
+      const e = ev as PointerEvent;
+      if (e.pointerType === 'touch' || e.button !== 0 || this.max() <= 1) return;
+      id = e.pointerId; start = at(e); origin = this.pos(); dragging = false; samples = [{ t: e.timeStamp, p: start }];
+      cancelAnimationFrame(this.frame);
+    });
+    this.listen(this.track, 'pointermove', ev => {
+      const e = ev as PointerEvent;
+      if (e.pointerId !== id) return;
+      const p = at(e);
+      if (!dragging && Math.abs(p - start) < DRAG_THRESHOLD) return;
+      if (!dragging) {
+        dragging = true;
+        this.track.setPointerCapture(e.pointerId);
+        this.track.classList.add('is-dragging');
+        this.track.style.scrollSnapType = 'none';
+        this.restart();
+      }
+      set(origin - (p - start));
+      samples.push({ t: e.timeStamp, p });
+      if (samples.length > 6) samples.shift();
+    });
+    const end = (ev: Event) => {
+      const e = ev as PointerEvent;
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!dragging) return;
+      dragging = false;
+      swallowClick = true;
+      this.track.classList.remove('is-dragging');
+      const first = samples[0], last = samples[samples.length - 1];
+      const dt = Math.max(last.t - first.t, 1);
+      // Pixels per millisecond at release, against the drag, scaled by the spec's inertia.
+      const v = this.reduced ? 0 : (-(last.p - first.p) / dt) * this.spec.dragInertia;
+      this.glide(v);
+    };
+    this.listen(this.track, 'pointerup', end);
+    this.listen(this.track, 'pointercancel', end);
+    // A drag that ends over a link must not follow it.
+    this.listen(this.track, 'click', e => { if (swallowClick) { e.preventDefault(); e.stopPropagation(); swallowClick = false; } }, { capture: true });
+    this.listen(this.track, 'dragstart', e => { if (id !== null) e.preventDefault(); });
+  }
+
+  /** The momentum after a release, then the nearest slide - the snap restored only once it has stopped. */
+  private glide(velocity: number): void {
+    let v = velocity;
+    let last = performance.now();
+    const settle = () => {
+      this.track.style.scrollSnapType = '';
+      this.go(this.current());
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 48);
+      last = now;
+      const next = this.pos() + v * dt;
+      if (this.vertical) this.track.scrollTop = next; else this.track.scrollLeft = next;
+      v *= Math.pow(GLIDE_DECAY, dt / 16);
+      const stuck = next <= 0 || next >= this.max();
+      if (Math.abs(v) < 0.02 || stuck) settle();
+      else this.frame = this.win.requestAnimationFrame(tick);
+    };
+    if (Math.abs(v) < 0.02) settle();
+    else this.frame = this.win.requestAnimationFrame(tick);
+  }
+
+  // --- autoplay ---
+
+  private running(): boolean {
+    return this.playing && !this.hovered && !this.focused && this.visible && this.win.document.visibilityState !== 'hidden';
+  }
+
+  private autoplay(): void {
+    if (!this.play) return;
+    const doc = this.win.document;
+    this.listen(this.scope, 'pointerenter', () => { this.hovered = true; this.restart(); });
+    this.listen(this.scope, 'pointerleave', () => { this.hovered = false; this.restart(); });
+    this.listen(this.scope, 'focusin', () => { this.focused = true; this.restart(); });
+    this.listen(this.scope, 'focusout', e => {
+      if (!this.scope.contains((e as FocusEvent).relatedTarget as Node | null)) { this.focused = false; this.restart(); }
+    });
+    this.listen(doc, 'visibilitychange', () => this.restart());
+    if (typeof IntersectionObserver !== 'undefined') {
+      const io = new IntersectionObserver(([entry]) => { this.visible = entry.isIntersecting; this.restart(); }, { threshold: 0.25 });
+      io.observe(this.track);
+      this.teardown.push(() => io.disconnect());
+    }
+    this.restart();
+  }
+
+  /** The next advance, counted afresh from now - so a reader's own move is never followed at once by another. */
+  private restart(): void {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    if (this.running() && this.spec.autoplayMs) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        if (!this.step(1)) this.playing = false; // the last slide of a strip that does not loop
+        this.paint();
+        this.restart();
+      }, this.spec.autoplayMs);
+    }
+    this.paint();
+  }
+
+  private togglePlay(): void {
+    this.playing = !this.playing;
+    if (this.playing && this.pos() >= this.max() - 1 && !this.spec.loop) this.go(0);
+    // The button sits inside the carousel, so pressing it puts focus there; it should not count as a reason to wait.
+    this.focused = false;
+    this.restart();
+  }
+
+  private listen(target: EventTarget, type: string, fn: (e: Event) => void, options?: AddEventListenerOptions): void {
+    target.addEventListener(type, fn, options);
+    this.teardown.push(() => target.removeEventListener(type, fn, options));
+  }
+}
+
+function button(doc: Document, text: string, label: string): HTMLButtonElement {
+  const b = doc.createElement('button');
+  b.type = 'button';
+  b.className = 'flay__btn';
+  b.textContent = text;
+  if (label) b.setAttribute('aria-label', label);
+  return b;
+}
+
+/** Remembers attributes as they were, and returns what puts them back. */
+function attrs(el: HTMLElement, names: string[]): () => void {
+  const was = names.map(n => [n, el.getAttribute(n)] as const);
+  return () => { for (const [n, v] of was) { if (v === null) el.removeAttribute(n); else el.setAttribute(n, v); } };
+}
+
+/** The controls' look, from the site's tokens, written once. */
+function writeUiStyles(doc: Document): void {
+  if (doc.getElementById('folio-layout-ui')) return;
+  const style = doc.createElement('style');
+  style.id = 'folio-layout-ui';
+  style.textContent = [
+    '.flay__controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--folio-space-2);margin-block-end:var(--folio-space-2)}',
+    '.flay__controls[hidden]{display:none}',
+    '.flay__btn{font:inherit;font-size:var(--folio-step--1);min-block-size:44px;min-inline-size:44px;padding:0 var(--folio-space-3);color:var(--folio-text);background:var(--folio-surface);border:1px solid var(--folio-border);border-radius:var(--folio-radius-2);cursor:pointer}',
+    '.flay__btn:hover:not(:disabled){border-color:var(--folio-text)}',
+    '.flay__btn:disabled{opacity:.45;cursor:default}',
+    '.flay__btn:focus-visible,.flay__track:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px}',
+    '.flay__status{font-size:var(--folio-step--1);color:var(--folio-text-muted);font-variant-numeric:tabular-nums;min-inline-size:5ch;text-align:center}',
+    '@media (pointer:fine){.flay__track{cursor:grab}.flay__track.is-dragging{cursor:grabbing;user-select:none}}'
+  ].join('');
+  doc.head.appendChild(style);
+}

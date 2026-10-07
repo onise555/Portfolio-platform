@@ -121,23 +121,25 @@ export class FolioMotion {
         break;
       }
 
+      // A keyboard reader gets the same motion as a pointer: hover is also focus arriving inside the
+      // element (and leaving it), press is also Enter or Space held down on it.
       case 'OnHover':
       case 'OnPress': {
-        const [on, off] = spec.trigger === 'OnHover' ? ['pointerenter', 'pointerleave'] : ['pointerdown', 'pointerup'];
+        const hover = spec.trigger === 'OnHover';
         targets.forEach((el, i) => {
           const a = make(el, i, { delay: 0 });
           a.pause();
           a.currentTime = 0;
           const forward = () => { a.playbackRate = 1; a.play(); };
           const back = () => { a.playbackRate = -1; a.play(); };
-          el.addEventListener(on, forward);
-          el.addEventListener(off, back);
-          if (spec.trigger === 'OnPress') el.addEventListener('pointerleave', back);
-          this.teardown.push(() => {
-            el.removeEventListener(on, forward);
-            el.removeEventListener(off, back);
-            el.removeEventListener('pointerleave', back);
-          });
+          const left = (e: Event) => { if (!el.contains((e as FocusEvent).relatedTarget as Node | null)) back(); };
+          const keyDown = (e: Event) => { const k = (e as KeyboardEvent).key; if ((k === 'Enter' || k === ' ') && !(e as KeyboardEvent).repeat) forward(); };
+          const keyUp = (e: Event) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') back(); };
+          const listeners: [string, (e: Event) => void][] = hover
+            ? [['pointerenter', forward], ['pointerleave', back], ['focusin', forward], ['focusout', left]]
+            : [['pointerdown', forward], ['pointerup', back], ['pointerleave', back], ['keydown', keyDown], ['keyup', keyUp], ['focusout', left]];
+          for (const [type, fn] of listeners) el.addEventListener(type, fn);
+          this.teardown.push(() => { for (const [type, fn] of listeners) el.removeEventListener(type, fn); });
         });
         break;
       }
