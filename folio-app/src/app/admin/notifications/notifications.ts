@@ -170,6 +170,17 @@ const POLL_MS = 3000;
               @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
             </div>
 
+            <!-- The way in without the webhook: the chat's own id, from @userinfobot or the bot's getUpdates. -->
+            <details class="manual">
+              <summary class="field__label">Connect by chat id <em>when the link cannot reach this site</em></summary>
+              <div class="actions">
+                <input class="input input--mono" style="inline-size: min(16rem, 100%)" aria-label="Telegram chat id" placeholder="123456789"
+                       [value]="chatId()" (input)="chatId.set(asInput($event).value)" maxlength="64" />
+                <button class="button button--quiet" type="button" (click)="connectByChatId()" [disabled]="busy() === 'telegram' || !chatId().trim()">Connect this chat</button>
+              </div>
+              <p class="field__help">Send any message to the bot, then read the chat id from @userinfobot or the bot's getUpdates. Notices go to that chat from the next one on.</p>
+            </details>
+
             @if (webhook(); as w) {
               <div class="webhook">
                 <p class="field__label">Telegram's webhook <em>where Telegram delivers what you press</em></p>
@@ -607,6 +618,20 @@ export class NotificationsScreen {
       this.webhook.set(w);
       return w.registeredUrl === w.expectedUrl ? 'Registered. Telegram delivers here now.' : 'Telegram answered, but reports another address; see above.';
     }, undefined, false);
+  }
+
+  /** A chat id typed in by hand. */
+  readonly chatId = signal('');
+
+  async connectByChatId(): Promise<void> {
+    const chatId = this.chatId().trim();
+    if (!chatId) return;
+    await this.act('telegram', async id => {
+      await firstValueFrom(this.api.connectTelegram(id, chatId));
+      this.patch({ telegramChatId: chatId });
+      this.chatId.set('');
+      return 'Connected. Notices go to that chat now.';
+    });
   }
 
   async disconnectTelegram(): Promise<void> {

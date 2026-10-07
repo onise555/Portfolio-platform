@@ -143,8 +143,10 @@ the assistant; visit sessions page back past the first fifty; the owner's transc
 citations per answer.
 
 **Verified:** all four suites green; `tsc` and `ng build` clean; every operation in
-`docs/api-surface.txt` has a caller (the notification routes go through a helper, the machine
-files through the proxy, and the legacy `/s/{token}` JSON has none by design); the coverage map's
+`docs/api-surface.txt` has a caller (the machine files are reached through the proxy, and the
+legacy `/s/{token}` JSON has none by design). The audit's second pass, resolving URL helpers,
+found one the first had passed over - connecting Telegram by chat id - and the notifications
+screen now offers it beside the deep link; the coverage map's
 51 components are all built and read every field they are given; every admin route and every
 public route opened on a seeded verification database, with Georgian translations and a theme
 added to exercise them.
