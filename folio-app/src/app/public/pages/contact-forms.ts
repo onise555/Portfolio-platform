@@ -15,22 +15,25 @@ type Sent = 'idle' | 'sending' | 'sent' | 'failed';
 export type NoteMode = 'note' | 'reference';
 
 /**
- * The two forms on the Contact page - FRONTEND-DESIGN §13, §15.
+ * The two forms on the Contact page - FRONTEND-DESIGN §13, §15. `part` draws one of them, so the
+ * page can set the note in its wide column and the CV request in its aside; without it both.
  *
- * "Write to me" has two modes, chosen in words before anything is typed. A note - the default -
- * goes to the owner alone: it is sent as a `PrivateNote` whatever else is ticked, and the "you may
- * quote this" box only records that the writer agreed, for the owner to act on; ticking it never
- * publishes anything by itself. A reference is the visitor explicitly writing something for the
- * site's References: it is sent as a `Testimonial`, it is the only mode that asks for a rating, and
- * it says plainly that it may appear on the site. Opened from a case study's "Say something about
- * this piece", the form is a reference about that piece (`workItemId`) and says which.
+ * "Write to me" has two modes, chosen on a segmented control before anything is typed. A note -
+ * the default - goes to the owner alone: it is sent as a `PrivateNote` whatever else is ticked,
+ * and the "you may quote this" box only records that the writer agreed, for the owner to act on;
+ * ticking it never publishes anything by itself. A reference is the visitor explicitly writing
+ * something for the site's References: it is sent as a `Testimonial`, it is the only mode that
+ * asks for a rating, and it says plainly that it may appear on the site. Opened from a case
+ * study's "Say something about this piece", the form is a reference about that piece
+ * (`workItemId`) and says which.
  *
- * Every field is 44px and says what is wrong with it under itself once the reader has been there
- * or tried to send - the button is never silently dead. Email is optional where the owner's policy
- * allows an anonymous note. "Your role, company" travels as `authorContext`, which is how a
- * reference is attributed. "Send me the CV" posts a request (`CvRequestRequest`) whose email
- * carries a private link; where the site cannot send mail it is not drawn at all, and the CV page
- * is offered instead.
+ * Every field has its label above and its help or its error below, and says what is wrong with
+ * it once the reader has been there or tried to send - the button is never silently dead. Email
+ * is optional where the owner's policy allows an anonymous note. "Your role, company" travels as
+ * `authorContext`, which is how a reference is attributed. Sent, the form gives way to a short
+ * confirmation and "Write another". "Send me the CV" posts a request (`CvRequestRequest`) whose
+ * email carries a private link; where the site cannot send mail it is not drawn at all, and the
+ * CV page is offered instead (by the page).
  *
  * The visit beacon hears that a form was begun, and - when the reader leaves the page with one
  * begun and not sent - that it was abandoned: SPEC 4.1's two form events, by the form's name and
@@ -44,237 +47,281 @@ export type NoteMode = 'note' | 'reference';
   imports: [ReactiveFormsModule, Icon, Turnstile, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="forms">
-      @if (policy().acceptsFeedback) {
-      <form #noteForm class="form" [formGroup]="note" (ngSubmit)="sendNote()" (focusin)="started('note')" novalidate>
-        <h2 class="form__title">Write to me</h2>
-
-        <fieldset class="modes">
-          <legend class="field__label">What are you writing?</legend>
-          <label class="mode" [class.mode--on]="mode() === 'note'">
-            <input type="radio" name="mode" value="note" [checked]="mode() === 'note'" (change)="setMode('note')" />
-            <span><b>A note to me</b><small>A project, a role, a question. Only I read it.</small></span>
-          </label>
-          <label class="mode" [class.mode--on]="mode() === 'reference'">
-            <input type="radio" name="mode" value="reference" [checked]="mode() === 'reference'" (change)="setMode('reference')" />
-            <span><b>A reference</b><small>About working with me, for the References on this site.</small></span>
-          </label>
-        </fieldset>
-
-        @if (piece(); as w) {
-          <p class="form__about">
-            About <b>{{ w.title }}</b>
-            <button type="button" class="form__unlink" (click)="aboutCleared.set(true)">Not about this piece</button>
-          </p>
-        }
-
-        <label class="field">
-          <span class="field__label">Your name @if (policy().allowsAnonymous) { <em>optional</em> }</span>
-          <input class="field__input" type="text" formControlName="authorName" autocomplete="name" [attr.maxlength]="80"
-                 [attr.aria-invalid]="bad(note.controls.authorName)" [attr.aria-describedby]="bad(note.controls.authorName) ? 'note-name-error' : null" />
-          @if (bad(note.controls.authorName)) { <span class="field__error" id="note-name-error">Your name, please - this site does not take anonymous notes.</span> }
-        </label>
-        <label class="field">
-          <span class="field__label">Your role, company <em>optional</em></span>
-          <input class="field__input" type="text" formControlName="authorContext" autocomplete="organization-title" [attr.maxlength]="120"
-                 placeholder="Producer, Harbour Films" />
-        </label>
-        <label class="field">
-          <span class="field__label">Email @if (emailOptional()) { <em>optional, so I can answer</em> } @else { <em>so I can answer</em> }</span>
-          <input class="field__input" type="email" formControlName="authorEmail" autocomplete="email" [attr.maxlength]="254"
-                 [attr.aria-invalid]="bad(note.controls.authorEmail)" [attr.aria-describedby]="bad(note.controls.authorEmail) ? 'note-email-error' : null" />
-          @if (bad(note.controls.authorEmail)) {
-            <span class="field__error" id="note-email-error">{{ note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.' }}</span>
-          }
-        </label>
-        <label class="field">
-          <span class="field__label">{{ mode() === 'reference' ? 'Your reference' : 'Message' }}</span>
-          <textarea class="field__input field__input--area" formControlName="body" rows="5" [attr.maxlength]="2000"
-                    [attr.aria-invalid]="bad(note.controls.body)" [attr.aria-describedby]="bad(note.controls.body) ? 'note-body-error' : null"></textarea>
-          @if (bad(note.controls.body)) {
-            <span class="field__error" id="note-body-error">{{ note.controls.body.hasError('required') ? 'Write a few words first.' : 'A little more, please - ten characters at least.' }}</span>
-          }
-        </label>
-
-        @if (mode() === 'reference') {
-          <div class="field" role="radiogroup" aria-labelledby="note-rating-label" [attr.aria-describedby]="bad(note.controls.rating) ? 'note-rating-error' : null">
-            <span class="field__label" id="note-rating-label">How was it, one to five @if (!policy().requiresRating) { <em>optional</em> }</span>
-            <div class="rating">
-              @for (n of [1, 2, 3, 4, 5]; track n) {
-                <label class="rating__mark" [class.rating__mark--on]="(note.controls.rating.value ?? 0) >= n">
-                  <input type="radio" formControlName="rating" [value]="n" [attr.aria-label]="n + ' out of 5'" />
-                  <span aria-hidden="true">{{ n }}</span>
-                </label>
-              }
-            </div>
-            @if (bad(note.controls.rating)) { <span class="field__error" id="note-rating-error">Choose one to five.</span> }
-          </div>
-          <label class="check">
-            <input type="checkbox" formControlName="consentsToPublication" />
-            <span>{{ consentLabel() }}</span>
-          </label>
-          @if (bad(note.controls.consentsToPublication)) { <span class="field__error">A reference is shown on the site, so it needs your yes. For a private word, choose "A note to me".</span> }
-        } @else {
-          <label class="check">
-            <input type="checkbox" formControlName="consentsToPublication" />
-            <span>{{ consentLabel() }} I will ask before I do.</span>
-          </label>
-        }
-
-        <div class="form__trap" aria-hidden="true">
-          <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
-        </div>
-        @if (siteKey(); as key) { <folio-turnstile #noteCheck [siteKey]="key" (token)="noteToken.set($event)" (failed)="checkFailed.set(true)" /> }
-        @if (checkFailed()) {
-          <p class="field__error" role="alert">The human check did not load - something on this network or in the browser blocked it. Reload the page, or write to the email above.</p>
-        } @else if (noteNeedsCheck()) {
-          <p class="field__error" role="alert">One moment - the human check above has not finished yet.</p>
-        }
+    @if (part() !== 'cv' && policy().acceptsFeedback) {
+      <section class="block" aria-labelledby="note-title">
+        <h2 class="block__title" id="note-title">Write to me</h2>
 
         @if (noteState() === 'sent') {
-          <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />{{ noteSent() }}</p>
-        } @else if (noteState() === 'failed') {
-          <p class="form__result form__result--bad" role="alert">{{ noteProblemText() }}</p>
+          <div class="done" role="status" tabindex="-1" #noteDone>
+            <folio-icon class="done__mark" name="check-circle" />
+            <p class="done__title">{{ noteConfirm().title }}</p>
+            <p class="done__text">{{ noteConfirm().text }}</p>
+            <button type="button" class="folio-button" (click)="writeAnother()"><folio-icon name="pencil" />Write another</button>
+          </div>
+        } @else {
+          <form #noteForm class="form" [formGroup]="note" (ngSubmit)="sendNote()" (focusin)="started('note')" novalidate>
+            <fieldset class="modes">
+              <legend class="folio-field__label">What are you writing?</legend>
+              <div class="segments">
+                <label class="segment" [class.segment--on]="mode() === 'note'">
+                  <input type="radio" name="mode" value="note" [checked]="mode() === 'note'" (change)="setMode('note')" />
+                  A note to me
+                </label>
+                <label class="segment" [class.segment--on]="mode() === 'reference'">
+                  <input type="radio" name="mode" value="reference" [checked]="mode() === 'reference'" (change)="setMode('reference')" />
+                  A reference
+                </label>
+              </div>
+              <p class="folio-field__help">{{ mode() === 'reference' ? 'About working with me, for the References on this site.' : 'A project, a role, a question. Only I read it.' }}</p>
+            </fieldset>
+
+            @if (piece(); as w) {
+              <p class="about-piece">
+                <span>About <b>{{ w.title }}</b></span>
+                <button type="button" class="folio-button folio-button--ghost folio-button--small" (click)="aboutCleared.set(true)">Not about this piece</button>
+              </p>
+            }
+
+            <div class="pair">
+              <div class="folio-field">
+                <label class="folio-field__label" for="note-name">Your name @if (policy().allowsAnonymous) { <span class="opt">optional</span> }</label>
+                <input id="note-name" class="folio-input" type="text" formControlName="authorName" autocomplete="name" [attr.maxlength]="80"
+                       [attr.aria-invalid]="bad(note.controls.authorName) || null" [attr.aria-describedby]="bad(note.controls.authorName) ? 'note-name-error' : null" />
+                @if (bad(note.controls.authorName)) { <p class="folio-field__error" id="note-name-error">Your name, please - this site does not take anonymous notes.</p> }
+              </div>
+              <div class="folio-field">
+                <label class="folio-field__label" for="note-context">Your role, company <span class="opt">optional</span></label>
+                <input id="note-context" class="folio-input" type="text" formControlName="authorContext" autocomplete="organization-title" [attr.maxlength]="120"
+                       placeholder="Producer, Harbour Films" />
+              </div>
+            </div>
+
+            <div class="folio-field">
+              <label class="folio-field__label" for="note-email">Email @if (emailOptional()) { <span class="opt">optional</span> }</label>
+              <input id="note-email" class="folio-input" type="email" formControlName="authorEmail" autocomplete="email" [attr.maxlength]="254"
+                     [attr.aria-invalid]="bad(note.controls.authorEmail) || null"
+                     [attr.aria-describedby]="bad(note.controls.authorEmail) ? 'note-email-error' : 'note-email-help'" />
+              @if (bad(note.controls.authorEmail)) {
+                <p class="folio-field__error" id="note-email-error">{{ note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.' }}</p>
+              } @else {
+                <p class="folio-field__help" id="note-email-help">So the answer has somewhere to go.</p>
+              }
+            </div>
+
+            <div class="folio-field">
+              <label class="folio-field__label" for="note-body">{{ mode() === 'reference' ? 'Your reference' : 'Message' }}</label>
+              <textarea id="note-body" class="folio-textarea" formControlName="body" rows="6" [attr.maxlength]="2000"
+                        [attr.aria-invalid]="bad(note.controls.body) || null"
+                        [attr.aria-describedby]="bad(note.controls.body) ? 'note-body-error' : 'note-body-help'"></textarea>
+              @if (bad(note.controls.body)) {
+                <p class="folio-field__error" id="note-body-error">{{ note.controls.body.hasError('required') ? 'Write a few words first.' : 'A little more, please - ten characters at least.' }}</p>
+              } @else {
+                <p class="folio-field__help" id="note-body-help">Ten characters at least, two thousand at most.</p>
+              }
+            </div>
+
+            @if (mode() === 'reference') {
+              <div class="folio-field" role="radiogroup" aria-labelledby="note-rating-label" [attr.aria-describedby]="bad(note.controls.rating) ? 'note-rating-error' : null">
+                <span class="folio-field__label" id="note-rating-label">How was it, one to five @if (!policy().requiresRating) { <span class="opt">optional</span> }</span>
+                <div class="rating">
+                  @for (n of [1, 2, 3, 4, 5]; track n) {
+                    <label class="rating__mark" [class.rating__mark--on]="(note.controls.rating.value ?? 0) >= n">
+                      <input type="radio" formControlName="rating" [value]="n" [attr.aria-label]="n + ' out of 5'" />
+                      <span aria-hidden="true">{{ n }}</span>
+                    </label>
+                  }
+                </div>
+                @if (bad(note.controls.rating)) { <p class="folio-field__error" id="note-rating-error">Choose one to five.</p> }
+              </div>
+              <div class="folio-field">
+                <label class="folio-check"><input type="checkbox" formControlName="consentsToPublication" [attr.aria-invalid]="bad(note.controls.consentsToPublication) || null" />{{ consentLabel() }}</label>
+                @if (bad(note.controls.consentsToPublication)) { <p class="folio-field__error">A reference is shown on the site, so it needs your yes. For a private word, choose "A note to me".</p> }
+              </div>
+            } @else {
+              <label class="folio-check"><input type="checkbox" formControlName="consentsToPublication" />{{ consentLabel() }} I will ask before I do.</label>
+            }
+
+            <div class="trap" aria-hidden="true">
+              <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            @if (siteKey(); as key) {
+              <div class="check">
+                <folio-turnstile #noteCheck [siteKey]="key" (token)="noteToken.set($event)" (failed)="checkFailed.set(true)" />
+                @if (checkFailed()) {
+                  <p class="folio-field__error" role="alert">The human check did not load - something on this network or in the browser blocked it. Reload the page, or write to the email on this page.</p>
+                } @else if (noteNeedsCheck()) {
+                  <p class="folio-field__error" role="alert">One moment - the human check has not finished yet.</p>
+                } @else {
+                  <p class="folio-field__help"><folio-icon name="shield" />A quick check that you are a person, by Cloudflare.</p>
+                }
+              </div>
+            }
+
+            @if (noteState() === 'failed') {
+              <p class="folio-field__error form__problem" role="alert"><folio-icon name="alert" />{{ noteProblemText() }}</p>
+            }
+
+            <div class="form__actions">
+              <button class="folio-button folio-button--primary" type="submit" [disabled]="noteState() === 'sending'" [attr.aria-busy]="noteState() === 'sending' || null">
+                @if (noteState() !== 'sending') { <folio-icon name="send" /> }
+                {{ noteState() === 'sending' ? 'Sending' : mode() === 'reference' ? 'Send the reference' : 'Send the note' }}
+              </button>
+            </div>
+          </form>
         }
+      </section>
+    }
 
-        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="noteState() === 'sending'">
-          {{ noteState() === 'sending' ? 'Sending…' : mode() === 'reference' ? 'Send the reference' : 'Send the note' }}
-        </button>
-      </form>
-      } @else {
-        <div class="form">
-          <h2 class="form__title">Write to me</h2>
-          <p class="form__lead">Notes are closed for now.@if (hasEmail()) { Email reaches me the same.}</p>
-        </div>
-      }
-
-      @if (site.cvByEmail()) {
-      <form #cvForm class="form" [formGroup]="cv" (ngSubmit)="sendCv()" (focusin)="started('cv')" novalidate>
-        <h2 class="form__title">Send me the CV</h2>
-        <p class="form__lead">A private link to my CV and work, sent to your inbox. Or <a routerLink="/cv" [queryParams]="site.carried()">open the CV now</a> and print it.</p>
-
-        <label class="field">
-          <span class="field__label">Your name <em>optional</em></span>
-          <input class="field__input" type="text" formControlName="name" autocomplete="name" [attr.maxlength]="80" />
-        </label>
-        <label class="field">
-          <span class="field__label">Email</span>
-          <input class="field__input" type="email" formControlName="email" autocomplete="email" [attr.maxlength]="254"
-                 [attr.aria-invalid]="bad(cv.controls.email)" [attr.aria-describedby]="bad(cv.controls.email) ? 'cv-email-error' : null" />
-          @if (bad(cv.controls.email)) {
-            <span class="field__error" id="cv-email-error">{{ cv.controls.email.hasError('required') ? 'The address to send it to, please.' : 'That does not look like an email address.' }}</span>
-          }
-        </label>
-        <label class="field">
-          <span class="field__label">What is it for? <em>optional</em></span>
-          <input class="field__input" type="text" formControlName="context" [attr.maxlength]="500" placeholder="A backend role in Berlin, a Unity contract…" />
-        </label>
-        <div class="form__trap" aria-hidden="true">
-          <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
-        </div>
-        @if (siteKey(); as key) { <folio-turnstile #cvCheck [siteKey]="key" (token)="cvToken.set($event)" (failed)="checkFailed.set(true)" /> }
-        @if (checkFailed()) {
-          <p class="field__error" role="alert">The human check did not load. Reload the page, or <a routerLink="/cv" [queryParams]="site.carried()">open the CV</a> instead.</p>
-        } @else if (cvNeedsCheck()) {
-          <p class="field__error" role="alert">One moment - the human check above has not finished yet.</p>
-        }
+    @if (part() !== 'note' && site.cvByEmail()) {
+      <section class="block block--cv" aria-labelledby="cv-title">
+        <h2 class="block__title block__title--small" id="cv-title">Send me the CV</h2>
 
         @if (cvState() === 'sent') {
-          <p class="form__result form__result--ok" role="status"><folio-icon name="mail" />On its way. Check the inbox in a few minutes.</p>
-        } @else if (cvState() === 'failed') {
-          <p class="form__result form__result--bad" role="alert">
-            @if (cvProblem()?.code === 'cv.no_email_channel') {
-              This site cannot send email just now. <a routerLink="/cv" [queryParams]="site.carried()">The CV is here</a>, ready to print.
-            } @else {
-              {{ cvProblemText() }}
+          <div class="done" role="status" tabindex="-1" #cvDone>
+            <folio-icon class="done__mark" name="check-circle" />
+            <p class="done__title">On its way.</p>
+            <p class="done__text">A private link to the CV and the work, in the inbox within a few minutes.</p>
+            <button type="button" class="folio-button folio-button--small" (click)="cvState.set('idle'); cvToken.set(null)">Send to another address</button>
+          </div>
+        } @else {
+          <p class="block__lead">A private link to my CV and work, sent to your inbox. Or <a routerLink="/cv" [queryParams]="site.carried()">open the CV</a> and print it.</p>
+          <form #cvForm class="form" [formGroup]="cv" (ngSubmit)="sendCv()" (focusin)="started('cv')" novalidate>
+            <div class="folio-field">
+              <label class="folio-field__label" for="cv-email">Email</label>
+              <input id="cv-email" class="folio-input" type="email" formControlName="email" autocomplete="email" [attr.maxlength]="254"
+                     [attr.aria-invalid]="bad(cv.controls.email) || null" [attr.aria-describedby]="bad(cv.controls.email) ? 'cv-email-error' : null" />
+              @if (bad(cv.controls.email)) {
+                <p class="folio-field__error" id="cv-email-error">{{ cv.controls.email.hasError('required') ? 'The address to send it to, please.' : 'That does not look like an email address.' }}</p>
+              }
+            </div>
+            <div class="folio-field">
+              <label class="folio-field__label" for="cv-name">Your name <span class="opt">optional</span></label>
+              <input id="cv-name" class="folio-input" type="text" formControlName="name" autocomplete="name" [attr.maxlength]="80" />
+            </div>
+            <div class="folio-field">
+              <label class="folio-field__label" for="cv-context">What is it for? <span class="opt">optional</span></label>
+              <input id="cv-context" class="folio-input" type="text" formControlName="context" [attr.maxlength]="500" placeholder="A backend role in Berlin, a Unity contract" />
+            </div>
+            <div class="trap" aria-hidden="true">
+              <label>Website <input type="text" formControlName="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+            @if (siteKey(); as key) {
+              <div class="check">
+                <folio-turnstile #cvCheck [siteKey]="key" (token)="cvToken.set($event)" (failed)="checkFailed.set(true)" />
+                @if (checkFailed()) {
+                  <p class="folio-field__error" role="alert">The human check did not load. Reload the page, or <a routerLink="/cv" [queryParams]="site.carried()">open the CV</a> instead.</p>
+                } @else if (cvNeedsCheck()) {
+                  <p class="folio-field__error" role="alert">One moment - the human check has not finished yet.</p>
+                }
+              </div>
             }
-          </p>
-        }
 
-        <button class="folio-button folio-button--primary form__submit" type="submit" [disabled]="cvState() === 'sending'">
-          {{ cvState() === 'sending' ? 'Sending…' : 'Request the CV' }}
-        </button>
-      </form>
-      } @else {
-        <div class="form">
-          <h2 class="form__title">The CV</h2>
-          <p class="form__lead">This site does not send the CV by email. <a routerLink="/cv" [queryParams]="site.carried()">Open the CV</a> to read or print it.</p>
-        </div>
-      }
-    </div>
+            @if (cvState() === 'failed') {
+              <p class="folio-field__error form__problem" role="alert">
+                <folio-icon name="alert" />
+                @if (cvProblem()?.code === 'cv.no_email_channel') {
+                  <span>This site cannot send email just now. <a routerLink="/cv" [queryParams]="site.carried()">The CV is here</a>, ready to print.</span>
+                } @else {
+                  <span>{{ cvProblemText() }}</span>
+                }
+              </p>
+            }
+
+            <div class="form__actions">
+              <button class="folio-button" type="submit" [disabled]="cvState() === 'sending'" [attr.aria-busy]="cvState() === 'sending' || null">
+                @if (cvState() !== 'sending') { <folio-icon name="mail" /> }
+                {{ cvState() === 'sending' ? 'Sending' : 'Request the CV' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    }
   `,
   styles: `
-    :host { display: block; }
-    .forms { display: grid; gap: var(--folio-space-5); }
-    @media (min-width: 900px) { .forms { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-5) var(--folio-space-6); } }
+    :host { display: grid; gap: var(--folio-space-6); align-content: start; }
 
-    .form {
-      display: grid;
-      gap: var(--folio-space-3);
-      align-content: start;
-      padding-block-start: var(--folio-space-4);
-      border-block-start: 1px solid var(--folio-border);
-    }
-    .form__title { font-size: var(--folio-step-2); }
-    .form__lead { margin: 0 0 var(--folio-space-2); color: var(--folio-text-muted); }
-    .form__lead a { color: var(--folio-text); }
+    .block { display: grid; gap: var(--folio-space-4); align-content: start; min-inline-size: 0; }
+    .block__title { margin: 0; font-size: var(--folio-step-2); line-height: 1.2; letter-spacing: -0.01em; color: var(--folio-text-title); }
+    .block__title--small { font-size: var(--folio-step-1); }
+    .block__lead { margin: calc(-1 * var(--folio-space-2)) 0 0; color: var(--folio-text-muted); line-height: 1.5; }
+    .block__lead a, .folio-field__error a, .form__problem a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; }
+    .block__lead a:hover { color: var(--folio-accent); }
 
-    /* The two modes as two labelled choices, each a sentence: what it is and who reads it. */
-    .modes { display: grid; gap: var(--folio-space-2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-    .modes legend { padding: 0; margin-block-end: var(--folio-space-1); }
-    .mode { display: flex; gap: var(--folio-space-2); align-items: start; min-block-size: 44px; padding: var(--folio-space-2) var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); cursor: pointer; }
-    .mode input { margin-block-start: 0.3em; accent-color: var(--folio-accent); }
-    .mode span { display: grid; gap: 2px; }
-    .mode small { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .mode--on { border-color: var(--folio-text); }
-    .mode:has(:focus-visible) { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .form { display: grid; gap: var(--folio-space-4); }
+    .opt { margin-inline-start: 0.4em; font-weight: 400; color: var(--folio-text-faint); }
+    .pair { display: grid; gap: var(--folio-space-4); }
+    @media (min-width: 600px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-    .form__about { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2) var(--folio-space-3); margin: 0; color: var(--folio-text-muted); }
-    .form__about b { color: var(--folio-text); font-weight: 500; }
-    .form__unlink { font: inherit; font-size: var(--folio-step--1); color: var(--folio-text-muted); background: none; border: 0; padding: 0; min-block-size: 44px; text-decoration: underline; cursor: pointer; }
-
-    .field { display: grid; gap: var(--folio-space-1); }
-    .field__label { font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text); }
-    .field__label em { font-style: normal; font-weight: 400; color: var(--folio-text-muted); margin-inline-start: 0.35em; }
-    .field__input {
-      font: inherit;
-      color: var(--folio-text);
+    /* The two modes as a segmented control: one edge around both, the chosen one in ink. */
+    .modes { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+    .modes legend { padding: 0; margin-block-end: 6px; }
+    .segments {
+      display: inline-grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      justify-self: start;
+      inline-size: min(100%, 24rem);
+      padding: 3px;
+      gap: 3px;
+      border: 1px solid var(--folio-control);
+      border-radius: var(--folio-radius-control);
       background: var(--folio-surface);
-      border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
-      padding: var(--folio-space-2) var(--folio-space-3);
-      min-block-size: 44px;
-      inline-size: 100%;
-      transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
-    .field__input::placeholder { color: var(--folio-text-muted); opacity: 0.7; }
-    .field__input:hover { border-color: var(--folio-text-muted); }
-    .field__input:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-color: var(--folio-accent); }
-    .field__input[aria-invalid='true'] { border-color: var(--folio-accent); }
-    .field__input--area { resize: vertical; min-block-size: 8rem; line-height: 1.5; }
-    .field__error { margin: 0; font-size: var(--folio-step--1); color: var(--folio-accent); }
-    .field__error a { color: inherit; }
+    .segment {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-block-size: calc(var(--folio-control-height) - 8px);
+      padding-inline: var(--folio-space-3);
+      border-radius: calc(var(--folio-radius-control) - 3px);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--folio-text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
+    .segment input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; pointer-events: none; }
+    .segment:hover { color: var(--folio-text-title); }
+    .segment--on, .segment--on:hover { background: var(--folio-text-title); color: var(--folio-bg); }
+    .segment:has(:focus-visible) { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+
+    .about-piece { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2) var(--folio-space-3); margin: 0; color: var(--folio-text-muted); }
+    .about-piece b { color: var(--folio-text-title); font-weight: 600; }
 
     /* The rating, in reference mode only: five marks, the reached ones in ink. */
-    .rating { display: flex; gap: var(--folio-space-1); }
-    .rating__mark { position: relative; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); cursor: pointer; color: var(--folio-text-muted); font-weight: 500; }
+    .rating { display: flex; gap: var(--folio-space-2); }
+    .rating__mark {
+      position: relative; display: grid; place-items: center;
+      inline-size: var(--folio-control-height); block-size: var(--folio-control-height);
+      border: 1px solid var(--folio-control); border-radius: var(--folio-radius-control);
+      background: var(--folio-surface); color: var(--folio-text-muted); font-weight: 500; cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
+    .rating__mark:hover { border-color: var(--folio-text-title); color: var(--folio-text-title); }
     .rating__mark input { position: absolute; opacity: 0; inline-size: 0; block-size: 0; }
-    .rating__mark--on { background: var(--folio-text); color: var(--folio-bg); border-color: var(--folio-text); }
+    .rating__mark--on, .rating__mark--on:hover { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
     .rating__mark:has(:focus-visible) { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 
-    .check { display: flex; gap: var(--folio-space-2); align-items: start; color: var(--folio-text-muted); font-size: var(--folio-step--1); min-block-size: 44px; }
-    .check input { inline-size: 18px; block-size: 18px; margin-block-start: 0.15em; accent-color: var(--folio-accent); }
+    .folio-check { align-items: flex-start; padding-block: 12px; min-block-size: 0; color: var(--folio-text-muted); line-height: 1.45; }
+    .folio-check input { margin-block-start: 1px; }
 
-    .form__submit { justify-self: start; }
+    .check { display: grid; gap: 6px; }
+    .check .folio-field__help { display: inline-flex; align-items: center; gap: 6px; }
+    .check folio-icon, .form__problem folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
+    .form__problem { display: flex; gap: 6px; align-items: flex-start; font-size: var(--folio-step--1); }
+    .form__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
 
     /* The honeypot: out of sight and out of the tab order, but in the DOM a script reads. */
-    .form__trap { position: absolute; inset-inline-start: -10000px; inline-size: 1px; block-size: 1px; overflow: hidden; }
+    .trap { position: absolute; inset-inline-start: -10000px; inline-size: 1px; block-size: 1px; overflow: hidden; }
 
-    .form__result { display: inline-flex; align-items: center; gap: 0.5em; margin: 0; }
-    .form__result--ok { color: var(--folio-text); }
-    .form__result--ok folio-icon { color: var(--folio-text-muted); }
-    .form__result--bad { color: var(--folio-accent); display: block; }
-    .form__result--bad a { color: inherit; }
+    /* Sent: the form gives way to what happened and the way to write again. */
+    .done { display: grid; gap: var(--folio-space-2); justify-items: start; padding-block: var(--folio-space-4); border-block: 1px solid var(--folio-border); outline: none; }
+    .done__mark { inline-size: 24px; block-size: 24px; color: var(--folio-accent); }
+    .done__title { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-1); font-weight: 600; color: var(--folio-text-title); }
+    .done__text { margin: 0 0 var(--folio-space-2); color: var(--folio-text-muted); max-inline-size: 46ch; }
   `
 })
 export class ContactForms {
@@ -291,9 +338,13 @@ export class ContactForms {
   readonly portfolio = input.required<PublicPortfolio>();
   /** The piece the reader came from (`?about=` its slug), when they came to say something about it. */
   readonly about = input<string | null>(null);
+  /** Which form this instance draws: the note, the CV request, or both. */
+  readonly part = input<'note' | 'cv' | 'both'>('both');
 
   private readonly noteForm = viewChild<ElementRef<HTMLFormElement>>('noteForm');
   private readonly cvForm = viewChild<ElementRef<HTMLFormElement>>('cvForm');
+  private readonly noteDoneEl = viewChild<ElementRef<HTMLElement>>('noteDone');
+  private readonly cvDoneEl = viewChild<ElementRef<HTMLElement>>('cvDone');
 
   readonly note = this.fb.group({
     authorName: [''],
@@ -352,6 +403,8 @@ export class ContactForms {
   readonly cvProblem = signal<ApiProblem | null>(null);
   /** Set by a send, so every field says what is wrong with it at once. */
   private readonly tried = signal({ note: false, cv: false });
+  /** What was sent, for the confirmation: which mode, and whether there is an address to answer. */
+  private readonly sentNote = signal<{ reference: boolean; email: boolean }>({ reference: false, email: false });
 
   constructor() {
     this.site.wantAllWork();
@@ -369,6 +422,9 @@ export class ContactForms {
       c.consentsToPublication.setValidators(reference ? [Validators.requiredTrue] : []);
       for (const ctl of [c.authorName, c.authorEmail, c.rating, c.consentsToPublication]) ctl.updateValueAndValidity({ emitEvent: false });
     });
+    // Sent: focus moves to the confirmation, so a screen reader hears it and the keyboard is not lost.
+    effect(() => { if (this.noteState() === 'sent') setTimeout(() => this.noteDoneEl()?.nativeElement.focus()); });
+    effect(() => { if (this.cvState() === 'sent') setTimeout(() => this.cvDoneEl()?.nativeElement.focus()); });
   }
 
   setMode(mode: NoteMode): void {
@@ -394,11 +450,17 @@ export class ContactForms {
     return control.invalid && (control.touched || this.tried()[form]);
   }
 
-  readonly noteSent = computed(() => {
-    if (this.mode() !== 'reference') return 'Sent. I read every note, and answer the ones with an email.';
-    return this.policy().requiresApproval
-      ? 'Thank you. It appears under References once I have read it.'
-      : 'Thank you. It is under References now.';
+  /** The confirmation in place of the form: received, and where the answer goes - or thanks. */
+  readonly noteConfirm = computed(() => {
+    const s = this.sentNote();
+    if (s.reference) {
+      return this.policy().requiresApproval
+        ? { title: 'Thank you.', text: 'It appears under References once I have read it.' }
+        : { title: 'Thank you.', text: 'It is under References now.' };
+    }
+    return s.email
+      ? { title: 'Received.', text: 'I read every note, and the answer goes to your email.' }
+      : { title: 'Thank you.', text: 'I read every note.' };
   });
 
   readonly noteProblemText = computed(() => problemText(this.noteProblem(), 'It did not go through. Try once more.'));
@@ -408,6 +470,14 @@ export class ContactForms {
     if (this.begun.has(form)) return;
     this.begun.add(form);
     this.beacon.event('FormStarted', form);
+  }
+
+  /** Back to an empty form after a send. */
+  writeAnother(): void {
+    this.noteToken.set(null);
+    this.noteProblem.set(null);
+    this.noteState.set('idle');
+    setTimeout(() => this.noteForm()?.nativeElement.querySelector<HTMLElement>('textarea')?.focus());
   }
 
   sendNote(): void {
@@ -437,6 +507,7 @@ export class ContactForms {
       turnstileToken: this.noteToken()
     }).subscribe({
       next: () => {
+        this.sentNote.set({ reference, email: !!v.authorEmail.trim() });
         this.noteState.set('sent');
         this.sent.add('note');
         this.note.reset();
