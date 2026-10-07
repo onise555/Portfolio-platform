@@ -120,6 +120,11 @@
 .row__logo {
   grid-area: logo;
   align-self: start;
+}
+/* The owner's own mark (a media image) or an icon on the same 44px tile the brand draws. A brand
+   tile draws itself - its ground, its edge and the glyph in the brand's own colour - so nothing
+   here may set its colour or its background. */
+.row__logo:not(folio-brand) {
   display: grid;
   place-items: center;
   inline-size: 44px;
@@ -129,12 +134,10 @@
   background: var(--folio-raised);
   overflow: hidden;
   color: var(--folio-text-muted);
-  font-family: var(--folio-font-display);
-  font-weight: 600;
   user-select: none;
 }
 .row__logo folio-media { inline-size: 100%; block-size: 100%; }
-folio-brand.row__logo { --brand-size: 44px; border-radius: var(--folio-radius-tile); }
+folio-brand.row__logo { --brand-size: 44px; }
 
 .row__title {
   grid-area: title;
