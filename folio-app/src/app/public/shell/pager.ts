@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 
 /** The server's paged shape, whatever the row. */
 export interface Paged {
@@ -26,41 +27,35 @@ export interface Paged {
  */
 @Component({
   selector: 'folio-pager',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = page();
     @if (p.totalPages > 1) {
       <nav class="pager" [attr.aria-label]="label()">
         @if (link()) {
-          @if (p.hasPrevious) { <a class="pager__step" [routerLink]="[]" [queryParams]="{ page: p.pageNumber - 1 }" queryParamsHandling="merge" rel="prev">{{ previous() }}</a> }
-          @else { <span class="pager__step pager__step--off" aria-hidden="true">{{ previous() }}</span> }
+          @if (p.hasPrevious) { <a class="folio-button pager__step" [routerLink]="[]" [queryParams]="{ page: p.pageNumber - 1 }" queryParamsHandling="merge" rel="prev"><folio-icon name="chevron-left" />{{ previous() }}</a> }
+          @else { <span class="folio-button pager__step pager__step--off" aria-hidden="true"><folio-icon name="chevron-left" />{{ previous() }}</span> }
         } @else {
-          <button type="button" class="pager__step" [disabled]="!p.hasPrevious" (click)="go.emit(p.pageNumber - 1)">{{ previous() }}</button>
+          <button type="button" class="folio-button pager__step" [disabled]="!p.hasPrevious" (click)="go.emit(p.pageNumber - 1)"><folio-icon name="chevron-left" />{{ previous() }}</button>
         }
 
         <span class="pager__where" aria-live="polite">{{ range() }} of {{ p.totalCount }}</span>
 
         @if (link()) {
-          @if (p.hasNext) { <a class="pager__step" [routerLink]="[]" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge" rel="next">{{ next() }}</a> }
-          @else { <span class="pager__step pager__step--off" aria-hidden="true">{{ next() }}</span> }
+          @if (p.hasNext) { <a class="folio-button pager__step" [routerLink]="[]" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge" rel="next">{{ next() }}<folio-icon name="chevron-right" /></a> }
+          @else { <span class="folio-button pager__step pager__step--off" aria-hidden="true">{{ next() }}<folio-icon name="chevron-right" /></span> }
         } @else {
-          <button type="button" class="pager__step" [disabled]="!p.hasNext" (click)="go.emit(p.pageNumber + 1)">{{ next() }}</button>
+          <button type="button" class="folio-button pager__step" [disabled]="!p.hasNext" (click)="go.emit(p.pageNumber + 1)">{{ next() }}<folio-icon name="chevron-right" /></button>
         }
       </nav>
     }
   `,
   styles: `
+    /* The steps are the site's secondary buttons (styles.css); a step that leads nowhere fades. */
     .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); padding-block: var(--folio-space-4); }
-    .pager__step {
-      display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: var(--folio-space-3);
-      font: inherit; font-weight: 500; color: var(--folio-text); background: none;
-      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); text-decoration: none; cursor: pointer;
-    }
-    .pager__step:hover:not(:disabled) { border-color: var(--folio-text); }
-    .pager__step:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .pager__step:disabled, .pager__step--off { color: var(--folio-text-muted); opacity: 0.5; cursor: default; }
-    .pager__where { font-size: var(--folio-step--1); color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
+    .pager__step--off { opacity: 0.45; cursor: default; pointer-events: none; }
+    .pager__where { font-size: 0.8125rem; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
   `
 })
 export class Pager {

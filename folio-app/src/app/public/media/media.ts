@@ -55,10 +55,11 @@ import { averageColor, toDataUrl } from '../../core/media/blurhash';
     }
   `,
   styles: `
+    /* Until the picture arrives its box is the sunk ground (or its own average colour). */
     :host {
       display: block;
       overflow: hidden;
-      background-color: var(--folio-surface);
+      background-color: var(--folio-sunk);
       background-size: cover;
       background-position: center;
     }
