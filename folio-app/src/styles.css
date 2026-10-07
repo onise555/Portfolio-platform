@@ -93,8 +93,9 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
 
 /*
  * Glass. A panel is the surface colour at 82% over a blur, with a one-pixel light along its
- * top edge; behind the page a faint, fixed light sits high on the left so that panels have
- * something to blur as they pass over it. Under reduced transparency the panel is opaque.
+ * top edge; behind the page the dusk sky - lilac high on the left, periwinkle on the right, the
+ * last warm light low - so that panels have something to blur as they pass over it. Under
+ * reduced transparency the panel is opaque.
  */
 :root {
   --folio-panel: color-mix(in oklab, var(--folio-surface) 82%, transparent);
@@ -107,9 +108,17 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
 body {
   background-color: var(--folio-bg);
   background-image:
-    radial-gradient(72rem 40rem at 14% -10%, color-mix(in oklab, var(--folio-text) 7%, transparent), transparent 70%),
-    radial-gradient(48rem 32rem at 100% 40%, color-mix(in oklab, var(--folio-accent) 5%, transparent), transparent 70%);
+    radial-gradient(70rem 42rem at 8% -12%, color-mix(in oklab, var(--folio-accent-solid) 13%, transparent), transparent 68%),
+    radial-gradient(52rem 34rem at 100% 18%, color-mix(in oklab, var(--folio-accent-2) 8%, transparent), transparent 70%),
+    radial-gradient(60rem 30rem at 70% 110%, color-mix(in oklab, var(--folio-horizon-glow) 7%, transparent), transparent 70%);
   background-attachment: fixed;
+}
+/* At night a 2% photographic grain, so the dark reads as paper and not as plastic. */
+@media (prefers-color-scheme: dark) {
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }
 
 /*

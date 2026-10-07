@@ -11,16 +11,29 @@
  */
 
 :root {
-  /* ---- colour: grey paper, black ink, and one red ----------------------------
-     The red is the beacon on the radio tower in the Signal Loss cover - the one colour in
-     the owner's work that is not a neutral. It appears rarely: a dot, a chosen word, a link
-     under the pointer. Never on a button face, never as a background. */
-  --folio-bg: #F4F4F2;
+  /* ---- colour: the blue hour -----------------------------------------------------------
+     The minutes after sunset in the owner's own work - Signal Loss's tower, The Quiet Hour's
+     winter Tbilisi. Cool paper and violet-tinted ink carry the page; lilac is action;
+     periwinkle gives a gradient its depth; the horizon is the last light, used only where
+     something is alive (the open-to-work dot, an award, the end of the signal line).
+     Text is a hierarchy of four inks, not one grey. Every pair below is measured, WCAG AA. */
+  --folio-bg: #F7F5FB;
   --folio-surface: #FFFFFF;
-  --folio-text: #161616;
-  --folio-text-muted: #5F5F5B;
-  --folio-accent: #C8102E;      /* 5.3:1 on the page, 5.6:1 on surface */
-  --folio-border: #DDDDD8;
+  --folio-raised: #F0EDF6;          /* hover, chips, skeletons, table heads */
+  --folio-sunk: #E9E5F1;            /* behind a picture that is still arriving */
+  --folio-border: #E1DDEA;          /* hairlines between things (decorative) */
+  --folio-control: #8D889C;         /* the edge of a field or a quiet button: 3.4:1 on surface */
+  --folio-text-title: #15121F;      /* headings, names: 18.5:1 */
+  --folio-text: #2B2738;            /* reading text: 14.5:1 */
+  --folio-text-muted: #5A5470;      /* secondary lines: 7.2:1 */
+  --folio-text-faint: #6A6480;      /* meta, dates, captions: 5.6:1 */
+  --folio-accent: #5B47B5;          /* lilac - links, active, focus: 7.0:1 */
+  --folio-accent-solid: #654DC4;    /* a filled control under white text: 6.2:1 */
+  --folio-accent-soft: #EFEAFD;     /* a quiet lilac ground for chips and soft buttons */
+  --folio-accent-2: #3F52CF;        /* periwinkle - the second stop of a gradient: 6.3:1 */
+  --folio-horizon: #A84E26;         /* the last light, as text: 5.6:1 */
+  --folio-horizon-glow: #F2A57E;    /* the last light, as a dot or a line */
+  --folio-focus: #9B88EC;
 
   /* ---- type: a major third (1.25), so five steps stay within reading distance -----
      Body 16-17px, headings from 20 to 48. Nothing on a page is larger than the name. */
@@ -65,14 +78,31 @@
  */
 @media (prefers-color-scheme: dark) {
   :root {
-    --folio-bg: #111111;
-    --folio-surface: #1A1A1A;
-    --folio-text: #ECECE8;
-    --folio-text-muted: #9A9A94;
-    --folio-accent: #FF4D57;
-    --folio-border: #2A2A2A;
+    --folio-bg: #0E0C16;
+    --folio-surface: #16131F;
+    --folio-raised: #1E1A2A;
+    --folio-sunk: #0A0910;
+    --folio-border: #2C2740;
+    --folio-control: #6E6787;       /* 3.5:1 on surface */
+    --folio-text-title: #F4F1FF;    /* 16.5:1 */
+    --folio-text: #D9D5E8;          /* 12.8:1 */
+    --folio-text-muted: #A9A3C2;    /* 7.6:1 */
+    --folio-text-faint: #8F89A8;    /* 5.5:1 */
+    --folio-accent: #C3B5FF;        /* 9.9:1 */
+    --folio-accent-solid: #6E56CF;  /* white text 5.4:1 */
+    --folio-accent-soft: #241D3E;
+    --folio-accent-2: #A9B4FF;      /* 9.3:1 */
+    --folio-horizon: #F3A983;       /* 9.4:1 */
+    --folio-horizon-glow: #F2A57E;
+    --folio-focus: #8B78E0;
   }
 }
+
+/*
+ * The night is the site's own, not an inverted day: the surfaces lighten a step at a time
+ * (bg, surface, raised), edges replace shadows, and nothing is pure black - the ink keeps a
+ * violet cast so a photograph's own darks read as darker than the page around them.
+ */
 
 /*
  * Reduced motion is not a nicety here. The domain refuses to store a motion-heavy spec without
