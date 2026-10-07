@@ -55,26 +55,28 @@ import { PageState } from './page-state';
         </ul>
       </section>
     } @else {
-      <folio-page-state [problem]="site.architectureProblem()" loading="Reading how this site is built…" shape="list" />
+      <folio-page-state [problem]="site.architectureProblem()" loading="Reading how this site is built" shape="list" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding: var(--folio-space-5) var(--folio-space-4) var(--folio-space-6); }
-    .col__head { display: grid; gap: var(--folio-space-3); max-inline-size: 62ch; margin-block-end: var(--folio-space-5); }
-    .col__title { font-size: var(--folio-step-4); }
-    .col__summary { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.5; }
-    .col__part { padding-block: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); display: grid; gap: var(--folio-space-3); }
-    .col__part h2 { font-size: var(--folio-step-2); }
-    .layers { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--folio-space-4); }
-    .layer { display: grid; gap: 2px; }
-    .small { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .rules { margin: 0; display: grid; gap: var(--folio-space-2); max-inline-size: 72ch; }
-    .rule { display: grid; gap: 2px; }
-    .rule dt { font-weight: 500; }
+    :host { display: block; max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter)); margin-inline: auto; padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section); }
+    .col__head { display: grid; gap: var(--folio-space-3); max-inline-size: 46rem; padding-block-end: var(--folio-space-5); }
+    .col__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; }
+    .col__summary { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.5; text-wrap: pretty; }
+    /* Each part as a section: the title in a rail on a wide screen, the content beside it. */
+    .col__part { display: grid; gap: var(--folio-space-4) var(--folio-space-5); padding-block: calc(var(--folio-section) / 2); border-block-start: 1px solid var(--folio-border); }
+    @media (min-width: 960px) { .col__part { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } .col__part > :not(h2) { grid-column: 2; } }
+    .col__part h2 { margin: 0; font-size: var(--folio-step-2); line-height: 1.2; letter-spacing: -0.01em; color: var(--folio-text-title); }
+    .layers, .rules { margin: 0; padding: 0; list-style: none; display: grid; border-block-start: 1px solid var(--folio-border); }
+    .layer, .rule { display: grid; gap: 2px; padding-block: var(--folio-space-3); border-block-end: 1px solid var(--folio-border); }
+    .layer b, .rule dt { font-weight: 600; color: var(--folio-text-title); }
+    .layer span { color: var(--folio-text); }
+    .small { color: var(--folio-text-faint); font-size: var(--folio-step--1); }
     .rule dd { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .col__total { margin: 0; }
-    .suites { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-1); max-inline-size: 28rem; }
-    .suites li { display: flex; justify-content: space-between; gap: var(--folio-space-3); border-block-end: 1px solid var(--folio-border); padding-block: var(--folio-space-1); font-variant-numeric: tabular-nums; }
+    .col__total { margin: 0; color: var(--folio-text-muted); }
+    .suites { margin: 0; padding: 0; list-style: none; display: grid; max-inline-size: 32rem; border-block-start: 1px solid var(--folio-border); }
+    .suites li { display: flex; justify-content: space-between; gap: var(--folio-space-3); border-block-end: 1px solid var(--folio-border); padding-block: var(--folio-space-2); }
+    .suites b { font-family: var(--folio-font-mono); font-weight: 500; color: var(--folio-text-title); font-variant-numeric: tabular-nums; }
   `
 })
 export class Colophon {

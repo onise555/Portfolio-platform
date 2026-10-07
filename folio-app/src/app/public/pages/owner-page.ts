@@ -43,16 +43,16 @@ const LEADS: Record<string, string> = {
     } @else if (missing()) {
       <folio-not-found />
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the page…" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the page" shape="text" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding: var(--folio-space-5) var(--folio-space-4) var(--folio-space-6); }
-    .page__head { display: grid; gap: var(--folio-space-2); padding-block-end: var(--folio-space-4); max-inline-size: 60ch; }
-    .page__title { font-size: var(--folio-step-4); }
-    .page__lead { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step-1); }
+    :host { display: block; max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter)); margin-inline: auto; padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section); }
+    .page__head { display: grid; gap: var(--folio-space-3); padding-block-end: var(--folio-space-5); margin-block-end: var(--folio-space-5); border-block-end: 1px solid var(--folio-border); max-inline-size: 46rem; }
+    .page__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; }
+    .page__lead { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step-1); line-height: 1.45; }
     /* The legal pages: a narrower column and a smaller title, because they are read, not shown. */
-    .page--Privacy, .page--Imprint { max-inline-size: 62ch; }
+    .page--Privacy, .page--Imprint { max-inline-size: var(--folio-page-narrow); }
     .page--Privacy .page__title, .page--Imprint .page__title { font-size: var(--folio-step-3); }
   `
 })

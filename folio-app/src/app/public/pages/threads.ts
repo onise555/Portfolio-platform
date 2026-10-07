@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { WorkCard } from 'design';
+import { Icon, WorkCard } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, Thread, ThreadEvidence, WorkItemSummary } from '../../core/api/models';
@@ -35,7 +35,7 @@ function followable(t: Thread): boolean {
  */
 @Component({
   selector: 'folio-thread',
-  imports: [RouterLink, WorkCard],
+  imports: [RouterLink, WorkCard, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let t = thread();
@@ -71,11 +71,11 @@ function followable(t: Thread): boolean {
                 [publishedAt]="w.publishedAt ?? null"
                 [language]="w.primaryLanguage" />
             } @else {
-              <a class="evidence__piece" [href]="link(e)">{{ w.title }}</a>
+              <a class="evidence__piece" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">{{ w.title }}</a>
             }
             <p class="evidence__note">{{ e.note }}</p>
             @if (e.anchorBlockId && full()) {
-              <a class="evidence__anchor" [href]="link(e)">The part that shows it</a>
+              <a class="folio-link evidence__anchor" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">The part that shows it <folio-icon name="arrow" /></a>
             }
           </li>
         }
@@ -84,20 +84,26 @@ function followable(t: Thread): boolean {
   `,
   styles: `
     .thread { display: grid; gap: var(--folio-space-3); }
-    .thread__title { font-size: var(--folio-step-2); }
-    :host(.thread--full) .thread__title { font-size: var(--folio-step-4); }
-    .thread__title a { text-decoration: none; }
-    .thread__title a:hover { text-decoration: underline; }
-    .thread__claim { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); max-inline-size: 60ch; line-height: 1.45; }
-    .thread__evidence { list-style: none; margin: var(--folio-space-3) 0 0; padding: 0; display: grid; gap: var(--folio-space-4); }
-    :host(.thread--full) .thread__evidence { grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
-    .evidence { display: grid; gap: var(--folio-space-2); align-content: start; }
+    .thread__title { margin: 0; font-size: var(--folio-step-2); line-height: 1.2; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: balance; }
+    :host(.thread--full) .thread__title { font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; }
+    .thread__title a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .thread__title a:hover { color: var(--folio-accent); }
+    .thread__claim { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); max-inline-size: 60ch; line-height: 1.45; text-wrap: pretty; }
+    /* The index: the evidence as rows on one ruled list; the throughline's page: as cards. */
+    .thread__evidence { list-style: none; margin: var(--folio-space-3) 0 0; padding: 0; display: grid; border-block-start: 1px solid var(--folio-border); }
+    :host(.thread--full) .thread__evidence { border: 0; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
+    .evidence { display: grid; grid-template-columns: minmax(8rem, 3fr) minmax(0, 9fr); gap: var(--folio-space-1) var(--folio-space-3); align-items: baseline; padding-block: var(--folio-space-3); border-block-end: 1px solid var(--folio-border); }
+    :host(.thread--full) .evidence { grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-2); align-content: start; padding: 0; border: 0; }
+    @media (max-width: 599px) { .evidence { grid-template-columns: minmax(0, 1fr); } }
     .evidence p { margin: 0; }
-    .evidence__lens { font-size: var(--folio-step--1); color: var(--folio-accent); }
-    .evidence__piece { font-weight: 500; min-block-size: 44px; display: inline-flex; align-items: center; }
-    .evidence__note { color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+    .evidence__lens { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .evidence__piece { grid-column: 2; font-weight: 600; color: var(--folio-text-title); text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .evidence__piece:hover { color: var(--folio-accent); }
+    .evidence__note { grid-column: 2; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+    :host(.thread--full) .evidence__note, :host(.thread--full) .evidence__piece { grid-column: auto; }
+    @media (max-width: 599px) { .evidence__piece, .evidence__note { grid-column: auto; } }
     .evidence__gone { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .evidence__anchor { font-size: var(--folio-step--1); min-block-size: 44px; display: inline-flex; align-items: center; }
+    .evidence__anchor { min-block-size: 44px; font-size: var(--folio-step--1); }
   `,
   host: { '[class.thread--full]': 'full()' }
 })
@@ -117,6 +123,16 @@ export class ThreadView {
     return cardCover(w.coverImage, this.inBrowser);
   }
 
+  /** The piece's address, for a router link. */
+  path(e: ThreadEvidence): string {
+    return `/work/${e.work?.slug ?? ''}`;
+  }
+
+  /** The block the note is about, when there is one. */
+  fragment(e: ThreadEvidence): string | undefined {
+    return e.anchorBlockId ? `block-${e.anchorBlockId}` : undefined;
+  }
+
   /** The piece, and the block the note is about when there is one. */
   link(e: ThreadEvidence): string {
     const slug = e.work?.slug ?? '';
@@ -127,7 +143,7 @@ export class ThreadView {
 /** `/threads` - every throughline, in the owner's order. */
 @Component({
   selector: 'folio-threads-page',
-  imports: [ThreadView, PageState, RouterLink],
+  imports: [ThreadView, PageState, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page__head">
@@ -138,20 +154,21 @@ export class ThreadView {
       @for (t of list; track t.id) {
         <folio-thread class="page__thread" [thread]="t" />
       } @empty {
-        <p class="page__empty">No throughlines are written yet. <a routerLink="/work" [queryParams]="site.carried()">See the work</a></p>
+        <div class="page__empty"><p>No throughlines are written yet.</p><a class="folio-link" routerLink="/work" [queryParams]="site.carried()">See the work <folio-icon name="arrow" /></a></div>
       }
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines…" shape="list" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines" shape="list" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); padding-block-end: var(--folio-space-6); }
-    .page__head { display: grid; gap: var(--folio-space-2); padding-block: var(--folio-space-5) var(--folio-space-4); }
-    .page__title { font-size: var(--folio-step-4); }
-    .page__lead { margin: 0; color: var(--folio-text-muted); max-inline-size: 60ch; }
-    .page__thread { display: block; padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .page__empty { color: var(--folio-text-muted); }
-    .page__empty a { color: var(--folio-text); display: inline-flex; align-items: center; min-block-size: 44px; }
+    :host { display: block; max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter)); margin-inline: auto; padding-inline: var(--folio-gutter); padding-block-end: var(--folio-section); }
+    .page__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5); max-inline-size: 46rem; }
+    .page__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); }
+    .page__lead { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); max-inline-size: 60ch; }
+    .page__thread { display: block; padding-block: calc(var(--folio-section) / 2); border-block-start: 1px solid var(--folio-border); }
+    .page__empty { display: grid; gap: var(--folio-space-2); justify-items: start; color: var(--folio-text-muted); }
+    .page__empty p { margin: 0; }
+    .page__empty a { min-block-size: 44px; }
   `
 })
 export class ThreadsPage {
@@ -192,22 +209,22 @@ export class ThreadsPage {
 /** `/threads/{slug}` - one throughline, its evidence as cards. */
 @Component({
   selector: 'folio-thread-page',
-  imports: [ThreadView, PageState, NotFound, RouterLink],
+  imports: [ThreadView, PageState, NotFound, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (thread(); as t) {
       <folio-thread [thread]="t" [full]="true" />
-      <p class="page__back"><a routerLink="/threads" [queryParams]="site.carried()">Every throughline</a></p>
+      <p class="page__back"><a class="folio-link" routerLink="/threads" [queryParams]="site.carried()">Every throughline <folio-icon name="arrow" /></a></p>
     } @else if (missing()) {
       <folio-not-found />
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughline…" shape="grid" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughline" shape="grid" />
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding: var(--folio-space-5) var(--folio-space-4) var(--folio-space-6); }
-    .page__back { margin-block-start: var(--folio-space-6); font-weight: 500; }
-    .page__back a { display: inline-flex; align-items: center; min-block-size: 44px; }
+    :host { display: block; max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter)); margin-inline: auto; padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section); }
+    .page__back { margin: var(--folio-section) 0 0; padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+    .page__back a { min-block-size: 44px; }
   `
 })
 export class ThreadPage {
