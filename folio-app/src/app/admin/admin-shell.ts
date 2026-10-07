@@ -291,7 +291,7 @@ export class AdminShell {
       { key: 'inbox', label: 'Inbox', icon: 'inbox', path: '/admin/feedback' },
       { key: 'visits', label: 'Visits', icon: 'chart', path: '/admin/visits' },
       { key: 'share', label: 'Share links', icon: 'share', path: '/admin/share-links' },
-      { key: 'assistant', label: 'Assistant', icon: 'bot', path: '/admin/studio/assistant' }
+      { key: 'assistant', label: 'Conversations', icon: 'message', path: '/admin/studio/assistant' }
     ] },
     { title: 'Site', sections: [
       { key: 'site', label: 'Site settings', icon: 'website', path: '/admin/site', tabs: [
@@ -310,7 +310,7 @@ export class AdminShell {
       ] }
     ] },
     { title: 'You', sections: [
-      { key: 'copilot', label: 'Copilot', icon: 'sparkles', path: '/admin/studio/copilot' },
+      { key: 'copilot', label: 'Insights', icon: 'sparkles', path: '/admin/studio/copilot' },
       { key: 'notifications', label: 'Notifications', icon: 'bell', path: '/admin/notifications' },
       { key: 'account', label: 'Account & security', icon: 'shield', path: '/admin/account', tabs: [
         { label: 'Account & security', path: '/admin/account', exact: true },
