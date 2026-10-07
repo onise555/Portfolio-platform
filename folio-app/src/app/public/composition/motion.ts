@@ -63,7 +63,7 @@ export class FolioMotion {
     for (const asked of specs) {
       const spec = asked ? (reduced ? asked.reducedMotionFallback ?? null : asked) : null;
       if (!spec || !spec.tracks?.length) continue;
-      this.play(spec, this.targets());
+      new MotionPlayer(this.document, { push: fn => this.teardown.push(fn) }).play(spec, this.targets());
     }
   }
 
@@ -78,8 +78,17 @@ export class FolioMotion {
     const items = el.querySelector('.spec-items');
     return Array.from((items ?? el).children) as HTMLElement[];
   }
+}
 
-  private play(spec: MotionSpec, targets: HTMLElement[]): void {
+/**
+ * One spec played on a set of elements, every animation and listener it starts handed to
+ * `teardown`. The directive uses it for a section's or a block's motion; `LayoutBehaviours`
+ * uses it for a card spec's motions on the items of any list.
+ */
+export class MotionPlayer {
+  constructor(private readonly document: Document, private readonly teardown: { push(fn: () => void): unknown }) {}
+
+  play(spec: MotionSpec, targets: HTMLElement[]): void {
     const { keyframes, duration } = compose(spec.tracks);
     if (!keyframes.length || duration <= 0) return;
     const delays = stagger(spec, targets.length);

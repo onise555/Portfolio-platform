@@ -7,6 +7,7 @@ import { CardSpec, LIMITS, LayoutSpec, MotionSpec, Section, SiteApi, SpecPreset,
 import { AdminEnums } from '../shared/enums';
 import { ChipOption, ChipPicker } from '../shared/chip-picker';
 import { CardSpecForm } from '../shared/composition/card-spec-form';
+import { CompositionPreview } from '../shared/composition/composition-preview';
 import { LayoutSpecForm } from '../shared/composition/layout-spec-form';
 import { LensSpecForm } from '../shared/composition/lens-spec-form';
 import { MotionSpecForm } from '../shared/composition/motion-spec-form';
@@ -80,7 +81,7 @@ let nextUid = 1;
  */
 @Component({
   selector: 'folio-admin-sections',
-  imports: [ChipPicker, CardSpecForm, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
+  imports: [ChipPicker, CardSpecForm, CompositionPreview, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../admin.css', '../shared/composition/composition.css'],
   template: `
@@ -186,7 +187,7 @@ let nextUid = 1;
                         @case ('layout') { <folio-layout-spec-form [spec]="r.draft.layout" (specChange)="setPart(i, 'layout', $event)" noneText="No layout of its own: the kind's default arrangement." addText="Give it a layout" /> }
                         @case ('motion') { <folio-motion-spec-form [spec]="r.draft.motion" (specChange)="setPart(i, 'motion', $event)" noneText="No motion: the band rests where it is drawn." addText="Give it motion" /> }
                         @case ('style') { <folio-style-spec-form [spec]="r.draft.style" (specChange)="setPart(i, 'style', $event)" noneText="No style of its own: the theme decides." addText="Give it a style" /> }
-                        @case ('card') { <folio-card-spec-form [spec]="r.draft.card" (specChange)="setPart(i, 'card', $event)" noneText="No card of its own: the standard work card." addText="Design the card" /> }
+                        @case ('card') { <folio-card-spec-form [spec]="r.draft.card" (specChange)="setPart(i, 'card', $event)" noneText="No card of its own: the standard card." addText="Design the card" /> }
                       }
                       @if (partChanged(r, part)) {
                         <div class="actions">
@@ -199,6 +200,10 @@ let nextUid = 1;
                   </div>
                 </details>
               }
+              <div class="actions">
+                <button class="button button--quiet" type="button" (click)="togglePreview(r.uid)" [attr.aria-expanded]="previewing().has(r.uid)">{{ previewing().has(r.uid) ? 'Hide the preview' : 'Preview this section' }}</button>
+              </div>
+              @if (previewing().has(r.uid)) { <folio-composition-preview [section]="previewOf(r)" /> }
             </details>
 
             @if (r.error) { <p class="note note--bad" role="alert">{{ r.error }}</p> }
@@ -264,6 +269,9 @@ export class SectionsEditor {
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
   readonly removing = signal<number | null>(null);
   readonly addKind = signal<string>('Work');
+  /** The rows whose preview is open, by uid; a preview reads the public site, so it is built only on request. */
+  readonly previewing = signal<ReadonlySet<number>>(new Set());
+  private readonly previews = new WeakMap<Row, Section>();
 
   readonly disciplineOptions = computed<ChipOption[]>(() => this.disciplines().map(d => ({ id: d.id, name: d.name })));
   readonly tagOptions = computed<ChipOption[]>(() => this.tags().map(t => ({ id: t.id, name: `#${t.name}` })));
@@ -475,6 +483,29 @@ export class SectionsEditor {
     let key = base;
     for (let n = 2; taken.has(key); n++) key = `${base}-${n}`;
     return key;
+  }
+
+  togglePreview(uid: number): void {
+    this.previewing.update(set => {
+      const next = new Set(set);
+      if (next.has(uid)) next.delete(uid); else next.add(uid);
+      return next;
+    });
+  }
+
+  /** The row as the public site would receive it, with the design as drafted. One object per row state, so the preview redraws only on a change. */
+  previewOf(r: Row): Section {
+    let s = this.previews.get(r);
+    if (!s) {
+      s = {
+        kind: r.kind, key: normaliseSlug(r.key) || 'preview', order: 0, isVisible: true, title: r.title.trim() || null,
+        filter: { facets: r.facets, disciplineIds: r.disciplineIds, tagIds: r.tagIds },
+        lens: { visibleTo: r.lens.visibleTo ?? [], emphasis: r.lens.emphasis || null },
+        layout: r.draft.layout, motion: r.draft.motion, style: r.draft.style, card: r.draft.card
+      };
+      this.previews.set(r, s);
+    }
+    return s;
   }
 
   hostOf(kind: string): string {

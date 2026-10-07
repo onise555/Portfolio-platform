@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
+import { CompositionPreview } from '../shared/composition/composition-preview';
 import { LayoutSpecForm } from '../shared/composition/layout-spec-form';
 import { SaveAsPreset } from '../shared/composition/save-as-preset';
 import { completeSpec, layoutIssues, sameJson } from '../shared/composition/spec-kit';
@@ -20,7 +21,7 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
  */
 @Component({
   selector: 'folio-work-layout',
-  imports: [LayoutSpecForm, SaveAsPreset],
+  imports: [CompositionPreview, LayoutSpecForm, SaveAsPreset],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -41,6 +42,10 @@ import { LayoutSpec, SpecPreset, WorkApi, WorkItemDto } from './work-api';
       <folio-layout-spec-form [spec]="draft()" (specChange)="draft.set($event)" [disabled]="busy()"
         noneText="No layout of its own: the case-study preset decides." addText="Give this piece its own layout" />
       <folio-save-as-preset kind="Layout" [spec]="draft()" [disabled]="busy()" (saved)="loadPresets()" />
+      <div class="actions">
+        <button class="button button--quiet" type="button" (click)="previewing.set(!previewing())" [attr.aria-expanded]="previewing()">{{ previewing() ? 'Hide the preview' : 'Preview the case study' }}</button>
+      </div>
+      @if (previewing()) { <folio-composition-preview [blocks]="item().blocks" [layout]="draft()" [media]="item().media" /> }
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
       <div class="actions">
@@ -65,6 +70,8 @@ export class WorkLayoutPanel {
   readonly picked = signal('');
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
+  /** The preview reads the public site, so it is built only when asked for. */
+  readonly previewing = signal(false);
 
   readonly layoutPresets = computed(() => this.presets().filter(p => p.kind === 'Layout'));
   readonly stored = computed(() => this.item().customLayout ?? null);

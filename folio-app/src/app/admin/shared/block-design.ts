@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { components } from '../../core/api/schema';
 import { AdminEnums } from './enums';
+import { CompositionPreview } from './composition/composition-preview';
 import { LensSpecForm } from './composition/lens-spec-form';
 import { MotionSpecForm } from './composition/motion-spec-form';
 import { SaveAsPreset } from './composition/save-as-preset';
@@ -8,6 +9,7 @@ import { LensSpec, MotionSpec, StyleSpec, motionSummary, styleSummary } from './
 import { StyleSpecForm } from './composition/style-spec-form';
 
 type Style = components['schemas']['BlockStyleDto'];
+type Block = components['schemas']['BlockDto'];
 
 const VARIANTS = ['Default', 'Wide', 'Inset', 'SplitLeft', 'SplitRight'] as const;
 const EMPHASES = ['Normal', 'Muted', 'Strong'] as const;
@@ -32,7 +34,7 @@ const PLAIN: Style = { variant: 'Default', emphasis: 'Normal', fullBleed: false,
  */
 @Component({
   selector: 'folio-block-design',
-  imports: [LensSpecForm, MotionSpecForm, StyleSpecForm, SaveAsPreset],
+  imports: [CompositionPreview, LensSpecForm, MotionSpecForm, StyleSpecForm, SaveAsPreset],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../admin.css', './composition/composition.css'],
   template: `
@@ -72,9 +74,11 @@ const PLAIN: Style = { variant: 'Default', emphasis: 'Normal', fullBleed: false,
           </div>
         </details>
 
-        @if (customised()) {
-          <div class="actions"><button class="button button--quiet" type="button" (click)="reset()" [disabled]="disabled()">Back to the plain design</button></div>
-        }
+        <div class="actions">
+          <button class="button button--quiet" type="button" (click)="previewing.set(!previewing())" [attr.aria-expanded]="previewing()">{{ previewing() ? 'Hide the preview' : 'Preview the block' }}</button>
+          @if (customised()) { <button class="button button--quiet" type="button" (click)="reset()" [disabled]="disabled()">Back to the plain design</button> }
+        </div>
+        @if (previewing()) { <folio-composition-preview [blocks]="previewBlocks()" /> }
       </div>
     </details>
   `,
@@ -92,7 +96,11 @@ export class BlockDesign {
   /** The whole style after every change; null when it is back to the plain one. */
   readonly changed = output<Style | null>();
 
+  /** The block being designed, for the preview; without it the preview shows a paragraph of sample text. */
+  readonly block = input<Block | null>(null);
+
   readonly open = signal(false);
+  readonly previewing = signal(false);
 
   readonly variants = computed(() => this.enums.values('BlockVariant', VARIANTS));
   readonly emphases = computed(() => this.enums.values('Emphasis', EMPHASES));
@@ -121,6 +129,15 @@ export class BlockDesign {
       s.overrides ? 'overrides' : null
     ].filter(Boolean);
     return parts.join(' · ');
+  });
+
+  /** The block with this design, as the case study would draw it. */
+  readonly previewBlocks = computed<Block[]>(() => {
+    const b = this.block() ?? {
+      type: 'RichText', scrollReveal: false, interactive: false,
+      markdown: 'A paragraph of sample text, drawn with this design: the width, the emphasis, the motion and the style overrides above.'
+    };
+    return [{ ...b, style: this.current() }];
   });
 
   variantName(v: string): string { return VARIANT_NAMES[v] ?? v; }

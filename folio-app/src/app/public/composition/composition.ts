@@ -29,7 +29,13 @@ export interface SpecSet {
  *
  * A component opts its items in with `spec-items` on the element that holds them; the layout
  * primitives lay out that element's children. The style applies to the element carrying the
- * class, and the card spec is handed to `folio-work-card` as the custom properties it reads.
+ * class. The card spec is handed to `folio-work-card` as the custom properties it reads, and
+ * drawn directly on every other kind's items - the rows of experience, education, certificates,
+ * awards, testimonials, languages, skills and contact - through the parts they share (a mark, a
+ * title, a text, a meta line), so a card spec means the same on every list.
+ *
+ * The admin's preview subclasses this with `prefix` and `at` so its breakpoints answer to the
+ * preview pane's width (a container query) rather than the admin window's.
  *
  * What a stylesheet cannot do - a carousel's controls, autoplay, drag and wheel, a marquee's
  * pause - is handed to `LayoutBehaviours` with the class, and attached in the browser to every
@@ -40,16 +46,20 @@ export class CompositionStyles {
   private readonly document = inject(DOCUMENT);
   private readonly behaviours = inject(LayoutBehaviours);
   private readonly written = new Set<string>();
+  /** The class names' prefix. */
+  protected readonly prefix: string = 'fspec';
+  /** The rule a breakpoint is written in: the viewport's width, or a container's. */
+  protected readonly at: string = '@media';
 
   /** The class that applies these specs, or null when there is nothing to apply. */
   classFor(specs: SpecSet | null | undefined): string | null {
     if (!specs || (!specs.layout && !specs.style && !specs.card)) return null;
     const key = JSON.stringify([specs.layout ?? null, specs.style ?? null, specs.card ?? null]);
-    const cls = `fspec-${hash(key)}`;
+    const cls = `${this.prefix}-${hash(key)}`;
     if (!this.written.has(cls)) {
       this.written.add(cls);
-      this.write(cls, specCss(cls, specs));
-      if (specs.layout) this.behaviours.register(cls, specs.layout);
+      this.write(cls, specCss(cls, specs, this.at));
+      this.behaviours.register(cls, specs);
     }
     return cls;
   }
@@ -65,7 +75,7 @@ export class CompositionStyles {
 }
 
 /** Every rule for one class: the style, the layout at each width, the card. */
-export function specCss(cls: string, specs: SpecSet): string {
+export function specCss(cls: string, specs: SpecSet, at = '@media'): string {
   const scope = `.${cls}`;
   let css = '';
   if (specs.style) css += styleCss(scope, specs.style);
@@ -74,7 +84,7 @@ export function specCss(cls: string, specs: SpecSet): string {
     const overrides = [...(specs.layout.responsive ?? [])]
       .filter(o => BREAKPOINTS[o.breakpoint])
       .sort((a, b) => ORDER.indexOf(a.breakpoint) - ORDER.indexOf(b.breakpoint));
-    for (const o of overrides) css += `@media (min-width:${BREAKPOINTS[o.breakpoint]}px){${layoutCss(scope, o.layout)}}`;
+    for (const o of overrides) css += `${at} (min-width:${BREAKPOINTS[o.breakpoint]}px){${layoutCss(scope, o.layout)}}`;
   }
   if (specs.card) css += cardCss(scope, specs.card);
   return css;
@@ -223,10 +233,19 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
     case 'Scene3D': {
       const s = l.scene;
       const layers = Math.max(1, s?.layerCount ?? 3);
-      const depth = s?.parallaxDepth ?? 40;
+      // The parallax depth (0..1) is how far apart the layers stand and how far they drift: the
+      // camera's offset (--scene-x/-y from the pointer, --scene-s from the scroll, written by
+      // LayoutBehaviours; 0 at rest and for a reader who asked for less motion) moves each layer
+      // by its distance, so the far ones slide against the near ones.
+      const p = Math.min(Math.max(s?.parallaxDepth ?? 0.4, 0), 1);
+      const depth = Math.round(p * 160);
+      const drift = Math.round(p * 28);
       const perspective = s ? Math.round(s.cameraDistance / Math.tan((Math.min(Math.max(s.fov, 10), 160) * Math.PI) / 360)) : 1200;
       css += `${items}{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));gap:${gap(g)};perspective:${perspective}px;transform-style:preserve-3d}`;
-      for (let i = 0; i < layers; i++) css += `${child}:nth-child(${layers}n+${i + 1}){transform:translateZ(${-i * depth}px)}`;
+      for (let i = 0; i < layers; i++) {
+        css += `${child}:nth-child(${layers}n+${i + 1}){transform:translate3d(calc(var(--scene-x,0) * ${-i * drift}px),calc((var(--scene-y,0) + var(--scene-s,0)) * ${-i * drift}px),${-i * depth}px)}`;
+      }
+      css += `@media (prefers-reduced-motion: no-preference){${child}{transition:transform 160ms linear}}`;
       const lights = sceneLights(s?.lights ?? []);
       if (lights) css += `${scope}{background-image:${lights}}`;
       break;
@@ -255,15 +274,19 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
 
 /** A scene's lights as the shading on its layers: ambient as a wash, the others as a falloff from where they stand. */
 function sceneLights(lights: readonly Schemas['SceneLightDto'][]): string | null {
+  // The domain gives a light a colour role (Accent, Surface...), the theme's own colours; a hex
+  // from older data is still read. Intensity is 0..4, full strength from 2; positions are scene
+  // units -100..100 across the band, y upward; a point light reaches further the nearer it stands.
   const layers = lights
-    .filter(l => /^#[0-9a-fA-F]{6}$/.test(l.colour))
-    .map(l => {
-      const alpha = Math.round(Math.min(Math.max(l.intensity, 0), 1) * 40);
-      const tint = `color-mix(in oklab, ${l.colour} ${alpha}%, transparent)`;
+    .map(l => ({ l, colour: roleColour(l.colour) ?? (/^#[0-9a-fA-F]{6}$/.test(l.colour) ? l.colour : null) }))
+    .filter((x): x is { l: Schemas['SceneLightDto']; colour: string } => x.colour !== null)
+    .map(({ l, colour }) => {
+      const alpha = Math.round(Math.min(Math.max(l.intensity, 0) / 2, 1) * 40);
+      const tint = `color-mix(in oklab, ${colour} ${alpha}%, transparent)`;
       if (l.kind === 'Ambient') return `linear-gradient(${tint}, ${tint})`;
-      const x = Math.round(50 + Math.max(-1, Math.min(1, l.x)) * 50);
-      const y = Math.round(50 + Math.max(-1, Math.min(1, l.y)) * 50);
-      const reach = l.kind === 'Point' ? '45%' : '90%';
+      const x = Math.round(50 + Math.max(-100, Math.min(100, l.x)) / 2);
+      const y = Math.round(50 - Math.max(-100, Math.min(100, l.y)) / 2);
+      const reach = l.kind === 'Point' ? `${Math.round(35 + Math.max(-100, Math.min(100, l.z)) / 5)}%` : '90%';
       return `radial-gradient(circle at ${x}% ${y}%, ${tint}, transparent ${reach})`;
     });
   return layers.length ? layers.join(',') : null;
@@ -298,7 +321,36 @@ export function cardCss(scope: string, c: CardSpec): string {
       `--card-meta:${show('Meta', 'inline')}`
     );
   }
-  return `${scope}{${vars.join(';')}}`;
+  return `${scope}{${vars.join(';')}}` + itemCardCss(scope, c);
+}
+
+/** The parts of a list row each card slot stands for, in every section's markup; `data-slot` names one anywhere. */
+const SLOT_PARTS: Record<string, string> = {
+  Media: '[data-slot=media],.row__logo,.skills__mark',
+  Title: '[data-slot=title],.row__title,.languages__name,.skills__name,.quote__author',
+  Summary: '[data-slot=summary],.row__text,.row__note,.quote__body,.languages__text,.skills__note',
+  Tags: '[data-slot=tags],.timeline__highlights,.skills__chip',
+  Meta: '[data-slot=meta],.meta>:not(.quote__author),.languages__level,.skills__level',
+  Actions: '[data-slot=actions],.row__external,.quote__reply'
+};
+
+/**
+ * The card drawn on the items of every list that is not the work grid (whose `folio-work-card`
+ * reads the custom properties above): the shell as the item's frame, the sizing as its width, the
+ * picture's shape and fit on its mark, the title's size, and the slots left out hidden.
+ */
+function itemCardCss(scope: string, c: CardSpec): string {
+  const item = `${scope} .spec-items.spec-items>:not(folio-work-card):not(.section__empty)`;
+  const part = (slot: string) => SLOT_PARTS[slot].split(',').map(sel => `${item} ${sel}`).join(',');
+  let css = `${item}{background:var(--card-bg);border:var(--card-border);box-shadow:var(--card-shadow);backdrop-filter:var(--card-backdrop);-webkit-backdrop-filter:var(--card-backdrop);padding:var(--card-pad,var(--folio-space-3));border-radius:var(--folio-radius-2)`;
+  if (c.sizing) css += `;min-inline-size:min(${c.sizing.minPx}px,100%);max-inline-size:${c.sizing.maxPx}px`;
+  css += '}';
+  if (c.aspect?.width && c.aspect.height) css += `${part('Media')}{aspect-ratio:${c.aspect.width} / ${c.aspect.height};block-size:auto}`;
+  css += `:is(${part('Media')}) :is(img,video){object-fit:${c.mediaFit === 'Contain' ? 'contain' : c.mediaFit === 'Fill' ? 'fill' : 'cover'}}`;
+  if (c.titleFontStep != null) css += `${part('Title')}{font-size:${fontStep(c.titleFontStep)}}`;
+  const kept = new Set(c.slots ?? []);
+  if (kept.size > 0) for (const slot of Object.keys(SLOT_PARTS)) if (slot !== 'Title' && !kept.has(slot)) css += `${part(slot)}{display:none}`;
+  return css;
 }
 
 /** A short, stable name for a spec: FNV-1a over its JSON, in base 36. */

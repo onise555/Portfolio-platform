@@ -1,7 +1,9 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import type { components } from '../../core/api/schema';
-import { LayoutSpec } from '../../core/api/models';
+import { LayoutSpec, MotionSpec } from '../../core/api/models';
+import type { SpecSet } from './composition';
+import { MotionPlayer } from './motion';
 
 type CarouselSpec = components['schemas']['CarouselSpecDto'];
 
@@ -21,12 +23,14 @@ const GLIDE_DECAY = 0.95;
 const DRAG_THRESHOLD = 6;
 
 /**
- * The half of a layout a stylesheet cannot say: a carousel's controls, autoplay, drag and wheel,
- * and a marquee's pause.
+ * The half of a composition a stylesheet cannot say: a carousel's controls, autoplay, drag and
+ * wheel, a marquee's pause, a 3D scene's camera following the pointer and the scroll, and a card
+ * spec's enter, hover and press motions on the items of any list.
  *
- * `CompositionStyles` registers every layout class it writes; when the class names a carousel or
- * a marquee - at any width - the elements carrying it are found as they reach the page and given
- * their behaviour, and lose it as they leave. A watcher on the document rather than a directive
+ * `CompositionStyles` registers every class it writes; when the class needs any of these - at
+ * any width - the elements carrying it are found as they reach the page and given their
+ * behaviour, and lose it as they leave. Inside the admin's preview (`[data-folio-preview]`) the
+ * breakpoints are read against the preview pane's width, as its stylesheet's are. A watcher on the document rather than a directive
  * on each host, because a layout reaches the page through several hosts (the section host, the
  * block host, a gallery facet) and the class is the one thing they share. Browser only: the
  * server renders the strip as the stylesheet lays it out, scrollable with or without script.
@@ -35,14 +39,14 @@ const DRAG_THRESHOLD = 6;
 export class LayoutBehaviours {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly layouts = new Map<string, LayoutSpec>();
+  private readonly specs = new Map<string, SpecSet>();
   private readonly attached = new Map<Element, Behaviour>();
   private observer: MutationObserver | null = null;
   private pending = false;
 
-  register(cls: string, layout: LayoutSpec): void {
-    if (!this.browser || this.layouts.has(cls) || !moves(layout)) return;
-    this.layouts.set(cls, layout);
+  register(cls: string, specs: SpecSet): void {
+    if (!this.browser || this.specs.has(cls) || !needs(specs)) return;
+    this.specs.set(cls, specs);
     this.watch();
     this.schedule();
   }
@@ -72,48 +76,65 @@ export class LayoutBehaviours {
         this.attached.delete(el);
       }
     }
-    for (const [cls, layout] of this.layouts) {
+    for (const [cls, specs] of this.specs) {
       for (const el of Array.from(this.document.getElementsByClassName(cls))) {
-        if (!this.attached.has(el)) this.attached.set(el, new Behaviour(el as HTMLElement, cls, layout, this.document));
+        if (!this.attached.has(el)) this.attached.set(el, new Behaviour(el as HTMLElement, cls, specs, this.document));
       }
     }
   }
 }
 
-/** Whether a layout - or one of its overrides - is a carousel or a marquee. */
-function moves(l: LayoutSpec): boolean {
-  const p = (x: LayoutSpec) => x.primitive === 'Carousel' || x.primitive === 'Marquee';
-  return p(l) || (l.responsive ?? []).some(o => p(o.layout));
+/** Whether a composition needs script: a carousel, a marquee or a scene at some width, or card motions. */
+function needs(specs: SpecSet): boolean {
+  const l = specs.layout;
+  const p = (x: LayoutSpec) => x.primitive === 'Carousel' || x.primitive === 'Marquee' || x.primitive === 'Scene3D';
+  const c = specs.card;
+  return (!!l && (p(l) || (l.responsive ?? []).some(o => p(o.layout)))) || !!(c && (c.enter || c.hover || c.press));
 }
 
-/** The layout in force at the window's width: the base, or the widest override reached. */
-function activeLayout(l: LayoutSpec, win: Window): LayoutSpec {
+/** The layout in force at a width: the base, or the widest override reached. */
+function activeLayout(l: LayoutSpec, width: number): LayoutSpec {
   let active = l;
   const overrides = [...(l.responsive ?? [])]
     .filter(o => BREAKPOINTS[o.breakpoint])
     .sort((a, b) => ORDER.indexOf(a.breakpoint) - ORDER.indexOf(b.breakpoint));
-  for (const o of overrides) if (win.matchMedia(`(min-width:${BREAKPOINTS[o.breakpoint]}px)`).matches) active = o.layout;
+  for (const o of overrides) if (width >= BREAKPOINTS[o.breakpoint]) active = o.layout;
   return active;
 }
 
-/** One element's behaviour, rebuilt whenever its width crosses a breakpoint or the motion preference changes. */
+/**
+ * One element's behaviour, rebuilt whenever its width crosses a breakpoint, the motion preference
+ * changes, or its list's items change (a page of testimonials, a filtered list).
+ */
 class Behaviour {
   private teardown: (() => void)[] = [];
   private queries: (() => void)[] = [];
+  private readonly box: HTMLElement | null;
+  private active = '';
+  private frame = 0;
 
-  constructor(private readonly scope: HTMLElement, readonly cls: string, private readonly layout: LayoutSpec, private readonly doc: Document) {
+  constructor(private readonly scope: HTMLElement, readonly cls: string, private readonly specs: SpecSet, private readonly doc: Document) {
     const win = doc.defaultView!;
-    const media = [
-      '(prefers-reduced-motion: reduce)',
-      ...(layout.responsive ?? []).filter(o => BREAKPOINTS[o.breakpoint]).map(o => `(min-width:${BREAKPOINTS[o.breakpoint]}px)`)
-    ].map(q => win.matchMedia(q));
+    this.box = scope.closest('[data-folio-preview]');
+    const layout = specs.layout;
+    const widths = this.box ? [] : (layout?.responsive ?? []).filter(o => BREAKPOINTS[o.breakpoint]).map(o => `(min-width:${BREAKPOINTS[o.breakpoint]}px)`);
+    const media = ['(prefers-reduced-motion: reduce)', ...widths].map(q => win.matchMedia(q));
     const again = () => this.build();
     for (const m of media) {
       m.addEventListener('change', again);
       this.queries.push(() => m.removeEventListener('change', again));
     }
+    if (this.box && typeof ResizeObserver !== 'undefined') {
+      // The preview pane switches between phone and desktop widths; rebuilt only when that changes the layout in force.
+      const ro = new ResizeObserver(() => { if (this.activeKey() !== this.active) this.build(); });
+      ro.observe(this.box);
+      this.queries.push(() => ro.disconnect());
+    }
     this.build();
   }
+
+  private width(): number { return this.box ? this.box.clientWidth : this.doc.defaultView!.innerWidth; }
+  private activeKey(): string { return this.specs.layout ? JSON.stringify(activeLayout(this.specs.layout, this.width())) : ''; }
 
   destroy(): void {
     this.clear();
@@ -132,10 +153,81 @@ class Behaviour {
     const track = (this.scope.classList.contains('spec-items') ? this.scope : this.scope.querySelector('.spec-items')) as HTMLElement | null;
     if (!track) return;
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const active = activeLayout(this.layout, win);
-    if (active.primitive === 'Carousel') new Carousel(this.scope, track, { ...PLAIN_CAROUSEL, ...(active.carousel ?? {}) }, reduced, win, this.teardown);
-    else if (active.primitive === 'Marquee' && !reduced) marquee(track, this.doc, this.teardown);
+    this.active = this.activeKey();
+    const layout = this.specs.layout;
+    if (layout) {
+      const active = activeLayout(layout, this.width());
+      if (active.primitive === 'Carousel') new Carousel(this.scope, track, { ...PLAIN_CAROUSEL, ...(active.carousel ?? {}) }, reduced, win, this.teardown);
+      else if (active.primitive === 'Marquee' && !reduced) marquee(track, this.doc, this.teardown);
+      else if (active.primitive === 'Scene3D' && !reduced) scene(this.scope, win, this.teardown);
+    }
+    this.cardMotions(track, reduced);
+    if (typeof MutationObserver !== 'undefined') {
+      const mo = new MutationObserver(() => {
+        cancelAnimationFrame(this.frame);
+        this.frame = win.requestAnimationFrame(() => this.build());
+      });
+      mo.observe(track, { childList: true });
+      this.teardown.push(() => { mo.disconnect(); cancelAnimationFrame(this.frame); });
+    }
   }
+
+  /**
+   * A card spec's motions on each item of the list - except the work grid, whose `folio-work-card`
+   * plays them itself. Reduced motion plays each one's fallback, or nothing, as the directive does.
+   */
+  private cardMotions(track: HTMLElement, reduced: boolean): void {
+    const c = this.specs.card;
+    if (!c || this.scope.tagName === 'FOLIO-WORK-SECTION' || typeof Element.prototype.animate !== 'function') return;
+    const items = (Array.from(track.children) as HTMLElement[]).filter(el => !el.classList.contains('section__empty') && el.tagName !== 'FOLIO-WORK-CARD');
+    if (!items.length) return;
+    const player = new MotionPlayer(this.doc, { push: fn => this.teardown.push(fn) });
+    for (const asked of [c.enter, c.hover, c.press] as (MotionSpec | null | undefined)[]) {
+      const spec = asked ? (reduced ? asked.reducedMotionFallback ?? null : asked) : null;
+      if (spec?.tracks?.length) player.play(spec, items);
+    }
+  }
+}
+
+// --- the scene ------------------------------------------------------------------------------
+
+/**
+ * The camera of a 3D scene: the pointer's place over the band (-1..1 each way) and the band's
+ * place in the viewport (-1 entering at the bottom, 1 leaving at the top), written as the custom
+ * properties the stylesheet moves each layer by. Never attached for reduced motion, so the layers
+ * keep their depth and do not drift.
+ */
+function scene(scope: HTMLElement, win: Window, teardown: (() => void)[]): void {
+  let frame = 0;
+  const set = (name: string, v: number) => scope.style.setProperty(name, v.toFixed(3));
+  const move = (e: Event) => {
+    const p = e as PointerEvent;
+    if (p.pointerType === 'touch') return;
+    const r = scope.getBoundingClientRect();
+    set('--scene-x', ((p.clientX - r.left) / Math.max(r.width, 1)) * 2 - 1);
+    set('--scene-y', ((p.clientY - r.top) / Math.max(r.height, 1)) * 2 - 1);
+  };
+  const leave = () => { set('--scene-x', 0); set('--scene-y', 0); };
+  const scroll = () => {
+    cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(() => {
+      const r = scope.getBoundingClientRect();
+      const vh = win.innerHeight || 1;
+      const through = (vh - r.top) / (vh + r.height);
+      set('--scene-s', Math.min(Math.max(through * 2 - 1, -1), 1));
+    });
+  };
+  scope.addEventListener('pointermove', move);
+  scope.addEventListener('pointerleave', leave);
+  win.addEventListener('scroll', scroll, { passive: true });
+  scroll();
+  teardown.push(() => {
+    cancelAnimationFrame(frame);
+    scope.removeEventListener('pointermove', move);
+    scope.removeEventListener('pointerleave', leave);
+    win.removeEventListener('scroll', scroll);
+    for (const n of ['--scene-x', '--scene-y', '--scene-s']) scope.style.removeProperty(n);
+  });
 }
 
 // --- the marquee ----------------------------------------------------------------------------

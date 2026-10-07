@@ -583,12 +583,13 @@ export type SectionPart = 'layout' | 'motion' | 'style' | 'card';
 
 /**
  * Why a part of a section's design does nothing for a kind, or null when it takes effect. The
- * public site lays out a section's `spec-items` - every kind has a list but About, which is one
- * piece of prose - and only the Work band draws its items on cards (`folio-work-card` is the one
- * reader of the card's properties). Motion and style apply to every section.
+ * public site lays out a section's `spec-items` and draws a card on each of them - the work
+ * grid's cards, and the rows of every other list (experience, education, certificates, awards,
+ * testimonials, languages, skills, contact). About is one piece of prose with no list, so it has
+ * nothing to arrange and nothing to frame. Motion and style apply to every section.
  */
 export function partAbsence(kind: string, part: SectionPart): string | null {
   if (part === 'layout' && kind === 'About') return 'About is one piece of prose, not a list of items, so there is nothing for a layout to arrange.';
-  if (part === 'card' && kind !== 'Work') return 'Only a Work band draws its items on cards; this kind lists its entries as text.';
+  if (part === 'card' && kind === 'About') return 'About is one piece of prose, not a list of items, so there are no cards to draw.';
   return null;
 }
