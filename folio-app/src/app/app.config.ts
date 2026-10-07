@@ -5,9 +5,10 @@ import {
 } from '@angular/core';
 import { provideRouter, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
+import { authExpiryInterceptor } from './admin/auth/auth-interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -24,6 +25,7 @@ export const appConfig: ApplicationConfig = {
     provideClientHydration(withEventReplay()),
 
     // withFetch is required under SSR: the XHR backend has no server implementation.
-    provideHttpClient(withFetch())
+    // The interceptor only reports a 401; the admin's session decides what it means (auth-interceptor.ts).
+    provideHttpClient(withFetch(), withInterceptors([authExpiryInterceptor]))
   ]
 };

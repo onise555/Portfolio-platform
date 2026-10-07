@@ -73,6 +73,11 @@ export class AccountApi {
     return this.http.delete<void>(`${this.base}/auth/passkeys/${encodeURIComponent(credentialId)}`).pipe(catchError(toProblem));
   }
 
+  /** A name is a note on the list: no session ends over it. Up to 60 characters; empty means "Passkey". */
+  renamePasskey(credentialId: string, name: string | null): Observable<void> {
+    return this.http.put<void>(`${this.base}/auth/passkeys/${encodeURIComponent(credentialId)}`, { name }).pipe(catchError(toProblem));
+  }
+
   beginPasskeyRegistration(): Observable<CeremonyStart> {
     return this.http.post<CeremonyStart>(`${this.base}/auth/passkeys/register/begin`, {}).pipe(catchError(toProblem));
   }
@@ -124,5 +129,14 @@ export class AccountApi {
 
   unlockUser(id: string): Observable<void> {
     return this.http.post<void>(`${this.base}/users/${id}/unlock`, {}).pipe(catchError(toProblem));
+  }
+
+  /**
+   * Erases the person and keeps the id for the history: address, name and every credential go.
+   * Refused for yourself (`user.self_delete`) and for anyone who still owns a portfolio
+   * (`user.owns_portfolio`).
+   */
+  deleteUser(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/users/${id}`).pipe(catchError(toProblem));
   }
 }

@@ -1,18 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
-import { SystemNav } from './system-nav';
 import { ErrorEntry, SystemApi } from './system-api';
 
 /**
  * The error contract, browsable: every code the API can answer with, its HTTP status and the
  * sentence that goes with it. The screens branch on these codes, so this is the list a refusal
- * seen anywhere in the admin can be looked up in. Search matches the code, the module and the
- * words; a status narrows it further.
+ * seen anywhere in the admin can be looked up in. Search matches the code, the module, the
+ * reason and the words; a status narrows it further. The reason - the part after the module,
+ * which decides the status - is shown in words beside each code.
  */
 @Component({
   selector: 'folio-admin-error-catalogue',
-  imports: [SystemNav],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -23,8 +22,6 @@ import { ErrorEntry, SystemApi } from './system-api';
           <p class="screen__lead">{{ all().length }} codes, each a contract: the code, the status it answers with, and what it means.</p>
         </div>
       </header>
-      <folio-system-nav />
-
       <div class="actions">
         <input class="input" style="inline-size: min(100%, 24rem)" type="search" placeholder="Search codes and sentences" aria-label="Search the error codes" [value]="query()" (input)="query.set(asInput($event).value)" />
         <select class="input" style="inline-size:auto" aria-label="Module" (change)="module.set(asSelect($event).value)">
@@ -40,14 +37,15 @@ import { ErrorEntry, SystemApi } from './system-api';
 
       @if (problem(); as p) {
         <p class="note note--bad" role="alert">{{ p }}</p>
+        <div class="actions"><button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
       } @else if (all().length) {
         <table class="table">
-          <thead><tr><th>Code</th><th>Status</th><th>Meaning</th></tr></thead>
+          <thead><tr><th>Code</th><th>Reason</th><th>Status</th><th>Meaning</th></tr></thead>
           <tbody>
             @for (e of shown(); track e.code) {
-              <tr><td class="code">{{ e.code }}</td><td><span class="state">{{ e.status }}</span> {{ e.title }}</td><td>{{ e.message }}</td></tr>
+              <tr><td class="code">{{ e.code }}</td><td>{{ reason(e.reason) }}</td><td><span class="state">{{ e.status }}</span> {{ e.title }}</td><td>{{ e.message }}</td></tr>
             } @empty {
-              <tr><td colspan="3" class="empty">Nothing matches.</td></tr>
+              <tr><td colspan="4" class="empty">Nothing matches. Clear the search or choose every module.</td></tr>
             }
           </tbody>
         </table>
@@ -74,13 +72,19 @@ export class ErrorCatalogue {
     return this.all().filter(e =>
       (!this.module() || e.module === this.module())
       && (!this.status() || String(e.status) === this.status())
-      && (!q || e.code.includes(q) || e.message.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)));
+      && (!q || e.code.includes(q) || e.reason.includes(q) || e.message.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)));
   });
 
-  constructor() {
+  constructor() { this.load(); }
+
+  load(): void {
+    this.problem.set(null);
     firstValueFrom(this.api.errors()).then(list => this.all.set(list), (e: Partial<ApiProblem>) =>
       this.problem.set(e.detail || e.title || 'The catalogue could not be read.'));
   }
+
+  /** "already_published" as "already published". */
+  reason(r: string): string { return r.replace(/_/g, ' '); }
 
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
   asSelect(e: Event): HTMLSelectElement { return e.target as HTMLSelectElement; }

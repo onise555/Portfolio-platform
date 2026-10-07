@@ -10,6 +10,7 @@ export type CreatePortfolio = Schemas['CreatePortfolioRequest'];
 export type UpdateContact = Schemas['UpdateContactRequest'];
 export type SocialLink = Schemas['SocialLinkDto'];
 export type Contact = Schemas['ContactDto'];
+export type PortfolioExport = Schemas['PortfolioExportDto'];
 
 /** The domain's vocabularies and limits for the forms in this folder. */
 export const SOCIAL_KINDS = ['GitHub', 'LinkedIn', 'Upwork', 'Behance', 'YouTube', 'Telegram', 'X', 'Website', 'Other'] as const;
@@ -17,11 +18,8 @@ export const PORTFOLIO_LIMITS = { socialLabel: 40, slugMin: 3, slugMax: 80, phon
 
 /**
  * The portfolio's own record beyond the profile - how to reach the owner, the language it is
- * written in, creating the first one and deleting it - and the two signed-out password routes.
- *
- * The password routes take no cookie: they are how somebody who cannot sign in gets back in.
- * The forgot route always answers 204, whether the address exists or not, so it cannot be used
- * to find out who has an account; the screen says the same thing either way.
+ * written in, creating the first one, backing it up and deleting it. The signed-out password
+ * routes that used to live here are in `admin/auth/auth-api.ts`, beside the screens that use them.
  */
 @Injectable({ providedIn: 'root' })
 export class PortfolioApi {
@@ -44,23 +42,19 @@ export class PortfolioApi {
   }
 
   /** Everything held for the portfolio, as one JSON document to keep. */
-  export(id: string): Observable<unknown> {
-    return this.http.get<unknown>(`${this.base}/portfolios/${id}/export`).pipe(catchError(toProblem));
+  export(id: string): Observable<PortfolioExport> {
+    return this.http.get<PortfolioExport>(`${this.base}/portfolios/${id}/export`).pipe(catchError(toProblem));
   }
 
-  /** Cascades to work, feedback, share links and themes. */
+  /**
+   * Cascades (PortfolioCascade.Erase): work and the bin, feedback, share links and their opens,
+   * themes, throughlines, pages, redirects, presets, site and notification settings, assistant
+   * conversations, visits. The media library is the account's and stays.
+   */
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/portfolios/${id}`).pipe(catchError(toProblem));
   }
 
-  forgotPassword(email: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/auth/forgot-password`, { email }).pipe(catchError(toProblem));
-  }
-
-  /** Single use: the token is spent the moment it succeeds. */
-  resetPassword(email: string, token: string, newPassword: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/auth/reset-password`, { email, token, newPassword }).pipe(catchError(toProblem));
-  }
 }
 
 /** The digits rule `PhoneNumber` applies: 7 to 15, an optional leading +, spaces and dashes ignored. */

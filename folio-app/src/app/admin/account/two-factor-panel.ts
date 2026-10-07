@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
+import { SiteApi } from '../site/site-api';
+import { AccountAccess } from './account-access';
 import { AccountApi } from './account-api';
 import { encodeQr, qrPath } from './qr';
 import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 
-type Known = 'on' | 'off' | 'unknown';
 
 /**
  * The authenticator app: a six-digit code asked for at sign-in, after the password.
@@ -17,9 +18,15 @@ type Known = 'on' | 'off' | 'unknown';
  * never reached the phone cannot lock the owner out at the next sign-in; the screen checks it
  * first too, to say so without a round trip.
  *
- * Whether the app is set up is read from the account (`/users/me`). Turning it off asks for
- * nothing on the API's side, so the confirmation step here is the only thing between a click and
- * a weaker account.
+ * Whether the app is set up is read from the account (AccountAccess, read once); until that has
+ * answered the panel says it is checking rather than offering both directions. The entry in the
+ * app is named after the site (its site name, else the portfolio's name), not the server's host
+ * name, so it is recognisable in a list of thirty.
+ *
+ * There are no recovery codes yet, so a lost phone with no passkey and no other administrator is
+ * a locked account; while the app is on and no passkey is registered the panel says so. Turning
+ * it off asks for nothing on the API's side, so the confirmation step here is the only thing
+ * between a click and a weaker account.
  */
 @Component({
   selector: 'folio-account-two-factor',
@@ -29,7 +36,7 @@ type Known = 'on' | 'off' | 'unknown';
     <section class="panel">
       <div class="screen__head">
         <h2 class="panel__title">Authenticator app</h2>
-        <span class="state" [class.state--published]="known() === 'on'">{{ stateLabel() }}</span>
+        @if (known() !== null) { <span class="state" [class.state--published]="known()">{{ known() ? 'On' : 'Off' }}</span> }
       </div>
       <p class="field__help">A six-digit code from an app such as 1Password, Google Authenticator or Aegis, asked for after the password. Turning it on or off signs out every other session.</p>
 
@@ -68,14 +75,18 @@ type Known = 'on' | 'off' | 'unknown';
           <button class="button" type="button" (click)="enable()" [disabled]="busy() || !codeReady()">{{ busy() ? 'Checking…' : 'Check the code and turn on' }}</button>
           <button class="button button--quiet" type="button" (click)="cancel()" [disabled]="busy()">Cancel</button>
         </div>
+      } @else if (known() === null) {
+        <p class="empty">Checking…</p>
       } @else {
+        @if (known() && access.passkeyCount() === 0) {
+          <p class="note note--bad">There are no recovery codes: if this phone is lost, the way back in is a passkey or another administrator. Add a passkey too.</p>
+        }
         @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
         @if (done(); as d) { <p class="note note--ok" role="status">{{ d }}</p> }
         <div class="actions">
-          @if (known() !== 'on') {
+          @if (!known()) {
             <button class="button" type="button" (click)="start()" [disabled]="busy()">Set up an authenticator app</button>
-          }
-          @if (known() !== 'off') {
+          } @else {
             @if (confirming()) {
               <span class="note">Sign-in will need only the password (or a passkey).</span>
               <button class="button button--danger" type="button" (click)="disable()" [disabled]="busy()">Yes, turn it off</button>
@@ -100,16 +111,22 @@ type Known = 'on' | 'off' | 'unknown';
 })
 export class TwoFactorPanel {
   private readonly api = inject(AccountApi);
+  private readonly site = inject(SiteApi);
   private readonly session = inject(AdminSession);
+  readonly access = inject(AccountAccess);
 
-  /** Read from the account; 'unknown' only until that read answers, or if it fails. */
-  readonly known = signal<Known>('unknown');
+  /** Whether the app is on; null until the account has been read. */
+  readonly known = computed<boolean | null>(() => this.access.account()?.twoFactorEnabled ?? null);
+  /** What the entry in the authenticator app is called. */
+  private readonly issuer = signal(typeof location !== 'undefined' ? location.hostname : 'Folio');
 
   constructor() {
-    void firstValueFrom(this.api.me()).then(
-      a => this.known.set(a.twoFactorEnabled ? 'on' : 'off'),
-      () => { /* the panel offers both directions and learns from the answer */ }
-    );
+    effect(() => {
+      const p = this.session.portfolio();
+      if (!p) return;
+      if (p.fullName) this.issuer.set(p.fullName);
+      firstValueFrom(this.site.settings(p.id)).then(s => { if (s.siteName?.trim()) this.issuer.set(s.siteName.trim()); }, () => { /* the portfolio's name stands */ });
+    });
   }
   readonly secret = signal<string | null>(null);
   readonly code = signal('');
@@ -120,14 +137,12 @@ export class TwoFactorPanel {
   readonly copied = signal<'key' | 'uri' | null>(null);
 
   readonly codeReady = computed(() => /^\d{6}$/.test(this.code().replace(/\s/g, '')));
-  readonly stateLabel = computed(() => ({ on: 'On', off: 'Off', unknown: 'Checking…' })[this.known()]);
   readonly grouped = computed(() => groupSecret(this.secret() ?? ''));
   readonly uri = computed(() => {
     const s = this.secret();
     if (!s) return '';
     const user = this.session.user();
-    const issuer = typeof location !== 'undefined' ? location.hostname : 'Folio';
-    return otpauthUri(s, user?.email || user?.displayName || 'owner', issuer);
+    return otpauthUri(s, user?.email || user?.displayName || 'owner', this.issuer().replace(/:/g, ' '));
   });
   readonly qr = computed(() => {
     const matrix = this.uri() ? encodeQr(this.uri()) : null;
@@ -160,13 +175,13 @@ export class TwoFactorPanel {
       }
       await firstValueFrom(this.api.enableTwoFactor(secret, this.code().replace(/\s/g, '')));
       this.secret.set(null);
-      this.known.set('on');
+      this.access.patch({ twoFactorEnabled: true });
       this.done.set('The authenticator app is on. Sign-in will ask for its code.');
     } catch (e) {
       const p = e as ApiProblem;
       if (p.code === 'user.totp_enrolled') {
         this.secret.set(null);
-        this.known.set('on');
+        this.access.patch({ twoFactorEnabled: true });
         this.problem.set('An authenticator app is already set up. Turn it off first to move to a new one; the key above was not saved.');
       } else if (p.code === 'user.totp_code') {
         this.problem.set(p.detail || 'The server did not accept that code. Check the phone\'s clock and try the newest code.');
@@ -185,12 +200,12 @@ export class TwoFactorPanel {
     this.done.set(null);
     try {
       await firstValueFrom(this.api.disableTwoFactor());
-      this.known.set('off');
+      this.access.patch({ twoFactorEnabled: false });
       this.done.set('The authenticator app is off. Remove the entry from the app too.');
     } catch (e) {
       const p = e as ApiProblem;
       if (p.code === 'user.totp_absent') {
-        this.known.set('off');
+        this.access.patch({ twoFactorEnabled: false });
         this.done.set('No authenticator app was set up, so there was nothing to turn off.');
       } else {
         this.problem.set(p.detail || p.title || 'The authenticator app was not turned off.');

@@ -1,24 +1,25 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { MediaAsset } from '../admin-api';
+import { AdminEnums, languageName } from '../shared/enums';
 import { MediaPicker } from '../shared/media-picker';
+import { AccountAccess } from './account-access';
 import { AccountApi } from './account-api';
 
-/** User.SetPreferences: two lowercase letters, optionally a region - "ka", "en-GB". */
-const LOCALE_PATTERN = /^[a-z]{2}(-[A-Za-z]{2,4})?$/;
 const TIME_ZONE_MAX = 60;
 
 /**
  * How the person running the admin is addressed, as opposed to what the site says: their time
- * zone (quiet hours are about their night, not UTC's), the language notifications are written
- * to them in (the portfolio can be English while its owner reads Georgian), and the picture
- * beside their name - which is theirs, not the portfolio's.
+ * zone (quiet hours are about their night, not UTC's), the language notices are written to them
+ * in (the portfolio can be English while its owner reads Georgian), and the picture beside their
+ * name - which is theirs, not the portfolio's.
  *
- * The API sets the three together and has no route that reads them back. So the form cannot
- * start from what is saved; it starts from this browser's own time zone and language, says so,
- * and a save replaces all three - including clearing the picture when none is chosen.
+ * The form starts from what is saved (the account, read once by AccountAccess). The API sets
+ * the three together, so a save replaces all three. The language is chosen from the languages
+ * the site supports rather than typed as a code; a value saved before that, such as "en-GB",
+ * stays on the list so it is shown as it is rather than silently changed.
  */
 @Component({
   selector: 'folio-account-preferences',
@@ -28,7 +29,6 @@ const TIME_ZONE_MAX = 60;
   template: `
     <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <h2 class="panel__title">Preferences</h2>
-      <p class="field__help">The saved values are not readable from the server, so these start from this browser's settings. Saving replaces all three.</p>
 
       <div class="row row--2">
         <label class="field">
@@ -38,19 +38,15 @@ const TIME_ZONE_MAX = 60;
             @for (z of zones; track z) { <option [value]="z"></option> }
           </datalist>
           @if (form.controls.timeZone.touched && form.controls.timeZone.invalid) {
-            <span class="note note--bad">A time zone is required, up to {{ tzMax }} characters.</span>
+            <span class="note note--bad">Choose a time zone from the list, such as Asia/Tbilisi.</span>
           }
           @if (errors()['timeZone']; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
         </label>
         <label class="field">
-          <span class="field__label">Language <em>"ka", "en-GB"</em></span>
-          <input class="input" type="text" formControlName="locale" list="account-locales" autocomplete="off" required />
-          <datalist id="account-locales">
-            @for (l of locales; track l) { <option [value]="l"></option> }
-          </datalist>
-          @if (form.controls.locale.touched && form.controls.locale.invalid) {
-            <span class="note note--bad">Two lowercase letters, optionally a region: "ka", "en-GB".</span>
-          }
+          <span class="field__label">Language the admin writes to you in <em>notices and emails</em></span>
+          <select class="input" formControlName="locale">
+            @for (l of locales(); track l) { <option [value]="l" [selected]="l === form.controls.locale.value">{{ name(l) }}</option> }
+          </select>
           @if (errors()['locale']; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
         </label>
       </div>
@@ -60,39 +56,60 @@ const TIME_ZONE_MAX = 60;
         <folio-media-picker [value]="avatarId()" label="Your picture" (picked)="pick($event)" />
       </div>
 
-      @if (errors()['form']; as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
-      @if (done()) { <p class="note note--ok" role="status">Preferences saved.</p> }
-
       <div class="actions">
         <button class="button" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Saving…' : 'Save preferences' }}</button>
+        @if (errors()['form']; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
+        @if (done()) { <span class="note note--ok" role="status">Preferences saved.</span> }
       </div>
     </form>
   `
 })
 export class PreferencesPanel {
   private readonly api = inject(AccountApi);
+  private readonly access = inject(AccountAccess);
+  private readonly enums = inject(AdminEnums);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly tzMax = TIME_ZONE_MAX;
   readonly zones: string[] = supportedTimeZones();
-  readonly locales: string[] = browserLocales();
+  readonly name = languageName;
 
   readonly form = this.fb.group({
     timeZone: [browserTimeZone(), [Validators.required, Validators.maxLength(TIME_ZONE_MAX)]],
-    locale: [this.locales[0] ?? 'en', [Validators.required, Validators.pattern(LOCALE_PATTERN)]]
+    locale: ['en', Validators.required]
   });
   readonly avatarId = signal<string | null>(null);
+  private readonly savedAvatar = signal<string | null>(null);
+  private readonly savedLocale = signal('en');
+
+  /** The supported languages, and the saved one if it is not among them. */
+  readonly locales = computed(() => {
+    const list = [...this.enums.languages()];
+    const saved = this.savedLocale();
+    return list.includes(saved) ? list : [...list, saved];
+  });
 
   readonly busy = signal(false);
   readonly done = signal(false);
   readonly errors = signal<Record<string, string>>({});
 
   constructor() {
-    // What is stored, rather than what this browser would guess.
-    void firstValueFrom(this.api.me()).then(a => {
-      this.form.reset({ timeZone: a.timeZone, locale: a.locale });
-      this.avatarId.set(a.avatarId ?? null);
-    }, () => { /* the browser's own zone and language stand in */ });
+    effect(() => {
+      const a = this.access.account();
+      if (!a) return;
+      untracked(() => {
+        if (this.dirty()) return;
+        this.savedLocale.set(a.locale);
+        this.form.reset({ timeZone: a.timeZone, locale: a.locale });
+        this.avatarId.set(a.avatarId ?? null);
+        this.savedAvatar.set(a.avatarId ?? null);
+      });
+    });
+    this.form.valueChanges.subscribe(() => this.done.set(false));
+  }
+
+  dirty(): boolean {
+    return this.form.dirty || this.avatarId() !== this.savedAvatar();
   }
 
   pick(asset: MediaAsset | null): void {
@@ -107,7 +124,11 @@ export class PreferencesPanel {
     this.done.set(false);
     this.errors.set({});
     try {
-      await firstValueFrom(this.api.setPreferences({ timeZone: v.timeZone.trim(), locale: v.locale.trim(), avatarId: this.avatarId() }));
+      const body = { timeZone: v.timeZone.trim(), locale: v.locale, avatarId: this.avatarId() };
+      await firstValueFrom(this.api.setPreferences(body));
+      this.form.markAsPristine();
+      this.savedAvatar.set(body.avatarId);
+      this.access.patch(body);
       this.done.set(true);
     } catch (e) {
       const p = e as ApiProblem;
@@ -126,18 +147,4 @@ function browserTimeZone(): string {
 function supportedTimeZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
   try { return intl.supportedValuesOf?.('timeZone') ?? []; } catch { return []; }
-}
-
-/** The browser's languages, cut down to the shapes the API accepts. */
-function browserLocales(): string[] {
-  const all = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
-  const out: string[] = [];
-  for (const raw of all) {
-    if (!raw) continue;
-    const [lang, region] = raw.split('-');
-    for (const candidate of [region ? `${lang.toLowerCase()}-${region}` : null, lang.toLowerCase()]) {
-      if (candidate && LOCALE_PATTERN.test(candidate) && !out.includes(candidate)) out.push(candidate);
-    }
-  }
-  return out;
 }

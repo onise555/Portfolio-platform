@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { SchemaBrowser, SchemaDoc } from '../shared/schema-browser';
-import { SystemNav } from './system-nav';
 import { SystemApi } from './system-api';
 
 /** The five specs a section or a block carries, in the order a designer reaches for them. */
@@ -23,7 +22,7 @@ const ROOTS = [
  */
 @Component({
   selector: 'folio-admin-composition-schema',
-  imports: [SystemNav, SchemaBrowser],
+  imports: [SchemaBrowser],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -35,7 +34,6 @@ const ROOTS = [
         </div>
         @if (doc()) { <button class="button button--quiet" type="button" (click)="download()">Download the JSON Schema</button> }
       </header>
-      <folio-system-nav />
 
       <div class="actions" role="tablist" aria-label="Which spec">
         @for (r of roots; track r.def) {
@@ -46,6 +44,7 @@ const ROOTS = [
 
       @if (problem(); as p) {
         <p class="note note--bad" role="alert">{{ p }}</p>
+        <div class="actions"><button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
       } @else if (doc(); as d) {
         <section class="panel">
           <h2 class="panel__title">{{ current().label }} <em class="note">{{ current().def }}</em></h2>
@@ -67,8 +66,11 @@ export class CompositionSchema {
   readonly problem = signal<string | null>(null);
   readonly current = computed(() => ROOTS.find(r => r.def === this.root()) ?? ROOTS[0]);
 
-  constructor() {
-    firstValueFrom(this.api.compositionSchema()).then(d => this.doc.set(d), (e: Partial<ApiProblem>) =>
+  constructor() { this.load(); }
+
+  load(): void {
+    this.problem.set(null);
+    firstValueFrom(this.api.compositionSchema()).then(v => this.doc.set(v), (e: Partial<ApiProblem>) =>
       this.problem.set(e.detail || e.title || 'The schema could not be read.'));
   }
 

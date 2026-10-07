@@ -2,7 +2,6 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
-import { SystemNav } from './system-nav';
 import { Architecture, SystemApi } from './system-api';
 
 /**
@@ -13,7 +12,7 @@ import { Architecture, SystemApi } from './system-api';
  */
 @Component({
   selector: 'folio-admin-architecture',
-  imports: [DatePipe, DecimalPipe, SystemNav],
+  imports: [DatePipe, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -24,10 +23,10 @@ import { Architecture, SystemApi } from './system-api';
           <p class="screen__lead">What the system says about how it is built, and how it was last proved.</p>
         </div>
       </header>
-      <folio-system-nav />
 
       @if (problem(); as p) {
         <p class="note note--bad" role="alert">{{ p }}</p>
+        <div class="actions"><button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
       } @else if (arch(); as a) {
         <section class="panel">
           <p class="summary">{{ a.summary }}</p>
@@ -78,8 +77,11 @@ export class ArchitectureScreen {
   readonly arch = signal<Architecture | null>(null);
   readonly problem = signal<string | null>(null);
 
-  constructor() {
-    firstValueFrom(this.api.architecture()).then(a => this.arch.set(a), (e: Partial<ApiProblem>) =>
+  constructor() { this.load(); }
+
+  load(): void {
+    this.problem.set(null);
+    firstValueFrom(this.api.architecture()).then(v => this.arch.set(v), (e: Partial<ApiProblem>) =>
       this.problem.set(e.detail || e.title || 'The architecture could not be read.'));
   }
 }

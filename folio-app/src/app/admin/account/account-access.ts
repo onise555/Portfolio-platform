@@ -1,43 +1,79 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
-import { AccountApi } from './account-api';
+import { Account, AccountApi } from './account-api';
 
 /**
- * Whether the signed-in person may manage accounts.
+ * The signed-in person's own account, read once from `/users/me`, and what it allows.
  *
- * The API does not tell a client its own role - `/auth/me` answers id, name and email only, on
- * purpose - and account management is for an active Administrator. So the question is asked the
- * one way the API answers it: by listing users once. A list means yes; `user.forbidden` (403)
- * means no and the users section is not shown at all. Anything else - the network, a 500 - is
- * "unknown", and the section stays hidden rather than offering something that will be refused.
+ * `/auth/me` answers id, name and email only, on purpose; `/users/me` answers the rest - role,
+ * status, whether the authenticator app is on, whether there is a password, the preferences.
+ * The account screen used to read it three times, once per panel, and decided whether to show
+ * the users section by listing every user and seeing whether that was refused. Now it is read
+ * here once and every panel works from the same answer; a panel that changes something (turning
+ * the app on, setting a first password) patches it rather than reading again.
  *
- * Kept for the session, like AdminSession; `forget()` is for sign-out.
+ * Account management is for an active Administrator, which is now read off the role rather than
+ * inferred from a refusal. Kept for the session, like AdminSession; `forget()` is for sign-out.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountAccess {
   private readonly api = inject(AccountApi);
-  private asking: Promise<boolean> | null = null;
+  private asking: Promise<Account | null> | null = null;
 
-  /** null until asked; then whether the users section belongs on screen. */
-  readonly canManageUsers = signal<boolean | null>(null);
+  readonly account = signal<Account | null>(null);
+  readonly state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  readonly problem = signal<string | null>(null);
+  /** How many passkeys the account holds, once the passkeys panel has read them. */
+  readonly passkeyCount = signal<number | null>(null);
 
-  check(): Promise<boolean> {
-    if (this.canManageUsers() !== null) return Promise.resolve(this.canManageUsers() as boolean);
-    this.asking ??= firstValueFrom(this.api.users()).then(
-      () => { this.canManageUsers.set(true); return true; },
-      (e: ApiProblem) => {
-        const no = e.status === 403 || e.code === 'user.forbidden' || e.code === 'user.suspended';
-        if (no) this.canManageUsers.set(false);
-        this.asking = null;
-        return false;
-      }
-    );
+  /** null until the account is read; then whether the users section belongs on screen. */
+  readonly canManageUsers = computed<boolean | null>(() => {
+    const a = this.account();
+    return a ? a.role === 'Administrator' && a.status === 'Active' : null;
+  });
+
+  /** The account, read once; `force` reads it again (after "Try again"). */
+  load(force = false): Promise<Account | null> {
+    if (!force && this.account()) return Promise.resolve(this.account());
+    if (force) this.asking = null;
+    this.asking ??= this.read();
     return this.asking;
   }
 
+  /** Whether the person may manage accounts - for the shell, which asks before drawing Users. */
+  async check(): Promise<boolean> {
+    await this.load();
+    return this.canManageUsers() === true;
+  }
+
+  /** What a panel just changed, without reading the whole account again. */
+  patch(changes: Partial<Account>): void {
+    this.account.update(a => (a ? { ...a, ...changes } : a));
+  }
+
   forget(): void {
-    this.canManageUsers.set(null);
+    this.account.set(null);
+    this.state.set('idle');
+    this.problem.set(null);
+    this.passkeyCount.set(null);
     this.asking = null;
+  }
+
+  private async read(): Promise<Account | null> {
+    this.state.set('loading');
+    this.problem.set(null);
+    try {
+      const a = await firstValueFrom(this.api.me());
+      this.account.set(a);
+      this.state.set('ready');
+      return a;
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.problem.set(p.code === 'network.unavailable' ? 'The server could not be reached.' : p.detail || p.title || 'Your account could not be read.');
+      this.state.set('error');
+      this.asking = null;
+      return null;
+    }
   }
 }

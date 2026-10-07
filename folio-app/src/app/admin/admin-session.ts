@@ -1,8 +1,14 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
+import { AccountAccess } from './account/account-access';
 import { AdminApi, CurrentUser, PortfolioSummary } from './admin-api';
+import { SessionExpiry } from './auth/session-expiry';
+
+/** Whether the portfolio being edited is known: not asked yet, one, none at all, or unreadable. */
+export type PortfolioState = 'unknown' | 'ready' | 'none' | 'error';
 
 /**
  * Who is signed in and which portfolio they are editing - asked once, kept for the session.
@@ -10,26 +16,46 @@ import { AdminApi, CurrentUser, PortfolioSummary } from './admin-api';
  * The cookie is the session; this only remembers what `/auth/me` said so every screen does
  * not ask again. `ensure()` is what the route guard calls: it answers from memory, or asks the
  * API once, and a 401 sends the reader to the sign-in page with the way back in `?to=`.
+ *
+ * Who you are and which portfolio you edit are two questions with two answers. A portfolio list
+ * that fails - the API restarting between the two calls - used to count as "not signed in" and
+ * sent a signed-in owner back to the sign-in form; now it leaves the owner signed in with the
+ * portfolio marked unreadable (`portfolioState`), and the next navigation asks for it again.
+ *
+ * A session that ends mid-work (the cookie runs out, a password change elsewhere rotates the
+ * stamp) is reported by the HTTP interceptor through SessionExpiry; this forgets the person and
+ * opens the sign-in page with the screen they were on and `reason=expired`.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminSession {
   private readonly api = inject(AdminApi);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly user = signal<CurrentUser | null>(null);
   readonly portfolio = signal<PortfolioSummary | null>(null);
+  readonly portfolioState = signal<PortfolioState>('unknown');
   private asked = false;
 
   readonly signedIn = computed(() => this.user() !== null);
+  /** True only when the API answered that this account has no portfolio - not when it could not answer. */
+  readonly portfolioMissing = computed(() => this.portfolioState() === 'none');
+
+  constructor() {
+    inject(SessionExpiry).register(() => this.expire());
+  }
 
   async ensure(): Promise<boolean> {
-    if (this.user()) return true;
+    if (this.user()) {
+      if (this.portfolioState() === 'error') await this.pickPortfolio();
+      return true;
+    }
     if (this.asked) return false;
     this.asked = true;
     try {
       const me = await firstValueFrom(this.api.me());
       this.user.set(me);
-      await this.pickPortfolio();
-      return true;
     } catch (e) {
       this.user.set(null);
       // Only a 401 is an answer. Anything else - the API restarting, a proxy hiccup - is not,
@@ -38,10 +64,18 @@ export class AdminSession {
       if ((e as ApiProblem)?.status !== 401) this.asked = false;
       return false;
     }
+    await this.pickPortfolio();
+    return true;
   }
 
-  async signIn(email: string, password: string, code: string | null): Promise<void> {
-    const me = await firstValueFrom(this.api.signIn({ email, password, rememberMe: true, code: code || null }));
+  /** `remember` keeps the cookie past closing the browser; without it the session ends with the browser. */
+  async signIn(email: string, password: string, code: string | null, remember: boolean): Promise<void> {
+    const me = await firstValueFrom(this.api.signIn({ email, password, rememberMe: remember, code: code || null }));
+    await this.begin(me);
+  }
+
+  /** After any successful sign-in - password or passkey: who it is, and the portfolio they edit. */
+  async begin(me: CurrentUser): Promise<void> {
     this.user.set(me);
     this.asked = true;
     await this.pickPortfolio();
@@ -49,9 +83,7 @@ export class AdminSession {
 
   async signOut(): Promise<void> {
     try { await firstValueFrom(this.api.signOut()); } finally {
-      this.user.set(null);
-      this.portfolio.set(null);
-      this.asked = false;
+      this.forget();
     }
   }
 
@@ -62,8 +94,32 @@ export class AdminSession {
 
   /** One owner, one portfolio: the first the API lists is the one being edited. */
   private async pickPortfolio(): Promise<void> {
-    const all = await firstValueFrom(this.api.portfolios());
-    this.portfolio.set(all[0] ?? null);
+    try {
+      const all = await firstValueFrom(this.api.portfolios());
+      this.portfolio.set(all[0] ?? null);
+      this.portfolioState.set(all.length ? 'ready' : 'none');
+    } catch {
+      // Keep what was known; a list that failed is not a list that came back empty.
+      this.portfolioState.set('error');
+    }
+  }
+
+  private forget(): void {
+    this.user.set(null);
+    this.portfolio.set(null);
+    this.portfolioState.set('unknown');
+    this.asked = false;
+    this.injector.get(AccountAccess).forget();
+  }
+
+  /** The API said 401 to a call this session made. Meaningless unless somebody was signed in. */
+  private expire(): void {
+    if (!this.user()) return;
+    this.forget();
+    if (!this.browser) return;
+    const here = this.router.url;
+    const to = here.startsWith('/admin') && !here.startsWith('/admin/login') ? here : '/admin';
+    void this.router.navigate(['/admin/login'], { queryParams: { to, reason: 'expired' } });
   }
 }
 
