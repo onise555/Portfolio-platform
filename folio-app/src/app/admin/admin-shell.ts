@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { Icon, IconName } from 'design';
 import { AccountAccess } from './account/account-access';
 import { AdminSession } from './admin-session';
+import { UnsavedPrompt } from './shared/unsaved';
 
 interface NavItem { label: string; path: string; icon: IconName; exact?: boolean; }
 interface NavGroup { title: string; items: NavItem[]; }
@@ -23,6 +24,7 @@ interface NavGroup { title: string; items: NavItem[]; }
   selector: 'folio-admin-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './admin.css',
   template: `
     <div class="shell" [class.shell--open]="open()">
       <header class="shell__bar">
@@ -66,6 +68,19 @@ interface NavGroup { title: string; items: NavItem[]; }
         <router-outlet />
       </main>
     </div>
+
+    @if (prompt.question(); as q) {
+      <div class="leave" role="presentation" (click)="q.answer(false)">
+        <div class="leave__box panel" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text" (click)="$event.stopPropagation()" (keydown.escape)="q.answer(false)">
+          <h2 class="panel__title" id="leave-title">Leave without saving?</h2>
+          <p class="note" id="leave-text">You have {{ q.what }} that are not saved yet. Leaving now loses them.</p>
+          <div class="actions">
+            <button type="button" class="button" (click)="q.answer(false)" autofocus>Stay and save</button>
+            <button type="button" class="button button--danger" (click)="q.answer(true)">Leave without saving</button>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: `
     .shell { display: grid; min-block-size: 100svh; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -122,6 +137,8 @@ interface NavGroup { title: string; items: NavItem[]; }
     .shell__who { margin: 0; color: var(--folio-text-muted); overflow-wrap: anywhere; }
     .shell__link { font: inherit; color: var(--folio-text); background: none; border: 0; padding: 0; text-align: start; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--folio-text) 30%, transparent); text-underline-offset: 0.18em; }
 
+    .leave { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--folio-space-3); background: color-mix(in oklab, var(--folio-bg) 60%, transparent); backdrop-filter: blur(4px); }
+    .leave__box { max-inline-size: 28rem; box-shadow: 0 24px 64px rgb(0 0 0 / 0.35); }
     .shell__main { padding: var(--folio-space-4) var(--folio-space-3); min-inline-size: 0; }
     .shell__first { margin: 0 0 var(--folio-space-4); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); font-size: var(--folio-step--1); }
     @media (min-width: 960px) { .shell__main { padding: var(--folio-space-5) var(--folio-space-6); } }
@@ -129,6 +146,8 @@ interface NavGroup { title: string; items: NavItem[]; }
 })
 export class AdminShell {
   readonly session = inject(AdminSession);
+  /** The unsaved-work question, asked by any editing screen and drawn here once. */
+  readonly prompt = inject(UnsavedPrompt);
   /** Whether this account may manage others - asked once; the API has no role on /auth/me. */
   readonly access = inject(AccountAccess);
   private readonly router = inject(Router);
