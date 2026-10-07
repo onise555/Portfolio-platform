@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
-import { OwnerWork, PagesApi, Thread, ThreadEvidence, blockGist } from './pages-api';
+import { WorkItemSummary } from '../../core/api/models';
+import { unsavedGuard } from '../shared/unsaved';
+import { allWork } from '../site/site-api';
+import { Block, PagesApi, Thread, ThreadEvidence, blockGist } from './pages-api';
 
 type Note = { text: string; bad: boolean };
 type Draft = { slug: string; title: string; claim: string; order: number };
@@ -29,6 +32,11 @@ const MAX_EVIDENCE = 12;
  * The same rules the domain holds - two to twelve proofs, each work cited once, at least two
  * distinct practices, every proof with a note - are checked as the owner types, and Save stays
  * off until they hold. The practice offered for a proof is one of that piece's own practices.
+ *
+ * The pieces come from the work list, not the whole portfolio export; a piece's blocks - for
+ * "land on" - are read when it is chosen for a proof. A throughline has no draft: saving puts it
+ * on the site, and the button says so. Its place among the others is set with Up and Down on the
+ * list. Leaving with unsaved changes asks first.
  */
 @Component({
   selector: 'folio-admin-thread-editor',
@@ -46,7 +54,7 @@ const MAX_EVIDENCE = 12;
           <a class="button button--quiet" routerLink="/admin/threads">All throughlines</a>
           @if (thread()) {
             @if (confirmDelete()) {
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this throughline</button>
+              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete it for good</button>
               <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep</button>
             } @else {
               <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
@@ -55,7 +63,12 @@ const MAX_EVIDENCE = 12;
         </div>
       </header>
 
-      @if (loadProblem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      @if (loadProblem(); as p) {
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ p }}</p>
+          <button class="button button--quiet" type="button" (click)="retry()">Try again</button>
+        </div>
+      }
       @if (headNote(); as n) { <p class="note note--bad" role="alert">{{ n }}</p> }
 
       @if (ready()) {
@@ -69,8 +82,6 @@ const MAX_EVIDENCE = 12;
           </div>
           <label class="field"><span class="field__label">Claim <em>one sentence saying what the work proves; {{ draft().claim.length }} of {{ maxClaim }}</em></span>
             <textarea class="input input--area" rows="3" [value]="draft().claim" (input)="setDraft('claim', text($event))" [attr.maxlength]="maxClaim"></textarea></label>
-          <label class="field field--narrow"><span class="field__label">Order <em>lower comes first</em></span>
-            <input class="input" type="number" min="0" [value]="draft().order" (input)="setDraft('order', +text($event))" /></label>
         </section>
 
         <section class="panel">
@@ -117,14 +128,16 @@ const MAX_EVIDENCE = 12;
             </ul>
           }
           @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+          <p class="note">Throughlines have no draft: saving puts this one on the site straight away.</p>
           <div class="actions">
-            <button class="button" type="button" (click)="save()" [disabled]="problems().length > 0 || busy()">{{ isNew() ? 'Create the throughline' : 'Save the throughline' }}</button>
+            <button class="button" type="button" (click)="save()" [disabled]="problems().length > 0 || busy() || (!isNew() && !dirty())">{{ isNew() ? 'Create the throughline' : 'Save the throughline' }}</button>
+            @if (!isNew() && dirty()) { <span class="note">Unsaved changes.</span> }
           </div>
         </section>
       } @else if (missing()) {
         <p class="empty">There is no throughline with this id in the portfolio. It may have been deleted.</p>
       } @else if (!loadProblem()) {
-        <p class="empty">Loading…</p>
+        <p class="empty" role="status">Reading the throughline…</p>
       }
     </div>
   `,
@@ -132,7 +145,6 @@ const MAX_EVIDENCE = 12;
     .proof { display: grid; gap: var(--folio-space-3); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); }
     .actions--split { align-items: end; }
     .field--grow { flex: 1 1 16rem; }
-    .field--narrow { max-inline-size: 10rem; }
     .problems { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); }
   `
 })
@@ -153,7 +165,9 @@ export class ThreadEditor {
   readonly maxEvidence = MAX_EVIDENCE;
 
   readonly thread = signal<Thread | null>(null);
-  readonly work = signal<OwnerWork[]>([]);
+  readonly work = signal<WorkItemSummary[]>([]);
+  /** Each cited piece's blocks, read when it is first chosen; "land on" lists them. */
+  private readonly blocksOf = signal<Record<string, Block[] | 'reading'>>({});
   readonly disciplines = signal<Discipline[]>([]);
   readonly draft = signal<Draft>({ slug: '', title: '', claim: '', order: 0 });
   readonly proofs = signal<Proof[]>([]);
@@ -166,6 +180,19 @@ export class ThreadEditor {
   readonly headNote = signal<string | null>(null);
 
   readonly ready = computed(() => this.loaded() && (this.isNew() || this.thread() !== null));
+
+  /** Whether the form differs from the throughline as read (or, when new, holds anything). */
+  readonly dirty = computed(() => {
+    const t = this.thread();
+    const d = this.draft();
+    const proofs = this.proofs();
+    if (!t) return this.isNew() && (!!d.title.trim() || !!d.claim.trim() || proofs.length > 0);
+    return d.title !== t.title || d.claim !== t.claim || d.slug !== t.slug
+      || JSON.stringify(proofs) !== JSON.stringify(t.evidence.map(e => ({ workItemId: e.workItemId, disciplineId: e.disciplineId, note: e.note, anchorBlockId: e.anchorBlockId ?? null })));
+  });
+  private done = false;
+  private readonly guard = unsavedGuard(() => !this.done && this.dirty(), 'your unsaved changes to this throughline');
+  askLeave() { return this.guard.ask(); }
   readonly practiceCount = computed(() => new Set(this.proofs().map(p => p.disciplineId).filter(Boolean)).size);
 
   /** What stands between the form and a save the API would accept, in the domain's words. */
@@ -192,25 +219,30 @@ export class ThreadEditor {
     effect(() => {
       const id = this.id();
       const portfolio = this.session.portfolio()?.id;
-      if (id && portfolio) void this.load(portfolio, id);
+      if (id && portfolio) untracked(() => void this.load(portfolio, id));
     });
   }
 
+  retry(): void {
+    const id = this.id();
+    const portfolio = this.session.portfolio()?.id;
+    if (id && portfolio) void this.load(portfolio, id);
+  }
+
   private async load(portfolioId: string, id: string): Promise<void> {
+    this.loadProblem.set(null);
     try {
-      // The pieces with their blocks come from the export: a proof can land on one block, and
-      // only the whole piece names them. The throughline itself is read on its own.
-      const [content, disciplines, threads] = await Promise.all([
-        firstValueFrom(this.api.content(portfolioId)),
+      const [work, disciplines, threads] = await Promise.all([
+        allWork(this.admin, portfolioId),
         firstValueFrom(this.admin.disciplines()),
         firstValueFrom(this.api.threads(portfolioId))
       ]);
       this.disciplines.set([...disciplines].sort((a, b) => a.order - b.order));
-      this.work.set([...content.work].sort((a, b) => a.title.localeCompare(b.title)));
+      this.work.set([...work].sort((a, b) => a.title.localeCompare(b.title)));
       if (id === 'new') {
         this.thread.set(null);
         this.missing.set(false);
-        this.draft.set({ slug: '', title: '', claim: '', order: threads.length });
+        this.draft.set({ slug: '', title: '', claim: '', order: threads.reduce((m, t) => Math.max(m, t.order + 1), 0) });
         this.proofs.set([]);
       } else {
         const t = threads.find(x => x.id === id) ?? null;
@@ -219,13 +251,25 @@ export class ThreadEditor {
         if (t) {
           this.draft.set({ slug: t.slug, title: t.title, claim: t.claim, order: t.order });
           this.proofs.set(t.evidence.map(e => ({ workItemId: e.workItemId, disciplineId: e.disciplineId, note: e.note, anchorBlockId: e.anchorBlockId ?? null })));
+          for (const e of t.evidence) void this.readBlocks(e.workItemId);
         }
       }
-      this.loadProblem.set(null);
       this.loaded.set(true);
     } catch (e) {
       const p = e as ApiProblem;
-      this.loadProblem.set(p.detail || p.title || 'The throughline could not be read.');
+      this.loadProblem.set(`The throughline could not be read: ${p.detail || p.title || 'the server did not answer'}`);
+    }
+  }
+
+  /** A piece's blocks, read once, for the "land on" list. */
+  private async readBlocks(workItemId: string): Promise<void> {
+    if (!workItemId || this.blocksOf()[workItemId]) return;
+    this.blocksOf.update(m => ({ ...m, [workItemId]: 'reading' }));
+    try {
+      const w = await firstValueFrom(this.admin.workItem(workItemId));
+      this.blocksOf.update(m => ({ ...m, [workItemId]: w.blocks }));
+    } catch {
+      this.blocksOf.update(m => { const n = { ...m }; delete n[workItemId]; return n; });
     }
   }
 
@@ -246,6 +290,7 @@ export class ThreadEditor {
     this.proofs.update(p => p.map((x, j) => j === i
       ? { ...x, workItemId, anchorBlockId: null, disciplineId: offered.some(d => d.id === x.disciplineId) ? x.disciplineId : (offered.length === 1 ? offered[0].id : '') }
       : x));
+    void this.readBlocks(workItemId);
   }
 
   /** The practices a piece belongs to; all of them when the piece names none yet. */
@@ -257,8 +302,8 @@ export class ThreadEditor {
   }
 
   anchorsFor(workItemId: string): { id: string; label: string }[] {
-    const w = this.work().find(x => x.id === workItemId);
-    return (w?.blocks ?? []).filter(b => !!b.id).map((b, i) => ({ id: b.id as string, label: `${i + 1}. ${blockGist(b)}` }));
+    const blocks = this.blocksOf()[workItemId];
+    return (Array.isArray(blocks) ? blocks : []).filter(b => !!b.id).map((b, i) => ({ id: b.id as string, label: `${i + 1}. ${blockGist(b)}` }));
   }
 
   // --- saving ---------------------------------------------------------------------------------
@@ -276,11 +321,13 @@ export class ThreadEditor {
       if (t) {
         await firstValueFrom(this.api.updateThread(t.id, body));
         if (portfolio) await this.load(portfolio, t.id);
-        this.note.set({ text: 'Saved.', bad: false });
+        this.note.set({ text: 'Saved. It is live on the site.', bad: false });
       } else {
         if (!portfolio) throw { title: 'No portfolio to add to.' };
         const id = await firstValueFrom(this.api.createThread(portfolio, body));
+        this.done = true;
         await this.router.navigate(['/admin/threads', id]);
+        this.done = false;
       }
     });
   }
@@ -292,6 +339,7 @@ export class ThreadEditor {
     this.headNote.set(null);
     try {
       await firstValueFrom(this.api.deleteThread(t.id));
+      this.done = true;
       await this.router.navigate(['/admin/threads']);
     } catch (e) {
       const p = e as Partial<ApiProblem>;

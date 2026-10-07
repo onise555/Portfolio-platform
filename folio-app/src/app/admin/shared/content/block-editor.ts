@@ -131,7 +131,7 @@ type Block = components['schemas']['BlockDto'];
               <p class="note">This block is of a kind this editor does not know yet. It is kept as it is.</p>
             }
           }
-          <folio-block-design [style]="b.style" [disabled]="disabled()" (changed)="set(i, 'style', $event)" />
+          <folio-block-design [block]="b" [style]="b.style" [disabled]="disabled()" (changed)="set(i, 'style', $event)" />
         </div>
       } @empty {
         <p class="empty">{{ emptyText() }}</p>

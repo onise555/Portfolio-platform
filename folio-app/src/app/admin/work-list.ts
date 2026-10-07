@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem, Page, WorkItemSummary } from '../core/api/models';
@@ -26,6 +26,10 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
  * Narrowed on the server: by words in the title or summary, state, kind of work, tag and practice
  * - "the drafts that mention Unity" is one request - and paged. A draft that will publish itself
  * says when. A read that fails says so with a way to try again, rather than "Loading…" for ever.
+ *
+ * The filters live in the address (`?state=Draft&kind=Film&tag=…&practice=…&q=…&page=2`), read
+ * when the screen opens and written back as they change, so a filtered list can be linked to - the
+ * Overview's Drafts tile does - and the back button returns to it as it was.
  */
 @Component({
   selector: 'folio-admin-work-list',
@@ -151,6 +155,7 @@ export class WorkList {
   private readonly site = inject(SiteApi);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly enums = inject(AdminEnums);
 
   readonly words = signal('');
@@ -204,6 +209,27 @@ export class WorkList {
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
 
   constructor() {
+    // The address sets the filters: on arrival, and whenever a link changes it under the screen.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(q => {
+      this.words.set(q.get('q') ?? '');
+      this.state.set(q.get('state') ?? '');
+      this.facet.set(q.get('kind') ?? '');
+      this.tag.set(q.get('tag') ?? '');
+      this.practice.set(q.get('practice') ?? '');
+      this.pageNumber.set(Math.max(1, Number(q.get('page')) || 1));
+    });
+    // ...and the filters write the address back, replacing the entry so typing is not a history.
+    effect(() => {
+      const params = {
+        q: this.words().trim() || null, state: this.state() || null, kind: this.facet() || null,
+        tag: this.tag() || null, practice: this.practice() || null, page: this.pageNumber() > 1 ? this.pageNumber() : null
+      };
+      untracked(() => {
+        const now = this.route.snapshot.queryParamMap;
+        const same = Object.entries(params).every(([k, v]) => (now.get(k) ?? null) === (v === null ? null : String(v)));
+        if (!same) void this.router.navigate([], { relativeTo: this.route, queryParams: params, replaceUrl: true });
+      });
+    });
     void firstValueFrom(this.work.tags()).then(t => this.tags.set([...t].sort((a, b) => a.name.localeCompare(b.name))), () => { /* the tag filter stays away */ });
     void firstValueFrom(this.api.disciplines()).then(d => this.disciplines.set(d), () => { /* the practice filter stays away */ });
   }

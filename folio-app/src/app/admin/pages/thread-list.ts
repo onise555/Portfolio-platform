@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
+import { count } from '../shared/plural';
 import { PagesApi, Thread } from './pages-api';
 
 /**
@@ -12,7 +13,8 @@ import { PagesApi, Thread } from './pages-api';
  * a thread a thread rather than a tag. Deleting one asks twice; nothing else refers to a thread,
  * so nothing else changes when it goes.
  *
- * Read from the portfolio export, the one owner route that lists threads.
+ * Their order on the site is the order here, changed with Up and Down; a move re-numbers only
+ * the throughlines whose place changed. There is no draft state: a saved throughline is live.
  */
 @Component({
   selector: 'folio-admin-thread-list',
@@ -25,31 +27,41 @@ import { PagesApi, Thread } from './pages-api';
         <div>
           <h1 class="screen__title">Throughlines</h1>
           <p class="screen__lead">
-            @if (threads(); as list) { {{ list.length }} throughlines. } Each one is a skill, proved by work from at least two practices.
+            @if (threads(); as list) { {{ countOf(list.length) }}. } Each one is a skill, proved by work from at least two practices. Saved ones are on the site at once.
           </p>
         </div>
         <a class="button" routerLink="/admin/threads/new">New throughline</a>
       </header>
 
-      @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      @if (problem(); as p) {
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ p }}</p>
+          <button class="button button--quiet" type="button" (click)="retry()">Try again</button>
+        </div>
+      }
 
       @if (threads(); as list) {
         @if (list.length) {
           <table class="table">
             <thead>
-              <tr><th>Title and claim</th><th>Practices</th><th>Evidence</th><th>Order</th><th></th></tr>
+              <tr><th>Title and claim</th><th>Practices</th><th>Proofs</th><th>Place</th><th></th></tr>
             </thead>
             <tbody>
-              @for (t of list; track t.id) {
+              @for (t of list; track t.id; let i = $index, first = $first, last = $last) {
                 <tr>
                   <td><a [routerLink]="['/admin/threads', t.id]">{{ t.title }}</a><br /><small class="note">{{ t.claim }}</small></td>
                   <td>{{ practices(t) }}</td>
                   <td>{{ t.evidence.length }}</td>
-                  <td>{{ t.order }}</td>
+                  <td>
+                    <span class="actions">
+                      <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + t.title + ' up'">Up</button>
+                      <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + t.title + ' down'">Down</button>
+                    </span>
+                  </td>
                   <td>
                     <div class="actions">
                       @if (confirming() === t.id) {
-                        <button class="button button--danger" type="button" (click)="remove(t)" [disabled]="busy() === t.id">Yes, delete</button>
+                        <button class="button button--danger" type="button" (click)="remove(t)" [disabled]="busy() === t.id">Yes, delete it for good</button>
                         <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
                       } @else {
                         <button class="button button--danger" type="button" (click)="confirming.set(t.id)" [disabled]="busy() === t.id">Delete</button>
@@ -62,10 +74,11 @@ import { PagesApi, Thread } from './pages-api';
             </tbody>
           </table>
         } @else {
-          <p class="empty">No throughlines yet. Name a skill your work proves in more than one practice.</p>
+          <p class="empty">No throughlines yet. Name a skill your work proves in more than one practice - start with a new throughline.</p>
         }
+        @if (moveNote(); as n) { <p class="note note--bad" role="alert">{{ n }}</p> }
       } @else if (!problem()) {
-        <p class="empty">Loading…</p>
+        <p class="empty" role="status">Reading the throughlines…</p>
       }
     </div>
   `
@@ -81,6 +94,8 @@ export class ThreadList {
   readonly busy = signal<string | null>(null);
   readonly confirming = signal<string | null>(null);
   readonly notes = signal<Record<string, string>>({});
+  readonly moving = signal(false);
+  readonly moveNote = signal<string | null>(null);
   private readonly portfolioId = computed(() => this.session.portfolio()?.id ?? null);
 
   constructor() {
@@ -101,6 +116,34 @@ export class ThreadList {
       this.problem.set(p.detail || p.title || 'The throughlines could not be read.');
     }
   }
+
+  retry(): void { const id = this.portfolioId(); if (id) void this.load(id); }
+
+  /** Moves one place and numbers the list 0, 1, 2… in its new order, writing only what changed. */
+  async move(i: number, by: -1 | 1): Promise<void> {
+    const list = [...(this.threads() ?? [])];
+    const j = i + by;
+    const portfolioId = this.portfolioId();
+    if (j < 0 || j >= list.length || !portfolioId) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    this.moving.set(true);
+    this.moveNote.set(null);
+    try {
+      for (const [n, t] of list.entries()) {
+        if (t.order === n) continue;
+        await firstValueFrom(this.api.updateThread(t.id, { slug: t.slug, title: t.title, claim: t.claim, order: n,
+          evidence: t.evidence.map(e => ({ workItemId: e.workItemId, disciplineId: e.disciplineId, note: e.note, anchorBlockId: e.anchorBlockId ?? null })) }));
+      }
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.moveNote.set(`The new order was not saved in full: ${p.detail || p.title}`);
+    } finally {
+      await this.load(portfolioId);
+      this.moving.set(false);
+    }
+  }
+
+  countOf(n: number): string { return count(n, 'throughline'); }
 
   practices(t: Thread): string {
     const ids = [...new Set(t.evidence.map(e => e.disciplineId))];

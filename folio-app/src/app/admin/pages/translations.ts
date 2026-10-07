@@ -1,14 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiProblem } from '../../core/api/models';
+import { ApiProblem, WorkItemSummary } from '../../core/api/models';
+import { AdminApi, PortfolioAdmin } from '../admin-api';
 import { AdminSession } from '../admin-session';
-import { BlockEditor } from './block-editor';
-import { Block, OwnerContent, OwnerPage, OwnerWork, PagesApi, Thread, kindName } from './pages-api';
+import { BlockEditor } from '../shared/content/block-editor';
+import { BLOCK_KINDS } from '../shared/content/block-words';
 import { AdminEnums, languageName } from '../shared/enums';
+import { count } from '../shared/plural';
+import { unsavedGuard } from '../shared/unsaved';
+import { allWork } from '../site/site-api';
+import { Block, OwnerPage, PagesApi, Thread } from './pages-api';
 
 type Kind = 'profile' | 'page' | 'thread' | 'work';
 type Note = { text: string; bad: boolean };
-/** What is known about a translation before the owner touches it. */
+/** What is known about a translation before the owner opens it. */
 type Known = 'reading' | 'exists' | 'none' | 'unknown';
 type Meta = { known: Known; busy: boolean; confirming: boolean; note: Note | null };
 
@@ -17,28 +24,33 @@ type PageDraft = { title: string; blocks: Block[] };
 type ThreadDraft = { title: string; claim: string };
 type WorkDraft = { title: string; summary: string };
 
+/** What the screen reads: the profile, and the three lists, each carrying which languages it has. */
+interface Content {
+  profile: PortfolioAdmin['content'];
+  pages: OwnerPage[];
+  threads: Thread[];
+  work: WorkItemSummary[];
+}
+
 // The domain's limits on a translation (ProfileTranslation, Page, Thread, Translation).
 const LIMITS = { headline: 120, bio: 2000, availabilityNote: 140, sectionTitle: 80, pageTitle: 120, pageBlocks: 60, threadTitle: 80, threadClaim: 300, workTitle: 120, workSummary: 400 };
 
 const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: false, note: null });
 
 /**
- * The site in another language: pick the language, then every translatable thing the portfolio
- * holds - the profile, each page, each throughline, each piece of work - with the original on
- * the left and the translation on the right, saved or removed one item at a time. The fields
- * are exactly what each translation request takes: the profile's headline, bio, availability
- * note and section titles; a page's title and its whole body; a throughline's title and claim;
- * a piece's title and summary. Names, dates and addresses are the same in every language and
- * are not offered.
+ * The site in another language: pick the language, then every translatable thing - the profile,
+ * each page, each throughline, each piece of work - with whether it is translated shown on its
+ * row before anything is opened, and a switch to see only what is missing. Opening an item shows
+ * the original on the left and the translation on the right, saved or removed one item at a time.
+ * The fields are exactly what each translation request takes: the profile's headline, bio,
+ * availability note and section titles; a page's title and whole body; a throughline's title and
+ * claim; a piece's title and summary (a piece's blocks cannot be translated yet - the API does not
+ * take them - and its row says so).
  *
- * A translation is optional and per item, so nothing here is required before publishing. The
- * portfolio's own language is not offered, because the API refuses it.
- *
- * No owner route returns an existing translation, so an item opened here asks the public site
- * what it shows in that language and fills the form from it. That works for published things
- * only: a draft's translation cannot be read back, and the item says so rather than pretending
- * the form is empty because nothing exists. A piece of work's public read does not say which
- * language it answered in, so its translation is recognised by differing from the original.
+ * What is read is what the rows need: the portfolio, the page and throughline lists, the work list,
+ * and each piece on its own for its list of languages - not the whole portfolio export. Opening an
+ * item reads its existing translation from its owner route. `?work=` or `?page=` opens that item,
+ * so the work and page editors can link straight to it. Leaving with an unsaved translation asks.
  */
 @Component({
   selector: 'folio-admin-translations',
@@ -51,82 +63,96 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
         <div>
           <h1 class="screen__title">Translations</h1>
           <p class="screen__lead">
-            @if (content(); as c) { Written in {{ languageName(c.portfolio.content.defaultLocale) }}. }
-            Anything without a translation falls back to the original.
+            @if (content(); as c) { Written in {{ languageName(c.profile.defaultLocale) }}. }
+            Anything without a translation shows the original.
           </p>
         </div>
         @if (languages().length) {
-          <label class="field field--inline"><span class="field__label">Translate into</span>
-            <select class="input" [value]="lang()" (change)="lang.set(text($event))">
-              @for (l of languages(); track l.code) { <option [value]="l.code" [selected]="l.code === lang()">{{ l.name }} ({{ l.code }})</option> }
-            </select></label>
+          <div class="actions">
+            <label class="field field--inline"><span class="field__label">Translate into</span>
+              <select class="input" (change)="switchLanguage($event)">
+                @for (l of languages(); track l.code) { <option [value]="l.code" [selected]="l.code === lang()">{{ l.name }}</option> }
+              </select></label>
+            <label class="check"><input type="checkbox" [checked]="onlyMissing()" (change)="onlyMissing.set(checked($event))" /> Only what is not translated yet</label>
+          </div>
         }
       </header>
 
-      @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      @if (problem(); as p) {
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ p }}</p>
+          <button class="button button--quiet" type="button" (click)="retry()">Try again</button>
+        </div>
+      }
 
       @if (content(); as c) {
         @if (!languages().length) {
           <p class="empty">There is no other language to translate into.</p>
         }
         @for (l of current(); track l) {
+          <p class="note">{{ summary() }}</p>
+
           <!-- The profile -->
-          <section class="panel">
-            <h2 class="panel__title">Profile</h2>
-            <details class="item" (toggle)="opened('profile', c.portfolio.content.id, $event)">
-              <summary class="item__head">
-                <span>{{ c.portfolio.content.fullName }}</span>
-                <span class="state" [class.state--published]="has(c.portfolio.content.translations, l)">{{ has(c.portfolio.content.translations, l) ? 'Translated' : 'Not translated' }}</span>
-              </summary>
-              @if (profileDraft(); as d) {
-                <div class="pair pair--head"><span class="note">Original</span><span class="note">{{ languageName(l) }}</span></div>
-                <div class="pair">
-                  <div class="original"><span class="field__label">Headline</span><p>{{ c.portfolio.content.headline || '—' }}</p></div>
-                  <label class="field"><span class="field__label">Headline <em>{{ d.headline.length }} of {{ limits.headline }}</em></span>
-                    <input class="input" [value]="d.headline" (input)="setProfile('headline', text($event))" [attr.maxlength]="limits.headline" /></label>
-                </div>
-                <div class="pair">
-                  <div class="original"><span class="field__label">Bio</span><p class="prose">{{ c.portfolio.content.bio || '—' }}</p></div>
-                  <label class="field"><span class="field__label">Bio <em>{{ d.bio.length }} of {{ limits.bio }}</em></span>
-                    <textarea class="input input--area" rows="8" [value]="d.bio" (input)="setProfile('bio', text($event))" [attr.maxlength]="limits.bio"></textarea></label>
-                </div>
-                <div class="pair">
-                  <div class="original"><span class="field__label">Availability note</span><p>{{ c.portfolio.content.availabilityNote || '—' }}</p></div>
-                  <label class="field"><span class="field__label">Availability note <em>{{ d.availabilityNote.length }} of {{ limits.availabilityNote }}</em></span>
-                    <input class="input" [value]="d.availabilityNote" (input)="setProfile('availabilityNote', text($event))" [attr.maxlength]="limits.availabilityNote" /></label>
-                </div>
-                @for (s of c.portfolio.content.sections; track s.key) {
+          @if (!onlyMissing() || !has(c.profile.translations, l)) {
+            <section class="panel">
+              <h2 class="panel__title">Profile</h2>
+              <details class="item" (toggle)="opened('profile', c.profile.id, $event)">
+                <summary class="item__head">
+                  <span>{{ c.profile.fullName }}</span>
+                  <span class="state" [class.state--published]="has(c.profile.translations, l)">{{ has(c.profile.translations, l) ? 'Translated' : 'Not translated' }}</span>
+                </summary>
+                @if (profileDraft(); as d) {
+                  <div class="pair pair--head"><span class="note">Original</span><span class="note">{{ languageName(l) }}</span></div>
                   <div class="pair">
-                    <div class="original"><span class="field__label">Section: {{ s.kind }}</span><p>{{ s.title || '—' }}</p></div>
-                    <label class="field"><span class="field__label">Section title <em>empty keeps the original</em></span>
-                      <input class="input" [value]="d.sectionTitles[s.key] ?? ''" (input)="setSectionTitle(s.key, text($event))" [attr.maxlength]="limits.sectionTitle" /></label>
+                    <div class="original"><span class="field__label">Headline</span><p>{{ c.profile.headline || '—' }}</p></div>
+                    <label class="field"><span class="field__label">Headline <em>{{ d.headline.length }} of {{ limits.headline }}</em></span>
+                      <input class="input" [value]="d.headline" (input)="setProfile('headline', text($event))" [attr.maxlength]="limits.headline" /></label>
+                  </div>
+                  <div class="pair">
+                    <div class="original"><span class="field__label">Bio</span><p class="prose">{{ c.profile.bio || '—' }}</p></div>
+                    <label class="field"><span class="field__label">Bio <em>{{ d.bio.length }} of {{ limits.bio }}</em></span>
+                      <textarea class="input input--area" rows="8" [value]="d.bio" (input)="setProfile('bio', text($event))" [attr.maxlength]="limits.bio"></textarea></label>
+                  </div>
+                  <div class="pair">
+                    <div class="original"><span class="field__label">Availability note</span><p>{{ c.profile.availabilityNote || '—' }}</p></div>
+                    <label class="field"><span class="field__label">Availability note <em>{{ d.availabilityNote.length }} of {{ limits.availabilityNote }}</em></span>
+                      <input class="input" [value]="d.availabilityNote" (input)="setProfile('availabilityNote', text($event))" [attr.maxlength]="limits.availabilityNote" /></label>
+                  </div>
+                  @for (s of c.profile.sections; track s.key) {
+                    <div class="pair">
+                      <div class="original"><span class="field__label">The {{ s.kind }} section's title</span><p>{{ s.title || '—' }}</p></div>
+                      <label class="field"><span class="field__label">Its title <em>empty keeps the original</em></span>
+                        <input class="input" [value]="d.sectionTitles[s.key] ?? ''" (input)="setSectionTitle(s.key, text($event))" [attr.maxlength]="limits.sectionTitle" /></label>
+                    </div>
+                  }
+                  <div class="item__foot">
+                    <p class="note">{{ knownText('profile', c.profile.id) }}</p>
+                    @if (metaOf('profile', c.profile.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                    <div class="actions">
+                      <button class="button" type="button" (click)="saveProfile()" [disabled]="metaOf('profile', c.profile.id).busy">Save the translation</button>
+                      @if (has(c.profile.translations, l)) {
+                        @if (metaOf('profile', c.profile.id).confirming) {
+                          <button class="button button--danger" type="button" (click)="removeProfile()">Yes, remove it</button>
+                          <button class="button button--quiet" type="button" (click)="confirm('profile', c.profile.id, false)">Keep</button>
+                        } @else {
+                          <button class="button button--danger" type="button" (click)="confirm('profile', c.profile.id, true)" [disabled]="metaOf('profile', c.profile.id).busy">Remove the translation</button>
+                        }
+                      }
+                    </div>
                   </div>
                 }
-                <div class="item__foot">
-                  <p class="note">{{ knownText('profile', c.portfolio.content.id) }}</p>
-                  @if (metaOf('profile', c.portfolio.content.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-                  <div class="actions">
-                    <button class="button" type="button" (click)="saveProfile()" [disabled]="metaOf('profile', c.portfolio.content.id).busy">Save the translation</button>
-                    @if (metaOf('profile', c.portfolio.content.id).confirming) {
-                      <button class="button button--danger" type="button" (click)="removeProfile()">Yes, remove it</button>
-                      <button class="button button--quiet" type="button" (click)="confirm('profile', c.portfolio.content.id, false)">Keep</button>
-                    } @else {
-                      <button class="button button--danger" type="button" (click)="confirm('profile', c.portfolio.content.id, true)" [disabled]="metaOf('profile', c.portfolio.content.id).busy">Remove the translation</button>
-                    }
-                  </div>
-                </div>
-              }
-            </details>
-          </section>
+              </details>
+            </section>
+          }
 
           <!-- Pages -->
           <section class="panel">
-            <h2 class="panel__title">Pages <em class="note">{{ c.pages.length }}</em></h2>
-            @for (p of c.pages; track p.id) {
-              <details class="item" (toggle)="opened('page', p.id, $event)">
+            <h2 class="panel__title">Pages <em class="note">{{ shownPages().length }} of {{ countOf(c.pages.length, 'page') }}</em></h2>
+            @for (p of shownPages(); track p.id) {
+              <details class="item" [id]="'page-' + p.id" [open]="focus() === p.id" (toggle)="opened('page', p.id, $event)">
                 <summary class="item__head">
                   <span>{{ p.title }} <small class="note">{{ p.state }}</small></span>
-                  <span class="state" [class.state--published]="metaOf('page', p.id).known === 'exists'">{{ knownShort('page', p.id) }}</span>
+                  <span class="state" [class.state--published]="has(p.translations, l)">{{ has(p.translations, l) ? 'Translated' : 'Not translated' }}</span>
                 </summary>
                 @if (pageDraft(p.id); as d) {
                   <div class="pair pair--head"><span class="note">Original</span><span class="note">{{ languageName(l) }}</span></div>
@@ -144,7 +170,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     </div>
                     <div class="field">
                       <span class="field__label">Content <em>the whole body, in this language</em></span>
-                      <div class="actions"><button class="button button--quiet" type="button" (click)="startFromOriginal(p)">Start from the original</button></div>
+                      @if (!d.blocks.length) { <div class="actions"><button class="button button--quiet" type="button" (click)="startFromOriginal(p)">Start from a copy of the original</button></div> }
                       <folio-block-editor [blocks]="d.blocks" (blocksChange)="setPage(p.id, 'blocks', $event)" [max]="limits.pageBlocks" emptyText="No content yet. A translated page needs at least one block." />
                     </div>
                   </div>
@@ -153,29 +179,31 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     @if (metaOf('page', p.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
                     <div class="actions">
                       <button class="button" type="button" (click)="savePage(p)" [disabled]="metaOf('page', p.id).busy">Save the translation</button>
-                      @if (metaOf('page', p.id).confirming) {
-                        <button class="button button--danger" type="button" (click)="removePage(p)">Yes, remove it</button>
-                        <button class="button button--quiet" type="button" (click)="confirm('page', p.id, false)">Keep</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirm('page', p.id, true)" [disabled]="metaOf('page', p.id).busy">Remove the translation</button>
+                      @if (has(p.translations, l)) {
+                        @if (metaOf('page', p.id).confirming) {
+                          <button class="button button--danger" type="button" (click)="removePage(p)">Yes, remove it</button>
+                          <button class="button button--quiet" type="button" (click)="confirm('page', p.id, false)">Keep</button>
+                        } @else {
+                          <button class="button button--danger" type="button" (click)="confirm('page', p.id, true)" [disabled]="metaOf('page', p.id).busy">Remove the translation</button>
+                        }
                       }
                     </div>
                   </div>
                 }
               </details>
             } @empty {
-              <p class="empty">No pages to translate.</p>
+              <p class="empty">{{ c.pages.length ? 'Every page is translated.' : 'No pages to translate.' }}</p>
             }
           </section>
 
           <!-- Throughlines -->
           <section class="panel">
-            <h2 class="panel__title">Throughlines <em class="note">{{ c.threads.length }}</em></h2>
-            @for (t of c.threads; track t.id) {
+            <h2 class="panel__title">Throughlines <em class="note">{{ shownThreads().length }} of {{ countOf(c.threads.length, 'throughline') }}</em></h2>
+            @for (t of shownThreads(); track t.id) {
               <details class="item" (toggle)="opened('thread', t.id, $event)">
                 <summary class="item__head">
                   <span>{{ t.title }}</span>
-                  <span class="state" [class.state--published]="metaOf('thread', t.id).known === 'exists'">{{ knownShort('thread', t.id) }}</span>
+                  <span class="state" [class.state--published]="has(t.translations, l)">{{ has(t.translations, l) ? 'Translated' : 'Not translated' }}</span>
                 </summary>
                 @if (threadDraft(t.id); as d) {
                   <div class="pair pair--head"><span class="note">Original</span><span class="note">{{ languageName(l) }}</span></div>
@@ -194,34 +222,37 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     @if (metaOf('thread', t.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
                     <div class="actions">
                       <button class="button" type="button" (click)="saveThread(t)" [disabled]="metaOf('thread', t.id).busy">Save the translation</button>
-                      @if (metaOf('thread', t.id).confirming) {
-                        <button class="button button--danger" type="button" (click)="removeThread(t)">Yes, remove it</button>
-                        <button class="button button--quiet" type="button" (click)="confirm('thread', t.id, false)">Keep</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirm('thread', t.id, true)" [disabled]="metaOf('thread', t.id).busy">Remove the translation</button>
+                      @if (has(t.translations, l)) {
+                        @if (metaOf('thread', t.id).confirming) {
+                          <button class="button button--danger" type="button" (click)="removeThread(t)">Yes, remove it</button>
+                          <button class="button button--quiet" type="button" (click)="confirm('thread', t.id, false)">Keep</button>
+                        } @else {
+                          <button class="button button--danger" type="button" (click)="confirm('thread', t.id, true)" [disabled]="metaOf('thread', t.id).busy">Remove the translation</button>
+                        }
                       }
                     </div>
                   </div>
                 }
               </details>
             } @empty {
-              <p class="empty">No throughlines to translate.</p>
+              <p class="empty">{{ c.threads.length ? 'Every throughline is translated.' : 'No throughlines to translate.' }}</p>
             }
           </section>
 
           <!-- Work -->
           <section class="panel">
-            <h2 class="panel__title">Work <em class="note">{{ c.work.length }}</em></h2>
-            @for (w of c.work; track w.id) {
-              <details class="item" (toggle)="opened('work', w.id, $event)">
+            <h2 class="panel__title">Work <em class="note">{{ shownWork().length }} of {{ countOf(c.work.length, 'piece') }}</em></h2>
+            <p class="note">A piece's title and summary are translated here. Its content blocks cannot be translated yet; they show in the original.</p>
+            @for (w of shownWork(); track w.id) {
+              <details class="item" [id]="'work-' + w.id" [open]="focus() === w.id" (toggle)="opened('work', w.id, $event)">
                 <summary class="item__head">
                   <span>{{ w.title }} <small class="note">{{ w.state }}</small></span>
-                  <span class="state" [class.state--published]="metaOf('work', w.id).known === 'exists'">{{ w.primaryLanguage === l ? 'Written in it' : knownShort('work', w.id) }}</span>
+                  <span class="state" [class.state--published]="workHas(w.id, l)">{{ w.primaryLanguage === l ? 'Written in it' : workStatus(w.id, l) }}</span>
                 </summary>
                 @if (w.primaryLanguage === l) {
                   <p class="note">This piece is written in {{ languageName(l) }}; it has no translation into its own language.</p>
                 } @else if (workDraft(w.id); as d) {
-                  <div class="pair pair--head"><span class="note">Original ({{ w.primaryLanguage }})</span><span class="note">{{ languageName(l) }}</span></div>
+                  <div class="pair pair--head"><span class="note">Original ({{ languageName(w.primaryLanguage) }})</span><span class="note">{{ languageName(l) }}</span></div>
                   <div class="pair">
                     <div class="original"><span class="field__label">Title</span><p>{{ w.title }}</p></div>
                     <label class="field"><span class="field__label">Title <em>{{ d.title.length }} of {{ limits.workTitle }}</em></span>
@@ -237,23 +268,25 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     @if (metaOf('work', w.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
                     <div class="actions">
                       <button class="button" type="button" (click)="saveWork(w)" [disabled]="metaOf('work', w.id).busy">Save the translation</button>
-                      @if (metaOf('work', w.id).confirming) {
-                        <button class="button button--danger" type="button" (click)="removeWork(w)">Yes, remove it</button>
-                        <button class="button button--quiet" type="button" (click)="confirm('work', w.id, false)">Keep</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirm('work', w.id, true)" [disabled]="metaOf('work', w.id).busy">Remove the translation</button>
+                      @if (workHas(w.id, l)) {
+                        @if (metaOf('work', w.id).confirming) {
+                          <button class="button button--danger" type="button" (click)="removeWork(w)">Yes, remove it</button>
+                          <button class="button button--quiet" type="button" (click)="confirm('work', w.id, false)">Keep</button>
+                        } @else {
+                          <button class="button button--danger" type="button" (click)="confirm('work', w.id, true)" [disabled]="metaOf('work', w.id).busy">Remove the translation</button>
+                        }
                       }
                     </div>
                   </div>
                 }
               </details>
             } @empty {
-              <p class="empty">No work to translate.</p>
+              <p class="empty">{{ c.work.length ? 'Every piece is translated.' : 'No work to translate.' }}</p>
             }
           </section>
         }
       } @else if (!problem()) {
-        <p class="empty">Loading…</p>
+        <p class="empty" role="status">Reading what there is to translate…</p>
       }
     </div>
   `,
@@ -279,59 +312,139 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
 })
 export class Translations {
   private readonly api = inject(PagesApi);
+  private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
   private readonly enums = inject(AdminEnums);
+  private readonly route = inject(ActivatedRoute);
 
   readonly limits = LIMITS;
-  readonly content = signal<OwnerContent | null>(null);
+  readonly content = signal<Content | null>(null);
   readonly problem = signal<string | null>(null);
   readonly lang = signal('');
+  readonly onlyMissing = signal(false);
+  /** Each piece's languages, read piece by piece; null while its read is on the way. */
+  private readonly workLanguages = signal<Record<string, string[] | null>>({});
+
+  /** The item `?work=` or `?page=` names, opened when the screen arrives. */
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: null });
+  readonly focus = computed(() => this.query()?.get('work') ?? this.query()?.get('page') ?? null);
 
   /** Every language the domain supports but the one the portfolio is written in. */
   readonly languages = computed(() => {
-    const own = this.content()?.portfolio.content.defaultLocale;
+    const own = this.content()?.profile.defaultLocale;
     return this.enums.languages().filter(code => code !== own).map(code => ({ code, name: languageName(code) }));
   });
   /** One element while a language is chosen: re-renders the items, closed, when it changes. */
   readonly current = computed(() => (this.lang() ? [this.lang()] : []));
+
+  readonly shownPages = computed(() => (this.content()?.pages ?? []).filter(p => !this.onlyMissing() || !this.has(p.translations, this.lang())));
+  readonly shownThreads = computed(() => (this.content()?.threads ?? []).filter(t => !this.onlyMissing() || !this.has(t.translations, this.lang())));
+  readonly shownWork = computed(() => (this.content()?.work ?? []).filter(w => !this.onlyMissing() || (w.primaryLanguage !== this.lang() && !this.workHas(w.id, this.lang()))));
+
+  /** How much is translated into the chosen language, in a line. */
+  readonly summary = computed(() => {
+    const c = this.content();
+    const l = this.lang();
+    if (!c || !l) return '';
+    const work = c.work.filter(w => w.primaryLanguage !== l);
+    const done = (this.has(c.profile.translations, l) ? 1 : 0) + c.pages.filter(p => this.has(p.translations, l)).length
+      + c.threads.filter(t => this.has(t.translations, l)).length + work.filter(w => this.workHas(w.id, l)).length;
+    const all = 1 + c.pages.length + c.threads.length + work.length;
+    return `${done} of ${count(all, 'item')} translated into ${languageName(l)}.`;
+  });
 
   private readonly meta = signal<Record<string, Meta>>({});
   private readonly profiles = signal<Record<string, ProfileDraft>>({});
   private readonly pages = signal<Record<string, PageDraft>>({});
   private readonly threads = signal<Record<string, ThreadDraft>>({});
   private readonly works = signal<Record<string, WorkDraft>>({});
+  /** Drafts typed into and not yet saved, by `kind|id|language`. */
+  private readonly edited = signal(new Set<string>());
+
+  private readonly guard = unsavedGuard(() => this.edited().size > 0, 'the translations you have not saved');
+  askLeave() { return this.guard.ask(); }
 
   constructor() {
     effect(() => {
       const id = this.session.portfolio()?.id;
-      if (id) void this.load(id);
+      if (id) untracked(() => void this.load(id));
     });
     effect(() => {
       const options = this.languages();
-      if (options.length && !options.some(l => l.code === this.lang())) this.lang.set(options[0].code);
+      if (options.length && !options.some(l => l.code === this.lang())) untracked(() => this.lang.set(options[0].code));
+    });
+    // The item a link names is scrolled to once it is on screen.
+    effect(() => {
+      const f = this.focus();
+      if (f && this.content() && this.lang()) setTimeout(() => document.getElementById(`work-${f}`)?.scrollIntoView({ block: 'start' }) ?? document.getElementById(`page-${f}`)?.scrollIntoView({ block: 'start' }));
     });
   }
 
+  retry(): void {
+    const id = this.session.portfolio()?.id;
+    if (id) void this.load(id);
+  }
+
   private async load(portfolioId: string): Promise<void> {
+    this.problem.set(null);
     try {
-      const c = await firstValueFrom(this.api.content(portfolioId));
+      const [portfolio, pages, threads, work] = await Promise.all([
+        firstValueFrom(this.admin.portfolio(portfolioId)),
+        firstValueFrom(this.api.pages(portfolioId)),
+        firstValueFrom(this.api.threads(portfolioId)),
+        allWork(this.admin, portfolioId)
+      ]);
       this.content.set({
-        ...c,
-        pages: [...c.pages].sort((a, b) => a.order - b.order),
-        threads: [...c.threads].sort((a, b) => a.order - b.order),
-        work: [...c.work].sort((a, b) => a.title.localeCompare(b.title))
+        profile: portfolio.content,
+        pages: [...pages].sort((a, b) => a.order - b.order),
+        threads: [...threads].sort((a, b) => a.order - b.order),
+        work: [...work].sort((a, b) => a.title.localeCompare(b.title))
       });
-      this.problem.set(null);
+      void this.readWorkLanguages(work);
     } catch (e) {
-      const p = e as ApiProblem;
-      this.problem.set(p.detail || p.title || 'The content could not be read.');
+      this.problem.set(`What there is to translate could not be read: ${problemText(e)}`);
     }
+  }
+
+  /** The work list does not say which languages a piece has, so each piece is read, four at a time. */
+  private async readWorkLanguages(work: WorkItemSummary[]): Promise<void> {
+    this.workLanguages.set(Object.fromEntries(work.map(w => [w.id, null])));
+    const queue = [...work];
+    const worker = async () => {
+      for (let w = queue.shift(); w; w = queue.shift()) {
+        const id = w.id;
+        try {
+          const item = await firstValueFrom(this.admin.workItem(id));
+          this.workLanguages.update(m => ({ ...m, [id]: item.translations ?? [] }));
+        } catch {
+          this.workLanguages.update(m => { const n = { ...m }; delete n[id]; return n; });
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+  }
+
+  /** Changing the language with unsaved translations asks first: their forms close. */
+  async switchLanguage(e: Event): Promise<void> {
+    const select = e.target as HTMLSelectElement;
+    const code = select.value;
+    if (code === this.lang()) return;
+    if (!(await this.guard.confirmDiscard())) {
+      select.value = this.lang();
+      return;
+    }
+    this.edited.set(new Set());
+    this.lang.set(code);
   }
 
   // --- drafts, keyed by item and language ------------------------------------------------------
 
   private key(kind: Kind, id: string): string { return `${kind}|${id}|${this.lang()}`; }
   private draftKey(id: string): string { return `${id}|${this.lang()}`; }
+  private touch(kind: Kind, id: string): void { this.edited.update(s => new Set(s).add(this.key(kind, id))); }
+  private settle(kind: Kind, id: string, lang: string): void {
+    this.edited.update(s => { const n = new Set(s); n.delete(`${kind}|${id}|${lang}`); return n; });
+  }
 
   metaOf(kind: Kind, id: string): Meta { return this.meta()[this.key(kind, id)] ?? blankMeta(); }
   private patchMeta(kind: Kind, id: string, patch: Partial<Meta>, lang = this.lang()): void {
@@ -340,7 +453,7 @@ export class Translations {
   }
 
   profileDraft(): ProfileDraft | null {
-    const id = this.content()?.portfolio.content.id;
+    const id = this.content()?.profile.id;
     return id ? this.profiles()[this.draftKey(id)] ?? null : null;
   }
   pageDraft(id: string): PageDraft | null { return this.pages()[this.draftKey(id)] ?? null; }
@@ -348,28 +461,33 @@ export class Translations {
   workDraft(id: string): WorkDraft | null { return this.works()[this.draftKey(id)] ?? null; }
 
   setProfile(key: 'headline' | 'bio' | 'availabilityNote', value: string): void {
-    const id = this.content()?.portfolio.content.id;
+    const id = this.content()?.profile.id;
     if (!id) return;
     const k = this.draftKey(id);
     this.profiles.update(d => (d[k] ? { ...d, [k]: { ...d[k], [key]: value } } : d));
+    this.touch('profile', id);
   }
   setSectionTitle(sectionKey: string, value: string): void {
-    const id = this.content()?.portfolio.content.id;
+    const id = this.content()?.profile.id;
     if (!id) return;
     const k = this.draftKey(id);
     this.profiles.update(d => (d[k] ? { ...d, [k]: { ...d[k], sectionTitles: { ...d[k].sectionTitles, [sectionKey]: value } } } : d));
+    this.touch('profile', id);
   }
   setPage<K extends keyof PageDraft>(id: string, key: K, value: PageDraft[K]): void {
     const k = this.draftKey(id);
     this.pages.update(d => (d[k] ? { ...d, [k]: { ...d[k], [key]: value } } : d));
+    this.touch('page', id);
   }
   setThread(id: string, key: keyof ThreadDraft, value: string): void {
     const k = this.draftKey(id);
     this.threads.update(d => (d[k] ? { ...d, [k]: { ...d[k], [key]: value } } : d));
+    this.touch('thread', id);
   }
   setWork(id: string, key: keyof WorkDraft, value: string): void {
     const k = this.draftKey(id);
     this.works.update(d => (d[k] ? { ...d, [k]: { ...d[k], [key]: value } } : d));
+    this.touch('work', id);
   }
 
   /** The original body as a starting point, without its block ids: the translation's blocks are its own. */
@@ -377,6 +495,7 @@ export class Translations {
     const blocks = p.blocks.map(b => { const copy: Block = { ...b }; delete copy.id; return copy; });
     const k = this.draftKey(p.id);
     this.pages.update(d => ({ ...d, [k]: { title: d[k]?.title || p.title, blocks } }));
+    this.touch('page', p.id);
   }
 
   // --- opening an item: read what is already written in this language -----------------------
@@ -447,7 +566,7 @@ export class Translations {
     const c = this.content();
     const d = this.profileDraft();
     if (!c || !d) return;
-    const id = c.portfolio.content.id;
+    const id = c.profile.id;
     const sectionTitles: Record<string, string> = {};
     for (const [key, title] of Object.entries(d.sectionTitles)) if (title?.trim()) sectionTitles[key] = title.trim();
     const problem =
@@ -462,19 +581,16 @@ export class Translations {
         headline: d.headline.trim() || null, bio: d.bio.trim() || null,
         availabilityNote: d.availabilityNote.trim() || null, sectionTitles
       }));
-      // The admin read lists which languages the profile has; reflect the save in it.
-      this.content.update(x => x && ({ ...x, portfolio: { ...x.portfolio, content: { ...x.portfolio.content,
-        translations: [...new Set([...(x.portfolio.content.translations ?? []), lang])] } } }));
+      this.content.update(x => x && ({ ...x, profile: { ...x.profile, translations: add(x.profile.translations, lang) } }));
     });
   }
 
   async removeProfile(): Promise<void> {
-    const id = this.content()?.portfolio.content.id;
+    const id = this.content()?.profile.id;
     if (!id) return;
     await this.erase('profile', id, async lang => {
       await firstValueFrom(this.api.removeProfileTranslation(id, lang));
-      this.content.update(x => x && ({ ...x, portfolio: { ...x.portfolio, content: { ...x.portfolio.content,
-        translations: (x.portfolio.content.translations ?? []).filter(l => l !== lang) } } }));
+      this.content.update(x => x && ({ ...x, profile: { ...x.profile, translations: drop(x.profile.translations, lang) } }));
       this.profiles.update(d => ({ ...d, [`${id}|${lang}`]: { headline: '', bio: '', availabilityNote: '', sectionTitles: {} } }));
     });
   }
@@ -487,13 +603,16 @@ export class Translations {
         : !d.blocks.length ? 'A translated page needs content: at least one block.'
         : d.blocks.length > LIMITS.pageBlocks ? `At most ${LIMITS.pageBlocks} blocks.`
         : null;
-    await this.write('page', p.id, problem, lang =>
-      firstValueFrom(this.api.setPageTranslation(p.id, lang, { title: d.title.trim(), blocks: d.blocks })));
+    await this.write('page', p.id, problem, async lang => {
+      await firstValueFrom(this.api.setPageTranslation(p.id, lang, { title: d.title.trim(), blocks: d.blocks }));
+      this.content.update(x => x && ({ ...x, pages: x.pages.map(y => (y.id === p.id ? { ...y, translations: add(y.translations, lang) } : y)) }));
+    });
   }
 
   async removePage(p: OwnerPage): Promise<void> {
     await this.erase('page', p.id, async lang => {
       await firstValueFrom(this.api.removePageTranslation(p.id, lang));
+      this.content.update(x => x && ({ ...x, pages: x.pages.map(y => (y.id === p.id ? { ...y, translations: drop(y.translations, lang) } : y)) }));
       this.pages.update(d => ({ ...d, [`${p.id}|${lang}`]: { title: '', blocks: [] } }));
     });
   }
@@ -505,31 +624,37 @@ export class Translations {
       !d.title.trim() || d.title.trim().length > LIMITS.threadTitle ? `A title is required (at most ${LIMITS.threadTitle} characters).`
         : !d.claim.trim() || d.claim.trim().length > LIMITS.threadClaim ? `A claim is required (at most ${LIMITS.threadClaim} characters).`
         : null;
-    await this.write('thread', t.id, problem, lang =>
-      firstValueFrom(this.api.setThreadTranslation(t.id, lang, { title: d.title.trim(), claim: d.claim.trim() })));
+    await this.write('thread', t.id, problem, async lang => {
+      await firstValueFrom(this.api.setThreadTranslation(t.id, lang, { title: d.title.trim(), claim: d.claim.trim() }));
+      this.content.update(x => x && ({ ...x, threads: x.threads.map(y => (y.id === t.id ? { ...y, translations: add(y.translations, lang) } : y)) }));
+    });
   }
 
   async removeThread(t: Thread): Promise<void> {
     await this.erase('thread', t.id, async lang => {
       await firstValueFrom(this.api.removeThreadTranslation(t.id, lang));
+      this.content.update(x => x && ({ ...x, threads: x.threads.map(y => (y.id === t.id ? { ...y, translations: drop(y.translations, lang) } : y)) }));
       this.threads.update(d => ({ ...d, [`${t.id}|${lang}`]: { title: '', claim: '' } }));
     });
   }
 
-  async saveWork(w: OwnerWork): Promise<void> {
+  async saveWork(w: WorkItemSummary): Promise<void> {
     const d = this.workDraft(w.id);
     if (!d) return;
     const problem =
       !d.title.trim() || d.title.trim().length > LIMITS.workTitle ? `A translated title is required (at most ${LIMITS.workTitle} characters).`
         : !d.summary.trim() || d.summary.trim().length > LIMITS.workSummary ? `A translated summary is required (at most ${LIMITS.workSummary} characters).`
         : null;
-    await this.write('work', w.id, problem, lang =>
-      firstValueFrom(this.api.setWorkTranslation(w.id, lang, { title: d.title.trim(), summary: d.summary.trim() })));
+    await this.write('work', w.id, problem, async lang => {
+      await firstValueFrom(this.api.setWorkTranslation(w.id, lang, { title: d.title.trim(), summary: d.summary.trim() }));
+      this.workLanguages.update(m => ({ ...m, [w.id]: add(m[w.id], lang) }));
+    });
   }
 
-  async removeWork(w: OwnerWork): Promise<void> {
+  async removeWork(w: WorkItemSummary): Promise<void> {
     await this.erase('work', w.id, async lang => {
       await firstValueFrom(this.api.removeWorkTranslation(w.id, lang));
+      this.workLanguages.update(m => ({ ...m, [w.id]: drop(m[w.id], lang) }));
       this.works.update(d => ({ ...d, [`${w.id}|${lang}`]: { title: '', summary: '' } }));
     });
   }
@@ -542,7 +667,8 @@ export class Translations {
     this.patchMeta(kind, id, { busy: true, note: null, confirming: false }, lang);
     try {
       await call(lang);
-      this.patchMeta(kind, id, { known: 'exists', note: { text: 'Saved.', bad: false } }, lang);
+      this.settle(kind, id, lang);
+      this.patchMeta(kind, id, { known: 'exists', note: { text: 'Saved. Visitors reading in this language see it now.', bad: false } }, lang);
     } catch (e) {
       this.patchMeta(kind, id, { note: { text: problemText(e), bad: true } }, lang);
     } finally {
@@ -555,6 +681,7 @@ export class Translations {
     this.patchMeta(kind, id, { busy: true, note: null }, lang);
     try {
       await call(lang);
+      this.settle(kind, id, lang);
       this.patchMeta(kind, id, { known: 'none', note: { text: 'Removed. The original shows in its place.', bad: false } }, lang);
     } catch (e) {
       this.patchMeta(kind, id, { note: { text: problemText(e), bad: true } }, lang);
@@ -565,28 +692,29 @@ export class Translations {
 
   // --- words ------------------------------------------------------------------------------------
 
-  knownShort(kind: Kind, id: string): string {
-    switch (this.metaOf(kind, id).known) {
-      case 'exists': return 'Translated';
-      case 'none': return 'Not translated';
-      case 'reading': return 'Reading…';
-      default: return 'Open to see';
-    }
-  }
-
   knownText(kind: Kind, id: string): string {
     switch (this.metaOf(kind, id).known) {
       case 'exists': return 'A translation exists; the form shows it. Saving replaces it.';
       case 'none': return 'No translation yet; the site shows the original.';
-      case 'reading': return 'Reading the translations…';
-      default: return 'The translations could not be read just now, so the form starts empty. Saving replaces any translation there is.';
+      case 'reading': return 'Reading the translation…';
+      default: return 'The translation could not be read just now, so the form starts empty. Saving replaces any translation there is.';
     }
   }
 
+  workHas(id: string, lang: string): boolean { return (this.workLanguages()[id] ?? []).includes(lang); }
+  workStatus(id: string, lang: string): string {
+    const l = this.workLanguages()[id];
+    if (l === null) return 'Reading…';
+    if (l === undefined) return 'Open to see';
+    return l.includes(lang) ? 'Translated' : 'Not translated';
+  }
+
   has(list: string[] | null | undefined, lang: string): boolean { return (list ?? []).includes(lang); }
+  countOf(n: number, noun: string): string { return count(n, noun); }
   languageName(code: string): string { return languageName(code); }
-  kindName(type: string): string { return kindName(type); }
+  kindName(type: string): string { return BLOCK_KINDS.find(k => k.value.toLowerCase() === type.toLowerCase())?.name ?? 'Block'; }
   text(e: Event): string { return (e.target as HTMLInputElement).value; }
+  checked(e: Event): boolean { return (e.target as HTMLInputElement).checked; }
 
   /** The words of a block, for reading beside its translation. */
   blockText(b: Block): string {
@@ -599,7 +727,10 @@ export class Translations {
   }
 }
 
+function add(list: string[] | null | undefined, lang: string): string[] { return [...new Set([...(list ?? []), lang])]; }
+function drop(list: string[] | null | undefined, lang: string): string[] { return (list ?? []).filter(l => l !== lang); }
+
 function problemText(e: unknown): string {
-  const p = e as Partial<ApiProblem>;
+  const p = (e ?? {}) as Partial<ApiProblem>;
   return p.detail || p.title || 'That did not go through.';
 }

@@ -1,14 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
+import { BlockEditor } from '../shared/content/block-editor';
+import { AdminEnums, languageName } from '../shared/enums';
 import { MediaPicker } from '../shared/media-picker';
-import { BlockEditor } from './block-editor';
+import { count } from '../shared/plural';
+import { unsavedGuard } from '../shared/unsaved';
+import { normaliseSlug } from '../site/site-api';
 import { Block, OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
-import { AdminEnums } from '../shared/enums';
 
 type Note = { text: string; bad: boolean };
 type Panel = 'head' | 'basics' | 'body' | 'create';
@@ -17,15 +20,14 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
 
 /**
  * One standing page, edited - or, at `pages/new`, created. Creating asks only what the create
- * request takes (kind, title, address, order, where it is linked); everything else needs an id.
+ * request takes (kind, title, address, where it is linked); the page goes to the end of the list,
+ * and the list's Up and Down move it. Everything else needs an id.
  *
- * Two panels, saved separately because the API keeps them separately: the page's own fields
- * with its search-engine title and description (one PUT), and the body (the whole block list,
- * re-sent in order). Publishing is refused while the body is empty, and the refusal is shown
- * under the button that caused it.
- *
- * The page is read from the portfolio export, because no owner route reads one page; after any
- * save the export is read again so what is shown is what the API holds.
+ * Two panels, saved separately because the API keeps them separately: the page's own fields with
+ * its search title and description (one conditional PUT), and the body (the whole block list,
+ * re-sent in order). Saving one re-reads the page and leaves the other panel's unsaved edits as
+ * they are. A save that lost a race to a newer one is refused and offers to read the page again,
+ * the owner's edit kept in the form. Leaving with anything unsent asks first.
  */
 @Component({
   selector: 'folio-admin-page-editor',
@@ -40,7 +42,7 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
           @if (page(); as p) {
             <p class="screen__lead">
               <span class="state" [class.state--published]="p.state === 'Published'">{{ p.state }}</span>
-              {{ kindName(p.kind) }} · address {{ p.slug }}
+              {{ kindName(p.kind) }} · /{{ p.slug }}
             </p>
           }
         </div>
@@ -53,6 +55,7 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
               <button class="button" type="button" (click)="publish()" [disabled]="busy()">Publish</button>
             }
             @if (confirmDelete()) {
+              <span class="note note--bad">This cannot be undone.</span>
               <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this page</button>
               <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep</button>
             } @else {
@@ -62,6 +65,10 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
         </div>
       </header>
       @if (notes()['head']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+      @if (stale()) {
+        <div class="actions"><button class="button button--quiet" type="button" (click)="reread()" [disabled]="busy()">Read it again</button>
+          <span class="note">Somebody saved this page after you opened it. Your edit is still in the form; read again, then save it once more.</span></div>
+      }
 
       @if (isNew()) {
         <form class="panel" [formGroup]="create" (ngSubmit)="createPage()" novalidate>
@@ -69,17 +76,13 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
           <div class="row row--2">
             <label class="field"><span class="field__label">Kind <em>fixed once created</em></span>
               <select class="input" formControlName="kind">
-                @for (k of kinds; track k.value) { <option [value]="k.value">{{ k.name }}</option> }
+                @for (k of kinds; track k.value) { <option [value]="k.value" [selected]="k.value === create.controls.kind.value">{{ k.name }}</option> }
               </select></label>
             <label class="field"><span class="field__label">Title <em>up to 120 characters</em></span>
-              <input class="input" formControlName="title" maxlength="120" required /></label>
+              <input class="input" formControlName="title" maxlength="120" required (input)="followTitle()" /></label>
           </div>
-          <div class="row row--2">
-            <label class="field"><span class="field__label">Address <em>lower-case letters, digits, hyphens; 3 to 80</em></span>
-              <input class="input" formControlName="slug" maxlength="80" required /></label>
-            <label class="field"><span class="field__label">Order <em>lower comes first</em></span>
-              <input class="input" type="number" min="0" formControlName="order" /></label>
-          </div>
+          <label class="field"><span class="field__label">Address <em>/{{ create.controls.slug.value || '…' }}; lower-case letters, digits, hyphens</em></span>
+            <input class="input input--mono" formControlName="slug" maxlength="80" required (input)="slugTouched = true" spellcheck="false" /></label>
           <div class="actions">
             <label class="check"><input type="checkbox" formControlName="showInHeader" /> Link it in the header</label>
             <label class="check"><input type="checkbox" formControlName="showInFooter" /> Link it in the footer</label>
@@ -94,16 +97,12 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
             <label class="field"><span class="field__label">Title <em>up to 120 characters</em></span>
               <input class="input" formControlName="title" maxlength="120" required /></label>
             <label class="field"><span class="field__label">Address <em>lower-case letters, digits, hyphens; 3 to 80</em></span>
-              <input class="input" formControlName="slug" maxlength="80" required /></label>
+              <input class="input input--mono" formControlName="slug" maxlength="80" required spellcheck="false" /></label>
           </div>
-          <div class="row row--2">
-            <label class="field"><span class="field__label">Order <em>lower comes first</em></span>
-              <input class="input" type="number" min="0" formControlName="order" /></label>
-            <div class="field"><span class="field__label">Linked from</span>
-              <div class="actions">
-                <label class="check"><input type="checkbox" formControlName="showInHeader" /> Header</label>
-                <label class="check"><input type="checkbox" formControlName="showInFooter" /> Footer</label>
-              </div>
+          <div class="field"><span class="field__label">Linked from</span>
+            <div class="actions">
+              <label class="check"><input type="checkbox" formControlName="showInHeader" /> The header</label>
+              <label class="check"><input type="checkbox" formControlName="showInFooter" /> The footer</label>
             </div>
           </div>
           <label class="field"><span class="field__label">Search title <em>{{ basics.controls.metaTitle.value.length }} of 70; empty uses the page title</em></span>
@@ -113,19 +112,36 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
           <div class="field"><span class="field__label">Social image <em>the picture a shared link shows; none uses the site default</em></span>
             <folio-media-picker [value]="ogImage()" label="Social image for this page" (picked)="ogImage.set($event?.id ?? null)" /></div>
           @if (notes()['basics']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-          <div class="actions"><button class="button" type="submit" [disabled]="basics.invalid || busy()">Save</button></div>
+          <div class="actions">
+            <button class="button" type="submit" [disabled]="basics.invalid || busy() || !basicsDirty()">Save</button>
+            @if (basicsDirty()) { <span class="note">Unsaved changes.</span> }
+          </div>
         </form>
 
         <section class="panel">
           <h2 class="panel__title">Content <em class="note">in this order</em></h2>
-          <folio-block-editor [(blocks)]="blocks" [disabled]="busy()" emptyText="No content yet. A page cannot be published without at least one block." />
+          <folio-block-editor [(blocks)]="blocks" [stored]="p.blocks" [disabled]="busy()" emptyText="No content yet. A page cannot be published without at least one block." />
           @if (notes()['body']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-          <div class="actions"><button class="button" type="button" (click)="saveBlocks()" [disabled]="busy()">Save the content</button></div>
+          <div class="actions">
+            <button class="button" type="button" (click)="saveBlocks()" [disabled]="busy() || !blocksDirty()">Save the content</button>
+            @if (blocksDirty()) { <span class="note">Unsaved changes to the content.</span> }
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel__title">Translations</h2>
+          <p class="note">{{ translated().length ? 'Translated into ' + translated().join(', ') + '.' : 'Not translated. Where a translation is missing, visitors read the original.' }}</p>
+          <div class="actions"><a class="button button--quiet" routerLink="/admin/translations" [queryParams]="{ page: p.id }">Translate this page</a></div>
         </section>
       } @else if (missing()) {
-        <p class="empty">There is no page with this id in the portfolio. It may have been deleted.</p>
-      } @else if (!notes()['head']) {
-        <p class="empty">Loading…</p>
+        <p class="empty">There is no page at this address. It may have been deleted.</p>
+      } @else if (loadProblem(); as e) {
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ e }}</p>
+          <button class="button button--quiet" type="button" (click)="reload()">Try again</button>
+        </div>
+      } @else {
+        <p class="empty" role="status">Reading the page…</p>
       }
     </div>
   `
@@ -149,15 +165,20 @@ export class PageEditor {
   readonly page = signal<OwnerPage | null>(null);
   readonly blocks = signal<Block[]>([]);
   readonly missing = signal(false);
+  readonly loadProblem = signal<string | null>(null);
   readonly busy = signal(false);
+  readonly stale = signal(false);
   readonly confirmDelete = signal(false);
   readonly notes = signal<Partial<Record<Panel, Note>>>({});
+  /** The page's social image, kept apart from the form because the picker is not a form control. */
+  readonly ogImage = signal<string | null>(null);
+  /** The owner typed an address of their own; the title stops writing it. */
+  slugTouched = false;
 
   readonly create = this.fb.group({
     kind: ['Custom'],
     title: ['', [Validators.required, Validators.maxLength(120)]],
     slug: ['', SLUG],
-    order: [0, [Validators.required, Validators.min(0)]],
     showInHeader: [false],
     showInFooter: [true]
   });
@@ -165,27 +186,47 @@ export class PageEditor {
   readonly basics = this.fb.group({
     title: ['', [Validators.required, Validators.maxLength(120)]],
     slug: ['', SLUG],
-    order: [0, [Validators.required, Validators.min(0)]],
     showInHeader: [false],
     showInFooter: [true],
     metaTitle: ['', Validators.maxLength(70)],
     metaDescription: ['', Validators.maxLength(160)]
   });
+  private readonly basicsValue = toSignal(this.basics.valueChanges.pipe(startWith(null), map(() => this.basics.getRawValue())), { requireSync: true });
+  private readonly createValue = toSignal(this.create.valueChanges.pipe(startWith(null), map(() => this.create.getRawValue())), { requireSync: true });
+
+  readonly translated = computed(() => (this.page()?.translations ?? []).map(languageName));
+  readonly blocksDirty = computed(() => !!this.page() && JSON.stringify(this.blocks()) !== JSON.stringify(this.page()?.blocks ?? []));
+  readonly basicsDirty = computed(() => {
+    const p = this.page();
+    if (!p) return false;
+    const v = this.basicsValue();
+    return v.title !== p.title || v.slug !== p.slug || v.showInHeader !== p.showInHeader || v.showInFooter !== p.showInFooter
+      || v.metaTitle !== (p.seo.metaTitle ?? '') || v.metaDescription !== (p.seo.metaDescription ?? '') || this.ogImage() !== (p.seo.ogImageId ?? null);
+  });
+
+  private done = false;
+  private readonly guard = unsavedGuard(() => !this.done && (this.isNew() ? !!this.createValue().title.trim() : this.basicsDirty() || this.blocksDirty()),
+    'your unsaved changes to this page');
+  askLeave() { return this.guard.ask(); }
+
+  /** The version the page was read at; a save names it, so a newer save elsewhere is not overwritten. */
+  private etag: string | null = null;
 
   constructor() {
     effect(() => {
       const id = this.id();
       const portfolio = this.session.portfolio()?.id;
       if (!id || !portfolio) return;
-      if (id === 'new') { this.page.set(null); this.create.reset(); return; }
-      void this.load(portfolio, id);
+      untracked(() => {
+        if (id === 'new') { this.page.set(null); this.create.reset(); this.slugTouched = false; return; }
+        void this.load(id);
+      });
     });
   }
 
-  /** The version the page was read at; a save names it, so a newer save elsewhere is not overwritten. */
-  private etag: string | null = null;
-
-  private async load(_portfolioId: string, id: string): Promise<void> {
+  /** Reads the page; what `keep` names keeps its unsaved edits on screen. */
+  private async load(id: string, keep: { basics?: boolean; blocks?: boolean } = {}): Promise<void> {
+    this.loadProblem.set(null);
     try {
       let p: OwnerPage | null = null;
       try {
@@ -193,20 +234,36 @@ export class PageEditor {
         p = read.value;
         this.etag = read.etag;
       } catch (e) {
-        if ((e as ApiProblem).code !== 'page.not_found') throw e;
+        if ((e as ApiProblem).code !== 'page.not_found' && (e as ApiProblem).status !== 404) throw e;
       }
+      const keepBasics = keep.basics && this.basicsDirty();
+      const keepBlocks = keep.blocks && this.blocksDirty();
       this.missing.set(!p);
       this.page.set(p);
       if (!p) return;
-      this.blocks.set(p.blocks.map(b => ({ ...b })));
-      this.basics.reset({
-        title: p.title, slug: p.slug, order: p.order, showInHeader: p.showInHeader, showInFooter: p.showInFooter,
-        metaTitle: p.seo.metaTitle ?? '', metaDescription: p.seo.metaDescription ?? ''
-      });
-      this.ogImage.set(p.seo.ogImageId ?? null);
+      if (!keepBlocks) this.blocks.set(p.blocks.map(b => ({ ...b })));
+      if (!keepBasics) {
+        this.basics.reset({
+          title: p.title, slug: p.slug, showInHeader: p.showInHeader, showInFooter: p.showInFooter,
+          metaTitle: p.seo.metaTitle ?? '', metaDescription: p.seo.metaDescription ?? ''
+        });
+        this.ogImage.set(p.seo.ogImageId ?? null);
+      }
     } catch (e) {
-      this.say('head', e);
+      if (this.page()) this.say('head', e);
+      else this.loadProblem.set(`The page could not be read: ${text(e)}`);
     }
+  }
+
+  reload(): void {
+    const id = this.id();
+    if (id && id !== 'new') void this.load(id);
+  }
+
+  /** A new page's address follows its title until the owner writes one of their own. */
+  followTitle(): void {
+    if (this.slugTouched) return;
+    this.create.controls.slug.setValue(normaliseSlug(this.create.controls.title.value).slice(0, 80));
   }
 
   async createPage(): Promise<void> {
@@ -214,47 +271,64 @@ export class PageEditor {
     if (!portfolio || this.create.invalid) return;
     const v = this.create.getRawValue();
     await this.run('create', async () => {
-      const id = await firstValueFrom(this.api.createPage(portfolio, { ...v, order: Number(v.order) }));
+      // A new page goes to the end of the list; the list's Up and Down move it.
+      const existing = await firstValueFrom(this.api.pages(portfolio));
+      const order = existing.reduce((m, p) => Math.max(m, p.order + 1), 0);
+      const id = await firstValueFrom(this.api.createPage(portfolio, { ...v, order }));
+      this.done = true;
       await this.router.navigate(['/admin/pages', id]);
+      this.done = false;
     });
   }
-
-  /** The page's social image, kept apart from the form because the picker is not a form control. */
-  readonly ogImage = signal<string | null>(null);
 
   async saveBasics(): Promise<void> {
     const p = this.page();
     if (!p || this.basics.invalid) return;
     const v = this.basics.getRawValue();
+    this.stale.set(false);
     await this.run('basics', async () => {
-      await firstValueFrom(this.api.updatePage(p.id, {
-        title: v.title, slug: v.slug, order: Number(v.order), showInHeader: v.showInHeader, showInFooter: v.showInFooter,
-        metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null,
-        ogImageId: this.ogImage()
-      }, this.etag));
-      await this.reload();
+      try {
+        await firstValueFrom(this.api.updatePage(p.id, {
+          title: v.title, slug: v.slug, order: p.order, showInHeader: v.showInHeader, showInFooter: v.showInFooter,
+          metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null,
+          ogImageId: this.ogImage()
+        }, this.etag));
+      } catch (e) {
+        if ((e as ApiProblem).status === 412 || (e as ApiProblem).code === 'concurrency.version_mismatch') this.stale.set(true);
+        throw e;
+      }
+      await this.load(p.id, { blocks: true });
       this.ok('basics', 'Saved.');
     });
+  }
+
+  /** After a lost race: the newer page, with the owner's unsaved fields left in the form. */
+  async reread(): Promise<void> {
+    const p = this.page();
+    if (!p) return;
+    await this.load(p.id, { basics: true, blocks: true });
+    this.stale.set(false);
+    this.notes.set({});
   }
 
   async saveBlocks(): Promise<void> {
     const p = this.page();
     if (!p) return;
     await this.run('body', async () => {
-      const count = await firstValueFrom(this.api.replacePageBlocks(p.id, this.blocks()));
-      await this.reload();
-      this.ok('body', `Saved, ${count} blocks.`);
+      const n = await firstValueFrom(this.api.replacePageBlocks(p.id, this.blocks()));
+      await this.load(p.id, { basics: true });
+      this.ok('body', `Saved, ${count(n, 'block')}.`);
     });
   }
 
   async publish(): Promise<void> {
     const p = this.page();
-    if (p) await this.run('head', async () => { await firstValueFrom(this.api.publishPage(p.id)); await this.reload(); this.ok('head', 'Published.'); });
+    if (p) await this.run('head', async () => { await firstValueFrom(this.api.publishPage(p.id)); await this.load(p.id, { basics: true, blocks: true }); this.ok('head', 'Published. It is on the site now.'); });
   }
 
   async unpublish(): Promise<void> {
     const p = this.page();
-    if (p) await this.run('head', async () => { await firstValueFrom(this.api.unpublishPage(p.id)); await this.reload(); this.ok('head', 'Taken down.'); });
+    if (p) await this.run('head', async () => { await firstValueFrom(this.api.unpublishPage(p.id)); await this.load(p.id, { basics: true, blocks: true }); this.ok('head', 'Taken down. It is a draft again.'); });
   }
 
   async remove(): Promise<void> {
@@ -262,17 +336,12 @@ export class PageEditor {
     if (!p) return;
     await this.run('head', async () => {
       await firstValueFrom(this.api.deletePage(p.id));
+      this.done = true;
       await this.router.navigate(['/admin/pages']);
     });
   }
 
   kindName(kind: string): string { return PAGE_KINDS.find(k => k.value === kind)?.name ?? kind; }
-
-  private async reload(): Promise<void> {
-    const portfolio = this.session.portfolio()?.id;
-    const id = this.id();
-    if (portfolio && id && id !== 'new') await this.load(portfolio, id);
-  }
 
   private async run(panel: Panel, work: () => Promise<void>): Promise<void> {
     this.busy.set(true);
@@ -280,9 +349,11 @@ export class PageEditor {
     try { await work(); } catch (e) { this.say(panel, e); } finally { this.busy.set(false); this.confirmDelete.set(false); }
   }
 
-  private ok(panel: Panel, text: string): void { this.notes.update(n => ({ ...n, [panel]: { text, bad: false } })); }
-  private say(panel: Panel, e: unknown): void {
-    const p = e as Partial<ApiProblem>;
-    this.notes.update(n => ({ ...n, [panel]: { text: p.detail || p.title || 'That did not go through.', bad: true } }));
-  }
+  private ok(panel: Panel, t: string): void { this.notes.update(n => ({ ...n, [panel]: { text: t, bad: false } })); }
+  private say(panel: Panel, e: unknown): void { this.notes.update(n => ({ ...n, [panel]: { text: text(e), bad: true } })); }
+}
+
+function text(e: unknown): string {
+  const p = (e ?? {}) as Partial<ApiProblem>;
+  return p.detail || p.title || 'That did not go through.';
 }

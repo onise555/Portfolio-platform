@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
+import { count } from '../shared/plural';
 import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
 
 /**
@@ -10,8 +11,10 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
  * the owner's order. From the list a page can be opened, published, taken down or deleted;
  * a refusal (publishing an empty page, say) is shown on the row it belongs to.
  *
- * The rows come from the portfolio export, the one owner route that returns draft pages, so
- * the list is read once on arrival and again after every change rather than patched locally.
+ * The order the site links them in is the order here, changed with Up and Down rather than by
+ * typing numbers: a move re-numbers only the pages whose place changed, each with the version it
+ * was read at, so a move never overwrites an edit made elsewhere. The list is read again after
+ * every change rather than patched locally.
  */
 @Component({
   selector: 'folio-admin-page-list',
@@ -24,28 +27,38 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
         <div>
           <h1 class="screen__title">Pages</h1>
           <p class="screen__lead">
-            @if (pages(); as list) { {{ list.length }} pages. } A page is on the site once it has content and is published; header and footer decide where it is linked.
+            @if (pages(); as list) { {{ countOf(list.length) }}. } A page is on the site once it has content and is published; header and footer decide where it is linked.
           </p>
         </div>
         <a class="button" routerLink="/admin/pages/new">New page</a>
       </header>
 
-      @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      @if (problem(); as p) {
+        <div class="actions" role="alert">
+          <p class="note note--bad">{{ p }}</p>
+          <button class="button button--quiet" type="button" (click)="retry()">Try again</button>
+        </div>
+      }
 
       @if (pages(); as list) {
         @if (list.length) {
           <table class="table">
             <thead>
-              <tr><th>Title</th><th>Kind</th><th>State</th><th>Linked from</th><th>Order</th><th></th></tr>
+              <tr><th>Title</th><th>Kind</th><th>State</th><th>Linked from</th><th>Place</th><th></th></tr>
             </thead>
             <tbody>
-              @for (p of list; track p.id) {
+              @for (p of list; track p.id; let i = $index, first = $first, last = $last) {
                 <tr>
-                  <td><a [routerLink]="['/admin/pages', p.id]">{{ p.title }}</a><br /><small class="note">address: {{ p.slug }}</small></td>
+                  <td><a [routerLink]="['/admin/pages', p.id]">{{ p.title }}</a><br /><small class="note">/{{ p.slug }}</small></td>
                   <td>{{ kindName(p.kind) }}</td>
                   <td><span class="state" [class.state--published]="p.state === 'Published'">{{ p.state }}</span></td>
                   <td>{{ placement(p) }}</td>
-                  <td>{{ p.order }}</td>
+                  <td>
+                    <span class="actions">
+                      <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + p.title + ' up'">Up</button>
+                      <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + p.title + ' down'">Down</button>
+                    </span>
+                  </td>
                   <td>
                     <div class="actions">
                       @if (p.state === 'Published') {
@@ -54,7 +67,7 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
                         <button class="button button--quiet" type="button" (click)="publish(p)" [disabled]="busy() === p.id">Publish</button>
                       }
                       @if (confirming() === p.id) {
-                        <button class="button button--danger" type="button" (click)="remove(p)" [disabled]="busy() === p.id">Yes, delete</button>
+                        <button class="button button--danger" type="button" (click)="remove(p)" [disabled]="busy() === p.id">Yes, delete it for good</button>
                         <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
                       } @else {
                         <button class="button button--danger" type="button" (click)="confirming.set(p.id)" [disabled]="busy() === p.id">Delete</button>
@@ -67,10 +80,11 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
             </tbody>
           </table>
         } @else {
-          <p class="empty">No pages yet. A site that collects names and emails needs at least a privacy notice.</p>
+          <p class="empty">No pages yet. A site that collects names and emails needs at least a privacy notice - start with a new page.</p>
         }
+        @if (moveNote(); as n) { <p class="note note--bad" role="alert">{{ n }}</p> }
       } @else if (!problem()) {
-        <p class="empty">Loading…</p>
+        <p class="empty" role="status">Reading the pages…</p>
       }
     </div>
   `
@@ -84,6 +98,8 @@ export class PageList {
   readonly busy = signal<string | null>(null);
   readonly confirming = signal<string | null>(null);
   readonly notes = signal<Record<string, string>>({});
+  readonly moving = signal(false);
+  readonly moveNote = signal<string | null>(null);
   private readonly portfolioId = computed(() => this.session.portfolio()?.id ?? null);
 
   constructor() {
@@ -108,6 +124,39 @@ export class PageList {
   async unpublish(p: OwnerPage): Promise<void> { await this.act(p, () => firstValueFrom(this.api.unpublishPage(p.id))); }
   async remove(p: OwnerPage): Promise<void> { await this.act(p, () => firstValueFrom(this.api.deletePage(p.id))); }
 
+  retry(): void { const id = this.portfolioId(); if (id) void this.load(id); }
+
+  /**
+   * Moves a page one place and numbers the list 0, 1, 2… in its new order. Only the pages whose
+   * number changes are written, each read first for its version, so the save names it.
+   */
+  async move(i: number, by: -1 | 1): Promise<void> {
+    const list = [...(this.pages() ?? [])];
+    const j = i + by;
+    const portfolioId = this.portfolioId();
+    if (j < 0 || j >= list.length || !portfolioId) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    this.moving.set(true);
+    this.moveNote.set(null);
+    try {
+      for (const [n, p] of list.entries()) {
+        if (p.order === n) continue;
+        const { value, etag } = await firstValueFrom(this.api.page(p.id));
+        await firstValueFrom(this.api.updatePage(p.id, {
+          title: value.title, slug: value.slug, order: n, showInHeader: value.showInHeader, showInFooter: value.showInFooter,
+          metaTitle: value.seo.metaTitle ?? null, metaDescription: value.seo.metaDescription ?? null, ogImageId: value.seo.ogImageId ?? null
+        }, etag));
+      }
+    } catch (e) {
+      const p = e as ApiProblem;
+      this.moveNote.set(`The new order was not saved in full: ${p.detail || p.title}`);
+    } finally {
+      await this.load(portfolioId);
+      this.moving.set(false);
+    }
+  }
+
+  countOf(n: number): string { return count(n, 'page'); }
   kindName(kind: string): string { return PAGE_KINDS.find(k => k.value === kind)?.name ?? kind; }
 
   placement(p: OwnerPage): string {

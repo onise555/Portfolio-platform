@@ -1,17 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { AdminSession } from '../admin-session';
 import { STUDIO_LIMITS, Snapshot } from './studio-api';
 
 /**
- * One history as a table: revision, label, when, size, and what can be done to a row - name
- * it, or put it back. Shared by the portfolio's, each piece's and each theme's history, which
+ * One history as a table: revision, label, when and by whom, and what can be done to a row -
+ * name it, or put it back. Shared by the portfolio's, each piece's and each theme's history, which
  * the API keeps the same shape for.
  *
- * Restoring asks twice, because it overwrites what is there now; the second button says what
- * will happen in the words the API uses for that history (`restoreNote`). Labelling is offered
- * only where the API has a label route (`labelled`): a label is what keeps a revision past the
- * retention window, so it is worth one click. The parent makes the calls and passes back which
- * row is busy and what went wrong where, so the refusal shows beside the row it belongs to.
+ * The first row is what is there now, so it says so instead of offering a restore that would
+ * change nothing. Restoring asks twice, because it overwrites what is there now; the second
+ * button says what will happen in the words the API uses for that history (`restoreNote`).
+ * Labelling is offered only where the API has a label route (`labelled`): a label is what keeps a
+ * revision past the retention window, so it is worth one click. Who wrote a revision is named from
+ * `authors` (user id to name) when the host has them, and as "you" for the signed-in owner. The
+ * parent makes the calls and passes back which row is busy and what went wrong where, so the
+ * refusal shows beside the row it belongs to.
  */
 @Component({
   selector: 'folio-revision-table',
@@ -21,11 +25,11 @@ import { STUDIO_LIMITS, Snapshot } from './studio-api';
   template: `
     @if (snapshots().length) {
       <table class="table">
-        <thead><tr><th>Revision</th><th>Label</th><th>Written</th><th>Size</th><th></th></tr></thead>
+        <thead><tr><th>Revision</th><th>Label</th><th>Written</th><th></th></tr></thead>
         <tbody>
           @for (s of snapshots(); track s.id; let first = $first) {
             <tr>
-              <td>#{{ s.revision }} @if (first) { <small class="note">latest</small> }</td>
+              <td>#{{ s.revision }}</td>
               <td>
                 @if (editing() === s.id) {
                   <span class="actions">
@@ -41,10 +45,11 @@ import { STUDIO_LIMITS, Snapshot } from './studio-api';
                   }
                 }
               </td>
-              <td>{{ s.createdAt | date: 'd MMM yyyy, HH:mm' }}</td>
-              <td>{{ size(s.payloadBytes) }}</td>
+              <td>{{ s.createdAt | date: 'd MMM yyyy, HH:mm' }}@if (author(s); as a) { <br /><small class="note">by {{ a }}</small> }</td>
               <td class="actions">
-                @if (confirming() === s.id) {
+                @if (first) {
+                  <span class="note">Current version</span>
+                } @else if (confirming() === s.id) {
                   <span class="note">{{ restoreNote() }}</span>
                   <button class="button button--danger" type="button" (click)="restore.emit(s); confirming.set(null)" [disabled]="busy() === s.id">Yes, restore #{{ s.revision }}</button>
                   <button class="button button--quiet" type="button" (click)="confirming.set(null)">Cancel</button>
@@ -63,12 +68,16 @@ import { STUDIO_LIMITS, Snapshot } from './studio-api';
   `
 })
 export class RevisionTable {
+  private readonly session = inject(AdminSession);
+
   readonly snapshots = input.required<Snapshot[]>();
   readonly labelled = input(false);
   readonly busy = input<string | null>(null);
   readonly errors = input<Record<string, string>>({});
   readonly restoreNote = input('This replaces what is there now.');
   readonly emptyText = input('No revisions yet. One is written on every publish that changes something.');
+  /** Names by user id, when the host has them; without them only "you" is named. */
+  readonly authors = input<Record<string, string>>({});
 
   readonly restore = output<Snapshot>();
   readonly label = output<{ snapshot: Snapshot; label: string | null }>();
@@ -89,8 +98,11 @@ export class RevisionTable {
     this.editing.set(null);
   }
 
-  size(bytes: number): string {
-    return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  /** Who wrote it: a name the host passed, "you" for the signed-in owner, or nothing. */
+  author(s: Snapshot): string | null {
+    const named = this.authors()[s.authorId];
+    if (named) return named;
+    return s.authorId && s.authorId === this.session.user()?.userId ? 'you' : null;
   }
 
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
