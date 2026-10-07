@@ -62,7 +62,7 @@ import { MediaPicker } from './shared/media-picker';
             </select></label>
           <label class="field"><span class="field__label">Availability note <em>"From October 2026"</em></span><input class="input" formControlName="availabilityNote" /></label>
         </div>
-        <div class="actions"><button class="button" type="submit" [disabled]="profile.invalid || busy()">Save the profile</button></div>
+        <div class="actions"><button class="button" type="submit" [disabled]="!admin() || profile.invalid || busy()">Save the profile</button></div>
       </form>
 
       <section class="panel">
@@ -90,7 +90,7 @@ import { MediaPicker } from './shared/media-picker';
         } @empty {
           <p class="note">No faces: the portfolio shows everything at once.</p>
         }
-        <div class="actions"><button class="button" type="button" (click)="saveFaces()" [disabled]="busy()">Save the faces</button></div>
+        <div class="actions"><button class="button" type="button" (click)="saveFaces()" [disabled]="!admin() || busy()">Save the faces</button></div>
       </section>
 
       @if (admin(); as a) {
@@ -159,7 +159,7 @@ export class ProfileEditor {
 
   async saveProfile(): Promise<void> {
     const id = this.session.portfolio()?.id;
-    if (!id || this.profile.invalid) return;
+    if (!id || !this.admin() || this.profile.invalid) return;
     const v = this.profile.getRawValue();
     await this.run(async () => {
       await firstValueFrom(this.api.updateProfile(id, {
@@ -172,7 +172,8 @@ export class ProfileEditor {
 
   async saveFaces(): Promise<void> {
     const id = this.session.portfolio()?.id;
-    if (!id) return;
+    // Until the record is read the list is empty, and saving it would delete every face.
+    if (!id || !this.admin()) return;
     await this.run(async () => {
       await firstValueFrom(this.api.updateProfessions(id, this.faces()));
       this.ok('The faces are saved.');
