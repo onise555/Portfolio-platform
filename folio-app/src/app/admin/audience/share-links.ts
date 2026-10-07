@@ -1,8 +1,9 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
@@ -11,6 +12,9 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { AudienceApi, FACETS, LENSES, SHARE_LIMITS, ShareLink, Tag } from './audience-api';
 import { allWork, daysFromNow, fromLocalInput, problemText, publicUrl } from './audience-format';
+import { IssuedLinks } from './issued-links';
+import { SharePreview } from './share-preview';
+import { ShareSettings } from './share-scope';
 import { AdminEnums } from '../shared/enums';
 
 type Filter = 'all' | 'active' | 'expired' | 'revoked';
@@ -26,8 +30,9 @@ type Note = { text: string; bad: boolean };
  * its row. "Make another like it" starts the form from an existing link.
  *
  * The form is two steps: who it is for and until when, which is all most links need, then -
- * only if wanted - the pitch, the pieces put first, the reach and a private note. Reach and the
- * private note can only be set here and never edited later, which the second step says.
+ * only if wanted - the pitch, the pieces put first, the reach and a private note. Reach can only
+ * be set here and never edited later, which the second step says. Beside the form (behind a
+ * "Preview" button on a phone) the page the reader will see is drawn live from what is typed.
  *
  * The token exists only in the create response, so the full address is shown once, right after
  * creation, with a copy button and a plain warning that it will not be shown again. The address
@@ -35,7 +40,7 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-admin-share-links',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, SharePreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -59,6 +64,7 @@ type Note = { text: string; bad: boolean };
           @if (copyFailed()) { <p class="note note--bad">The browser would not copy it. Select the address and copy it by hand.</p> }
           @for (w of i.warnings; track $index) { <p class="note note--bad">{{ w }}</p> }
           <div class="actions">
+            <a class="button" [href]="i.url" target="_blank" rel="noopener">Open as the recipient</a>
             <a class="button button--quiet" [routerLink]="['/admin/share-links', i.id]">Open its page</a>
             <button class="button button--quiet" type="button" (click)="issued.set(null)">Done</button>
           </div>
@@ -66,6 +72,7 @@ type Note = { text: string; bad: boolean };
       }
 
       @if (creating()) {
+        <div class="compose">
         <form class="panel" [formGroup]="form" (ngSubmit)="create()" novalidate>
           <div class="screen__head">
             <h2 class="panel__title">{{ step() === 1 ? 'New link: who it is for' : 'New link: what they see' }}</h2>
@@ -76,7 +83,7 @@ type Note = { text: string; bad: boolean };
             <div class="row row--2">
               <label class="field"><span class="field__label">For <em>their name or company</em></span>
                 <input class="input" formControlName="label" [attr.maxlength]="limits.label" required />
-                <span class="field__help">Shown to the reader: “Sent by you for {{ form.controls.label.value.trim() || '…' }}”.</span></label>
+                <span class="field__help">Only you see it: it names the link in this list. The reader never sees it.</span></label>
               <label class="field"><span class="field__label">Stops working at</span>
                 <input class="input" type="datetime-local" formControlName="expiresAt" required /></label>
             </div>
@@ -160,8 +167,13 @@ type Note = { text: string; bad: boolean };
             <button class="button" type="submit" [disabled]="form.invalid || busy()">{{ busy() ? 'Creating…' : 'Create the link' }}</button>
             @if (step() === 1) { <button class="button button--quiet" type="button" (click)="step.set(2)" [disabled]="busy()">More: pitch, pieces, reach</button> }
             <button class="button button--quiet" type="button" (click)="cancelCreate()" [disabled]="busy()">Cancel</button>
+            <button class="button button--quiet preview-toggle" type="button" [attr.aria-expanded]="showPreview()" (click)="showPreview.set(!showPreview())">{{ showPreview() ? 'Hide the preview' : 'Preview' }}</button>
           </div>
         </form>
+        <div class="compose__preview" [class.is-open]="showPreview()">
+          <folio-share-preview [settings]="preview()" [work]="work()" [practices]="disciplines()" />
+        </div>
+        </div>
       }
 
       @if (listError(); as e) {
@@ -240,6 +252,14 @@ type Note = { text: string; bad: boolean };
     .copy { display: flex; gap: var(--folio-space-2); }
     .copy .input { flex: 1; min-inline-size: 0; }
     .issued { border-color: var(--folio-text); }
+    .compose { display: grid; gap: var(--folio-space-4); align-items: start; }
+    .compose__preview { display: none; min-inline-size: 0; }
+    .compose__preview.is-open { display: block; }
+    @media (min-width: 1200px) {
+      .compose { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .compose__preview { display: block; position: sticky; inset-block-start: var(--folio-space-4); }
+      .preview-toggle { display: none; }
+    }
     .scroll { overflow-x: auto; }
     .row-actions { min-inline-size: 14rem; }
     .row-actions .note { display: block; margin-block-end: var(--folio-space-1); }
@@ -307,6 +327,9 @@ export class ShareLinks {
   readonly facetNames = signal<string[]>([]);
   readonly tagIds = signal<string[]>([]);
   private readonly picksTouched = signal(false);
+  private readonly issuedLinks = inject(IssuedLinks);
+  /** On a narrow screen the preview is behind a button; on a wide one it stands beside the form. */
+  readonly showPreview = signal(false);
 
   readonly form = this.fb.group({
     label: ['', [Validators.required, Validators.maxLength(SHARE_LIMITS.label), Validators.pattern(/\S/)]],
@@ -319,6 +342,20 @@ export class ShareLinks {
     includesDrafts: [false],
     scopedTo: [''],
     privateNote: ['', Validators.maxLength(SHARE_LIMITS.privateNote)]
+  });
+
+  /** The form's values as a signal, so the preview follows every keystroke. */
+  private readonly values = toSignal(this.form.valueChanges.pipe(startWith(null), map(() => this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() });
+
+  /** What the reader would see if the link were made now. */
+  readonly preview = computed<ShareSettings>(() => {
+    const v = this.values();
+    return {
+      lens: v.lens, introMessage: v.introMessage.trim() || null, headline: v.headline.trim() || null, bio: v.bio.trim() || null,
+      expiresAt: fromLocalInput(v.expiresAt), includesDrafts: v.includesDrafts, scopedTo: v.scopedTo || null, focus: v.focus || null,
+      highlighted: this.highlighted(), facets: this.facetNames(), disciplineIds: this.disciplineIds(), tagIds: this.tagIds()
+    };
   });
 
   private readonly guard = unsavedGuard(() => this.creating() && !this.busy() && (this.form.dirty || this.picksTouched()), 'the new link');
@@ -408,6 +445,13 @@ export class ShareLinks {
       this.createError.set('The expiry must be in the future.');
       return;
     }
+    // A link copied from an older one can lean towards a practice deleted since; the API would
+    // refuse it as an unknown practice, so it is said here, where it can be changed.
+    if (v.focus && this.optionsLoaded && !this.disciplines().some(d => d.id === v.focus)) {
+      this.step.set(2);
+      this.createError.set('The practice this link leans towards no longer exists. Choose another, or no focus.');
+      return;
+    }
     this.busy.set(true);
     this.createError.set(null);
     try {
@@ -427,7 +471,9 @@ export class ShareLinks {
         facets: this.facetNames(),
         tagIds: this.tagIds()
       }));
-      this.issued.set({ id: made.shareLinkId, label: v.label.trim(), url: publicUrl(made.url, this.canonicalHost(), this.doc.location.origin), warnings: made.warnings ?? [] });
+      const url = publicUrl(made.url, this.canonicalHost(), this.doc.location.origin);
+      this.issuedLinks.remember(made.shareLinkId, url);
+      this.issued.set({ id: made.shareLinkId, label: v.label.trim(), url, warnings: made.warnings ?? [] });
       this.copied.set(false);
       this.copyFailed.set(false);
       this.form.markAsPristine();

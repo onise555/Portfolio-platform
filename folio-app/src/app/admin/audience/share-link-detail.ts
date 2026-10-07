@@ -3,13 +3,16 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom, map, startWith } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { unsavedGuard } from '../shared/unsaved';
 import { AudienceApi, LENSES, SHARE_LIMITS, ShareLink, ShareLinkView, Tag } from './audience-api';
+import { IssuedLinks } from './issued-links';
 import { PeopleNames } from './people';
+import { SharePreview } from './share-preview';
+import { ShareSettings } from './share-scope';
 import { allWork, countryName, fromLocalInput, problemText, toLocalInput } from './audience-format';
 import { AdminEnums } from '../shared/enums';
 
@@ -30,7 +33,7 @@ import { AdminEnums } from '../shared/enums';
  */
 @Component({
   selector: 'folio-admin-share-link',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, SharePreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -52,7 +55,10 @@ import { AdminEnums } from '../shared/enums';
               @if (l.lastViewedAt) { (last {{ l.lastViewedAt | date: 'd MMM, HH:mm' }}) }
             </p>
           </div>
-          <button class="button button--quiet" type="button" (click)="loadViews()" [disabled]="viewsBusy()">Refresh</button>
+          <div class="actions">
+            @if (openUrl(); as u) { <a class="button button--quiet" [href]="u" target="_blank" rel="noopener">Open as the recipient</a> }
+            <button class="button button--quiet" type="button" (click)="loadViews()" [disabled]="viewsBusy()">Refresh</button>
+          </div>
         </header>
 
         <section class="panel">
@@ -91,13 +97,14 @@ import { AdminEnums } from '../shared/enums';
           }
         </section>
 
+        <div class="compose">
         <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
           <h2 class="panel__title">Edit</h2>
           @if (l.revokedAt) { <p class="note">A revoked link cannot be edited. Make a new one instead.</p> }
           <div class="row row--2">
             <label class="field"><span class="field__label">For <em>their name or company</em></span>
               <input class="input" formControlName="label" [attr.maxlength]="limits.label" required />
-              <span class="field__help">Shown to the reader: “Sent by you for {{ form.controls.label.value.trim() || '…' }}”.</span></label>
+              <span class="field__help">Only you see it: it names the link in your list. The reader never sees it.</span></label>
             <label class="field"><span class="field__label">Stops working at</span>
               <input class="input" type="datetime-local" formControlName="expiresAt" required /></label>
           </div>
@@ -130,8 +137,16 @@ import { AdminEnums } from '../shared/enums';
           }
 
           @if (saveNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-          <div class="actions"><button class="button" type="submit" [disabled]="form.invalid || busy() || !!l.revokedAt">Save</button></div>
+          <div class="actions">
+            <button class="button" type="submit" [disabled]="form.invalid || busy() || !!l.revokedAt">Save</button>
+            <button class="button button--quiet preview-toggle" type="button" [attr.aria-expanded]="showPreview()" (click)="showPreview.set(!showPreview())">{{ showPreview() ? 'Hide the preview' : 'Preview' }}</button>
+          </div>
         </form>
+        <div class="compose__preview" [class.is-open]="showPreview()">
+          @if (!l.isActive) { <p class="note note--bad">This link no longer opens: its reader sees “This link has expired.” Below is what it showed.</p> }
+          @if (preview(); as s) { <folio-share-preview [settings]="s" [work]="work()" [practices]="disciplines()" [openUrl]="openUrl()" /> }
+        </div>
+        </div>
 
         <section class="panel">
           <h2 class="panel__title">Reach <em class="note">set when the link was made</em></h2>
@@ -175,6 +190,14 @@ import { AdminEnums } from '../shared/enums';
   `,
   styles: `
     .scroll { overflow-x: auto; }
+    .compose { display: grid; gap: var(--folio-space-4); align-items: start; }
+    .compose__preview { display: none; min-inline-size: 0; }
+    .compose__preview.is-open { display: block; }
+    @media (min-width: 1200px) {
+      .compose { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .compose__preview { display: block; position: sticky; inset-block-start: var(--folio-space-4); }
+      .preview-toggle { display: none; }
+    }
     .picks { display: grid; gap: 0; max-block-size: 18rem; overflow: auto; }
     @media (min-width: 720px) { .picks { grid-template-columns: 1fr 1fr; column-gap: var(--folio-space-3); } }
     .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--folio-space-1) var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); }
@@ -232,6 +255,27 @@ export class ShareLinkDetail {
     headline: ['', Validators.maxLength(SHARE_LIMITS.headline)],
     bio: ['', Validators.maxLength(SHARE_LIMITS.bio)],
     privateNote: ['', Validators.maxLength(SHARE_LIMITS.privateNote)]
+  });
+
+  /** The form's values as a signal, so the preview follows every edit before it is saved. */
+  private readonly values = toSignal(this.form.valueChanges.pipe(startWith(null), map(() => this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() });
+  private readonly issuedLinks = inject(IssuedLinks);
+  /** The real address, only when this visit made the link: the token is never shown again. */
+  readonly openUrl = computed(() => this.issuedLinks.url(this.link()?.id));
+  /** On a narrow screen the preview is behind a button; on a wide one it stands beside the form. */
+  readonly showPreview = signal(false);
+
+  /** The link as it would read with the edits saved: the form's fields, and the reach fixed at creation. */
+  readonly preview = computed<ShareSettings | null>(() => {
+    const l = this.link();
+    if (!l) return null;
+    const v = this.values();
+    return {
+      lens: v.lens, introMessage: v.introMessage.trim() || null, headline: v.headline.trim() || null, bio: v.bio.trim() || null,
+      expiresAt: fromLocalInput(v.expiresAt), includesDrafts: l.includesDrafts, scopedTo: l.scopedTo ?? null, focus: l.focus ?? null,
+      highlighted: this.highlighted(), facets: l.filter?.facets ?? [], disciplineIds: l.filter?.disciplineIds ?? [], tagIds: l.filter?.tagIds ?? []
+    };
   });
 
   private readonly guard = unsavedGuard(
