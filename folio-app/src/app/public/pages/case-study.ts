@@ -1,197 +1,411 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Icon, IconName } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
-import { ApiProblem, Feedback, MediaRef, Playable, RelatedWork, SystemNote, WorkItem } from '../../core/api/models';
+import { ApiProblem, Feedback, MediaRef, Playable, RelatedWork, SystemNote, WorkItem, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
-import { FACET, label, period } from '../sections/labels';
+import { FACET, FACET_ICON, label, period } from '../sections/labels';
 import { BlockHost } from '../work/blocks';
-import { FacetFilm, FacetGallery, FacetPanel, FacetProvenance, Storyboard, Systems, facetKind } from '../work/facets';
-import { Related } from '../work/related';
+import {
+  FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, Storyboard, Systems, TaxonomyChip, TaxonomyChips,
+  codeStack, facetKind, firstModel, toolChips
+} from '../work/facets';
+import { Neighbours, Related } from '../work/related';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
+
+/** A link the facts strip offers: where the work lives, plays or can be read. */
+interface FactLink { label: string; url: string; icon: IconName; primary: boolean }
+
+/** A stage of the page, as "On this page" lists it. */
+interface Stage { id: string; title: string; detail: string | null }
 
 /**
  * The case study - FRONTEND-DESIGN §9, the page that matters. `/work/{slug}`.
  *
- * One read brings the piece with its blocks, its facets, its awards and every picture they
- * mention, so nothing above the fold waits on a second request. The title, the kind and the
- * period, the summary as a lead; the film itself when the piece is a film, else the cover; then
- * the blocks in order (`folio-block-host`) beside the rail of what each facet knows
- * (`folio-facet-panel`). Under them the stages: the storyboard a page of panels at a time, the
- * game's systems with their code and clips, the gallery, the generation steps. Then what people
- * said about this piece (References, its own read), a way to add to them, three related
- * pieces, and the way back to the index. A slug nothing answers to is the 404 page, redirects
- * first.
+ * An editorial story, not a form. The opening sits in the dark band: the meta line (kind,
+ * practice, years, when it was published), the title, the summary as a lead, and the work
+ * itself - the film playing in place, or the cover cropped about its focal point - carrying the
+ * card's view-transition name, so the cover a reader pressed opens into this picture. Under it
+ * the facts in one quiet strip: the role, the team, the timeline, the stack in its real marks,
+ * and where the work lives (Play, Watch, Live, Source, Package).
  *
- * Read in the visitor's language: the title and summary come back translated when the owner
- * wrote one, the blocks stay in the language they were written in, and each is marked with its
- * own `lang`.
+ * Then the body on paper: the blocks at the measure, and beside them on a desktop a sticky rail
+ * with what each facet knows beyond the strip - the engine and the build, the repository, the
+ * format and the credits - the awards, the tags, and "On this page". On a phone the rail folds
+ * into "About this piece" above the story. Then the stages (the storyboard, the systems, the
+ * gallery, how it was made), what people said about this piece, a way to add to it, three
+ * related pieces, and the newer and the older piece in the index's order.
+ *
+ * One read brings the piece with its blocks, its facets, its awards and every picture they
+ * mention, so nothing above the fold waits on a second request. A slug nothing answers to is the
+ * 404 page, redirects first. Read in the visitor's language: the title and summary come back
+ * translated when the owner wrote one, the blocks stay in the language they were written in,
+ * and each is marked with its own `lang`.
  */
 @Component({
   selector: 'folio-case-study',
   imports: [
-    RouterLink, DatePipe, Media, PageState, NotFound, BlockHost, FacetPanel, FacetFilm, FacetGallery, FacetProvenance,
-    Storyboard, Systems, Related
+    RouterLink, DatePipe, Icon, Media, PageState, NotFound, BlockHost, FacetPanel, FacetFilm, FacetGallery, FacetProvenance,
+    Storyboard, Systems, Related, Neighbours, TaxonomyChips
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (item(); as w) {
       <article class="study">
-        <header class="study__head" [attr.lang]="w.language ?? w.primaryLanguage">
-          <p class="study__meta">
-            <span>{{ kinds(w) }}</span>
-            <span>{{ years(w) }}</span>
-            @if (practices().length) {
-              <span class="study__practices">
-                @for (d of practices(); track d.id; let last = $last) {
-                  <a routerLink="/work" [queryParams]="{ discipline: d.slug }">{{ d.name }}</a>@if (!last) {, }
+        <!-- The opening: the work in the dark band, the way a film's title card sits on black. -->
+        <div class="study__band folio-band-dark" data-band="dark">
+          <div class="folio-container study__open">
+            <header class="study__head" [attr.lang]="w.language ?? w.primaryLanguage">
+              <p class="study__meta">
+                <span class="study__kind">@if (kindIcon(w); as i) {<folio-icon [name]="i" />}{{ kinds(w) }}</span>
+                @if (practices().length) {
+                  <span>
+                    @for (d of practices(); track d.id; let last = $last) {
+                      <a [routerLink]="['/work']" [queryParams]="withCarried({ discipline: d.slug })">{{ d.name }}</a>@if (!last) {, }
+                    }
+                  </span>
                 }
-              </span>
-            }
-            @if (w.publishedAt) { <span>Published <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
-          </p>
-          <h1 class="study__title">{{ w.title }}</h1>
-          <p class="study__summary">{{ w.summary }}</p>
-        </header>
-
-        @if (film(); as f) {
-          <folio-facet-film class="study__film" [facet]="f" [media]="mediaById()" [stage]="true" [style.view-transition-name]="'work-' + w.id" />
-        } @else if (cover(); as c) {
-          <folio-media class="study__cover" [ref]="c" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" [style.view-transition-name]="'work-' + w.id" />
-        }
-
-        <div class="study__body">
-          <folio-block-host class="study__blocks" [attr.lang]="w.primaryLanguage"
-                            [blocks]="w.blocks" [media]="mediaById()" [layout]="w.customLayout"
-                            empty="This piece has no content yet." />
-
-          <aside class="study__rail" aria-label="About this piece">
-            <folio-facet-panel [item]="w" [media]="mediaById()" [playable]="playable()" />
-
-            @if (w.awards.length) {
-              <section class="rail">
-                <h2 class="rail__title">Awards</h2>
-                <ul class="rail__list">
-                  @for (a of w.awards; track a.title) {
-                    <li>
-                      <b>@if (a.url) { <a [href]="a.url" rel="noopener">{{ a.title }}</a> } @else { {{ a.title }} }</b>
-                      <span>{{ a.issuer }}, {{ a.receivedOn | date: 'yyyy' }}</span>
-                      @if (a.note) { <span class="rail__small">{{ a.note }}</span> }
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-
-            @if (tags().length) {
-              <p class="rail__tags">
-                @for (t of tags(); track t.id; let last = $last) {
-                  <a routerLink="/work" [queryParams]="{ tag: t.slug }">{{ t.name }}</a>@if (!last) {, }
-                }
+                <span>{{ years(w) }}</span>
+                @if (w.publishedAt) { <span>Published <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
               </p>
+              <h1 class="study__title">{{ w.title }}</h1>
+              <p class="study__lead">{{ w.summary }}</p>
+            </header>
+
+            @if (film(); as f) {
+              <folio-facet-film class="study__hero" [facet]="f" [media]="mediaById()" [stage]="true" [style.view-transition-name]="'work-' + w.id" />
+            } @else if (cover(); as c) {
+              <folio-media class="study__hero" [ref]="c" crop="16 / 9" sizes="(min-width: 1264px) 1200px, 100vw" [priority]="true" [style.view-transition-name]="'work-' + w.id" />
             }
-          </aside>
-        </div>
 
-        @if (facetOf(w, 'Sequence')?.sequence; as s) {
-          <folio-storyboard [facet]="s" [media]="mediaById()" [workSlug]="w.slug" [token]="token()" />
-        }
-        @if (systems().length) {
-          <folio-systems [systems]="systems()" [media]="mediaById()" />
-        }
-        @if (facetOf(w, 'Gallery')?.gallery; as g) {
-          <folio-facet-gallery [facet]="g" [media]="mediaById()" />
-        }
-        @if (facetOf(w, 'Provenance')?.provenance; as p) {
-          <folio-facet-provenance [facet]="p" [media]="mediaById()" />
-        }
-
-        @if (references().length) {
-          <section class="study__refs" aria-labelledby="refs-title">
-            <h2 class="study__refs-title" id="refs-title">References</h2>
-            @for (r of references(); track r.id) {
-              <figure class="ref">
-                <blockquote class="ref__body"><p>{{ r.body }}</p></blockquote>
-                <figcaption class="ref__meta">
-                  <span class="ref__author">{{ r.authorName }}</span>
-                  @if (r.authorContext) { <span>{{ r.authorContext }}</span> }
-                  @if (r.rating) { <span role="img" [attr.aria-label]="r.rating + ' out of 5'">{{ stars(r.rating) }}</span> }
-                  <time [attr.datetime]="r.submittedAt">{{ r.submittedAt | date: 'MMMM yyyy' }}</time>
-                </figcaption>
-                @if (r.reply; as reply) {
-                  <div class="ref__reply">
-                    <p>{{ reply.text }}</p>
-                    <p class="ref__meta"><span>{{ ownerFirstName() }}'s reply</span><time [attr.datetime]="reply.at">{{ reply.at | date: 'MMMM yyyy' }}</time></p>
+            <section class="facts" aria-label="At a glance">
+              <dl class="facts__list">
+                @if (roles().length) {
+                  <div class="fact"><dt>Role</dt><dd>{{ roles().join(', ') }}</dd></div>
+                }
+                @if (team(); as t) {
+                  <div class="fact"><dt>Team</dt><dd>{{ t }}</dd></div>
+                }
+                <div class="fact"><dt>Timeline</dt><dd>{{ timeline(w) }}</dd></div>
+                @if (stack().chips.length) {
+                  <div class="fact fact--stack"><dt>{{ stack().label }}</dt><dd><folio-taxonomy-chips [items]="stack().chips" /></dd></div>
+                }
+                @if (links().length) {
+                  <div class="fact fact--links">
+                    <dt class="folio-visually-hidden">Links</dt>
+                    <dd>
+                      @for (l of links(); track l.url + l.label) {
+                        <a class="folio-button folio-button--small" [class.folio-button--primary]="l.primary" [href]="l.url" rel="noopener" target="_blank">
+                          <folio-icon [name]="l.icon" />{{ l.label }}
+                        </a>
+                      }
+                    </dd>
                   </div>
                 }
-              </figure>
-            }
-          </section>
-        }
+              </dl>
+            </section>
+          </div>
+        </div>
 
-        @if (!token() && acceptsFeedback()) {
-          <p class="study__say">
-            <a routerLink="/contact" [queryParams]="sayParams()">Say something about this piece</a>
-          </p>
-        }
+        <div class="folio-container study__main">
+          <div class="study__body">
+            <aside class="study__rail" aria-label="About this piece">
+              <button type="button" class="rail__toggle" [attr.aria-expanded]="railOpen()" aria-controls="study-rail" (click)="railOpen.set(!railOpen())">
+                <span>About this piece</span><folio-icon class="rail__chev" name="chevron-down" />
+              </button>
+              <div class="rail__content" id="study-rail" [class.rail__content--open]="railOpen()">
+                <folio-facet-panel [item]="w" [media]="mediaById()" [playable]="playable()" [strip]="true" />
 
-        <folio-related [items]="related()" />
+                @if (w.awards.length) {
+                  <section class="rail" aria-labelledby="rail-awards">
+                    <h2 class="rail__title" id="rail-awards"><folio-icon name="award" />Awards</h2>
+                    <ul class="awards">
+                      @for (a of w.awards; track a.title) {
+                        <li class="award">
+                          <span class="award__dot" aria-hidden="true"></span>
+                          <span class="award__words">
+                            <b>@if (a.url) { <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }}</a> } @else { {{ a.title }} }</b>
+                            <span class="award__meta">{{ a.issuer }}, <time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'yyyy' }}</time></span>
+                            @if (a.note) { <span class="award__note">{{ a.note }}</span> }
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
 
-        <footer class="study__foot">
-          <a [routerLink]="back()" queryParamsHandling="preserve">Back to the work</a>
-        </footer>
+                @if (tags().length) {
+                  <section class="rail" aria-labelledby="rail-tags">
+                    <h2 class="rail__title" id="rail-tags"><folio-icon name="tag" />Filed under</h2>
+                    <p class="tags">
+                      @for (t of tags(); track t.id) {
+                        <a class="folio-chip" [routerLink]="['/work']" [queryParams]="withCarried({ tag: t.slug })">{{ t.name }}</a>
+                      }
+                    </p>
+                  </section>
+                }
+
+                @if (stages().length) {
+                  <nav class="rail" aria-labelledby="rail-toc">
+                    <h2 class="rail__title" id="rail-toc"><folio-icon name="layers" />On this page</h2>
+                    <ol class="toc">
+                      <li><a [routerLink]="[]" fragment="story" queryParamsHandling="preserve"><span>The story</span></a></li>
+                      @for (s of stages(); track s.id) {
+                        <li>
+                          <a [routerLink]="[]" [fragment]="s.id" queryParamsHandling="preserve">
+                            <span>{{ s.title }}</span>@if (s.detail) {<span class="toc__detail">{{ s.detail }}</span>}
+                          </a>
+                        </li>
+                      }
+                    </ol>
+                  </nav>
+                }
+              </div>
+            </aside>
+
+            <folio-block-host class="study__blocks" id="story" [attr.lang]="w.primaryLanguage"
+                              [blocks]="w.blocks" [media]="mediaById()" [layout]="w.customLayout"
+                              empty="This piece has no content yet." />
+          </div>
+
+          @if (facetOf(w, 'Sequence')?.sequence; as s) {
+            <folio-storyboard class="study__stage" [facet]="s" [media]="mediaById()" [workSlug]="w.slug" [token]="token()" />
+          }
+          @if (systems().length) {
+            <folio-systems class="study__stage" [systems]="systems()" [media]="mediaById()" />
+          }
+          @if (facetOf(w, 'Gallery')?.gallery; as g) {
+            <folio-facet-gallery class="study__stage" [facet]="g" [media]="mediaById()" />
+          }
+          @if (facetOf(w, 'Provenance')?.provenance; as p) {
+            <folio-facet-provenance class="study__stage" [facet]="p" [media]="mediaById()" />
+          }
+
+          @if (references().length || canSay()) {
+            <section class="refs" id="references" [attr.aria-labelledby]="references().length ? 'refs-title' : null" [attr.aria-label]="references().length ? null : 'Say something about this piece'">
+              @if (references().length) {
+                <header class="refs__head">
+                  <h2 class="refs__title" id="refs-title">References</h2>
+                  <p class="refs__meta">{{ references().length }} {{ references().length === 1 ? 'person' : 'people' }} on this piece</p>
+                </header>
+                <div class="refs__list" [class.refs__list--many]="references().length > 1">
+                  @for (r of references(); track r.id; let first = $first) {
+                    <figure class="ref" [class.ref--lead]="first">
+                      <blockquote class="ref__body"><p>{{ r.body }}</p></blockquote>
+                      <figcaption class="ref__by">
+                        <span class="ref__author">{{ r.authorName }}</span>
+                        @if (r.authorContext) { <span>{{ r.authorContext }}</span> }
+                        @if (r.rating) { <span class="ref__rating" role="img" [attr.aria-label]="r.rating + ' out of 5'">{{ stars(r.rating) }}</span> }
+                        <time [attr.datetime]="r.submittedAt">{{ r.submittedAt | date: 'MMMM yyyy' }}</time>
+                      </figcaption>
+                      @if (r.reply; as reply) {
+                        <div class="ref__reply">
+                          <p class="ref__reply-by">{{ ownerFirstName() }}'s reply, <time [attr.datetime]="reply.at">{{ reply.at | date: 'MMMM yyyy' }}</time></p>
+                          <p>{{ reply.text }}</p>
+                        </div>
+                      }
+                    </figure>
+                  }
+                </div>
+              }
+              @if (canSay()) {
+                <p class="refs__say">
+                  <a class="folio-button folio-button--soft" routerLink="/contact" [queryParams]="sayParams()"><folio-icon name="message" />Say something about this piece</a>
+                </p>
+              }
+            </section>
+          }
+
+          <folio-related class="study__related" [items]="related()" />
+
+          <footer class="study__foot">
+            <folio-neighbours [previous]="neighbours().previous" [next]="neighbours().next" [token]="token()" [named]="relatedIds()" />
+            <a class="folio-link study__back" [routerLink]="back()" queryParamsHandling="preserve"><folio-icon class="study__back-icon" name="arrow" />{{ token() ? 'Back to the selection' : 'Back to the work' }}</a>
+          </footer>
+        </div>
       </article>
     } @else if (missing()) {
       <folio-not-found />
+    } @else if (problem()) {
+      <div class="folio-container"><folio-page-state [problem]="problem()" [retry]="again" shape="study" /></div>
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the piece…" shape="study" />
+      <!-- The page's own outline while the piece is on its way: the same band, the same frame, the same columns. -->
+      <div class="study study--loading" aria-busy="true">
+        <p class="folio-visually-hidden" role="status">Loading the piece</p>
+        <div class="study__band folio-band-dark" data-band="dark">
+          <div class="folio-container study__open">
+            <div class="study__head">
+              <span class="folio-skeleton sk-meta"></span>
+              <span class="folio-skeleton sk-title"></span>
+              <span class="folio-skeleton sk-lead"></span>
+              <span class="folio-skeleton sk-lead sk-lead--short"></span>
+            </div>
+            <span class="folio-skeleton study__hero sk-hero"></span>
+            <div class="facts">
+              <div class="facts__list">
+                @for (n of three; track n) {
+                  <div class="fact"><span class="folio-skeleton sk-dt"></span><span class="folio-skeleton sk-dd"></span></div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="folio-container study__main">
+          <div class="study__body">
+            <div class="study__rail sk-col">
+              @for (n of three; track n) { <span class="folio-skeleton sk-line" [class.sk-line--short]="n === 1"></span> }
+            </div>
+            <div class="study__blocks sk-col">
+              @for (n of six; track n) { <span class="folio-skeleton sk-line" [class.sk-line--short]="n % 3 === 2"></span> }
+            </div>
+          </div>
+        </div>
+      </div>
     }
   `,
   styles: `
-    :host { display: block; max-inline-size: var(--folio-page); margin-inline: auto; padding-inline: var(--folio-space-4); }
+    :host { display: block; }
 
-    .study__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-4); max-inline-size: 60ch; }
-    .study__meta { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .study__practices a { color: inherit; }
-    .study__practices a:hover { color: var(--folio-text); }
-    .study__title { font-size: var(--folio-step-4); }
-    .study__summary { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.45; }
+    /* --- the opening --------------------------------------------------------------------- */
+    .study__band { padding-block: var(--folio-space-5) var(--folio-space-4); background: var(--folio-bg); color: var(--folio-text); }
+    @media (min-width: 960px) { .study__band { padding-block-start: var(--folio-space-6); } }
+    .study__open { display: grid; gap: var(--folio-space-5); }
+    .study__head { display: grid; gap: var(--folio-space-3); max-inline-size: 52rem; }
+    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-1) 0; margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
+    .study__meta > span { display: inline-flex; align-items: center; gap: 6px; }
+    .study__meta > span + span::before { content: '·'; margin-inline: var(--folio-space-2); }
+    .study__kind { color: var(--folio-text-title); font-weight: 500; }
+    .study__kind folio-icon { inline-size: 16px; block-size: 16px; }
+    .study__meta a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .study__meta a:hover { color: var(--folio-accent); }
+    .study__meta a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .study__title { font-size: var(--folio-step-4); line-height: 1.08; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 22ch; }
+    .study__lead { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 58ch; text-wrap: pretty; }
 
-    .study__cover, .study__film { display: block; border-radius: var(--folio-radius-2); margin-block-end: var(--folio-space-5); }
+    /* The work, across the container: 16:9 for a picture (cropped about its focal point), the
+       film's own frame for a film. The media radius, nothing rounder. */
+    .study__hero { display: block; border-radius: var(--folio-radius-media); overflow: hidden; }
+    folio-media.study__hero { background-color: var(--folio-sunk); }
 
-    /* Two tracks: the blocks at the measure, the facet's rail beside them from 1024. */
-    .study__body { display: grid; gap: var(--folio-space-5); align-items: start; }
-    @media (min-width: 1024px) { .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--folio-space-6); } }
+    /* The facts: a quiet strip on a desktop, two columns on a phone. */
+    .facts { padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+    .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-4) var(--folio-space-3); margin: 0; }
+    .fact { display: grid; gap: var(--folio-space-1); align-content: start; min-inline-size: 0; }
+    .fact--stack, .fact--links { grid-column: 1 / -1; }
+    @media (min-width: 960px) {
+      .facts__list { display: flex; flex-wrap: wrap; gap: var(--folio-space-4) var(--folio-space-5); align-items: flex-start; }
+      .fact { flex: 0 1 auto; max-inline-size: 16rem; }
+      .fact--stack { flex: 1 1 18rem; max-inline-size: none; }
+      .fact--links { flex: 0 0 auto; max-inline-size: none; margin-inline-start: auto; align-self: center; }
+    }
+    .fact dt { font-size: 0.8125rem; line-height: 1.4; color: var(--folio-text-faint); }
+    .fact dd { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; font-weight: 500; color: var(--folio-text-title); }
+    .fact--stack dd { padding-block-start: 2px; }
+    .fact--links dd { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
 
-    .study__rail { display: grid; gap: var(--folio-space-5); align-content: start; }
-    @media (min-width: 1024px) { .study__rail { position: sticky; inset-block-start: calc(56px + var(--folio-space-4)); } }
-    .rail { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .rail__title { font-size: var(--folio-step-0); font-weight: 600; }
-    .rail__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-2); font-size: var(--folio-step--1); }
-    .rail__list li { display: grid; gap: 2px; }
-    .rail__small { color: var(--folio-text-muted); }
-    .rail__tags { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .rail__tags a { color: inherit; }
+    /* --- the body: the story at the measure, the rail beside it ----------------------------- */
+    .study__main { display: grid; gap: var(--folio-section, var(--folio-space-6)); padding-block: var(--folio-space-5) var(--folio-space-6); }
+    .study__body { display: grid; gap: var(--folio-space-4); align-items: start; }
+    @media (min-width: 1024px) {
+      .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'story rail'; column-gap: var(--folio-space-6); }
+      .study__blocks { grid-area: story; }
+      .study__rail {
+        grid-area: rail;
+        position: sticky;
+        inset-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4));
+        max-block-size: calc(100vh - var(--folio-header-height, 64px) - var(--folio-space-5));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+    }
+    .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
 
-    .study__refs { margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); display: grid; gap: var(--folio-space-4); max-inline-size: 62ch; }
-    .study__refs-title { font-size: var(--folio-step-2); }
-    .ref { margin: 0; display: grid; gap: var(--folio-space-2); }
+    /* On a phone the rail is a disclosure above the story; from 1024 it is always open. */
+    .rail__toggle {
+      display: flex; justify-content: space-between; align-items: center; inline-size: 100%;
+      min-block-size: var(--folio-control-height, 44px); padding: 0;
+      border: 0; border-block: 1px solid var(--folio-border); background: none;
+      font: inherit; font-size: var(--folio-step-0); font-weight: 600; color: var(--folio-text-title); cursor: pointer;
+    }
+    .rail__toggle:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .rail__chev { inline-size: 18px; block-size: 18px; transition: rotate var(--folio-duration-small) var(--folio-ease); }
+    .rail__toggle[aria-expanded='true'] .rail__chev { rotate: 180deg; }
+    .rail__content { display: none; gap: var(--folio-space-4); padding-block: var(--folio-space-3) var(--folio-space-2); }
+    .rail__content--open { display: grid; }
+    @media (min-width: 1024px) {
+      .rail__toggle { display: none; }
+      .rail__content { display: grid; padding-block: 0; }
+    }
+
+    .rail { display: grid; gap: var(--folio-space-3); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .rail__title { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .rail__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
+    .awards { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-3); }
+    .award { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: var(--folio-space-2); align-items: start; font-size: var(--folio-step--1); line-height: 1.5; }
+    .award__dot { inline-size: 8px; block-size: 8px; margin-block-start: 0.5em; border-radius: 50%; background: var(--folio-horizon-glow); }
+    .award__words { display: grid; }
+    .award b { font-weight: 600; color: var(--folio-text-title); }
+    .award a, .toc a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .award a:hover { color: var(--folio-accent); }
+    .award a:focus-visible, .toc a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .award__meta { color: var(--folio-text-muted); }
+    .award__note { color: var(--folio-text-faint); }
+    .tags { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin: 0; }
+    .toc { margin: 0; padding: 0; list-style: none; display: grid; }
+    .toc a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--folio-space-3); min-block-size: 44px; padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-title); }
+    .toc li:last-child a { border-block-end: 0; }
+    .toc a:hover { color: var(--folio-accent); }
+    .toc__detail { font-size: 0.8125rem; font-weight: 400; color: var(--folio-text-faint); text-align: end; }
+
+    /* --- what people said: large type under a thin rule ------------------------------------ */
+    .refs { display: grid; gap: var(--folio-space-5); scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .refs__head { display: grid; gap: var(--folio-space-1); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .refs__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .refs__meta { margin: 0; color: var(--folio-text-muted); }
+    .refs__list { display: grid; gap: var(--folio-space-5); }
+    @media (min-width: 960px) {
+      .refs__list--many { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--folio-space-6); }
+      .refs__list--many .ref--lead { grid-column: 1 / -1; }
+    }
+    .ref { margin: 0; display: grid; gap: var(--folio-space-3); align-content: start; padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-text-title); }
     .ref__body { margin: 0; }
-    .ref__body p { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; }
-    .ref__meta { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .ref__author { color: var(--folio-text); font-weight: 500; }
-    .ref__reply { display: grid; gap: var(--folio-space-1); padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); }
-    .ref__reply p { margin: 0; }
-    .study__say { margin: var(--folio-space-5) 0 0; }
-    .study__say a { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 500; }
+    .ref__body p { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-1); font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; max-inline-size: 52ch; }
+    .ref--lead .ref__body p { font-size: var(--folio-step-3); line-height: 1.25; letter-spacing: -0.015em; max-inline-size: 34ch; text-wrap: balance; }
+    .ref__by { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .ref__by > * + *::before { content: '·'; margin-inline: var(--folio-space-2); color: var(--folio-text-faint); }
+    .ref__author { color: var(--folio-text-title); font-weight: 600; }
+    .ref__rating { color: var(--folio-accent); letter-spacing: 0.1em; }
+    .ref__reply { display: grid; gap: var(--folio-space-1); padding-inline-start: var(--folio-space-3); border-inline-start: 1px solid var(--folio-border); max-inline-size: 60ch; }
+    .ref__reply p { margin: 0; line-height: 1.6; }
+    .ref__reply-by { font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .refs__say { margin: 0; }
 
-    .study__foot { padding-block: var(--folio-space-6); }
-    .study__foot a { font-weight: 500; display: inline-flex; align-items: center; min-block-size: 44px; }
+    /* --- the way on ------------------------------------------------------------------------ */
+    .study__foot { display: grid; gap: var(--folio-space-4); }
+    .study__back { justify-self: start; min-block-size: 44px; }
+    .study__back-icon { rotate: 180deg; }
+    .study__back:hover .study__back-icon { translate: -3px 0; }
+
+    /* --- the outline while loading: the sizes of the real thing ---------------------------- */
+    .sk-meta { inline-size: 16rem; max-inline-size: 70%; block-size: 0.875rem; }
+    .sk-title { inline-size: 26rem; max-inline-size: 90%; block-size: 2.6rem; margin-block: var(--folio-space-1); }
+    .sk-lead { inline-size: 34rem; max-inline-size: 100%; block-size: 1.1rem; }
+    .sk-lead--short { inline-size: 22rem; max-inline-size: 80%; }
+    .sk-hero { aspect-ratio: 16 / 9; border-radius: var(--folio-radius-media); }
+    .sk-dt { inline-size: 3rem; block-size: 0.8rem; }
+    .sk-dd { inline-size: 7rem; block-size: 1rem; }
+    .study--loading .fact { gap: var(--folio-space-2); }
+    .sk-col { display: grid; gap: var(--folio-space-3); align-content: start; }
+    .study__blocks.sk-col { max-inline-size: var(--folio-measure); }
+    .sk-line { inline-size: 100%; block-size: 1rem; }
+    .sk-line--short { inline-size: 65%; }
   `
 })
 export class CaseStudy {
@@ -199,6 +413,9 @@ export class CaseStudy {
   private readonly api = inject(PortfolioApi);
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
+
+  readonly three = [0, 1, 2];
+  readonly six = [0, 1, 2, 3, 4, 5];
 
   readonly slug = toSignal(this.route.paramMap.pipe(map(p => p.get('slug') ?? '')), { initialValue: '' });
   /** On `/s/{token}/work/{slug}` the same page reads the piece through the link - drafts included when it says so. */
@@ -209,6 +426,9 @@ export class CaseStudy {
   /** "Try again" after a failed read asks for the piece again. */
   private readonly attempt = signal(0);
   readonly again = () => this.attempt.update(n => n + 1);
+
+  /** On a phone the rail is folded until the reader opens it. */
+  readonly railOpen = signal(false);
 
   /** The piece, or the server's problem with it. */
   private readonly loaded = toSignal(
@@ -276,6 +496,91 @@ export class CaseStudy {
       .filter((d): d is NonNullable<typeof d> => !!d && !kinds.has(d.name.toLowerCase()));
   });
 
+  // --- the facts strip ---------------------------------------------------------------------
+
+  private facet<K extends 'code' | 'game' | 'film' | 'design'>(kind: string, key: K) {
+    return this.item()?.facets.find(f => facetKind(f.type) === kind)?.[key] ?? null;
+  }
+
+  /** What the owner did, from every facet that says: "Lead engineer, Director". */
+  readonly roles = computed(() => {
+    const code = this.facet('Code', 'code');
+    const game = this.facet('Game', 'game');
+    const film = this.facet('Film', 'film');
+    const all = [code?.myRole, game?.myRole, film ? label(PRODUCTION_ROLE, film.role) : null]
+      .map(r => r?.trim())
+      .filter((r): r is string => !!r);
+    return [...new Set(all)];
+  });
+
+  /** The team's size, the largest any facet gives; "Solo" for one. */
+  readonly team = computed(() => {
+    const sizes = [this.facet('Code', 'code')?.teamSize, this.facet('Game', 'game')?.teamSize].filter((n): n is number => !!n && n > 0);
+    if (!sizes.length) return null;
+    const n = Math.max(...sizes);
+    return n === 1 ? 'Solo' : `${n} people`;
+  });
+
+  /** The stack in real marks: the code's technologies, then the tools a film or a design was made with. */
+  readonly stack = computed(() => {
+    const vocab = this.site.vocabulary();
+    const code = this.facet('Code', 'code');
+    const chips: TaxonomyChip[] = [
+      ...(code ? codeStack(vocab?.technologies ?? [], code) : []),
+      ...toolChips(vocab?.tools ?? [], this.facet('Film', 'film')?.toolIds),
+      ...toolChips(vocab?.tools ?? [], this.facet('Design', 'design')?.toolIds)
+    ];
+    const unique = chips.filter((c, i) => chips.findIndex(x => x.id === c.id) === i);
+    return { label: code?.technologyIds.length ? 'Stack' : 'Made with', chips: unique };
+  });
+
+  /** Where the work lives: the game, the film, the live site, the source, the package. */
+  readonly links = computed<FactLink[]>(() => {
+    const out: FactLink[] = [];
+    const code = this.facet('Code', 'code');
+    const film = this.facet('Film', 'film');
+    const game = this.facet('Game', 'game');
+    const play = this.playable()?.playableUrl ?? game?.playableUrl ?? null;
+    if (play) out.push({ label: 'Play', url: play, icon: 'game', primary: true });
+    // The stage carries "Watch the film" when it shows the poster alone; the strip does otherwise.
+    const watchOnStage = !!film && !film.videoId && !!film.posterId && !!film.externalUrl;
+    if (film?.externalUrl && !watchOnStage) out.push({ label: 'Watch', url: film.externalUrl, icon: 'play', primary: !play });
+    if (code?.liveUrl) out.push({ label: 'Live', url: code.liveUrl, icon: 'website', primary: !play && !film?.externalUrl });
+    if (code?.repositoryUrl) out.push({ label: 'Source', url: code.repositoryUrl, icon: /github\.com/i.test(code.repositoryUrl) ? 'github' : 'code', primary: false });
+    if (code?.packageUrl) out.push({ label: 'Package', url: code.packageUrl, icon: 'download', primary: false });
+    return out;
+  });
+
+  /** "July 2026 – now", "March 2023 – January 2024", or one month when it began and ended in it. */
+  timeline(w: WorkItem): string {
+    const month = (d: string) => formatDate(d, 'MMMM yyyy', 'en-US');
+    const from = month(w.start);
+    if (!w.end) return `${from} – now`;
+    const to = month(w.end);
+    return from === to ? from : `${from} – ${to}`;
+  }
+
+  /** The stages this piece has, for "On this page", each with what it holds. */
+  readonly stages = computed<Stage[]>(() => {
+    const w = this.item();
+    if (!w) return [];
+    const out: Stage[] = [];
+    const seq = this.facetOf(w, 'Sequence')?.sequence;
+    if (seq) out.push({ id: 'storyboard', title: 'Storyboard', detail: `${seq.panelCount ?? seq.panels.length} panels, ${seq.aspect.width}:${seq.aspect.height}${seq.frameRate ? `, ${seq.frameRate} fps` : ''}` });
+    const systems = this.systems().length;
+    if (systems) out.push({ id: 'systems', title: 'Systems', detail: `${systems}` });
+    const gallery = this.facetOf(w, 'Gallery')?.gallery;
+    const pictures = gallery ? gallery.items.filter(i => this.mediaById().has(i.mediaId)).length : 0;
+    if (pictures) out.push({ id: 'gallery', title: 'Gallery', detail: `${pictures} ${pictures === 1 ? 'picture' : 'pictures'}` });
+    const prov = this.facetOf(w, 'Provenance')?.provenance;
+    if (prov) out.push({ id: 'provenance', title: 'How it was made', detail: `${prov.steps.length} steps, from ${firstModel(prov)}` });
+    const refs = this.references().length;
+    if (refs) out.push({ id: 'references', title: 'References', detail: `${refs}` });
+    return out;
+  });
+
+  // --- what people said ------------------------------------------------------------------
+
   /**
    * What people said about this piece in particular - a read of its own, not whichever page of
    * the site's references happens to be loaded, so it neither misses the ones past page one nor
@@ -288,13 +593,17 @@ export class CaseStudy {
     { initialValue: [] as Feedback[] }
   );
 
-  /** Whether the owner takes notes at all - the "say something" link goes nowhere otherwise. */
+  /** Whether the owner takes notes at all - the "say something" button goes nowhere otherwise. */
   readonly acceptsFeedback = computed(() => this.site.portfolio()?.feedbackPolicy?.acceptsFeedback ?? true);
+  /** Not inside a share link: the reader there was sent one page, not the site's contact form. */
+  readonly canSay = computed(() => !this.token() && this.acceptsFeedback());
 
   /** The Contact form, opened as a reference about this piece. */
   readonly sayParams = computed(() => ({ ...this.site.carried(), about: this.item()?.slug ?? null }));
 
   readonly ownerFirstName = computed(() => (this.site.ownerName() ?? '').split(/\s+/)[0] || 'The owner');
+
+  // --- the way on ------------------------------------------------------------------------
 
   /** The three the API ranks beside it, read in the visitor's language. */
   readonly related = toSignal(
@@ -305,6 +614,37 @@ export class CaseStudy {
     ),
     { initialValue: [] as RelatedWork[] }
   );
+  readonly relatedIds = computed<ReadonlySet<string>>(() => new Set(this.related().map(r => r.id)));
+
+  /**
+   * The index in its own order (newest first), or the share link's selection in the order the
+   * owner gave it - one read either way, so the newer and the older piece are known.
+   */
+  private readonly index = toSignal(
+    toObservable(computed(() => ({ token: this.token(), lang: this.site.language() }))).pipe(
+      switchMap(({ token, lang }) =>
+        (token ? this.api.shareWork(token) : this.api.work(this.site.slug, {}, 1, 100, lang).pipe(map(p => p.items))).pipe(
+          catchError(() => of([] as WorkItemSummary[]))
+        )
+      )
+    ),
+    { initialValue: [] as WorkItemSummary[] }
+  );
+
+  /**
+   * The newer and the older piece beside this one. Walked within the face the reader is viewing
+   * as, when this piece belongs to it, so the game face's reader steps from game to game.
+   */
+  readonly neighbours = computed(() => {
+    const w = this.item();
+    const all = this.index();
+    if (!w || !all.length) return { previous: null, next: null };
+    const faced = this.token() ? all : all.filter(x => this.site.shows(x.disciplineIds));
+    const list = faced.some(x => x.slug === w.slug) ? faced : all;
+    const i = list.findIndex(x => x.slug === w.slug);
+    if (i < 0) return { previous: null, next: null };
+    return { previous: list[i - 1] ?? null, next: list[i + 1] ?? null };
+  });
 
   /**
    * Keyed on the piece that has loaded, not on the address: between a click on a related piece
@@ -357,6 +697,8 @@ export class CaseStudy {
         served: (w.language ?? w.primaryLanguage).toLowerCase()
       });
     });
+    // A new piece opens with its rail folded again.
+    effect(() => { this.item(); this.railOpen.set(false); });
     inject(DestroyRef).onDestroy(() => {
       this.site.pageLanguages.set(null);
       this.seo.noindex(false);
@@ -369,6 +711,11 @@ export class CaseStudy {
     return this.cover() ?? (f?.posterId ? this.mediaById().get(f.posterId) ?? null : null);
   });
 
+  /** A link inside the site keeps the face and the language the reader came with. */
+  withCarried(params: Record<string, string>): Record<string, string | null> {
+    return { ...this.site.carried(), ...params };
+  }
+
   stars(rating: number): string {
     const r = Math.max(0, Math.min(5, Math.round(rating)));
     return '★'.repeat(r) + '☆'.repeat(5 - r);
@@ -376,6 +723,11 @@ export class CaseStudy {
 
   kinds(w: WorkItem): string {
     return w.facets.map(f => label(FACET, facetKind(f.type))).join(', ');
+  }
+
+  kindIcon(w: WorkItem): IconName | null {
+    const first = w.facets[0];
+    return first ? FACET_ICON[facetKind(first.type)] ?? null : null;
   }
 
   years(w: WorkItem): string {
