@@ -1,7 +1,8 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, ViewEncapsulation, afterNextRender, computed, inject, input, signal
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Icon } from 'design';
 import { Block, LayoutSpec, MediaRef } from '../../core/api/models';
 import { markdownToHtml } from '../../core/markdown';
 import { SiteStore } from '../../core/site/site';
@@ -14,6 +15,11 @@ import { Media } from '../media/media';
  *
  * Shared by the case study and the owner's pages: a page's blocks are the same contract, so a
  * "Uses" page with a metrics block and a decision reads exactly as a case study would.
+ *
+ * The look is editorial rather than boxed: prose at the measure with a typographic rhythm, a
+ * quote set large under a thin rule, pictures at the width the owner gave them with the caption
+ * beneath, code on a dark panel, numbers set big. Every colour is a token, every radius the
+ * media radius, so a theme from the API re-dresses all of it.
  */
 
 /** "code" and "Code" are the same kind; the switch spells it capitalised. */
@@ -21,26 +27,77 @@ export function blockKind(type: string | null | undefined): string {
   return type ? type.charAt(0).toUpperCase() + type.slice(1) : '';
 }
 
+/** The code panel's inks, shared by the code block, a fence inside prose and a system's snippet. */
+export const CODE_PANEL = `
+  --code-bg: var(--folio-text-title);
+  --code-ink: var(--folio-bg);
+  --code-faint: color-mix(in oklab, var(--folio-bg) 66%, var(--folio-text-title));
+  --code-rule: color-mix(in oklab, var(--folio-bg) 14%, var(--folio-text-title));
+`;
+export const CODE_PANEL_DARK = `
+  --code-bg: var(--folio-sunk);
+  --code-ink: var(--folio-text);
+  --code-faint: var(--folio-text-faint);
+  --code-rule: var(--folio-border);
+`;
+
 // --- prose ------------------------------------------------------------------------------------
 
 @Component({
   selector: 'folio-block-text',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The prose arrives as HTML, which emulated encapsulation never marks; the rules are scoped
+  // by the element's own name instead.
+  encapsulation: ViewEncapsulation.None,
   template: `<div class="prose" [innerHTML]="html()"></div>`,
   styles: `
-    .prose { line-height: 1.65; }
-    .prose :is(h2, h3, h4) { margin-block: var(--folio-space-5) var(--folio-space-2); }
-    .prose h2 { font-size: var(--folio-step-2); }
-    .prose h3 { font-size: var(--folio-step-1); }
-    .prose h4 { font-size: var(--folio-step-0); }
-    .prose p { margin-block: 0 var(--folio-space-3); }
-    .prose > :last-child { margin-block-end: 0; }
-    .prose ul, .prose ol { padding-inline-start: 1.4em; margin-block: 0 var(--folio-space-3); }
-    .prose li { margin-block: 0.25em; }
-    .prose blockquote { margin: var(--folio-space-4) 0; padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); color: var(--folio-text-muted); }
-    .prose code { font-family: var(--folio-font-mono); font-size: 0.9em; background: var(--folio-surface); padding: 0.1em 0.35em; border-radius: var(--folio-radius-1); border: 1px solid var(--folio-border); }
-    .prose pre { background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); padding: var(--folio-space-3); overflow: auto; }
-    .prose pre code { border: 0; background: none; padding: 0; }
+    folio-block-text { display: block; }
+    folio-block-text .prose { font-size: var(--folio-step-0); line-height: 1.7; color: var(--folio-text); }
+    folio-block-text .prose > :first-child { margin-block-start: 0; }
+    folio-block-text .prose > :last-child { margin-block-end: 0; }
+    folio-block-text .prose :is(h2, h3, h4) { color: var(--folio-text-title); text-wrap: balance; }
+    folio-block-text .prose h2 { font-size: var(--folio-step-2); line-height: 1.2; margin-block: var(--folio-space-5) var(--folio-space-3); }
+    folio-block-text .prose h3 { font-size: var(--folio-step-1); line-height: 1.3; margin-block: var(--folio-space-4) var(--folio-space-2); }
+    folio-block-text .prose h4 { font-size: var(--folio-step-0); line-height: 1.4; margin-block: var(--folio-space-4) var(--folio-space-2); }
+    folio-block-text .prose p { margin-block: 0 var(--folio-space-3); text-wrap: pretty; }
+    folio-block-text .prose :is(ul, ol) { padding-inline-start: 1.25em; margin-block: 0 var(--folio-space-3); }
+    folio-block-text .prose li { margin-block: 0.35em; padding-inline-start: 0.25em; }
+    folio-block-text .prose li::marker { color: var(--folio-text-faint); }
+    folio-block-text .prose ol li::marker { font-variant-numeric: tabular-nums; }
+    folio-block-text .prose strong { font-weight: 600; color: var(--folio-text-title); }
+    /* Links in running text read by weight, not colour; hover shifts the colour, never a line. */
+    folio-block-text .prose a { font-weight: 600; color: var(--folio-text-title); text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    folio-block-text .prose a:hover { color: var(--folio-accent); }
+    folio-block-text .prose a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    /* A quote is a pull quote: large type under a thin rule, the words carrying it. */
+    folio-block-text .prose blockquote {
+      margin: var(--folio-space-5) 0;
+      padding-block-start: var(--folio-space-3);
+      border-block-start: 1px solid var(--folio-text-title);
+      font-family: var(--folio-font-display);
+      font-size: var(--folio-step-2);
+      font-weight: 500;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      color: var(--folio-text-title);
+    }
+    folio-block-text .prose blockquote p { margin: 0 0 var(--folio-space-2); max-inline-size: 32ch; text-wrap: balance; }
+    folio-block-text .prose blockquote > :last-child { margin-block-end: 0; }
+    folio-block-text .prose hr { border: 0; border-block-start: 1px solid var(--folio-border); margin-block: var(--folio-space-5); }
+    folio-block-text .prose code { font-family: var(--folio-font-mono); font-size: 0.875em; background: var(--folio-raised); padding: 0.1em 0.35em; border-radius: var(--folio-radius-1); }
+    folio-block-text .prose pre {
+      ${CODE_PANEL}
+      margin: var(--folio-space-4) 0;
+      padding: var(--folio-space-3);
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: var(--folio-radius-media, var(--folio-radius-2));
+      overflow: auto;
+      font-size: var(--folio-step--1);
+      line-height: 1.6;
+    }
+    @media (prefers-color-scheme: dark) { folio-block-text .prose pre { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); } }
+    folio-block-text .prose pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
   `
 })
 export class BlockText {
@@ -50,6 +107,11 @@ export class BlockText {
 
 // --- a picture or a film ----------------------------------------------------------------------
 
+/**
+ * A picture or a film at the width the block asks for - the reading measure, the body's width
+ * (Wide), or to the page's edges (FullBleed, set on the slot) - with its caption beneath at the
+ * measure, so a wide picture never makes a line of text too long to read.
+ */
 @Component({
   selector: 'folio-block-media',
   imports: [Media],
@@ -57,52 +119,98 @@ export class BlockText {
   template: `
     @if (ref(); as m) {
       <figure class="media" [class.media--wide]="block().mediaLayout === 'Wide'" [class.media--bleed]="block().mediaLayout === 'FullBleed'">
-        <folio-media [ref]="m" sizes="(min-width: 1200px) 1200px, 100vw" />
+        <folio-media [ref]="m" [sizes]="sizes()" />
         @if (block().caption) { <figcaption>{{ block().caption }}</figcaption> }
       </figure>
     }
   `,
   styles: `
-    .media { margin: 0; }
-    .media folio-media { border-radius: var(--folio-radius-2); }
+    :host { display: block; }
+    .media { margin: 0; display: grid; gap: var(--folio-space-2); }
+    .media folio-media { border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
     .media--bleed folio-media { border-radius: 0; }
-    figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    @media (min-width: 1024px) { .media--bleed folio-media { border-radius: var(--folio-radius-media, var(--folio-radius-2)); } }
+    figcaption { max-inline-size: var(--folio-measure); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); text-wrap: pretty; }
+    .media--bleed figcaption { padding-inline: var(--folio-gutter, var(--folio-space-3)); }
+    @media (min-width: 1024px) { .media--bleed figcaption { padding-inline: 0; } }
   `
 })
 export class BlockMedia {
   readonly block = input.required<Block>();
   readonly media = input.required<ReadonlyMap<string, MediaRef>>();
   readonly ref = computed(() => (this.block().mediaId ? this.media().get(this.block().mediaId!) ?? null : null));
+  /** How wide the slot is: the measure, the body or the page. */
+  readonly sizes = computed(() => {
+    const l = this.block().mediaLayout;
+    if (l === 'FullBleed') return '(min-width: 1200px) 800px, 100vw';
+    if (l === 'Wide') return '(min-width: 1200px) 800px, (min-width: 1024px) 66vw, 100vw';
+    return '(min-width: 1024px) 680px, 100vw';
+  });
 }
 
 // --- code -------------------------------------------------------------------------------------
 
 /**
- * Code with its language and a copy button, the lines inside `highlightRange` marked. With
- * `scrollReveal` the lines come in one after another as the block scrolls into view - and are
- * simply there for a reader who asked for less motion, or before script runs.
+ * Code with its language and a copy button, the lines inside `highlightRange` marked, on the
+ * dark panel - ink on paper by day, a step below the page by night. With `scrollReveal` the
+ * lines come in one after another as the block scrolls into view - and are simply there for a
+ * reader who asked for less motion, or before script runs.
  */
 @Component({
   selector: 'folio-block-code',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <figure class="code" [class.code--reveal]="block().scrollReveal" [class.code--shown]="shown()">
       <figcaption class="code__bar">
-        <span>{{ block().language || 'code' }}</span>
-        <button type="button" class="folio-button folio-button--small code__copy" (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+        <span class="code__lang">{{ block().language || 'Code' }}</span>
+        <button type="button" class="code__copy" (click)="copy()" [attr.aria-label]="copied() ? 'Copied' : 'Copy the code'">
+          <folio-icon [name]="copied() ? 'check' : 'copy'" /><span aria-hidden="true">{{ copied() ? 'Copied' : 'Copy' }}</span>
+        </button>
+        <span class="sr" role="status">{{ copied() ? 'Copied to the clipboard' : '' }}</span>
       </figcaption>
-      <pre><code>@for (line of lines(); track $index; let i = $index) {<span class="code__line" [class.code__line--hit]="line.hit" [style.--i]="i">{{ line.text }}</span>}</code></pre>
+      <pre tabindex="0" [attr.aria-label]="(block().language || 'Code') + ', ' + lines().length + ' lines'"><code>@for (line of lines(); track $index; let i = $index) {<span class="code__line" [class.code__line--hit]="line.hit" [style.--i]="i">{{ line.text || ' ' }}</span>}</code></pre>
       @if (block().caption) { <p class="code__caption">{{ block().caption }}</p> }
     </figure>
   `,
   styles: `
-    .code { margin: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); overflow: hidden; background: var(--folio-surface); }
-    .code__bar { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: var(--folio-space-2) var(--folio-space-3); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .code__copy { min-block-size: 44px; min-inline-size: 44px; }
-    pre { margin: 0; padding: var(--folio-space-3) 0; overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; }
-    .code__line { display: block; padding-inline: var(--folio-space-3); min-block-size: 1.6em; white-space: pre; }
-    .code__line--hit { background: color-mix(in oklab, var(--folio-accent) 10%, transparent); box-shadow: inset 2px 0 0 var(--folio-accent); }
-    .code__caption { margin: 0; padding: var(--folio-space-2) var(--folio-space-3); border-block-start: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    :host { display: block; }
+    .code {
+      ${CODE_PANEL}
+      margin: 0;
+      border-radius: var(--folio-radius-media, var(--folio-radius-2));
+      overflow: hidden;
+      background: var(--code-bg);
+      color: var(--code-ink);
+    }
+    @media (prefers-color-scheme: dark) { .code { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); } }
+    .code__bar {
+      display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3);
+      margin: 0; padding: var(--folio-space-1) var(--folio-space-1) var(--folio-space-1) var(--folio-space-3);
+      border-block-end: 1px solid var(--code-rule);
+      font-size: var(--folio-step--1); color: var(--code-faint);
+    }
+    .code__lang { font-family: var(--folio-font-mono); font-size: 0.8125rem; }
+    /* 36px to the eye, 44px to the finger. */
+    .code__copy {
+      position: relative; display: inline-flex; align-items: center; gap: var(--folio-space-2);
+      min-block-size: 36px; padding: 0 var(--folio-space-3);
+      border: 1px solid transparent; border-radius: var(--folio-radius-2);
+      background: none; color: var(--code-faint); font: inherit; font-size: var(--folio-step--1); font-weight: 500; cursor: pointer;
+      transition: color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .code__copy::after { content: ''; position: absolute; inset: -4px 0; }
+    .code__copy:hover { color: var(--code-ink); border-color: var(--code-rule); }
+    .code__copy:active { translate: 0 1px; }
+    .code__copy:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .code__copy folio-icon { font-size: 1rem; }
+    pre { margin: 0; padding: var(--folio-space-3) 0; overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; tab-size: 2; }
+    pre:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
+    code { display: block; min-inline-size: max-content; }
+    .code__line { display: block; padding-inline: var(--folio-space-3); white-space: pre; }
+    .code__line--hit { background: color-mix(in oklab, var(--code-ink) 9%, transparent); box-shadow: inset 2px 0 0 var(--folio-focus); }
+    .code__caption { margin: 0; padding: var(--folio-space-2) var(--folio-space-3); border-block-start: 1px solid var(--code-rule); font-size: var(--folio-step--1); color: var(--code-faint); max-inline-size: none; }
+    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Hidden only once script has said it will reveal them; a page without script shows every line. */
     .code--reveal.code--armed .code__line { opacity: 0.12; transition: opacity var(--folio-duration-large) var(--folio-ease) calc(var(--i) * 30ms); }
     .code--reveal.code--armed.code--shown .code__line { opacity: 1; }
@@ -128,7 +236,8 @@ export class BlockCode {
       const to = m[2] ? Number(m[2]) : from;
       for (let n = from; n <= to; n++) hits.add(n);
     }
-    return (b.code ?? '').replace(/\r\n?/g, '\n').split('\n').map((text, i) => ({ text, hit: hits.has(i + 1) }));
+    // A trailing newline is the end of the last line, not an empty line after it.
+    return (b.code ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map((text, i) => ({ text, hit: hits.has(i + 1) }));
   });
 
   constructor() {
@@ -199,14 +308,23 @@ export function diagramLines(source: string): string[] {
   return out;
 }
 
+/** One edge as its parts, so the boxes can be drawn as boxes and the arrow as an arrow. */
+function edgeParts(line: string): { nodes: string[]; note: string | null } | null {
+  if (!line.includes(' → ')) return null;
+  const m = /^(.*?)(?:\s\(([^()]*)\))?$/.exec(line);
+  const body = m?.[1] ?? line;
+  return { nodes: body.split(' → '), note: m?.[2] ?? null };
+}
+
 /**
  * A diagram as steps or as its source. `interactive` decides whether the reader walks the steps
  * one at a time - numbered buttons, the current step beneath - or reads them all in order. A
- * source is drawn as its edges, one arrow to a line (`diagramLines`), and the source as written
- * folds away beneath for whoever wants it.
+ * source is drawn as its edges, one flow to a line, each box a quiet chip and the arrow an
+ * arrow (`diagramLines`), and the source as written folds away beneath for whoever wants it.
  */
 @Component({
   selector: 'folio-block-diagram',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -218,19 +336,35 @@ export function diagramLines(source: string): string[] {
               <button type="button" class="diagram__step" [class.diagram__step--on]="step() === i" [attr.aria-pressed]="step() === i" [attr.aria-label]="'Step ' + (i + 1) + ' of ' + b.steps!.length" (click)="step.set(i)">{{ i + 1 }}</button>
             }
           </div>
-          <pre class="diagram__source" aria-live="polite">{{ b.steps![step()] }}</pre>
+          <p class="diagram__current" aria-live="polite"><span class="diagram__n" aria-hidden="true">{{ step() + 1 }}</span><span>{{ b.steps![step()] }}</span></p>
         } @else {
           <ol class="diagram__all">
-            @for (s of b.steps; track $index) { <li><pre class="diagram__source">{{ s }}</pre></li> }
+            @for (s of b.steps; track $index; let i = $index) {
+              <li><span class="diagram__n" aria-hidden="true">{{ i + 1 }}</span><span class="diagram__text">{{ s }}</span></li>
+            }
           </ol>
         }
       } @else if (b.diagramSource) {
         @if (lines().length) {
           <ol class="diagram__flow">
-            @for (l of lines(); track $index) { <li>{{ l }}</li> }
+            @for (l of lines(); track $index) {
+              <li class="flow">
+                @if (parts(l); as e) {
+                  <span class="sr">{{ l }}</span>
+                  <span class="flow__line" aria-hidden="true">
+                    @for (n of e.nodes; track $index; let last = $last) {
+                      <span class="flow__node">{{ n }}</span>@if (!last) {<folio-icon class="flow__arrow" name="arrow" />}
+                    }
+                    @if (e.note) { <span class="flow__note">{{ e.note }}</span> }
+                  </span>
+                } @else {
+                  <span class="flow__text">{{ l }}</span>
+                }
+              </li>
+            }
           </ol>
           <details class="diagram__raw">
-            <summary>The diagram's source</summary>
+            <summary><folio-icon name="chevron-right" class="diagram__chev" />The diagram's source</summary>
             <pre class="diagram__source">{{ b.diagramSource }}</pre>
           </details>
         } @else {
@@ -241,44 +375,74 @@ export function diagramLines(source: string): string[] {
     </figure>
   `,
   styles: `
-    .diagram { margin: 0; }
-    .diagram__steps { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin-block-end: var(--folio-space-3); }
-    .diagram__step { font: inherit; inline-size: 44px; block-size: 44px; border-radius: 50%; border: 1px solid var(--folio-border); background: none; color: var(--folio-text); cursor: pointer; }
-    .diagram__step:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .diagram__step--on { background: var(--folio-text); color: var(--folio-bg); border-color: var(--folio-text); }
-    .diagram__all { margin: 0; padding-inline-start: 1.4em; display: grid; gap: var(--folio-space-3); }
-    .diagram__source { margin: 0; padding: var(--folio-space-3); background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); white-space: pre-wrap; }
-    /* The edges as a list of arrows on the code panel's surface, one to a line, read top to bottom. */
-    .diagram__flow {
-      margin: 0;
-      padding: var(--folio-space-3) var(--folio-space-3) var(--folio-space-3) calc(var(--folio-space-3) + 1.6em);
-      display: grid;
-      gap: var(--folio-space-2);
-      background: var(--folio-surface);
-      border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
-      font-family: var(--folio-font-mono);
-      font-size: var(--folio-step--1);
-      line-height: 1.5;
+    :host { display: block; }
+    .diagram { margin: 0; display: grid; gap: var(--folio-space-3); }
+    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .diagram__steps { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .diagram__step {
+      font: inherit; font-weight: 500; font-variant-numeric: tabular-nums;
+      inline-size: 44px; block-size: 44px; border-radius: var(--folio-radius-2);
+      border: 1px solid var(--folio-control); background: var(--folio-surface); color: var(--folio-text); cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
-    .diagram__flow li::marker { color: var(--folio-text-muted); }
-    .diagram__raw { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); }
-    .diagram__raw summary { cursor: pointer; color: var(--folio-text-muted); min-block-size: 44px; display: flex; align-items: center; }
-    .diagram__raw summary:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .diagram__step:hover { border-color: var(--folio-text-title); }
+    .diagram__step:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .diagram__step--on, .diagram__step--on:hover { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
+    /* Steps read in order: a numbered node on a rule, the words beside it. */
+    .diagram__all { margin: 0; padding: 0; list-style: none; display: grid; }
+    .diagram__all li, .diagram__current { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--folio-space-3); align-items: start; padding-block-end: var(--folio-space-3); }
+    .diagram__all li:last-child { padding-block-end: 0; }
+    .diagram__all li:not(:last-child)::before { content: ''; position: absolute; inset-block: 28px 0; inset-inline-start: 13.5px; border-inline-start: 1px solid var(--folio-border); }
+    .diagram__current { margin: 0; padding: var(--folio-space-3); border-radius: var(--folio-radius-2); background: var(--folio-raised); max-inline-size: none; }
+    .diagram__n {
+      display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%;
+      border: 1px solid var(--folio-control); background: var(--folio-bg);
+      font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--folio-text-title);
+    }
+    .diagram__text, .diagram__current > span:last-child { padding-block-start: 2px; line-height: 1.6; white-space: pre-line; color: var(--folio-text); }
+    .diagram__source { margin: 0; padding: var(--folio-space-3); background: var(--folio-raised); border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; white-space: pre-wrap; }
+
+    /* The edges as flows, one to a line, joined by a rule down the left like a route. */
+    .diagram__flow { margin: 0; padding: 0; list-style: none; display: grid; }
+    .flow { position: relative; padding: var(--folio-space-2) 0 var(--folio-space-2) var(--folio-space-4); }
+    .flow::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 5px; border-inline-start: 1px solid var(--folio-border); }
+    .flow:first-child::before { inset-block-start: 50%; }
+    .flow:last-child::before { inset-block-end: 50%; }
+    .flow:only-child::before { display: none; }
+    .flow::after { content: ''; position: absolute; inset-inline-start: 1px; inset-block-start: calc(50% - 5px); inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--folio-bg); border: 1px solid var(--folio-control); }
+    .flow__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-1) var(--folio-space-2); }
+    .flow__node { display: inline-flex; align-items: center; min-block-size: 32px; padding: 0 var(--folio-space-2); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-title); }
+    .flow__arrow { color: var(--folio-text-faint); font-size: 1rem; }
+    .flow__note { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .flow__text { font-size: var(--folio-step--1); font-weight: 600; color: var(--folio-text-muted); }
+
+    .diagram__raw { font-size: var(--folio-step--1); }
+    .diagram__raw summary { cursor: pointer; color: var(--folio-text-muted); min-block-size: 44px; display: inline-flex; align-items: center; gap: var(--folio-space-2); list-style: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .diagram__raw summary::-webkit-details-marker { display: none; }
+    .diagram__raw summary:hover { color: var(--folio-text-title); }
+    .diagram__raw summary:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .diagram__chev { transition: rotate var(--folio-duration-small) var(--folio-ease); }
+    .diagram__raw[open] .diagram__chev { rotate: 90deg; }
+    figcaption { max-inline-size: var(--folio-measure); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); }
   `
 })
 export class BlockDiagram {
   readonly block = input.required<Block>();
   readonly step = signal(0);
   readonly lines = computed(() => diagramLines(this.block().diagramSource ?? ''));
+  parts = edgeParts;
 }
 
 // --- before and after -------------------------------------------------------------------------
 
+/**
+ * Before and after, three ways. The slider is a range input laid over the stage - the arrows
+ * move it, a screen reader hears how much of each picture shows - and its thumb is the divider
+ * with a handle on it, which carries the focus ring so a keyboard reader sees what will move.
+ */
 @Component({
   selector: 'folio-block-compare',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -287,21 +451,27 @@ export class BlockDiagram {
         <figure class="compare">
           @if (b.comparisonMode === 'SideBySide') {
             <div class="compare__pair">
-              <folio-media [ref]="before" sizes="50vw" /><folio-media [ref]="after" sizes="50vw" />
+              <div class="compare__cell"><folio-media [ref]="before" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">Before</span></div>
+              <div class="compare__cell"><folio-media [ref]="after" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">After</span></div>
             </div>
-            <div class="compare__labels"><span>Before</span><span>After</span></div>
           } @else if (b.comparisonMode === 'Toggle') {
-            <div class="compare__stage"><folio-media [ref]="toggled() ? after : before" sizes="100vw" /></div>
-            <button type="button" class="folio-button folio-button--small compare__toggle" (click)="toggled.set(!toggled())">{{ toggled() ? 'Show before' : 'Show after' }}</button>
+            <div class="compare__stage">
+              <folio-media [ref]="toggled() ? after : before" sizes="(min-width: 1024px) 800px, 100vw" />
+              <span class="compare__tag" aria-live="polite">{{ toggled() ? 'After' : 'Before' }}</span>
+            </div>
+            <button type="button" class="folio-button folio-button--small compare__toggle" [attr.aria-pressed]="toggled()" (click)="toggled.set(!toggled())">
+              <folio-icon name="refresh" />{{ toggled() ? 'Show before' : 'Show after' }}
+            </button>
           } @else {
-            <div class="compare__stage" [style.--cut]="cut()">
-              <folio-media class="compare__after" [ref]="after" sizes="100vw" />
-              <folio-media class="compare__before" [ref]="before" sizes="100vw" />
-              <span class="compare__divider" aria-hidden="true"></span>
+            <div class="compare__stage compare__stage--slide" [style.--cut]="cut()">
+              <folio-media class="compare__after" [ref]="after" sizes="(min-width: 1024px) 800px, 100vw" />
+              <folio-media class="compare__before" [ref]="before" sizes="(min-width: 1024px) 800px, 100vw" />
+              <span class="compare__tag compare__tag--before" aria-hidden="true">Before</span>
+              <span class="compare__tag compare__tag--after" aria-hidden="true">After</span>
+              <span class="compare__divider" aria-hidden="true"><span class="compare__handle"><folio-icon name="chevron-left" /><folio-icon name="chevron-right" /></span></span>
               <input class="compare__range" type="range" min="0" max="100" [value]="cut()" (input)="setCut($event)"
                      aria-label="Before and after" [attr.aria-valuetext]="valueText()" />
             </div>
-            <div class="compare__labels"><span>Before</span><span>After</span></div>
           }
           @if (b.caption) { <figcaption>{{ b.caption }}</figcaption> }
         </figure>
@@ -309,20 +479,35 @@ export class BlockDiagram {
     }
   `,
   styles: `
-    .compare { margin: 0; }
-    .compare__stage { position: relative; --cut: 50; border-radius: var(--folio-radius-2); overflow: hidden; }
+    :host { display: block; }
+    .compare { margin: 0; display: grid; gap: var(--folio-space-2); }
+    .compare__stage { position: relative; --cut: 50; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; }
     .compare__before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cut) * 1%) 0 0); }
-    .compare__divider { position: absolute; inset-block: 0; inset-inline-start: calc(var(--cut) * 1%); inline-size: 2px; background: var(--folio-bg); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); translate: -1px 0; pointer-events: none; }
+    .compare__divider { position: absolute; inset-block: 0; inset-inline-start: calc(var(--cut) * 1%); inline-size: 2px; translate: -1px 0; background: var(--folio-surface); pointer-events: none; }
+    .compare__handle {
+      position: absolute; inset-block-start: 50%; inset-inline-start: 50%; translate: -50% -50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      inline-size: 44px; block-size: 44px; border-radius: 50%;
+      background: var(--folio-surface); color: var(--folio-text-title); border: 1px solid var(--folio-border);
+      font-size: 0.875rem;
+      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
     .compare__range { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
-    /* The range itself is invisible - the divider is its thumb - so its focus is drawn on the stage
-       and the divider thickens: a keyboard reader sees where the arrows will move it. */
-    .compare__stage:has(.compare__range:focus-visible) { outline: 2px solid var(--folio-accent); outline-offset: 3px; }
-    .compare__stage:has(.compare__range:focus-visible) .compare__divider { inline-size: 4px; translate: -2px 0; background: var(--folio-accent); }
+    /* The range itself is invisible - the divider is its thumb - so its focus is drawn on the handle. */
+    .compare__stage:has(.compare__range:focus-visible) .compare__handle { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .compare__stage:has(.compare__range:hover) .compare__handle,
+    .compare__stage:has(.compare__range:focus-visible) .compare__handle { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
     .compare__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--folio-space-2); }
-    .compare__pair folio-media { border-radius: var(--folio-radius-2); }
-    .compare__labels { display: flex; justify-content: space-between; margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .compare__toggle { margin-block-start: var(--folio-space-2); min-block-size: 44px; }
-    figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .compare__cell { position: relative; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; }
+    .compare__tag {
+      position: absolute; inset-block-start: var(--folio-space-2); inset-inline-start: var(--folio-space-2);
+      padding: 2px var(--folio-space-2); border-radius: var(--folio-radius-1);
+      background: var(--folio-panel); backdrop-filter: var(--folio-panel-blur); -webkit-backdrop-filter: var(--folio-panel-blur);
+      font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-title); pointer-events: none;
+    }
+    .compare__tag--after { inset-inline-start: auto; inset-inline-end: var(--folio-space-2); }
+    .compare__toggle { justify-self: start; }
+    figcaption { max-inline-size: var(--folio-measure); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); }
   `
 })
 export class BlockCompare {
@@ -345,35 +530,67 @@ export class BlockCompare {
 
 // --- a decision -------------------------------------------------------------------------------
 
+/**
+ * A decision as a card: the question, what made it hard, the option taken - marked, so the eye
+ * finds it first - and what it cost.
+ */
 @Component({
   selector: 'folio-block-decision',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
-    <aside class="decision">
-      <p class="decision__label">Decision</p>
-      @if (b.title) { <h3 class="decision__title">{{ b.title }}</h3> }
+    <section class="decision" [attr.aria-label]="b.title ? null : 'Decision'" [attr.aria-labelledby]="b.title ? headingId : null">
+      <p class="decision__label"><folio-icon name="route" />Decision</p>
+      @if (b.title) { <h3 class="decision__title" [id]="headingId">{{ b.title }}</h3> }
       @if (b.context) { <p class="decision__context">{{ b.context }}</p> }
-      @if (b.choice) { <p class="decision__choice">{{ b.choice }}</p> }
-      @if (b.tradeoff) { <p class="decision__cost"><span>The cost</span> {{ b.tradeoff }}</p> }
-    </aside>
+      @if (b.choice) {
+        <div class="decision__choice">
+          <folio-icon class="decision__mark" name="check-circle" />
+          <div><p class="decision__k">Chosen</p><p class="decision__chosen">{{ b.choice }}</p></div>
+        </div>
+      }
+      @if (b.tradeoff) {
+        <div class="decision__cost"><p class="decision__k">The cost</p><p>{{ b.tradeoff }}</p></div>
+      }
+    </section>
   `,
   styles: `
-    .decision { padding: var(--folio-space-4); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); display: grid; gap: var(--folio-space-2); }
-    .decision__label { margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .decision__title { font-size: var(--folio-step-1); }
-    .decision__context { margin: 0; color: var(--folio-text-muted); }
-    .decision__choice { margin: 0; font-weight: 500; }
-    .decision__cost { margin: 0; color: var(--folio-text-muted); }
-    .decision__cost span { color: var(--folio-text); font-weight: 500; margin-inline-end: 0.4em; }
+    :host { display: block; }
+    .decision {
+      display: grid; gap: var(--folio-space-3);
+      padding: var(--folio-space-4);
+      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
+      background: var(--folio-surface);
+    }
+    .decision p { margin: 0; }
+    .decision__label { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-faint); }
+    .decision__title { font-size: var(--folio-step-1); line-height: 1.3; color: var(--folio-text-title); }
+    .decision__context { color: var(--folio-text-muted); line-height: 1.6; }
+    .decision__choice {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--folio-space-3); align-items: start;
+      padding: var(--folio-space-3);
+      border-radius: var(--folio-radius-2);
+      background: var(--folio-raised);
+      box-shadow: inset 2px 0 0 var(--folio-accent);
+    }
+    .decision__mark { color: var(--folio-accent); font-size: 1.25rem; margin-block-start: 2px; }
+    .decision__k { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .decision__chosen { font-weight: 600; color: var(--folio-text-title); line-height: 1.5; }
+    .decision__cost { display: grid; gap: 2px; padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); line-height: 1.6; }
   `
 })
 export class BlockDecision {
+  private static next = 0;
+  private readonly fallbackId = `decision-n${BlockDecision.next++}`;
   readonly block = input.required<Block>();
+  /** The heading's id: the block's own when it has one, so the server and the browser agree. */
+  get headingId(): string { return this.block().id ? `decision-${this.block().id}` : this.fallbackId; }
 }
 
 // --- numbers ----------------------------------------------------------------------------------
 
+/** The numbers set big, each with its label beneath - read in a glance, a rule above the row. */
 @Component({
   selector: 'folio-block-metrics',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -388,11 +605,16 @@ export class BlockDecision {
     </dl>
   `,
   styles: `
-    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--folio-space-4); margin: 0; padding-block: var(--folio-space-3); border-block: 1px solid var(--folio-border); }
-    .metric { display: flex; flex-direction: column-reverse; }
-    .metric dd { margin: 0; font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-3); font-variant-numeric: tabular-nums; line-height: 1; }
-    .metric dd small { font-size: 0.5em; font-weight: 500; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
-    .metric dt { margin-block-start: var(--folio-space-1); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    :host { display: block; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: var(--folio-space-4); margin: 0; }
+    .metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--folio-space-1); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-text-title); }
+    .metric dd {
+      margin: 0;
+      font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-4);
+      font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; color: var(--folio-text-title);
+    }
+    .metric dd small { font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
+    .metric dt { font-size: var(--folio-step--1); line-height: 1.4; color: var(--folio-text-muted); }
   `
 })
 export class BlockMetrics {
@@ -436,13 +658,13 @@ export function playableVideo(url: string | null | undefined): PlayableVideo | n
 
 /**
  * Nothing third-party plays until the reader asks: a poster - the owner's own picture when the
- * block names one, else the provider's still for the video - with the provider's name, then the
- * player. Only a YouTube or Vimeo address that `playableVideo` accepts becomes an iframe, and only
- * then is it marked trusted; anything else stays a plain link out.
+ * block names one, else the provider's still for the video - with a play button on it and the
+ * provider's name, then the player. Only a YouTube or Vimeo address that `playableVideo` accepts
+ * becomes an iframe, and only then is it marked trusted; anything else stays a plain link out.
  */
 @Component({
   selector: 'folio-block-embed',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -452,19 +674,21 @@ export function playableVideo(url: string | null | undefined): PlayableVideo | n
           <iframe [src]="src" [title]="title()" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen
                   referrerpolicy="strict-origin-when-cross-origin"></iframe>
         } @else {
-          <div class="embed__poster">
+          <div class="embed__poster" [class.embed__poster--bare]="!poster() && !still()">
             @if (poster(); as p) {
-              <folio-media class="embed__still" [ref]="p" sizes="(min-width: 1200px) 1200px, 100vw" />
+              <folio-media class="embed__still" [ref]="p" [crop]="'16 / 9'" sizes="(min-width: 1024px) 800px, 100vw" />
             } @else if (still(); as s) {
-              <img class="embed__still" [src]="s" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+              <img class="embed__still" [src]="s" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
             }
-            <div class="embed__over">
-              <p>{{ provider() }}</p>
-              @if (player()) {
-                <button type="button" class="embed__play" (click)="playing.set(true)" [attr.aria-label]="'Play ' + title() + ' here'">Play here</button>
-              }
-              <a [href]="b.url" rel="noopener">Open on {{ provider() }}</a>
-            </div>
+            @if (player()) {
+              <button type="button" class="embed__play" (click)="playing.set(true)" [attr.aria-label]="'Play ' + title() + ' here'">
+                <folio-icon name="play" />
+              </button>
+            }
+            <p class="embed__bar">
+              <span class="embed__provider">{{ provider() }}</span>
+              <a class="embed__out" [href]="b.url" rel="noopener" target="_blank">Open on {{ provider() }}<folio-icon name="external" /></a>
+            </p>
           </div>
         }
         @if (b.caption) { <figcaption>{{ b.caption }}</figcaption> }
@@ -472,18 +696,40 @@ export function playableVideo(url: string | null | undefined): PlayableVideo | n
     }
   `,
   styles: `
-    .embed { margin: 0; }
-    iframe { display: block; inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--folio-radius-2); background: var(--folio-surface); }
-    .embed__poster { position: relative; display: grid; aspect-ratio: 16 / 9; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); overflow: hidden; }
-    .embed__still { grid-area: 1 / 1; inline-size: 100%; block-size: 100%; object-fit: cover; }
-    .embed__over { grid-area: 1 / 1; display: grid; place-content: center; justify-items: center; gap: var(--folio-space-2); text-align: center; }
-    .embed__still + .embed__over { background: linear-gradient(to top, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.15)); color: #F2EFE9; }
-    .embed__still + .embed__over p, .embed__still + .embed__over a { color: inherit; }
-    .embed__over p { margin: 0; color: var(--folio-text-muted); }
-    .embed__over a { display: inline-flex; align-items: center; min-block-size: 44px; }
-    .embed__play { font: inherit; font-weight: 500; min-block-size: 44px; background: var(--folio-text); color: var(--folio-bg); border: 0; border-radius: 999px; padding: 0.5em 1.4em; cursor: pointer; }
-    .embed__play:focus-visible, .embed__over a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    :host { display: block; }
+    .embed { margin: 0; display: grid; gap: var(--folio-space-2); }
+    iframe { display: block; inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--folio-radius-media, var(--folio-radius-2)); background: var(--folio-sunk); }
+    .embed__poster { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: var(--folio-radius-media, var(--folio-radius-2)); background: var(--folio-sunk); overflow: hidden; }
+    .embed__poster--bare { border: 1px solid var(--folio-border); background: var(--folio-raised); }
+    .embed__still { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+    .embed__play {
+      position: relative; display: inline-grid; place-items: center;
+      inline-size: 64px; block-size: 64px; border-radius: 50%;
+      border: 1px solid var(--folio-border); background: var(--folio-surface); color: var(--folio-text-title);
+      font-size: 1.5rem; cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease), scale var(--folio-duration-small) var(--folio-ease);
+    }
+    .embed__play folio-icon { translate: 2px 0; }
+    .embed__play:hover { background: var(--folio-text-title); color: var(--folio-bg); }
+    .embed__play:active { translate: 0 1px; }
+    .embed__play:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px; }
+    .embed__bar {
+      position: absolute; inset-inline: var(--folio-space-2); inset-block-end: var(--folio-space-2);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--folio-space-2);
+      margin: 0; max-inline-size: none; pointer-events: none;
+    }
+    .embed__provider, .embed__out {
+      display: inline-flex; align-items: center; gap: var(--folio-space-1);
+      padding: 0 var(--folio-space-2); min-block-size: 32px; border-radius: var(--folio-radius-1);
+      background: var(--folio-panel); backdrop-filter: var(--folio-panel-blur); -webkit-backdrop-filter: var(--folio-panel-blur);
+      font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-title);
+    }
+    .embed__out { position: relative; pointer-events: auto; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .embed__out::after { content: ''; position: absolute; inset: -6px 0; }
+    .embed__out:hover { color: var(--folio-accent); }
+    .embed__out:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .embed__out folio-icon { font-size: 0.875rem; }
+    figcaption { max-inline-size: var(--folio-measure); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); }
   `
 })
 export class BlockEmbed {
@@ -536,6 +782,11 @@ export class BlockEmbed {
  * played on it, and the lens - a block the owner wrote for engineers is not drawn for a
  * recruiter. The id is the slot's anchor, so a throughline's evidence can link to the block it
  * means. A piece's `customLayout` lays the slots out instead of the reading column.
+ *
+ * The reading column: prose at the measure (66ch); a picture, code, a diagram, a comparison,
+ * numbers and an embed at the body's width; Inset narrower; Split to one side; full bleed to the
+ * page's edges on a phone (`--folio-gutter` is the page's side margin) and to the body's on a
+ * desktop, where the rail stands beside it.
  */
 @Component({
   selector: 'folio-block-host',
@@ -568,19 +819,22 @@ export class BlockEmbed {
   `,
   styles: `
     :host { display: block; min-inline-size: 0; }
-    .blocks { display: grid; gap: var(--folio-space-4); }
-    .slot { min-inline-size: 0; max-inline-size: var(--folio-measure); }
-    .slot--Wide, .slot--kind-Code, .slot--kind-Diagram, .slot--kind-Comparison, .slot--kind-Metrics, .slot--kind-Embed { max-inline-size: none; }
+    .blocks { display: grid; gap: var(--folio-space-5); }
+    .slot { min-inline-size: 0; max-inline-size: var(--folio-measure); scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .slot--Wide, .slot--kind-Media, .slot--kind-Code, .slot--kind-Diagram, .slot--kind-Comparison, .slot--kind-Metrics, .slot--kind-Embed { max-inline-size: none; }
+    /* A picture in the default width keeps to the measure, like the words around it. */
+    .slot--kind-Media:not(.slot--Wide):not(.slot--bleed) { max-inline-size: var(--folio-measure); }
     .slot--Inset { max-inline-size: calc(var(--folio-measure) - 6ch); margin-inline: auto; }
     .slot--SplitLeft, .slot--SplitRight { max-inline-size: none; }
     @media (min-width: 768px) {
       .slot--SplitLeft { inline-size: 60%; justify-self: start; }
       .slot--SplitRight { inline-size: 60%; justify-self: end; }
     }
-    /* Full bleed runs to the page's edges on a phone and to the column's on a desktop. */
-    .slot--bleed { max-inline-size: none; margin-inline: calc(-1 * var(--folio-space-4)); }
+    /* Full bleed runs to the page's edges on a phone and to the body's on a desktop. */
+    .slot--bleed { max-inline-size: none; margin-inline: calc(-1 * var(--folio-gutter, var(--folio-space-4))); }
     @media (min-width: 1024px) { .slot--bleed { margin-inline: 0; } }
-    .slot--kind-RichText + .slot--kind-RichText { margin-block-start: calc(-1 * var(--folio-space-2)); }
+    /* Prose following prose is one passage: the paragraph rhythm, not a block's gap. */
+    .slot--kind-RichText + .slot--kind-RichText { margin-block-start: calc(-1 * var(--folio-space-3)); }
     .blocks--composed .slot { max-inline-size: none; }
     .blocks__empty { color: var(--folio-text-muted); }
   `

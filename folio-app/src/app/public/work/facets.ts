@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Brand } from 'design';
+import { RouterLink } from '@angular/router';
+import { Brand, Icon, IconName } from 'design';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import {
@@ -11,17 +12,20 @@ import {
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
 import { Media } from '../media/media';
-import { FACET, label, languageLabel } from '../sections/labels';
+import { FACET, FACET_ICON, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
+import { CODE_PANEL, CODE_PANEL_DARK } from './blocks';
 
 /**
  * What each facet knows, drawn as itself - FRONTEND-DESIGN §9's rail and the stages under it.
  *
- * The rail is short labelled lines: the stack and the repository for code, the engine and the
- * build for a game, the format, the role and the credits for a film, the client and the tools
- * for design. The big things stand in the main column as stages of their own: the film itself,
- * the storyboard's panels, the game's systems with their code and clips, the gallery, and the
- * generation steps of a piece made with machines.
+ * The case study says the headline facts once, in the strip under its picture - the role, the
+ * team, the stack, the links (`studyFacts`) - so the rail beside the body says the rest: the
+ * repository for code, the engine and the build for a game, the format, the client and the
+ * credits for a film, the client and the deliverables for design. The big things stand in the
+ * main column as stages of their own: the film itself, the storyboard's panels, the game's
+ * systems with their code and clips, the gallery, and the generation steps of a piece made with
+ * machines.
  */
 
 // --- the words for the facets' enumerations ---------------------------------------------------
@@ -37,7 +41,7 @@ const STORE: Record<string, string> = {
 const FORMAT: Record<string, string> = {
   ShortFilm: 'Short film', Ad: 'Advertisement', MusicVideo: 'Music video', Documentary: 'Documentary', Trailer: 'Trailer', Explainer: 'Explainer', Titles: 'Titles'
 };
-const PRODUCTION_ROLE: Record<string, string> = {
+export const PRODUCTION_ROLE: Record<string, string> = {
   Director: 'Director', Writer: 'Writer', Storyboard: 'Storyboard artist', Editor: 'Editor', Sound: 'Sound', Vfx: 'VFX', FullProduction: 'Everything, start to finish'
 };
 const CREDIT_ROLE: Record<string, string> = {
@@ -61,27 +65,42 @@ export function facetKind(type: string | null | undefined): string {
   return type ? type.charAt(0).toUpperCase() + type.slice(1) : '';
 }
 
+/** A chip's worth of a tool or a technology. */
+export interface TaxonomyChip { id: string; name: string; category: string; icon?: string | null; websiteUrl?: string | null }
+
+/** The tools behind the ids, with what a chip shows of each. */
+export function toolChips(all: readonly Tool[], ids: readonly string[] | null | undefined): TaxonomyChip[] {
+  return (ids ?? [])
+    .map(id => all.find(t => t.id === id))
+    .filter((t): t is Tool => !!t)
+    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
+}
+
+/**
+ * The rail's lines: a faint label over its value, the labels at meta size and the values at
+ * reading size less one, so the rail reads as notes beside the story and never as a form.
+ */
 const RAIL_STYLES = `
-  :host { display: grid; gap: var(--folio-space-2); font-size: var(--folio-step--1); }
+  :host { display: grid; gap: var(--folio-space-3); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text); }
   p { margin: 0; }
-  .k { display: block; color: var(--folio-text-muted); }
+  .k { display: block; font-size: 0.8125rem; color: var(--folio-text-faint); margin-block-end: 2px; }
   .small { color: var(--folio-text-muted); }
-  .links { display: flex; flex-wrap: wrap; gap: var(--folio-space-3); }
-  .links a, .chip a { min-block-size: 44px; display: inline-flex; align-items: center; }
-  .button { justify-self: start; margin-block-start: var(--folio-space-2); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
-  .chip { display: inline-flex; align-items: center; gap: 0.4em; }
-  .chip folio-brand { inline-size: 1.1em; block-size: 1.1em; }
-  .sub { font-size: var(--folio-step--1); font-weight: 600; margin-block-start: var(--folio-space-2); }
+  a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+  a:hover { color: var(--folio-accent); }
+  a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+  .links { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); }
+  .links a { min-block-size: 44px; display: inline-flex; align-items: center; gap: var(--folio-space-1); }
+  .links folio-icon { font-size: 0.875rem; color: var(--folio-text-faint); }
+  .sub { font-size: var(--folio-step--1); font-weight: 600; color: var(--folio-text-title); margin-block-start: var(--folio-space-2); }
   .list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-2); }
-  .list li { display: grid; gap: 2px; }
+  .list li { display: grid; gap: 0; }
 `;
 
 // --- tools and technologies as chips ----------------------------------------------------------
 
 /**
- * A tool or a technology: its mark, its name, linked to its own site when the owner gave one,
- * and its category as the title a pointer reveals.
+ * A tool or a technology: its real mark in its own colours and its name, linked to its own site
+ * when the owner gave one, its category as the title a pointer reveals.
  */
 @Component({
   selector: 'folio-taxonomy-chips',
@@ -92,73 +111,93 @@ const RAIL_STYLES = `
       @for (t of items(); track t.id) {
         <li class="chip" [attr.title]="t.category">
           @if (t.websiteUrl) {
-            <a [href]="t.websiteUrl" rel="noopener" target="_blank"><folio-brand [icon]="t.icon ?? null" [name]="t.name" />{{ t.name }}</a>
+            <a [href]="t.websiteUrl" rel="noopener" target="_blank"><folio-brand [icon]="t.icon ?? null" [name]="t.name" /><span>{{ t.name }}</span></a>
           } @else {
-            <folio-brand [icon]="t.icon ?? null" [name]="t.name" />{{ t.name }}
+            <folio-brand [icon]="t.icon ?? null" [name]="t.name" /><span>{{ t.name }}</span>
           }
         </li>
       }
     </ul>
   `,
-  styles: RAIL_STYLES
+  styles: `
+    :host { display: block; }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2) var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
+    .chip, .chip a { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text); }
+    .chip a { min-block-size: 44px; margin-block: -8px; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .chip a:hover { color: var(--folio-accent); }
+    .chip a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    folio-brand { --brand-size: 28px; }
+  `
 })
 export class TaxonomyChips {
-  readonly items = input.required<readonly { id: string; name: string; category: string; icon?: string | null; websiteUrl?: string | null }[]>();
+  readonly items = input.required<readonly TaxonomyChip[]>();
 }
 
 // --- code ---------------------------------------------------------------------------------
 
 @Component({
   selector: 'folio-facet-code',
-  imports: [DatePipe, TaxonomyChips],
+  imports: [DatePipe, TaxonomyChips, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = facet();
-    @if (stack().length) {
-      <div><span class="k">Stack</span><folio-taxonomy-chips [items]="stack()" /></div>
+    @if (!strip()) {
+      @if (stack().length) {
+        <div><span class="k">Stack</span><folio-taxonomy-chips [items]="stack()" /></div>
+      }
+      @if (c.myRole) { <p><span class="k">Role</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, team of {{ c.teamSize }}}</p> }
     }
-    @if (c.myRole) { <p><span class="k">Role</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, team of {{ c.teamSize }}}</p> }
     @if (c.stats; as s) {
       @if (repoLine(s); as line) {
         <p><span class="k">Repository</span>{{ line }}</p>
       }
       @if (s.lastCommit) { <p class="small">Last commit <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></p> }
     }
-    <p class="links">
-      @if (c.repositoryUrl) { <a [href]="c.repositoryUrl" rel="noopener">Source</a> }
-      @if (c.liveUrl) { <a [href]="c.liveUrl" rel="noopener">Live</a> }
-      @if (c.packageUrl) { <a [href]="c.packageUrl" rel="noopener">Package</a> }
-    </p>
+    @if (!strip()) {
+      <p class="links">
+        @if (c.repositoryUrl) { <a [href]="c.repositoryUrl" rel="noopener" target="_blank">Source<folio-icon name="external" /></a> }
+        @if (c.liveUrl) { <a [href]="c.liveUrl" rel="noopener" target="_blank">Live<folio-icon name="external" /></a> }
+        @if (c.packageUrl) { <a [href]="c.packageUrl" rel="noopener" target="_blank">Package<folio-icon name="external" /></a> }
+      </p>
+    }
   `,
   styles: RAIL_STYLES
 })
 export class FacetCode {
   private readonly site = inject(SiteStore);
   readonly facet = input.required<CodeFacet>();
+  /** The case study's facts strip already says the stack, the role and the links. */
+  readonly strip = input(false);
 
   /**
    * The repository in a line, saying only what is there: "12 stars, mostly C#, 1,204 tests". A
    * private repository's zero stars and zero forks are not facts about the work, so they go.
    */
   repoLine(s: RepoStats): string {
-    const n = (v: number, one: string, many: string) => `${v.toLocaleString('en')} ${v === 1 ? one : many}`;
-    return [
-      s.stars > 0 ? n(s.stars, 'star', 'stars') : '',
-      s.forks > 0 ? n(s.forks, 'fork', 'forks') : '',
-      s.primaryLanguage ? `mostly ${s.primaryLanguage}` : '',
-      s.testCount ? n(s.testCount, 'test', 'tests') : '',
-      s.guardrailCount ? n(s.guardrailCount, 'guardrail', 'guardrails') : ''
-    ].filter(Boolean).join(', ');
+    return repoLine(s);
   }
 
   /** The technologies behind the ids, named, with their category, mark and site. */
-  readonly stack = computed(() => {
-    const all = this.site.vocabulary()?.technologies ?? [];
-    return this.facet().technologyIds
-      .map(id => all.find(t => t.id === id))
-      .filter((t): t is NonNullable<typeof t> => !!t)
-      .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
-  });
+  readonly stack = computed(() => codeStack(this.site.vocabulary()?.technologies ?? [], this.facet()));
+}
+
+export function repoLine(s: RepoStats): string {
+  const n = (v: number, one: string, many: string) => `${v.toLocaleString('en')} ${v === 1 ? one : many}`;
+  return [
+    s.stars > 0 ? n(s.stars, 'star', 'stars') : '',
+    s.forks > 0 ? n(s.forks, 'fork', 'forks') : '',
+    s.primaryLanguage ? `mostly ${s.primaryLanguage}` : '',
+    s.testCount ? n(s.testCount, 'test', 'tests') : '',
+    s.guardrailCount ? n(s.guardrailCount, 'guardrail', 'guardrails') : ''
+  ].filter(Boolean).join(', ');
+}
+
+/** A code facet's technologies as chips. */
+export function codeStack(all: readonly TaxonomyChip[], c: CodeFacet): TaxonomyChip[] {
+  return c.technologyIds
+    .map(id => all.find(t => t.id === id))
+    .filter((t): t is TaxonomyChip => !!t)
+    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
 }
 
 // --- a game -------------------------------------------------------------------------------
@@ -166,6 +205,7 @@ export class FacetCode {
 /** What it takes to play it: the button, the stores, the platforms and inputs, the size and the time. */
 @Component({
   selector: 'folio-play-panel',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = playable();
@@ -175,15 +215,16 @@ export class FacetCode {
     @if (p.playtime || p.buildSizeMb) {
       <p class="small">@if (p.playtime) {{{ p.playtime }}}@if (p.playtime && p.buildSizeMb) {, }@if (p.buildSizeMb) {{{ p.buildSizeMb }} MB to download}</p>
     }
-    @if (p.playableUrl) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener">Play in the browser</a> }
+    @if (p.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />Play in the browser</a> }
     @if (p.stores.length) {
-      <p class="links">@for (s of p.stores; track s.url) { <a [href]="s.url" rel="noopener">{{ store(s.store) }}</a> }</p>
+      <div><span class="k">Stores</span><p class="links">@for (s of p.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
     }
   `,
-  styles: RAIL_STYLES
+  styles: RAIL_STYLES + `.button { justify-self: start; color: inherit; font-weight: 500; }`
 })
 export class PlayPanel {
   readonly playable = input.required<Playable>();
+  readonly strip = input(false);
   status(s: string): string { return label(STATUS, s); }
   store(s: string): string { return label(STORE, s); }
   platforms(p: readonly string[]): string { return p.map(x => label(PLATFORM, x)).join(', '); }
@@ -192,20 +233,20 @@ export class PlayPanel {
 
 @Component({
   selector: 'folio-facet-game',
-  imports: [PlayPanel],
+  imports: [PlayPanel, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let g = facet();
     <p><span class="k">Engine</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
     @if (g.genre) { <p><span class="k">Genre</span>{{ g.genre }}</p> }
-    @if (g.myRole) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, team of {{ g.teamSize }}}</p> }
+    @if (g.myRole && !strip()) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, team of {{ g.teamSize }}}</p> }
     @if (g.jamName) { <p><span class="k">Jam</span>{{ g.jamName }}@if (g.jamPlacement) {, {{ g.jamPlacement }}}</p> }
     @if (systemNames().length) {
-      <p><span class="k">Systems</span><a href="#systems">{{ systemNames().join(', ') }}</a></p>
+      <p><span class="k">Systems</span><a [routerLink]="[]" fragment="systems" queryParamsHandling="preserve">{{ systemNames().join(', ') }}</a></p>
     }
 
     @if (playable(); as p) {
-      <folio-play-panel [playable]="p" />
+      <folio-play-panel [playable]="p" [strip]="strip()" />
     } @else {
       <!-- A share link reads the piece through the token and has no play route: the facet's own words stand in. -->
       <p><span class="k">Status</span>{{ status(g.status) }}</p>
@@ -214,17 +255,18 @@ export class PlayPanel {
       @if (g.playtime || g.buildSizeMb) {
         <p class="small">@if (g.playtime) {{{ g.playtime }}}@if (g.playtime && g.buildSizeMb) {, }@if (g.buildSizeMb) {{{ g.buildSizeMb }} MB}</p>
       }
-      @if (g.playableUrl) { <a class="folio-button folio-button--primary button" [href]="g.playableUrl" rel="noopener">Play in the browser</a> }
+      @if (g.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="g.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />Play in the browser</a> }
       @if (g.stores?.length) {
-        <p class="links">@for (s of g.stores; track s.url) { <a [href]="s.url" rel="noopener">{{ store(s.store) }}</a> }</p>
+        <div><span class="k">Stores</span><p class="links">@for (s of g.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
       }
     }
   `,
-  styles: RAIL_STYLES
+  styles: RAIL_STYLES + `.button { justify-self: start; color: inherit; font-weight: 500; }`
 })
 export class FacetGame {
   readonly facet = input.required<GameFacet>();
   readonly playable = input<Playable | null>(null);
+  readonly strip = input(false);
 
   /** The systems by name - the summarised read carries the names, the systems route the rest. */
   readonly systemNames = computed(() => this.facet().systemNames ?? (this.facet().systems ?? []).map(s => s.name));
@@ -235,29 +277,46 @@ export class FacetGame {
   inputs(i: readonly string[]): string { return i.map(x => label(INPUT, x)).join(', '); }
 }
 
-/** The game's systems in full: the problem, the approach, the code that does it, the clip that shows it. */
+/**
+ * The game's systems in full, each a two-column story: the problem and the approach on one side,
+ * the clip that shows it and the code that does it on the other.
+ */
 @Component({
   selector: 'folio-systems',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ordered().length) {
       <section class="stage" id="systems" aria-labelledby="systems-title">
-        <h2 class="stage__title" id="systems-title">Systems</h2>
+        <header class="stage__head">
+          <h2 class="stage__title" id="systems-title">Systems</h2>
+          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? 'system' : 'systems' }}, each with the problem, the approach and the code</p>
+        </header>
         <ol class="systems">
-          @for (s of ordered(); track s.order) {
+          @for (s of ordered(); track s.order; let i = $index) {
             <li class="system">
-              <h3 class="system__name">{{ s.name }}</h3>
-              <p class="system__problem"><span>The problem</span> {{ s.problem }}</p>
-              <p class="system__approach"><span>The approach</span> {{ s.approach }}</p>
-              @if (clip(s); as c) { <folio-media class="system__clip" [ref]="c" sizes="(min-width: 1024px) 50vw, 100vw" /> }
-              @if (s.snippet) {
-                <figure class="system__code">
-                  <figcaption>{{ s.language || 'code' }}@if (s.sourceUrl) { · <a [href]="s.sourceUrl" rel="noopener">the source</a>}</figcaption>
-                  <pre><code>{{ s.snippet }}</code></pre>
-                </figure>
-              } @else if (s.sourceUrl) {
-                <a class="system__source" [href]="s.sourceUrl" rel="noopener">Read the source</a>
+              <div class="system__story">
+                <p class="system__n" aria-hidden="true">{{ i + 1 < 10 ? '0' + (i + 1) : i + 1 }}</p>
+                <h3 class="system__name">{{ s.name }}</h3>
+                <div class="system__part"><p class="system__k">The problem</p><p>{{ s.problem }}</p></div>
+                <div class="system__part"><p class="system__k">The approach</p><p>{{ s.approach }}</p></div>
+                @if (!s.snippet && s.sourceUrl) {
+                  <a class="system__source" [href]="s.sourceUrl" rel="noopener" target="_blank">Read the source<folio-icon name="external" /></a>
+                }
+              </div>
+              @if (clip(s) || s.snippet) {
+                <div class="system__proof">
+                  @if (clip(s); as c) { <folio-media class="system__clip" [ref]="c" sizes="(min-width: 1024px) 640px, 100vw" /> }
+                  @if (s.snippet) {
+                    <figure class="system__code">
+                      <figcaption>
+                        <span class="system__lang">{{ s.language || 'Code' }}</span>
+                        @if (s.sourceUrl) { <a [href]="s.sourceUrl" rel="noopener" target="_blank">The source<folio-icon name="external" /></a> }
+                      </figcaption>
+                      <pre tabindex="0" [attr.aria-label]="(s.language || 'Code') + ' for ' + s.name"><code>{{ trimmed(s.snippet) }}</code></pre>
+                    </figure>
+                  }
+                </div>
               }
             </li>
           }
@@ -266,18 +325,42 @@ export class FacetGame {
     }
   `,
   styles: `
-    .stage { margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
-    .systems { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-5); }
-    .system { display: grid; gap: var(--folio-space-2); max-inline-size: 72ch; }
-    .system__name { font-size: var(--folio-step-1); }
-    .system__problem, .system__approach { margin: 0; }
-    .system__problem span, .system__approach span { font-weight: 500; margin-inline-end: 0.3em; }
-    .system__clip { border-radius: var(--folio-radius-2); }
-    .system__code { margin: 0; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); overflow: hidden; }
-    .system__code figcaption { padding: var(--folio-space-2) var(--folio-space-3); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .system__code pre { margin: 0; padding: var(--folio-space-3); overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; }
-    .system__source { min-block-size: 44px; display: inline-flex; align-items: center; }
+    :host { display: block; }
+    .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    .systems { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-6); }
+    .system { display: grid; gap: var(--folio-space-4); align-items: start; }
+    @media (min-width: 1024px) {
+      .system { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--folio-space-5); }
+      .system__story { position: sticky; inset-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    }
+    .system__story { display: grid; gap: var(--folio-space-3); align-content: start; }
+    .system p { margin: 0; }
+    .system__n { font-family: var(--folio-font-mono); font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .system__name { font-size: var(--folio-step-2); line-height: 1.2; color: var(--folio-text-title); }
+    .system__part { display: grid; gap: 2px; line-height: 1.65; }
+    .system__k { font-size: var(--folio-step--1); font-weight: 600; color: var(--folio-text-title); }
+    .system__proof { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
+    .system__clip { border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
+    a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: var(--folio-space-1); min-block-size: 44px; transition: color var(--folio-duration-small) var(--folio-ease); }
+    a:hover { color: var(--folio-accent); }
+    a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    a folio-icon { font-size: 0.875rem; }
+    .system__source { justify-self: start; }
+    .system__code {
+      ${CODE_PANEL}
+      margin: 0; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden;
+      background: var(--code-bg); color: var(--code-ink);
+    }
+    @media (prefers-color-scheme: dark) { .system__code { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); } }
+    .system__code figcaption { display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3); padding: 0 var(--folio-space-3); min-block-size: 44px; border-block-end: 1px solid var(--code-rule); font-size: var(--folio-step--1); color: var(--code-faint); }
+    .system__lang { font-family: var(--folio-font-mono); font-size: 0.8125rem; }
+    .system__code figcaption a { color: var(--code-faint); font-weight: 500; }
+    .system__code figcaption a:hover { color: var(--code-ink); }
+    .system__code pre { margin: 0; padding: var(--folio-space-3); overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; tab-size: 2; }
+    .system__code pre:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
   `
 })
 export class Systems {
@@ -288,19 +371,23 @@ export class Systems {
   clip(s: SystemNote): MediaRef | null {
     return s.clip ?? (s.clipId ? this.media().get(s.clipId) ?? null : null);
   }
+  /** A snippet without the blank lines around it, which a `<pre>` would draw as space. */
+  trimmed(code: string): string {
+    return code.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
+  }
 }
 
 // --- a film ---------------------------------------------------------------------------------
 
 /**
- * A film. On the stage, the film itself: the video with its poster, at the frame the owner
- * gave, or the poster and the way to watch it where the film lives elsewhere. In the rail, what
- * it is: the format and the frame, the running time, the role, the client, the language and the
- * subtitles, the tools, and the credits with their attribution.
+ * A film. On the stage, the film itself: the video with its poster at the frame the owner gave,
+ * playing in place, or the poster and the way to watch it where the film lives elsewhere. In
+ * the rail, what it is: the format and the frame, the running time, the role, the client, the
+ * language and the subtitles, the tools, and the credits with their attribution.
  */
 @Component({
   selector: 'folio-facet-film',
-  imports: [Media, TaxonomyChips],
+  imports: [Media, TaxonomyChips, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let m = facet();
@@ -310,24 +397,26 @@ export class Systems {
       } @else if (poster(); as p) {
         <figure class="film__poster">
           <folio-media [ref]="p" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" />
-          @if (m.externalUrl) { <a class="folio-button folio-button--primary film__watch" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
+          @if (m.externalUrl) {
+            <a class="film__watch" [href]="m.externalUrl" rel="noopener" target="_blank"><span class="film__play"><folio-icon name="play" /></span>Watch the film</a>
+          }
         </figure>
       }
     } @else {
       <p><span class="k">Format</span>{{ format(m.format) }}@if (m.aspect) {, {{ m.aspect.width }}:{{ m.aspect.height }}}@if (m.durationSeconds) {, {{ minutes(m.durationSeconds) }}}</p>
-      <p><span class="k">Role</span>{{ role(m.role) }}</p>
+      @if (!strip()) { <p><span class="k">Role</span>{{ role(m.role) }}</p> }
       @if (m.client) { <p><span class="k">Client</span>{{ m.client }}</p> }
       @if (m.spokenLanguage) { <p><span class="k">Language</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
-      @if (tools().length) { <div><span class="k">Made with</span><folio-taxonomy-chips [items]="tools()" /></div> }
-      <!-- Once on the page: the stage carries the button when it shows the poster alone. -->
-      @if (m.externalUrl && !watchOnStage()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener">Watch the film</a> }
+      @if (tools().length && !strip()) { <div><span class="k">Made with</span><folio-taxonomy-chips [items]="tools()" /></div> }
+      <!-- Once on the page: the stage carries the button when it shows the poster alone, the strip otherwise. -->
+      @if (m.externalUrl && !watchOnStage() && !strip()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener" target="_blank"><folio-icon name="play" />Watch the film</a> }
       @if (m.credits?.length) {
         <h3 class="sub">Credits</h3>
         <ul class="list">
           @for (c of m.credits; track c.name + c.role) {
             <li>
-              <span class="small">{{ creditRole(c.role) }}</span>
-              <span>@if (c.url) { <a [href]="c.url" rel="noopener">{{ c.name }}</a> } @else { {{ c.name }} }</span>
+              <span class="k">{{ creditRole(c.role) }}</span>
+              <span>@if (c.url) { <a [href]="c.url" rel="noopener" target="_blank">{{ c.name }}</a> } @else { {{ c.name }} }</span>
               @if (c.attribution) { <span class="small">{{ c.attribution }}</span> }
             </li>
           }
@@ -336,10 +425,23 @@ export class Systems {
     }
   `,
   styles: RAIL_STYLES + `
+    .button { justify-self: start; color: inherit; font-weight: 500; }
     :host(.film--stage) { display: block; font-size: inherit; }
-    .film__player, .film__poster folio-media { border-radius: var(--folio-radius-2); }
-    .film__poster { margin: 0; display: grid; gap: var(--folio-space-3); }
-    .film__watch { justify-self: start; }
+    .film__player, .film__poster folio-media { border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
+    .film__poster { position: relative; margin: 0; }
+    .film__watch {
+      position: absolute; inset-inline-start: var(--folio-space-3); inset-block-end: var(--folio-space-3);
+      display: inline-flex; align-items: center; gap: var(--folio-space-3);
+      min-block-size: 56px; padding: var(--folio-space-1) var(--folio-space-4) var(--folio-space-1) var(--folio-space-1);
+      border-radius: 999px;
+      background: var(--folio-panel); backdrop-filter: var(--folio-panel-blur); -webkit-backdrop-filter: var(--folio-panel-blur);
+      color: var(--folio-text-title); font-size: var(--folio-step-0); font-weight: 500;
+    }
+    .film__play { display: inline-grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 50%; background: var(--folio-text-title); color: var(--folio-bg); font-size: 1.125rem; transition: background var(--folio-duration-small) var(--folio-ease); }
+    .film__play folio-icon { translate: 1px 0; }
+    .film__watch:hover { color: var(--folio-text-title); }
+    .film__watch:hover .film__play { background: var(--folio-accent-solid); color: var(--folio-surface); }
+    .film__watch:active { translate: 0 1px; }
   `,
   host: { '[class.film--stage]': 'stage()' }
 })
@@ -349,13 +451,15 @@ export class FacetFilm {
   readonly media = input<ReadonlyMap<string, MediaRef>>(new Map());
   /** The film itself rather than what it is. */
   readonly stage = input(false);
+  /** The case study's facts strip already says the role, the tools and the way to watch. */
+  readonly strip = input(false);
 
   readonly video = computed(() => (this.facet().videoId ? this.media().get(this.facet().videoId!) ?? null : null));
   readonly poster = computed(() => (this.facet().posterId ? this.media().get(this.facet().posterId!) ?? null : null));
   readonly frame = computed(() => (this.facet().aspect ? `${this.facet().aspect!.width} / ${this.facet().aspect!.height}` : null));
   /** The case study's stage shows the poster with its own "Watch the film"; the rail does not repeat it. */
   readonly watchOnStage = computed(() => !this.video() && !!this.poster() && !!this.facet().externalUrl);
-  readonly tools = computed(() => tools(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
+  readonly tools = computed(() => toolChips(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
 
   minutes = minutes;
   format(f: string): string { return label(FORMAT, f); }
@@ -365,50 +469,48 @@ export class FacetFilm {
   languages(codes: readonly string[]): string { return codes.map(languageLabel).join(', '); }
 }
 
-/** The tools behind the ids, with what a chip shows of each. */
-function tools(all: readonly Tool[], ids: readonly string[] | null | undefined) {
-  return (ids ?? [])
-    .map(id => all.find(t => t.id === id))
-    .filter((t): t is Tool => !!t)
-    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
-}
-
 // --- a storyboard ---------------------------------------------------------------------------
 
 /**
- * The board, a page of panels at a time from `/panels`: each frame at the board's aspect, its
- * shot number and slugline, the action and the dialogue, the camera note and the lens, how long
- * it holds and how it leaves, and - where the owner made it - the shot it became.
+ * The board, a page of panels at a time from `/panels`: each frame at the board's aspect with
+ * its shot number on it, the slugline, the action and the dialogue, the camera note and the
+ * lens, how long it holds and how it leaves, and - where the owner made it - the shot it became.
  */
 @Component({
   selector: 'folio-storyboard',
-  imports: [Media, Pager],
+  imports: [Media, Pager, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let s = facet();
     <section class="stage" id="storyboard" aria-labelledby="storyboard-title">
-      <header class="board__head">
+      <header class="stage__head">
         <h2 class="stage__title" id="storyboard-title">Storyboard</h2>
-        <p class="board__meta">{{ s.panelCount ?? panels().length }} panels, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
+        <p class="stage__meta">{{ s.panelCount ?? panels().length }} panels, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
         @if (s.boardNote) { <p class="board__note">{{ s.boardNote }}</p> }
       </header>
 
-      <ol class="board" [style.--frame]="s.aspect.width + ' / ' + s.aspect.height">
+      <ol class="board">
         @for (p of panels(); track p.order) {
           <li class="panel">
-            @if (shown(p); as img) { <folio-media class="panel__frame" [ref]="img" [crop]="s.aspect.width + ' / ' + s.aspect.height" sizes="(min-width: 1024px) 33vw, (min-width: 600px) 50vw, 100vw" /> }
-            <p class="panel__shot"><b>{{ p.shotNumber }}</b>@if (p.slugline) { <span>{{ p.slugline }}</span> }</p>
+            <div class="panel__frame" [style.aspect-ratio]="s.aspect.width + ' / ' + s.aspect.height">
+              @if (shown(p); as img) { <folio-media [ref]="img" [crop]="s.aspect.width + ' / ' + s.aspect.height" sizes="(min-width: 1024px) 380px, (min-width: 600px) 50vw, 100vw" /> }
+              <span class="panel__shot" [attr.aria-label]="'Shot ' + p.shotNumber">{{ p.shotNumber }}</span>
+              @if (showingDelivered().has(p.order)) { <span class="panel__state">The shot</span> }
+            </div>
+            @if (p.slugline) { <p class="panel__slug">{{ p.slugline }}</p> }
             @if (p.action) { <p class="panel__action">{{ p.action }}</p> }
             @if (p.dialogue) { <p class="panel__dialogue">“{{ p.dialogue }}”</p> }
-            <p class="panel__tech">
-              @if (p.cameraNote) { <span>{{ p.cameraNote }}</span> }
-              @if (p.lensMm) { <span>{{ p.lensMm }} mm</span> }
-              @if (p.durationMs) { <span>{{ seconds(p.durationMs) }}</span> }
-              @if (p.out) { <span>{{ transition(p.out) }} out</span> }
-            </p>
+            @if (p.cameraNote || p.lensMm || p.durationMs || p.out) {
+              <p class="panel__tech">
+                @if (p.cameraNote) { <span>{{ p.cameraNote }}</span> }
+                @if (p.lensMm) { <span>{{ p.lensMm }} mm</span> }
+                @if (p.durationMs) { <span>{{ seconds(p.durationMs) }}</span> }
+                @if (p.out) { <span>{{ transition(p.out) }} out</span> }
+              </p>
+            }
             @if (delivered(p)) {
-              <button type="button" class="panel__toggle" [attr.aria-pressed]="showingDelivered().has(p.order)" (click)="flip(p.order)">
-                {{ showingDelivered().has(p.order) ? 'Show the board' : 'Show the shot it became' }}
+              <button type="button" class="folio-button folio-button--small panel__toggle" [attr.aria-pressed]="showingDelivered().has(p.order)" (click)="flip(p.order)">
+                <folio-icon [name]="showingDelivered().has(p.order) ? 'sequence' : 'film'" />{{ showingDelivered().has(p.order) ? 'Show the board' : 'Show the shot it became' }}
               </button>
             }
           </li>
@@ -419,21 +521,30 @@ function tools(all: readonly Tool[], ids: readonly string[] | null | undefined) 
     </section>
   `,
   styles: `
-    .stage { margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-2); }
-    .board__head { display: grid; gap: var(--folio-space-2); margin-block-end: var(--folio-space-4); max-inline-size: 62ch; }
-    .board__meta, .board__note { margin: 0; color: var(--folio-text-muted); }
+    :host { display: block; }
+    .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    .board__note { margin: var(--folio-space-2) 0 0; max-inline-size: var(--folio-measure); color: var(--folio-text-muted); line-height: 1.6; }
     .board { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
-    .panel { display: grid; gap: var(--folio-space-1); align-content: start; font-size: var(--folio-step--1); }
-    .panel__frame { border-radius: var(--folio-radius-1); margin-block-end: var(--folio-space-2); box-shadow: 0 0 0 1px var(--folio-border); }
+    .panel { display: grid; gap: var(--folio-space-1); align-content: start; font-size: var(--folio-step--1); line-height: 1.5; }
     .panel p { margin: 0; }
-    .panel__shot { display: flex; gap: var(--folio-space-2); }
-    .panel__shot span { color: var(--folio-text-muted); }
-    .panel__dialogue { font-style: italic; }
-    .panel__tech { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-2); color: var(--folio-text-muted); }
-    .panel__tech span + span::before { content: '· '; }
-    .panel__toggle { justify-self: start; min-block-size: 44px; font: inherit; color: var(--folio-text); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-    .panel__toggle:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .panel__frame { position: relative; margin-block-end: var(--folio-space-2); border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; background: var(--folio-sunk); box-shadow: inset 0 0 0 1px var(--folio-border); }
+    .panel__frame folio-media { position: absolute; inset: 0; }
+    .panel__shot, .panel__state {
+      position: absolute; inset-block-start: var(--folio-space-2); inset-inline-start: var(--folio-space-2);
+      min-inline-size: 28px; padding: 2px var(--folio-space-2); border-radius: var(--folio-radius-1);
+      background: var(--folio-panel); backdrop-filter: var(--folio-panel-blur); -webkit-backdrop-filter: var(--folio-panel-blur);
+      font-family: var(--folio-font-mono); font-size: 0.8125rem; font-weight: 500; text-align: center; color: var(--folio-text-title);
+    }
+    .panel__state { inset-inline-start: auto; inset-inline-end: var(--folio-space-2); font-family: var(--folio-font-text); }
+    .panel__slug { font-weight: 600; color: var(--folio-text-title); }
+    .panel__action { color: var(--folio-text); }
+    .panel__dialogue { color: var(--folio-text-muted); font-style: italic; }
+    .panel__tech { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-2); color: var(--folio-text-faint); }
+    .panel__tech span + span::before { content: '·'; margin-inline-end: var(--folio-space-2); }
+    .panel__toggle { justify-self: start; margin-block-start: var(--folio-space-1); }
   `
 })
 export class Storyboard {
@@ -482,24 +593,31 @@ export class Storyboard {
 
 // --- a gallery ------------------------------------------------------------------------------
 
-/** The pictures in the owner's order, laid out on the primitive the facet names: a grid, a masonry, a carousel. */
+/**
+ * The pictures in the owner's order, laid out on the primitive the facet names - a grid, a
+ * masonry, a carousel - or, when it names none, as a masonry of their own proportions. A picture
+ * opens in the browser's own modal dialog: focus kept inside, Escape closes, the arrows step.
+ */
 @Component({
   selector: 'folio-facet-gallery',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pictures().length) {
       <section class="stage" id="gallery" aria-labelledby="gallery-title">
-        <h2 class="stage__title" id="gallery-title">Gallery <span class="stage__count">{{ pictures().length }} {{ pictures().length === 1 ? 'picture' : 'pictures' }}</span></h2>
+        <header class="stage__head">
+          <h2 class="stage__title" id="gallery-title">Gallery</h2>
+          <p class="stage__meta">{{ pictures().length }} {{ pictures().length === 1 ? 'picture' : 'pictures' }}</p>
+        </header>
         <div [class]="layoutClass()">
-          <div class="gallery spec-items">
+          <div class="gallery spec-items" [class.gallery--own]="!layoutClass()">
             @for (p of pictures(); track p.mediaId; let i = $index) {
               <figure class="gallery__item">
                 @if (p.ref.kind === 'Video') {
-                  <folio-media [ref]="p.ref" sizes="(min-width: 768px) 33vw, 100vw" />
+                  <folio-media class="gallery__media" [ref]="p.ref" sizes="(min-width: 1024px) 400px, (min-width: 600px) 50vw, 100vw" />
                 } @else {
                   <button type="button" class="gallery__open" (click)="show(i)" [attr.aria-label]="'Open picture ' + (i + 1) + ' of ' + pictures().length + (p.ref.altText ? ': ' + p.ref.altText : '')">
-                    <folio-media [ref]="p.ref" sizes="(min-width: 768px) 33vw, 100vw" />
+                    <folio-media class="gallery__media" [ref]="p.ref" sizes="(min-width: 1024px) 400px, (min-width: 600px) 50vw, 100vw" />
                   </button>
                 }
                 @if (p.caption) { <figcaption>{{ p.caption }}</figcaption> }
@@ -512,13 +630,17 @@ export class Storyboard {
       <dialog #viewer class="viewer" aria-labelledby="viewer-title" (close)="closed()" (click)="backdrop($event)" (keydown)="key($event)">
         @if (current(); as p) {
           <div class="viewer__frame">
-            <h2 class="viewer__title" id="viewer-title">Picture {{ at() + 1 }} of {{ pictures().length }}</h2>
+            <header class="viewer__head">
+              <h2 class="viewer__title" id="viewer-title">Picture {{ at() + 1 }} of {{ pictures().length }}</h2>
+              <button type="button" class="viewer__icon" (click)="close()" aria-label="Close"><folio-icon name="close" /></button>
+            </header>
             <folio-media class="viewer__picture" [ref]="p.ref" sizes="100vw" />
-            @if (p.caption) { <p class="viewer__caption">{{ p.caption }}</p> }
-            <div class="viewer__controls">
-              <button type="button" class="folio-button" (click)="step(-1)" [disabled]="pictures().length < 2">Previous</button>
-              <button type="button" class="folio-button" (click)="step(1)" [disabled]="pictures().length < 2">Next</button>
-              <button type="button" class="folio-button folio-button--primary viewer__close" (click)="close()">Close</button>
+            <div class="viewer__foot">
+              @if (p.caption) { <p class="viewer__caption">{{ p.caption }}</p> }
+              <div class="viewer__controls">
+                <button type="button" class="viewer__icon" (click)="step(-1)" [disabled]="pictures().length < 2" aria-label="Previous picture"><folio-icon name="chevron-left" /></button>
+                <button type="button" class="viewer__icon" (click)="step(1)" [disabled]="pictures().length < 2" aria-label="Next picture"><folio-icon name="chevron-right" /></button>
+              </div>
             </div>
           </div>
         }
@@ -526,27 +648,43 @@ export class Storyboard {
     }
   `,
   styles: `
-    .stage { display: block; margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
-    .stage__count { font-size: var(--folio-step--1); font-weight: 400; color: var(--folio-text-muted); margin-inline-start: var(--folio-space-2); }
-    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-3); }
-    .gallery__item { margin: 0; }
-    .gallery__item folio-media { border-radius: var(--folio-radius-2); }
-    .gallery__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-2); }
+    :host { display: block; }
+    .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    /* Without a layout of the owner's, a masonry: each picture at its own proportion. */
+    .gallery--own { columns: 3 16rem; column-gap: var(--folio-space-3); }
+    .gallery--own .gallery__item { break-inside: avoid; margin-block-end: var(--folio-space-3); }
+    .gallery__item { margin: 0; display: grid; gap: var(--folio-space-2); }
+    .gallery__media { border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
+    .gallery__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; }
+    .gallery__open .gallery__media ::ng-deep img { transition: scale var(--folio-duration-large) var(--folio-ease); }
+    .gallery__open:hover .gallery__media ::ng-deep img { scale: 1.03; }
     .gallery__open:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px; }
-    figcaption { margin-block-start: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    figcaption { font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); }
 
     /* The lightbox: the browser's own modal dialog - focus kept inside, Escape closes, the page
        behind inert - with the picture as large as the screen allows and its caption under it. */
     .viewer { inline-size: min(96vw, 1400px); max-block-size: 96vh; padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-bg); color: var(--folio-text); }
-    .viewer::backdrop { background: rgb(0 0 0 / 0.8); }
+    .viewer::backdrop { background: color-mix(in oklab, var(--folio-sunk) 88%, transparent); }
     .viewer__frame { display: grid; gap: var(--folio-space-3); }
-    .viewer__title { font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-muted); margin: 0; }
-    .viewer__picture { max-block-size: 74vh; }
+    .viewer__head, .viewer__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3); }
+    .viewer__title { font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-muted); margin: 0; font-variant-numeric: tabular-nums; }
+    .viewer__picture { max-block-size: 74vh; background: transparent; border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
     .viewer__picture ::ng-deep img { object-fit: contain; }
-    .viewer__caption { margin: 0; color: var(--folio-text-muted); }
-    .viewer__controls { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
-    .viewer__close { margin-inline-start: auto; }
+    .viewer__caption { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .viewer__controls { display: flex; gap: var(--folio-space-2); margin-inline-start: auto; }
+    .viewer__icon {
+      display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px;
+      border: 1px solid var(--folio-control); border-radius: var(--folio-radius-2); background: var(--folio-surface); color: var(--folio-text-title);
+      font-size: 1.125rem; cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .viewer__icon:hover:not(:disabled) { border-color: var(--folio-text-title); background: var(--folio-raised); }
+    .viewer__icon:active:not(:disabled) { translate: 0 1px; }
+    .viewer__icon:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .viewer__icon:disabled { opacity: 0.45; cursor: not-allowed; }
   `
 })
 export class FacetGallery {
@@ -600,7 +738,7 @@ export class FacetGallery {
       .filter((x): x is { mediaId: string; caption: string | null; ref: MediaRef } => x.ref !== null)
   );
 
-  /** The facet's `layout` as the composition engine lays it out; a grid when it names none. */
+  /** The facet's `layout` as the composition engine lays it out; the masonry when it names none. */
   readonly layoutClass = computed(() => {
     const primitive = this.facet().layout;
     return primitive ? this.styles.classFor({ layout: { primitive } as LayoutSpec }) ?? '' : '';
@@ -617,7 +755,7 @@ export class FacetGallery {
     @let d = facet();
     @if (discipline()) { <p><span class="k">Discipline</span>{{ discipline() }}</p> }
     @if (d.client) { <p><span class="k">Client</span>{{ d.client }}</p> }
-    @if (tools().length) { <div><span class="k">Tools</span><folio-taxonomy-chips [items]="tools()" /></div> }
+    @if (tools().length && !strip()) { <div><span class="k">Tools</span><folio-taxonomy-chips [items]="tools()" /></div> }
     @if (d.deliverables?.length) { <p><span class="k">Delivered</span>{{ d.deliverables!.join(', ') }}</p> }
   `,
   styles: RAIL_STYLES
@@ -625,65 +763,90 @@ export class FacetGallery {
 export class FacetDesign {
   private readonly site = inject(SiteStore);
   readonly facet = input.required<DesignFacet>();
+  readonly strip = input(false);
   readonly discipline = computed(() => this.site.discipline(this.facet().disciplineId));
-  readonly tools = computed(() => tools(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
+  readonly tools = computed(() => toolChips(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
 }
 
 // --- provenance -----------------------------------------------------------------------------
 
 /**
- * How a piece made with machines was made: each step's kind, the model and its version, the
- * iterations and the seed; where the owner made the step public, the prompt and the negative
- * prompt, the references it was given and the output it produced, and the notes. A private step
- * says that it is private rather than vanishing, so the chain stays readable.
+ * How a piece made with machines was made, as a timeline: each step's kind, the model and its
+ * version, the iterations and the seed; where the owner made the step public, the prompt and
+ * the negative prompt, the references it was given and the output it produced, and the notes.
+ * A private step says that it is private rather than vanishing, so the chain stays readable.
  */
 @Component({
   selector: 'folio-facet-provenance',
-  imports: [Media],
+  imports: [Media, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = facet();
     <section class="stage" id="provenance" aria-labelledby="provenance-title">
-      <h2 class="stage__title" id="provenance-title">How it was made</h2>
-      @if (p.summary) { <p class="prov__summary">{{ p.summary }}</p> }
+      <header class="stage__head">
+        <h2 class="stage__title" id="provenance-title">How it was made</h2>
+        <p class="stage__meta">{{ steps().length }} {{ steps().length === 1 ? 'step' : 'steps' }}</p>
+        @if (p.summary) { <p class="prov__summary">{{ p.summary }}</p> }
+      </header>
       <ol class="steps">
         @for (s of steps(); track s.order) {
           <li class="step">
-            <p class="step__head"><b>{{ s.order }}. {{ kind(s.kind) }}</b> <span>{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</span></p>
-            @if (s.isPublic) {
-              @if (s.prompt) { <p class="step__prompt"><span>Prompt</span>{{ s.prompt }}</p> }
-              @if (s.negativePrompt) { <p class="step__prompt step__prompt--neg"><span>Negative prompt</span>{{ s.negativePrompt }}</p> }
-              @if (refs(s.referenceIds); as rs) {
-                @if (rs.length) {
-                  <div class="step__refs" aria-label="References">
-                    @for (r of rs; track r.id) { <folio-media class="step__ref" [ref]="r" crop="1 / 1" sizes="96px" /> }
-                  </div>
+            <span class="step__node" aria-hidden="true">{{ s.order }}</span>
+            <div class="step__body">
+              <h3 class="step__head"><span class="sr">Step {{ s.order }}: </span>{{ kind(s.kind) }}</h3>
+              <p class="step__model">{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</p>
+              @if (s.isPublic) {
+                @if (s.prompt) { <div class="step__prompt"><p class="step__k">Prompt</p><p class="step__text">{{ s.prompt }}</p></div> }
+                @if (s.negativePrompt) { <div class="step__prompt"><p class="step__k">Negative prompt</p><p class="step__text">{{ s.negativePrompt }}</p></div> }
+                @if (refs(s.referenceIds); as rs) {
+                  @if (rs.length) {
+                    <div class="step__refs" role="group" aria-label="References">
+                      @for (r of rs; track r.id) { <folio-media class="step__ref" [ref]="r" crop="1 / 1" sizes="96px" /> }
+                    </div>
+                  }
                 }
+                @if (output(s.outputId); as o) { <folio-media class="step__out" [ref]="o" sizes="(min-width: 768px) 560px, 100vw" /> }
+              } @else {
+                <p class="step__private"><folio-icon name="lock" />The prompt and the settings for this step are not published.</p>
               }
-              @if (output(s.outputId); as o) { <folio-media class="step__out" [ref]="o" sizes="(min-width: 768px) 50vw, 100vw" /> }
-            } @else {
-              <p class="step__private">The prompt and the settings for this step are not published.</p>
-            }
-            @if (s.notes) { <p class="step__notes">{{ s.notes }}</p> }
+              @if (s.notes) { <p class="step__notes">{{ s.notes }}</p> }
+            </div>
           </li>
         }
       </ol>
     </section>
   `,
   styles: `
-    .stage { margin-block-start: var(--folio-space-6); padding-block-start: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-3); }
-    .prov__summary { margin: 0 0 var(--folio-space-4); max-inline-size: 62ch; color: var(--folio-text-muted); }
-    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-4); max-inline-size: 72ch; }
-    .step { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    :host { display: block; }
+    .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    .prov__summary { margin: var(--folio-space-2) 0 0; max-inline-size: var(--folio-measure); color: var(--folio-text); line-height: 1.65; }
+    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* A timeline: a rule down the left, each step a numbered node on it. */
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; max-inline-size: 76ch; }
+    .step { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--folio-space-3); padding-block-end: var(--folio-space-5); }
+    .step::before { content: ''; position: absolute; inset-block: 32px 0; inset-inline-start: 15.5px; border-inline-start: 1px solid var(--folio-border); }
+    .step:last-child { padding-block-end: 0; }
+    .step:last-child::before { display: none; }
+    .step__node {
+      display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%;
+      border: 1px solid var(--folio-control); background: var(--folio-bg); color: var(--folio-text-title);
+      font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    .step__body { display: grid; gap: var(--folio-space-2); min-inline-size: 0; padding-block-start: 4px; }
     .step p { margin: 0; }
-    .step__head span { color: var(--folio-text-muted); }
-    .step__prompt { font-size: var(--folio-step--1); line-height: 1.55; }
-    .step__prompt span { display: block; color: var(--folio-text-muted); }
+    .step__head { font-size: var(--folio-step-1); line-height: 1.3; color: var(--folio-text-title); }
+    .step__model { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .step__prompt { display: grid; gap: 2px; padding: var(--folio-space-2) var(--folio-space-3); border-radius: var(--folio-radius-2); background: var(--folio-raised); }
+    .step__k { font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .step__text { font-family: var(--folio-font-mono); font-size: 0.8125rem; line-height: 1.6; color: var(--folio-text); overflow-wrap: anywhere; }
     .step__refs { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
     .step__ref { inline-size: 96px; border-radius: var(--folio-radius-1); }
-    .step__out { border-radius: var(--folio-radius-2); max-inline-size: 36rem; }
-    .step__private, .step__notes { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .step__out { border-radius: var(--folio-radius-media, var(--folio-radius-2)); max-inline-size: 35rem; }
+    .step__private { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .step__notes { font-size: var(--folio-step--1); line-height: 1.6; color: var(--folio-text-muted); }
   `
 })
 export class FacetProvenance {
@@ -703,55 +866,81 @@ export class FacetProvenance {
 
 /**
  * The rail: one section per facet the piece has, in the order the owner gave them, the type
- * picking the panel. The facets whose substance is a stage - the storyboard, the gallery, the
- * generation steps - say what is there and link down to it.
+ * picking the panel. With `strip` the case study's facts strip has said the role, the team, the
+ * stack and the links, and its "On this page" list carries the stages - the storyboard, the
+ * gallery, the generation steps - so the rail draws what is left, and a facet with nothing left
+ * draws nothing. Without it (any other page that wants a piece's facts) every line is here.
  */
 @Component({
   selector: 'folio-facet-panel',
-  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign],
+  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @for (f of item().facets; track f.type) {
-      <section class="facet">
-        <h2 class="facet__title">{{ name(f) }}</h2>
+    @for (f of shown(); track f.type) {
+      <section class="facet" [attr.aria-labelledby]="'facet-' + kind(f)">
+        <h2 class="facet__title" [id]="'facet-' + kind(f)"><folio-icon [name]="icon(f)" />{{ name(f) }}</h2>
         @switch (kind(f)) {
-          @case ('Code') { @if (f.code; as c) { <folio-facet-code [facet]="c" /> } }
-          @case ('Game') { @if (f.game; as g) { <folio-facet-game [facet]="g" [playable]="playable()" /> } }
-          @case ('Film') { @if (f.film; as m) { <folio-facet-film [facet]="m" [media]="media()" /> } }
-          @case ('Design') { @if (f.design; as d) { <folio-facet-design [facet]="d" /> } }
+          @case ('Code') { @if (f.code; as c) { <folio-facet-code [facet]="c" [strip]="strip()" /> } }
+          @case ('Game') { @if (f.game; as g) { <folio-facet-game [facet]="g" [playable]="playable()" [strip]="strip()" /> } }
+          @case ('Film') { @if (f.film; as m) { <folio-facet-film [facet]="m" [media]="media()" [strip]="strip()" /> } }
+          @case ('Design') { @if (f.design; as d) { <folio-facet-design [facet]="d" [strip]="strip()" /> } }
           @case ('Sequence') {
             @if (f.sequence; as s) {
-              <p><a href="#storyboard">{{ s.panelCount ?? s.panels.length }} panels</a>, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
+              <p><a [routerLink]="[]" fragment="storyboard" queryParamsHandling="preserve">{{ s.panelCount ?? s.panels.length }} panels</a>, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
             }
           }
           @case ('Gallery') {
             @if (f.gallery; as g) {
-              @if (shownCount(g); as n) { <p><a href="#gallery">{{ n }} {{ n === 1 ? 'picture' : 'pictures' }}</a></p> }
+              @if (shownCount(g); as n) { <p><a [routerLink]="[]" fragment="gallery" queryParamsHandling="preserve">{{ n }} {{ n === 1 ? 'picture' : 'pictures' }}</a></p> }
             }
           }
           @case ('Provenance') {
-            @if (f.provenance; as p) { <p><a href="#provenance">{{ p.steps.length }} steps</a>, from {{ firstModel(p) }}</p> }
+            @if (f.provenance; as p) { <p><a [routerLink]="[]" fragment="provenance" queryParamsHandling="preserve">{{ p.steps.length }} steps</a>, from {{ firstModel(p) }}</p> }
           }
         }
       </section>
     }
   `,
   styles: `
-    :host { display: grid; gap: var(--folio-space-5); align-content: start; }
-    .facet { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .facet__title { font-size: var(--folio-step-0); font-weight: 600; }
+    :host { display: grid; gap: var(--folio-space-4); align-content: start; }
+    .facet { display: grid; gap: var(--folio-space-3); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
+    .facet__title { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .facet__title folio-icon { font-size: 1rem; color: var(--folio-text-faint); }
     .facet p { margin: 0; font-size: var(--folio-step--1); }
-    .facet a { min-block-size: 44px; display: inline-flex; align-items: center; }
+    .facet a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; min-block-size: 44px; display: inline-flex; align-items: center; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .facet a:hover { color: var(--folio-accent); }
+    .facet a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
   `
 })
 export class FacetPanel {
   readonly item = input.required<WorkItem>();
   readonly media = input<ReadonlyMap<string, MediaRef>>(new Map());
   readonly playable = input<Playable | null>(null);
+  /** The facts strip and the page's own list of stages carry part of what the rail would say. */
+  readonly strip = input(false);
+
+  /** The facets with something left to say here. */
+  readonly shown = computed(() => this.item().facets.filter(f => this.hasRail(f)));
 
   kind(f: Facet): string { return facetKind(f.type); }
   name(f: Facet): string { return label(FACET, facetKind(f.type)); }
+  icon(f: Facet): IconName { return FACET_ICON[facetKind(f.type)] ?? 'layers'; }
   /** The pictures the gallery will actually draw: the ones whose media the read resolved. */
   shownCount(g: GalleryFacet): number { return g.items.filter(i => this.media().has(i.mediaId)).length; }
-  firstModel(p: ProvenanceFacet): string { return [...new Set(p.steps.map(s => s.model))].slice(0, 2).join(' and ') || 'its tools'; }
+  firstModel(p: ProvenanceFacet): string { return firstModel(p); }
+
+  private hasRail(f: Facet): boolean {
+    if (!this.strip()) return true;
+    switch (facetKind(f.type)) {
+      case 'Code': return !!f.code?.stats && (!!repoLine(f.code.stats) || !!f.code.stats.lastCommit);
+      case 'Sequence': case 'Gallery': case 'Provenance': return false;
+      case 'Design': return !!f.design && (!!f.design.disciplineId || !!f.design.client || !!f.design.deliverables?.length);
+      default: return true;
+    }
+  }
+}
+
+/** "Midjourney and Runway": the first two models a provenance names. */
+export function firstModel(p: ProvenanceFacet): string {
+  return [...new Set(p.steps.map(s => s.model))].slice(0, 2).join(' and ') || 'its tools';
 }
