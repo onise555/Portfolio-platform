@@ -41,7 +41,7 @@ rep('.row--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.row--2 { 
 rep('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n')
 
 # ---- the bar and the intro ----------------------------------------------------------------------
-rep('<span class="bar__l">საბოლოო · v3</span>', '<span class="bar__l">საბოლოო · v5</span>')
+rep('<span class="bar__l">საბოლოო · v3</span>', '<span class="bar__l">საბოლოო · v8</span>')
 rep_re(r'<span class="d-k">8 ოქტომბერი 2026 · საბოლოო ვერსია</span>\s*<h1>.*?</h1>\s*<p>.*?</p>',
        '<span class="d-k">8 ოქტომბერი 2026 · საბოლოო ვერსია · v5</span>\n'
        '    <h1>ერთი სისტემა — ნავიგაციიდან ფუტერამდე.</h1>\n'
@@ -115,7 +115,7 @@ ASSIST = '<button class="assist" type="button"><i class="dot"></i><svg class="i"
 
 HERO = ('<section class="wrap hero">'
         '<div class="hero__l"><div class="pcard"><div class="pcard__img"><img src="img/portrait.jpg" alt="Onise, in silhouette by a window"></div><div class="pcard__cap"><span class="meta"><b>Onise Tsotskhalashvili</b></span><span class="meta">Tbilisi · 14:32</span></div></div>'
-        '<div class="hero__id"><p class="meta"><b>Onise Tsotskhalashvili</b></p><p class="small muted">Fullstack · Tbilisi, Georgia</p><p class="hero__free"><i class="dot"></i>Open to work · spring 2027</p></div>'
+        '<div class="hero__id"><p class="meta"><b>Onise Tsotskhalashvili</b></p><p class="small muted">Fullstack · Tbilisi, Georgia</p><p class="hero__free"><i class="dot"></i>Open to work</p></div>'
         '<div class="hero__links">' + SOCIAL + '</div></div>'
         '<div class="hero__r"><div class="tcard"><p class="meta"><b>Fullstack</b><i>·</i>Backend engineer<i>·</i>Tbilisi, Georgia</p>'
         '<h1 class="display">Backend engineer. Systems that stay up and say why when they do not.</h1>'

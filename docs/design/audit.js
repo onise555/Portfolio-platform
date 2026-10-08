@@ -37,8 +37,24 @@
         const cs = getComputedStyle(el);
         if (cs.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && cs.textOverflow === 'ellipsis') issues.push('clipped ' + name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
       }
-      const atoms = [...f.querySelectorAll(atomSel)]
-        .filter(el => !el.closest(SCROLLERS + ', .chat, .orbit__it, .assist, .sheet__top, .cmd, .cmd__veil, .dlg, .ad__sheet, .toast2') && el.getClientRects().length)
+      // 2b. text flush against the frame's edge: the page gutter was lost somewhere
+      const FULLBLEED = '.film, .ftb, .ad__rail, .ad__top, .orb__stage, .cv, .cmd, .sheet, .ad__sheet, .dlg, .auth__pic, .chat, .tbl-wrap, .mgrid';
+      for (const el of f.querySelectorAll('h1, h2, h3, p, .btn, .card__title, .meta, b, label, input, .tile, .chip')) {
+        if (el.closest(FULLBLEED) || el.closest(SCROLLERS) || !el.getClientRects().length) continue;
+        const r = el.getBoundingClientRect(); if (r.width < 4) continue;
+        if (r.left - fr.left < 10) issues.push('flush ' + name(el) + ' left ' + Math.round(r.left - fr.left));
+        if (fr.right - r.right < 10 && getComputedStyle(el).textAlign !== 'right') issues.push('flush ' + name(el) + ' right ' + Math.round(fr.right - r.right));
+      }
+      // 2c. a mark that is not in the middle of its tile or button
+      for (const el of f.querySelectorAll('.tile, .ibtn, .btn--icon, .who i, .mark, .film__play, .player__play')) {
+        const svg = el.querySelector('svg'); if (!svg || !el.getClientRects().length) continue;
+        const a = el.getBoundingClientRect(), b = svg.getBoundingClientRect();
+        const dx = (a.left + a.right) / 2 - (b.left + b.right) / 2, dy = (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) issues.push('off-centre ' + name(el) + ' ' + Math.round(dx) + ',' + Math.round(dy));
+      }
+      const hasText = el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      const atoms = [...f.querySelectorAll(atomSel + ', span')]
+        .filter(el => (el.tagName !== 'SPAN' || hasText(el)) && !el.closest(SCROLLERS + ', .chat, .orbit__it, .assist, .sheet__top, .cmd, .cmd__veil, .dlg, .ad__sheet, .toast2') && el.getClientRects().length)
         .map(el => ({ el, r: el.getBoundingClientRect() })).filter(a => a.r.width > 2 && a.r.height > 2);
       for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
         const a = atoms[i], b = atoms[j];
