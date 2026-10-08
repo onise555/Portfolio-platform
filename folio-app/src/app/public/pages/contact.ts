@@ -33,6 +33,8 @@ import { TPipe } from '../copy-pipe';
           <h1 class="ways__title">Contact</h1>
           @if (lead(); as l) { <p class="ways__lead"><i class="dot" [class.dot--off]="!open()" aria-hidden="true"></i>{{ l }}</p> }
 
+          <!-- The ways to reach the owner, on one quiet card. -->
+          <div class="ways__card">
           @if (p.contact?.email; as email) {
             <div class="ways__mail">
               <a class="ways__email" [href]="'mailto:' + email">{{ email }}</a>
@@ -57,6 +59,7 @@ import { TPipe } from '../copy-pipe';
             @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd><folio-local-time /></dd></div> }
             <div><dt>CV</dt><dd><a class="folio-link" routerLink="/cv" [queryParams]="site.carried()">{{ 'Read it online' | t }} <folio-icon name="arrow" /></a></dd></div>
           </dl>
+          </div>
         </div>
 
         @if (accepts()) {
@@ -79,6 +82,8 @@ import { TPipe } from '../copy-pipe';
 
     /* ---- the ways ------------------------------------------------------------------------- */
     .ways { display: grid; gap: 20px; justify-items: start; min-inline-size: 0; }
+    .ways__card { display: grid; gap: 18px; justify-items: start; inline-size: 100%; padding: 20px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-raised); min-inline-size: 0; }
+    @media (min-width: 600px) { .ways__card { padding: 24px 28px; } }
     .ways__title { margin: 0; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--folio-text-title); }
     .ways__lead { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 44ch; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem); line-height: 1.5; color: var(--folio-text-muted); text-wrap: pretty; }
     .dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 8px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
@@ -99,9 +104,9 @@ import { TPipe } from '../copy-pipe';
     .ways__tile { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
     .ways__tile:hover { translate: 0 var(--folio-hover-lift); } .ways__tile:hover folio-brand, .ways__tile:hover .tile { border-color: var(--folio-control); }
     .ways__tile:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
-    .tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
+    .tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
     .tile folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
-    .facts { display: grid; gap: 10px; margin: 12px 0 0; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); inline-size: 100%; max-inline-size: 26rem; }
+    .facts { display: grid; gap: 10px; margin: 4px 0 0; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); inline-size: 100%; }
     .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; font-size: 0.9375rem; }
     .facts dt { color: var(--folio-text-faint); } .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
     .facts folio-local-time { font-size: 0.8125rem; }

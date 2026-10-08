@@ -213,20 +213,27 @@ function month(iso: string | null | undefined): string {
     @media (min-width: 960px) { .head { padding-block: 32px 24px; } }
     .head__title { margin: 0; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--folio-text-title); }
 
-    .about { display: grid; gap: 28px; align-items: start; }
-    @media (min-width: 960px) { .about { grid-template-columns: 320px minmax(0, 1fr); gap: 72px; } }
+    .about { display: grid; gap: 24px; align-items: start; }
+    @media (min-width: 960px) { .about { grid-template-columns: 320px minmax(0, 1fr); gap: 56px; } }
 
-    /* ---- the side: the portrait card and the facts ------------------------------------------ */
-    .side { display: grid; gap: 20px; }
+    /* ---- the side: the portrait card and the facts card ------------------------------------- */
+    .side { display: grid; gap: 16px; align-items: start; }
+    /* A phone: an 88px portrait beside the facts, one row. */
+    @media (max-width: 599.98px) { .side { grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; } }
     @media (min-width: 960px) { .side { position: sticky; inset-block-start: calc(var(--folio-header-height) + 24px); } }
-    .pcard { inline-size: 64%; padding: 8px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); background: var(--folio-surface); box-shadow: var(--folio-shadow-card); }
-    @media (min-width: 960px) { .pcard { inline-size: 100%; } }
-    .pcard__img { display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
+    .pcard { inline-size: 100%; max-inline-size: 320px; padding: 8px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); box-shadow: var(--folio-shadow-card); }
+    @media (max-width: 599.98px) { .pcard { padding: 4px; border-radius: 12px; } }
+    .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
+    .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
+    :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
     .pcard__img folio-media { inline-size: 100%; block-size: 100%; }
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
-    .facts { display: grid; gap: 10px; margin: 0; }
-    .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; font-size: 0.9375rem; }
+    /* The facts card: label and value, one row each. */
+    .facts { display: grid; gap: 10px; margin: 0; padding: 16px 18px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); min-inline-size: 0; }
+    @media (min-width: 600px) { .facts { padding: 20px 22px; } }
+    .facts div { display: grid; grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); gap: 10px; font-size: 0.9375rem; }
+    @media (max-width: 599.98px) { .facts { padding: 12px 14px; gap: 6px; } .facts div { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 0.875rem; } }
     .facts dt { color: var(--folio-text-faint); }
     .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
     .facts__status { display: flex; align-items: center; gap: 8px; }
@@ -234,11 +241,12 @@ function month(iso: string | null | undefined): string {
     .facts__status--closed .dot { background: var(--folio-text-faint); box-shadow: none; }
 
     /* ---- the main column ------------------------------------------------------------------- */
-    .main { display: grid; min-inline-size: 0; }
-    .bio { display: grid; gap: 14px; padding-block-end: 32px; }
+    /* The main column: the bio as a lead on the paper, then every section a card, 20px apart. */
+    .main { display: grid; gap: 20px; min-inline-size: 0; }
+    .bio { display: grid; gap: 14px; padding-block: 4px 12px; }
     .bio p { margin: 0; max-inline-size: 58ch; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.5; color: var(--folio-text); text-wrap: pretty; }
-    .sec { display: grid; gap: 20px; padding-block: 32px; border-block-start: 1px solid var(--folio-border); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); }
-    @media (min-width: 960px) { .sec { padding-block: 40px; gap: 22px; } }
+    .sec { display: grid; gap: 18px; padding: 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); min-inline-size: 0; }
+    @media (min-width: 600px) { .sec { padding: 24px 28px; gap: 20px; border-radius: 16px; } }
     .sec__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
     .meta { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .meta a { color: var(--folio-text-muted); text-decoration: none; text-transform: none; letter-spacing: 0; font-family: var(--folio-font-text); font-size: 0.8125rem; font-weight: 500; }
@@ -277,7 +285,7 @@ function month(iso: string | null | undefined): string {
     .skill folio-brand { border: 0; background: var(--folio-raised); }
     .skill__words { display: grid; gap: 2px; min-inline-size: 0; }
     .skill__words b { font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
-    .skill__words .meta { font-size: 0.6875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .skill__words .meta { font-size: 0.6875rem; overflow-wrap: anywhere; }
 
     .langs { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .langs li { display: inline-flex; align-items: center; gap: 8px; block-size: 40px; padding: 0 14px; border: 1px solid var(--folio-border); border-radius: 10px; background: var(--folio-surface); }
