@@ -61,7 +61,11 @@ public record WorkItemSummaryDto(
     IReadOnlyList<string>? Facts = null,
     // When a draft will publish itself. Only the owner's list ever carries one: publishing clears
     // it, and the public lists hold nothing that is not already published.
-    DateTimeOffset? ScheduledPublishAt = null);
+    DateTimeOffset? ScheduledPublishAt = null,
+    // What the card leads with - a film's clip with its poster, else the image - so a hero can
+    // play the lead clip without a request per piece. Filled by the paged lists (public and the
+    // owner's); null on lists built from single pieces, and when the piece has no image at all.
+    LeadMediaDto? LeadMedia = null);
 
 /// <summary>
 /// One work item in full.
@@ -112,7 +116,18 @@ public sealed record WorkItemDto(
 /// </summary>
 public sealed record OwnerWorkItemSummaryDto : WorkItemSummaryDto
 {
-    public OwnerWorkItemSummaryDto(WorkItemSummaryDto card, SeoDto seo) : base(card) => Seo = seo;
+    public OwnerWorkItemSummaryDto(WorkItemSummaryDto card, SeoDto seo, IReadOnlyList<string>? translations = null)
+        : base(card)
+    {
+        Seo = seo;
+        Translations = translations ?? [];
+    }
 
     public SeoDto Seo { get; init; }
+
+    /// <summary>
+    /// The languages the piece is translated into, beside its own: what the translations screen
+    /// lists per piece, which it had to read one piece at a time to learn.
+    /// </summary>
+    public IReadOnlyList<string> Translations { get; init; }
 }

@@ -3686,6 +3686,7 @@ public static class HttpContractTests
         await TheReadsTheScreensNeeded(client, portfolioId);
         await TheVocabularyIsKeptTidy(client, portfolioId);
         await ShareLinksSayWhatTheyAre(client, app, portfolioId);
+        await APieceWrittenAgain(client, portfolioId);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5717,6 +5718,118 @@ public static class HttpContractTests
     private sealed record LabelRow(string Label);
 
     private sealed record StatusRow(bool Active);
+
+    /// <summary>
+    /// A piece written again over the wire: captions on code, the case study in Georgian served
+    /// for ?lang=ka, a draft copy, the languages the owner's list reports and the lead a card has.
+    /// </summary>
+    private static async Task APieceWrittenAgain(HttpClient client, Guid portfolioId)
+    {
+        Check.Section("HTTP / captions, a translated case study, a draft copy and a card's lead");
+
+        async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (body is not null) request.Content = JsonContent.Create(body);
+            request.Headers.TryAddWithoutValidation("If-Match", "*");
+            return await client.SendAsync(request);
+        }
+
+        var disciplines = await client.GetFromJsonAsync<List<IdRow>>("/api/v1/disciplines");
+        var made = await client.PostAsJsonAsync($"/api/v1/portfolios/{portfolioId}/work", new
+        {
+            title = "Grain",
+            summary = "A shader for film grain, and the case study that explains it.",
+            slug = "grain-shader",
+            start = "2026-02-01",
+            disciplineIds = new[] { disciplines![0].Id },
+        });
+        var pieceId = await made.Content.ReadFromJsonAsync<Guid>();
+
+        var blocks = await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/blocks", new
+        {
+            blocks = new object[]
+            {
+                new { type = "RichText", markdown = "## Grain\nWhy film grain is a texture, not noise." },
+                new { type = "Code", language = "glsl", code = "void main() {}", caption = "The grain shader." },
+            },
+        });
+        Check.True(blocks.IsSuccessStatusCode, $"a code block is written with a caption ({(int)blocks.StatusCode} {await CodeOf(blocks)})");
+
+        using (var piece = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/work/{pieceId}")))
+            Check.True(piece.RootElement.GetProperty("blocks")[1].GetProperty("caption").GetString() == "The grain shader.",
+                "and the caption comes back, where it used to be dropped for anything but media");
+
+        var early = await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/translations/ka/blocks", new
+        {
+            blocks = new object[] { new { type = "RichText", markdown = "## მარცვალი\nრატომ არის მარცვალი ტექსტურა." } },
+        });
+        Check.True(early.StatusCode == HttpStatusCode.BadRequest && await CodeOf(early) == "translation.text_required",
+            $"the blocks wait for the title in that language ({(int)early.StatusCode} {await CodeOf(early)})");
+
+        await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/translations/ka", new { title = "მარცვალი", summary = "შეიდერი ფილმის მარცვლისთვის." });
+        var translated = await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/translations/ka/blocks", new
+        {
+            blocks = new object[] { new { type = "RichText", markdown = "## მარცვალი\nრატომ არის მარცვალი ტექსტურა." } },
+        });
+        Check.True(translated.StatusCode == HttpStatusCode.NoContent,
+            $"then the case study is translated ({(int)translated.StatusCode} {await CodeOf(translated)})");
+
+        var translations = await client.GetFromJsonAsync<List<WorkTranslationRow>>($"/api/v1/work/{pieceId}/translations");
+        Check.True(translations!.Single().Blocks?.Count == 1, "the owner reads the translated blocks back");
+
+        var media = await client.GetFromJsonAsync<PageRow<IdRow>>("/api/v1/media?size=1");
+        await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/cover", new { mediaId = media!.Items[0].Id });
+        await Send(HttpMethod.Put, $"/api/v1/work/{pieceId}/facets",
+            new { type = "game", game = new { engine = "Unity", platforms = new[] { "Windows" }, status = "Prototype" } });
+        var published = await client.PostAsync($"/api/v1/work/{pieceId}/publish", null);
+        Check.True(published.IsSuccessStatusCode, $"the piece is published ({(int)published.StatusCode} {await CodeOf(published)})");
+
+        using (var portfolio = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}")))
+        {
+            var slug = portfolio.RootElement.GetProperty("content").GetProperty("slug").GetString();
+            using var georgian = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/public/portfolios/{slug}/work/grain-shader?lang=ka"));
+            Check.True(georgian.RootElement.GetProperty("title").GetString() == "მარცვალი"
+                       && georgian.RootElement.GetProperty("blocks").GetArrayLength() == 1
+                       && georgian.RootElement.GetProperty("blocks")[0].GetProperty("markdown").GetString()!.Contains("მარცვალი", StringComparison.Ordinal),
+                "a Georgian reader is served the Georgian case study under the Georgian title");
+
+            using var list = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/public/portfolios/{slug}/work?size=100"));
+            var card = list.RootElement.GetProperty("items").EnumerateArray()
+                .Single(i => i.GetProperty("slug").GetString() == "grain-shader");
+            Check.True(card.GetProperty("leadMedia").GetProperty("kind").GetString() == "Image"
+                       && card.GetProperty("leadMedia").GetProperty("media").GetProperty("url").GetString()!.StartsWith("/media/", StringComparison.Ordinal),
+                "and the public card leads with its image, resolved");
+        }
+
+        var removed = await Send(HttpMethod.Delete, $"/api/v1/work/{pieceId}/translations/ka/blocks");
+        Check.True(removed.StatusCode == HttpStatusCode.NoContent, "the translated blocks can go on their own");
+
+        var copied = await client.PostAsync($"/api/v1/work/{pieceId}/duplicate", null);
+        Check.True(copied.StatusCode == HttpStatusCode.Created, $"the piece is copied ({(int)copied.StatusCode} {await CodeOf(copied)})");
+        var copyId = await copied.Content.ReadFromJsonAsync<Guid>();
+
+        using (var copy = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/work/{copyId}")))
+            Check.True(copy.RootElement.GetProperty("slug").GetString() == "grain-shader-copy"
+                       && copy.RootElement.GetProperty("state").GetString() == "Draft"
+                       && copy.RootElement.GetProperty("blocks").GetArrayLength() == 2,
+                "as a draft at grain-shader-copy, with its blocks");
+
+        using (var owned = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}/work?size=100")))
+        {
+            var rows = owned.RootElement.GetProperty("items").EnumerateArray().ToList();
+            var original = rows.Single(r => r.GetProperty("id").GetGuid() == pieceId);
+            Check.True(original.GetProperty("translations").EnumerateArray().Select(l => l.GetString()).SequenceEqual(new[] { "ka" })
+                       && rows.Single(r => r.GetProperty("id").GetGuid() == copyId).GetProperty("translations").GetArrayLength() == 0,
+                "the owner's list says which languages each piece has");
+        }
+
+        await client.DeleteAsync($"/api/v1/work/{copyId}");
+        await client.PostAsync($"/api/v1/work/{pieceId}/unpublish", null);
+        await client.DeleteAsync($"/api/v1/work/{pieceId}");
+    }
+
+    private sealed record WorkTranslationRow(string Language, string Title, List<JsonElement>? Blocks);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

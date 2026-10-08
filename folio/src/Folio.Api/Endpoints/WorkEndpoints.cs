@@ -271,7 +271,41 @@ public static class WorkEndpoints
             user.Guarded(actor => h.SendNoContent(
                 new RemoveTranslationCommand(actor, workItemId, language), ct)))
             .WithName("RemoveWorkItemTranslation")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Removes the language: its title and summary, and its translated blocks with them.");
+
+        // The case study itself in another language, the way a page is translated: the whole
+        // block list for one language, replaced on every save. Needs the title and summary in
+        // that language first; a reader of the language gets these blocks under that title.
+        item.MapPut("/translations/{language}/blocks", (Guid workItemId, string language,
+                ReplaceBlocksRequest r, ICurrentUser user,
+                ICommandHandler<SetWorkItemBlockTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetWorkItemBlockTranslationCommand(
+                actor, workItemId, language, r.Blocks ?? Array.Empty<BlockDto>()), ct)))
+            .WithName("SetWorkItemBlockTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Body as PUT /blocks. Upsert per language; the public read serves them for ?lang=.");
+
+        item.MapDelete("/translations/{language}/blocks", (Guid workItemId, string language, ICurrentUser user,
+                ICommandHandler<RemoveWorkItemBlockTranslationCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RemoveWorkItemBlockTranslationCommand(actor, workItemId, language), ct)))
+            .WithName("RemoveWorkItemBlockTranslation")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Removes only the translated blocks; the language's title and summary stay.");
+
+        // A new draft started from this piece. Everything that is the piece's content comes along;
+        // its SEO, awards, translations, schedule and history do not.
+        item.MapPost("/duplicate", async (Guid workItemId, ICurrentUser user,
+            ICommandHandler<DuplicateWorkItemCommand, Guid> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+            return ApiResults.Created(await h.Handle(new DuplicateWorkItemCommand(actor, workItemId), ct),
+                id => $"/api/v1/work/{id}");
+        })
+            .WithName("DuplicateWorkItem")
+            .Produces<Guid>(StatusCodes.Status201Created)
+            .WithSummary("A draft copy: blocks, facets, tags, practices, layout and cover, at \"{slug}-copy\".");
 
         item.MapPut("/awards", (Guid workItemId, AwardsRequest r, ICurrentUser user,
                 ICommandHandler<ReplaceWorkItemAwardsCommand, bool> h, CancellationToken ct) =>

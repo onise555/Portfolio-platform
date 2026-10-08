@@ -72,6 +72,14 @@ public sealed class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         b.Ignore(x => x.Facets);
         b.Ignore(x => x.Disciplines);
         b.Ignore(x => x.Translations);
+
+        // Its own column, not part of TranslationsJson: the work list reads that one with every
+        // card, and a case study in every language is not what a card needs.
+        b.Property<List<BlockTranslation>>("_blockTranslations")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("BlockTranslationsJson")
+            .HasConversion(Persist.BlockTranslations, Persist.ListComparer<BlockTranslation>());
+        b.Ignore(x => x.BlockTranslations);
         b.Ignore(x => x.Awards);
         b.Ignore(x => x.Tags);
         b.Ignore(x => x.DomainEvents);

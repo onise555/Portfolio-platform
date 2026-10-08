@@ -42,5 +42,6 @@ await MessagingUseCaseTests.Run();
 await ReadsUseCaseTests.Run();
 await TaxonomyMaintenanceUseCaseTests.Run();
 await SharingGapUseCaseTests.Run();
+await WorkCopiesUseCaseTests.Run();
 
 return Check.Exit();

@@ -31,6 +31,7 @@ DELETE /api/v1/work/{workItemId}/blocks/{blockId} -> 200,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/facets/{kind} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/schedule -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/translations/{language} -> 204,400,401,403,404,409,500
+DELETE /api/v1/work/{workItemId}/translations/{language}/blocks -> 204,400,401,403,404,409,500
 GET /api/v1/assistant/conversations/{conversationId} -> 200,400,404,409,500
 GET /api/v1/audit -> 200,400,401,403,404,409,500
 GET /api/v1/auth/me -> 200,400,404,409,500
@@ -210,6 +211,7 @@ POST /api/v1/users/{userId}/suspend -> 204,400,401,403,404,409,500
 POST /api/v1/users/{userId}/unlock -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/archive -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/blocks -> 200,400,401,403,404,409,500
+POST /api/v1/work/{workItemId}/duplicate -> 201,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/preview -> 200,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
@@ -278,3 +280,4 @@ PUT /api/v1/work/{workItemId}/seo -> 204,400,401,403,404,409,500
 PUT /api/v1/work/{workItemId}/slug -> 204,400,401,403,404,409,500
 PUT /api/v1/work/{workItemId}/tags -> 204,400,401,403,404,409,500
 PUT /api/v1/work/{workItemId}/translations/{language} -> 204,400,401,403,404,409,500
+PUT /api/v1/work/{workItemId}/translations/{language}/blocks -> 204,400,401,403,404,409,500

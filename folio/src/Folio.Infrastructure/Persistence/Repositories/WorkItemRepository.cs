@@ -152,6 +152,18 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 .Select(t => new { t.Id, t.Name })
                 .ToDictionaryAsync(t => t.Id, t => t.Name, ct);
 
+        // The lead of every card - a film's clip and poster, else the cover - in one read for the
+        // page. Full assets rather than the cover's narrow projection, because a clip needs its
+        // duration and a hero its focal point.
+        var leadIds = rows
+            .SelectMany(r => LeadMedia.Candidates(r.Facets, r.CoverImage))
+            .Distinct()
+            .ToList();
+        var leadAssets = leadIds.Count == 0
+            ? new Dictionary<MediaId, Folio.Domain.Media.MediaAsset>()
+            : (await _db.MediaAssets.AsNoTracking().Where(m => leadIds.Contains(m.Id)).ToListAsync(ct))
+                .ToDictionary(m => m.Id);
+
         var mapped = rows
             .Select(r => new WorkItemListRow(
                 r.Id.Value,
@@ -169,7 +181,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null),
                 r.ScheduledPublishAt,
                 r.Translations,
-                r.Seo))
+                r.Seo,
+                LeadMedia.Choose(r.Facets, r.CoverImage, leadAssets)))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);

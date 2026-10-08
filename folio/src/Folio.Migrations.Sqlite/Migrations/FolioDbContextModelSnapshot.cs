@@ -1502,6 +1502,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("AwardsJson");
 
+                    b.Property<string>("_blockTranslations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("BlockTranslationsJson");
+
                     b.Property<string>("_blocks")
                         .IsRequired()
                         .HasColumnType("TEXT")

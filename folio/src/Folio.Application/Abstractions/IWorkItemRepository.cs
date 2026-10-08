@@ -111,7 +111,9 @@ public sealed record WorkItemListRow(
     IReadOnlyList<Folio.Domain.Work.Translation>? Translations = null,
     // The piece's SEO record, for the owner's list. A small JSON column, read with the row so the
     // per-piece SEO screen does not have to fetch the whole portfolio to show forty titles.
-    Folio.Domain.Work.SeoMetadata? Seo = null);
+    Folio.Domain.Work.SeoMetadata? Seo = null,
+    // What the card leads with - a film's clip, else its image - resolved in one read per page.
+    LeadMediaDto? Lead = null);
 
 /// <summary>
 /// The owner's narrowing of their own list: one state, and words the title or summary contains.

@@ -2,6 +2,8 @@ using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Media;
 using Folio.Domain.Work;
+using Folio.Domain.Work.Facets;
+using Microsoft.EntityFrameworkCore;
 using Folio.Infrastructure.Persistence.Repositories;
 using Folio.TestKit;
 
@@ -53,6 +55,53 @@ public static class CoverVariantTests
 
             Check.True(row.Seo?.MetaTitle == "A probe for search",
                 "the owner's row reads the SEO record in the same statement");
+            Check.True(row.Lead is { Kind: "Image", Poster: null } lead && lead.Media.Variants.Count == 2,
+                "and a piece with only a cover leads with it, renditions included");
+        }
+
+        Check.Section("Work list / a film leads with its clip; a case study keeps its captions and languages");
+
+        var clip = MediaAsset.Create(UserId.New(), MediaKind.Video, "films/lead-probe.mp4", "The opening shot",
+            durationMs: 600_000).Value;
+        var still = MediaAsset.Create(UserId.New(), MediaKind.Image, "films/lead-probe.jpg", "A still").Value;
+        var film = Some.WorkItem().In(portfolioId).Titled("Lead probe").At("lead-probe").Build();
+        film.SetFacet(FilmFacet.Create(FilmFormat.ShortFilm, ProductionRole.Director, clip.Id, still.Id,
+            duration: TimeSpan.FromMinutes(10)).Value);
+        film.SetCover(asset.Id);
+        film.ReplaceBlocks(new ContentBlock[]
+        {
+            CodeBlock.Create(0, "glsl", "void main() {}", caption: "The grain shader.").Value,
+            EmbedBlock.Create(1, WebUrl.Create("https://example.com/talk").Value, EmbedProvider.Other, caption: "The talk").Value,
+        });
+        film.SetTranslation(Translation.Create("ka", "წამყვანი", "მოკლე ფილმი.").Value);
+        film.SetBlockTranslation(BlockTranslation.Create("ka", new ContentBlock[]
+        {
+            CodeBlock.Create(0, "glsl", "void main() {}", caption: "მარცვლის შეიდერი.").Value,
+        }).Value);
+
+        await using (var db = harness.NewContext())
+        {
+            db.MediaAssets.AddRange(clip, still);
+            db.WorkItems.Add(film);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var page = await new WorkItemRepository(db).ListByPortfolio(
+                portfolioId, WorkFilter.All, publishedOnly: false, PageRequest.Of(1, 100), default);
+            var lead = page.Items.Single(r => r.Id == film.Id.Value).Lead;
+            Check.True(lead is { Kind: "Video" } && lead.Media.Url == "/media/films/lead-probe.mp4"
+                       && lead.Media.DurationMs == 600_000 && lead.Poster?.Url == "/media/films/lead-probe.jpg",
+                "a film leads with its clip and its poster, read for the whole page at once");
+
+            var stored = await db.WorkItems.FirstAsync(w => w.Id == film.Id);
+            Check.True(((CodeBlock)stored.Blocks[0]).Caption == "The grain shader."
+                       && ((EmbedBlock)stored.Blocks[1]).Caption == "The talk",
+                "captions on code and an embed survive the round trip");
+            Check.True(((CodeBlock)stored.BlocksIn("ka")[0]).Caption == "მარცვლის შეიდერი."
+                       && stored.BlocksIn("en").Count == 2,
+                "and so does the Georgian case study, in a column of its own");
         }
     }
 }

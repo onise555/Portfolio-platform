@@ -164,7 +164,8 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
             WorkItemProjection.ToSummary(row),
             row.Seo is { } seo
                 ? new SeoDto(seo.MetaTitle, seo.MetaDescription, seo.OgImage?.Value)
-                : new SeoDto(null, null))));
+                : new SeoDto(null, null),
+            (row.Translations ?? []).Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList())));
     }
 }
 

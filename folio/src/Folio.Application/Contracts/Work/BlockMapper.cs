@@ -69,9 +69,10 @@ public static class BlockMapper
                 }
             case "code":
                 return Widen(CodeBlock.Create(order, dto.Language ?? string.Empty, dto.Code ?? string.Empty,
-                    dto.HighlightRange, dto.ScrollReveal, style: style, id: id));
+                    dto.HighlightRange, dto.ScrollReveal, style: style, id: id, caption: dto.Caption));
             case "diagram":
-                return Widen(DiagramBlock.Create(order, dto.DiagramSource ?? string.Empty, dto.Interactive, dto.Steps, style: style, id: id));
+                return Widen(DiagramBlock.Create(order, dto.DiagramSource ?? string.Empty, dto.Interactive, dto.Steps, style: style, id: id,
+                    caption: dto.Caption));
             case "comparison":
                 {
                     if (dto.BeforeMediaId is null || dto.AfterMediaId is null)
@@ -81,7 +82,7 @@ public static class BlockMapper
                     if (mode.IsFailure) return Result<ContentBlock>.Fail(mode.Error);
                     return Widen(ComparisonBlock.Create(order,
                         new MediaId(dto.BeforeMediaId.Value), new MediaId(dto.AfterMediaId.Value), mode.Value,
-                        style: style, id: id));
+                        style: style, id: id, caption: dto.Caption));
                 }
             case "decision":
                 return Widen(DecisionBlock.Create(order, dto.Title ?? string.Empty, dto.Context ?? string.Empty,
@@ -98,7 +99,7 @@ public static class BlockMapper
                     if (url.IsFailure) return Result<ContentBlock>.Fail(url.Error);
                     var provider = ParseEnum<EmbedProvider>(dto.EmbedProvider ?? "Other", "block.embed_provider");
                     if (provider.IsFailure) return Result<ContentBlock>.Fail(provider.Error);
-                    return Widen(EmbedBlock.Create(order, url.Value, provider.Value, style: style, id: id));
+                    return Widen(EmbedBlock.Create(order, url.Value, provider.Value, style: style, id: id, caption: dto.Caption));
                 }
             default:
                 return Result<ContentBlock>.Fail(new Error("block.unknown_type", $"Unknown block type '{dto.Type}'."));
@@ -111,18 +112,18 @@ public static class BlockMapper
         MediaBlock b => new BlockDto("Media", MediaId: b.Media.Value,
             MediaLayout: b.Layout.ToString(), Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         CodeBlock b => new BlockDto("Code", Language: b.Language, Code: b.Code,
-            HighlightRange: b.HighlightRange, ScrollReveal: b.ScrollReveal, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
+            HighlightRange: b.HighlightRange, ScrollReveal: b.ScrollReveal, Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         DiagramBlock b => new BlockDto("Diagram", DiagramSource: b.Source,
-            Interactive: b.Interactive, Steps: b.Steps, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
+            Interactive: b.Interactive, Steps: b.Steps, Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         ComparisonBlock b => new BlockDto("Comparison", BeforeMediaId: b.Before.Value,
-            AfterMediaId: b.After.Value, ComparisonMode: b.Mode.ToString(), Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
+            AfterMediaId: b.After.Value, ComparisonMode: b.Mode.ToString(), Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         DecisionBlock b => new BlockDto("Decision", Title: b.Title, Context: b.Context,
             Choice: b.Choice, Tradeoff: b.Tradeoff, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         MetricsBlock b => new BlockDto("Metrics",
             Metrics: b.Metrics.Select(m => new MetricDto(m.Label, m.Value, m.Unit)).ToList(),
             Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         EmbedBlock b => new BlockDto("Embed", Url: b.Url.Value, EmbedProvider: b.Provider.ToString(),
-            Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
+            Caption: b.Caption, Id: b.Id.Value, Style: CompositionMapper.FromDomain(b.Style)),
         _ => new BlockDto("Unknown")
     };
 

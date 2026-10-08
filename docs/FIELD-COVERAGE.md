@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**585 fields** on **91 schemas** from **32 public GET routes**: 402 shown, 104 spec, 25 head, 54 mechanics.
+**589 fields** on **92 schemas** from **32 public GET routes**: 406 shown, 104 spec, 25 head, 54 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -76,6 +76,8 @@ Four destinations:
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
 | `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
 | `CoverImageDto` | `id`, `storageKey` | mechanics — identity; url is derived from storageKey |
+| `WorkItemSummaryDto` | `leadMedia` | Home › the hero and the work rows, once they read it — a film's clip with its poster, else the image |
+| `LeadMediaDto` | `kind`, `media`, `poster` | Home › the hero, once it reads it — Video plays `media` over `poster`; Image shows `media` |
 | `CoverImageDto` | `variants` | the cover's `srcset`, once the card reads it — the renditions in the shape `MediaVariantRefDto` already has, so a phone stops loading the original |
 | `WorkItemDto` | `title`, `summary`, `start`, `end`, `publishedAt`, `primaryLanguage`, `tagIds`, `awards` | Case study › `folio-case-study` — title, summary, period, published date, language, tags, awards |
 | `WorkItemDto` | `coverImageId` | Case study › `folio-case-study` — the cover as the opening image |

@@ -1507,6 +1507,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AwardsJson");
 
+                    b.Property<string>("_blockTranslations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("BlockTranslationsJson");
+
                     b.Property<string>("_blocks")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")

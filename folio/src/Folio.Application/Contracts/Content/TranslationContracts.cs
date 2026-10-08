@@ -5,7 +5,10 @@ namespace Folio.Application.Contracts;
 // without reading the public site to find out what is there.
 
 /// <summary>A piece in another language: its title and summary.</summary>
-public sealed record WorkTranslationDto(string Language, string Title, string Summary);
+public sealed record WorkTranslationDto(string Language, string Title, string Summary,
+    // The case study's blocks in this language, or null when only the title and summary are
+    // translated and the piece's own blocks are what a reader of this language sees.
+    IReadOnlyList<BlockDto>? Blocks = null);
 
 /// <summary>The profile in another language; section titles are keyed by section key.</summary>
 public sealed record ProfileTranslationDto(
