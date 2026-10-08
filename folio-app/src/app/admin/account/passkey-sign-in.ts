@@ -127,7 +127,7 @@ export class PasskeySignIn {
   }
 
   private say(p: ApiProblem): string {
-    if (p.status === 429) return TOO_MANY;
+    if (p.status === 429) return p.detail ?? TOO_MANY;
     if (p.code === 'network.unavailable') return 'The server could not be reached. Check the connection and try again.';
     return p.detail || p.title || 'That passkey was not accepted.';
   }

@@ -223,6 +223,17 @@ const POLL_MS = 3000;
                   }
                   @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
                 </div>
+
+                <details class="byhand">
+                  <summary>Connect by chat id instead</summary>
+                  <p class="field__help">For when Telegram cannot reach this site yet, so pressing Start never arrives. Send the bot any message, then ask &#64;userinfobot for your chat id, or read it from the bot's getUpdates.</p>
+                  <div class="byhand__row">
+                    <label class="field"><span class="field__label">Chat id <em>a number, such as 123456789; a group's starts with -100</em></span>
+                      <input class="input input--mono" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="20" [value]="chatId()" (input)="chatId.set(asInput($event).value)" /></label>
+                    <button class="button button--quiet" type="button" (click)="connectById()" [disabled]="busy() === 'chatid' || !chatIdValid()">Connect this chat</button>
+                  </div>
+                  @if (note('chatid'); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                </details>
               </div>
             </li>
           </ol>
@@ -505,7 +516,12 @@ const POLL_MS = 3000;
     .link__qr { inline-size: 10rem; block-size: 10rem; border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
     .link__text { display: grid; gap: var(--folio-space-2); flex: 1 1 18rem; }
     .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-      .tests { list-style: none; margin: 0; padding: 0; display: grid; }
+      .byhand { display: grid; gap: var(--folio-space-2); margin-block-start: var(--folio-space-2); }
+    .byhand > summary { display: inline-flex; align-items: center; min-block-size: 24px; cursor: pointer; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+    .byhand[open] > summary { color: var(--folio-text-title); }
+    .byhand__row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--folio-space-2) var(--folio-space-3); }
+    .byhand__row .field { flex: 1 1 14rem; min-inline-size: 0; }
+    .tests { list-style: none; margin: 0; padding: 0; display: grid; }
     .tests__row { display: grid; grid-template-columns: minmax(0, 8rem) auto minmax(0, 1fr); gap: var(--folio-space-2) var(--folio-space-3); align-items: center; padding-block: 10px; border-block-end: 1px solid var(--folio-border); }
     .tests__row:last-child { border-block-end: 0; }
     .tests__name { font-weight: 550; color: var(--folio-text-title); }
@@ -779,6 +795,20 @@ export class NotificationsScreen {
       this.webhookNote.set(null);
       return w.registeredUrl === w.expectedUrl ? 'Registered. Telegram delivers here now.' : 'Telegram answered, but reports another address; see above.';
     }, undefined, false);
+  }
+
+  readonly chatId = signal('');
+  readonly chatIdValid = computed(() => /^-?\d{3,20}$/.test(this.chatId().trim()));
+
+  async connectById(): Promise<void> {
+    const chatId = this.chatId().trim();
+    if (!this.chatIdValid()) return;
+    await this.act('chatid', async id => {
+      await firstValueFrom(this.api.connectTelegram(id, chatId));
+      this.patch({ telegramChatId: chatId });
+      this.chatId.set('');
+      return 'Connected. Send a test below to check it reaches the chat.';
+    });
   }
 
   async disconnectTelegram(): Promise<void> {

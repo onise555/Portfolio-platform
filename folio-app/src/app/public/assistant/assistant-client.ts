@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import { ApiProblem } from '../../core/api/models';
+import { tooManyForVisitor } from '../../core/api/retry-after';
 import type { components } from '../../core/api/schema';
 
 type Schemas = components['schemas'];
@@ -42,6 +43,17 @@ export class AssistantClient {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1/assistant/conversations`;
+
+  /**
+   * Up to four questions this portfolio can actually answer, derived from what it holds (the
+   * latest role, the latest piece, the availability, a second face). No model, cached like any
+   * public read.
+   */
+  suggestions(portfolioSlug: string): Observable<{ questions: string[] }> {
+    const origin = this.base.replace(/\/api\/v1\/assistant\/conversations$/, '');
+    return this.http.get<{ questions: string[] }>(`${origin}/api/v1/public/portfolios/${encodeURIComponent(portfolioSlug)}/assistant/suggestions`)
+      .pipe(catchError(problem));
+  }
 
   start(portfolioSlug: string, sessionKey: string): Observable<Conversation> {
     return this.http.post<Conversation>(this.base, { portfolioSlug, sessionKey }).pipe(catchError(problem));
@@ -135,6 +147,9 @@ async function problemOf(response: Response): Promise<ApiProblem> {
 
 function problem(error: HttpErrorResponse): Observable<never> {
   const body = error.error as Partial<ApiProblem> | null;
+  if (error.status === 429) {
+    return throwError(() => ({ status: 429, code: 'rate.limited', ...tooManyForVisitor(error) }) satisfies ApiProblem);
+  }
   return throwError(() => (body?.code
     ? { status: error.status, title: body.title ?? REFUSED.title, detail: body.detail ?? null, code: body.code }
     : { ...REFUSED, status: error.status }) satisfies ApiProblem);

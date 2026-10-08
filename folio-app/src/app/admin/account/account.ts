@@ -1,6 +1,6 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IdentityPanel } from './identity-panel';
 import { unsavedGuard } from '../shared/unsaved';
 import { AccountAccess } from './account-access';
 import { PasskeysPanel } from './passkeys-panel';
@@ -8,7 +8,6 @@ import { PasswordPanel } from './password-panel';
 import { PreferencesPanel } from './preferences-panel';
 import { SessionsPanel } from './sessions-panel';
 import { TwoFactorPanel } from './two-factor-panel';
-import { roleAbout, roleLabel, statusLabel } from './roles';
 
 /**
  * Account and security: who you are here, your own ways in, and how you are addressed.
@@ -22,7 +21,7 @@ import { roleAbout, roleLabel, statusLabel } from './roles';
  */
 @Component({
   selector: 'folio-admin-account',
-  imports: [DatePipe, RouterLink, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
+  imports: [RouterLink, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -43,23 +42,8 @@ import { roleAbout, roleLabel, statusLabel } from './roles';
           <div class="actions"><button class="button button--quiet" type="button" (click)="access.load(true)">Try again</button></div>
         }
         @case ('ready') {
-          @if (access.account(); as a) {
-            <section class="panel">
-              <h2 class="panel__title">Your name &amp; email</h2>
-              <dl class="facts">
-                <dt>Name</dt><dd>{{ a.displayName }}</dd>
-                <dt>Email</dt><dd>{{ a.email }}</dd>
-                <dt>Role</dt><dd>{{ role(a.role) }} <span class="note">- {{ about(a.role) }}</span></dd>
-                <dt>Status</dt><dd>{{ status(a.status) }}</dd>
-                <dt>Registered</dt><dd>{{ a.registeredAt | date: 'd MMM yyyy' }}</dd>
-                <dt>Last sign-in</dt><dd>{{ a.lastSignInAt ? (a.lastSignInAt | date: 'd MMM yyyy, HH:mm') : 'This is the first' }}</dd>
-              </dl>
-              <p class="field__help">
-                @if (access.canManageUsers()) { Your name is changed on <a routerLink="/admin/account/users">Users</a>, like anyone else's. }
-                @else { An administrator can change your name. }
-                The email you sign in with cannot be changed yet.
-              </p>
-            </section>
+          @if (access.account()) {
+            <folio-account-identity />
 
             <folio-account-passkeys />
             <folio-account-two-factor />
@@ -72,22 +56,14 @@ import { roleAbout, roleLabel, statusLabel } from './roles';
       }
     </div>
   `,
-  styles: `
-    .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--folio-space-1) var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); }
-    .facts dt { color: var(--folio-text-muted); }
-    .facts dd { margin: 0; overflow-wrap: anywhere; }
-  `
 })
 export class AccountScreen {
   readonly access = inject(AccountAccess);
 
   private readonly password = viewChild(PasswordPanel);
   private readonly preferences = viewChild(PreferencesPanel);
-  private readonly guard = unsavedGuard(() => !!this.password()?.dirty() || !!this.preferences()?.dirty(), 'changes to your account');
-
-  readonly role = roleLabel;
-  readonly about = roleAbout;
-  readonly status = statusLabel;
+  private readonly identity = viewChild(IdentityPanel);
+  private readonly guard = unsavedGuard(() => !!this.password()?.dirty() || !!this.preferences()?.dirty() || !!this.identity()?.dirty(), 'changes to your account');
 
   constructor() {
     void this.access.load();

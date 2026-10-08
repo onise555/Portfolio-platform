@@ -444,8 +444,8 @@ export class TaxonomyTable implements OnInit {
   // --- order ----------------------------------------------------------------------------------
 
   /**
-   * Moves a practice one place and saves at once. The whole list is renumbered from 0, so the
-   * stored order is the order shown, and only the entries whose number changed are written.
+   * Moves an entry one place and saves at once: the whole list, in its new order, in one call,
+   * so the stored order is the order shown and nothing else about any entry is touched.
    */
   async move(r: Row, by: -1 | 1): Promise<void> {
     const list = [...(this.rows() ?? [])];
@@ -453,18 +453,13 @@ export class TaxonomyTable implements OnInit {
     const j = i + by;
     if (i < 0 || j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
-    const changed = list.map((x, n) => ({ ...x, order: n })).filter((x, n) => (this.rows() ?? []).find(o => o.id === x.id)?.order !== n);
     const previous = this.rows();
     this.rows.set(list.map((x, n) => ({ ...x, order: n })));
     this.busy.set(true);
     this.flash.set(null);
     this.clearNote(r.id);
     try {
-      for (const x of changed) {
-        await firstValueFrom(this.spec().update(x.id, {
-          name: x.name, slug: x.slug ?? slugify(x.name), slugTouched: true, category: '', order: x.order ?? 0, icon: '', websiteUrl: '', markId: x.markId ?? null
-        }));
-      }
+      await firstValueFrom(this.spec().reorder(list.map(x => x.id)));
     } catch (e) {
       this.rows.set(previous);
       this.setNote(r.id, `Not moved: ${problemText(e)}`);

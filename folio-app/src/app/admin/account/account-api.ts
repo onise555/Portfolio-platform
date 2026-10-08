@@ -43,6 +43,19 @@ export class AccountApi {
     return this.http.get<Account>(`${this.base}/users/me`).pipe(catchError(toProblem));
   }
 
+  /** Your own display name; the cookie is re-issued so the session says it too. */
+  updateMe(displayName: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/users/me`, { displayName }).pipe(catchError(toProblem));
+  }
+
+  /**
+   * The address you sign in with, confirmed by the current password. Every other session ends and
+   * a pending reset link dies; this session is re-issued. No confirmation mail is sent.
+   */
+  changeEmail(email: string, password: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/users/me/email`, { email, password }).pipe(catchError(toProblem));
+  }
+
   // --- password -------------------------------------------------------------------------------
 
   /** Your own (with the current one), or - as an administrator - somebody else's by `userId`. */

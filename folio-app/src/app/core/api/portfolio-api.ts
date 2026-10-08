@@ -1,4 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { tooManyForVisitor } from './retry-after';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
 import { API_ORIGIN } from './api-origin';
@@ -250,8 +251,8 @@ function toProblem(error: HttpErrorResponse) {
   const body = (error.error && typeof error.error === 'object' ? error.error : null) as Partial<ApiProblem> | null;
   const status = error.status;
   // A server fault's body is for the log, not the reader: its trace id is kept, its words are not.
-  const own = body?.code && status > 0 && status < 500 ? body : null;
-  const plain = sentenceFor(status);
+  const own = body?.code && status > 0 && status < 500 && status !== 429 ? body : null;
+  const plain = status === 429 ? { code: 'rate.limited', ...tooManyForVisitor(error) } : sentenceFor(status);
   const problem: ApiProblem = {
     status,
     title: own?.title ?? plain.title,

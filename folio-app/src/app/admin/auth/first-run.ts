@@ -75,7 +75,7 @@ export class FirstRun {
         this.closed.emit();
         return;
       }
-      this.problem.set(p.status === 429 ? TOO_MANY : p.detail || p.title || 'The account was not created. Try again.');
+      this.problem.set(p.status === 429 ? p.detail ?? TOO_MANY : p.detail || p.title || 'The account was not created. Try again.');
       this.busy.set(false);
       return;
     }

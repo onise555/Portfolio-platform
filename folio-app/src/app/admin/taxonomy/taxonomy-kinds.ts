@@ -58,6 +58,8 @@ export interface KindSpec {
   remove(id: string): Observable<void>;
   usages(id: string): Observable<Usage[]>;
   merge(id: string, intoId: string): Observable<void>;
+  /** Every entry's id once, in the new order; saved in one call. */
+  reorder(ids: string[]): Observable<void>;
 }
 
 /** Folio.Domain.Taxonomy.TechCategory as the build knows it; `/public/enums` is the authority (see kindSpec). */
@@ -144,7 +146,11 @@ const nullIfBlank = (s: string): string | null => (s.trim() ? s.trim() : null);
  */
 export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): KindSpec {
   const values = <T extends string>(name: string, fallback: readonly T[]) => enums?.values(name, fallback) ?? fallback;
-  const shared = { usages: (id: string) => api.usages(key, id), merge: (id: string, intoId: string) => api.merge(key, id, intoId) };
+  const shared = {
+    usages: (id: string) => api.usages(key, id),
+    merge: (id: string, intoId: string) => api.merge(key, id, intoId),
+    reorder: (ids: string[]) => api.reorder(key, ids)
+  };
   switch (key) {
     case 'technologies':
       return {

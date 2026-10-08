@@ -98,7 +98,7 @@ export class ForgotPassword {
     } catch (e) {
       const p = e as Partial<ApiProblem>;
       // Only the rate limit and the network fail here; the address itself never does.
-      this.problem.set(p.status === 429 ? TOO_MANY
+      this.problem.set(p.status === 429 ? p.detail ?? TOO_MANY
         : p.code === 'network.unavailable' ? 'The server could not be reached. Check the connection and try again.'
         : p.detail || p.title || 'That did not go through. Try again.');
     } finally { this.busy.set(false); }

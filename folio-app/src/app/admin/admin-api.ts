@@ -1,4 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { tooManyForOwner } from '../core/api/retry-after';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, throwError } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
@@ -153,19 +154,42 @@ export class AdminApi {
   private async uploadInParts(file: File, altText: string, onProgress?: (done: number, total: number) => void): Promise<MediaAsset> {
     const receipt = await firstValueFrom(this.http.post<MediaUploadReceipt>(`${this.base}/media/uploads`,
       { fileName: file.name, totalBytes: file.size, partBytes: null }).pipe(catchError(toProblem)));
+    const url = `${this.base}/media/uploads/${receipt.id}`;
+    const send = (index: number) => firstValueFrom(this.http.put<MediaUploadReceipt>(`${url}/parts/${index}`,
+      file.slice(index * receipt.partBytes, Math.min(file.size, (index + 1) * receipt.partBytes)),
+      { headers: { 'Content-Type': 'application/octet-stream' } }).pipe(catchError(toProblem)));
     try {
+      let done = 0;
       for (let index = 0; index < receipt.partCount; index++) {
-        const part = file.slice(index * receipt.partBytes, Math.min(file.size, (index + 1) * receipt.partBytes));
-        await firstValueFrom(this.http.put<MediaUploadReceipt>(`${this.base}/media/uploads/${receipt.id}/parts/${index}`, part,
-          { headers: { 'Content-Type': 'application/octet-stream' } }).pipe(catchError(toProblem)));
-        onProgress?.(index + 1, receipt.partCount);
+        await this.withRetry(() => send(index));
+        onProgress?.(++done, receipt.partCount);
       }
-      return await firstValueFrom(this.http.post<MediaAsset>(`${this.base}/media/uploads/${receipt.id}/complete`, { altText: altText || null })
+      // A part the server did not keep (a dropped connection that still answered) is sent again:
+      // the receipt says which parts arrived, so the upload resumes rather than starting over.
+      for (let round = 0; round < 2; round++) {
+        const held = await firstValueFrom(this.http.get<MediaUploadReceipt>(url).pipe(catchError(toProblem)));
+        const missing = Array.from({ length: receipt.partCount }, (_, i) => i).filter(i => !held.received.includes(i));
+        if (!missing.length) break;
+        for (const index of missing) await this.withRetry(() => send(index));
+      }
+      return await firstValueFrom(this.http.post<MediaAsset>(`${url}/complete`, { altText: altText || null })
         .pipe(catchError(toProblem)));
     } catch (e) {
-      // The parts are kept for a day either way; a refusal of the whole (no alt text, an unreadable
-      // video) is the caller's to fix and complete again, so nothing is discarded here.
+      // Nothing on this page can resume an upload once this call gives up, so its parts are
+      // discarded now rather than held for a day; a refusal of the whole is still the caller's.
+      firstValueFrom(this.http.delete<void>(url).pipe(catchError(toProblem))).catch(() => { /* it expires on its own */ });
       throw e;
+    }
+  }
+
+  /** One part, tried up to three times, a second apart: a dropped connection is usually brief. */
+  private async withRetry<T>(call: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try { return await call(); } catch (e) {
+        const status = (e as { status?: number }).status ?? 0;
+        if (attempt >= 3 || (status >= 400 && status < 500 && status !== 408 && status !== 429)) throw e;
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      }
     }
   }
 
@@ -214,10 +238,12 @@ export class AdminApi {
 
 export function toProblem(error: HttpErrorResponse) {
   const body = (error.error ?? {}) as Partial<ApiProblem> & { title?: string };
+  const limited = error.status === 429;
   const problem: ApiProblem = {
     status: error.status,
-    title: body.title ?? error.statusText ?? 'Request failed',
-    detail: body.detail ?? null,
+    title: limited ? 'Too many tries' : body.title ?? error.statusText ?? 'Request failed',
+    // The limiter's own sentence is for a developer; the wait it means is in Retry-After.
+    detail: limited ? tooManyForOwner(error) : body.detail ?? null,
     code: body.code ?? (error.status === 0 ? 'network.unavailable' : error.status === 401 ? 'auth.required' : `http.${error.status}`),
     traceId: body.traceId
   };

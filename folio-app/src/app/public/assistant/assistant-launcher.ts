@@ -66,6 +66,13 @@ const MAX_TEXT = 2000;
           <div class="log" role="log" aria-live="polite" #log>
             @if (!turns().length) {
               <p class="hint">{{ 'Ask about a project, a technology or a way of working. Answers come from the published work, with the pieces they came from.' | t }}</p>
+              @if (openers().length) {
+                <ul class="openers" [attr.aria-label]="'Questions to start with' | t">
+                  @for (q of openers(); track q) {
+                    <li><button class="opener" type="button" (click)="askOpener(q)" [disabled]="busy() || gone()">{{ q }}</button></li>
+                  }
+                </ul>
+              }
             }
             @for (t of turns(); track $index) {
               <div class="turn" [class.turn--visitor]="t.role === 'visitor'" [class.turn--assistant]="t.role === 'assistant'">
@@ -202,6 +209,12 @@ const MAX_TEXT = 2000;
 
     .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; padding-inline-end: 2px; }
     .hint { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+    .openers { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .opener { display: inline-flex; align-items: center; min-block-size: 36px; padding: 8px 14px; border: 1px solid var(--folio-edge); border-radius: 999px; background: var(--folio-surface); color: var(--folio-text-title); font: inherit; font-size: 0.875rem; line-height: 1.3; text-align: start; cursor: pointer; overflow-wrap: anywhere; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+    .opener:hover:not(:disabled) { background: var(--folio-raised); border-color: var(--folio-text-muted); }
+    .opener:active:not(:disabled) { transform: scale(0.98); }
+    .opener:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .opener:disabled { opacity: 0.5; cursor: default; }
 
     /* Bubbles: the visitor's in ink on the right, the answer on the raised ground at the left. */
     .turn { display: grid; gap: var(--folio-space-2); max-inline-size: 90%; justify-items: start; }
@@ -270,6 +283,9 @@ export class AssistantLauncher {
   private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
 
   readonly maxText = MAX_TEXT;
+  /** The openers for this portfolio, read once when the panel first opens. */
+  readonly openers = signal<string[]>([]);
+  private openersAsked = false;
 
   readonly open = signal(false);
   readonly turns = signal<Turn[]>([]);
@@ -312,7 +328,19 @@ export class AssistantLauncher {
     this.open.set(true);
     this.problem.set(null);
     if (!this.restored) void this.restore();
+    if (!this.openersAsked && this.site.slug) {
+      this.openersAsked = true;
+      firstValueFrom(this.client.suggestions(this.site.slug)).then(
+        s => this.openers.set((s.questions ?? []).filter(q => q.trim()).slice(0, 4)),
+        () => { /* the hint stands alone */ });
+    }
     setTimeout(() => this.question()?.nativeElement.focus());
+  }
+
+  /** A chip asks its question as if it were typed. */
+  askOpener(q: string): void {
+    this.draft.set(q);
+    void this.send();
   }
 
   close(): void {

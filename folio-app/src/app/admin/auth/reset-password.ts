@@ -111,7 +111,7 @@ export class ResetPassword {
           this.errors.set({ password: p.detail || `At least ${this.min} characters.` });
           break;
         default:
-          this.errors.set({ form: p.status === 429 ? TOO_MANY
+          this.errors.set({ form: p.status === 429 ? p.detail ?? TOO_MANY
             : p.code === 'network.unavailable' ? 'The server could not be reached. Check the connection and try again.'
             : p.detail || p.title || 'That did not go through. Try again.' });
       }

@@ -70,6 +70,11 @@ export class NotificationsApi {
     return this.http.post<TelegramLink>(`${this.settingsUrl(portfolioId)}/telegram/link`, {}).pipe(catchError(toProblem));
   }
 
+  /** A chat connected by its id, for when Telegram cannot reach the site to deliver Start. */
+  connectTelegram(portfolioId: string, chatId: string): Observable<void> {
+    return this.http.put<void>(`${this.settingsUrl(portfolioId)}/telegram`, { chatId }).pipe(catchError(toProblem));
+  }
+
   disconnectTelegram(portfolioId: string): Observable<void> {
     return this.http.delete<void>(`${this.settingsUrl(portfolioId)}/telegram`).pipe(catchError(toProblem));
   }

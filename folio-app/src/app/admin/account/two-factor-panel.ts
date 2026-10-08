@@ -296,7 +296,7 @@ export class TwoFactorPanel {
 
   private refusal(p: ApiProblem, fallback: string): string {
     if (p.code === 'auth.confirmation_required') return 'That password or code is not right. A wrong one counts as a failed sign-in, so check it before trying again.';
-    return p.status === 429 ? 'Too many tries. Wait a few minutes, then try again.' : p.detail || p.title || fallback;
+    return p.detail || p.title || fallback;
   }
 
   async copy(text: string, which: 'key' | 'uri'): Promise<void> {

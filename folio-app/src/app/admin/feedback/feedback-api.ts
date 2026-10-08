@@ -15,6 +15,7 @@ export type FeedbackAuthorExport = Schemas['FeedbackAuthorExportDto'];
 export type FeedbackPolicy = Schemas['FeedbackPolicyRequest'];
 
 export type FeedbackAuthorEntry = Schemas['FeedbackAuthorEntryDto'];
+export type FeedbackAuthor = Schemas['FeedbackAuthorDto'];
 
 /** The moderation states the list filters by. Withdrawal lands in Rejected, with its reason. */
 export const FEEDBACK_STATUSES = ['Pending', 'Published', 'Handled', 'Rejected'] as const;
@@ -58,6 +59,11 @@ export class FeedbackApi {
   }
 
   // --- the author's rights --------------------------------------------------------------------
+
+  /** Everyone who left an address: email, latest name, how many, when last. Newest first. */
+  authors(portfolioId: string): Observable<FeedbackAuthor[]> {
+    return this.http.get<FeedbackAuthor[]>(`${this.base}/portfolios/${portfolioId}/feedback/authors`).pipe(catchError(toProblem));
+  }
 
   /** Holding nothing is a successful answer with a count of 0, not a 404. */
   exportAuthor(portfolioId: string, email: string): Observable<FeedbackAuthorExport> {

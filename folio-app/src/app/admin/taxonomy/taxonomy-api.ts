@@ -144,6 +144,11 @@ export class TaxonomyApi {
   }
 
   /** Moves every reference from one entry to another of the same kind, then deletes the first. */
+  /** The whole vocabulary's order: every entry exactly once, in the order it should appear. */
+  reorder(kind: TaxonomyKind, ids: string[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/${kind}/order`, { ids }).pipe(catchError(toProblem));
+  }
+
   merge(kind: TaxonomyKind, id: string, intoId: string): Observable<void> {
     return this.http.post<void>(`${this.base}/${kind}/${id}/merge`, { intoId }).pipe(catchError(toProblem));
   }

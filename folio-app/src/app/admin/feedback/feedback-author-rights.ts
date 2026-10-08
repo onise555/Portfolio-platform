@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
 import { count } from '../shared/plural';
-import { FeedbackApi, FeedbackAuthorExport, kindLabel } from './feedback-api';
+import { FeedbackApi, FeedbackAuthor, FeedbackAuthorExport, kindLabel } from './feedback-api';
 
 /**
  * What a person who left feedback can ask for: a copy of everything held about them, or for
@@ -29,8 +29,19 @@ import { FeedbackApi, FeedbackAuthorExport, kindLabel } from './feedback-api';
     @if (heading()) { <h2 class="panel__title">{{ heading() }}</h2> }
     <p class="field__help">For a request from the person who wrote it: a copy of what is held, or erasure. Erasure deletes the records, words included; withdrawing only takes one off the site.</p>
     @if (!author()) {
+      @if (people().length) {
+        <label class="field">
+          <span class="field__label">Who asked <em>everyone who left an address, newest first</em></span>
+          <select class="input" (change)="pick($event)">
+            <option value="" [selected]="!isPerson(email())">Choose a person…</option>
+            @for (p of people(); track p.email) {
+              <option [value]="p.email" [selected]="p.email === email()">{{ p.name }} · {{ p.email }} · {{ records(p.count) }}, last {{ p.latestAt | date: 'd MMM yyyy' }}</option>
+            }
+          </select>
+        </label>
+      }
       <label class="field">
-        <span class="field__label">The address the request came from</span>
+        <span class="field__label">{{ people().length ? 'Or the address the request came from' : 'The address the request came from' }}</span>
         <input class="input" type="email" autocomplete="off" [value]="email()" (input)="setEmail($event)" />
       </label>
     } @else {
@@ -44,7 +55,7 @@ import { FeedbackApi, FeedbackAuthorExport, kindLabel } from './feedback-api';
       @if (h.count) {
         <ul class="held">
           @for (e of h.entries; track e.feedbackId) {
-            <li><a [routerLink]="['/admin/feedback', e.feedbackId]">{{ excerpt(e.body) }}</a>
+            <li><a [routerLink]="['/admin/feedback', e.feedbackId]">{{ e.body }}</a>
               <small class="note"> · {{ kind(e.kind) }} · {{ e.submittedAt | date: 'd MMM yyyy' }}</small></li>
           }
         </ul>
@@ -67,7 +78,8 @@ import { FeedbackApi, FeedbackAuthorExport, kindLabel } from './feedback-api';
   `,
   styles: `
     .rights { display: grid; gap: var(--folio-space-3); }
-    .held { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); }
+    .held { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-2); font-size: var(--folio-step--1); }
+    .held a { overflow-wrap: anywhere; }
   `
 })
 export class FeedbackAuthorRights {
@@ -83,6 +95,8 @@ export class FeedbackAuthorRights {
   readonly erased = output<number>();
 
   readonly email = signal('');
+  /** The people who left an address, for the inbox's picker; read once, empty on an item's page. */
+  readonly people = signal<FeedbackAuthor[]>([]);
   readonly busy = signal(false);
   readonly confirming = signal(false);
   readonly held = signal<FeedbackAuthorExport | null>(null);
@@ -96,6 +110,23 @@ export class FeedbackAuthorRights {
       this.held.set(null);
       this.confirming.set(false);
     });
+    effect(() => {
+      const id = this.session.portfolio()?.id;
+      if (!id || untracked(() => this.author())) return;
+      firstValueFrom(this.api.authors(id)).then(p => this.people.set(p), () => { /* the address field stands alone */ });
+    });
+  }
+
+  isPerson(email: string): boolean { return this.people().some(p => p.email === email); }
+
+  /** A person picked from the list: their records are looked up at once. */
+  pick(e: Event): void {
+    const value = (e.target as HTMLSelectElement).value;
+    this.email.set(value);
+    this.held.set(null);
+    this.confirming.set(false);
+    this.note.set(null);
+    if (value) void this.lookUp();
   }
 
   valid(): boolean {
@@ -103,8 +134,6 @@ export class FeedbackAuthorRights {
   }
 
   records(n: number): string { return count(n, 'record'); }
-
-  excerpt(body: string): string { return body.length > 90 ? `${body.slice(0, 90).trimEnd()}…` : body; }
 
   setEmail(e: Event): void {
     this.email.set((e.target as HTMLInputElement).value);

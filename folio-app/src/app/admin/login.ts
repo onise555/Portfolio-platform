@@ -207,7 +207,7 @@ export class AdminLogin {
         this.problem.set('That email and password do not match.');
         return;
     }
-    this.problem.set(p.status === 429 ? TOO_MANY
+    this.problem.set(p.status === 429 ? p.detail ?? TOO_MANY
       : p.code === 'network.unavailable' ? 'The server could not be reached. Check the connection and try again.'
       : p.detail || p.title || 'That did not go through. Try again.');
   }
