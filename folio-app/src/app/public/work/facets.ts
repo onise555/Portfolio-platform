@@ -15,6 +15,7 @@ import { Media } from '../media/media';
 import { FACET, FACET_ICON, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
 import { CODE_PANEL, CODE_PANEL_DARK } from './blocks';
+import { TPipe } from '../copy-pipe';
 
 /**
  * What each facet knows, drawn as itself - FRONTEND-DESIGN §9's rail and the stages under it.
@@ -104,7 +105,7 @@ const RAIL_STYLES = `
  */
 @Component({
   selector: 'folio-taxonomy-chips',
-  imports: [Brand],
+  imports: [Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="chips">
@@ -143,27 +144,27 @@ export class TaxonomyChips {
 
 @Component({
   selector: 'folio-facet-code',
-  imports: [DatePipe, TaxonomyChips, Icon],
+  imports: [DatePipe, TaxonomyChips, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = facet();
     @if (!strip()) {
       @if (stack().length) {
-        <div><span class="k">Stack</span><folio-taxonomy-chips [items]="stack()" /></div>
+        <div><span class="k">{{ 'Stack' | t }}</span><folio-taxonomy-chips [items]="stack()" /></div>
       }
-      @if (c.myRole) { <p><span class="k">Role</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, team of {{ c.teamSize }}}</p> }
+      @if (c.myRole) { <p><span class="k">{{ 'Role' | t }}</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, {{ 'team of' | t }} {{ c.teamSize }}}</p> }
     }
     @if (c.stats; as s) {
       @if (repoLine(s); as line) {
-        <p><span class="k">Repository</span>{{ line }}</p>
+        <p><span class="k">{{ 'Repository' | t }}</span>{{ line }}</p>
       }
-      @if (s.lastCommit) { <p class="small">Last commit <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></p> }
+      @if (s.lastCommit) { <p class="small">{{ 'Last commit' | t }} <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></p> }
     }
     @if (!strip()) {
       <p class="links">
-        @if (c.repositoryUrl) { <a [href]="c.repositoryUrl" rel="noopener" target="_blank">Source<folio-icon name="external" /></a> }
-        @if (c.liveUrl) { <a [href]="c.liveUrl" rel="noopener" target="_blank">Live<folio-icon name="external" /></a> }
-        @if (c.packageUrl) { <a [href]="c.packageUrl" rel="noopener" target="_blank">Package<folio-icon name="external" /></a> }
+        @if (c.repositoryUrl) { <a [href]="c.repositoryUrl" rel="noopener" target="_blank">{{ 'Source' | t }}<folio-icon name="external" /></a> }
+        @if (c.liveUrl) { <a [href]="c.liveUrl" rel="noopener" target="_blank">{{ 'Live' | t }}<folio-icon name="external" /></a> }
+        @if (c.packageUrl) { <a [href]="c.packageUrl" rel="noopener" target="_blank">{{ 'Package' | t }}<folio-icon name="external" /></a> }
       </p>
     }
   `,
@@ -211,19 +212,19 @@ export function codeStack(all: readonly Technology[], c: CodeFacet): TaxonomyChi
 /** What it takes to play it: the button, the stores, the platforms and inputs, the size and the time. */
 @Component({
   selector: 'folio-play-panel',
-  imports: [Icon],
+  imports: [Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = playable();
-    <p><span class="k">Status</span>{{ status(p.status) }}</p>
-    @if (p.platforms.length) { <p><span class="k">Platforms</span>{{ platforms(p.platforms) }}</p> }
-    @if (p.inputs.length) { <p><span class="k">Controls</span>{{ inputs(p.inputs) }}</p> }
+    <p><span class="k">{{ 'Status' | t }}</span>{{ status(p.status) }}</p>
+    @if (p.platforms.length) { <p><span class="k">{{ 'Platforms' | t }}</span>{{ platforms(p.platforms) }}</p> }
+    @if (p.inputs.length) { <p><span class="k">{{ 'Controls' | t }}</span>{{ inputs(p.inputs) }}</p> }
     @if (p.playtime || p.buildSizeMb) {
       <p class="small">@if (p.playtime) {{{ p.playtime }}}@if (p.playtime && p.buildSizeMb) {, }@if (p.buildSizeMb) {{{ p.buildSizeMb }} MB to download}</p>
     }
-    @if (p.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />Play in the browser</a> }
+    @if (p.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Play in the browser' | t }}</a> }
     @if (p.stores.length) {
-      <div><span class="k">Stores</span><p class="links">@for (s of p.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
+      <div><span class="k">{{ 'Stores' | t }}</span><p class="links">@for (s of p.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
     }
   `,
   styles: RAIL_STYLES + `.button { justify-self: start; color: inherit; font-weight: 500; }`
@@ -239,7 +240,7 @@ export class PlayPanel {
 
 @Component({
   selector: 'folio-facet-game',
-  imports: [PlayPanel, RouterLink, Icon, Media],
+  imports: [PlayPanel, RouterLink, Icon, Media, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let g = facet();
@@ -247,27 +248,27 @@ export class PlayPanel {
       <!-- The trailer, when the owner attached one: the game moving, before the facts about it. -->
       <folio-media class="trailer" [ref]="t" sizes="(min-width: 1024px) 640px, 100vw" />
     }
-    <p><span class="k">Engine</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
-    @if (g.genre) { <p><span class="k">Genre</span>{{ g.genre }}</p> }
-    @if (g.myRole && !strip()) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, team of {{ g.teamSize }}}</p> }
-    @if (g.jamName) { <p><span class="k">Jam</span>{{ g.jamName }}@if (g.jamPlacement) {, {{ g.jamPlacement }}}</p> }
+    <p><span class="k">{{ 'Engine' | t }}</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
+    @if (g.genre) { <p><span class="k">{{ 'Genre' | t }}</span>{{ g.genre }}</p> }
+    @if (g.myRole && !strip()) { <p><span class="k">{{ 'Role' | t }}</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, {{ 'team of' | t }} {{ g.teamSize }}}</p> }
+    @if (g.jamName) { <p><span class="k">{{ 'Jam' | t }}</span>{{ g.jamName }}@if (g.jamPlacement) {, {{ g.jamPlacement }}}</p> }
     @if (systemNames().length) {
-      <p><span class="k">Systems</span><a [routerLink]="[]" fragment="systems" queryParamsHandling="preserve">{{ systemNames().join(', ') }}</a></p>
+      <p><span class="k">{{ 'Systems' | t }}</span><a [routerLink]="[]" fragment="systems" queryParamsHandling="preserve">{{ systemNames().join(', ') }}</a></p>
     }
 
     @if (playable(); as p) {
       <folio-play-panel [playable]="p" [strip]="strip()" />
     } @else {
       <!-- A share link reads the piece through the token and has no play route: the facet's own words stand in. -->
-      <p><span class="k">Status</span>{{ status(g.status) }}</p>
-      @if (g.platforms.length) { <p><span class="k">Platforms</span>{{ platforms(g.platforms) }}</p> }
-      @if (g.inputs?.length) { <p><span class="k">Controls</span>{{ inputs(g.inputs!) }}</p> }
+      <p><span class="k">{{ 'Status' | t }}</span>{{ status(g.status) }}</p>
+      @if (g.platforms.length) { <p><span class="k">{{ 'Platforms' | t }}</span>{{ platforms(g.platforms) }}</p> }
+      @if (g.inputs?.length) { <p><span class="k">{{ 'Controls' | t }}</span>{{ inputs(g.inputs!) }}</p> }
       @if (g.playtime || g.buildSizeMb) {
         <p class="small">@if (g.playtime) {{{ g.playtime }}}@if (g.playtime && g.buildSizeMb) {, }@if (g.buildSizeMb) {{{ g.buildSizeMb }} MB}</p>
       }
-      @if (g.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="g.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />Play in the browser</a> }
+      @if (g.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="g.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Play in the browser' | t }}</a> }
       @if (g.stores?.length) {
-        <div><span class="k">Stores</span><p class="links">@for (s of g.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
+        <div><span class="k">{{ 'Stores' | t }}</span><p class="links">@for (s of g.stores; track s.url) { <a [href]="s.url" rel="noopener" target="_blank">{{ store(s.store) }}<folio-icon name="external" /></a> }</p></div>
       }
     }
   `,
@@ -300,14 +301,14 @@ export class FacetGame {
  */
 @Component({
   selector: 'folio-systems',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ordered().length) {
       <section class="stage" id="systems" aria-labelledby="systems-title">
         <header class="stage__head">
-          <h2 class="stage__title" id="systems-title">Systems</h2>
-          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? 'system' : 'systems' }}, each with the problem, the approach and the code</p>
+          <h2 class="stage__title" id="systems-title">{{ 'Systems' | t }}</h2>
+          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? ('system' | t) : ('systems' | t) }}, each with the problem, the approach and the code</p>
         </header>
         <ol class="systems">
           @for (s of ordered(); track s.order; let i = $index) {
@@ -315,10 +316,10 @@ export class FacetGame {
               <div class="system__story">
                 <p class="system__n" aria-hidden="true">{{ i + 1 < 10 ? '0' + (i + 1) : i + 1 }}</p>
                 <h3 class="system__name">{{ s.name }}</h3>
-                <div class="system__part"><p class="system__k">The problem</p><p>{{ s.problem }}</p></div>
-                <div class="system__part"><p class="system__k">The approach</p><p>{{ s.approach }}</p></div>
+                <div class="system__part"><p class="system__k">{{ 'The problem' | t }}</p><p>{{ s.problem }}</p></div>
+                <div class="system__part"><p class="system__k">{{ 'The approach' | t }}</p><p>{{ s.approach }}</p></div>
                 @if (!s.snippet && s.sourceUrl) {
-                  <a class="system__source" [href]="s.sourceUrl" rel="noopener" target="_blank">Read the source<folio-icon name="external" /></a>
+                  <a class="system__source" [href]="s.sourceUrl" rel="noopener" target="_blank">{{ 'Read the source' | t }}<folio-icon name="external" /></a>
                 }
               </div>
               @if (clip(s) || s.snippet) {
@@ -328,7 +329,7 @@ export class FacetGame {
                     <figure class="system__code">
                       <figcaption>
                         <span class="system__lang">{{ s.language || 'Code' }}</span>
-                        @if (s.sourceUrl) { <a [href]="s.sourceUrl" rel="noopener" target="_blank">The source<folio-icon name="external" /></a> }
+                        @if (s.sourceUrl) { <a [href]="s.sourceUrl" rel="noopener" target="_blank">{{ 'The source' | t }}<folio-icon name="external" /></a> }
                       </figcaption>
                       <pre tabindex="0" [attr.aria-label]="(s.language || 'Code') + ' for ' + s.name"><code>{{ trimmed(s.snippet) }}</code></pre>
                     </figure>
@@ -404,7 +405,7 @@ export class Systems {
  */
 @Component({
   selector: 'folio-facet-film',
-  imports: [Media, TaxonomyChips, Icon],
+  imports: [Media, TaxonomyChips, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let m = facet();
@@ -415,20 +416,20 @@ export class Systems {
         <figure class="film__poster">
           <folio-media [ref]="p" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" />
           @if (m.externalUrl) {
-            <a class="film__watch" [href]="m.externalUrl" rel="noopener" target="_blank"><span class="film__play"><folio-icon name="play" /></span>Watch the film</a>
+            <a class="film__watch" [href]="m.externalUrl" rel="noopener" target="_blank"><span class="film__play"><folio-icon name="play" /></span>{{ 'Watch the film' | t }}</a>
           }
         </figure>
       }
     } @else {
-      <p><span class="k">Format</span>{{ format(m.format) }}@if (m.aspect) {, {{ m.aspect.width }}:{{ m.aspect.height }}}@if (m.durationSeconds) {, {{ minutes(m.durationSeconds) }}}</p>
-      @if (!strip()) { <p><span class="k">Role</span>{{ role(m.role) }}</p> }
-      @if (m.client) { <p><span class="k">Client</span>{{ m.client }}</p> }
-      @if (m.spokenLanguage) { <p><span class="k">Language</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
-      @if (tools().length && !strip()) { <div><span class="k">Made with</span><folio-taxonomy-chips [items]="tools()" /></div> }
+      <p><span class="k">{{ 'Format' | t }}</span>{{ format(m.format) }}@if (m.aspect) {, {{ m.aspect.width }}:{{ m.aspect.height }}}@if (m.durationSeconds) {, {{ minutes(m.durationSeconds) }}}</p>
+      @if (!strip()) { <p><span class="k">{{ 'Role' | t }}</span>{{ role(m.role) }}</p> }
+      @if (m.client) { <p><span class="k">{{ 'Client' | t }}</span>{{ m.client }}</p> }
+      @if (m.spokenLanguage) { <p><span class="k">{{ 'Language' | t }}</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
+      @if (tools().length && !strip()) { <div><span class="k">{{ 'Made with' | t }}</span><folio-taxonomy-chips [items]="tools()" /></div> }
       <!-- Once on the page: the stage carries the button when it shows the poster alone, the strip otherwise. -->
-      @if (m.externalUrl && !watchOnStage() && !strip()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener" target="_blank"><folio-icon name="play" />Watch the film</a> }
+      @if (m.externalUrl && !watchOnStage() && !strip()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Watch the film' | t }}</a> }
       @if (m.credits?.length) {
-        <h3 class="sub">Credits</h3>
+        <h3 class="sub">{{ 'Credits' | t }}</h3>
         <ul class="list">
           @for (c of m.credits; track c.name + c.role) {
             <li>
@@ -495,13 +496,13 @@ export class FacetFilm {
  */
 @Component({
   selector: 'folio-storyboard',
-  imports: [Media, Pager, Icon],
+  imports: [Media, Pager, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let s = facet();
     <section class="stage" id="storyboard" aria-labelledby="storyboard-title">
       <header class="stage__head">
-        <h2 class="stage__title" id="storyboard-title">Storyboard</h2>
+        <h2 class="stage__title" id="storyboard-title">{{ 'Storyboard' | t }}</h2>
         <p class="stage__meta">{{ s.panelCount ?? panels().length }} panels, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
         @if (s.boardNote) { <p class="board__note">{{ s.boardNote }}</p> }
       </header>
@@ -512,7 +513,7 @@ export class FacetFilm {
             <div class="panel__frame" [style.aspect-ratio]="s.aspect.width + ' / ' + s.aspect.height">
               @if (shown(p); as img) { <folio-media [ref]="img" [crop]="s.aspect.width + ' / ' + s.aspect.height" sizes="(min-width: 1024px) 380px, (min-width: 600px) 50vw, 100vw" /> }
               <span class="panel__shot" [attr.aria-label]="'Shot ' + p.shotNumber">{{ p.shotNumber }}</span>
-              @if (showingDelivered().has(p.order)) { <span class="panel__state">The shot</span> }
+              @if (showingDelivered().has(p.order)) { <span class="panel__state">{{ 'The shot' | t }}</span> }
             </div>
             @if (p.slugline) { <p class="panel__slug">{{ p.slugline }}</p> }
             @if (p.action) { <p class="panel__action">{{ p.action }}</p> }
@@ -527,14 +528,14 @@ export class FacetFilm {
             }
             @if (delivered(p)) {
               <button type="button" class="folio-button folio-button--small panel__toggle" [attr.aria-pressed]="showingDelivered().has(p.order)" (click)="flip(p.order)">
-                <folio-icon [name]="showingDelivered().has(p.order) ? 'sequence' : 'film'" />{{ showingDelivered().has(p.order) ? 'Show the board' : 'Show the shot it became' }}
+                <folio-icon [name]="showingDelivered().has(p.order) ? 'sequence' : 'film'" />{{ showingDelivered().has(p.order) ? ('Show the board' | t) : ('Show the shot it became' | t) }}
               </button>
             }
           </li>
         }
       </ol>
 
-      @if (page(); as pg) { <folio-pager [page]="pg" label="Storyboard pages" previous="Earlier panels" next="Later panels" (go)="pageNumber.set($event)" /> }
+      @if (page(); as pg) { <folio-pager [page]="pg" [label]="'Storyboard pages' | t" previous="Earlier panels" next="Later panels" (go)="pageNumber.set($event)" /> }
     </section>
   `,
   styles: `
@@ -617,14 +618,14 @@ export class Storyboard {
  */
 @Component({
   selector: 'folio-facet-gallery',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pictures().length) {
       <section class="stage" id="gallery" aria-labelledby="gallery-title">
         <header class="stage__head">
-          <h2 class="stage__title" id="gallery-title">Gallery</h2>
-          <p class="stage__meta">{{ pictures().length }} {{ pictures().length === 1 ? 'picture' : 'pictures' }}</p>
+          <h2 class="stage__title" id="gallery-title">{{ 'Gallery' | t }}</h2>
+          <p class="stage__meta">{{ pictures().length }} {{ pictures().length === 1 ? ('picture' | t) : ('pictures' | t) }}</p>
         </header>
         <div [class]="layoutClass()">
           <div class="gallery spec-items" [class.gallery--own]="!layoutClass()">
@@ -648,15 +649,15 @@ export class Storyboard {
         @if (current(); as p) {
           <div class="viewer__frame">
             <header class="viewer__head">
-              <h2 class="viewer__title" id="viewer-title">Picture {{ at() + 1 }} of {{ pictures().length }}</h2>
-              <button type="button" class="viewer__icon" (click)="close()" aria-label="Close"><folio-icon name="close" /></button>
+              <h2 class="viewer__title" id="viewer-title">{{ 'Picture' | t }} {{ at() + 1 }} of {{ pictures().length }}</h2>
+              <button type="button" class="viewer__icon" (click)="close()" [attr.aria-label]="'Close' | t"><folio-icon name="close" /></button>
             </header>
             <folio-media class="viewer__picture" [ref]="p.ref" sizes="100vw" />
             <div class="viewer__foot">
               @if (p.caption) { <p class="viewer__caption">{{ p.caption }}</p> }
               <div class="viewer__controls">
-                <button type="button" class="viewer__icon" (click)="step(-1)" [disabled]="pictures().length < 2" aria-label="Previous picture"><folio-icon name="chevron-left" /></button>
-                <button type="button" class="viewer__icon" (click)="step(1)" [disabled]="pictures().length < 2" aria-label="Next picture"><folio-icon name="chevron-right" /></button>
+                <button type="button" class="viewer__icon" (click)="step(-1)" [disabled]="pictures().length < 2" [attr.aria-label]="'Previous picture' | t"><folio-icon name="chevron-left" /></button>
+                <button type="button" class="viewer__icon" (click)="step(1)" [disabled]="pictures().length < 2" [attr.aria-label]="'Next picture' | t"><folio-icon name="chevron-right" /></button>
               </div>
             </div>
           </div>
@@ -766,14 +767,14 @@ export class FacetGallery {
 
 @Component({
   selector: 'folio-facet-design',
-  imports: [TaxonomyChips],
+  imports: [TaxonomyChips, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let d = facet();
-    @if (discipline()) { <p><span class="k">Discipline</span>{{ discipline() }}</p> }
-    @if (d.client) { <p><span class="k">Client</span>{{ d.client }}</p> }
-    @if (tools().length && !strip()) { <div><span class="k">Tools</span><folio-taxonomy-chips [items]="tools()" /></div> }
-    @if (d.deliverables?.length) { <p><span class="k">Delivered</span>{{ d.deliverables!.join(', ') }}</p> }
+    @if (discipline()) { <p><span class="k">{{ 'Discipline' | t }}</span>{{ discipline() }}</p> }
+    @if (d.client) { <p><span class="k">{{ 'Client' | t }}</span>{{ d.client }}</p> }
+    @if (tools().length && !strip()) { <div><span class="k">{{ 'Tools' | t }}</span><folio-taxonomy-chips [items]="tools()" /></div> }
+    @if (d.deliverables?.length) { <p><span class="k">{{ 'Delivered' | t }}</span>{{ d.deliverables!.join(', ') }}</p> }
   `,
   styles: RAIL_STYLES
 })
@@ -795,14 +796,14 @@ export class FacetDesign {
  */
 @Component({
   selector: 'folio-facet-provenance',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = facet();
     <section class="stage" id="provenance" aria-labelledby="provenance-title">
       <header class="stage__head">
-        <h2 class="stage__title" id="provenance-title">How it was made</h2>
-        <p class="stage__meta">{{ steps().length }} {{ steps().length === 1 ? 'step' : 'steps' }}</p>
+        <h2 class="stage__title" id="provenance-title">{{ 'How it was made' | t }}</h2>
+        <p class="stage__meta">{{ steps().length }} {{ steps().length === 1 ? ('step' | t) : ('steps' | t) }}</p>
         @if (p.summary) { <p class="prov__summary">{{ p.summary }}</p> }
       </header>
       <ol class="steps">
@@ -813,18 +814,18 @@ export class FacetDesign {
               <h3 class="step__head"><span class="sr">Step {{ s.order }}: </span>{{ kind(s.kind) }}</h3>
               <p class="step__model">{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</p>
               @if (s.isPublic) {
-                @if (s.prompt) { <div class="step__prompt"><p class="step__k">Prompt</p><p class="step__text">{{ s.prompt }}</p></div> }
-                @if (s.negativePrompt) { <div class="step__prompt"><p class="step__k">Negative prompt</p><p class="step__text">{{ s.negativePrompt }}</p></div> }
+                @if (s.prompt) { <div class="step__prompt"><p class="step__k">{{ 'Prompt' | t }}</p><p class="step__text">{{ s.prompt }}</p></div> }
+                @if (s.negativePrompt) { <div class="step__prompt"><p class="step__k">{{ 'Negative prompt' | t }}</p><p class="step__text">{{ s.negativePrompt }}</p></div> }
                 @if (refs(s.referenceIds); as rs) {
                   @if (rs.length) {
-                    <div class="step__refs" role="group" aria-label="References">
+                    <div class="step__refs" role="group" [attr.aria-label]="'References' | t">
                       @for (r of rs; track r.id) { <folio-media class="step__ref" [ref]="r" crop="1 / 1" sizes="96px" /> }
                     </div>
                   }
                 }
                 @if (output(s.outputId); as o) { <folio-media class="step__out" [ref]="o" sizes="(min-width: 768px) 560px, 100vw" /> }
               } @else {
-                <p class="step__private"><folio-icon name="lock" />The prompt and the settings for this step are not published.</p>
+                <p class="step__private"><folio-icon name="lock" />{{ 'The prompt and the settings for this step are not published.' | t }}</p>
               }
               @if (s.notes) { <p class="step__notes">{{ s.notes }}</p> }
             </div>
@@ -890,7 +891,7 @@ export class FacetProvenance {
  */
 @Component({
   selector: 'folio-facet-panel',
-  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign, RouterLink, Icon],
+  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign, RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (f of shown(); track f.type) {
@@ -908,7 +909,7 @@ export class FacetProvenance {
           }
           @case ('Gallery') {
             @if (f.gallery; as g) {
-              @if (shownCount(g); as n) { <p><a [routerLink]="[]" fragment="gallery" queryParamsHandling="preserve">{{ n }} {{ n === 1 ? 'picture' : 'pictures' }}</a></p> }
+              @if (shownCount(g); as n) { <p><a [routerLink]="[]" fragment="gallery" queryParamsHandling="preserve">{{ n }} {{ n === 1 ? ('picture' | t) : ('pictures' | t) }}</a></p> }
             }
           }
           @case ('Provenance') {

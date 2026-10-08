@@ -10,6 +10,7 @@ import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { ThemeModeStore } from '../../core/site/theme-mode';
 import { LanguageSwitch } from './language-switch';
 import { LocalTime } from './local-time';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The header: one line, 64px (56 on a phone), in three parts.
@@ -32,7 +33,7 @@ import { LocalTime } from './local-time';
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, LanguageSwitch, LocalTime, Icon],
+  imports: [RouterLink, RouterLinkActive, LanguageSwitch, LocalTime, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.header--solid]': 'scrolled()' },
   template: `
@@ -46,7 +47,7 @@ import { LocalTime } from './local-time';
         }
       </a>
 
-      <nav #island class="island" aria-label="Site" [class.island--measured]="measured()" [style.--x.px]="pill().x" [style.--w.px]="pill().w">
+      <nav #island class="island" [attr.aria-label]="'Site' | t" [class.island--measured]="measured()" [style.--x.px]="pill().x" [style.--w.px]="pill().w">
         <a class="island__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a>
         <a class="island__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a>
         <a class="island__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a>
@@ -57,7 +58,7 @@ import { LocalTime } from './local-time';
 
       <div class="header__tools">
         @if (site.professions().length > 1) {
-          <nav class="faces" aria-label="Viewing as">
+          <nav class="faces" [attr.aria-label]="'Viewing as' | t">
             @for (f of site.professions(); track f.slug) {
               <a class="faces__link" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
                  [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null" [class.is-on]="site.profession()?.slug === f.slug"
@@ -67,7 +68,7 @@ import { LocalTime } from './local-time';
         }
         <folio-language-switch class="header__langs" [compact]="true" />
         <button type="button" class="header__theme" (click)="theme.toggle()"
-                [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'"
+                [attr.aria-label]="theme.mode() === 'dark' ? ('Switch to the light theme' | t) : ('Switch to the dark theme' | t)"
                 [attr.aria-pressed]="theme.mode() === 'dark'">
           <folio-icon [name]="theme.mode() === 'dark' ? 'sun' : 'moon'" />
         </button>
@@ -79,10 +80,10 @@ import { LocalTime } from './local-time';
       <div class="sheet__inner">
         <div class="sheet__top">
           <a class="header__name" routerLink="/" [queryParams]="site.carried()">{{ site.ownerName() || 'Home' }}</a>
-          <button type="button" class="header__theme sheet__close" aria-label="Close the menu" (click)="closeSheet()"><folio-icon name="close" /></button>
+          <button type="button" class="header__theme sheet__close" [attr.aria-label]="'Close the menu' | t" (click)="closeSheet()"><folio-icon name="close" /></button>
         </div>
 
-        <nav class="sheet__nav" aria-label="Site">
+        <nav class="sheet__nav" [attr.aria-label]="'Site' | t">
           <ul class="sheet__links">
             <li><a class="sheet__link" routerLink="/" [queryParams]="site.carried()" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Home</a></li>
             <li><a class="sheet__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a></li>
@@ -95,13 +96,13 @@ import { LocalTime } from './local-time';
             }
             <li><a routerLink="/cv" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">CV</a></li>
             <li><a routerLink="/threads" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Throughlines</a></li>
-            <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">How this site is built</a></li>
+            <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">{{ 'How this site is built' | t }}</a></li>
           </ul>
         </nav>
 
         @if (site.professions().length > 1) {
           <section class="sheet__faces" aria-labelledby="sheet-faces">
-            <h2 class="sheet__label" id="sheet-faces">Viewing as</h2>
+            <h2 class="sheet__label" id="sheet-faces">{{ 'Viewing as' | t }}</h2>
             <div class="sheet__facelist">
               @for (f of site.professions(); track f.slug) {
                 <a class="sheet__face" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"

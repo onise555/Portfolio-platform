@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/cor
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The colophon - `/architecture`. How this site is built, from the running system rather than
@@ -14,17 +15,17 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-colophon',
-  imports: [DatePipe, PageState],
+  imports: [DatePipe, PageState, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.architecture(); as a) {
       <header class="col__head">
-        <h1 class="col__title">How this site is built</h1>
+        <h1 class="col__title">{{ 'How this site is built' | t }}</h1>
         <p class="col__summary">{{ a.summary }}</p>
       </header>
 
       <section class="col__part" aria-labelledby="layers-title">
-        <h2 id="layers-title">Layers</h2>
+        <h2 id="layers-title">{{ 'Layers' | t }}</h2>
         <ol class="layers">
           @for (l of a.layers; track l.name) {
             <li class="layer">
@@ -37,7 +38,7 @@ import { PageState } from './page-state';
       </section>
 
       <section class="col__part" aria-labelledby="rules-title">
-        <h2 id="rules-title">Rules the build enforces</h2>
+        <h2 id="rules-title">{{ 'Rules the build enforces' | t }}</h2>
         <dl class="rules">
           @for (r of a.enforcedRules; track r.rule) {
             <div class="rule"><dt>{{ r.rule }}</dt><dd>{{ r.enforcedBy }}</dd></div>
@@ -46,7 +47,7 @@ import { PageState } from './page-state';
       </section>
 
       <section class="col__part" aria-labelledby="checks-title">
-        <h2 id="checks-title">Verification</h2>
+        <h2 id="checks-title">{{ 'Verification' | t }}</h2>
         <p class="col__total">
           {{ a.totalChecks }} checks@if (a.lastVerifiedAt) {, last run <time [attr.datetime]="a.lastVerifiedAt">{{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}</time>}.
         </p>

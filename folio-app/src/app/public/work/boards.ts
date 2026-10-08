@@ -5,6 +5,7 @@ import type { components } from '../../core/api/schema';
 
 type Schemas = components['schemas'];
 import { Media } from '../media/media';
+import { TPipe } from '../copy-pipe';
 
 /** The boards facet as the public read carries it: the owner's public, filled folders only. */
 export type BoardsFacetDto = Schemas['BoardsFacetDto'];
@@ -20,18 +21,18 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
  */
 @Component({
   selector: 'folio-facet-boards',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (boards().length) {
       <section class="boards" id="boards" aria-labelledby="boards-title">
         <header class="boards__head">
-          <h2 class="boards__title" id="boards-title">Boards</h2>
-          <p class="boards__meta">{{ total() }} {{ total() === 1 ? 'picture' : 'pictures' }} on {{ boards().length }} {{ boards().length === 1 ? 'board' : 'boards' }}</p>
+          <h2 class="boards__title" id="boards-title">{{ 'Boards' | t }}</h2>
+          <p class="boards__meta">{{ total() }} {{ total() === 1 ? ('picture' | t) : ('pictures' | t) }} on {{ boards().length }} {{ boards().length === 1 ? ('board' | t) : ('boards' | t) }}</p>
         </header>
 
         @if (boards().length > 1) {
-          <div class="boards__tabs" role="tablist" aria-label="Boards">
+          <div class="boards__tabs" role="tablist" [attr.aria-label]="'Boards' | t">
             @for (b of boards(); track b.id; let i = $index) {
               <button type="button" class="folio-chip" role="tab" [id]="'board-tab-' + b.id" [attr.aria-selected]="i === active()" [attr.aria-controls]="'board-' + b.id" (click)="active.set(i)">
                 {{ b.title }} <small class="boards__count">{{ b.pictures.length }}</small>
@@ -54,16 +55,16 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
         }
       </section>
 
-      <dialog #viewer class="viewer" aria-label="Picture" (close)="closed()" (click)="backdrop($event)" (keydown)="key($event)">
+      <dialog #viewer class="viewer" [attr.aria-label]="'Picture' | t" (close)="closed()" (click)="backdrop($event)" (keydown)="key($event)">
         @if (shown(); as p) {
           <div class="viewer__frame">
             <folio-media class="viewer__media" [ref]="p.ref" sizes="100vw" />
             <div class="viewer__bar">
               <p class="viewer__caption">{{ p.caption || p.ref.altText || '' }}<span class="viewer__n">{{ index() + 1 }} / {{ current()?.pictures?.length }}</span></p>
               <div class="viewer__nav">
-                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(-1)" aria-label="Previous picture"><folio-icon name="chevron-left" /></button>
-                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(1)" aria-label="Next picture"><folio-icon name="chevron-right" /></button>
-                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="close()" aria-label="Close"><folio-icon name="close" /></button>
+                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(-1)" [attr.aria-label]="'Previous picture' | t"><folio-icon name="chevron-left" /></button>
+                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(1)" [attr.aria-label]="'Next picture' | t"><folio-icon name="chevron-right" /></button>
+                <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="close()" [attr.aria-label]="'Close' | t"><folio-icon name="close" /></button>
               </div>
             </div>
           </div>

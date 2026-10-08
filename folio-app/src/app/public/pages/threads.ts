@@ -12,6 +12,7 @@ import { cardCover } from '../media/cover';
 import { FACET, facetKinds, label } from '../sections/labels';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
 
 /** The evidence a reader can open: the pieces that are published. */
 function published(t: Thread): ThreadEvidence[] {
@@ -35,7 +36,7 @@ function followable(t: Thread): boolean {
  */
 @Component({
   selector: 'folio-thread',
-  imports: [RouterLink, WorkCard, Icon],
+  imports: [RouterLink, WorkCard, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let t = thread();
@@ -75,7 +76,7 @@ function followable(t: Thread): boolean {
             }
             <p class="evidence__note">{{ e.note }}</p>
             @if (e.anchorBlockId && full()) {
-              <a class="folio-link evidence__anchor" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">The part that shows it <folio-icon name="arrow" /></a>
+              <a class="folio-link evidence__anchor" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">{{ 'The part that shows it' | t }} <folio-icon name="arrow" /></a>
             }
           </li>
         }
@@ -143,18 +144,18 @@ export class ThreadView {
 /** `/threads` - every throughline, in the owner's order. */
 @Component({
   selector: 'folio-threads-page',
-  imports: [ThreadView, PageState, RouterLink, Icon],
+  imports: [ThreadView, PageState, RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page__head">
       <h1 class="page__title">Throughlines</h1>
-      <p class="page__lead">The same way of working, proved in more than one discipline.</p>
+      <p class="page__lead">{{ 'The same way of working, proved in more than one discipline.' | t }}</p>
     </header>
     @if (threads(); as list) {
       @for (t of list; track t.id) {
         <folio-thread class="page__thread" [thread]="t" />
       } @empty {
-        <div class="page__empty"><p>No throughlines are written yet.</p><a class="folio-link" routerLink="/work" [queryParams]="site.carried()">See the work <folio-icon name="arrow" /></a></div>
+        <div class="page__empty"><p>{{ 'No throughlines are written yet.' | t }}</p><a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'See the work' | t }} <folio-icon name="arrow" /></a></div>
       }
     } @else {
       <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines" shape="list" />
@@ -209,12 +210,12 @@ export class ThreadsPage {
 /** `/threads/{slug}` - one throughline, its evidence as cards. */
 @Component({
   selector: 'folio-thread-page',
-  imports: [ThreadView, PageState, NotFound, RouterLink, Icon],
+  imports: [ThreadView, PageState, NotFound, RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (thread(); as t) {
       <folio-thread [thread]="t" [full]="true" />
-      <p class="page__back"><a class="folio-link" routerLink="/threads" [queryParams]="site.carried()">Every throughline <folio-icon name="arrow" /></a></p>
+      <p class="page__back"><a class="folio-link" routerLink="/threads" [queryParams]="site.carried()">{{ 'Every throughline' | t }} <folio-icon name="arrow" /></a></p>
     } @else if (missing()) {
       <folio-not-found />
     } @else {

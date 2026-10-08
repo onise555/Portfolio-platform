@@ -5,6 +5,7 @@ import { SiteStore } from '../../core/site/site';
 import { SOCIAL_ICON, brandKey, socialName } from '../sections/labels';
 import { LanguageSwitch } from './language-switch';
 import { LocalTime } from './local-time';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The footer: the page's closing word, on the same paper as the page, a hairline above it.
@@ -21,7 +22,7 @@ import { LocalTime } from './local-time';
  */
 @Component({
   selector: 'folio-footer',
-  imports: [RouterLink, Icon, Brand, LanguageSwitch, LocalTime],
+  imports: [RouterLink, Icon, Brand, LanguageSwitch, LocalTime, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = site.portfolio();
@@ -34,7 +35,7 @@ import { LocalTime } from './local-time';
           @if (p?.contact?.email; as email) {
             <div class="footer__mail">
               <a class="footer__email" [href]="'mailto:' + email">{{ email }}</a>
-              <button type="button" class="footer__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Email copied' : 'Copy email'">
+              <button type="button" class="footer__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Email copied' | t) : ('Copy email' | t)">
                 <folio-icon [name]="copied() ? 'check' : 'copy'" />
               </button>
               <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
@@ -44,7 +45,7 @@ import { LocalTime } from './local-time';
 
         <div class="footer__side">
           @if (p?.contact?.socials?.length) {
-            <ul class="footer__socials" aria-label="Elsewhere">
+            <ul class="footer__socials" [attr.aria-label]="'Elsewhere' | t">
               @for (s of p!.contact.socials; track s.url) {
                 <li>
                   <a class="footer__social" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.label || socialName(s.kind, s.url)" [attr.title]="s.label || socialName(s.kind, s.url)">
@@ -67,7 +68,7 @@ import { LocalTime } from './local-time';
         <div class="footer__links">
           <a routerLink="/cv" [queryParams]="site.carried()">CV</a>
           <a routerLink="/threads" [queryParams]="site.carried()">Throughlines</a>
-          <a routerLink="/architecture" [queryParams]="site.carried()">How this site is built</a>
+          <a routerLink="/architecture" [queryParams]="site.carried()">{{ 'How this site is built' | t }}</a>
           @for (page of site.linkedPages(); track page.id) {
             <a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" [attr.lang]="page.language">{{ page.title }}</a>
           }

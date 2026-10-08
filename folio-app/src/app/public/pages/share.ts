@@ -24,6 +24,7 @@ import { SkillsSection } from '../sections/skills-section';
 import { TestimonialsSection } from '../sections/testimonials-section';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
 
 interface Opened {
   opened: ShareLinkOpened | null;
@@ -57,8 +58,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
   selector: 'folio-share',
   imports: [
     WorkCard, AboutSection, SkillsSection, ExperienceSection, EducationSection, CertificatesSection, AwardsSection,
-    LanguagesSection, TestimonialsSection, ContactSection, PageState, NotFound, Media, DatePipe, RouterLink, Icon
-  ],
+    LanguagesSection, TestimonialsSection, ContactSection, PageState, NotFound, Media, DatePipe, RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (portfolio(); as p) {
@@ -84,7 +84,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
 
         @if (work().length) {
           <section class="share__work" aria-labelledby="share-work">
-            <h2 class="share__heading" id="share-work">{{ opened()?.highlighted?.length ? 'What I would show you first' : 'The work' }}</h2>
+            <h2 class="share__heading" id="share-work">{{ opened()?.highlighted?.length ? ('What I would show you first' | t) : ('The work' | t) }}</h2>
             <div class="share__grid">
               @for (w of work(); track w.id; let first = $first) {
                 @let c = cover(w);
@@ -143,9 +143,9 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
         @case ('gone') {
           <section class="gone" aria-labelledby="gone-title">
             <p class="gone__code">410</p>
-            <h1 class="gone__title" id="gone-title">This link has expired.</h1>
-            <p class="gone__text">Links are sent for a while, not forever. Ask for a new one, or read the public site.</p>
-            <a class="folio-link" routerLink="/">The public site <folio-icon name="arrow" /></a>
+            <h1 class="gone__title" id="gone-title">{{ 'This link has expired.' | t }}</h1>
+            <p class="gone__text">{{ 'Links are sent for a while, not forever. Ask for a new one, or read the public site.' | t }}</p>
+            <a class="folio-link" routerLink="/">{{ 'The public site' | t }} <folio-icon name="arrow" /></a>
           </section>
         }
         @default {

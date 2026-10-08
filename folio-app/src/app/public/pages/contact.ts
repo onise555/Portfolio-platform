@@ -9,6 +9,7 @@ import { AVAILABILITY, brandKey, label, socialName } from '../sections/labels';
 import { LocalTime } from '../shell/local-time';
 import { ContactForms } from './contact-forms';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
 
 /**
  * Contact. Left: the title, one sentence on who the owner is open to (their own note, else the
@@ -23,7 +24,7 @@ import { PageState } from './page-state';
  */
 @Component({
   selector: 'folio-contact',
-  imports: [ContactForms, PageState, RouterLink, Icon, Brand, LocalTime],
+  imports: [ContactForms, PageState, RouterLink, Icon, Brand, LocalTime, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -35,15 +36,15 @@ import { PageState } from './page-state';
           @if (p.contact?.email; as email) {
             <div class="ways__mail">
               <a class="ways__email" [href]="'mailto:' + email">{{ email }}</a>
-              <button type="button" class="ways__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Email copied' : 'Copy email'"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
+              <button type="button" class="ways__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Email copied' | t) : ('Copy email' | t)"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
               <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
             </div>
           }
           @if (p.contact?.phone; as phone) { <a class="ways__line" [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a> }
-          @if (p.contact?.bookingUrl; as url) { <a class="ways__line" [href]="url" rel="noopener" target="_blank"><folio-icon name="calendar" />Book a call <folio-icon class="ext" name="external" /></a> }
+          @if (p.contact?.bookingUrl; as url) { <a class="ways__line" [href]="url" rel="noopener" target="_blank"><folio-icon name="calendar" />{{ 'Book a call' | t }} <folio-icon class="ext" name="external" /></a> }
 
           @if (socials().length) {
-            <ul class="ways__social" aria-label="Elsewhere">
+            <ul class="ways__social" [attr.aria-label]="'Elsewhere' | t">
               @for (s of socials(); track s.url) {
                 <li><a class="ways__tile" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
                   @if (s.brand) { <folio-brand [icon]="s.brand" [name]="s.name" /> } @else { <span class="tile"><folio-icon name="external" /></span> }
@@ -53,8 +54,8 @@ import { PageState } from './page-state';
           }
 
           <dl class="facts">
-            @if (p.location) { <div><dt>Based in</dt><dd><folio-local-time /></dd></div> }
-            <div><dt>CV</dt><dd><a class="folio-link" routerLink="/cv" [queryParams]="site.carried()">Read it online <folio-icon name="arrow" /></a></dd></div>
+            @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd><folio-local-time /></dd></div> }
+            <div><dt>CV</dt><dd><a class="folio-link" routerLink="/cv" [queryParams]="site.carried()">{{ 'Read it online' | t }} <folio-icon name="arrow" /></a></dd></div>
           </dl>
         </div>
 

@@ -5,6 +5,7 @@ import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
 import { Brand, Icon } from 'design';
+import { TPipe } from '../copy-pipe';
 
 /** How far along a level is, out of five - for the marks beside a skill, never a bar or a percentage. */
 const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficient: 3, Advanced: 4, Expert: 5 };
@@ -21,7 +22,7 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
  */
 @Component({
   selector: 'folio-skills-section',
-  imports: [RouterLink, Icon, Brand],
+  imports: [RouterLink, Icon, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -47,7 +48,7 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
           }
         </dl>
         @if (skills().length > 0) {
-          <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All skills <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">{{ 'All skills' | t }} <folio-icon name="arrow" /></a>
         }
       } @else {
         @for (g of tiers(); track g.name) {

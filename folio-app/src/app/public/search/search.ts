@@ -9,6 +9,7 @@ import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, swi
 import { PortfolioApi, problemText } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, SearchHit } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
+import { TPipe } from '../copy-pipe';
 
 /** Open or closed, shared by the trigger in the header and the overlay in the shell. */
 @Injectable({ providedIn: 'root' })
@@ -33,7 +34,7 @@ const PAGE_SIZE = 10;
  */
 @Component({
   selector: 'folio-search',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'key($event)'
@@ -41,13 +42,13 @@ const PAGE_SIZE = 10;
   template: `
     @if (state.open()) {
       <div class="scrim" (click)="close()" aria-hidden="true"></div>
-      <section #dialog class="search" role="dialog" aria-modal="true" aria-label="Search the work" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
+      <section #dialog class="search" role="dialog" aria-modal="true" [attr.aria-label]="'Search the work' | t" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
         <form class="search__form" role="search" (submit)="first($event)">
           <folio-icon class="search__icon" name="search" />
           <input #box class="search__box" type="search" name="q" autocomplete="off" spellcheck="false"
-                 placeholder="Search the work: a technology, a tool, a client"
-                 aria-label="Search" [value]="query()" (input)="type($event)" />
-          <button type="button" class="folio-button folio-button--ghost folio-button--small search__close" (click)="close()" aria-label="Close search"><kbd>Esc</kbd></button>
+                 [placeholder]="'Search the work: a technology, a tool, a client' | t"
+                 [attr.aria-label]="'Search' | t" [value]="query()" (input)="type($event)" />
+          <button type="button" class="folio-button folio-button--ghost folio-button--small search__close" (click)="close()" [attr.aria-label]="'Close search' | t"><kbd>Esc</kbd></button>
         </form>
 
         <div class="search__results" aria-live="polite">
@@ -57,7 +58,7 @@ const PAGE_SIZE = 10;
             @if (r.totalCount === 0) {
               <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool, a discipline or a tag.</p>
             } @else {
-              <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? 'result' : 'results' }}@if (r.totalPages > 1) {, page {{ r.pageNumber }} of {{ r.totalPages }}}</p>
+              <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? ('result' | t) : ('results' | t) }}@if (r.totalPages > 1) {, page {{ r.pageNumber }} of {{ r.totalPages }}}</p>
               @for (g of groups(); track g.kind) {
                 <h2 class="search__kind">{{ g.label }}</h2>
                 <ul class="search__list">
@@ -72,22 +73,22 @@ const PAGE_SIZE = 10;
                 </ul>
               }
               @if (r.hasPrevious || r.hasNext) {
-                <nav class="search__pager" aria-label="Results pages">
-                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasPrevious" (click)="page.set(r.pageNumber - 1)"><folio-icon name="chevron-left" />Previous</button>
+                <nav class="search__pager" [attr.aria-label]="'Results pages' | t">
+                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasPrevious" (click)="page.set(r.pageNumber - 1)"><folio-icon name="chevron-left" />{{ 'Previous' | t }}</button>
                   <span>{{ r.items.length }} of {{ r.totalCount }}, {{ r.pageSize }} a page</span>
-                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasNext" (click)="page.set(r.pageNumber + 1)">Next<folio-icon name="chevron-right" /></button>
+                  <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasNext" (click)="page.set(r.pageNumber + 1)">{{ 'Next' | t }}<folio-icon name="chevron-right" /></button>
                 </nav>
               }
             }
           } @else if (query().trim().length >= 2) {
             <div class="search__waiting" aria-busy="true">
-              <p class="folio-visually-hidden" role="status">Searching</p>
+              <p class="folio-visually-hidden" role="status">{{ 'Searching' | t }}</p>
               @for (n of [0, 1, 2]; track n) {
                 <div class="search__sk"><span class="folio-skeleton" style="inline-size: 45%; block-size: 1em"></span><span class="folio-skeleton" style="inline-size: 80%; block-size: 0.8em"></span></div>
               }
             </div>
           } @else {
-            <p class="search__note">Two letters or more. Enter opens the first result.</p>
+            <p class="search__note">{{ 'Two letters or more. Enter opens the first result.' | t }}</p>
           }
         </div>
       </section>

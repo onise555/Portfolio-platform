@@ -6,6 +6,7 @@ import { SiteStore } from '../../core/site/site';
 import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { SECTION_TITLES } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Certificates`, as rows on one list: the issuer's mark at the left (the brand in
@@ -16,7 +17,7 @@ import { SECTION_TITLES } from './labels';
  */
 @Component({
   selector: 'folio-certificates-section',
-  imports: [RouterLink, Media, DatePipe, Icon, Brand],
+  imports: [RouterLink, Media, DatePipe, Icon, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -41,7 +42,7 @@ import { SECTION_TITLES } from './labels';
               <span>{{ c.issuer }}</span>
               @for (d of disciplines(c); track d) { <span>{{ d }}</span> }
               @if (image(c); as img) {
-                <span><button type="button" class="row__action" (click)="view(c, img)" [attr.aria-label]="'View the certificate: ' + c.title"><folio-icon name="image" />View</button></span>
+                <span><button type="button" class="row__action" (click)="view(c, img)" [attr.aria-label]="'View the certificate: ' + c.title"><folio-icon name="image" />{{ 'View' | t }}</button></span>
               }
             </p>
             <p class="row__date"><time [attr.datetime]="c.issuedOn">{{ c.issuedOn | date: 'MMM yyyy' }}</time></p>
@@ -50,7 +51,7 @@ import { SECTION_TITLES } from './labels';
       </ul>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          All {{ ordered().length }} certificates <folio-icon name="arrow" />
+          {{ 'All' | t }} {{ ordered().length }} certificates <folio-icon name="arrow" />
         </a>
       }
     </div>
@@ -60,7 +61,7 @@ import { SECTION_TITLES } from './labels';
         <div class="viewer__frame">
           <header class="viewer__head">
             <h2 class="viewer__title" id="cert-viewer-title">{{ o.title }}</h2>
-            <button type="button" class="folio-button folio-button--small" (click)="close()"><folio-icon name="close" />Close</button>
+            <button type="button" class="folio-button folio-button--small" (click)="close()"><folio-icon name="close" />{{ 'Close' | t }}</button>
           </header>
           <folio-media class="viewer__picture" [ref]="o.ref" sizes="(min-width: 960px) 900px, 100vw" />
           <p class="viewer__caption">{{ o.issuer }} · <time [attr.datetime]="o.issuedOn">{{ o.issuedOn | date: 'd MMMM yyyy' }}</time></p>

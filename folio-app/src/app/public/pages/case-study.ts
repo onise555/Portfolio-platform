@@ -19,6 +19,8 @@ import { BoardsFacetDto, FacetBoards } from '../work/boards';
 import { Neighbours, Related } from '../work/related';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 /** A link the facts strip offers: where the work lives, plays or can be read. */
 interface FactLink { label: string; url: string; icon: IconName; primary: boolean }
@@ -53,8 +55,7 @@ interface Stage { id: string; title: string; detail: string | null }
   selector: 'folio-case-study',
   imports: [
     RouterLink, DatePipe, Icon, Media, PageState, NotFound, BlockHost, FacetPanel, FacetFilm, FacetGallery, FacetProvenance,
-    Storyboard, Systems, Related, Neighbours, TaxonomyChips, FacetBoards
-  ],
+    Storyboard, Systems, Related, Neighbours, TaxonomyChips, FacetBoards, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (item(); as w) {
@@ -73,7 +74,7 @@ interface Stage { id: string; title: string; detail: string | null }
                   </span>
                 }
                 <span>{{ years(w) }}</span>
-                @if (w.publishedAt) { <span>Published <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
+                @if (w.publishedAt) { <span>{{ 'Published' | t }} <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
               </p>
               <h1 class="study__title">{{ w.title }}</h1>
               <p class="study__lead">{{ w.summary }}</p>
@@ -85,21 +86,21 @@ interface Stage { id: string; title: string; detail: string | null }
               <folio-media class="study__hero" [ref]="c" crop="16 / 9" sizes="(min-width: 1264px) 1200px, 100vw" [priority]="true" [style.view-transition-name]="'work-' + w.id" />
             }
 
-            <section class="facts" aria-label="At a glance">
+            <section class="facts" [attr.aria-label]="'At a glance' | t">
               <dl class="facts__list">
                 @if (roles().length) {
-                  <div class="fact"><dt>Role</dt><dd>{{ roles().join(', ') }}</dd></div>
+                  <div class="fact"><dt>{{ 'Role' | t }}</dt><dd>{{ roles().join(', ') }}</dd></div>
                 }
                 @if (team(); as t) {
-                  <div class="fact"><dt>Team</dt><dd>{{ t }}</dd></div>
+                  <div class="fact"><dt>{{ 'Team' | t }}</dt><dd>{{ t }}</dd></div>
                 }
-                <div class="fact"><dt>Timeline</dt><dd>{{ timeline(w) }}</dd></div>
+                <div class="fact"><dt>{{ 'Timeline' | t }}</dt><dd>{{ timeline(w) }}</dd></div>
                 @if (stack().chips.length) {
                   <div class="fact fact--stack"><dt>{{ stack().label }}</dt><dd><folio-taxonomy-chips [items]="stack().chips" /></dd></div>
                 }
                 @if (links().length) {
                   <div class="fact fact--links">
-                    <dt class="folio-visually-hidden">Links</dt>
+                    <dt class="folio-visually-hidden">{{ 'Links' | t }}</dt>
                     <dd>
                       @for (l of links(); track l.url + l.label) {
                         <a class="folio-button folio-button--small" [class.folio-button--primary]="l.primary" [href]="l.url" rel="noopener" target="_blank">
@@ -116,16 +117,16 @@ interface Stage { id: string; title: string; detail: string | null }
 
         <div class="folio-container study__main">
           <div class="study__body">
-            <aside class="study__rail" aria-label="About this piece">
+            <aside class="study__rail" [attr.aria-label]="'About this piece' | t">
               <button type="button" class="rail__toggle" [attr.aria-expanded]="railOpen()" aria-controls="study-rail" (click)="railOpen.set(!railOpen())">
-                <span>About this piece</span><folio-icon class="rail__chev" name="chevron-down" />
+                <span>{{ 'About this piece' | t }}</span><folio-icon class="rail__chev" name="chevron-down" />
               </button>
               <div class="rail__content" id="study-rail" [class.rail__content--open]="railOpen()">
                 <folio-facet-panel [item]="w" [media]="mediaById()" [playable]="playable()" [strip]="true" />
 
                 @if (w.awards.length) {
                   <section class="rail" aria-labelledby="rail-awards">
-                    <h2 class="rail__title" id="rail-awards"><folio-icon name="award" />Awards</h2>
+                    <h2 class="rail__title" id="rail-awards"><folio-icon name="award" />{{ 'Awards' | t }}</h2>
                     <ul class="awards">
                       @for (a of w.awards; track a.title) {
                         <li class="award">
@@ -143,7 +144,7 @@ interface Stage { id: string; title: string; detail: string | null }
 
                 @if (tags().length) {
                   <section class="rail" aria-labelledby="rail-tags">
-                    <h2 class="rail__title" id="rail-tags"><folio-icon name="tag" />Filed under</h2>
+                    <h2 class="rail__title" id="rail-tags"><folio-icon name="tag" />{{ 'Filed under' | t }}</h2>
                     <p class="tags">
                       @for (t of tags(); track t.id) {
                         <a class="folio-chip" [routerLink]="['/work']" [queryParams]="withCarried({ tag: t.slug })">{{ t.name }}</a>
@@ -154,9 +155,9 @@ interface Stage { id: string; title: string; detail: string | null }
 
                 @if (stages().length) {
                   <nav class="rail" aria-labelledby="rail-toc">
-                    <h2 class="rail__title" id="rail-toc"><folio-icon name="layers" />On this page</h2>
+                    <h2 class="rail__title" id="rail-toc"><folio-icon name="layers" />{{ 'On this page' | t }}</h2>
                     <ol class="toc">
-                      <li><a [routerLink]="[]" fragment="story" queryParamsHandling="preserve"><span>The story</span></a></li>
+                      <li><a [routerLink]="[]" fragment="story" queryParamsHandling="preserve"><span>{{ 'The story' | t }}</span></a></li>
                       @for (s of stages(); track s.id) {
                         <li>
                           <a [routerLink]="[]" [fragment]="s.id" queryParamsHandling="preserve">
@@ -195,8 +196,8 @@ interface Stage { id: string; title: string; detail: string | null }
             <section class="refs" id="references" [attr.aria-labelledby]="references().length ? 'refs-title' : null" [attr.aria-label]="references().length ? null : 'Say something about this piece'">
               @if (references().length) {
                 <header class="refs__head">
-                  <h2 class="refs__title" id="refs-title">References</h2>
-                  <p class="refs__meta">{{ references().length }} {{ references().length === 1 ? 'person' : 'people' }} on this piece</p>
+                  <h2 class="refs__title" id="refs-title">{{ 'References' | t }}</h2>
+                  <p class="refs__meta">{{ references().length }} {{ references().length === 1 ? ('person' | t) : ('people' | t) }} on this piece</p>
                 </header>
                 <div class="refs__list" [class.refs__list--many]="references().length > 1">
                   @for (r of references(); track r.id; let first = $first) {
@@ -220,7 +221,7 @@ interface Stage { id: string; title: string; detail: string | null }
               }
               @if (canSay()) {
                 <p class="refs__say">
-                  <a class="folio-button" routerLink="/contact" [queryParams]="sayParams()">Say something about this piece <folio-icon name="message" /></a>
+                  <a class="folio-button" routerLink="/contact" [queryParams]="sayParams()">{{ 'Say something about this piece' | t }} <folio-icon name="message" /></a>
                 </p>
               }
             </section>
@@ -230,7 +231,7 @@ interface Stage { id: string; title: string; detail: string | null }
 
           <footer class="study__foot">
             <folio-neighbours [previous]="neighbours().previous" [next]="neighbours().next" [token]="token()" [named]="relatedIds()" />
-            <a class="folio-link study__back" [routerLink]="back()" queryParamsHandling="preserve"><folio-icon class="study__back-icon" name="arrow" />{{ token() ? 'Back to the selection' : 'Back to the work' }}</a>
+            <a class="folio-link study__back" [routerLink]="back()" queryParamsHandling="preserve"><folio-icon class="study__back-icon" name="arrow" />{{ token() ? ('Back to the selection' | t) : ('Back to the work' | t) }}</a>
           </footer>
         </div>
       </article>
@@ -241,7 +242,7 @@ interface Stage { id: string; title: string; detail: string | null }
     } @else {
       <!-- The page's own outline while the piece is on its way: the same band, the same frame, the same columns. -->
       <div class="study study--loading" aria-busy="true">
-        <p class="folio-visually-hidden" role="status">Loading the piece</p>
+        <p class="folio-visually-hidden" role="status">{{ 'Loading the piece' | t }}</p>
         <div class="study__band">
           <div class="folio-container study__open">
             <div class="study__head">
@@ -539,7 +540,7 @@ export class CaseStudy {
       ...toolChips(vocab?.tools ?? [], this.facet('Design', 'design')?.toolIds)
     ];
     const unique = chips.filter((c, i) => chips.findIndex(x => x.id === c.id) === i);
-    return { label: code?.technologyIds.length ? 'Stack' : 'Made with', chips: unique };
+    return { label: copy(code?.technologyIds.length ? 'Stack' : 'Made with'), chips: unique };
   });
 
   /** Where the work lives: the game, the film, the live site, the source, the package. */
@@ -549,13 +550,13 @@ export class CaseStudy {
     const film = this.facet('Film', 'film');
     const game = this.facet('Game', 'game');
     const play = this.playable()?.playableUrl ?? game?.playableUrl ?? null;
-    if (play) out.push({ label: 'Play', url: play, icon: 'game', primary: true });
+    if (play) out.push({ label: copy('Play'), url: play, icon: 'game', primary: true });
     // The stage carries "Watch the film" when it shows the poster alone; the strip does otherwise.
     const watchOnStage = !!film && !film.videoId && !!film.posterId && !!film.externalUrl;
-    if (film?.externalUrl && !watchOnStage) out.push({ label: 'Watch', url: film.externalUrl, icon: 'play', primary: !play });
-    if (code?.liveUrl) out.push({ label: 'Live', url: code.liveUrl, icon: 'website', primary: !play && !film?.externalUrl });
-    if (code?.repositoryUrl) out.push({ label: 'Source', url: code.repositoryUrl, icon: /github\.com/i.test(code.repositoryUrl) ? 'github' : 'code', primary: false });
-    if (code?.packageUrl) out.push({ label: 'Package', url: code.packageUrl, icon: 'download', primary: false });
+    if (film?.externalUrl && !watchOnStage) out.push({ label: copy('Watch'), url: film.externalUrl, icon: 'play', primary: !play });
+    if (code?.liveUrl) out.push({ label: copy('Live'), url: code.liveUrl, icon: 'website', primary: !play && !film?.externalUrl });
+    if (code?.repositoryUrl) out.push({ label: copy('Source'), url: code.repositoryUrl, icon: /github\.com/i.test(code.repositoryUrl) ? 'github' : 'code', primary: false });
+    if (code?.packageUrl) out.push({ label: copy('Package'), url: code.packageUrl, icon: 'download', primary: false });
     return out;
   });
 
@@ -574,16 +575,16 @@ export class CaseStudy {
     if (!w) return [];
     const out: Stage[] = [];
     const seq = this.facetOf(w, 'Sequence')?.sequence;
-    if (seq) out.push({ id: 'storyboard', title: 'Storyboard', detail: `${seq.panelCount ?? seq.panels.length} panels, ${seq.aspect.width}:${seq.aspect.height}${seq.frameRate ? `, ${seq.frameRate} fps` : ''}` });
+    if (seq) out.push({ id: 'storyboard', title: copy('Storyboard'), detail: `${seq.panelCount ?? seq.panels.length} panels, ${seq.aspect.width}:${seq.aspect.height}${seq.frameRate ? `, ${seq.frameRate} fps` : ''}` });
     const systems = this.systems().length;
-    if (systems) out.push({ id: 'systems', title: 'Systems', detail: `${systems}` });
+    if (systems) out.push({ id: 'systems', title: copy('Systems'), detail: `${systems}` });
     const gallery = this.facetOf(w, 'Gallery')?.gallery;
     const pictures = gallery ? gallery.items.filter(i => this.mediaById().has(i.mediaId)).length : 0;
-    if (pictures) out.push({ id: 'gallery', title: 'Gallery', detail: `${pictures} ${pictures === 1 ? 'picture' : 'pictures'}` });
+    if (pictures) out.push({ id: 'gallery', title: copy('Gallery'), detail: `${pictures} ${copy(pictures === 1 ? 'picture' : 'pictures')}` });
     const prov = this.facetOf(w, 'Provenance')?.provenance;
-    if (prov) out.push({ id: 'provenance', title: 'How it was made', detail: `${prov.steps.length} steps, from ${firstModel(prov)}` });
+    if (prov) out.push({ id: 'provenance', title: copy('How it was made'), detail: `${prov.steps.length} ${copy('steps')}, ${copy('from')} ${firstModel(prov)}` });
     const refs = this.references().length;
-    if (refs) out.push({ id: 'references', title: 'References', detail: `${refs}` });
+    if (refs) out.push({ id: 'references', title: copy('References'), detail: `${refs}` });
     return out;
   });
 

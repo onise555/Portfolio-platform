@@ -1,5 +1,6 @@
 import type { IconName } from 'design';
 import { AudienceLens, SectionKind } from '../../core/api/models';
+import { copy, copyLanguage } from '../copy';
 
 /**
  * The words for the contract's enumerations, in one place.
@@ -165,16 +166,17 @@ export const SOCIAL: Record<string, string> = {
   Other: 'Link'
 };
 
+/** The table's word for the key, in the site's language; the key itself when the table has none. */
 export function label(table: Record<string, string>, key: string | null | undefined): string {
   if (!key) return '';
-  return table[key] ?? key;
+  return copy(table[key] ?? key);
 }
 
 /** A language code as a reader says it: "ka" is "Georgian". The code itself when the runtime has no name for it. */
 export function languageLabel(code: string | null | undefined): string {
   if (!code) return '';
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+    return new Intl.DisplayNames([copyLanguage.current === 'ka' ? 'ka' : 'en'], { type: 'language' }).of(code) ?? code;
   } catch {
     return code;
   }
@@ -183,7 +185,7 @@ export function languageLabel(code: string | null | undefined): string {
 /** "2023 – 2025", "2024 – now", or "2024" when the end is the start. */
 export function period(start: string | null | undefined, end: string | null | undefined): string {
   const from = start ? start.slice(0, 4) : '';
-  const to = end ? end.slice(0, 4) : 'now';
+  const to = end ? end.slice(0, 4) : copy('now');
   if (!from) return '';
   return from === to ? from : `${from} – ${to}`;
 }

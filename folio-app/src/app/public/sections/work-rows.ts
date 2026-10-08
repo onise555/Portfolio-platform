@@ -7,6 +7,7 @@ import { SiteStore } from '../../core/site/site';
 import { FolioMotion } from '../composition/motion';
 import { CardCover, cardCover } from '../media/cover';
 import { FACET, label } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /** One piece as a row needs it: the words already composed for this reader, the cover resolved. */
 interface Row {
@@ -36,7 +37,7 @@ interface Row {
  */
 @Component({
   selector: 'folio-work-rows',
-  imports: [RouterLink, Icon, FolioMotion],
+  imports: [RouterLink, Icon, FolioMotion, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (skeleton() > 0) {

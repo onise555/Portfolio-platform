@@ -16,6 +16,7 @@ import { PlatformSection } from '../sections/platform-section';
 import { SectionHost } from '../sections/section-host';
 import { PageState } from './page-state';
 import { LocalTime } from '../shell/local-time';
+import { TPipe } from '../copy-pipe';
 
 /** The bio's first sentence. */
 function firstSentence(text: string | null | undefined): string | null {
@@ -42,7 +43,7 @@ function firstSentence(text: string | null | undefined): string | null {
  */
 @Component({
   selector: 'folio-home',
-  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection, LocalTime],
+  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection, LocalTime, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -63,10 +64,10 @@ function firstSentence(text: string | null | undefined): string | null {
           <div class="intro__id">
             <p class="intro__who"><b>{{ p.fullName }}</b>@if (site.profession(); as f) { <span>{{ f.title }}</span> }</p>
             @if (p.location) { <p class="intro__city">{{ p.location }}</p> }
-            <p class="intro__free intro__free--short" [class.intro__free--closed]="!open()"><i class="intro__dot" aria-hidden="true"></i>{{ open() ? 'Open to work' : 'Not available' }}</p>
+            <p class="intro__free intro__free--short" [class.intro__free--closed]="!open()"><i class="intro__dot" aria-hidden="true"></i>{{ open() ? ('Open to work' | t) : ('Not available' | t) }}</p>
           </div>
           @if (socials().length) {
-            <ul class="intro__links" aria-label="Elsewhere">
+            <ul class="intro__links" [attr.aria-label]="'Elsewhere' | t">
               @for (s of socials(); track s.url) {
                 <li>
                   <a class="intro__link" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
@@ -88,16 +89,16 @@ function firstSentence(text: string | null | undefined): string | null {
             <h1 class="intro__thesis" id="intro-title" [style.view-transition-name]="'profession-headline'">{{ thesis() }}</h1>
             @if (lede(); as l) { <p class="intro__lede">{{ l }}</p> }
             <div class="intro__actions">
-              <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">See the work <folio-icon name="arrow" /></a>
-              <a class="folio-button" routerLink="/contact" [queryParams]="site.carried()">Get in touch</a>
+              <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">{{ 'See the work' | t }} <folio-icon name="arrow" /></a>
+              <a class="folio-button" routerLink="/contact" [queryParams]="site.carried()">{{ 'Get in touch' | t }}</a>
             </div>
             @if (free(); as note) {
               <p class="intro__free" [class.intro__free--closed]="!open()"><i class="intro__dot" aria-hidden="true"></i>{{ note }}</p>
             }
           </div>
           @if (site.professions().length > 1) {
-            <nav class="intro__faces" aria-label="Viewing as">
-              <span class="intro__faces-label">Viewing as</span>
+            <nav class="intro__faces" [attr.aria-label]="'Viewing as' | t">
+              <span class="intro__faces-label">{{ 'Viewing as' | t }}</span>
               @for (f of site.professions(); track f.slug) {
                 <a class="folio-chip" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
                    [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null">{{ f.title }}</a>
@@ -112,9 +113,9 @@ function firstSentence(text: string | null | undefined): string | null {
           @case ('Work') {
             <section class="work folio-container" aria-labelledby="work-title">
               <header class="head">
-                <h2 class="head__title" id="work-title">Selected work</h2>
+                <h2 class="head__title" id="work-title">{{ 'Selected work' | t }}</h2>
                 @if (site.workTotal() > 0) {
-                  <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">All {{ site.workTotal() }} {{ site.workTotal() === 1 ? 'piece' : 'pieces' }} <folio-icon name="arrow" /></a>
+                  <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'All' | t }} {{ site.workTotal() }} {{ site.workTotal() === 1 ? ('piece' | t) : ('pieces' | t) }} <folio-icon name="arrow" /></a>
                 }
               </header>
 
@@ -127,15 +128,15 @@ function firstSentence(text: string | null | undefined): string | null {
                 }
                 @case ('failed') {
                   <div class="work__problem" role="alert">
-                    <p>The work could not be read just now.</p>
-                    <button type="button" class="folio-button" (click)="site.retry()">Try again</button>
+                    <p>{{ 'The work could not be read just now.' | t }}</p>
+                    <button type="button" class="folio-button" (click)="site.retry()">{{ 'Try again' | t }}</button>
                   </div>
                 }
                 @default {
                   @if (ringItems().length) {
-                    <folio-ring [items]="ringItems()" label="Selected work" open="Read the case study" />
+                    <folio-ring [items]="ringItems()" [label]="'Selected work' | t" [open]="'Read the case study' | t" />
                   } @else {
-                    <p class="work__empty">Nothing is published here yet.</p>
+                    <p class="work__empty">{{ 'Nothing is published here yet.' | t }}</p>
                   }
                 }
               }
@@ -150,8 +151,8 @@ function firstSentence(text: string | null | undefined): string | null {
                   <p class="film__kind">Film@if (f.length) { · {{ f.length }}}</p>
                   <p class="film__title">{{ f.title }}</p>
                   <div class="film__actions">
-                    <a class="folio-button folio-button--primary film__watch" [routerLink]="['/work', f.slug]" [queryParams]="site.carried()">Watch the case study <folio-icon name="arrow" /></a>
-                    <button type="button" class="film__toggle" (click)="toggleFilm()" [attr.aria-label]="playing() ? 'Pause the film' : 'Play the film'">
+                    <a class="folio-button folio-button--primary film__watch" [routerLink]="['/work', f.slug]" [queryParams]="site.carried()">{{ 'Watch the case study' | t }} <folio-icon name="arrow" /></a>
+                    <button type="button" class="film__toggle" (click)="toggleFilm()" [attr.aria-label]="playing() ? ('Pause the film' | t) : ('Play the film' | t)">
                       <folio-icon [name]="playing() ? 'pause' : 'play'" />
                     </button>
                   </div>
@@ -163,7 +164,7 @@ function firstSentence(text: string | null | undefined): string | null {
           @case ('Skills') {
             @if (stack().length) {
               <section class="stack folio-container" aria-labelledby="stack-title">
-                <header class="head"><h2 class="head__title head__title--small" id="stack-title">Works with</h2><a class="folio-link" routerLink="/about" [queryParams]="site.carried()" fragment="skills">Every skill <folio-icon name="arrow" /></a></header>
+                <header class="head"><h2 class="head__title head__title--small" id="stack-title">{{ 'Works with' | t }}</h2><a class="folio-link" routerLink="/about" [queryParams]="site.carried()" fragment="skills">{{ 'Every skill' | t }} <folio-icon name="arrow" /></a></header>
                 <ul class="stack__list">
                   @for (s of stack(); track s.id) {
                     <li><a class="stack__item" routerLink="/about" [queryParams]="site.carried()" fragment="skills"><folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />{{ s.name }}</a></li>
@@ -176,13 +177,13 @@ function firstSentence(text: string | null | undefined): string | null {
           @case ('Testimonials') {
             @if (reference(); as r) {
               <section class="quote folio-container" aria-labelledby="quote-title">
-                <h2 class="folio-visually-hidden" id="quote-title">A reference</h2>
+                <h2 class="folio-visually-hidden" id="quote-title">{{ 'A reference' | t }}</h2>
                 <figure class="quote__figure">
                   <blockquote class="quote__body"><p>{{ r.body }}</p></blockquote>
                   <figcaption class="quote__who">
                     <span class="quote__avatar" aria-hidden="true">{{ initialsOf(r.authorName) }}</span>
                     <span class="quote__name"><b>{{ r.authorName }}</b>@if (r.authorContext) {<span>{{ r.authorContext }}</span>}</span>
-                    <a class="folio-link quote__more" routerLink="/about" [queryParams]="site.carried()" fragment="references">All references <folio-icon name="arrow" /></a>
+                    <a class="folio-link quote__more" routerLink="/about" [queryParams]="site.carried()" fragment="references">{{ 'All references' | t }} <folio-icon name="arrow" /></a>
                   </figcaption>
                 </figure>
               </section>
@@ -201,7 +202,7 @@ function firstSentence(text: string | null | undefined): string | null {
     } @else if (site.problem()) {
       <div class="folio-container"><folio-page-state [problem]="site.problem()" shape="home" /></div>
     } @else {
-      <p class="folio-visually-hidden" role="status">Loading the portfolio</p>
+      <p class="folio-visually-hidden" role="status">{{ 'Loading the portfolio' | t }}</p>
       <div class="intro folio-container" aria-hidden="true">
         <div class="intro__left"><div class="pcard"><span class="pcard__img folio-skeleton"></span></div></div>
         <div class="intro__right"><div class="tcard tcard--sk">

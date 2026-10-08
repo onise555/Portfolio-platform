@@ -5,6 +5,7 @@ import { PortfolioSection, PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { Media } from '../media/media';
 import { AVAILABILITY, SECTION_TITLES, label, paragraphs } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.About`. Two densities, one component.
@@ -20,7 +21,7 @@ import { AVAILABILITY, SECTION_TITLES, label, paragraphs } from './labels';
  */
 @Component({
   selector: 'folio-about-section',
-  imports: [RouterLink, Media, Icon],
+  imports: [RouterLink, Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'region',
@@ -39,7 +40,7 @@ import { AVAILABILITY, SECTION_TITLES, label, paragraphs } from './labels';
         @for (p of shown(); track $index) { <p class="about__paragraph">{{ p }}</p> }
         @if (facts()) { <p class="about__facts">{{ facts() }}</p> }
         @if (all().length > 0) {
-          <a class="section__more" routerLink="/about" queryParamsHandling="preserve">More about me <folio-icon name="arrow" /></a>
+          <a class="section__more" routerLink="/about" queryParamsHandling="preserve">{{ 'More about me' | t }} <folio-icon name="arrow" /></a>
         }
       </div>
     } @else {

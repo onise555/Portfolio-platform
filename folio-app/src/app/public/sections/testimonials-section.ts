@@ -6,6 +6,7 @@ import { Feedback, PortfolioSection, WorkItemSummary } from '../../core/api/mode
 import { LoadState, SiteStore } from '../../core/site/site';
 import { SECTION_TITLES } from './labels';
 import { Icon } from 'design';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Testimonials`. Published feedback only - the route sees nothing else. Every
@@ -18,7 +19,7 @@ import { Icon } from 'design';
  */
 @Component({
   selector: 'folio-testimonials-section',
-  imports: [RouterLink, DatePipe, Icon, Pager],
+  imports: [RouterLink, DatePipe, Icon, Pager, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -51,7 +52,7 @@ import { Icon } from 'design';
               </p>
               @if (f.reply; as r) {
                 <div class="quote__reply">
-                  <p class="quote__reply-by">Reply · <time [attr.datetime]="r.at">{{ r.at | date: 'MMM yyyy' }}</time></p>
+                  <p class="quote__reply-by">{{ 'Reply ·' | t }} <time [attr.datetime]="r.at">{{ r.at | date: 'MMM yyyy' }}</time></p>
                   <p class="quote__reply-text">{{ r.text }}</p>
                 </div>
               }
@@ -59,21 +60,21 @@ import { Icon } from 'design';
           }
         </ul>
       } @else if (state() === 'loading') {
-        <div class="quote quote--lead" aria-busy="true" aria-label="References">
+        <div class="quote quote--lead" aria-busy="true" [attr.aria-label]="'References' | t">
           <span class="folio-skeleton" style="inline-size: 92%; block-size: 1.4em"></span>
           <span class="folio-skeleton" style="inline-size: 70%; block-size: 1.4em"></span>
           <span class="folio-skeleton" style="inline-size: 30%; block-size: 0.8em; margin-block-start: var(--folio-space-3)"></span>
         </div>
       } @else if (state() === 'failed') {
-        <p class="section__empty">The references could not be read just now.</p>
+        <p class="section__empty">{{ 'The references could not be read just now.' | t }}</p>
       }
       @if (teaser() && total() > shown().length) {
         <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
-          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? 'reference' : 'references' }} <folio-icon name="arrow" />
+          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? ('reference' | t) : ('references' | t) }} <folio-icon name="arrow" />
         </a>
       }
       <!-- In full, past the first page: the rest a page at a time, from the paged route. -->
-      @if (!teaser() && page(); as pg) { <folio-pager [page]="pg" label="Pages of references" previous="Earlier" next="More" (go)="go.emit($event)" /> }
+      @if (!teaser() && page(); as pg) { <folio-pager [page]="pg" [label]="'Pages of references' | t" previous="Earlier" next="More" (go)="go.emit($event)" /> }
     </div>
   `,
   styles: `

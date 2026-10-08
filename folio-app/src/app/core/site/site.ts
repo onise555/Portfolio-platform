@@ -10,6 +10,7 @@ import {
   PublicPortfolio, PublicSite, Vocabulary, WorkItemSummary
 } from '../api/models';
 import { leadFirst } from './lens';
+import { copyLanguage } from '../../public/copy';
 
 /**
  * Which portfolio this deployment shows. One owner, one site: the slug is configuration, not a
@@ -484,6 +485,8 @@ export class SiteStore {
   }
 
   constructor() {
+    // The chrome's words follow the language in the address (public/copy.ts).
+    effect(() => { copyLanguage.current = this.language() ?? 'en'; });
     effect(() => {
       const asked = asLens(this.param(LENS_PARAM));
       if (!asked || this.onCv()) return;

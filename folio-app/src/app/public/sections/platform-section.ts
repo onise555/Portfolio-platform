@@ -3,6 +3,7 @@ import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SiteStore } from '../../core/site/site';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The page as its own case study: `GET /api/v1/public/architecture`, drawn.
@@ -17,13 +18,13 @@ import { SiteStore } from '../../core/site/site';
  */
 @Component({
   selector: 'folio-platform-section',
-  imports: [DecimalPipe, DatePipe, Icon, RouterLink],
+  imports: [DecimalPipe, DatePipe, Icon, RouterLink, TPipe],
   host: { role: 'region', 'aria-labelledby': 'section-platform', id: 'platform' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './section.css',
   template: `
     @if (site.architecture(); as a) {
-      <h2 class="section__heading" id="section-platform"><folio-icon class="section__icon" name="check" />How this site is built</h2>
+      <h2 class="section__heading" id="section-platform"><folio-icon class="section__icon" name="check" />{{ 'How this site is built' | t }}</h2>
 
       <div class="section__body platform">
         <p class="platform__summary">{{ a.summary }}</p>
@@ -53,7 +54,7 @@ import { SiteStore } from '../../core/site/site';
           </ul>
         </details>
 
-        <a class="section__more" routerLink="/architecture" [queryParams]="site.carried()">More on how this site is built</a>
+        <a class="section__more" routerLink="/architecture" [queryParams]="site.carried()">{{ 'More on how this site is built' | t }}</a>
       </div>
     }
   `,

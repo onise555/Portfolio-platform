@@ -12,6 +12,7 @@ import { SiteStore } from '../../core/site/site';
 import { cardCover } from '../media/cover';
 import { Media } from '../media/media';
 import { AVAILABILITY, FACET, label } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * Provided by a page whose hero shows the lead piece (Home): the work band below then knows the
@@ -71,7 +72,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
  */
 @Component({
   selector: 'folio-hero',
-  imports: [RouterLink, DecimalPipe, Icon, Media],
+  imports: [RouterLink, DecimalPipe, Icon, Media, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', 'aria-labelledby': 'hero-title', '[class.hero--solo]': 'solo()' },
   template: `
@@ -98,14 +99,14 @@ function teaser(text: string | null | undefined, max = 220): string | null {
         </p>
 
         <div class="hero__actions">
-          <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">See the work</a>
-          <a class="folio-button folio-button--secondary" routerLink="/contact" [queryParams]="site.carried()">Get in touch</a>
+          <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">{{ 'See the work' | t }}</a>
+          <a class="folio-button folio-button--secondary" routerLink="/contact" [queryParams]="site.carried()">{{ 'Get in touch' | t }}</a>
         </div>
 
         @if (engineer() && site.architecture(); as a) {
           <p class="hero__proof">
             <span>This page runs on its own platform: {{ a.layers.length }} layers, {{ a.totalChecks | number }} checks.</span>
-            <a class="folio-link" routerLink="/architecture" [queryParams]="site.carried()">How this site is built <folio-icon name="arrow" /></a>
+            <a class="folio-link" routerLink="/architecture" [queryParams]="site.carried()">{{ 'How this site is built' | t }} <folio-icon name="arrow" /></a>
           </p>
         }
       </div>
@@ -139,7 +140,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
             @for (m of l.meta; track $index) { <span>{{ m }}</span> }
             @if (film()) {
               <button type="button" class="hero__play folio-button folio-button--ghost folio-button--small folio-button--icon"
-                      [attr.aria-label]="playing() ? 'Pause the film' : 'Play the film'" (click)="toggle()">
+                      [attr.aria-label]="playing() ? ('Pause the film' | t) : ('Play the film' | t)" (click)="toggle()">
                 <folio-icon [name]="playing() ? 'pause' : 'play'" />
               </button>
             }

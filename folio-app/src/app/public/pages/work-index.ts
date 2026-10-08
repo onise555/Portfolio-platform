@@ -11,6 +11,8 @@ import { SeoWriter } from '../../core/site/seo';
 import { FACET, FACET_ICON, facetKinds, label } from '../sections/labels';
 import { WorkRows } from '../sections/work-rows';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 /** One filter pill: its words, whether it is the chosen one, and the query it sets. */
 interface Pill { label: string; on: boolean; params: Record<string, string | null>; remove?: boolean }
@@ -32,7 +34,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkRows, RouterLink, PageState, Icon, NgTemplateOutlet],
+  imports: [WorkRows, RouterLink, PageState, Icon, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'folio-container' },
   template: `
@@ -40,14 +42,14 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       <div class="index__titles">
         <h1 class="index__title">Work</h1>
         @if (page(); as p) {
-          <p class="index__count">{{ p.totalCount }} {{ p.totalCount === 1 ? 'piece' : 'pieces' }}</p>
+          <p class="index__count">{{ p.totalCount }} {{ p.totalCount === 1 ? ('piece' | t) : ('pieces' | t) }}</p>
         } @else if (!problem()) {
           <span class="index__count index__count--sk folio-skeleton" aria-hidden="true"></span>
         }
       </div>
-      <nav class="index__views" aria-label="Show the work as">
-        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />Grid</a>
-        <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null"><folio-icon name="menu" />List</a>
+      <nav class="index__views" [attr.aria-label]="'Show the work as' | t">
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />{{ 'Grid' | t }}</a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null"><folio-icon name="menu" />{{ 'List' | t }}</a>
       </nav>
     </header>
 
@@ -61,7 +63,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     @if (groups().length) {
       <div class="index__bar">
         <!-- A wide screen: a labelled row for each kind of filter. -->
-        <nav class="filters filters--wide" aria-label="Narrow the work">
+        <nav class="filters filters--wide" [attr.aria-label]="'Narrow the work' | t">
           @for (g of groups(); track g.key) {
             <div class="filters__group" role="group" [attr.aria-label]="g.label">
               <span class="filters__label" aria-hidden="true">{{ g.label }}</span>
@@ -69,12 +71,12 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
             </div>
           }
           @if (filtered()) {
-            <a class="folio-button folio-button--ghost folio-button--small filters__clear" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">Clear filters</a>
+            <a class="folio-button folio-button--ghost folio-button--small filters__clear" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear filters' | t }}</a>
           }
         </nav>
 
         <!-- A phone: one row that scrolls sideways - the sheet's button, the kinds, and whatever else is chosen. -->
-        <nav class="filters filters--narrow" aria-label="Narrow the work">
+        <nav class="filters filters--narrow" [attr.aria-label]="'Narrow the work' | t">
           <button type="button" class="folio-chip filters__open" aria-haspopup="dialog" (click)="openSheet()">
             <folio-icon name="filter" />Filters@if (activeCount()) {<span class="filters__n">{{ activeCount() }}</span>}
           </button>
@@ -91,8 +93,8 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       <dialog #sheet class="sheet" aria-labelledby="sheet-title" (click)="backdrop($event)">
         <div class="sheet__inner">
           <header class="sheet__head">
-            <h2 class="sheet__title" id="sheet-title">Filters</h2>
-            <button type="button" class="folio-button folio-button--ghost folio-button--icon" aria-label="Close the filters" (click)="closeSheet()"><folio-icon name="close" /></button>
+            <h2 class="sheet__title" id="sheet-title">{{ 'Filters' | t }}</h2>
+            <button type="button" class="folio-button folio-button--ghost folio-button--icon" [attr.aria-label]="'Close the filters' | t" (click)="closeSheet()"><folio-icon name="close" /></button>
           </header>
           <div class="sheet__body">
             @for (g of groups(); track g.key) {
@@ -104,10 +106,10 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
           </div>
           <footer class="sheet__foot">
             @if (filtered()) {
-              <a class="folio-button folio-button--ghost" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">Clear</a>
+              <a class="folio-button folio-button--ghost" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear' | t }}</a>
             }
             <button type="button" class="folio-button folio-button--primary" (click)="closeSheet()">
-              @if (page(); as p) { Show {{ p.totalCount }} {{ p.totalCount === 1 ? 'piece' : 'pieces' }} } @else { Show the work }
+              @if (page(); as p) { {{ 'Show' | t }} {{ p.totalCount }} {{ p.totalCount === 1 ? ('piece' | t) : ('pieces' | t) }} } @else { {{ 'Show the work' | t }} }
             </button>
           </footer>
         </div>
@@ -117,17 +119,17 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     @if (unknown(); as u) {
       <div class="index__empty">
         <p class="index__empty-line">There is no {{ u.what }} called “{{ u.slug }}” here.</p>
-        <p class="index__empty-note">It may have been renamed since the link was made.</p>
-        <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">Show every piece</a>
+        <p class="index__empty-note">{{ 'It may have been renamed since the link was made.' | t }}</p>
+        <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Show every piece' | t }}</a>
       </div>
     } @else if (page(); as p) {
       @if (p.items.length) {
         <folio-work-rows class="index__rows" [items]="p.items" [view]="view()" [level]="2" [eager]="p.pageNumber === 1" />
 
         @if (pages().length) {
-          <nav class="pager" aria-label="Pages of work">
+          <nav class="pager" [attr.aria-label]="'Pages of work' | t">
             @if (p.hasPrevious) {
-              <a class="folio-button folio-button--secondary folio-button--small folio-button--icon" routerLink="/work" [queryParams]="{ page: p.pageNumber - 1 === 1 ? null : p.pageNumber - 1 }" queryParamsHandling="merge" rel="prev" aria-label="Previous page"><folio-icon name="chevron-left" /></a>
+              <a class="folio-button folio-button--secondary folio-button--small folio-button--icon" routerLink="/work" [queryParams]="{ page: p.pageNumber - 1 === 1 ? null : p.pageNumber - 1 }" queryParamsHandling="merge" rel="prev" [attr.aria-label]="'Previous page' | t"><folio-icon name="chevron-left" /></a>
             } @else {
               <span class="folio-button folio-button--secondary folio-button--small folio-button--icon" aria-disabled="true" aria-hidden="true"><folio-icon name="chevron-left" /></span>
             }
@@ -144,7 +146,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
               }
             </ol>
             @if (p.hasNext) {
-              <a class="folio-button folio-button--secondary folio-button--small folio-button--icon" routerLink="/work" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge" rel="next" aria-label="Next page"><folio-icon name="chevron-right" /></a>
+              <a class="folio-button folio-button--secondary folio-button--small folio-button--icon" routerLink="/work" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge" rel="next" [attr.aria-label]="'Next page' | t"><folio-icon name="chevron-right" /></a>
             } @else {
               <span class="folio-button folio-button--secondary folio-button--small folio-button--icon" aria-disabled="true" aria-hidden="true"><folio-icon name="chevron-right" /></span>
             }
@@ -155,15 +157,15 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         <div class="index__empty">
           @if (filtered()) {
             <p class="index__empty-line">Nothing under {{ filterWords() }} yet.</p>
-            <p class="index__empty-note">The filters are narrower than the work. Clear them to see every piece.</p>
-            <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">Clear the filters</a>
+            <p class="index__empty-note">{{ 'The filters are narrower than the work. Clear them to see every piece.' | t }}</p>
+            <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear the filters' | t }}</a>
           } @else if (site.profession(); as face) {
             <p class="index__empty-line">Nothing is published as {{ face.title }} yet.</p>
-            <p class="index__empty-note">The other sides of the portfolio have work up.</p>
-            <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="everyFace()">See every piece</a>
+            <p class="index__empty-note">{{ 'The other sides of the portfolio have work up.' | t }}</p>
+            <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="everyFace()">{{ 'See every piece' | t }}</a>
           } @else {
-            <p class="index__empty-line">Nothing is published yet.</p>
-            <p class="index__empty-note">The rest of the portfolio is a page away.</p>
+            <p class="index__empty-line">{{ 'Nothing is published yet.' | t }}</p>
+            <p class="index__empty-note">{{ 'The rest of the portfolio is a page away.' | t }}</p>
             <a class="folio-button folio-button--secondary" routerLink="/about" [queryParams]="site.carried()">About</a>
           }
         </div>
@@ -171,7 +173,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     } @else if (problem()) {
       <folio-page-state [problem]="problem()" [retry]="again" shape="grid" />
     } @else {
-      <p class="folio-visually-hidden" role="status">Loading the work</p>
+      <p class="folio-visually-hidden" role="status">{{ 'Loading the work' | t }}</p>
       <folio-work-rows class="index__rows" [skeleton]="6" [view]="view()" [level]="2" />
     }
   `,
@@ -393,22 +395,22 @@ export class WorkIndex {
     const groups: FilterGroup[] = [];
     const facet = this.facet();
     if (this.facets().length > 1 || facet) {
-      groups.push({ key: 'facet', label: 'Type', pills: [
-        { label: 'All', on: !facet, params: { facet: null, page: null } },
+      groups.push({ key: 'facet', label: copy('Type'), pills: [
+        { label: copy('All'), on: !facet, params: { facet: null, page: null } },
         ...this.facets().map(f => ({ label: this.facetLabel(f), on: facet === f, params: { facet: f, page: null } }))
       ] });
     }
     const discipline = this.discipline();
     if (this.practices().length > 1) {
-      groups.push({ key: 'discipline', label: 'Practice', pills: [
-        { label: 'All', on: !discipline, params: { discipline: null, page: null } },
+      groups.push({ key: 'discipline', label: copy('Practice'), pills: [
+        { label: copy('All'), on: !discipline, params: { discipline: null, page: null } },
         ...this.practices().map(d => ({ label: d.name, on: discipline === d.slug, params: { discipline: d.slug, page: null } }))
       ] });
     }
     const tag = this.tag();
     if (this.tags().length) {
-      groups.push({ key: 'tag', label: 'Tag', pills: [
-        { label: 'All', on: !tag, params: { tag: null, page: null } },
+      groups.push({ key: 'tag', label: copy('Tag'), pills: [
+        { label: copy('All'), on: !tag, params: { tag: null, page: null } },
         ...this.tags().map(t => ({ label: t.name, on: tag === t.slug, params: { tag: t.slug, page: null } }))
       ] });
     }
@@ -422,7 +424,7 @@ export class WorkIndex {
   readonly chosen = computed<Pill[]>(() =>
     this.groups()
       .filter(g => g.key !== 'facet')
-      .flatMap(g => g.pills.filter(p => p.on && p.label !== 'All').map(p => ({ ...p, params: { [g.key]: null, page: null }, remove: true })))
+      .flatMap(g => g.pills.filter(p => p.on && p.label !== copy('All')).map(p => ({ ...p, params: { [g.key]: null, page: null }, remove: true })))
   );
 
   readonly activeCount = computed(() => [this.facet(), this.discipline(), this.tag()].filter(Boolean).length);

@@ -8,6 +8,7 @@ import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
 import { SearchState } from '../search/search';
+import { TPipe } from '../copy-pipe';
 
 /** How many redirects one miss may follow before it is admitted as a miss. */
 const MAX_HOPS = 3;
@@ -28,27 +29,27 @@ const MAX_HOPS = 3;
  */
 @Component({
   selector: 'folio-not-found',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (moving()) {
       <div class="nf nf--moving" aria-busy="true">
-        <p class="folio-visually-hidden" role="status">Following the address to where it moved</p>
+        <p class="folio-visually-hidden" role="status">{{ 'Following the address to where it moved' | t }}</p>
         <span class="folio-skeleton nf__sk nf__sk--title"></span>
         <span class="folio-skeleton nf__sk nf__sk--line"></span>
       </div>
     } @else {
       <section class="nf" aria-labelledby="nf-title">
         <p class="nf__code">404</p>
-        <h1 class="nf__title" id="nf-title">Nothing at this address.</h1>
-        <p class="nf__text">It may have moved, or it was never written. Search the work, or go on from here.</p>
+        <h1 class="nf__title" id="nf-title">{{ 'Nothing at this address.' | t }}</h1>
+        <p class="nf__text">{{ 'It may have moved, or it was never written. Search the work, or go on from here.' | t }}</p>
         <div class="nf__actions">
           <button type="button" class="folio-button folio-button--primary" (click)="search.open.set(true)" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-            <folio-icon name="search" />Search the work
+            <folio-icon name="search" />{{ 'Search the work' | t }}
           </button>
         </div>
-        <nav class="nf__links" aria-label="Onward">
-          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">The work <folio-icon name="arrow" /></a>
+        <nav class="nf__links" [attr.aria-label]="'Onward' | t">
+          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'The work' | t }} <folio-icon name="arrow" /></a>
           <a class="folio-link" routerLink="/about" [queryParams]="site.carried()">About {{ site.ownerName() ?? 'me' }} <folio-icon name="arrow" /></a>
           <a class="folio-link" routerLink="/" [queryParams]="site.carried()">Home <folio-icon name="arrow" /></a>
         </nav>

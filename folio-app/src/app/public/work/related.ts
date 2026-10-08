@@ -6,6 +6,7 @@ import { CoverImage, RelatedWork, WorkItemSummary } from '../../core/api/models'
 import { SiteStore } from '../../core/site/site';
 import { CardCover, cardCover } from '../media/cover';
 import { FACET, label } from '../sections/labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * A cover as a related piece or a neighbour draws it: the picture at a fixed frame, its
@@ -13,6 +14,7 @@ import { FACET, label } from '../sections/labels';
  */
 @Component({
   selector: 'folio-cover-frame',
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.background-color]': 'cover()?.color ?? null', '[style.background-image]': 'blur()' },
   template: `
@@ -44,12 +46,12 @@ export class CoverFrame {
  */
 @Component({
   selector: 'folio-related',
-  imports: [RouterLink, Icon, CoverFrame],
+  imports: [RouterLink, Icon, CoverFrame, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
       <section class="related" aria-labelledby="related-title">
-        <h2 class="related__title" id="related-title">Related</h2>
+        <h2 class="related__title" id="related-title">{{ 'Related' | t }}</h2>
         <ul class="related__grid" role="list">
           @for (r of items(); track r.id) {
             <li>
@@ -57,12 +59,12 @@ export class CoverFrame {
                 <a class="piece__link" [routerLink]="['/work', r.slug]" [queryParams]="site.carried()">
                   <folio-cover-frame class="piece__cover" [cover]="cover(r.coverImage)" [style.view-transition-name]="'work-' + r.id" />
                   <p class="piece__meta">
-                    @if (r.isCrossDiscipline) { <span class="piece__cross">From another discipline</span> }
+                    @if (r.isCrossDiscipline) { <span class="piece__cross">{{ 'From another discipline' | t }}</span> }
                     <span>{{ r.reason }}</span>
                   </p>
                   <h3 class="piece__title">{{ r.title }}</h3>
                   <p class="piece__summary">{{ r.summary }}</p>
-                  <span class="piece__more" aria-hidden="true">Read the case study<folio-icon name="arrow" /></span>
+                  <span class="piece__more" aria-hidden="true">{{ 'Read the case study' | t }}<folio-icon name="arrow" /></span>
                 </a>
               </article>
             </li>
@@ -110,11 +112,11 @@ export class Related {
  */
 @Component({
   selector: 'folio-neighbours',
-  imports: [RouterLink, Icon, CoverFrame],
+  imports: [RouterLink, Icon, CoverFrame, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (previous() || next()) {
-      <nav class="near" aria-label="More work">
+      <nav class="near" [attr.aria-label]="'More work' | t">
         @for (n of both(); track n.dir) {
           @if (n.piece; as w) {
             <a class="near__link" [class.near__link--next]="n.dir === 'next'" [routerLink]="link(w)" [queryParams]="token() ? null : site.carried()">
@@ -123,7 +125,7 @@ export class Related {
               <span class="near__words">
                 <span class="near__dir">
                   @if (n.dir === 'previous') { <folio-icon class="near__back" name="arrow" /> }
-                  {{ n.dir === 'previous' ? 'Previous' : 'Next' }}
+                  {{ n.dir === 'previous' ? ('Previous' | t) : ('Next' | t) }}
                   @if (n.dir === 'next') { <folio-icon name="arrow" /> }
                 </span>
                 <span class="near__title">{{ w.title }}</span>

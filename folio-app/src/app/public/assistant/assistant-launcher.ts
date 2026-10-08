@@ -9,6 +9,7 @@ import { ApiProblem } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { VisitBeacon } from '../../core/site/visits';
 import { AssistantClient, Conversation, PendingAction, ToolOutcome } from './assistant-client';
+import { TPipe } from '../copy-pipe';
 
 interface Turn {
   role: 'visitor' | 'assistant';
@@ -50,7 +51,7 @@ const MAX_TEXT = 2000;
  */
 @Component({
   selector: 'folio-assistant-launcher',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'escape()' },
   template: `
@@ -58,24 +59,24 @@ const MAX_TEXT = 2000;
       @if (open()) {
         <section class="panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
           <header class="panel__head">
-            <h2 class="panel__title" id="assistant-title"><span class="panel__dot" aria-hidden="true"></span>Ask about my work</h2>
-            <button class="folio-button folio-button--ghost folio-button--icon folio-button--small" type="button" (click)="close()" aria-label="Close the assistant"><folio-icon name="close" /></button>
+            <h2 class="panel__title" id="assistant-title"><span class="panel__dot" aria-hidden="true"></span>{{ 'Ask about my work' | t }}</h2>
+            <button class="folio-button folio-button--ghost folio-button--icon folio-button--small" type="button" (click)="close()" [attr.aria-label]="'Close the assistant' | t"><folio-icon name="close" /></button>
           </header>
 
           <div class="log" role="log" aria-live="polite" #log>
             @if (!turns().length) {
-              <p class="hint">Ask about a project, a technology or a way of working. Answers come from the published work, with the pieces they came from.</p>
+              <p class="hint">{{ 'Ask about a project, a technology or a way of working. Answers come from the published work, with the pieces they came from.' | t }}</p>
             }
             @for (t of turns(); track $index) {
               <div class="turn" [class.turn--visitor]="t.role === 'visitor'" [class.turn--assistant]="t.role === 'assistant'">
                 @if (t.text) {
                   <p class="bubble">{{ t.text }}</p>
                 } @else if (busy() && $last) {
-                  <p class="bubble bubble--wait"><span class="folio-visually-hidden">Looking through the work</span><i></i><i></i><i></i></p>
+                  <p class="bubble bubble--wait"><span class="folio-visually-hidden">{{ 'Looking through the work' | t }}</span><i></i><i></i><i></i></p>
                 }
 
                 @if (t.citations.length) {
-                  <ul class="sources" aria-label="From">
+                  <ul class="sources" [attr.aria-label]="'From' | t">
                     @for (c of t.citations; track c) {
                       <li><a class="source" [routerLink]="c" (click)="close()"><folio-icon name="page" /><span>{{ titleOf(c) }}</span></a></li>
                     }
@@ -87,17 +88,17 @@ const MAX_TEXT = 2000;
                     <p class="proposal__what">{{ describe(p) }}</p>
                     @if (t.decided === null) {
                       <div class="actions">
-                        <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)"><folio-icon name="check" />Yes, do it</button>
+                        <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)"><folio-icon name="check" />{{ 'Yes, do it' | t }}</button>
                         <button class="folio-button folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, false)">No</button>
                       </div>
                     } @else if (t.decided === 'declined') {
-                      <p class="proposal__done">Left as it is.</p>
+                      <p class="proposal__done">{{ 'Left as it is.' | t }}</p>
                     }
                   </div>
                 }
 
                 @if (t.outcome; as o) {
-                  <p class="proposal__done"><folio-icon name="check-circle" />{{ o.summary }}@if (o.url) { <a class="folio-link" [href]="o.url">Open it <folio-icon name="arrow" /></a> }</p>
+                  <p class="proposal__done"><folio-icon name="check-circle" />{{ o.summary }}@if (o.url) { <a class="folio-link" [href]="o.url">{{ 'Open it' | t }} <folio-icon name="arrow" /></a> }</p>
                 }
               </div>
             }
@@ -107,57 +108,57 @@ const MAX_TEXT = 2000;
 
           @if (handoff() === 'closed') {
             <form class="ask" (submit)="$event.preventDefault(); send()">
-              <label class="folio-visually-hidden" for="assistant-question">Your question</label>
+              <label class="folio-visually-hidden" for="assistant-question">{{ 'Your question' | t }}</label>
               <textarea id="assistant-question" class="folio-textarea ask__box" rows="2" [attr.maxlength]="maxText" #question
                 [value]="draft()" (input)="draft.set(question.value)" (keydown.enter)="enter($event)"
-                [disabled]="gone()" placeholder="What did you build in Unity?"></textarea>
-              <button class="folio-button folio-button--primary folio-button--icon" type="submit" [disabled]="busy() || gone() || !draft().trim()" [attr.aria-busy]="busy() || null" aria-label="Ask">
+                [disabled]="gone()" [placeholder]="'What did you build in Unity?' | t"></textarea>
+              <button class="folio-button folio-button--primary folio-button--icon" type="submit" [disabled]="busy() || gone() || !draft().trim()" [attr.aria-busy]="busy() || null" [attr.aria-label]="'Ask' | t">
                 @if (!busy()) { <folio-icon name="send" /> }
               </button>
             </form>
             <div class="foot">
               <button class="folio-button folio-button--ghost folio-button--small foot__handoff" type="button" (click)="handoff.set('open')" [disabled]="gone()"><folio-icon name="mail" />Pass a message on to {{ firstName() }}</button>
-              <p class="foot__note">The owner can read what is asked here, never who asked.</p>
+              <p class="foot__note">{{ 'The owner can read what is asked here, never who asked.' | t }}</p>
             </div>
           } @else if (handoff() === 'sent') {
             <div class="done" role="status">
               <folio-icon class="done__mark" name="check-circle" />
               <p class="done__text">Passed on, with the last few turns of this conversation. {{ firstName() }} reads every message; with an email, the answer comes there.</p>
-              <button class="folio-button folio-button--small" type="button" (click)="handoff.set('closed')">Back to the questions</button>
+              <button class="folio-button folio-button--small" type="button" (click)="handoff.set('closed')">{{ 'Back to the questions' | t }}</button>
             </div>
           } @else {
             <form class="handoff" (submit)="$event.preventDefault(); passOn()">
               <p class="hint">A message for {{ firstName() }}, with this conversation's last few turns attached so it reads in context.</p>
               <div class="folio-field">
-                <label class="folio-field__label" for="handoff-name">Your name <span class="opt">optional</span></label>
+                <label class="folio-field__label" for="handoff-name">{{ 'Your name' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
                 <input id="handoff-name" class="folio-input" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
               </div>
               <div class="folio-field">
-                <label class="folio-field__label" for="handoff-email">Email <span class="opt">optional</span></label>
+                <label class="folio-field__label" for="handoff-email">{{ 'Email' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
                 <input id="handoff-email" class="folio-input" type="email" autocomplete="email" [attr.maxlength]="254" #email [value]="mail()" (input)="mail.set(email.value)"
                        [attr.aria-invalid]="mailBad() || null" [attr.aria-describedby]="mailBad() ? 'handoff-email-error' : 'handoff-email-help'" (blur)="mailLeft.set(true)" />
                 @if (mailBad()) {
-                  <p class="folio-field__error" id="handoff-email-error">That does not look like an email address. Leave it empty, or check it.</p>
+                  <p class="folio-field__error" id="handoff-email-error">{{ 'That does not look like an email address. Leave it empty, or check it.' | t }}</p>
                 } @else {
-                  <p class="folio-field__help" id="handoff-email-help">So the answer can reach you.</p>
+                  <p class="folio-field__help" id="handoff-email-help">{{ 'So the answer can reach you.' | t }}</p>
                 }
               </div>
               <div class="folio-field">
-                <label class="folio-field__label" for="handoff-message">Message</label>
+                <label class="folio-field__label" for="handoff-message">{{ 'Message' | t }}</label>
                 <textarea id="handoff-message" class="folio-textarea" rows="3" [attr.maxlength]="maxText" #message [value]="note()" (input)="note.set(message.value)" required></textarea>
               </div>
               <div class="actions">
                 <button class="folio-button folio-button--primary" type="submit" [disabled]="handoff() === 'sending' || !note().trim()" [attr.aria-busy]="handoff() === 'sending' || null">
-                  {{ handoff() === 'sending' ? 'Passing it on' : 'Pass it on' }}
+                  {{ handoff() === 'sending' ? ('Passing it on' | t) : ('Pass it on' | t) }}
                 </button>
-                <button class="folio-button folio-button--ghost" type="button" (click)="handoff.set('closed')" [disabled]="handoff() === 'sending'">Cancel</button>
+                <button class="folio-button folio-button--ghost" type="button" (click)="handoff.set('closed')" [disabled]="handoff() === 'sending'">{{ 'Cancel' | t }}</button>
               </div>
             </form>
           }
         </section>
       } @else if (!gone()) {
         <button class="launcher" type="button" (click)="show()" #launcher aria-haspopup="dialog">
-          <span class="launcher__dot" aria-hidden="true"></span>Ask about my work
+          <span class="launcher__dot" aria-hidden="true"></span>{{ 'Ask about my work' | t }}
         </button>
       }
     }

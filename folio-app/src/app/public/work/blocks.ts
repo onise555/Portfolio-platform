@@ -9,6 +9,7 @@ import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
 import { FolioMotion } from '../composition/motion';
 import { Media } from '../media/media';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The eight block kinds, each drawn as itself, and the host that lays them out.
@@ -45,6 +46,7 @@ export const CODE_PANEL_DARK = `
 
 @Component({
   selector: 'folio-block-text',
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The prose arrives as HTML, which emulated encapsulation never marks; the rules are scoped
   // by the element's own name instead.
@@ -114,7 +116,7 @@ export class BlockText {
  */
 @Component({
   selector: 'folio-block-media',
-  imports: [Media],
+  imports: [Media, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ref(); as m) {
@@ -158,14 +160,14 @@ export class BlockMedia {
  */
 @Component({
   selector: 'folio-block-code',
-  imports: [Icon],
+  imports: [Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <figure class="code" [class.code--reveal]="block().scrollReveal" [class.code--shown]="shown()">
       <figcaption class="code__bar">
         <span class="code__lang">{{ block().language || 'Code' }}</span>
-        <button type="button" class="code__copy" (click)="copy()" [attr.aria-label]="copied() ? 'Copied' : 'Copy the code'">
-          <folio-icon [name]="copied() ? 'check' : 'copy'" /><span aria-hidden="true">{{ copied() ? 'Copied' : 'Copy' }}</span>
+        <button type="button" class="code__copy" (click)="copy()" [attr.aria-label]="copied() ? ('Copied' | t) : ('Copy the code' | t)">
+          <folio-icon [name]="copied() ? 'check' : 'copy'" /><span aria-hidden="true">{{ copied() ? ('Copied' | t) : ('Copy' | t) }}</span>
         </button>
         <span class="sr" role="status">{{ copied() ? 'Copied to the clipboard' : '' }}</span>
       </figcaption>
@@ -324,14 +326,14 @@ function edgeParts(line: string): { nodes: string[]; note: string | null } | nul
  */
 @Component({
   selector: 'folio-block-diagram',
-  imports: [Icon],
+  imports: [Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
     <figure class="diagram">
       @if (b.steps?.length) {
         @if (b.interactive) {
-          <div class="diagram__steps" role="group" aria-label="Diagram steps">
+          <div class="diagram__steps" role="group" [attr.aria-label]="'Diagram steps' | t">
             @for (s of b.steps; track $index; let i = $index) {
               <button type="button" class="diagram__step" [class.diagram__step--on]="step() === i" [attr.aria-pressed]="step() === i" [attr.aria-label]="'Step ' + (i + 1) + ' of ' + b.steps!.length" (click)="step.set(i)">{{ i + 1 }}</button>
             }
@@ -364,7 +366,7 @@ function edgeParts(line: string): { nodes: string[]; note: string | null } | nul
             }
           </ol>
           <details class="diagram__raw">
-            <summary><folio-icon name="chevron-right" class="diagram__chev" />The diagram's source</summary>
+            <summary><folio-icon name="chevron-right" class="diagram__chev" />{{ "The diagram's source" | t }}</summary>
             <pre class="diagram__source">{{ b.diagramSource }}</pre>
           </details>
         } @else {
@@ -442,7 +444,7 @@ export class BlockDiagram {
  */
 @Component({
   selector: 'folio-block-compare',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -451,26 +453,26 @@ export class BlockDiagram {
         <figure class="compare">
           @if (b.comparisonMode === 'SideBySide') {
             <div class="compare__pair">
-              <div class="compare__cell"><folio-media [ref]="before" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">Before</span></div>
-              <div class="compare__cell"><folio-media [ref]="after" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">After</span></div>
+              <div class="compare__cell"><folio-media [ref]="before" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">{{ 'Before' | t }}</span></div>
+              <div class="compare__cell"><folio-media [ref]="after" sizes="(min-width: 1024px) 400px, 50vw" /><span class="compare__tag">{{ 'After' | t }}</span></div>
             </div>
           } @else if (b.comparisonMode === 'Toggle') {
             <div class="compare__stage">
               <folio-media [ref]="toggled() ? after : before" sizes="(min-width: 1024px) 800px, 100vw" />
-              <span class="compare__tag" aria-live="polite">{{ toggled() ? 'After' : 'Before' }}</span>
+              <span class="compare__tag" aria-live="polite">{{ toggled() ? ('After' | t) : ('Before' | t) }}</span>
             </div>
             <button type="button" class="folio-button folio-button--small compare__toggle" [attr.aria-pressed]="toggled()" (click)="toggled.set(!toggled())">
-              <folio-icon name="refresh" />{{ toggled() ? 'Show before' : 'Show after' }}
+              <folio-icon name="refresh" />{{ toggled() ? ('Show before' | t) : ('Show after' | t) }}
             </button>
           } @else {
             <div class="compare__stage compare__stage--slide" [style.--cut]="cut()">
               <folio-media class="compare__after" [ref]="after" sizes="(min-width: 1024px) 800px, 100vw" />
               <folio-media class="compare__before" [ref]="before" sizes="(min-width: 1024px) 800px, 100vw" />
-              <span class="compare__tag compare__tag--before" aria-hidden="true">Before</span>
-              <span class="compare__tag compare__tag--after" aria-hidden="true">After</span>
+              <span class="compare__tag compare__tag--before" aria-hidden="true">{{ 'Before' | t }}</span>
+              <span class="compare__tag compare__tag--after" aria-hidden="true">{{ 'After' | t }}</span>
               <span class="compare__divider" aria-hidden="true"><span class="compare__handle"><folio-icon name="chevron-left" /><folio-icon name="chevron-right" /></span></span>
               <input class="compare__range" type="range" min="0" max="100" [value]="cut()" (input)="setCut($event)"
-                     aria-label="Before and after" [attr.aria-valuetext]="valueText()" />
+                     [attr.aria-label]="'Before and after' | t" [attr.aria-valuetext]="valueText()" />
             </div>
           }
           @if (b.caption) { <figcaption>{{ b.caption }}</figcaption> }
@@ -536,22 +538,22 @@ export class BlockCompare {
  */
 @Component({
   selector: 'folio-block-decision',
-  imports: [Icon],
+  imports: [Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
     <section class="decision" [attr.aria-label]="b.title ? null : 'Decision'" [attr.aria-labelledby]="b.title ? headingId : null">
-      <p class="decision__label"><folio-icon name="route" />Decision</p>
+      <p class="decision__label"><folio-icon name="route" />{{ 'Decision' | t }}</p>
       @if (b.title) { <h3 class="decision__title" [id]="headingId">{{ b.title }}</h3> }
       @if (b.context) { <p class="decision__context">{{ b.context }}</p> }
       @if (b.choice) {
         <div class="decision__choice">
           <folio-icon class="decision__mark" name="check-circle" />
-          <div><p class="decision__k">Chosen</p><p class="decision__chosen">{{ b.choice }}</p></div>
+          <div><p class="decision__k">{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
         </div>
       }
       @if (b.tradeoff) {
-        <div class="decision__cost"><p class="decision__k">The cost</p><p>{{ b.tradeoff }}</p></div>
+        <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
       }
     </section>
   `,
@@ -593,6 +595,7 @@ export class BlockDecision {
 /** The numbers set big, each with its label beneath - read in a glance, a rule above the row. */
 @Component({
   selector: 'folio-block-metrics',
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dl class="metrics">
@@ -664,7 +667,7 @@ export function playableVideo(url: string | null | undefined): PlayableVideo | n
  */
 @Component({
   selector: 'folio-block-embed',
-  imports: [Media, Icon],
+  imports: [Media, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -790,7 +793,7 @@ export class BlockEmbed {
  */
 @Component({
   selector: 'folio-block-host',
-  imports: [BlockText, BlockMedia, BlockCode, BlockDiagram, BlockCompare, BlockDecision, BlockMetrics, BlockEmbed, FolioMotion],
+  imports: [BlockText, BlockMedia, BlockCode, BlockDiagram, BlockCompare, BlockDecision, BlockMetrics, BlockEmbed, FolioMotion, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': 'layoutClass()' },
   template: `

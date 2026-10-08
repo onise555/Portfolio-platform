@@ -13,6 +13,7 @@ import { cardCover } from '../media/cover';
 import { FACET, WORK_HEADINGS, facetKinds, label } from './labels';
 import { HERO_SHOWS_LEAD } from './hero';
 import { WorkRows } from './work-rows';
+import { TPipe } from '../copy-pipe';
 
 /** A narrowed section's own read, and where it stands. */
 interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
@@ -40,7 +41,7 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
  */
 @Component({
   selector: 'folio-work-section',
-  imports: [WorkCard, WorkRows, RouterLink, Icon, FolioMotion],
+  imports: [WorkCard, WorkRows, RouterLink, Icon, FolioMotion, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", class: 'section--teaser', '[class.section--wide]': '!composed()' },
   styleUrl: './section.css',
@@ -50,13 +51,13 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
     <div class="section__body">
       @switch (state()) {
         @case ('loading') {
-          <p class="folio-visually-hidden" role="status">Loading the work</p>
+          <p class="folio-visually-hidden" role="status">{{ 'Loading the work' | t }}</p>
           <folio-work-rows [skeleton]="4" [lead]="true" />
         }
         @case ('failed') {
           <div class="work__problem" role="alert">
-            <p class="section__empty">The work could not be read just now.</p>
-            <button type="button" class="folio-button folio-button--secondary" (click)="retry()">Try again</button>
+            <p class="section__empty">{{ 'The work could not be read just now.' | t }}</p>
+            <button type="button" class="folio-button folio-button--secondary" (click)="retry()">{{ 'Try again' | t }}</button>
           </div>
         }
         @default {
@@ -92,14 +93,14 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
             }
 
             <a class="section__more" routerLink="/work" [queryParams]="site.carried()">
-              {{ total() > 1 ? 'All ' + total() + ' pieces' : 'All work' }}<folio-icon name="arrow" />
+              {{ total() > 1 ? ('All' | t) + ' ' + total() + ' ' + ('pieces' | t) : ('All work' | t) }}<folio-icon name="arrow" />
             </a>
           } @else {
             @if (site.profession() && !narrowed()) {
               <p class="section__empty">Nothing is published as {{ site.profession()!.title }} yet.</p>
-              <a class="section__more" routerLink="/work" [queryParams]="everything()">See everything<folio-icon name="arrow" /></a>
+              <a class="section__more" routerLink="/work" [queryParams]="everything()">{{ 'See everything' | t }}<folio-icon name="arrow" /></a>
             } @else {
-              <p class="section__empty">Nothing is published here yet.</p>
+              <p class="section__empty">{{ 'Nothing is published here yet.' | t }}</p>
             }
           }
         }

@@ -18,6 +18,8 @@ import { SkillsSection } from './skills-section';
 import { TestimonialsSection } from './testimonials-section';
 import { SECTION_TITLES } from './labels';
 import { WorkSection } from './work-section';
+import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 /**
  * `sections[]` becomes the page. FRONTEND-DESIGN §8: "Home as section host".
@@ -43,14 +45,13 @@ import { WorkSection } from './work-section';
   selector: 'folio-section-host',
   imports: [
     AboutSection, AwardsSection, CertificatesSection, ContactSection, EducationSection,
-    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection, FolioMotion, RouterLink
-  ],
+    ExperienceSection, LanguagesSection, SkillsSection, TestimonialsSection, WorkSection, FolioMotion, RouterLink, TPipe],
   host: { '[class.host--indexed]': 'indexed()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = portfolio();
     @if (indexed()) {
-      <nav class="host__index" aria-label="On this page">
+      <nav class="host__index" [attr.aria-label]="'On this page' | t">
         <ul>
           @for (s of shown(); track s.key) {
             <li>
@@ -188,7 +189,7 @@ export class SectionHost {
 
   /** A section's name in the index: the owner's title, else the kind's. */
   titleOf(s: PortfolioSection): string {
-    return s.title ?? SECTION_TITLES[s.kind as SectionKind] ?? s.kind;
+    return s.title ?? copy(SECTION_TITLES[s.kind as SectionKind] ?? s.kind);
   }
 
   /** The class that lays this section out as the owner composed it; empty when they did not. */

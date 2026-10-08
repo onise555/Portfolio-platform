@@ -10,6 +10,7 @@ import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { AVAILABILITY, EMPLOYMENT, PROFICIENCY, SOCIAL, label, period } from '../sections/labels';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
 
 const DEFAULT_PARTS = ['Summary', 'Experience', 'Projects', 'Education', 'Certificates', 'Skills', 'Languages', 'Awards'] as const;
 
@@ -36,19 +37,19 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
  */
 @Component({
   selector: 'folio-cv',
-  imports: [RouterLink, DatePipe, PageState, Icon],
+  imports: [RouterLink, DatePipe, PageState, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="toolbar no-print">
       <div class="toolbar__choices">
-        <nav class="toolbar__group" aria-label="Who the CV is for">
+        <nav class="toolbar__group" [attr.aria-label]="'Who the CV is for' | t">
           @for (l of lenses; track l.lens) {
             <a class="folio-chip" [routerLink]="[]" [queryParams]="{ lens: l.lens }" queryParamsHandling="merge" [attr.aria-current]="lens() === l.lens ? 'true' : null">{{ l.name }}</a>
           }
         </nav>
         @if (disciplines().length > 1) {
-          <nav class="toolbar__group" aria-label="The discipline it leads with">
-            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: null }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null">Everything</a>
+          <nav class="toolbar__group" [attr.aria-label]="'The discipline it leads with' | t">
+            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: null }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null">{{ 'Everything' | t }}</a>
             @for (d of disciplines(); track d.id) {
               <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: d.slug }" queryParamsHandling="merge" [attr.aria-current]="focusSlug() === d.slug ? 'true' : null">{{ d.name }}</a>
             }
@@ -56,7 +57,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         }
       </div>
       <div class="toolbar__actions">
-        <button type="button" class="folio-button folio-button--primary" (click)="print()" [disabled]="!cv()"><folio-icon name="print" />Print or save as PDF</button>
+        <button type="button" class="folio-button folio-button--primary" (click)="print()" [disabled]="!cv()"><folio-icon name="print" />{{ 'Print or save as PDF' | t }}</button>
       </div>
     </div>
 
@@ -78,12 +79,12 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         @for (part of parts(); track part) {
           @switch (part) {
             @case ('Summary') {
-              @if (c.summary) { <section class="part" aria-label="Summary"><p class="sheet__summary">{{ c.summary }}</p></section> }
+              @if (c.summary) { <section class="part" [attr.aria-label]="'Summary' | t"><p class="sheet__summary">{{ c.summary }}</p></section> }
             }
             @case ('Skills') {
               @if (c.skills.length) {
                 <section class="part" aria-labelledby="cv-skills">
-                  <h2 class="part__title" id="cv-skills">Skills</h2>
+                  <h2 class="part__title" id="cv-skills">{{ 'Skills' | t }}</h2>
                   <p class="part__text">{{ c.skills.join(', ') }}</p>
                 </section>
               }
@@ -91,7 +92,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Projects') {
               @if (c.projects.length) {
                 <section class="part" aria-labelledby="cv-work">
-                  <h2 class="part__title" id="cv-work">Selected work</h2>
+                  <h2 class="part__title" id="cv-work">{{ 'Selected work' | t }}</h2>
                   @for (p of c.projects; track p.title) {
                     <div class="entry">
                       <p class="entry__line"><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b><span class="entry__when">{{ p.period }}</span></p>
@@ -108,7 +109,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Experience') {
               @if (c.experience.length) {
                 <section class="part" aria-labelledby="cv-experience">
-                  <h2 class="part__title" id="cv-experience">Experience</h2>
+                  <h2 class="part__title" id="cv-experience">{{ 'Experience' | t }}</h2>
                   @for (e of c.experience; track e.role + e.company) {
                     <div class="entry">
                       <p class="entry__line"><b>{{ e.role }}, @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
@@ -123,7 +124,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Education') {
               @if (c.education.length) {
                 <section class="part" aria-labelledby="cv-education">
-                  <h2 class="part__title" id="cv-education">Education</h2>
+                  <h2 class="part__title" id="cv-education">{{ 'Education' | t }}</h2>
                   @for (e of c.education; track e.institution + e.program) {
                     <div class="entry">
                       <p class="entry__line"><b>{{ e.program }}, {{ e.institution }}</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
@@ -136,7 +137,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Certificates') {
               @if (c.certificates.length) {
                 <section class="part" aria-labelledby="cv-certificates">
-                  <h2 class="part__title" id="cv-certificates">Certificates</h2>
+                  <h2 class="part__title" id="cv-certificates">{{ 'Certificates' | t }}</h2>
                   @for (x of c.certificates; track x.title) {
                     <p class="entry__line entry__line--single"><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b><span class="entry__when">{{ x.issuer }}, {{ x.issuedOn | date: 'yyyy' }}</span></p>
                   }
@@ -146,7 +147,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Languages') {
               @if (c.languages.length) {
                 <section class="part" aria-labelledby="cv-languages">
-                  <h2 class="part__title" id="cv-languages">Languages</h2>
+                  <h2 class="part__title" id="cv-languages">{{ 'Languages' | t }}</h2>
                   <p class="part__text">@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ', ' }}}</p>
                 </section>
               }
@@ -154,7 +155,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             @case ('Awards') {
               @if (c.awards?.length) {
                 <section class="part" aria-labelledby="cv-awards">
-                  <h2 class="part__title" id="cv-awards">Awards</h2>
+                  <h2 class="part__title" id="cv-awards">{{ 'Awards' | t }}</h2>
                   @for (a of c.awards; track a.title + a.receivedOn) {
                     <div class="entry">
                       <p class="entry__line"><b>{{ a.title }}</b><span class="entry__when">{{ a.issuer }}, {{ a.receivedOn | date: 'yyyy' }}</span></p>

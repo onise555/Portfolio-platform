@@ -10,6 +10,8 @@ import {
   AVAILABILITY, EMPLOYMENT, PROFICIENCY, SECTION_TITLES, SKILL_LEVEL, brandKey, label, paragraphs, period, socialName
 } from '../sections/labels';
 import { PageState } from './page-state';
+import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 type Kind = Exclude<SectionKind, 'Work' | 'About'>;
 
@@ -40,13 +42,13 @@ function month(iso: string | null | undefined): string {
  */
 @Component({
   selector: 'folio-about',
-  imports: [RouterLink, Icon, Brand, Media, PageState],
+  imports: [RouterLink, Icon, Brand, Media, PageState, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
       <header class="head folio-container">
         <h1 class="head__title">About</h1>
-        <a class="folio-button folio-button--small" routerLink="/cv" [queryParams]="site.carried()">Print CV <folio-icon name="print" /></a>
+        <a class="folio-button folio-button--small" routerLink="/cv" [queryParams]="site.carried()">{{ 'Print CV' | t }} <folio-icon name="print" /></a>
       </header>
 
       <div class="about folio-container">
@@ -61,10 +63,10 @@ function month(iso: string | null | undefined): string {
             </div>
           </div>
           <dl class="facts">
-            @if (p.location) { <div><dt>Based in</dt><dd>{{ p.location }}</dd></div> }
-            @if (since(); as y) { <div><dt>Working since</dt><dd>{{ y }}</dd></div> }
-            @if (now(); as n) { <div><dt>Now</dt><dd>{{ n }}</dd></div> }
-            @if (free(); as f) { <div><dt>Status</dt><dd class="facts__status" [class.facts__status--closed]="!open()"><i class="dot" aria-hidden="true"></i>{{ f }}</dd></div> }
+            @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd>{{ p.location }}</dd></div> }
+            @if (since(); as y) { <div><dt>{{ 'Working since' | t }}</dt><dd>{{ y }}</dd></div> }
+            @if (now(); as n) { <div><dt>{{ 'Now' | t }}</dt><dd>{{ n }}</dd></div> }
+            @if (free(); as f) { <div><dt>{{ 'Status' | t }}</dt><dd class="facts__status" [class.facts__status--closed]="!open()"><i class="dot" aria-hidden="true"></i>{{ f }}</dd></div> }
           </dl>
         </aside>
 
@@ -178,13 +180,13 @@ function month(iso: string | null | undefined): string {
                       </figure>
                     }
                   </div>
-                  <a class="folio-link" routerLink="/contact" [queryParams]="site.carried()">Leave a reference <folio-icon name="arrow" /></a>
+                  <a class="folio-link" routerLink="/contact" [queryParams]="site.carried()">{{ 'Leave a reference' | t }} <folio-icon name="arrow" /></a>
                 }
                 @case ('Contact') {
                   <div class="contact">
                     @if (p.contact?.email; as email) { <a class="contact__mail" [href]="'mailto:' + email">{{ email }}</a> }
                     @if (socials().length) {
-                      <ul class="contact__social" aria-label="Elsewhere">
+                      <ul class="contact__social" [attr.aria-label]="'Elsewhere' | t">
                         @for (s of socials(); track s.url) {
                           <li><a class="contact__tile" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
                             @if (s.brand) { <folio-brand [icon]="s.brand" [name]="s.name" /> } @else { <span class="tile tile--icon"><folio-icon name="external" /></span> }
@@ -192,7 +194,7 @@ function month(iso: string | null | undefined): string {
                         }
                       </ul>
                     }
-                    <a class="folio-button folio-button--primary" routerLink="/contact" [queryParams]="site.carried()">Get in touch <folio-icon name="arrow" /></a>
+                    <a class="folio-button folio-button--primary" routerLink="/contact" [queryParams]="site.carried()">{{ 'Get in touch' | t }} <folio-icon name="arrow" /></a>
                   </div>
                 }
               }
@@ -374,7 +376,7 @@ export class About {
     };
     const core = skills.filter(s => s.tier === 'Primary').map(shape).filter(s => s.name);
     const also = skills.filter(s => s.tier !== 'Primary').map(shape).filter(s => s.name);
-    return [{ label: 'Core', items: core }, { label: 'Also', items: also }].filter(g => g.items.length);
+    return [{ label: copy('Core'), items: core }, { label: copy('Also'), items: also }].filter(g => g.items.length);
   });
 
   proficiency(code: string | null | undefined): string {
@@ -411,7 +413,7 @@ export class About {
     return all.filter(k => this.has(k)).map(kind => ({
       kind,
       id: kind === 'Testimonials' ? 'references' : kind.toLowerCase(),
-      title: owned.find(s => s.kind === kind)?.title?.trim() || SECTION_TITLES[kind]
+      title: owned.find(s => s.kind === kind)?.title?.trim() || copy(SECTION_TITLES[kind])
     }));
   });
 

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { PortfolioAward, PortfolioSection } from '../../core/api/models';
 import { SECTION_TITLES } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Awards` - somewhere to gather the awards the work items carry. Read from
@@ -13,7 +14,7 @@ import { SECTION_TITLES } from './labels';
  */
 @Component({
   selector: 'folio-awards-section',
-  imports: [RouterLink, DatePipe, Icon],
+  imports: [RouterLink, DatePipe, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()' },
   styleUrl: './section.css',
@@ -46,7 +47,7 @@ import { SECTION_TITLES } from './labels';
         }
       </ul>
       @if (teaser() && awards().length > shown().length) {
-        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">All awards <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">{{ 'All awards' | t }} <folio-icon name="arrow" /></a>
       }
     </div>
   `,

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
+import { TPipe } from '../copy-pipe';
 
 /**
  * The languages the portfolio is written in, as links: the owner's own at the plain address and
@@ -16,12 +17,12 @@ import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
  */
 @Component({
   selector: 'folio-language-switch',
-  imports: [RouterLink],
+  imports: [RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.langs--compact]': 'compact()' },
   template: `
     @if (options().length > 1) {
-      <nav class="langs" aria-label="Language">
+      <nav class="langs" [attr.aria-label]="'Language' | t">
         @for (o of options(); track o.code) {
           <a class="langs__link"
              [routerLink]="[]"

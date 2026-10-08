@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Brand, Icon } from 'design';
 import { Contact, PortfolioSection } from '../../core/api/models';
 import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, socialName } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Contact`. The email at the size that says it is the point, with a button that
@@ -13,7 +14,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, socialName } from
  */
 @Component({
   selector: 'folio-contact-section',
-  imports: [RouterLink, Icon, Brand],
+  imports: [RouterLink, Icon, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "bare() ? null : 'section-' + section().key", '[attr.aria-label]': "bare() ? 'Ways to reach me' : null", '[class.section--teaser]': 'teaser()', '[class.section--bare]': 'bare()' },
   styleUrl: './section.css',
@@ -28,8 +29,8 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, socialName } from
       @if (contact().email; as email) {
         <div class="contact__email-line">
           <a class="contact__email" [href]="'mailto:' + email">{{ email }}</a>
-          <button type="button" class="folio-button folio-button--small contact__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Copied' : 'Copy the email address'">
-            <folio-icon [name]="copied() ? 'check' : 'copy'" />{{ copied() ? 'Copied' : 'Copy' }}
+          <button type="button" class="folio-button folio-button--small contact__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Copied' | t) : ('Copy the email address' | t)">
+            <folio-icon [name]="copied() ? 'check' : 'copy'" />{{ copied() ? ('Copied' | t) : ('Copy' | t) }}
           </button>
           <span class="sr" role="status">{{ copied() ? 'Email address copied.' : '' }}</span>
         </div>
@@ -41,13 +42,13 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, socialName } from
             <li><a [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a></li>
           }
           @if (contact().bookingUrl; as booking) {
-            <li><a [href]="booking" rel="noopener" target="_blank"><folio-icon name="calendar" />Book a call</a></li>
+            <li><a [href]="booking" rel="noopener" target="_blank"><folio-icon name="calendar" />{{ 'Book a call' | t }}</a></li>
           }
         </ul>
       }
 
       @if (contact().socials.length > 0) {
-        <ul class="contact__socials" aria-label="Elsewhere">
+        <ul class="contact__socials" [attr.aria-label]="'Elsewhere' | t">
           @for (s of contact().socials; track s.url) {
             <li>
               <a class="contact__social" [href]="s.url" rel="me noopener" target="_blank">
@@ -64,7 +65,7 @@ import { SECTION_TITLES, SOCIAL, SOCIAL_ICON, brandKey, label, socialName } from
       }
 
       @if (teaser()) {
-        <a class="section__more" routerLink="/contact" queryParamsHandling="preserve">Write to me <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/contact" queryParamsHandling="preserve">{{ 'Write to me' | t }} <folio-icon name="arrow" /></a>
       }
     </div>
   `,

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { ApiProblem } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
+import { TPipe } from '../copy-pipe';
 
 /** The shape a page's content will take, drawn as quiet blocks while it is on its way. */
 export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 'profile' | 'contact';
@@ -23,7 +24,7 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
  */
 @Component({
   selector: 'folio-page-state',
-  imports: [RouterLink, Icon, NgTemplateOutlet],
+  imports: [RouterLink, Icon, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (problem(); as p) {
@@ -31,11 +32,11 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
         <h1 class="state__title" id="state-title">{{ headline(p) }}</h1>
         <p class="state__detail">{{ detail(p) }}</p>
         <div class="state__actions">
-          <button type="button" class="folio-button folio-button--primary" (click)="again()"><folio-icon name="refresh" />Try again</button>
+          <button type="button" class="folio-button folio-button--primary" (click)="again()"><folio-icon name="refresh" />{{ 'Try again' | t }}</button>
         </div>
-        <nav class="state__onward" aria-label="Onward">
+        <nav class="state__onward" [attr.aria-label]="'Onward' | t">
           <a class="folio-link" routerLink="/" [queryParams]="site.carried()">Home <folio-icon name="arrow" /></a>
-          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">The work <folio-icon name="arrow" /></a>
+          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'The work' | t }} <folio-icon name="arrow" /></a>
           <a class="folio-link" routerLink="/contact" [queryParams]="site.carried()">Contact <folio-icon name="arrow" /></a>
         </nav>
       </section>
