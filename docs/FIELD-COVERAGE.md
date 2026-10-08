@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**589 fields** on **92 schemas** from **32 public GET routes**: 406 shown, 104 spec, 25 head, 54 mechanics.
+**592 fields** on **92 schemas** from **32 public GET routes**: 408 shown, 105 spec, 25 head, 54 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -38,6 +38,8 @@ Four destinations:
 | `ProfessionDto` | `slug` | `folio-profession-switch` — the address of a face, `?as=fullstack`; share links name it |
 | `ProfessionDto` | `disciplineIds` | `folio-site` — which disciplines this face shows, the leading one first; every section filters by it |
 | `ProfessionDto` | `isDefault` | `folio-site` — the face Home shows to a visitor who chose nothing |
+| `ProfessionDto` | `shortLabel` | the header's face switch, once it reads it — what it says when the title does not fit |
+| `ProfessionDto` | `lens` | spec — the audience the face speaks to, which the site applies as its lens instead of guessing from the title |
 | `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
 | `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
 | `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |
@@ -203,6 +205,7 @@ Four destinations:
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
 | `ShareLinkStatusDto` | `active` | mechanics — the server rendering /s/{token} asks first, and answers a real 404 or 410 instead of drawing a page around nothing |
+| `PublicSiteDto` | `timeZone` | the header, once it reads it — the owner's local time beside the name |
 | `PublicSiteDto` | `cvByEmail` | Contact › the CV request form, once it reads the flag — it hides itself while this server cannot send email, instead of failing after the visitor typed an address |
 | `PublicSiteDto` | `turnstileSiteKey` | Contact › `folio-contact-forms` — the human check: `folio-turnstile` renders Cloudflare's widget with it and each form sends its token; absent while the check is off, and so is the widget |
 | `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |

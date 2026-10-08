@@ -118,6 +118,23 @@ public static class MediaEndpoints
             // being decoded at once, not how often one arrives.
             .RequireRateLimiting(RateLimitPolicies.Upload);
 
+        // A new file behind the same asset. Everything that points at the asset keeps pointing at
+        // it; the address of the file changes, which is what busts every cache of the old one.
+        group.MapPut("/{mediaId:guid}/file", async (Guid mediaId, IFormFile file, ICurrentUser user,
+            ICommandHandler<ReplaceMediaFileCommand, MediaAssetDto> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            await using var stream = file.OpenReadStream();
+            return ApiResults.Ok(await h.Handle(new ReplaceMediaFileCommand(actor, mediaId, stream, file.FileName), ct));
+        })
+            .WithName("ReplaceMediaFile")
+            .Produces<MediaAssetDto>(StatusCodes.Status200OK)
+            .WithSummary("Multipart 'file'. Keeps the id, alt text and usages; the bytes, size, type and "
+                         + "renditions are the new file's. Same kind only.")
+            .DisableAntiforgery()
+            .RequireRateLimiting(RateLimitPolicies.Upload);
+
         group.MapDelete("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 ICommandHandler<DeleteMediaAssetCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new DeleteMediaAssetCommand(actor, mediaId), ct)))

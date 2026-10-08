@@ -1352,7 +1352,8 @@ public static class HttpContractTests
             {
                 entries = new[]
                 {
-                    new { slug = "fullstack", title = "Fullstack developer", headline = "Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false },
+                    new { slug = "fullstack", title = "Fullstack developer", headline = "Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false,
+                        shortLabel = "Fullstack", lens = "Engineer" },
                 },
             });
         Check.True(professionsWritten.StatusCode == HttpStatusCode.NoContent,
@@ -1366,6 +1367,9 @@ public static class HttpContractTests
                        && professions[0].GetProperty("isDefault").GetBoolean()
                        && professions[0].GetProperty("disciplineIds")[0].GetGuid() == disciplineId,
                 "a visitor reads them back, the only one marked default even though the owner marked none");
+            Check.True(professions[0].GetProperty("shortLabel").GetString() == "Fullstack"
+                       && professions[0].GetProperty("lens").GetString() == "Engineer",
+                "with the short label the header switch shows and the audience the face speaks to");
         }
 
         async Task<HttpResponseMessage> SendWithMatch(HttpMethod method, string path, object body)
@@ -3687,6 +3691,7 @@ public static class HttpContractTests
         await TheVocabularyIsKeptTidy(client, portfolioId);
         await ShareLinksSayWhatTheyAre(client, app, portfolioId);
         await APieceWrittenAgain(client, portfolioId);
+        await MediaThatKnowsItself(client, app, portfolioId);
 
         await TwoFactorActuallyGuardsSignIn(client, app);
 
@@ -5830,6 +5835,92 @@ public static class HttpContractTests
     }
 
     private sealed record WorkTranslationRow(string Language, string Title, List<JsonElement>? Blocks);
+
+    /// <summary>
+    /// Media and faces over the wire: a generated MP4 uploads with its running time, a file is
+    /// replaced behind the same asset, the library says how many places use each asset, the
+    /// testimonials under one piece, and the owner's time zone on the public site.
+    /// </summary>
+    private static async Task MediaThatKnowsItself(HttpClient client, FolioAppFactory app, Guid portfolioId)
+    {
+        Check.Section("HTTP / a video uploads knowing how long it runs; a file is replaced in place");
+
+        using (var form = new MultipartFormDataContent())
+        {
+            var clip = new ByteArrayContent(VideoFixtures.Mp4(8_000, 1920, 1080));
+            clip.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("video/mp4");
+            form.Add(clip, "file", "reel.mp4");
+
+            var uploaded = await client.PostAsync("/api/v1/media/upload", form);
+            Check.True(uploaded.StatusCode == HttpStatusCode.Created,
+                $"an MP4 uploads, where every video used to be refused ({(int)uploaded.StatusCode} {await CodeOf(uploaded)})");
+
+            if (uploaded.StatusCode == HttpStatusCode.Created)
+            {
+                using var asset = JsonDocument.Parse(await uploaded.Content.ReadAsStringAsync());
+                Check.True(asset.RootElement.GetProperty("durationMs").GetInt32() == 8_000
+                           && asset.RootElement.GetProperty("width").GetInt32() == 1920
+                           && asset.RootElement.GetProperty("kind").GetString() == "Video",
+                    "with the running time and frame read from the file itself");
+            }
+        }
+
+        using (var form = new MultipartFormDataContent())
+        {
+            var broken = new ByteArrayContent(VideoFixtures.Mp4(1_000, 10, 10, withMoov: false));
+            broken.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("video/mp4");
+            form.Add(broken, "file", "broken.mp4");
+
+            var refused = await client.PostAsync("/api/v1/media/upload", form);
+            Check.True(refused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(refused) == "media.video_unreadable",
+                $"one whose running time cannot be read is refused, saying so ({(int)refused.StatusCode} {await CodeOf(refused)})");
+        }
+
+        var library = await client.GetFromJsonAsync<PageRow<LibraryRow>>("/api/v1/media?size=100&kind=Image");
+        Check.True(library!.Items.Count > 0 && library.Items.All(m => m.Usages is not null),
+            "every row in the library says how many places use it");
+
+        var image = library.Items[0];
+        var png = new List<byte> { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        png.AddRange(PngChunk("IHDR", [0, 0, 0, 2, 0, 0, 0, 3, 8, 6, 0, 0, 0]));
+        png.AddRange(PngChunk("IDAT", [0x78, 0x9C, 0x63, 0x00]));
+        png.AddRange(PngChunk("IEND", []));
+
+        using (var form = new MultipartFormDataContent())
+        {
+            var file = new ByteArrayContent(png.ToArray());
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            form.Add(file, "file", "replacement.png");
+
+            var replaced = await client.PutAsync($"/api/v1/media/{image.Id}/file", form);
+            Check.True(replaced.IsSuccessStatusCode, $"the file behind an asset is replaced ({(int)replaced.StatusCode} {await CodeOf(replaced)})");
+
+            if (replaced.IsSuccessStatusCode)
+            {
+                var after = await replaced.Content.ReadFromJsonAsync<LibraryRow>();
+                Check.True(after!.Id == image.Id && after.StorageKey != image.StorageKey && after.Width == 2 && after.Height == 3,
+                    "keeping its id while serving the new bytes at a new address");
+            }
+        }
+
+        Check.Section("HTTP / testimonials about one piece, and the owner's time zone");
+
+        using (var portfolio = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}")))
+        {
+            var slug = portfolio.RootElement.GetProperty("content").GetProperty("slug").GetString();
+            var visitor = app.CreateClient();
+
+            var none = await visitor.GetFromJsonAsync<PageRow<IdRow>>($"/api/v1/public/portfolios/{slug}/feedback?workItemId={Guid.NewGuid()}");
+            Check.True(none!.Items.Count == 0, "a piece nobody wrote about has no testimonials under it");
+
+            using var site = JsonDocument.Parse(await visitor.GetStringAsync($"/api/v1/public/portfolios/{slug}/site"));
+            Check.True(site.RootElement.TryGetProperty("timeZone", out var zone)
+                       && zone.ValueKind is JsonValueKind.String or JsonValueKind.Null,
+                $"the public site carries the owner's time zone ({zone})");
+        }
+    }
+
+    private sealed record LibraryRow(Guid Id, string StorageKey, int? Width, int? Height, int? Usages);
 
     private static async Task TwoFactorActuallyGuardsSignIn(HttpClient client, FolioAppFactory app)
     {

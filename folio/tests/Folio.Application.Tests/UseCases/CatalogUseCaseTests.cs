@@ -112,7 +112,7 @@ public static class CatalogUseCaseTests
             "media.dimensions", "one-sided dimensions rejected");
 
         await createMedia.Handle(new CreateMediaAssetCommand(owner, "Video", "reels/ep4.mp4", null, null, null, DurationMs: 240_000), default);
-        var list = new ListMediaAssetsHandler(w.Media, w.Users);
+        var list = new ListMediaAssetsHandler(w.Media, w.Users, w.Guard);
         var images = await list.Handle(new ListMediaAssetsQuery(owner, "Image", null, null), default);
         Check.True(images.Value.TotalCount == 1, "kind filter applied to the media library");
         var all = await list.Handle(new ListMediaAssetsQuery(owner, null, null, null), default);

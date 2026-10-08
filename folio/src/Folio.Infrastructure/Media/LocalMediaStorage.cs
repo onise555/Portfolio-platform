@@ -25,6 +25,9 @@ public sealed class LocalMediaStorage : IMediaStorage
         [".gif"] = (new byte[] { 0x47, 0x49, 0x46, 0x38 }, "image/gif"),
         [".webp"] = (new byte[] { 0x52, 0x49, 0x46, 0x46 }, "image/webp"),
         [".mp4"] = (new byte[] { 0x66, 0x74, 0x79, 0x70 }, "video/mp4"),
+        // EBML's magic. Matroska shares it; the probe reads the DocType and only a "webm" one
+        // yields a running time, so a .mkv is refused for that rather than stored half-understood.
+        [".webm"] = (new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }, "video/webm"),
         // "glTF" in ASCII: the magic of a binary glTF container. The JSON form (.gltf) is not
         // accepted - it references its buffers by relative path, and a single-file upload cannot
         // carry them, so a .gltf on its own would be a model with no geometry.
@@ -60,9 +63,15 @@ public sealed class LocalMediaStorage : IMediaStorage
 
         if (detected is null)
             return Result<StoredFile>.Fail(new Error("media.unsupported_type",
-                "Only PNG, JPEG, GIF, WebP and MP4 files are accepted."));
+                "Only PNG, JPEG, GIF, WebP, MP4, MOV and WebM files are accepted."));
 
         var (extension, contentType) = detected.Value;
+
+        // MOV is the same box structure as MP4 behind the same "ftyp" marker; its major brand is
+        // what says QuickTime. Told apart so the file is served with the type a browser expects.
+        if (extension == ".mp4" && bytes.Length >= 12
+            && System.Text.Encoding.ASCII.GetString(bytes, 8, 4) == "qt  ")
+            (extension, contentType) = (".mov", "video/quicktime");
 
         // Before anything is written. A phone photograph carries GPS coordinates, and a
         // storyboard panel shot at home would otherwise publish a home address that nothing in
@@ -82,7 +91,14 @@ public sealed class LocalMediaStorage : IMediaStorage
 
         var (width, height) = extension == ".png" ? ReadPngSize(bytes) : (null, null);
 
-        return Result<StoredFile>.Ok(new StoredFile(key, contentType, bytes.Length, width, height));
+        // A video says how long it runs and how big its frame is in its own container, and the
+        // domain will not keep a video that does not know its running time - so the upload used
+        // to refuse every video it was given. Read here, from the bytes already in memory.
+        int? duration = null;
+        if (contentType.StartsWith("video/", StringComparison.Ordinal) && VideoProbe.Read(bytes, extension) is { } facts)
+            (duration, width, height) = (facts.DurationMs, facts.Width ?? width, facts.Height ?? height);
+
+        return Result<StoredFile>.Ok(new StoredFile(key, contentType, bytes.Length, width, height, duration));
     }
 
     public Task<Stream?> Open(string storageKey, CancellationToken ct)

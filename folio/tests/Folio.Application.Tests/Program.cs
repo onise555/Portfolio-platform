@@ -43,5 +43,6 @@ await ReadsUseCaseTests.Run();
 await TaxonomyMaintenanceUseCaseTests.Run();
 await SharingGapUseCaseTests.Run();
 await WorkCopiesUseCaseTests.Run();
+await MediaAndFacesUseCaseTests.Run();
 
 return Check.Exit();

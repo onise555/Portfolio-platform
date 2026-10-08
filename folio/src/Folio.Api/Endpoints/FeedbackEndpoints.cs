@@ -32,16 +32,17 @@ public static class FeedbackEndpoints
             .GuardedAgainstBots();
 
         app.MapGet("/api/v1/public/portfolios/{portfolioSlug}/feedback", async (string portfolioSlug,
-                int? page, int? size, HttpContext http,
+                int? page, int? size, Guid? workItemId, HttpContext http,
                 IQueryHandler<ListPublishedFeedbackQuery, Page<FeedbackPublicDto>> h,
                 CancellationToken ct) =>
             CachedResults.Public(http,
-                await h.Handle(new ListPublishedFeedbackQuery(portfolioSlug, page, size), ct), 30))
+                await h.Handle(new ListPublishedFeedbackQuery(portfolioSlug, page, size, workItemId), ct), 30))
             .WithTags("Feedback (public)")
             .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName)
             .WithName("ListPublishedFeedback")
             .Produces<Page<FeedbackPublicDto>>(StatusCodes.Status200OK)
-            .WithSummary("Published testimonials only; author emails are never projected.");
+            .WithSummary("Published testimonials only; author emails are never projected. ?workItemId= narrows "
+                         + "to the feedback about one piece.");
 
         var group = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/feedback").WithTags("Feedback").WithFolioProblems();
 

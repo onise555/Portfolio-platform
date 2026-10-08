@@ -223,6 +223,48 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// A new file behind the same asset: the id, the alt text, the focal point, the library
+    /// details and every place that uses it stay; the bytes, their size and type, the frame and
+    /// the renditions are the new file's. Renditions start again - an image goes back to
+    /// Processing for the worker to resize, a video is servable at once - and the placeholder is
+    /// dropped, because a blur of the old picture under the new one is the wrong picture.
+    ///
+    /// <para>The kind may not change. A cover is an image wherever it is used, and replacing it
+    /// with a video would break every page that draws it as one; a different kind of file is a
+    /// new asset.</para>
+    /// </summary>
+    public Result ReplaceFile(
+        MediaKind kind, string storageKey, int? width, int? height, long? bytes, string? contentType, int? durationMs)
+    {
+        if (kind != Kind)
+            return Result.Fail(new Error("media.kind_mismatch",
+                $"A {Kind} can only be replaced by another {Kind}; upload a different kind of file as a new asset."));
+
+        if (string.IsNullOrWhiteSpace(storageKey) || storageKey.Trim().Length > 500)
+            return Result.Fail(new Error("media.storage_key", "Storage key is required (max 500 chars)."));
+
+        if (width.HasValue != height.HasValue || (width is { } w && w <= 0) || (height is { } h && h <= 0))
+            return Result.Fail(new Error("media.dimensions",
+                "Width and height must be provided together and be positive."));
+
+        var duration = ValidateDuration(kind, durationMs);
+        if (duration.IsFailure) return duration;
+
+        var transfer = ValidateTransferDetails(bytes, contentType);
+        if (transfer.IsFailure) return transfer;
+
+        StorageKey = storageKey.Trim();
+        Width = width;
+        Height = height;
+        Bytes = bytes;
+        ContentType = Clean(contentType);
+        DurationMs = durationMs;
+        Placeholder = null;
+        _rendition = kind == MediaKind.Image ? MediaRendition.Pending() : MediaRendition.Served();
+        return Result.Ok();
+    }
+
     public Result UpdateDimensions(int? width, int? height)
     {
         if (width.HasValue != height.HasValue

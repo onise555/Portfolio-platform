@@ -27,7 +27,11 @@ public sealed record PublicSiteDto(
     // Whether asking for the CV by email can work here: true only while this server has email
     // configured. The CV form hides itself when false, rather than taking an address and
     // answering cv.no_email_channel after the visitor has typed it.
-    bool CvByEmail = false);
+    bool CvByEmail = false,
+    // The owner's IANA time zone (the site settings' own), so the header can show their local
+    // time; null when the site has no settings yet. The settings once kept it back as the
+    // owner's alone - showing it is now the owner's choice of what the site says.
+    string? TimeZone = null);
 
 /// <summary>
 /// A redirect the owner wrote. <c>HitCount</c> is here because the list exists to be pruned and

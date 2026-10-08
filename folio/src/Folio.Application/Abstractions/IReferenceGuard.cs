@@ -11,6 +11,17 @@ namespace Folio.Application.Abstractions;
 public interface IReferenceGuard
 {
     Task<int> CountUsages(ReferencedResource resource, Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// The usage count of many media assets at once, for a library page that shows each one's.
+    /// The default asks one at a time; the database guard answers the page in one query.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, int>> CountMediaUsages(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var counts = new Dictionary<Guid, int>();
+        foreach (var id in ids) counts[id] = await CountUsages(ReferencedResource.Media, id, ct);
+        return counts;
+    }
 }
 
 public enum ReferencedResource

@@ -516,6 +516,6 @@ public sealed class GetPublicSiteHandler : IQueryHandler<GetPublicSiteQuery, Pub
             s.Robots.ToString(), s.IndexingEnabled, s.CanonicalHost, s.AssistantEnabled,
             s.Favicon is { } f ? media.GetValueOrDefault(f.Value) : null,
             s.DefaultOgImage is { } o ? media.GetValueOrDefault(o.Value) : null,
-            _turnstile.SiteKey, cvByEmail));
+            _turnstile.SiteKey, cvByEmail, s.TimeZone));
     }
 }

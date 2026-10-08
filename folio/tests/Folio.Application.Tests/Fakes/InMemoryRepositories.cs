@@ -249,12 +249,14 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
         return Task.FromResult(Paged(all, page));
     }
 
-    public Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct)
+    public Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct,
+        WorkItemId? about = null)
     {
         var all = Items.Values
             .Where(f => f.PortfolioId == portfolioId
                         && f.Status == ModerationStatus.Published
-                        && f.Kind != FeedbackKind.PrivateNote)
+                        && f.Kind != FeedbackKind.PrivateNote
+                        && (about is null || f.Target.WorkItemId == about))
             .ToList();
         return Task.FromResult(Paged(all, page));
     }

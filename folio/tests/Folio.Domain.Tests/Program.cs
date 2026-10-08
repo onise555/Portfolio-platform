@@ -29,6 +29,7 @@ TaxonomyTests.Run();
 TaxonomySlugTests.Run();
 RepointTests.Run();
 BlockTranslationTests.Run();
+FileAndFaceTests.Run();
 ThreadTests.Run();
 ContentSnapshotTests.Run();
 MediaAssetDetailTests.Run();

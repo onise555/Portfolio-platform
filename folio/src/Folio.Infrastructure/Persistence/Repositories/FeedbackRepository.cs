@@ -26,13 +26,25 @@ public sealed class FeedbackRepository : IFeedbackRepository
     }
 
     public async Task<Page<Feedback>> ListPublished(
-        PortfolioId portfolioId, PageRequest page, CancellationToken ct)
+        PortfolioId portfolioId, PageRequest page, CancellationToken ct, WorkItemId? about = null)
     {
         var query = _db.Feedbacks.AsNoTracking()
             .Where(f => f.PortfolioId == portfolioId
                         && f.Status == ModerationStatus.Published
                         && f.Kind != FeedbackKind.PrivateNote);
-        return await Paged(query, page, ct);
+
+        if (about is not { } piece) return await Paged(query, page, ct);
+
+        // The target is a JSON column, so "about this piece" is answered over one portfolio's
+        // published feedback in memory - bounded, and the same trade the reference guard makes.
+        var matching = (await query.ToListAsync(ct))
+            .Where(f => f.Target.WorkItemId == piece)
+            .OrderByDescending(f => f.SubmittedAt)
+            .ToList();
+
+        return matching.Count == 0
+            ? Page<Feedback>.Empty(page)
+            : new Page<Feedback>(matching.Skip(page.Skip).Take(page.Size).ToList(), matching.Count, page.Number, page.Size);
     }
 
     public async Task<IReadOnlyList<Feedback>> ListAll(PortfolioId portfolioId, CancellationToken ct) =>

@@ -152,6 +152,10 @@ public static class ReferenceGuardTests
                    && (await reader.Find(ReferencedResource.Tag, Guid.NewGuid(), default)).Count == 0,
             "and names no places");
 
+        var batch = await guard.CountMediaUsages(new[] { cover.Value, inMediaBlock.Value, Guid.NewGuid() }, default);
+        Check.True(batch[cover.Value] == 1 && batch[inMediaBlock.Value] == 1 && batch.Values.Count(v => v == 0) == 1,
+            "a library page's usage counts come back in one grouped read, unused assets at zero");
+
         var coverPlace = (await reader.Find(ReferencedResource.Media, cover.Value, default)).Single();
         Check.True(coverPlace is { Kind: "WorkItem", Field: "coverImage" },
             $"a cover is named as the piece's coverImage ({coverPlace.Kind}/{coverPlace.Field})");
@@ -160,6 +164,28 @@ public static class ReferenceGuardTests
             "and a skill as the portfolio's skills, by the portfolio's id, since a skill has none of its own");
 
         Check.True(portfolioId != default, "the reference fixture was persisted");
+
+        Check.Section("Portfolio / a face's short label and audience survive the round trip");
+
+        await using (var write = harness.NewContext())
+        {
+            var portfolio = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .FirstAsync(write.Portfolios, p => p.Id == portfolioId);
+            Check.Ok(portfolio.ReplaceProfessions(new[]
+            {
+                Profession.Create(Slug.Create("engineer").Value, "Backend engineer", null, new[] { jobDiscipline }, true,
+                    "Backend", Folio.Domain.Sharing.AudienceLens.Engineer).Value,
+            }, clock), "a face is written with a short label and an audience");
+            await write.SaveChangesAsync();
+        }
+
+        await using (var read = harness.NewContext())
+        {
+            var portfolio = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .FirstAsync(read.Portfolios, p => p.Id == portfolioId);
+            Check.True(portfolio.Professions.Single() is { ShortLabel: "Backend", Lens: Folio.Domain.Sharing.AudienceLens.Engineer },
+                "and reads back with both, from the portfolio's JSON");
+        }
     }
 
     private static async Task Counts(

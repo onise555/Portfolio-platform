@@ -12,7 +12,9 @@ public interface IFeedbackRepository
         PortfolioId portfolioId, ModerationStatus? status, PageRequest page, CancellationToken ct,
         FeedbackKind? kind = null);
 
-    Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct);
+    /// <param name="about">Only feedback about this piece, when given.</param>
+    Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct,
+        WorkItemId? about = null);
 
     /// <summary>Unpaged, for cascade deletes only.</summary>
     Task<IReadOnlyList<Feedback>> ListAll(PortfolioId portfolioId, CancellationToken ct);

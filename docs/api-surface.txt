@@ -224,6 +224,7 @@ PUT /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId} -> 204,400,401,403,404,409,500
 PUT /api/v1/media/collections/{collectionId}/items -> 200,400,401,403,404,409,500
 PUT /api/v1/media/{mediaId} -> 204,400,401,403,404,409,500
+PUT /api/v1/media/{mediaId}/file -> 200,400,401,403,404,409,500
 PUT /api/v1/media/{mediaId}/framing -> 204,400,401,403,404,409,500
 PUT /api/v1/media/{mediaId}/library -> 204,400,401,403,404,409,500
 PUT /api/v1/media/{mediaId}/rendition -> 204,400,401,403,404,409,500
