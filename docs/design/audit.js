@@ -2,7 +2,7 @@
 // would see as broken: anything poking out of the frame, text clipped by its own box, and two
 // separate pieces (buttons, words, pictures) lying on top of each other. Runs in the page.
 (() => {
-  const widths = [360, 375, 390, 430, 540, 600, 640, 768, 820, 900, 1024, 1100, 1200, 1280, 1440];
+  const widths = [320, 344, 360, 375, 390, 430, 540, 600, 640, 768, 820, 900, 1024, 1100, 1200, 1280, 1440, 1600, 1920];
   const frames = [...document.querySelectorAll('.doc .screen')].filter(f => !f.classList.contains('js-copy') && f.closest('.d-sec'));
   const SCROLLERS = '.stack, .filters .chips, .hero__faces .chips, .boards__tabs, .orb__stage, pre, .chat__log, .otp, .tabs, .ad__nav, .tbl-wrap';
   const atomSel = 'a, button, h1, h2, h3, p, img, input, select, textarea, .tile, .chip, .tag, .meta, b, q, dt, dd, li, figcaption, label, .dot';
@@ -35,7 +35,9 @@
       for (const el of all) {
         if (el.closest(SCROLLERS) || !el.childNodes.length) continue;
         const cs = getComputedStyle(el);
-        if (cs.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && cs.textOverflow === 'ellipsis') issues.push('clipped ' + name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+        // a label cut by its own box: ellipsis or plain overflow:hidden, both are a word the reader never sees
+        // (a nowrap label wider than its box pokes out of a visible box just the same)
+        if (cs.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) issues.push('clipped ' + name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
       }
       // 2b. text flush against the frame's edge: the page gutter was lost somewhere
       const FULLBLEED = '.film, .ftb, .ad__rail, .ad__top, .orb__stage, .cv, .cmd, .sheet, .ad__sheet, .dlg, .auth__pic, .chat, .tbl-wrap, .mgrid';

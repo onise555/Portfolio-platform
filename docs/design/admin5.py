@@ -109,7 +109,7 @@ CSS = r'''
 .sw { display: inline-flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--ink); cursor: pointer; } .sw i { width: 36px; height: 22px; border-radius: 999px; background: var(--control); position: relative; flex: none; transition: background .15s; } .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; } .sw i.on { background: var(--signal); } .sw i.on::after { left: 17px; }
 .mgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .mitem { display: grid; gap: 6px; min-width: 0; align-content: start; } .mitem img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--raised); } .mitem b { font-size: 13px; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; } .mitem span { font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
-.mitem.sel img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mitem.is-sel img { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mitem.unused span { color: var(--error); }
 .msg2 { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--panel); font-size: 14.5px; color: var(--text); line-height: 1.5; } .msg2 .meta { font-size: 11px; }
 .msg2--mine { background: var(--accentSoft); }
@@ -156,7 +156,7 @@ CSS = r'''
   .ad__search { width: 36px; padding: 0; justify-content: center; } .ad__search span, .ad__search .meta { display: none; }
   .ad__body { padding: 16px 16px 40px; gap: 16px; } .ad__body .h2 { font-size: 24px; } .ed__bar .h3 { font-size: 18px; } .ph__t p { font-size: 14px; } .tabs a { height: 36px; padding: 0 10px; font-size: 13.5px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kpi { padding: 14px; } .kpi b { font-size: 24px; }
-  .frow { grid-template-columns: 1fr; } .mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .frow { grid-template-columns: 1fr; } .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .bar .inp, .bar .sel { width: 100%; } .bar .meta { margin-left: 0; }
   .tbl-wrap { padding: 4px 14px; }
   .tbl--cards thead { display: none; } .tbl--cards, .tbl--cards tbody { display: block; } .tbl--cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding-block: 12px; border-bottom: 1px solid var(--border); } .tbl--cards tr:last-child { border-bottom: 0; }
@@ -266,7 +266,7 @@ EDIT = screen('adm-edit', 'work', 'Work <span>/</span> <b>Signal Loss</b>',
 
 # ---- 16 media, inbox, share links ------------------------------------------------------------------------------------------
 def mitem(img, name, used, sel=False):
-    cls = 'mitem' + (' sel' if sel else '') + (' unused' if used == 'unused' else '')
+    cls = 'mitem' + (' is-sel' if sel else '') + (' unused' if used == 'unused' else '')
     return f'<div class="{cls}"><img src="img/{img}.jpg" alt=""><b>{name}</b><span>{used}</span></div>'
 MEDIA = screen('adm-media', 'media', '<b>Media</b>',
     '<div class="ph"><div class="ph__r"><div class="ph__t"><h1 class="h2">Media</h1></div><div class="ph__a"><a class="btn btn--primary">' + I('upload') + 'Upload</a></div></div><div class="tabs"><a class="on">Library <small>142</small></a><a>Collections <small>5</small></a></div></div>'
