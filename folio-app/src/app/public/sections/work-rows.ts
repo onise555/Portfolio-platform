@@ -180,6 +180,7 @@ interface Row {
     .row__link:focus-visible::after { outline: 2px solid var(--folio-focus, var(--folio-accent)); outline-offset: 2px; }
     .row:hover .row__link, .row:focus-within .row__link { color: var(--folio-accent); }
 
+    /* One sentence, whole: the owner writes a summary that fits; nothing is cut with dots. */
     .row__summary {
       margin: 0;
       max-inline-size: 60ch;
@@ -187,10 +188,6 @@ interface Row {
       font-size: var(--folio-step-0);
       line-height: 1.5;
       text-wrap: pretty;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
     .row__arrow {
@@ -246,12 +243,15 @@ interface Row {
     }
 
     /* ---- the grid: covers, no boxes --------------------------------------------------------- */
-    .rows--grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .rows--grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
     @media (min-width: 600px) { .rows--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; } }
-    @media (min-width: 960px) { .rows--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 28px; } }
+    @media (min-width: 960px) { .rows--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; } }
     .rows--grid .row { position: relative; }
     .rows--grid .row__body { align-items: start; gap: 14px; }
-    .rows--grid .row__cover { aspect-ratio: 3 / 2; border-radius: var(--folio-radius-media); }
+    .rows--grid .row__cover { position: relative; aspect-ratio: 3 / 2; border-radius: 12px; }
+    /* A hairline inside the cover, so a light picture keeps its edge on the paper. */
+    .rows--grid .row__cover::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
+    :host-context([data-theme='dark']) .rows--grid .row__cover::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
     .rows--grid .row:hover .row__cover img { scale: var(--folio-hover-scale); }
     .rows--grid .row__text { gap: 6px; }
     .rows--grid .row__meta { font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); }

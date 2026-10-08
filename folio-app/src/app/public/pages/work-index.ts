@@ -62,7 +62,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
 
     @if (groups().length) {
       <div class="index__bar">
-        <!-- A wide screen: a labelled row for each kind of filter. -->
+        <!-- A labelled row for each kind of filter; the chips wrap, at every width. -->
         <nav class="filters filters--wide" [attr.aria-label]="'Narrow the work' | t">
           @for (g of groups(); track g.key) {
             <div class="filters__group" role="group" [attr.aria-label]="g.label">
@@ -75,45 +75,8 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
           }
         </nav>
 
-        <!-- A phone: one row that scrolls sideways - the sheet's button, the kinds, and whatever else is chosen. -->
-        <nav class="filters filters--narrow" [attr.aria-label]="'Narrow the work' | t">
-          <button type="button" class="folio-chip filters__open" aria-haspopup="dialog" (click)="openSheet()">
-            <folio-icon name="filter" />Filters@if (activeCount()) {<span class="filters__n">{{ activeCount() }}</span>}
-          </button>
-          <div class="filters__scroll">
-            @if (typeGroup(); as t) { <ng-container *ngTemplateOutlet="pillsOf; context: { $implicit: t }" /> }
-            @for (pill of chosen(); track pill.label) {
-              <a class="folio-chip" routerLink="/work" [queryParams]="pill.params" queryParamsHandling="merge" aria-current="true"
-                 [attr.aria-label]="'Remove ' + pill.label">{{ pill.label }}<folio-icon name="close" /></a>
-            }
-          </div>
-        </nav>
       </div>
 
-      <dialog #sheet class="sheet" aria-labelledby="sheet-title" (click)="backdrop($event)">
-        <div class="sheet__inner">
-          <header class="sheet__head">
-            <h2 class="sheet__title" id="sheet-title">{{ 'Filters' | t }}</h2>
-            <button type="button" class="folio-button folio-button--ghost folio-button--icon" [attr.aria-label]="'Close the filters' | t" (click)="closeSheet()"><folio-icon name="close" /></button>
-          </header>
-          <div class="sheet__body">
-            @for (g of groups(); track g.key) {
-              <section class="sheet__group" [attr.aria-labelledby]="'sheet-' + g.key">
-                <h3 class="filters__label" [id]="'sheet-' + g.key">{{ g.label }}</h3>
-                <div class="sheet__pills"><ng-container *ngTemplateOutlet="pillsOf; context: { $implicit: g }" /></div>
-              </section>
-            }
-          </div>
-          <footer class="sheet__foot">
-            @if (filtered()) {
-              <a class="folio-button folio-button--ghost" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear' | t }}</a>
-            }
-            <button type="button" class="folio-button folio-button--primary" (click)="closeSheet()">
-              @if (page(); as p) { {{ 'Show' | t }} {{ p.totalCount }} {{ p.totalCount === 1 ? ('piece' | t) : ('pieces' | t) }} } @else { {{ 'Show the work' | t }} }
-            </button>
-          </footer>
-        </div>
-      </dialog>
     }
 
     @if (unknown(); as u) {
@@ -216,20 +179,21 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     .index__view:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     /* ---- the bar: the filters between two hairlines, on the paper ----------------------------- */
+    /* The bar: a panel with a hairline and the control radius; chips on the surface, the chosen one ink. */
     .index__bar {
       margin-block-end: 28px;
-      padding: 16px 0;
-      border-block: 1px solid var(--folio-border);
+      padding: 12px 14px;
+      border: 1px solid var(--folio-border);
+      border-radius: 14px;
+      background: var(--folio-raised);
     }
-    @media (min-width: 960px) { .index__bar { margin-block-end: 36px; padding: 18px 0; } }
+    @media (min-width: 960px) { .index__bar { margin-block-end: 32px; padding: 12px 16px; } }
+    .index__bar .folio-chip { background: var(--folio-surface); }
+    .index__bar .folio-chip[aria-current] { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
 
-    .filters--wide { display: none; }
-    .filters--narrow { display: flex; align-items: center; gap: 8px; }
-    @media (min-width: 768px) {
-      .filters--wide { display: grid; gap: 8px; }
-      .filters--narrow { display: none; }
-    }
-    .filters__group { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 12px; }
+    .filters--wide { display: grid; gap: 6px; }
+    .filters__group { display: grid; gap: 4px; align-items: center; }
+    @media (min-width: 600px) { .filters__group { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; } }
     .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .filters__pills, .sheet__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
     .filters__clear { justify-self: end; }
