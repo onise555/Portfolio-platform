@@ -34,8 +34,11 @@ import { TPipe } from '../copy-pipe';
         [attr.poster]="poster()"
         [attr.width]="m.width"
         [attr.height]="m.height"
-        controls
-        preload="metadata"
+        [attr.controls]="loop() ? null : ''"
+        [attr.autoplay]="loop() || autostart() ? '' : null"
+        [muted]="loop()"
+        [loop]="loop()"
+        [attr.preload]="loop() ? 'auto' : 'metadata'"
         playsinline
         [attr.aria-label]="videoLabel()">
         @for (c of m.captions ?? []; track c.language) {
@@ -90,6 +93,10 @@ export class Media {
   readonly posterUrl = input<string | null>(null);
   /** A ratio the slot imposes - "1 / 1" for an avatar - instead of the asset's own. */
   readonly crop = input<string | null>(null);
+  /** A trailer on a stage: muted, looping, no controls - the picture moving, not a player. */
+  readonly loop = input(false);
+  /** Drawn after the reader pressed play on the poster: starts at once, with its controls. */
+  readonly autostart = input(false);
 
   readonly isVideo = computed(() => this.ref().kind === 'Video');
   readonly src = computed(() => this.api.mediaUrl(this.ref().url));

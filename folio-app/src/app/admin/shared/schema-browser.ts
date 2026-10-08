@@ -94,9 +94,10 @@ function noteOf(n: SchemaNode): string | null {
     }
   `,
   styles: `
-    .props { margin: 0; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); }
-    .prop { display: grid; gap: var(--folio-space-1); padding-block: var(--folio-space-1); border-block-end: 1px solid var(--folio-border); }
-    @media (min-width: 720px) { .prop { grid-template-columns: 14rem minmax(0, 1fr); } }
+    .props { margin: 0; display: grid; gap: var(--folio-space-1); font-size: var(--folio-step--1); min-inline-size: 0; }
+    .prop { display: grid; gap: var(--folio-space-1); padding-block: var(--folio-space-1); border-block-end: 1px solid var(--folio-border); min-inline-size: 0; }
+    .prop > * { min-inline-size: 0; overflow-wrap: anywhere; }
+    @container admin-screen (min-width: 720px) { .prop { grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); } }
     dt { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: baseline; }
     dt code, .values code { font-family: var(--folio-font-mono); font-size: 0.95em; }
     dd { margin: 0; display: grid; gap: var(--folio-space-1); }
@@ -104,7 +105,7 @@ function noteOf(n: SchemaNode): string | null {
     .type { color: var(--folio-text); }
     .values { display: flex; flex-wrap: wrap; gap: var(--folio-space-1); }
     .values code { padding: 0 0.4em; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-1); background: var(--folio-bg); }
-    .nested { padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); }
+    .nested { padding-inline-start: var(--folio-space-3); border-inline-start: 2px solid var(--folio-border); min-inline-size: 0; }
     .nested summary { cursor: pointer; color: var(--folio-text-muted); }
     .nested[open] summary { margin-block-end: var(--folio-space-2); }
   `

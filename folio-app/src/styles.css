@@ -16,6 +16,9 @@
   a, button, [role="button"] { -webkit-tap-highlight-color: transparent; }
   /* An anchor lands below the sticky header (64px) with a breath, never under it. */
   [id] { scroll-margin-top: 88px; }
+  /* A link that stands on its own in a row or a definition gets a 24px line box to press; a link
+     inside a sentence stays inline. */
+  :where(li, dd, dt, figcaption) > a:not(.folio-button):not(.folio-chip):not([class*="__link"]) { display: inline-flex; align-items: center; min-block-size: 24px; }
 }
 
 /*

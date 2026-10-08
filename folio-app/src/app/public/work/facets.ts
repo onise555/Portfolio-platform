@@ -245,8 +245,10 @@ export class PlayPanel {
   template: `
     @let g = facet();
     @if (trailer(); as t) {
-      <!-- The trailer, when the owner attached one: the game moving, before the facts about it. -->
-      <folio-media class="trailer" [ref]="t" sizes="(min-width: 1024px) 640px, 100vw" />
+      @if (!strip()) {
+        <!-- The trailer, when the owner attached one and the page's stage does not already carry it. -->
+        <folio-media class="trailer" [ref]="t" sizes="(min-width: 1024px) 640px, 100vw" />
+      }
     }
     <p><span class="k">{{ 'Engine' | t }}</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
     @if (g.genre) { <p><span class="k">{{ 'Genre' | t }}</span>{{ g.genre }}</p> }
@@ -411,7 +413,23 @@ export class Systems {
     @let m = facet();
     @if (stage()) {
       @if (video(); as v) {
-        <folio-media class="film__player" [ref]="v" [posterUrl]="poster()?.url ?? null" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" />
+        @if (started()) {
+          <folio-media class="film__player" [ref]="v" [posterUrl]="poster()?.url ?? v.posterUrl ?? null" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" [autostart]="true" />
+        } @else {
+          <!-- The poster first, with one way in: a 56px play in the middle and the film's numbers on a bar. -->
+          <figure class="film__poster film__poster--film">
+            @if (poster(); as p) {
+              <folio-media [ref]="p" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" />
+            } @else {
+              <folio-media [ref]="v" [posterUrl]="v.posterUrl ?? null" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" [loop]="true" />
+            }
+            <button type="button" class="stage__play" (click)="start()" [attr.aria-label]="'Play the film' | t"><folio-icon name="play" /></button>
+            <div class="stage__bar" aria-hidden="true">
+              <span class="stage__time">{{ m.durationSeconds ? minutes(m.durationSeconds) : '' }}</span>
+              <span class="stage__badges">@if (v.captions?.length) { <span class="stage__badge">CC</span> }<span class="stage__badge">HD</span></span>
+            </div>
+          </figure>
+        }
       } @else if (poster(); as p) {
         <figure class="film__poster">
           <folio-media [ref]="p" [crop]="frame()" sizes="(min-width: 1200px) 1200px, 100vw" [priority]="true" />
@@ -460,6 +478,27 @@ export class Systems {
     .film__watch:hover { color: var(--folio-text-title); }
     .film__watch:hover .film__play { background: var(--folio-accent-solid); color: var(--folio-surface); }
     .film__watch:active { translate: 0 1px; }
+    .film__poster--film { border-radius: 12px; overflow: hidden; }
+    .stage__play {
+      position: absolute; inset-inline-start: 50%; inset-block-start: 50%; translate: -50% -50%;
+      display: grid; place-items: center; inline-size: 56px; block-size: 56px; padding: 0;
+      border: 0; border-radius: 50%; background: var(--folio-bg); color: var(--folio-text-title);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 16px 40px -16px rgb(0 0 0 / 0.5); cursor: pointer;
+      transition: scale var(--folio-duration-small) var(--folio-ease), background var(--folio-duration-small) var(--folio-ease);
+    }
+    .stage__play folio-icon { inline-size: 22px; block-size: 22px; translate: 2px 0; }
+    .stage__play:hover { scale: 1.06; }
+    .stage__play:active { scale: 0.96; }
+    .stage__play:focus-visible { outline: 2px solid var(--folio-bg); outline-offset: 3px; }
+    .stage__bar {
+      position: absolute; inset-inline: 0; inset-block-end: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta);
+      color: rgb(255 255 255 / 0.92); background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
+      font-variant-numeric: tabular-nums;
+    }
+    .stage__badges { display: inline-flex; gap: 6px; }
+    .stage__badge { padding: 1px 5px; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 4px; font-size: 0.6875rem; }
   `,
   host: { '[class.film--stage]': 'stage()' }
 })
@@ -477,6 +516,9 @@ export class FacetFilm {
   readonly frame = computed(() => (this.facet().aspect ? `${this.facet().aspect!.width} / ${this.facet().aspect!.height}` : null));
   /** The case study's stage shows the poster with its own "Watch the film"; the rail does not repeat it. */
   readonly watchOnStage = computed(() => !this.video() && !!this.poster() && !!this.facet().externalUrl);
+  /** Pressed play: the player takes the poster's place and starts. */
+  readonly started = signal(false);
+  start(): void { this.started.set(true); }
   readonly tools = computed(() => toolChips(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
 
   minutes = minutes;

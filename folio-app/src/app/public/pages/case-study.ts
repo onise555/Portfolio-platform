@@ -82,6 +82,15 @@ interface Stage { id: string; title: string; detail: string | null }
 
             @if (film(); as f) {
               <folio-facet-film class="study__hero" [facet]="f" [media]="mediaById()" [stage]="true" [style.view-transition-name]="'work-' + w.id" />
+            } @else if (trailer(); as tr) {
+              <!-- A game opens on its trailer: moving, muted, looping, with the way to play on its bar. -->
+              <div class="study__hero study__trailer" [style.view-transition-name]="'work-' + w.id">
+                <folio-media [ref]="tr" [posterUrl]="tr.posterUrl ?? null" crop="16 / 9" sizes="(min-width: 1264px) 1200px, 100vw" [priority]="true" [loop]="true" />
+                <div class="stage__bar">
+                  <span class="stage__time">{{ 'Trailer' | t }}@if (tr.durationMs) { · {{ clock(tr.durationMs) }}}</span>
+                  @if (playUrl(); as url) { <a class="stage__go" [href]="url" rel="noopener" target="_blank">{{ 'Play in the browser' | t }} <folio-icon name="arrow" /></a> }
+                </div>
+              </div>
             } @else if (cover(); as c) {
               <folio-media class="study__hero" [ref]="c" crop="16 / 9" sizes="(min-width: 1264px) 1200px, 100vw" [priority]="true" [style.view-transition-name]="'work-' + w.id" />
             }
@@ -297,11 +306,24 @@ interface Stage { id: string; title: string; detail: string | null }
     /* The work, across the container: 16:9 for a picture (cropped about its focal point), the
        film's own frame for a film. The media radius, nothing rounder. */
     .study__hero { display: block; border-radius: 12px; overflow: hidden; }
+    .study__trailer { position: relative; background: var(--folio-sunk); }
+    .study__trailer folio-media { display: block; }
+    .stage__bar {
+      position: absolute; inset-inline: 0; inset-block-end: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta);
+      color: rgb(255 255 255 / 0.92); background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
+      font-variant-numeric: tabular-nums;
+    }
+    .stage__go { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; color: #fff; text-decoration: none; font-weight: 500; }
+    .stage__go folio-icon { inline-size: 16px; block-size: 16px; }
+    .stage__go:hover folio-icon { translate: var(--folio-hover-shift) 0; }
     folio-media.study__hero { background-color: var(--folio-sunk); }
 
     /* The facts: a quiet strip on a desktop, two columns on a phone. */
-    .facts { padding-block: 20px; border-block: 1px solid var(--folio-border); }
-    @media (min-width: 960px) { .facts { padding-block: 24px; } }
+    /* The facts: a quiet panel with the hairline and the control radius; mono labels, one line each. */
+    .facts { padding: 18px 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-raised); }
+    @media (min-width: 960px) { .facts { padding: 22px 28px; } }
     .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 0; }
     .fact { display: grid; gap: var(--folio-space-1); align-content: start; min-inline-size: 0; }
     .fact--stack, .fact--links { grid-column: 1 / -1; }
@@ -567,6 +589,19 @@ export class CaseStudy {
     if (!w.end) return `${from} – now`;
     const to = month(w.end);
     return from === to ? from : `${from} – ${to}`;
+  }
+
+  /** A game's trailer, resolved through the piece's own media list; the stage opens on it. */
+  readonly trailer = computed(() => {
+    const g = this.facet('Game', 'game');
+    return g?.trailerId ? this.mediaById().get(g.trailerId) ?? null : null;
+  });
+  /** Where the game is played in the browser, from the play route or the facet's own address. */
+  readonly playUrl = computed(() => this.playable()?.playableUrl ?? this.facet('Game', 'game')?.playableUrl ?? null);
+  /** "0:06", "11:00". */
+  clock(ms: number): string {
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
   /** The stages this piece has, for "On this page", each with what it holds. */

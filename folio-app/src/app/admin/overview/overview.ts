@@ -262,7 +262,7 @@ type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
     .split__title { font-family: var(--folio-font-text); font-size: 0.875rem; font-weight: 500; letter-spacing: 0; color: var(--folio-text-title); }
     .counts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 0.875rem; }
     .counts li { display: flex; justify-content: space-between; gap: var(--folio-space-3); padding-block: 4px; }
-    .counts__key { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--folio-text); }
+    .counts__key { min-inline-size: 0; overflow-wrap: anywhere; color: var(--folio-text); }
     .counts__n { color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
     .counts .empty { font-size: 0.875rem; }
 

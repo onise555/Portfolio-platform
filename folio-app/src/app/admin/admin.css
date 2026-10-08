@@ -47,7 +47,8 @@
 /* ---- the screen ------------------------------------------------------------------------- */
 /* The screen is a container: a two-column row collapses by the width the content actually has
    (the rail takes 240px of a tablet), not by the window's. */
-.screen { display: grid; gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; container: admin-screen / inline-size; }
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; container: admin-screen / inline-size; }
+.screen > * { min-inline-size: 0; }
 .screen__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--folio-space-3) var(--folio-space-4); }
 .screen__head > div:first-child { display: grid; gap: var(--folio-space-2); min-inline-size: 0; flex: 1 1 22rem; }
 .screen__title { font-size: var(--folio-step-3); line-height: 1.1; color: var(--folio-text-title); }
@@ -136,7 +137,8 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 :where(input[type="range"]) { accent-color: var(--folio-accent-solid); }
 
 .row { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
-@container admin-screen (min-width: 640px) { .row--2 { grid-template-columns: 1fr 1fr; } .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
+@container admin-screen (min-width: 640px) { .row--2 { grid-template-columns: 1fr 1fr; } }
+@container admin-screen (min-width: 880px) { .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
 
 /* ---- checkbox, radio, switch ------------------------------------------------------------ */
 .check { display: inline-flex; align-items: center; gap: 10px; min-block-size: var(--admin-control); font-size: 0.9375rem; line-height: 1.35; color: var(--folio-text); cursor: pointer; }
