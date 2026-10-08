@@ -114,10 +114,10 @@ export interface RingItem {
     :host {
       display: block;
       container-type: inline-size;
-      --ring-w: 220px;
-      --ring-h: 147px;
-      --ring-r: 290px;
-      --ring-stage: 300px;
+      --ring-w: 200px;
+      --ring-h: 133px;
+      --ring-r: 260px;
+      --ring-stage: 260px;
     }
     @container (min-width: 900px) {
       :host { --ring-w: 300px; --ring-h: 200px; --ring-r: 380px; --ring-stage: 420px; }
@@ -165,14 +165,16 @@ export interface RingItem {
       box-shadow: 0 20px 50px -30px rgb(0 0 0 / 0.5);
       text-decoration: none;
       color: inherit;
+      transition: scale var(--folio-duration-large) var(--folio-ease);
     }
+    .ring__card--front { scale: 1.08; }
+    .ring__card--front:hover { scale: 1.1; }
     .ring__card img { inline-size: 100%; block-size: 100%; object-fit: cover; pointer-events: none; }
     .ring__card picture { display: contents; }
     /* The covers behind dim under a veil of the page; the front one is clear. */
     .ring__card::after { content: ''; position: absolute; inset: 0; background: var(--folio-bg); opacity: 0.55; transition: opacity var(--folio-duration-large) var(--folio-ease); }
     .ring__card--near::after { opacity: 0.3; }
     .ring__card--front::after { opacity: 0; }
-    .ring__card--front { cursor: pointer; }
     .ring__card:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
     .ring__blank { place-self: center; padding: 16px; text-align: center; font-weight: 600; color: var(--folio-text-muted); }
     .ring__edge { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--folio-bg), transparent 14%, transparent 86%, var(--folio-bg)); }
@@ -180,9 +182,9 @@ export interface RingItem {
     /* ---- the caption: what is in front ---------------------------------------------------- */
     .ring__cap { display: grid; gap: 10px; justify-items: start; min-inline-size: 0; }
     .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
-    .ring__title { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
-    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); line-height: 1.55; }
-    .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block-start: 8px; }
+    .ring__title { margin: 0; font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
+    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block-start: 6px; }
     .ring__arrows { display: inline-flex; gap: 6px; }
     .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
 

@@ -210,13 +210,13 @@ function firstSentence(text: string | null | undefined): string | null {
     :host { display: block; overflow-x: clip; }
 
     /* ---- the opening: two cards on a stair --------------------------------------------- */
-    .intro { display: grid; gap: 24px; padding-block: 12px 56px; align-items: start; }
+    .intro { display: grid; gap: 20px; padding-block: 8px 48px; align-items: start; }
     @media (min-width: 960px) {
-      .intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 64px; padding-block: 40px 96px; }
+      .intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 48px; padding-block: 28px 72px; }
     }
     .intro__left { display: grid; gap: 14px; justify-items: start; }
     .pcard {
-      inline-size: 72%;
+      inline-size: 64%;
       padding: 8px;
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-card);
@@ -237,46 +237,48 @@ function firstSentence(text: string | null | undefined): string | null {
     .intro__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
 
     .intro__right { display: grid; gap: 16px; justify-items: start; }
-    @media (min-width: 960px) { .intro__right { margin-block-start: 104px; } }
+    @media (min-width: 960px) { .intro__right { margin-block-start: 72px; } }
     .tcard {
       display: grid;
-      gap: 20px;
+      gap: 16px;
       justify-items: start;
       inline-size: 100%;
-      padding: 20px;
+      padding: 18px;
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-card);
       background: var(--folio-surface);
     }
-    @media (min-width: 600px) { .tcard { padding: 28px; } }
+    @media (min-width: 600px) { .tcard { padding: 24px; gap: 18px; } }
     .tcard--sk { gap: 16px; }
     .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
     .intro__who b { color: var(--folio-text-title); font-weight: 500; }
     .intro__who > * + *::before { content: '·'; margin-inline: 8px; }
     .intro__thesis {
       margin: 0;
-      font-size: clamp(2.125rem, 1.25rem + 2.6vw, 3.25rem);
+      font-size: clamp(1.875rem, 1.1rem + 2.4vw, 3rem);
       font-weight: 500;
-      line-height: 1.02;
+      line-height: 1.04;
       letter-spacing: -0.04em;
       color: var(--folio-text-title);
       text-wrap: balance;
       max-inline-size: 15ch;
     }
-    .intro__lede { margin: 0; max-inline-size: 48ch; font-size: 1.125rem; line-height: 1.55; color: var(--folio-text-muted); text-wrap: pretty; }
+    .intro__lede { margin: 0; max-inline-size: 48ch; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem); line-height: 1.55; color: var(--folio-text-muted); text-wrap: pretty; }
     .intro__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 4px; }
-    .intro__free { margin: 0; display: flex; align-items: center; gap: 10px; max-inline-size: 52ch; font-size: 0.9375rem; line-height: 1.5; color: var(--folio-text-muted); }
-    .intro__dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
+    .intro__free { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 52ch; font-size: 0.875rem; line-height: 1.5; color: var(--folio-text-muted); }
+    .intro__dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 6px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
     .intro__free--closed .intro__dot { background: var(--folio-text-faint); box-shadow: none; }
     .intro__faces { display: flex; flex-wrap: wrap; gap: 8px; }
 
     /* ---- a block's heading, and the way onward at the other end ------------------------- */
-    .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-block-end: 28px; }
+    .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-block-end: 20px; }
+    @media (min-width: 960px) { .head { margin-block-end: 28px; } }
     .head__title { margin: 0; font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); }
     .head__title--small { font-size: 1.5rem; }
 
     /* ---- selected work: the ring ---------------------------------------------------------- */
-    .work { padding-block: 0 72px; }
+    .work { padding-block: 0 56px; }
+    @media (min-width: 960px) { .work { padding-block-end: 72px; } }
     .ring-sk { display: grid; gap: 16px; }
     .ring-sk__cap { display: grid; gap: 10px; }
     .ring-sk__stage { display: block; block-size: 300px; border-radius: 12px; }
@@ -311,7 +313,7 @@ function firstSentence(text: string | null | undefined): string | null {
     .film__toggle:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
     /* ---- works with: one row of marks ---------------------------------------------------- */
-    .stack { padding-block: 0 72px; }
+    .stack { padding-block: 0 56px; }
     .stack .head { margin-block-end: 20px; }
     .stack__list { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; --brand-size: 32px; --brand-radius: 8px; }
     .stack__item {
@@ -327,8 +329,8 @@ function firstSentence(text: string | null | undefined): string | null {
     .stack__item:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     /* ---- one reference -------------------------------------------------------------------- */
-    .quote { padding-block: 0 72px; }
-    .quote__figure { margin: 0; display: grid; gap: 24px; max-inline-size: 50rem; padding-block: 40px; border-block: 1px solid var(--folio-border); }
+    .quote { padding-block: 0 56px; }
+    .quote__figure { margin: 0; display: grid; gap: 20px; max-inline-size: 50rem; padding-block: 32px; border-block: 1px solid var(--folio-border); }
     .quote__body { margin: 0; }
     .quote__body p {
       margin: 0;
@@ -357,7 +359,7 @@ function firstSentence(text: string | null | undefined): string | null {
     .quote__more { margin-inline-start: auto; }
 
     /* The owner's other sections, as teasers, each on the rhythm of the page. */
-    folio-section-host { display: block; padding-block-end: 72px; }
+    folio-section-host { display: block; padding-block-end: 56px; }
   `
 })
 export class Home {

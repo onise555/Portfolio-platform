@@ -139,13 +139,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--folio-text-title);
+  color: var(--folio-accent);
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
 }
 .folio-link folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-.folio-link:hover { color: var(--folio-text-muted); }
+.folio-link:hover { color: var(--folio-text-title); }
 .folio-link:hover folio-icon, .folio-link:focus-visible folio-icon { translate: 3px 0; }
 
 /*
@@ -202,7 +202,7 @@
 .folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-control); }
 .folio-input:focus, .folio-textarea:focus, .folio-select:focus {
   outline: none;
-  border-color: var(--folio-text-title);
+  border-color: var(--folio-accent);
   box-shadow: 0 0 0 3px var(--folio-accent-soft);
 }
 .folio-input[aria-invalid='true'], .folio-textarea[aria-invalid='true'], .folio-select[aria-invalid='true'] { border-color: var(--folio-error); }

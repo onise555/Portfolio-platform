@@ -201,6 +201,7 @@ import { LocalTime } from './local-time';
       transition: translate var(--folio-duration-medium) var(--folio-ease), inline-size var(--folio-duration-medium) var(--folio-ease);
     }
     .island__link {
+      position: relative;
       display: inline-flex;
       align-items: center;
       block-size: 36px;
@@ -214,6 +215,17 @@ import { LocalTime } from './local-time';
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
     .island__link:hover, .island__link.is-active { color: var(--folio-text-title); }
+    .island__link.is-active::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: 50%;
+      inset-block-end: 5px;
+      inline-size: 3px;
+      block-size: 3px;
+      margin-inline-start: -1.5px;
+      border-radius: 50%;
+      background: var(--folio-accent);
+    }
     .island__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     .header__tools { display: flex; align-items: center; gap: 8px; }
