@@ -125,7 +125,7 @@ interface Edit extends Seo { slug: string; }
     .snippet__title { font-size: 1.05rem; color: #1a0dab; line-height: 1.3; }
     .snippet__desc { font-size: 0.85rem; color: var(--folio-text-muted); line-height: 1.45; }
     .snippet--fallback { font-style: italic; }
-    @media (prefers-color-scheme: dark) { .snippet__title { color: #8ab4f8; } }
+    :host-context([data-theme='dark']) .snippet__title { color: #8ab4f8; }
     .form { display: grid; gap: var(--folio-space-3); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); max-inline-size: 44rem; }
   `
 })

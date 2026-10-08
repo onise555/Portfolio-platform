@@ -11,6 +11,8 @@
  */
 
 :root {
+  /* Light unless the document asks for the night: native controls follow the same choice. */
+  color-scheme: light;
   /* ---- colour: black, bone and brass ---------------------------------------------------
      Film titles and printed monographs: a warm black, bone for the words, brass for the one
      thing that answers a pointer - a link, the active page, the open-to-work dot, an award.
@@ -113,8 +115,8 @@
  * because the domain refuses to store a theme that fails and the built-in default should not be
  * the one exception. Neutral black, not brown: the pictures carry the warmth.
  */
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
+    color-scheme: dark;
     --folio-bg: #0B0B0A;
     --folio-surface: #131311;
     --folio-raised: #1B1A18;
@@ -136,7 +138,6 @@
     --folio-shadow-card: 0 0 0 1px var(--folio-border);
     --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
   }
-}
 
 /*
  * The night is the site's own, not an inverted day: the surfaces lighten a step at a time

@@ -59,9 +59,7 @@ import {
     }
     svg { inline-size: 58%; block-size: 58%; fill: currentColor; display: block; }
     img { inline-size: 64%; block-size: 64%; object-fit: contain; display: block; }
-    @media (prefers-color-scheme: dark) {
-      :host { color: var(--brand-ink-dark, var(--folio-text)); }
-    }
+    :host-context([data-theme='dark']) { color: var(--brand-ink-dark, var(--folio-text)); }
     /* In a dark band (tokens.css) the tile is at night whatever the page is. */
     :host-context(.folio-band-dark), :host-context([data-band='dark']) { color: var(--brand-ink-dark, var(--folio-text)); }
     :host(.brand--letter) span {
@@ -72,7 +70,7 @@ import {
       line-height: 1;
       color: var(--brand-ink, var(--folio-text-muted));
     }
-    @media (prefers-color-scheme: dark) { :host(.brand--letter) span { color: var(--brand-ink-dark, var(--folio-text-muted)); } }
+    :host-context([data-theme='dark']):host(.brand--letter) span { color: var(--brand-ink-dark, var(--folio-text-muted)); }
     :host-context(.folio-band-dark) span, :host-context([data-band='dark']) span { color: var(--brand-ink-dark, var(--folio-text-muted)); }
   `
 })

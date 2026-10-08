@@ -39,7 +39,7 @@ const STYLE_ID = 'folio-theme';
  * there is no contrast check to repeat here.
  *
  * Two ways in. `inline` writes a `<style>` element into the head, light palette on `:root` and
- * the dark one under `prefers-color-scheme` - which is what the server render needs, because the
+ * the dark one under `[data-theme="dark"]` on the root - which is what the server render needs, because the
  * server cannot know the reader's preference and the first paint must already be in the theme.
  * `apply` writes the properties onto the root element for one chosen palette, which is what a live
  * preview wants.
@@ -63,7 +63,7 @@ export class ThemeApplier {
 
   apply(tokens: ThemeTokens): void {
     const root = this.document.documentElement;
-    const prefersDark = this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches;
+    const prefersDark = this.document.documentElement.getAttribute('data-theme') === 'dark';
     const palette = prefersDark && tokens.dark ? tokens.dark : tokens.light;
     for (const [name, value] of Object.entries({ ...paletteVars(palette), ...scaleVars(tokens) }))
       root.style.setProperty(name, value);
@@ -75,7 +75,7 @@ export function themeCss(tokens: ThemeTokens): string {
   const block = (vars: Record<string, string>) =>
     Object.entries(vars).map(([k, v]) => `${k}:${v};`).join('');
   let css = `:root{${block({ ...paletteVars(tokens.light), ...scaleVars(tokens) })}}`;
-  if (tokens.dark) css += `@media (prefers-color-scheme: dark){:root{${block(paletteVars(tokens.dark))}}}`;
+  if (tokens.dark) css += `:root[data-theme='dark']{${block(paletteVars(tokens.dark))}}`;
   // A dark band (tokens.css: .folio-band-dark) is the theme's night wherever it stands, light page or not.
   if (tokens.dark) css += `.folio-band-dark,[data-band='dark']{${block(paletteVars(tokens.dark))}}`;
   // The stylesheet's own reduced-motion rule comes earlier in the cascade than this element, so

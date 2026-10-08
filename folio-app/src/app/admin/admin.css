@@ -32,8 +32,7 @@
   --admin-halo: 0 0 0 3px color-mix(in oklab, var(--folio-accent) 22%, transparent);
   --admin-float: var(--folio-shadow-float, 0 16px 40px -16px color-mix(in oklab, var(--folio-text-title) 28%, transparent));
 }
-@media (prefers-color-scheme: dark) {
-  :host {
+:host-context([data-theme='dark']) {
     /* on the warm black: 8.3 / 9.4 / 10.0 */
     --admin-ok: #86C79A;
     --admin-ok-soft: #16231A;
@@ -44,7 +43,6 @@
     --admin-danger: #F08A7E;
     --admin-danger-soft: #2E1715;
   }
-}
 
 /* ---- the screen ------------------------------------------------------------------------- */
 .screen { display: grid; gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; }

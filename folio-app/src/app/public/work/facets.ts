@@ -354,7 +354,7 @@ export class FacetGame {
       margin: 0; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden;
       background: var(--code-bg); color: var(--code-ink);
     }
-    @media (prefers-color-scheme: dark) { .system__code { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); } }
+    :host-context([data-theme='dark']) $ {CODE_PANEL_DARK}
     .system__code figcaption { display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3); padding: 0 var(--folio-space-3); min-block-size: 44px; border-block-end: 1px solid var(--code-rule); font-size: var(--folio-step--1); color: var(--code-faint); }
     .system__lang { font-family: var(--folio-font-mono); font-size: 0.8125rem; }
     .system__code figcaption a { color: var(--code-faint); font-weight: 500; }

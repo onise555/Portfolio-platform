@@ -229,7 +229,7 @@ interface Search {
     .snippet__url { font-size: 0.8rem; color: var(--folio-text-muted); overflow-wrap: anywhere; }
     .snippet__title { font-size: 1.15rem; color: #1a0dab; line-height: 1.3; }
     .snippet__desc { font-size: 0.85rem; color: var(--folio-text-muted); line-height: 1.45; }
-    @media (prefers-color-scheme: dark) { .snippet__title { color: #8ab4f8; } }
+    :host-context([data-theme='dark']) .snippet__title { color: #8ab4f8; }
     .card { display: grid; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); overflow: hidden; max-inline-size: 26rem; background: var(--folio-bg); }
     .card__img { inline-size: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; display: block; }
     .card__img--none { display: grid; place-items: center; font-size: var(--folio-step--1); color: var(--folio-text-muted); background: var(--folio-surface); padding: var(--folio-space-3); text-align: center; }
