@@ -49,6 +49,12 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var names = await TechnologyNames.For(_technologies, portfolio, ct);
 
+        // What the owner shaped for this reader: the headline, the parts and their order, the
+        // pieces put forward. Everything below reads the same records; this only decides what
+        // is printed, never what is true.
+        var shape = portfolio.CvSettings.For(lens.Value);
+        var printed = shape.Sections.Where(s => s.Visible).Select(s => s.Section).ToList();
+        bool Prints(CvSection section) => printed.Contains(section);
 
         var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
 
@@ -69,7 +75,11 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var take = lens.Value == CvLens.Recruiter ? 4 : ordered.Count;
 
-        ordered = Covering(ordered, take);
+        // The owner's pick, in the owner's order, wins over the lens's cut; a piece that has
+        // since been unpublished simply drops out, it is not a hole on the page.
+        ordered = shape.Projects.Count > 0
+            ? shape.Projects.Select(id => items.FirstOrDefault(w => w.Id == id)).Where(w => w is not null).Select(w => w!).ToList()
+            : Covering(ordered, take);
 
         // One query for every discipline named across the whole CV, in the same shape the
         // technology names already use. Per project it would be a query per row, which is the
@@ -99,32 +109,47 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
             .Select(s => names.TryGetValue(s.Technology.Value, out var n) ? n : s.Technology.ToString())
             .ToList();
 
+        var awards = ordered
+            .SelectMany(w => w.Awards.Select(a => new CvAwardDto(a.Title, a.Issuer, a.ReceivedOn, w.InLanguage(q.Language).Title)))
+            .OrderByDescending(a => a.ReceivedOn)
+            .ToList();
+
         return Result<CvDto>.Ok(new CvDto(
             lens.Value.ToString(),
             portfolio.Profile.FullName,
-            portfolio.ProfileIn(q.Language).Headline,
+            shape.Headline ?? portfolio.ProfileIn(q.Language).Headline,
             portfolio.Profile.Location,
             portfolio.Profile.Availability.ToString(),
             portfolio.Contact.Email.Value,
             portfolio.Contact.Phone?.Value,
             portfolio.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList(),
-            portfolio.ProfileIn(q.Language).Bio,
-            skills,
-            projects,
-            portfolio.Experience
-                .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
-                    e.Type.ToString(), e.Summary,
-                    lens.Value == CvLens.Recruiter ? e.Highlights.Take(3).ToList() : e.Highlights,
-                    e.CompanyUrl?.Value))
-                .ToList(),
-            portfolio.Education
-                .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
-                .ToList(),
-            portfolio.Certificates
-                .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
-                .ToList(),
-            portfolio.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
-            portfolio.ProfileIn(q.Language).Language));
+            Prints(CvSection.Summary) ? portfolio.ProfileIn(q.Language).Bio : null,
+            Prints(CvSection.Skills) ? skills : Array.Empty<string>(),
+            Prints(CvSection.Projects) ? projects : Array.Empty<CvProjectDto>(),
+            Prints(CvSection.Experience)
+                ? portfolio.Experience
+                    .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
+                        e.Type.ToString(), e.Summary,
+                        lens.Value == CvLens.Recruiter ? e.Highlights.Take(3).ToList() : e.Highlights,
+                        e.CompanyUrl?.Value))
+                    .ToList()
+                : Array.Empty<ExperienceDto>(),
+            Prints(CvSection.Education)
+                ? portfolio.Education
+                    .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
+                    .ToList()
+                : Array.Empty<EducationDto>(),
+            Prints(CvSection.Certificates)
+                ? portfolio.Certificates
+                    .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
+                    .ToList()
+                : Array.Empty<CertificateDto>(),
+            Prints(CvSection.Languages)
+                ? portfolio.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList()
+                : Array.Empty<LanguageDto>(),
+            portfolio.ProfileIn(q.Language).Language,
+            printed.Select(s => s.ToString()).ToList(),
+            Prints(CvSection.Awards) ? awards : Array.Empty<CvAwardDto>()));
     }
 
     /// <summary>
@@ -170,5 +195,3 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
     private static string Period(DateRange range) =>
         $"{range.Start:yyyy-MM} — {(range.End is { } end ? end.ToString("yyyy-MM") : "present")}";
 }
-
-public enum CvLens { Recruiter, Engineer, Client }

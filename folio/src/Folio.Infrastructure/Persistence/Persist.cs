@@ -65,6 +65,11 @@ public static class Persist
             v => JsonStore.Write(v),
             v => JsonStore.Read<FeedbackPolicy>(v));
 
+    public static readonly ValueConverter<CvSettings, string> CvSettings =
+        new ValueConverter<CvSettings, string>(
+            v => JsonStore.Write(CvSettingsMap.From(v)),
+            v => CvSettingsMap.To(JsonStore.Read<List<CvLensSnap>>(v)));
+
     public static readonly ValueConverter<Author, string> Author =
         new ValueConverter<Author, string>(
             v => JsonStore.Write(PortfolioMap.From(v)),

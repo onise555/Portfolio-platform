@@ -14,7 +14,8 @@ export const ORDER = ['Sm', 'Md', 'Lg', 'Xl'];
 /** The carousel a spec names when it names none of its own options: the domain's defaults. */
 const PLAIN_CAROUSEL: CarouselSpec = {
   axis: 'Horizontal', loop: false, snapAlign: 'Start', perspectivePx: 0, depth: 0,
-  autoplayMs: null, dragInertia: 0, tiltDeg: 0, wheel: 'ScrollPage'
+  autoplayMs: null, dragInertia: 0, tiltDeg: 0, wheel: 'ScrollPage',
+  reflection: false, floorShadow: true, dimBack: 0.55, frontScale: 1
 };
 
 /** How fast a glide dies away, per 16 ms frame: the inertia decides how fast it starts. */

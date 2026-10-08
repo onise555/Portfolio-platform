@@ -40,6 +40,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "ComparisonBlock.After",
         "FilmFacet.Video",
         "FilmFacet.Poster",
+        "GameFacet.Trailer",
         "SystemNote.Clip",
         "GalleryItem.Media",
         "BoardItem.Media",
@@ -86,6 +87,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         // Three of them live inside JSON columns, where a foreign key sees one opaque string.
         "Portfolio.Showcase",
         "SkillEmphasis.Evidence",
+        "CvLensSettings.Projects",
         "ShareLink.Highlighted",
         "ShareLink.ScopedTo",
         "ContentSnapshot.WorkItem",
@@ -201,7 +203,7 @@ public sealed class ReferenceGuard : IReferenceGuard
                 + portfolios.Sum(p => p.Certificates.Count(c => c.Disciplines.Contains(new DisciplineId(id))))
                 + portfolios.Sum(p => p.Professions.Count(pr => pr.Disciplines.Contains(new DisciplineId(id)))),
 
-            // Eight sites, three of them SQL columns and five inside JSON. The JSON ones are read
+            // Nine sites, three of them SQL columns and six inside JSON. The JSON ones are read
             // per portfolio rather than per row: a share link's highlights, a skill's evidence, a
             // feedback target and a thread's citations are all bounded by one owner's own work.
             ReferencedResource.WorkItem =>
@@ -214,7 +216,10 @@ public sealed class ReferenceGuard : IReferenceGuard
                 + feedbacks.Count(f => f.Target.WorkItemId == new WorkItemId(id))
                 + threads.Sum(t => t.Evidence.Count(e => e.Work == new WorkItemId(id)))
                 + portfolios.Sum(p => p.Showcase.Count(w => w == new WorkItemId(id)))
-                + portfolios.Sum(p => p.Skills.Sum(sk => sk.Evidence.Count(e => e == new WorkItemId(id)))),
+                + portfolios.Sum(p => p.Skills.Sum(sk => sk.Evidence.Count(e => e == new WorkItemId(id))))
+                // The pieces put forward on a CV, per lens: a CV that named a deleted piece would
+                // print a blank where the reader was promised a project.
+                + portfolios.Sum(p => p.CvSettings.Shaped.Values.Sum(s => s.Projects.Count(w => w == new WorkItemId(id)))),
 
             _ => 0,
         };
@@ -264,7 +269,10 @@ public sealed class ReferenceGuard : IReferenceGuard
         }
 
         if (item.Facet<GameFacet>() is { } game)
+        {
+            if (game.Trailer == id) count++;
             count += game.Systems.Count(s => s.Clip == id);
+        }
 
         if (item.Facet<GalleryFacet>() is { } gallery)
             count += gallery.Items.Count(i => i.Media == id);

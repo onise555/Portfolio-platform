@@ -45,6 +45,14 @@ public static class FacetTests
         Check.Fails(GameFacet.Create("Unity", Web, ReleaseStatus.Prototype, genre: new string('g', 41)),
             "facet.genre", "over-long genre rejected");
 
+        // The trailer is a clip in the library, optional, and kept as given: a prototype has
+        // none, a shipped game opens on it.
+        var trailer = MediaId.New();
+        Check.True(GameFacet.Create("Unity", Web, ReleaseStatus.Prototype).Value.Trailer is null,
+            "a game without a trailer has none");
+        Check.True(GameFacet.Create("Unity", Web, ReleaseStatus.Prototype, trailer: trailer).Value.Trailer == trailer,
+            "a game keeps its trailer");
+
         var itch = WebUrl.Create("https://tsots.itch.io/thing").Value;
         var steam = WebUrl.Create("https://store.steampowered.com/app/1").Value;
 

@@ -107,6 +107,8 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
             <div class="actions">
               <label class="check"><input type="checkbox" [checked]="c.loop" (change)="setCarousel({ loop: checked($event) })" [disabled]="disabled()" /> Wrap around from the last slide to the first</label>
               <label class="check"><input type="checkbox" [checked]="c.autoplayMs != null" (change)="setCarousel({ autoplayMs: checked($event) ? 5000 : null })" [disabled]="disabled()" /> Advance on its own</label>
+              <label class="check"><input type="checkbox" [checked]="c.floorShadow" (change)="setCarousel({ floorShadow: checked($event) })" [disabled]="disabled()" /> A shadow on the floor under each piece</label>
+              <label class="check"><input type="checkbox" [checked]="c.reflection" (change)="setCarousel({ reflection: checked($event) })" [disabled]="disabled()" /> A faint reflection below each piece</label>
             </div>
             <div class="spec__nums">
               @if (c.autoplayMs != null) {
@@ -126,6 +128,12 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
               <label class="field"><span class="field__label">Depth <em>0 to 1</em></span>
                 <input class="input" type="number" [min]="limit.depth.min" [max]="limit.depth.max" [step]="limit.depth.step"
                   [value]="c.depth" (change)="setCarousel({ depth: num($event, limit.depth, c.depth) })" [disabled]="disabled()" /></label>
+              <label class="field"><span class="field__label">Dim the pieces behind <em>0 none, 0.8 most</em></span>
+                <input class="input" type="number" [min]="limit.dimBack.min" [max]="limit.dimBack.max" [step]="limit.dimBack.step"
+                  [value]="c.dimBack" (change)="setCarousel({ dimBack: num($event, limit.dimBack, c.dimBack) })" [disabled]="disabled()" /></label>
+              <label class="field"><span class="field__label">The piece in front <em>×1 to ×1.12</em></span>
+                <input class="input" type="number" [min]="limit.frontScale.min" [max]="limit.frontScale.max" [step]="limit.frontScale.step"
+                  [value]="c.frontScale" (change)="setCarousel({ frontScale: num($event, limit.frontScale, c.frontScale) })" [disabled]="disabled()" /></label>
             </div>
           </fieldset>
         }

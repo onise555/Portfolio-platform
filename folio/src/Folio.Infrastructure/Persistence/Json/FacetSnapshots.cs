@@ -51,7 +51,8 @@ public sealed record GameFacetSnap(
     IReadOnlyList<Platform> Platforms, IReadOnlyList<InputMethod> Inputs, string? Genre,
     ReleaseStatus Status, string? PlayableUrl, IReadOnlyList<StorePageSnap> Stores,
     int? TeamSize, string? MyRole, string? JamName, string? JamPlacement,
-    int? BuildSizeMb, string? Playtime, IReadOnlyList<SystemNoteSnap> Systems);
+    int? BuildSizeMb, string? Playtime, IReadOnlyList<SystemNoteSnap> Systems,
+    Guid? Trailer = null);
 
 /// <summary>
 /// A rendered variant of an image. Stored rather than derived because the sizes that exist are a
@@ -138,7 +139,8 @@ public static class FacetMap
             g.BuildSizeMb, g.Playtime,
             g.Systems.Select(n => new SystemNoteSnap(
                 n.Order, n.Name, n.Problem, n.Approach,
-                n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList())),
+                n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList(),
+            g.Trailer?.Value)),
 
         FilmFacet f => new FacetSnap("film", Film: new FilmFacetSnap(
             f.Video?.Value, f.Poster?.Value, f.Duration,
@@ -212,7 +214,8 @@ public static class FacetMap
             g.Systems.Select(n => SystemNote.Create(
                 n.Order, n.Name, n.Problem, n.Approach,
                 n.Language, n.Snippet, Url(n.Source),
-                n.Clip is null ? null : new MediaId(n.Clip.Value)).Value).ToList()).Value;
+                n.Clip is null ? null : new MediaId(n.Clip.Value)).Value).ToList(),
+            g.Trailer is null ? null : new MediaId(g.Trailer.Value)).Value;
 
     private static FilmFacet ToFilm(FilmFacetSnap f) =>
         FilmFacet.Create(

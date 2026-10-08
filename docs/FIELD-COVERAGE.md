@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**602 fields** on **95 schemas** from **32 public GET routes**: 416 shown, 105 spec, 25 head, 56 mechanics.
+**614 fields** on **97 schemas** from **33 public GET routes**: 424 shown, 109 spec, 25 head, 56 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -99,6 +99,7 @@ Four destinations:
 | `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |
 | `RepoStatsDto` | `stars`, `forks`, `primaryLanguage`, `lastCommit`, `testCount`, `guardrailCount` | Case study › `folio-facet-code` — the stats row |
 | `GameFacetDto` | `engine`, `engineVersion`, `renderPipeline`, `platforms`, `inputs`, `status`, `genre`, `playableUrl`, `stores`, `teamSize`, `myRole`, `jamName`, `jamPlacement`, `buildSizeMb`, `playtime`, `systemNames` | Case study › `folio-facet-game` |
+| `GameFacetDto` | `trailerId` | Case study › `folio-facet-game` — the trailer plays above the facts, resolved through `media`; absent on a prototype |
 | `GameFacetDto` | `systems` | Case study › `folio-systems` — the full list comes from `/systems` |
 | `SystemNoteDto` | `order`, `name`, `problem`, `approach`, `language`, `snippet`, `sourceUrl`, `clipId` | Case study › `folio-systems` |
 | `SystemNoteDto` | `clip` | Case study › `folio-systems` — the clip resolved, on the systems route |
@@ -158,6 +159,8 @@ Four destinations:
 | `PageSummaryDto` | `id`, `kind`, `state` | mechanics — identity; kind and state are not shown on a link |
 | `CvDto` | `lens`, `fullName`, `headline`, `location`, `availability`, `email`, `phone`, `links`, `summary`, `skills`, `projects`, `experience`, `education`, `certificates`, `languages` | CV › `folio-cv` |
 | `CvDto` | `language` | head — the print view's `<html lang>`, written by `folio-seo` |
+| `CvDto` | `sections`, `awards` | CV › `folio-cv` — the parts in the owner's print order for this lens; the awards the pieces on it received, newest first |
+| `CvAwardDto` | `title`, `issuer`, `receivedOn`, `workTitle` | CV › `folio-cv` — one award line under the piece it names |
 | `CvProjectDto` | `title`, `summary`, `link`, `technologies`, `period`, `client`, `disciplines` | CV › `folio-cv` — one project line |
 | `SearchHitDto` | `kind`, `title`, `snippet`, `path` | ⌘K › `folio-search` — grouped by kind; path is the link |
 | `SearchHitDto` | `id` | mechanics — identity |
@@ -198,6 +201,7 @@ Four destinations:
 | `LayoutSpecDto` | `primitive`, `grid`, `carousel`, `scene`, `sticky`, `responsive` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `GridSpecDto` | `columns`, `gapPx`, `autoFit`, `flowDense`, `spanRules` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `CarouselSpecDto` | `axis`, `loop`, `snapAlign`, `perspectivePx`, `depth`, `autoplayMs`, `dragInertia`, `tiltDeg`, `wheel` | spec — applied by `folio-section-host` / `folio-block-host` |
+| `CarouselSpecDto` | `reflection`, `floorShadow`, `dimBack`, `frontScale` | spec — applied by `folio-ring`: the mirror under the front cover, the floor shadow, how far the back covers fade, the front cover's scale |
 | `Scene3DSpecDto` | `fov`, `parallaxDepth`, `layerCount`, `cameraDistance`, `lights` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `StickySpecDto` | `topOffsetPx` | spec — applied by `folio-section-host` / `folio-block-host` |
 | `ResponsiveOverrideDto` | `breakpoint`, `layout` | spec — applied by `folio-section-host` / `folio-block-host` |
@@ -207,6 +211,7 @@ Four destinations:
 | `CardSpecDto` | `shell`, `slots`, `aspect`, `sizing`, `mediaFit`, `titleFontStep`, `hover`, `press`, `enter` | spec — applied by `folio-section-host`: the card every item of the section is drawn on |
 | `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
+| `AssistantSuggestionsDto` | `questions` | `folio-assistant-launcher` — the chips under the launcher and inside the panel, before anything is typed |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
 | `ShareLinkStatusDto` | `active` | mechanics — the server rendering /s/{token} asks first, and answers a real 404 or 410 instead of drawing a page around nothing |
 | `PublicSiteDto` | `timeZone` | the header, once it reads it — the owner's local time beside the name |

@@ -24,6 +24,7 @@ public sealed class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         b.Property(x => x.Contact).HasConversion(Persist.Contact).HasColumnName("ContactJson");
         b.Property(x => x.Seo).HasConversion(Persist.Seo).HasColumnName("SeoJson");
         b.Property(x => x.FeedbackPolicy).HasConversion(Persist.Policy).HasColumnName("FeedbackPolicyJson");
+        b.Property(x => x.CvSettings).HasConversion(Persist.CvSettings).HasColumnName("CvSettingsJson");
 
         Persisted<PortfolioSection>(b, "_sections", "SectionsJson", Persist.Sections);
         Persisted<Domain.Common.WorkItemId>(b, "_showcase", "ShowcaseJson", Persist.WorkIds);

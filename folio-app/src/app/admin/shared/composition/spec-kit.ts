@@ -126,6 +126,8 @@ export const LIMIT = {
   autoplayMs: { min: 1000, max: 30000, step: 500 },    // CarouselSpec
   dragInertia: { min: 0, max: 1, step: 0.05 },         // CarouselSpec
   tiltDeg: { min: 0, max: 45, step: 1 },               // CarouselSpec
+  dimBack: { min: 0, max: 0.8, step: 0.05 },           // CarouselSpec.MaxDimBack
+  frontScale: { min: 1, max: 1.12, step: 0.01 },       // CarouselSpec.MaxFrontScale
   fov: { min: 20, max: 120, step: 1 },                 // Scene3DSpec
   parallaxDepth: { min: 0, max: 1, step: 0.05 },       // Scene3DSpec
   layerCount: { min: 1, max: 8, step: 1 },             // Scene3DSpec
@@ -235,7 +237,8 @@ export function moved<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
 export const defaultGrid = (): GridSpec => ({ columns: 3, gapPx: 24, autoFit: false, flowDense: false, spanRules: [] });
 export const defaultCarousel = (): CarouselSpec => ({
   axis: 'Horizontal', loop: false, snapAlign: 'Start', perspectivePx: 0, depth: 0,
-  autoplayMs: null, dragInertia: 0.5, tiltDeg: 0, wheel: 'ScrollPage'
+  autoplayMs: null, dragInertia: 0.5, tiltDeg: 0, wheel: 'ScrollPage',
+  reflection: false, floorShadow: true, dimBack: 0.55, frontScale: 1
 });
 export const defaultScene = (): SceneSpec => ({ fov: 50, parallaxDepth: 0.4, layerCount: 3, cameraDistance: 600, lights: [] });
 export const defaultSticky = (): StickySpec => ({ topOffsetPx: 0 });
@@ -361,6 +364,10 @@ export function layoutSummary(l: LayoutSpec | null | undefined): string {
     if (c.loop) bits.push('loops');
     if (c.autoplayMs) bits.push(`advances every ${seconds(c.autoplayMs)}`);
     if (c.tiltDeg) bits.push(`tilted ${c.tiltDeg}°`);
+    if (c.reflection) bits.push('reflected');
+    if (!c.floorShadow) bits.push('no floor shadow');
+    if (c.dimBack) bits.push(`back dimmed ${Math.round(c.dimBack * 100)}%`);
+    if (c.frontScale !== 1) bits.push(`front ×${c.frontScale}`);
   }
   const s = l.scene;
   if (s) bits.push(`${s.layerCount} layer${s.layerCount === 1 ? '' : 's'}`, `${s.fov}° view`, `${s.lights?.length ?? 0} light${s.lights?.length === 1 ? '' : 's'}`);

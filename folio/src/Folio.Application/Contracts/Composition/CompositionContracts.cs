@@ -40,7 +40,10 @@ public sealed record GridSpecDto(
 public sealed record CarouselSpecDto(
     string Axis, bool Loop, string SnapAlign, int PerspectivePx,
     decimal Depth, int? AutoplayMs, decimal DragInertia, decimal TiltDeg,
-    string Wheel = "ScrollPage");
+    string Wheel = "ScrollPage",
+    // The ring's material: a mirror under the front cover, a shadow on the floor, how far the
+    // back covers fade (0..0.8), how much the front one grows (1..1.12).
+    bool Reflection = false, bool FloorShadow = true, decimal DimBack = 0.55m, decimal FrontScale = 1m);
 
 public sealed record SceneLightDto(string Kind, string Colour, decimal Intensity, decimal X = 0, decimal Y = 0, decimal Z = 0);
 

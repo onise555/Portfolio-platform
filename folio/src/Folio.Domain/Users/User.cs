@@ -353,6 +353,18 @@ public sealed class User : AggregateRoot<UserId>
     }
 
     /// <summary>
+    /// Every session this account holds, ended at once - the phone left in a taxi, the laptop
+    /// still signed in at a conference. Sessions are not listed anywhere, by design (a cookie
+    /// is the session), so the one thing an owner can do is turn the stamp: every cookie that
+    /// carries the old one is refused on its next request, this one included.
+    /// </summary>
+    public Result SignOutEverywhere()
+    {
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// Starts a reset. Issuing a new token invalidates any previous one, so a leaked link stops
     /// working the moment the real owner asks for another.
     /// </summary>

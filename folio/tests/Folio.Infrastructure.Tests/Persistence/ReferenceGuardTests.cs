@@ -42,6 +42,8 @@ public static class ReferenceGuardTests
         var filmVideo = MediaId.New();
         var filmPoster = MediaId.New();
         var systemClip = MediaId.New();
+        var gameTrailer = MediaId.New();
+        var boardPicture = MediaId.New();
         var galleryImage = MediaId.New();
         var socialCard = MediaId.New();
         var panelImage = MediaId.New();
@@ -70,7 +72,7 @@ public static class ReferenceGuardTests
         var degreeLogo = MediaId.New();
 
         var portfolioId = await Seed(harness, clock,
-            new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip,
+            new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip, gameTrailer, boardPicture,
                 galleryImage, panelImage, deliveredShot, stepReference, stepOutput,
                 avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
@@ -98,6 +100,8 @@ public static class ReferenceGuardTests
             ("ComparisonBlock.After", after),
             ("FilmFacet.Video", filmVideo),
             ("FilmFacet.Poster", filmPoster),
+            ("GameFacet.Trailer", gameTrailer),
+            ("BoardItem.Media", boardPicture),
             ("SystemNote.Clip", systemClip),
             ("GalleryItem.Media", galleryImage),
             ("Panel.Image", panelImage),
@@ -210,7 +214,7 @@ public static class ReferenceGuardTests
 
     private sealed record Ids(
         MediaId Cover, MediaId InMediaBlock, MediaId Before, MediaId After,
-        MediaId FilmVideo, MediaId FilmPoster, MediaId SystemClip, MediaId GalleryImage,
+        MediaId FilmVideo, MediaId FilmPoster, MediaId SystemClip, MediaId GameTrailer, MediaId BoardPicture, MediaId GalleryImage,
         MediaId PanelImage, MediaId DeliveredShot, MediaId StepReference, MediaId StepOutput,
         MediaId Avatar, MediaId Certificate, MediaId SocialCard,
         TechnologyId CodeTech, TechnologyId SkillTech,
@@ -286,7 +290,14 @@ public static class ReferenceGuardTests
                 systems: new[]
                 {
                     SystemNote.Create(0, "Ability system", "Problem", "Approach", clip: id.SystemClip).Value
-                }).Value,
+                },
+                trailer: id.GameTrailer).Value,
+
+            BoardsFacet.Create(new[]
+            {
+                Board.Create(Guid.NewGuid(), "Characters", 0,
+                    new[] { BoardItem.Create(0, id.BoardPicture, "The keeper").Value }).Value
+            }).Value,
 
             FilmFacet.Create(FilmFormat.Trailer, ProductionRole.Editor,
                 video: id.FilmVideo, poster: id.FilmPoster,
@@ -394,6 +405,7 @@ public static class ReferenceGuardTests
         var collected = WorkItemId.New();
         var reviewed = WorkItemId.New();
         var cited = WorkItemId.New();
+        var onCv = WorkItemId.New();
 
         PortfolioId portfolioId;
 
@@ -413,6 +425,8 @@ public static class ReferenceGuardTests
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary,
                     evidence: new[] { asEvidence }).Value,
             }, clock), "another is a skill's evidence");
+            Check.Ok(portfolio.UpdateCvSettings(CvLens.Client,
+                CvLensSettings.Create(projects: new[] { onCv }).Value, clock), "a third is put forward on the client's CV");
 
             var link = ShareLink.Create(
                 portfolio.Id, "Highlights", clock.UtcNow.AddDays(1), clock,
@@ -468,6 +482,7 @@ public static class ReferenceGuardTests
             {
                 (inShowcase, "Portfolio.Showcase"),
                 (asEvidence, "SkillEmphasis.Evidence"),
+                (onCv, "CvLensSettings.Projects"),
                 (highlighted, "ShareLink.Highlighted"),
                 (scopedTo, "ShareLink.ScopedTo"),
                 (snapshotted, "ContentSnapshot.WorkItem"),

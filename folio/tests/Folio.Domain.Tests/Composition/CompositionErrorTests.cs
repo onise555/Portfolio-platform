@@ -43,7 +43,13 @@ public static class CompositionErrorTests
         Check.Fails(Carousel(autoplay: 500), "carousel.autoplay", "autoplay under a second rejected");
         Check.Fails(Carousel(inertia: -0.1m), "carousel.inertia", "negative drag inertia rejected");
         Check.Fails(Carousel(tilt: 46m), "carousel.tilt", "tilt past 45 degrees rejected");
+        Check.Fails(Carousel(dim: 0.9m), "carousel.dim", "back dimming past 0.8 rejected");
+        Check.Fails(Carousel(dim: -0.1m), "carousel.dim", "negative back dimming rejected");
+        Check.Fails(Carousel(frontScale: 1.2m), "carousel.front_scale", "front scale past 1.12 rejected");
+        Check.Fails(Carousel(frontScale: 0.9m), "carousel.front_scale", "front scale below 1 rejected");
         Check.Ok(Carousel(), "well-formed carousel accepted");
+        Check.True(Carousel().Value.FloorShadow && !Carousel().Value.Reflection && Carousel().Value.DimBack == 0.55m,
+            "a carousel's material defaults to the sheet's: floor shadow on, no reflection, back dimmed 0.55");
 
         Check.Fails(SpanRule.Create(-1, 2), "span.index", "negative span index rejected");
         Check.Fails(SpanRule.Create(0, 13), "span.columns", "13-column span rejected");
@@ -93,6 +99,8 @@ public static class CompositionErrorTests
     }
 
     private static Folio.Domain.Common.Result<CarouselSpec> Carousel(
-        int perspective = 1200, decimal depth = 0.5m, int? autoplay = null, decimal inertia = 0.5m, decimal tilt = 10m) =>
-        CarouselSpec.Create(CarouselAxis.Horizontal, loop: true, SnapAlign.Center, perspective, depth, autoplay, inertia, tilt);
+        int perspective = 1200, decimal depth = 0.5m, int? autoplay = null, decimal inertia = 0.5m, decimal tilt = 10m,
+        decimal dim = 0.55m, decimal frontScale = 1m) =>
+        CarouselSpec.Create(CarouselAxis.Horizontal, loop: true, SnapAlign.Center, perspective, depth, autoplay, inertia, tilt,
+            dimBack: dim, frontScale: frontScale);
 }

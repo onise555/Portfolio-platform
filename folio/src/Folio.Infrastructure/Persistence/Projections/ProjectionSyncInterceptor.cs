@@ -347,11 +347,20 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
         }
 
         if (item.Facet<GameFacet>() is { } game)
+        {
+            if (game.Trailer is { } trailer) yield return trailer;
             foreach (var clip in game.Systems.Select(sys => sys.Clip).Where(x => x is not null))
                 yield return clip!.Value;
+        }
 
         if (item.Facet<GalleryFacet>() is { } gallery)
             foreach (var g in gallery.Items) yield return g.Media;
+
+        // A board's pictures were missing here while the guard already named them: the count
+        // the owner saw before deleting a picture could not include a board it sat on.
+        if (item.Facet<BoardsFacet>() is { } boards)
+            foreach (var board in boards.Boards)
+                foreach (var picture in board.Items) yield return picture.Media;
 
         if (item.Facet<SequenceFacet>() is { } sequence)
             foreach (var panel in sequence.Panels)

@@ -42,6 +42,7 @@ public static class MediaReferencesTests
         var panelImage = MediaId.New();
         var deliveredShot = MediaId.New();
         var clip = MediaId.New();
+        var trailer = MediaId.New();
         var reference = MediaId.New();
         var output = MediaId.New();
 
@@ -76,14 +77,14 @@ public static class MediaReferencesTests
                 GalleryItem.Create(1, galleryB).Value,
             }).Value,
             SequenceFacet.Create(panels, AspectRatio.Create(16, 9).Value).Value,
-            GameFacet.Create("Unity", new[] { Platform.Web }, ReleaseStatus.Prototype, systems: new[] { note }).Value,
+            GameFacet.Create("Unity", new[] { Platform.Web }, ReleaseStatus.Prototype, systems: new[] { note }, trailer: trailer).Value,
             ProvenanceFacet.Create(new[] { step }).Value,
         }), "one of every media-bearing facet");
 
         var expected = new HashSet<MediaId>
         {
             cover, og, blockMedia, before, after, video, poster, galleryA, galleryB,
-            panelImage, panelB, panelC, deliveredShot, clip, reference, output,
+            panelImage, panelB, panelC, deliveredShot, clip, trailer, reference, output,
         };
 
         var found = item.MediaReferences();

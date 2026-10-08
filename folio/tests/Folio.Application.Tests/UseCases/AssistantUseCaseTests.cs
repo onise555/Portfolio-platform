@@ -126,5 +126,18 @@ public static class AssistantUseCaseTests
         var read = new ReadConversationHandler(w.Conversations, w.Portfolios);
         var whole = await read.Handle(new ReadConversationQuery(owner, portfolioId, visitor.Value.Id), default);
         Check.True(whole.IsSuccess && whole.Value.Turns.Count >= 4, "and can read one whole");
+
+        Check.Section("Assistant / the openers under the launcher");
+
+        var suggest = new GetAssistantSuggestionsHandler(w.Portfolios, w.Work);
+        var openers = await suggest.Handle(new GetAssistantSuggestionsQuery(slug), default);
+        Check.True(openers.IsSuccess && openers.Value.Questions.Count is >= 1 and <= GetAssistantSuggestionsHandler.Max
+                   && openers.Value.Questions.Any(q => q.Contains("open to work", StringComparison.OrdinalIgnoreCase)
+                                                       || q.Contains("working on", StringComparison.OrdinalIgnoreCase)),
+            "a published portfolio offers up to four openers, one of them about availability");
+        Check.True(openers.IsSuccess && openers.Value.Questions.Distinct(StringComparer.Ordinal).Count() == openers.Value.Questions.Count,
+            "and none of them twice");
+        Check.Fails(await suggest.Handle(new GetAssistantSuggestionsQuery("no-such-portfolio"), default),
+            "portfolio.not_found", "a portfolio that is not there offers none");
     }
 }

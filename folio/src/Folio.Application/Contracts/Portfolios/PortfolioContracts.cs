@@ -135,9 +135,12 @@ public sealed record PortfolioPublicDto(
     // The languages the profile is translated into, for the hreflang alternates and a switch.
     IReadOnlyList<string>? Translations = null);
 
-/// <summary>The owner's view: adds state, ownership and the feedback policy.</summary>
+/// <summary>The owner's view: adds state, ownership, the feedback policy and how each CV is shaped.</summary>
 public sealed record PortfolioAdminDto(
     PortfolioPublicDto Content, Guid OwnerId, string State,
-    DateTimeOffset? PublishedAt, FeedbackPolicyDto FeedbackPolicy);
+    DateTimeOffset? PublishedAt, FeedbackPolicyDto FeedbackPolicy,
+    // One CV per lens, as the owner shaped it - defaults filled in, so the admin screen reads
+    // the portfolio once and has every tab. The same value GET /cv-settings returns.
+    CvSettingsDto? CvSettings = null);
 
 public sealed record PortfolioSummaryDto(Guid Id, string Slug, string FullName, string? Headline, string State);

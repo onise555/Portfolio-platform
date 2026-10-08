@@ -151,35 +151,43 @@ used from `--step-3` up and the text cut below.
 
 ## 6. Colour
 
-Grey paper, black ink, and one red. The red is the beacon on the radio tower in the Signal Loss
-cover — the one colour in the owner's work that is not a neutral — and it is the reason the
-accent is this and not a colour picked from a palette site. These are the values the browser
-renders:
+White paper, ink, and one cobalt. The accent is the only colour in the system that is not a
+neutral, and it is scarce on purpose: a link, the current page's dot in the island, the focus
+ring, a filled control under white text. These are the values the browser renders:
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--folio-bg` | `#F4F4F2` grey paper | `#111111` | The page |
-| `--folio-surface` | `#FFFFFF` | `#1A1A1A` | Cards, the header over content |
-| `--folio-text` | `#161616` | `#ECECE8` | Ink. 16.5:1 light, 16.9:1 dark |
-| `--folio-text-muted` | `#5F5F5B` | `#9A9A94` | Metadata. 6.2:1 light, 6.7:1 dark |
-| `--folio-accent` | `#C8102E` beacon red | `#FF4D57` | 5.3:1 light, 5.8:1 dark |
-| `--folio-border` | `#DDDDD8` | `#2A2A2A` | Hairlines only |
+| `--folio-bg` | `#FFFFFF` white | `#0A0A0A` | The page |
+| `--folio-surface` | `#FFFFFF` | `#111111` | Cards, the island header over content |
+| `--folio-raised` | `#F4F4F4` | `#1A1A1A` | Hover, chips, skeletons, the ground a cover arrives on |
+| `--folio-text-title` | `#0A0A0A` | `#F5F5F5` | Headings, names. 19.8:1 light, 18.2:1 dark |
+| `--folio-text` | `#262626` | `#D6D6D6` | Ink. 15.1:1 light, 13.6:1 dark |
+| `--folio-text-muted` | `#5F5F5F` | `#A3A3A3` | Metadata. 6.4:1 light, 7.8:1 dark |
+| `--folio-accent` | `#1A4FD6` cobalt | `#7FA6FF` | 6.7:1 light, 8.3:1 dark |
+| `--folio-signal` | `#1B9C5B` | `#3FD58A` | The dot that says "available": a mark, never text |
+| `--folio-error` | `#C62828` | `#FF6B6B` | A field's error edge and message. 5.6:1 light, 7.1:1 dark |
+| `--folio-border` | `#E4E4E4` | `#242424` | Hairlines only |
 
-The accent appears in exactly five places: the availability dot, the chosen face in the switch,
-the Decision block's chosen option, code keywords, and a link under the pointer. In a monochrome
-system a single colour only works while it stays scarce. Buttons do not use it (§13); neither do
-backgrounds.
+The accent appears where a reader needs it and nowhere else: a link, the current page's dot,
+the focus ring, and a filled control (`--folio-accent-solid` under `--folio-on-accent`). In a
+monochrome system a single colour only works while it stays scarce. Backgrounds never take it; a
+band that wants weight goes dark instead.
 
-Every pair clears WCAG AA against both grounds - measured, not asserted, and a guardrail reads
-this table against `tokens.css` so the two cannot disagree again. The domain refuses to persist a
-`ThemePalette` that fails contrast, so a runtime theme that broke this could not be saved.
+Every text token clears WCAG AA on both grounds - the ratios above are computed from these
+values, not asserted - and a guardrail reads this table against `tokens.css` so the two cannot
+disagree again. The two marks that are not text, the availability dot and a field's edge under
+the pointer (`--folio-control`, 3.5:1 light, 3.9:1 dark), clear the 3:1 the standard asks of a
+component. The domain refuses to persist a `ThemePalette` that fails contrast, so a runtime theme
+that broke this could not be saved.
 
-**Dark** is not a toggle. `prefers-color-scheme` selects the theme's dark palette when it defines
-one; the built-in default above is the fallback. Both palettes cleared AA on construction. Images
-are not dimmed; the paper simply goes dark around them.
+**Dark** is a switch, not the OS. The site is light unless asked: the switch sets
+`data-theme="dark"` on the root element and removes it for light, and `prefers-color-scheme` is
+not consulted. One band can go dark inside a light page (`.folio-band-dark` re-declares the dark
+column), which is how a film still sits on black without the page around it changing. Images are
+not dimmed; the paper simply goes dark around them.
 
 **Runtime themes.** A `PresentationProfile` from the API is written onto these same custom
-properties by `ThemeApplier`, so the whole site re-themes with no rebuild — which is why every
+properties by `ThemeApplier`, so the whole site re-themes with no rebuild - which is why every
 value above is a custom property and why Tailwind is not here.
 
 ---

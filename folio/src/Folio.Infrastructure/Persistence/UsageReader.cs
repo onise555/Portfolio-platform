@@ -74,10 +74,15 @@ public sealed class UsageReader : IUsageReader
 
             if (w.Facet<FilmFacet>() is { } film && (film.Video == id || film.Poster == id))
                 found.Add(Piece(w, film.Video == id ? "facets.film.video" : "facets.film.poster"));
-            if (w.Facet<GameFacet>()?.Systems.Any(s => s.Clip == id) == true)
-                found.Add(Piece(w, "facets.game.systems"));
+            if (w.Facet<GameFacet>() is { } game)
+            {
+                if (game.Trailer == id) found.Add(Piece(w, "facets.game.trailer"));
+                if (game.Systems.Any(s => s.Clip == id)) found.Add(Piece(w, "facets.game.systems"));
+            }
             if (w.Facet<GalleryFacet>()?.Items.Any(i => i.Media == id) == true)
                 found.Add(Piece(w, "facets.gallery.items"));
+            if (w.Facet<BoardsFacet>()?.Boards.Any(b => b.Items.Any(i => i.Media == id)) == true)
+                found.Add(Piece(w, "facets.boards.items"));
             if (w.Facet<SequenceFacet>()?.Panels.Any(p => p.Image == id || p.DeliveredShot == id) == true)
                 found.Add(Piece(w, "facets.sequence.panels"));
             if (w.Facet<ProvenanceFacet>()?.Steps.Any(s => s.Output == id || s.References.Contains(id)) == true)

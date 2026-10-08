@@ -95,7 +95,8 @@ public static class FacetRoundTripTests
                 {
                     SystemNote.Create(0, "Ability system", "Cooldowns leaked", "A registry",
                         "csharp", "class Ability { }", url, media).Value
-                }).Value,
+                },
+                trailer: media).Value,
 
             FilmFacet.Create(FilmFormat.ShortFilm, ProductionRole.Director,
                 video: media, poster: media, duration: TimeSpan.FromMinutes(3),

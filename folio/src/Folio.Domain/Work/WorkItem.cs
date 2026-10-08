@@ -682,6 +682,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
                     }
                     break;
                 case GameFacet game:
+                    if (game.Trailer is { } trailer) ids.Add(trailer);
                     foreach (var note in game.Systems)
                         if (note.Clip is { } clip) ids.Add(clip);
                     break;

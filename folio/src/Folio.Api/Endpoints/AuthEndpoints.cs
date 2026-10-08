@@ -167,6 +167,25 @@ public static class AuthEndpoints
         }).WithName("SignOut")
         .Produces(StatusCodes.Status204NoContent);
 
+        // Sessions are not listed - a cookie is the session - so "sign out everywhere" is the
+        // whole of session management: the stamp turns, every device is refused next time, and
+        // this cookie goes now rather than on the next request.
+        group.MapPost("/sign-out-everywhere", async (ICurrentUser user, HttpContext http,
+                ICommandHandler<SignOutEverywhereCommand, bool> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new SignOutEverywhereCommand(actor), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Results.NoContent();
+        })
+            .RequireAuthorization()
+            .WithName("SignOutEverywhere")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Ends every session of this account, this one included: the security stamp turns and every cookie carrying the old one is refused.");
+
         group.MapGet("/me", (ICurrentUser user, HttpContext http) =>
             user.UserId is { } id
                 ? Results.Ok(new CurrentUserDto(

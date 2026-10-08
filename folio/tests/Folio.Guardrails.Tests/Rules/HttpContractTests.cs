@@ -328,6 +328,13 @@ public static class HttpContractTests
         Check.True((await client.GetAsync("/api/v1/public/portfolios/system-probe/cv?lens=Astronaut")).StatusCode
                    == HttpStatusCode.BadRequest, "an unknown lens is refused, not silently defaulted");
 
+        // The assistant's opening questions: built from the published record, served to anyone,
+        // so the first screen of the chat is never blank.
+        var openers = await visitor.GetAsync("/api/v1/public/portfolios/system-probe/assistant/suggestions");
+        var openersBody = await openers.Content.ReadAsStringAsync();
+        Check.True(openers.IsSuccessStatusCode && openersBody.Contains("\"questions\"", StringComparison.Ordinal),
+            "the assistant's opening questions are served to a visitor");
+
 
         Check.Section("HTTP / structured data");
 
@@ -7898,6 +7905,8 @@ public static class HttpContractTests
             ["portfolioSlug"] = "rubbish-probe",
             ["language"] = "ka",
             ["kind"] = "NewFeedback",
+            // The CV's audience: every portfolio answers all three.
+            ["lens"] = "Recruiter",
             // A section key: every portfolio is made with its sections, the work among them.
             ["key"] = "work",
         };

@@ -49,7 +49,9 @@ public sealed record GameFacetDto(
     string? JamName = null, string? JamPlacement = null,
     int? BuildSizeMb = null, string? Playtime = null,
     IReadOnlyList<SystemNoteDto>? Systems = null,
-    IReadOnlyList<string>? SystemNames = null);
+    IReadOnlyList<string>? SystemNames = null,
+    // The trailer, a video in the library. The game page opens on it, above the facts.
+    Guid? TrailerId = null);
 
 public sealed record AspectDto(int Width, int Height);
 

@@ -26,7 +26,8 @@ public sealed record LensSnap(IReadOnlyList<AudienceLens> VisibleTo, Emphasis? E
 public sealed record CarouselSnap(
     CarouselAxis Axis, bool Loop, SnapAlign SnapAlign, int PerspectivePx, decimal Depth,
     int? AutoplayMs, decimal DragInertia, decimal TiltDeg,
-    WheelBehavior Wheel = WheelBehavior.ScrollPage);
+    WheelBehavior Wheel = WheelBehavior.ScrollPage,
+    bool Reflection = false, bool FloorShadow = true, decimal DimBack = 0.55m, decimal FrontScale = 1m);
 public sealed record SceneSnap(int Fov, decimal ParallaxDepth, int LayerCount, decimal CameraDistance, IReadOnlyList<LightSnap>? Lights = null);
 public sealed record StickySnap(int TopOffsetPx);
 public sealed record ResponsiveSnap(Breakpoint Breakpoint, LayoutSnap Layout);
@@ -86,7 +87,8 @@ public static class CompositionMap
                     r.Index, r.ColumnSpan, r.RowSpan, r.Aspect?.Width, r.Aspect?.Height)).ToList()),
             l.Carousel is null ? null : new CarouselSnap(l.Carousel.Axis, l.Carousel.Loop, l.Carousel.SnapAlign,
                 l.Carousel.PerspectivePx, l.Carousel.Depth, l.Carousel.AutoplayMs, l.Carousel.DragInertia,
-                l.Carousel.TiltDeg, l.Carousel.Wheel),
+                l.Carousel.TiltDeg, l.Carousel.Wheel,
+                l.Carousel.Reflection, l.Carousel.FloorShadow, l.Carousel.DimBack, l.Carousel.FrontScale),
             l.Scene is null ? null : new SceneSnap(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount,
                 l.Scene.CameraDistance,
                 l.Scene.Lights.Select(g => new LightSnap(g.Kind, g.Colour, g.Intensity, g.X, g.Y, g.Z)).ToList()),
@@ -104,7 +106,8 @@ public static class CompositionMap
                     .ToList()).Value,
             s.Carousel is null ? null : CarouselSpec.Create(s.Carousel.Axis, s.Carousel.Loop, s.Carousel.SnapAlign,
                 s.Carousel.PerspectivePx, s.Carousel.Depth, s.Carousel.AutoplayMs, s.Carousel.DragInertia,
-                s.Carousel.TiltDeg, s.Carousel.Wheel).Value,
+                s.Carousel.TiltDeg, s.Carousel.Wheel,
+                s.Carousel.Reflection, s.Carousel.FloorShadow, s.Carousel.DimBack, s.Carousel.FrontScale).Value,
             s.Scene is null ? null : Scene3DSpec.Create(s.Scene.Fov, s.Scene.ParallaxDepth, s.Scene.LayerCount,
                 s.Scene.CameraDistance,
                 (s.Scene.Lights ?? Array.Empty<LightSnap>())

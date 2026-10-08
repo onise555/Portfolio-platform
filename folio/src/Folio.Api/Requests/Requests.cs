@@ -41,6 +41,10 @@ public sealed record ProfessionsRequest(IReadOnlyList<ProfessionDto> Entries);
 public sealed record SkillsRequest(IReadOnlyList<SkillDto> Entries);
 public sealed record FeedbackPolicyRequest(
     bool AcceptsFeedback, bool RequiresApproval, bool AllowsAnonymous, bool RequiresRating);
+/// <summary>One lens's CV: the headline for this reader, the parts in print order, the pieces put forward.</summary>
+public sealed record CvLensSettingsRequest(
+    string? Headline, IReadOnlyList<CvSectionSettingDto>? Sections, IReadOnlyList<Guid>? Projects,
+    bool AttachPdfToFirstAnswer);
 public sealed record SetThemeRequest(Guid? ThemeId);
 public sealed record SetLocaleRequest(string Locale);
 

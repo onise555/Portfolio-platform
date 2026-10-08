@@ -4,6 +4,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Content;
 using Folio.Application.Contracts;
+using Folio.Application.Cv;
 using Folio.Application.Portfolios;
 using Folio.Application.Work;
 using Folio.Domain.Common;
@@ -190,6 +191,22 @@ public static class PortfolioEndpoints
             user.Guarded(actor => h.SendNoContent(new UpdateFeedbackPolicyCommand(actor, id, r.AcceptsFeedback, r.RequiresApproval, r.AllowsAnonymous, r.RequiresRating), ct)))
             .WithName("UpdateFeedbackPolicy")
             .Produces(StatusCodes.Status204NoContent);
+
+        // One CV per lens, shaped by the owner: every lens is answered, default or not, so the
+        // screen has no empty tab; the pieces put forward are picked, never typed.
+        group.MapGet("/{id:guid}/cv-settings", (Guid id, ICurrentUser user,
+                IQueryHandler<GetCvSettingsQuery, CvSettingsDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetCvSettingsQuery(actor, id), ct)))
+            .WithName("GetCvSettings")
+            .Produces<CvSettingsDto>(StatusCodes.Status200OK)
+            .WithSummary("How each lens's CV is shaped: headline, the parts in print order, the pieces put forward, the PDF on the first answer.");
+
+        group.MapPut("/{id:guid}/cv-settings/{lens}", (Guid id, string lens, CvLensSettingsRequest r, ICurrentUser user,
+                ICommandHandler<UpdateCvSettingsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new UpdateCvSettingsCommand(actor, id, lens, r.Headline, r.Sections, r.Projects, r.AttachPdfToFirstAnswer), ct)))
+            .WithName("UpdateCvSettings")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Shapes one lens's CV. Sections must each appear once; pieces must be this portfolio's own, at most eight.");
 
         group.MapPut("/{id:guid}/theme", (Guid id, SetThemeRequest r, ICurrentUser user,
                 ICommandHandler<SetPortfolioThemeCommand, bool> h, CancellationToken ct) =>

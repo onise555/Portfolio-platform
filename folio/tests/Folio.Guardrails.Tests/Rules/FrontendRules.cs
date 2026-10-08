@@ -41,7 +41,8 @@ public static class FrontendRules
     {
         // The card takes the resolved cover apart into inputs; the caller reads the fields.
         ["CoverImageDto.url"] = "folio-app/src/app/public/sections/work-section.ts",
-        ["CoverImageDto.altText"] = "folio-app/src/app/public/sections/work-section.ts",
+        // The alt text is read where the cover is taken apart, once, for every card and frame.
+        ["CoverImageDto.altText"] = "folio-app/src/app/public/media/cover.ts",
         ["CoverImageDto.width"] = "folio-app/src/app/public/media/media.ts",
         ["CoverImageDto.height"] = "folio-app/src/app/public/media/media.ts",
         ["CoverImageDto.placeholder"] = "folio-app/src/app/public/media/media.ts",

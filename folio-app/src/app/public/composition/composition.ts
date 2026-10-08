@@ -227,6 +227,16 @@ export function layoutCss(scope: string, l: LayoutSpec): string {
         css += `${child}:hover,${child}:focus-within{transform:none}`;
         css += '}';
       }
+      // The ring's material - what the owner set in the taxonomy. The piece in front is the one
+      // under the pointer or holding focus: it stands at full strength and, when asked, a little
+      // larger; the rest are dimmed behind it. The floor shadow and the reflection are the
+      // material under every piece, motion or not.
+      if (c) {
+        if (c.floorShadow) css += `${child}{box-shadow:0 24px 40px -22px rgb(0 0 0 / .5)}`;
+        if (c.reflection) css += `${child}{-webkit-box-reflect:below 2px linear-gradient(transparent 72%, rgb(0 0 0 / .18))}`;
+        if (c.dimBack > 0) css += `${items}:hover ${child}:not(:hover):not(:focus-within),${items}:focus-within ${child}:not(:hover):not(:focus-within){opacity:${(1 - c.dimBack).toFixed(2)};transition:opacity var(--folio-duration-medium) var(--folio-ease)}`;
+        if (c.frontScale > 1) css += `@media (prefers-reduced-motion: no-preference){${child}:hover,${child}:focus-within{scale:${c.frontScale}}}`;
+      }
       break;
     }
 

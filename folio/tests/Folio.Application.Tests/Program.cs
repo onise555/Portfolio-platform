@@ -11,6 +11,7 @@ var (project, design) = await WorkUseCaseTests.Run(world, owner, portfolio);
 await ThreadUseCaseTests.Run(world, owner, portfolio, project);
 await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
+await CvSettingsUseCaseTests.Run(world, owner, portfolio, project);
 await ErrorCodeTests.Run(world, owner, portfolio);
 await IntegrationUseCaseTests.Run(world);
 await AdministrationUseCaseTests.Run(world);

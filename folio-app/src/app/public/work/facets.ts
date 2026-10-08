@@ -233,10 +233,14 @@ export class PlayPanel {
 
 @Component({
   selector: 'folio-facet-game',
-  imports: [PlayPanel, RouterLink, Icon],
+  imports: [PlayPanel, RouterLink, Icon, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let g = facet();
+    @if (trailer(); as t) {
+      <!-- The trailer, when the owner attached one: the game moving, before the facts about it. -->
+      <folio-media class="trailer" [ref]="t" sizes="(min-width: 1024px) 640px, 100vw" />
+    }
     <p><span class="k">Engine</span>{{ g.engine }}@if (g.engineVersion) { {{ g.engineVersion }}}@if (g.renderPipeline) {, {{ g.renderPipeline }}}</p>
     @if (g.genre) { <p><span class="k">Genre</span>{{ g.genre }}</p> }
     @if (g.myRole && !strip()) { <p><span class="k">Role</span>{{ g.myRole }}@if (g.teamSize && g.teamSize > 1) {, team of {{ g.teamSize }}}</p> }
@@ -261,12 +265,19 @@ export class PlayPanel {
       }
     }
   `,
-  styles: RAIL_STYLES + `.button { justify-self: start; color: inherit; font-weight: 500; }`
+  styles: RAIL_STYLES + `
+    .button { justify-self: start; color: inherit; font-weight: 500; }
+    .trailer { display: block; overflow: hidden; border-radius: var(--folio-radius-media, var(--folio-radius-2)); margin-block-end: var(--folio-space-2); }
+  `
 })
 export class FacetGame {
   readonly facet = input.required<GameFacet>();
   readonly playable = input<Playable | null>(null);
   readonly strip = input(false);
+  readonly media = input<ReadonlyMap<string, MediaRef>>(new Map());
+
+  /** The trailer, resolved through the piece's own media list; nothing without one. */
+  readonly trailer = computed(() => (this.facet().trailerId ? this.media().get(this.facet().trailerId!) ?? null : null));
 
   /** The systems by name - the summarised read carries the names, the systems route the rest. */
   readonly systemNames = computed(() => this.facet().systemNames ?? (this.facet().systems ?? []).map(s => s.name));
@@ -881,7 +892,7 @@ export class FacetProvenance {
         <h2 class="facet__title" [id]="'facet-' + kind(f)"><folio-icon [name]="icon(f)" />{{ name(f) }}</h2>
         @switch (kind(f)) {
           @case ('Code') { @if (f.code; as c) { <folio-facet-code [facet]="c" [strip]="strip()" /> } }
-          @case ('Game') { @if (f.game; as g) { <folio-facet-game [facet]="g" [playable]="playable()" [strip]="strip()" /> } }
+          @case ('Game') { @if (f.game; as g) { <folio-facet-game [facet]="g" [media]="media()" [playable]="playable()" [strip]="strip()" /> } }
           @case ('Film') { @if (f.film; as m) { <folio-facet-film [facet]="m" [media]="media()" [strip]="strip()" /> } }
           @case ('Design') { @if (f.design; as d) { <folio-facet-design [facet]="d" [strip]="strip()" /> } }
           @case ('Sequence') {

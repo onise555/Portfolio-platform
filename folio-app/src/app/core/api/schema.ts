@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/portfolios/{slug}/assistant/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Up to four openers the assistant can answer: the latest role, the latest piece, the availability, a second face. */
+        get: operations["AssistantSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/conversations": {
         parameters: {
             query?: never;
@@ -353,6 +370,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends every session of this account, this one included: the security stamp turns and every cookie carrying the old one is refused. */
+        post: operations["SignOutEverywhere"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1680,6 +1714,40 @@ export interface paths {
         };
         get?: never;
         put: operations["UpdateFeedbackPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{id}/cv-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How each lens's CV is shaped: headline, the parts in print order, the pieces put forward, the PDF on the first answer. */
+        get: operations["GetCvSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolios/{id}/cv-settings/{lens}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Shapes one lens's CV. Sections must each appear once; pieces must be this portfolio's own, at most eight. */
+        put: operations["UpdateCvSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3862,6 +3930,9 @@ export interface components {
             /** Format: int32 */
             height: number;
         };
+        AssistantSuggestionsDto: {
+            questions: string[];
+        };
         AuditEntryDto: {
             /** Format: int64 */
             sequence: number;
@@ -3982,6 +4053,12 @@ export interface components {
             /** Format: double */
             tiltDeg: number;
             wheel: string;
+            reflection: boolean;
+            floorShadow: boolean;
+            /** Format: double */
+            dimBack: number;
+            /** Format: double */
+            frontScale: number;
         };
         CeremonyStartDto: {
             /** Format: uuid */
@@ -4185,6 +4262,13 @@ export interface components {
             displayName?: string | null;
             email?: string | null;
         };
+        CvAwardDto: {
+            title: string;
+            issuer: string;
+            /** Format: date */
+            receivedOn: string;
+            workTitle: string;
+        };
         CvDto: {
             lens: string;
             fullName: string;
@@ -4202,6 +4286,8 @@ export interface components {
             certificates: components["schemas"]["CertificateDto"][];
             languages: components["schemas"]["LanguageDto"][];
             language?: string | null;
+            sections?: string[] | null;
+            awards?: components["schemas"]["CvAwardDto"][] | null;
         };
         CvImportDraftDto: {
             fullName?: string | null;
@@ -4225,6 +4311,19 @@ export interface components {
             /** Format: int32 */
             technologiesCreated: number;
         };
+        CvLensSettingsDto: {
+            lens: string;
+            headline?: string | null;
+            sections: components["schemas"]["CvSectionSettingDto"][];
+            projects: string[];
+            attachPdfToFirstAnswer: boolean;
+        };
+        CvLensSettingsRequest: {
+            headline?: string | null;
+            sections?: components["schemas"]["CvSectionSettingDto"][] | null;
+            projects?: string[] | null;
+            attachPdfToFirstAnswer: boolean;
+        };
         CvProjectDto: {
             title: string;
             summary: string;
@@ -4242,6 +4341,13 @@ export interface components {
             /** Format: date-time */
             formOpenedAt?: string | null;
             turnstileToken?: string | null;
+        };
+        CvSectionSettingDto: {
+            section: string;
+            visible: boolean;
+        };
+        CvSettingsDto: {
+            lenses: components["schemas"]["CvLensSettingsDto"][];
         };
         CvSkillDraftDto: {
             name: string;
@@ -4537,6 +4643,8 @@ export interface components {
             playtime?: string | null;
             systems?: components["schemas"]["SystemNoteDto"][] | null;
             systemNames?: string[] | null;
+            /** Format: uuid */
+            trailerId?: string | null;
         };
         GenerationStepDto: {
             /** Format: int32 */
@@ -5065,6 +5173,7 @@ export interface components {
             /** Format: date-time */
             publishedAt?: string | null;
             feedbackPolicy: components["schemas"]["FeedbackPolicyDto"];
+            cvSettings?: components["schemas"]["CvSettingsDto"] | null;
         };
         PortfolioAwardDto: {
             title: string;
@@ -6442,6 +6551,64 @@ export interface operations {
             };
         };
     };
+    AssistantSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSuggestionsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     StartConversation: {
         parameters: {
             query?: never;
@@ -7544,6 +7711,60 @@ export interface operations {
         };
     };
     SignOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SignOutEverywhere: {
         parameters: {
             query?: never;
             header?: never;
@@ -14668,6 +14889,161 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FeedbackPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetCvSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvSettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCvSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lens: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvLensSettingsRequest"];
             };
         };
         responses: {

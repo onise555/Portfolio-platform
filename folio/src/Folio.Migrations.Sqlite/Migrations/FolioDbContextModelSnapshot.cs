@@ -534,6 +534,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<long>("CreatedAtUtc")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CvSettings")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CvSettingsJson");
+
                     b.Property<string>("DefaultLocale")
                         .IsRequired()
                         .HasMaxLength(8)

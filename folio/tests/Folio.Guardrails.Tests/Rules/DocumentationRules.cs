@@ -414,10 +414,11 @@ public static class DocumentationRules
     /// itself once on the typefaces and written the rule down: the code is what a browser renders,
     /// so it is what the document describes. This is that rule, run.</para>
     ///
-    /// <para>The light column is read from <c>:root</c>, the dark column from the
-    /// <c>prefers-color-scheme: dark</c> block, and each value in the document's table has to be
-    /// the value the stylesheet declares for that token. A design decision that changes the
-    /// colour changes both in one commit, or fails here.</para>
+    /// <para>The light column is read from the <c>:root</c> block, the dark column from the block
+    /// the switch sets - <c>:root[data-theme="dark"]</c>, since the site went light unless asked -
+    /// or from a <c>prefers-color-scheme: dark</c> block where a stylesheet still has one. Each
+    /// value in the document's table has to be the value the stylesheet declares for that token.
+    /// A design decision that changes the colour changes both in one commit, or fails here.</para>
     /// </summary>
     public static void DesignDocumentMatchesTheTokens()
     {
@@ -442,15 +443,30 @@ public static class DocumentationRules
         var css = File.ReadAllText(tokensPath);
         var doc = File.ReadAllText(designPath);
 
-        // :root first, then whatever the dark block redefines.
-        static Dictionary<string, string> Declared(string block) =>
-            Regex.Matches(block, @"(--folio-[a-z-]+):\s*(#[0-9A-Fa-f]{6})")
-                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.ToUpperInvariant(),
-                    StringComparer.Ordinal);
+        // One block at a time: the stylesheet declares the same token in :root, in the dark
+        // block and in the dark band, and reading the whole file as one dictionary threw on the
+        // second declaration. A block is the text between the selector's braces; the last
+        // declaration of a token inside it wins, as it does in the browser.
+        static Dictionary<string, string> Declared(string block)
+        {
+            var declared = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Match m in Regex.Matches(block, @"(--folio-[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})"))
+                declared[m.Groups[1].Value] = m.Groups[2].Value.ToUpperInvariant();
+            return declared;
+        }
 
-        var darkStart = css.IndexOf("prefers-color-scheme: dark", StringComparison.Ordinal);
-        var light = Declared(darkStart < 0 ? css : css[..darkStart]);
-        var dark = darkStart < 0 ? new Dictionary<string, string>() : Declared(css[darkStart..]);
+        static string Block(string css, string selector)
+        {
+            var start = css.IndexOf(selector, StringComparison.Ordinal);
+            if (start < 0) return string.Empty;
+            var open = css.IndexOf('{', start);
+            var close = open < 0 ? -1 : css.IndexOf('}', open);
+            return open < 0 || close < 0 ? string.Empty : css[open..close];
+        }
+
+        var light = Declared(Block(css, ":root {"));
+        var dark = Declared(Block(css, ":root[data-theme=\"dark\"]"));
+        if (dark.Count == 0) dark = Declared(Block(css, "prefers-color-scheme: dark"));
 
         Check.True(light.Count >= 6, $"tokens.css declares {light.Count} colour tokens for light");
         Check.True(dark.Count >= 6,

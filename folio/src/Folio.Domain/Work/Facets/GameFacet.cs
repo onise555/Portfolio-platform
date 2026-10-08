@@ -27,8 +27,10 @@ public sealed record GameFacet : WorkFacet
         IReadOnlyList<Platform> platforms, IReadOnlyList<InputMethod> inputs, string? genre,
         ReleaseStatus status, WebUrl? playableUrl, IReadOnlyList<StorePage> stores,
         int? teamSize, string? myRole, string? jamName, string? jamPlacement,
-        int? buildSizeMb, string? playtime, IReadOnlyList<SystemNote> systems)
+        int? buildSizeMb, string? playtime, IReadOnlyList<SystemNote> systems,
+        MediaId? trailer)
     {
+        Trailer = trailer;
         Engine = engine;
         EngineVersion = engineVersion;
         RenderPipeline = renderPipeline;
@@ -66,6 +68,14 @@ public sealed record GameFacet : WorkFacet
     public string? Playtime { get; }
     public IReadOnlyList<SystemNote> Systems { get; }
 
+    /// <summary>
+    /// The trailer, as a clip held here. A game page opens on moving footage the way a film page
+    /// does, and nothing on this facet could carry it: <see cref="PlayableUrl"/> is where to play,
+    /// a store page is where to buy, and a system note's clip shows one mechanic, not the game.
+    /// Optional, because a prototype has no trailer and is still worth a page.
+    /// </summary>
+    public MediaId? Trailer { get; }
+
     public static Result<GameFacet> Create(
         string engine,
         IReadOnlyList<Platform> platforms,
@@ -82,7 +92,8 @@ public sealed record GameFacet : WorkFacet
         string? jamPlacement = null,
         int? buildSizeMb = null,
         string? playtime = null,
-        IReadOnlyList<SystemNote>? systems = null)
+        IReadOnlyList<SystemNote>? systems = null,
+        MediaId? trailer = null)
     {
         if (string.IsNullOrWhiteSpace(engine) || engine.Trim().Length > MaxEngine)
             return Fail(new Error("facet.engine", $"Engine is required (max {MaxEngine} chars)."));
@@ -158,7 +169,7 @@ public sealed record GameFacet : WorkFacet
             platforms.ToList(), inputMethods.ToList(), Clean(genre),
             status, playableUrl, storePages.ToList(),
             teamSize, Clean(myRole), Clean(jamName), Clean(jamPlacement),
-            buildSizeMb, Clean(playtime), notes));
+            buildSizeMb, Clean(playtime), notes, trailer));
     }
 
     private static Result<GameFacet> Fail(Error error) => Result<GameFacet>.Fail(error);

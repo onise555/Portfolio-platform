@@ -62,7 +62,8 @@ public static class FacetMapper
                 : g.Systems.Select(n => new SystemNoteDto(
                     n.Order, n.Name, n.Problem, n.Approach,
                     n.Language, n.Snippet, n.Source?.Value, n.Clip?.Value)).ToList(),
-            g.Systems.OrderBy(n => n.Order).Select(n => n.Name).ToList())),
+            g.Systems.OrderBy(n => n.Order).Select(n => n.Name).ToList(),
+            g.Trailer?.Value)),
 
         FilmFacet f => new FacetDto("Film", Film: new FilmFacetDto(
             f.Format.ToString(), f.Role.ToString(),
@@ -208,7 +209,8 @@ public static class FacetMapper
             dto.Engine, platforms.Value, status.Value,
             dto.EngineVersion, dto.RenderPipeline, inputs.Value, dto.Genre,
             playable.Value, stores, dto.TeamSize, dto.MyRole,
-            dto.JamName, dto.JamPlacement, dto.BuildSizeMb, dto.Playtime, systems));
+            dto.JamName, dto.JamPlacement, dto.BuildSizeMb, dto.Playtime, systems,
+            dto.TrailerId is null ? null : new MediaId(dto.TrailerId.Value)));
     }
 
     private static Result<WorkFacet> Film(FilmFacetDto? dto)

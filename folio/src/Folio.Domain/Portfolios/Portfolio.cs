@@ -197,6 +197,16 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
+    /// <summary>How each lens's CV is shaped; every lens reads as the default until the owner shapes it.</summary>
+    public CvSettings CvSettings { get; private set; } = CvSettings.Default;
+
+    public Result UpdateCvSettings(CvLens lens, CvLensSettings settings, IDateTimeProvider clock)
+    {
+        CvSettings = CvSettings.With(lens, settings);
+        Raise(new PortfolioContentChanged(Id, "CvSettings", clock.UtcNow));
+        return Result.Ok();
+    }
+
     /// <summary>
     /// Changes the language the portfolio speaks. Existing work items keep the language they were
     /// written in - this is not a translation, and silently relabelling finished prose would put

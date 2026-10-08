@@ -66,6 +66,9 @@ public static class PortfolioPersistenceTests
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced,
                     evidence: new[] { WorkItemId.New() }).Value
             }, clock);
+            portfolio.UpdateCvSettings(CvLens.Engineer,
+                CvLensSettings.Create("Backend engineer", projects: new[] { WorkItemId.New() },
+                    attachPdfToFirstAnswer: true).Value, clock);
             portfolio.Publish(clock);
 
             db.Portfolios.Add(portfolio);
@@ -94,6 +97,14 @@ public static class PortfolioPersistenceTests
             Check.True(loaded.Languages.Count == 2 && loaded.Skills[0].Level == SkillLevel.Advanced,
                 "languages and skill level restored");
             Check.True(loaded.State == PublicationState.Published, "publication state restored");
+
+            var engineer = loaded.CvSettings.For(CvLens.Engineer);
+            Check.True(engineer.Headline == "Backend engineer" && engineer.Projects.Count == 1
+                    && engineer.AttachPdfToFirstAnswer && engineer.Sections.Count == 8,
+                "CV settings restored for the shaped lens");
+            Check.True(loaded.CvSettings.For(CvLens.Recruiter).Headline is null
+                    && loaded.CvSettings.Shaped.Count == 1,
+                "and a lens never shaped still reads as the default, not as an empty row");
         }
 
         return portfolioId;

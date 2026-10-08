@@ -33,6 +33,12 @@ public static class UserTests
         var firstStamp = account.SecurityStamp;
         Check.True(firstStamp != Guid.Empty, "a new account carries a security stamp");
 
+        // Sessions are not listed - the cookie is the session - so signing out everywhere is
+        // the stamp turning, and every cookie that carries the old one is refused next time.
+        Check.Ok(account.SignOutEverywhere(), "an account signs itself out everywhere");
+        Check.True(account.SecurityStamp != firstStamp, "and its security stamp turned");
+        firstStamp = account.SecurityStamp;
+
         // Nine wrong guesses are a person; the tenth is somebody trying.
         for (var i = 0; i < 9; i++) account.RecordFailedSignIn(clock2);
         Check.True(!account.IsLockedOut(clock2), "nine failures do not lock the account");

@@ -87,7 +87,7 @@ public static class PortfolioProjection
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,
-            ToDto(p.FeedbackPolicy));
+            ToDto(p.FeedbackPolicy), CvSettingsMapper.ToDto(p.CvSettings));
 
     public static PortfolioSummaryDto ToSummary(Portfolio p) =>
         new(p.Id.Value, p.Slug.Value, p.Profile.FullName, p.Profile.Headline, p.State.ToString());

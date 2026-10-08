@@ -28,4 +28,12 @@ public sealed record CvDto(
     IReadOnlyList<LanguageDto> Languages,
     // The language the CV is written in - SPEC 19 asks for one per language, and this is how
     // the print view knows which it was handed.
-    string? Language = null);
+    string? Language = null,
+    // The parts, in the order the owner prints them for this lens; a part the owner switched
+    // off is absent here and empty above, so the print view reads this and nothing else.
+    IReadOnlyList<string>? Sections = null,
+    // Awards the pieces on this CV received, newest first - a line a CV reader looks for and
+    // the pages already showed.
+    IReadOnlyList<CvAwardDto>? Awards = null);
+
+public sealed record CvAwardDto(string Title, string Issuer, DateOnly ReceivedOn, string WorkTitle);

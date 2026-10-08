@@ -22,6 +22,24 @@ public static class AdministrationUseCaseTests
         await RenamingAPasskey(w);
         await RetryingAnOutboxMessage(w);
         await TheAccountLooksAfterItself(w);
+        await SigningOutEverywhere(w);
+    }
+
+    private static async Task SigningOutEverywhere(TestWorld w)
+    {
+        Check.Section("Users / signing out everywhere turns the security stamp");
+
+        var user = Some.User().WithEmail("everywhere@example.com").Build();
+        w.Users.Items[user.Id] = user;
+        var before = user.SecurityStamp;
+
+        var handler = new SignOutEverywhereHandler(w.Users, w.Uow);
+        Check.Ok(await handler.Handle(new SignOutEverywhereCommand(user.Id.Value), default),
+            "the owner signs out everywhere");
+        Check.True(user.SecurityStamp != before,
+            "and every cookie carrying the old stamp is refused on its next request");
+        Check.Fails(await handler.Handle(new SignOutEverywhereCommand(Guid.NewGuid()), default),
+            "user.forbidden", "an actor that is not an account has no sessions to end");
     }
 
     private static async Task DeletingAnAccount(TestWorld w)

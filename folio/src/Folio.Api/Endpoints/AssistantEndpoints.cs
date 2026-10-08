@@ -169,6 +169,19 @@ public static class AssistantEndpoints
             .Produces<ConversationDto>(StatusCodes.Status200OK)
             .WithSummary("One transcript, whole, for the owner.");
 
+        // The chips under the launcher: questions this portfolio can actually answer, derived
+        // from what it holds. No model, nothing stored, cached like any public read - which is
+        // why it sits outside the rate-limited group above.
+        app.MapGet("/api/v1/public/portfolios/{slug}/assistant/suggestions", async (string slug, HttpContext http,
+                IQueryHandler<GetAssistantSuggestionsQuery, AssistantSuggestionsDto> h, CancellationToken ct) =>
+            CachedResults.Public(http, await h.Handle(new GetAssistantSuggestionsQuery(slug), ct), 300))
+            .WithTags("Assistant")
+            .CacheOutput(Folio.Api.Caching.NegativeCachePolicy.PolicyName)
+            .WithName("AssistantSuggestions")
+            .WithFolioProblems(ownerOnly: false)
+            .Produces<AssistantSuggestionsDto>(StatusCodes.Status200OK)
+            .WithSummary("Up to four openers the assistant can answer: the latest role, the latest piece, the availability, a second face.");
+
         return app;
     }
 

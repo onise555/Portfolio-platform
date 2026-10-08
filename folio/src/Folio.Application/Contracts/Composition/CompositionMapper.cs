@@ -140,7 +140,8 @@ public static class CompositionMapper
             if (wheel.IsFailure) return Result<LayoutSpec>.Fail(wheel.Error);
 
             var built = CarouselSpec.Create(axis.Value, d.Carousel.Loop, align.Value, d.Carousel.PerspectivePx,
-                d.Carousel.Depth, d.Carousel.AutoplayMs, d.Carousel.DragInertia, d.Carousel.TiltDeg, wheel.Value);
+                d.Carousel.Depth, d.Carousel.AutoplayMs, d.Carousel.DragInertia, d.Carousel.TiltDeg, wheel.Value,
+                d.Carousel.Reflection, d.Carousel.FloorShadow, d.Carousel.DimBack, d.Carousel.FrontScale);
             if (built.IsFailure) return Result<LayoutSpec>.Fail(built.Error);
             carousel = built.Value;
         }
@@ -328,7 +329,8 @@ public static class CompositionMapper
                     r.Aspect is { } a ? new AspectRatioDto(a.Width, a.Height) : null)).ToList()),
             l.Carousel is null ? null : new CarouselSpecDto(l.Carousel.Axis.ToString(), l.Carousel.Loop,
                 l.Carousel.SnapAlign.ToString(), l.Carousel.PerspectivePx, l.Carousel.Depth,
-                l.Carousel.AutoplayMs, l.Carousel.DragInertia, l.Carousel.TiltDeg, l.Carousel.Wheel.ToString()),
+                l.Carousel.AutoplayMs, l.Carousel.DragInertia, l.Carousel.TiltDeg, l.Carousel.Wheel.ToString(),
+                l.Carousel.Reflection, l.Carousel.FloorShadow, l.Carousel.DimBack, l.Carousel.FrontScale),
             l.Scene is null ? null : new Scene3DSpecDto(l.Scene.Fov, l.Scene.ParallaxDepth, l.Scene.LayerCount, l.Scene.CameraDistance,
                 l.Scene.Lights.Select(g => new SceneLightDto(g.Kind.ToString(), g.Colour.ToString(), g.Intensity, g.X, g.Y, g.Z)).ToList()),
             l.Sticky is null ? null : new StickySpecDto(l.Sticky.TopOffsetPx),

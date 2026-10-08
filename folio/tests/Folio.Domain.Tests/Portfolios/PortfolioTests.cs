@@ -74,5 +74,34 @@ public static class PortfolioTests
         var one = WorkItemId.New();
         Check.Fails(portfolio.SetShowcase(new[] { one, one }, clock), "portfolio.showcase_duplicate", "duplicate showcase rejected");
         Check.Ok(portfolio.SetShowcase(ids.Take(4).ToList(), clock), "4-item showcase accepted");
+
+        // The CV shaped per lens. Nothing here can put a word on the CV that is not on the
+        // site; it decides what is printed, in what order, and which pieces go first.
+        Check.Fails(CvLensSettings.Create(new string('h', CvLensSettings.MaxHeadline + 1)),
+            "cv.headline", "overlong CV headline rejected");
+        Check.Fails(CvLensSettings.Create(sections: new[] { new CvSectionSetting(CvSection.Summary, true) }),
+            "cv.sections", "a CV that drops a part rejected: a hidden part with no switch cannot be found again");
+        var twice = Enum.GetValues<CvSection>().Select(s => new CvSectionSetting(s, true))
+            .Append(new CvSectionSetting(CvSection.Summary, false)).ToList();
+        Check.Fails(CvLensSettings.Create(sections: twice), "cv.sections", "a CV that lists a part twice rejected");
+        Check.Fails(CvLensSettings.Create(projects: Enumerable.Range(0, CvLensSettings.MaxProjects + 1)
+                .Select(_ => WorkItemId.New()).ToList()),
+            "cv.projects", "nine pieces on a CV rejected");
+        Check.Fails(CvLensSettings.Create(projects: new[] { one, one }),
+            "cv.projects_duplicate", "the same piece twice on a CV rejected");
+
+        var unshaped = portfolio.CvSettings.For(CvLens.Engineer);
+        Check.True(unshaped.Headline is null && unshaped.Sections.Count == 8 && unshaped.Sections.All(s => s.Visible)
+                && unshaped.Projects.Count == 0 && portfolio.CvSettings.Shaped.Count == 0,
+            "an unshaped lens reads as the default: every part on, in print order, no pick");
+
+        var engineer = CvLensSettings.Create("  Backend engineer  ", projects: new[] { one }).Value;
+        Check.Ok(portfolio.UpdateCvSettings(CvLens.Engineer, engineer, clock), "a lens is shaped");
+        Check.True(portfolio.CvSettings.For(CvLens.Engineer).Headline == "Backend engineer"
+                && portfolio.CvSettings.For(CvLens.Recruiter).Headline is null
+                && portfolio.CvSettings.Shaped.Count == 1,
+            "the shape is kept for that lens alone, headline trimmed");
+        Check.True(portfolio.DomainEvents.OfType<PortfolioContentChanged>().Any(e => e.Area == "CvSettings"),
+            "shaping the CV raises PortfolioContentChanged, so the cached CV is dropped");
     }
 }

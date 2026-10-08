@@ -55,6 +55,7 @@ GET /api/v1/pages/{pageId} -> 200,400,401,403,404,409,500
 GET /api/v1/pages/{pageId}/translations -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id} -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{id}/cv-settings -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/translations -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{portfolioId}/assistant/conversations -> 200,400,401,403,404,409,500
@@ -95,6 +96,7 @@ GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/play -> 200,400,40
 GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/related -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{portfolioSlug}/work/{workSlug}/systems -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug} -> 200,400,404,409,500
+GET /api/v1/public/portfolios/{slug}/assistant/suggestions -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/awards -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/cv -> 200,400,404,409,500
 GET /api/v1/public/portfolios/{slug}/llms-full.txt -> 200,400,404,409,500
@@ -152,6 +154,7 @@ POST /api/v1/auth/passkeys/register/begin -> 200,400,404,409,500
 POST /api/v1/auth/passkeys/register/complete -> 204,400,404,409,500
 POST /api/v1/auth/password -> 204,400,404,409,500
 POST /api/v1/auth/reset-password -> 204,400,404,409,500
+POST /api/v1/auth/sign-out-everywhere -> 204,400,404,409,500
 POST /api/v1/auth/two-factor -> 200,400,404,409,500
 POST /api/v1/auth/two-factor/recovery-codes -> 200,400,404,409,500
 POST /api/v1/disciplines -> 201,400,401,403,404,409,500
@@ -233,6 +236,7 @@ PUT /api/v1/pages/{pageId}/blocks -> 200,400,401,403,404,409,500
 PUT /api/v1/pages/{pageId}/translations/{language} -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/certificates -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/contact -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/cv-settings/{lens} -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/education -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/experience -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/feedback-policy -> 204,400,401,403,404,409,500

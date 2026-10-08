@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 202 domain types, 70 enums, 286 endpoints,
-266 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 205 domain types, 72 enums, 290 endpoints,
+270 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -88,7 +88,7 @@ by the domain.
 |---|---|---|
 | Stack, Split, Masonry, Marquee, Orbit | none | |
 | **Grid** | GridSpec | Columns 1..12, GapPx 0..200, AutoFit, FlowDense |
-| **Carousel** | CarouselSpec | Axis, Loop, SnapAlign, PerspectivePx, Depth, AutoplayMs, DragInertia, TiltDeg |
+| **Carousel** | CarouselSpec | Axis, Loop, SnapAlign, PerspectivePx, Depth, AutoplayMs, DragInertia, TiltDeg, Wheel, Reflection, FloorShadow, DimBack 0..0.8, FrontScale 1..1.12 |
 | **Scene3D** | Scene3DSpec | Fov 20..120, ParallaxDepth 0..1, LayerCount, CameraDistance |
 | **Sticky** | StickySpec | TopOffsetPx 0..400 |
 
@@ -157,14 +157,14 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-266 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+270 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
 | Module | Commands | Queries |
 |---|---|---|
 | Auth | SignIn (a recovery code is accepted in place of the TOTP code), SetPassword, RequestPasswordReset, CompletePasswordReset (lifts a lockout), EnableTwoFactor (answers ten recovery codes), DisableTwoFactor and RegenerateRecoveryCodes (both confirmed by password or code), RenamePasskey | GetSetupState |
-| Portfolios | Create, UpdateProfile, UpdateContact, ChangeSlug, ReplaceSections, SetShowcase, ReplaceExperience/Education/Certificates/Languages/Skills, UpdateFeedbackPolicy, SetTheme, Publish, Unpublish, Delete | GetById, GetPublic, List |
+| Portfolios | Create, UpdateProfile, UpdateContact, ChangeSlug, ReplaceSections, SetShowcase, ReplaceExperience/Education/Certificates/Languages/Skills, UpdateFeedbackPolicy, UpdateCvSettings, SetTheme, Publish, Unpublish, Delete | GetById, GetPublic, List, GetCvSettings |
 | Work | Create x3 kinds, UpdateBasics, ChangeSlug, UpdateSeo, SetCover, ReplaceBlocks, AppendBlock, RemoveBlock, ReplaceTags, SetLayout, Update x3 kinds, Publish, Unpublish, Archive, Delete, SetBlockTranslation, RemoveBlockTranslation, Duplicate | GetById, GetPublished, ListByPortfolio (SEO, translations, lead media), ListPublished |
 | Feedback | Submit, Import, Moderate (never a private note), Reply, Withdraw, Delete, MarkHandled, Reopen, Answer (by email, through the outbox) | Get, ListByPortfolio, ListPublished, ListAuthors |
 | Sharing | Create (a scope must be one of the portfolio's pieces), Open, Update, Revoke, Delete, CreateDraftPreview (24 h, one piece, unlisted) | Get, List, GetStatus (no view recorded) |
@@ -197,11 +197,11 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-286 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+290 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|
-| Errors | 563 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 570 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |

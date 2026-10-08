@@ -10,6 +10,7 @@ import { PortfolioApi } from '../../core/api/portfolio-api';
 import { MediaRef, PublicPortfolio } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { cardCover } from '../media/cover';
+import { Media } from '../media/media';
 import { AVAILABILITY, FACET, label } from './labels';
 
 /**
@@ -70,7 +71,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
  */
 @Component({
   selector: 'folio-hero',
-  imports: [RouterLink, DecimalPipe, Icon],
+  imports: [RouterLink, DecimalPipe, Icon, Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', 'aria-labelledby': 'hero-title', '[class.hero--solo]': 'solo()' },
   template: `
@@ -109,7 +110,12 @@ function teaser(text: string | null | undefined, max = 220): string | null {
         }
       </div>
 
-      @if (visualState() === 'loading') {
+      @if (portrait(); as a) {
+        <!-- The owner's picture, when there is one: the portrait card beside the words (FRONTEND-DESIGN §8). -->
+        <figure class="hero__visual hero__visual--portrait">
+          <div class="hero__frame hero__frame--portrait"><folio-media [ref]="a" sizes="(min-width: 960px) 40vw, 100vw" [priority]="true" /></div>
+        </figure>
+      } @else if (visualState() === 'loading') {
         <div class="hero__visual" aria-hidden="true"><div class="hero__frame folio-skeleton"></div><span class="hero__caption-sk folio-skeleton"></span></div>
       } @else if (lead(); as l) {
         <figure class="hero__visual">
@@ -248,6 +254,8 @@ function teaser(text: string | null | undefined, max = 220): string | null {
       background-position: center;
     }
     @media (min-width: 960px) { .hero__frame { aspect-ratio: 4 / 5; } }
+    .hero__frame--portrait { aspect-ratio: 4 / 5; }
+    .hero__frame--portrait folio-media { display: block; inline-size: 100%; block-size: 100%; }
     .hero__frame picture { display: contents; }
     .hero__frame img, .hero__film {
       inline-size: 100%;
@@ -319,6 +327,11 @@ export class Hero {
     return teaser(p.bio) ?? (p.headline && p.headline !== this.thesis() ? p.headline : null);
   });
 
+  /** The owner's picture, resolved through the response's own media list; the lead piece stands in without one. */
+  readonly portrait = computed(() => {
+    const p = this.portfolio();
+    return p?.avatarId ? p.media.find(m => m.id === p.avatarId) ?? null : null;
+  });
   /** The lead piece: the face's first, pinned first - the same order as the work below. */
   readonly lead = computed(() => {
     const item = this.site.workByLens()[0];
@@ -331,7 +344,7 @@ export class Hero {
 
   /** Loading while the work is on its way; then the piece, or nothing and the words take the width. */
   readonly visualState = computed(() => (this.site.workState() === 'loading' ? 'loading' : this.lead() ? 'ready' : 'none'));
-  readonly solo = computed(() => !!this.portfolio() && this.visualState() === 'none');
+  readonly solo = computed(() => !!this.portfolio() && !this.portrait() && this.visualState() === 'none');
 
   // ---- the film, when the lead piece has one -------------------------------------------------
 
