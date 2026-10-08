@@ -24,13 +24,20 @@ export type Technology = Schemas['TechnologyDto'];
 export type Tool = Schemas['ToolDto'];
 export type Discipline = Schemas['DisciplineDto'];
 
-/** The seven kinds, in the order the editor lists them: what was built, then how it was made. */
-export const FACET_KINDS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'] as const;
+/** A board and its pictures as the editor drafts them; the wire shape once the contract carries it. */
+export interface BoardItemDraft { order: number; mediaId: string; caption?: string | null }
+export interface BoardDraft { id: string; title: string; order: number; isPublic?: boolean; items: BoardItemDraft[] }
+export interface BoardsFacet { boards: BoardDraft[] }
+
+/** The eight kinds, in the order the editor lists them: what was built, then how it was made, then what was kept beside it. */
+export const FACET_KINDS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance', 'Boards'] as const;
 export type FacetKind = (typeof FACET_KINDS)[number];
 
 /** The payload key each kind travels under, which is its name in lower case. */
-export type FacetPayload = Exclude<keyof FacetDto, 'type'>;
+export type FacetPayload = Exclude<keyof FacetDto, 'type'> | 'boards';
 export const payloadKey = (kind: FacetKind) => kind.toLowerCase() as FacetPayload;
+/** The kind's payload on a facet the API returned - typed loosely until the contract carries every kind. */
+export const payloadOf = (facet: FacetDto, kind: FacetKind): unknown => (facet as unknown as Record<string, unknown>)[payloadKey(kind)];
 
 /**
  * The domain's vocabularies and limits, mirrored so a form stops where the factory would refuse.
@@ -60,6 +67,7 @@ export const FACET_LIMITS = {
   sequence: { minPanels: 3, maxPanels: 200, boardNote: 600 },
   panel: { shotNumber: 12, slugline: 120, action: 400, dialogue: 400, cameraNote: 120 },
   gallery: { items: 60, caption: 200 },
+  boards: { boards: 20, title: 60, items: 60, caption: 200 },
   design: { client: 120, tools: 20, deliverables: 10, deliverable: 60 },
   provenance: { steps: 80, summary: 400 },
   step: { model: 80, modelVersion: 40, prompt: 4000, negativePrompt: 1000, references: 10, notes: 600 }
@@ -77,7 +85,7 @@ export const words = (v: string) => WORDS[v] ?? v;
 /** What each kind is called on screen: the domain's kind names are not the owner's words. */
 export const FACET_NAMES: Record<FacetKind, string> = {
   Code: 'Software', Game: 'Game', Film: 'Film', Sequence: 'Storyboard', Gallery: 'Gallery', Design: 'Design',
-  Provenance: 'How it was generated'
+  Provenance: 'How it was generated', Boards: 'Boards'
 };
 
 /** What each kind is, in a line, for the "add" list and the panel heading. */
@@ -88,7 +96,8 @@ export const FACET_ABOUT: Record<FacetKind, string> = {
   Sequence: 'A storyboard: panels with shot numbers, action and dialogue.',
   Gallery: 'A set of images shown together.',
   Design: 'Design work: the practice, the client, what was handed over.',
-  Provenance: 'How a generated piece was made: models, prompts, seeds, references.'
+  Provenance: 'How a generated piece was made: models, prompts, seeds, references.',
+  Boards: 'Folders of pictures kept with the piece: character sheets, locations, style frames, environments, UI, assets.'
 };
 
 /**

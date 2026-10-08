@@ -87,11 +87,13 @@ export const FACET: Record<string, string> = {
   Sequence: 'Storyboard',
   Gallery: 'Gallery',
   Design: 'Design',
-  Provenance: 'Provenance'
+  Provenance: 'Provenance',
+  Boards: 'Boards'
 };
 
 export const FACET_ICON: Record<string, IconName> = {
-  Code: 'code', Game: 'game', Film: 'film', Sequence: 'sequence', Gallery: 'gallery', Design: 'design', Provenance: 'provenance'
+  Code: 'code', Game: 'game', Film: 'film', Sequence: 'sequence', Gallery: 'gallery', Design: 'design', Provenance: 'provenance',
+  Boards: 'folder'
 };
 
 export const SOCIAL_ICON: Record<string, IconName> = {

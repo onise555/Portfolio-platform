@@ -5,19 +5,20 @@ import { ApiProblem } from '../../../core/api/models';
 import { CodeFacetForm } from './code-facet-form';
 import { DesignFacetForm } from './design-facet-form';
 import { FilmFacetForm } from './film-facet-form';
+import { BoardsFacetForm } from './boards-facet-form';
 import { GalleryFacetForm } from './gallery-facet-form';
 import { GameFacetForm } from './game-facet-form';
 import { ProvenanceFacetForm } from './provenance-facet-form';
 import { SequenceFacetForm } from './sequence-facet-form';
 import {
-  CodeFacet, DesignFacet, Discipline, FACET_ABOUT, FACET_KINDS, FACET_NAMES, FacetDto, FacetKind, FacetsApi, FilmFacet, GalleryFacet,
-  GameFacet, ProvenanceFacet, SequenceFacet, Technology, Tool, WorkItemDto, payloadKey
+  BoardsFacet, CodeFacet, DesignFacet, Discipline, FACET_ABOUT, FACET_KINDS, FACET_NAMES, FacetDto, FacetKind, FacetsApi, FilmFacet, GalleryFacet,
+  GameFacet, ProvenanceFacet, SequenceFacet, Technology, Tool, WorkItemDto, payloadOf
 } from './facets-api';
 
 /** Each kind's draft, in the wire shape. */
 export interface Drafts {
   Code?: CodeFacet; Game?: GameFacet; Film?: FilmFacet; Sequence?: SequenceFacet;
-  Gallery?: GalleryFacet; Design?: DesignFacet; Provenance?: ProvenanceFacet;
+  Gallery?: GalleryFacet; Design?: DesignFacet; Provenance?: ProvenanceFacet; Boards?: BoardsFacet;
 }
 type Note = { text: string; bad: boolean };
 
@@ -38,7 +39,7 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-facets-editor',
-  imports: [Icon, CodeFacetForm, GameFacetForm, FilmFacetForm, SequenceFacetForm, GalleryFacetForm, DesignFacetForm, ProvenanceFacetForm],
+  imports: [Icon, CodeFacetForm, GameFacetForm, FilmFacetForm, SequenceFacetForm, GalleryFacetForm, DesignFacetForm, ProvenanceFacetForm, BoardsFacetForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   template: `
@@ -67,6 +68,7 @@ type Note = { text: string; bad: boolean };
             @case ('Gallery') { @if (drafts().Gallery; as d) { <folio-gallery-facet-form [value]="d" (changed)="edit('Gallery', $event)" /> } }
             @case ('Design') { @if (drafts().Design; as d) { <folio-design-facet-form [value]="d" [disciplines]="disciplines()" [tools]="tools()" (changed)="edit('Design', $event)" /> } }
             @case ('Provenance') { @if (drafts().Provenance; as d) { <folio-provenance-facet-form [value]="d" (changed)="edit('Provenance', $event)" /> } }
+            @case ('Boards') { @if (drafts().Boards; as d) { <folio-boards-facet-form [value]="d" (changed)="edit('Boards', $event)" /> } }
           }
 
           @if (notes()[k]; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
@@ -150,7 +152,7 @@ export class FacetsEditor {
           const next: Drafts = {};
           for (const k of FACET_KINDS) {
             const f = facets.find(x => kindOf(x.type) === k);
-            const value = dirty.has(k) ? now[k] : f ? structuredClone(f[payloadKey(k)]) : undefined;
+            const value = dirty.has(k) ? now[k] : f ? structuredClone(payloadOf(f, k)) : undefined;
             if (value) (next as Record<string, unknown>)[k] = value;
           }
           return next;
@@ -186,7 +188,7 @@ export class FacetsEditor {
     const f = this.item().facets.find(x => kindOf(x.type) === k);
     if (!f) { this.drop(k); return; }
     this.dirty.update(s => { const n = new Set(s); n.delete(k); return n; });
-    this.drafts.update(d => ({ ...d, [k]: structuredClone(f[payloadKey(k)]) }));
+    this.drafts.update(d => ({ ...d, [k]: structuredClone(payloadOf(f, k)) }));
     this.notes.update(n => ({ ...n, [k]: undefined }));
   }
 
@@ -239,6 +241,7 @@ export class FacetsEditor {
         return { disciplineId: own ?? '', toolIds: [], deliverables: [] } satisfies DesignFacet;
       }
       case 'Provenance': return { steps: [] } satisfies ProvenanceFacet;
+      case 'Boards': return { boards: [] } satisfies BoardsFacet;
     }
   }
 
@@ -313,6 +316,17 @@ export function toPayload(k: FacetKind, d: NonNullable<Drafts[FacetKind]>): { fa
     case 'Provenance': {
       const v = d as ProvenanceFacet;
       return { facet: { type: k, provenance: { summary: v.summary ?? null, steps: v.steps.map((s, i) => ({ ...s, order: i })) } } };
+    }
+    case 'Boards': {
+      const b = d as BoardsFacet;
+      if (!b.boards.length) return { error: 'Make at least one board first.' };
+      const blank = b.boards.findIndex(x => !x.title.trim());
+      if (blank >= 0) return { error: `Board ${blank + 1} needs a title.` };
+      const boards = b.boards.map((x, i) => ({
+        id: x.id || '00000000-0000-0000-0000-000000000000', title: x.title.trim(), order: i, isPublic: x.isPublic !== false,
+        items: x.items.map((it, j) => ({ order: j, mediaId: it.mediaId, caption: it.caption ?? null }))
+      }));
+      return { facet: { type: k, boards: { boards } } as unknown as FacetDto };
     }
   }
 }

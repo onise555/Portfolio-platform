@@ -3,7 +3,7 @@ import type { ApiProblem } from '../../core/api/models';
 import type { AdminApi } from '../admin-api';
 import { normaliseSlug, type SiteApi } from '../site/site-api';
 import { Drafts, kindOf, toPayload } from './facets/facets-editor';
-import { FacetsApi, payloadKey } from './facets/facets-api';
+import { FacetsApi, payloadOf } from './facets/facets-api';
 import type { WorkApi } from './work-api';
 
 /**
@@ -45,7 +45,7 @@ export async function duplicateWork(
   for (const f of w.facets) {
     const k = kindOf(f.type);
     if (!k) continue;
-    const built = toPayload(k, structuredClone(f[payloadKey(k)]) as NonNullable<Drafts[typeof k]>);
+    const built = toPayload(k, structuredClone(payloadOf(f, k)) as NonNullable<Drafts[typeof k]>);
     if ('facet' in built) await attempt(`the ${k.toLowerCase()} details`, () => firstValueFrom(apis.facets.set(id, built.facet)));
   }
   if (w.customLayout) await attempt('the layout', () => firstValueFrom(apis.work.setLayout(id, w.customLayout ?? null)));

@@ -15,6 +15,7 @@ import {
   FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, Storyboard, Systems, TaxonomyChip, TaxonomyChips,
   codeStack, facetKind, firstModel, toolChips
 } from '../work/facets';
+import { BoardsFacetDto, FacetBoards } from '../work/boards';
 import { Neighbours, Related } from '../work/related';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
@@ -52,7 +53,7 @@ interface Stage { id: string; title: string; detail: string | null }
   selector: 'folio-case-study',
   imports: [
     RouterLink, DatePipe, Icon, Media, PageState, NotFound, BlockHost, FacetPanel, FacetFilm, FacetGallery, FacetProvenance,
-    Storyboard, Systems, Related, Neighbours, TaxonomyChips
+    Storyboard, Systems, Related, Neighbours, TaxonomyChips, FacetBoards
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -182,6 +183,9 @@ interface Stage { id: string; title: string; detail: string | null }
           }
           @if (facetOf(w, 'Gallery')?.gallery; as g) {
             <folio-facet-gallery class="study__stage" [facet]="g" [media]="mediaById()" />
+          }
+          @if (boardsOf(w); as b) {
+            <folio-facet-boards class="study__stage" [facet]="b" [media]="mediaById()" />
           }
           @if (facetOf(w, 'Provenance')?.provenance; as p) {
             <folio-facet-provenance class="study__stage" [facet]="p" [media]="mediaById()" />
@@ -464,6 +468,12 @@ export class CaseStudy {
   readonly problem = computed(() => this.loaded().problem);
 
   /** Everything the piece mentions, by id: the cover, a block's picture, the film, a panel, a reference. */
+  /** The boards facet, when the piece has one; typed here until the contract is regenerated. */
+  boardsOf(w: WorkItem): BoardsFacetDto | null {
+    const f = w.facets.find(x => (x.type as string).toLowerCase() === 'boards') as (typeof w.facets)[number] & { boards?: BoardsFacetDto | null } | undefined;
+    return f?.boards ?? null;
+  }
+
   readonly mediaById = computed<ReadonlyMap<string, MediaRef>>(() => new Map((this.item()?.media ?? []).map(m => [m.id, m])));
   readonly cover = computed(() => {
     const id = this.item()?.coverImageId;
