@@ -76,7 +76,7 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
     .boards { display: grid; gap: 20px; scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
     .boards__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); }
     .boards__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; color: var(--folio-text-title); }
-    .boards__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .boards__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .boards__tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .boards__count { font-family: var(--folio-font-mono); font-size: 0.6875rem; opacity: 0.7; }
     .boards__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -87,7 +87,7 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
     .boards__open:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
     .boards__media { display: block; aspect-ratio: 4 / 5; background: var(--folio-raised); }
     .boards__media ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; transition: scale 600ms var(--folio-ease); }
-    .boards__open:hover .boards__media ::ng-deep img { scale: 1.03; }
+    .boards__open:hover .boards__media ::ng-deep img { scale: var(--folio-hover-scale); }
     figcaption { font-size: 0.8125rem; line-height: 1.45; color: var(--folio-text-muted); }
 
     /* ---- the viewer: the picture on the night, the caption and the way through under it ------ */

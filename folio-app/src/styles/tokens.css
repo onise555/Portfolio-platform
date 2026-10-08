@@ -24,6 +24,7 @@
   --folio-raised: #F4F4F4;          /* hover, chips, skeletons, the ground of a cover arriving */
   --folio-sunk: #EBEBEB;
   --folio-border: #E4E4E4;          /* hairlines between things (decorative) */
+  --folio-edge: #CFCFCF;            /* the edge of a thing you can press: button, field, chip, brand tile */
   --folio-control: #8A8A8A;         /* the edge of a field under the pointer: 3.4:1 */
   --folio-text-title: #0A0A0A;      /* headings, names */
   --folio-text: #262626;            /* reading text */
@@ -47,6 +48,19 @@
   --folio-step-3:  clamp(1.75rem, 1.6rem + 0.6vw, 2rem);
   --folio-step-4:  clamp(2.125rem, 1.85rem + 1.1vw, 2.5rem);
   --folio-step-5:  clamp(2.625rem, 2.2rem + 1.8vw, 3.25rem);
+
+  /* ---- language and pointer: what Georgian and a touch screen change ---------------------
+     A mono meta line is uppercase and tracked only in Latin: Georgian has no case (uppercase
+     turns it into Mtavruli), wants less tracking and more leading, and is never hyphenated.
+     A touch screen gets no hover: a cover does not grow under a finger, an arrow does not
+     nudge, and nothing stays lit after a tap. Components read these, never the literals. */
+  --folio-caps: uppercase;
+  --folio-tracking-meta: 0.06em;
+  --folio-tracking-title: -0.015em;
+  --folio-leading-body: 1.6;
+  --folio-hover-scale: 1.03;
+  --folio-hover-shift: 3px;
+  --folio-hover-lift: -1px;
 
   /* ---- spacing: the same scale, so no number is arbitrary ---------------- */
   --folio-space-1: 0.25rem;
@@ -123,6 +137,7 @@
     --folio-raised: #1A1A1A;
     --folio-sunk: #000000;
     --folio-border: #242424;
+    --folio-edge: #363636;          /* a control lifts off the surface before the pointer reaches it */
     --folio-control: #6E6E6E;       /* 3.7:1 on surface */
     --folio-text-title: #F5F5F5;    /* 18.2:1 */
     --folio-text: #D6D6D6;          /* 13.6:1 */
@@ -165,6 +180,7 @@
   --folio-raised: #1A1A1A;
   --folio-sunk: #000000;
   --folio-border: #242424;
+  --folio-edge: #363636;
   --folio-control: #6E6E6E;       /* 3.7:1 on surface */
   --folio-text-title: #F5F5F5;    /* 18.2:1 */
   --folio-text: #D6D6D6;          /* 13.6:1 */
@@ -196,5 +212,25 @@
     --folio-duration-small: 1ms;
     --folio-duration-medium: 1ms;
     --folio-duration-large: 1ms;
+  }
+}
+
+/* Georgian, wherever it is: the whole page under <html lang="ka">, or one block of a piece written
+   in Georgian on an English page. Custom properties inherit, so one declaration on the element
+   that carries the language reaches every meta line and heading inside it. */
+:lang(ka) {
+  --folio-caps: none;
+  --folio-tracking-meta: 0.02em;
+  --folio-tracking-title: -0.0075em;
+  --folio-leading-body: 1.65;
+  hyphens: none;
+}
+
+/* A finger is not a pointer: no hover motion, so nothing grows or slides on a tap. */
+@media (hover: none) {
+  :root {
+    --folio-hover-scale: 1;
+    --folio-hover-shift: 0px;
+    --folio-hover-lift: 0px;
   }
 }

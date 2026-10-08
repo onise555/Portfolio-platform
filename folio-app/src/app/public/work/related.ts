@@ -79,8 +79,8 @@ export class CoverFrame {
     .piece__link { display: grid; gap: var(--folio-space-2); align-content: start; block-size: 100%; color: inherit; text-decoration: none; border-radius: var(--folio-radius-media); }
     .piece__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; }
     .piece__cover { margin-block-end: var(--folio-space-2); }
-    .piece__link:hover .piece__cover ::ng-deep img { scale: 1.03; }
-    .piece__meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.4; color: var(--folio-text-faint); }
+    .piece__link:hover .piece__cover ::ng-deep img { scale: var(--folio-hover-scale); }
+    .piece__meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
     .piece__meta span + span::before { content: '·'; margin-inline-end: 8px; }
     .piece__cross { color: var(--folio-text-muted); font-weight: 500; }
     .piece__title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
@@ -88,7 +88,7 @@ export class CoverFrame {
     .piece__summary { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .piece__more { display: inline-flex; align-items: center; gap: 6px; margin-block-start: var(--folio-space-1); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
     .piece__more folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-    .piece__link:hover .piece__more folio-icon, .piece__link:focus-visible .piece__more folio-icon { translate: 3px 0; }
+    .piece__link:hover .piece__more folio-icon, .piece__link:focus-visible .piece__more folio-icon { translate: var(--folio-hover-shift) 0; }
   `
 })
 export class Related {
@@ -154,14 +154,14 @@ export class Related {
       .near__link--next .near__dir { justify-content: flex-end; }
     }
     .near__link:hover { background: var(--folio-raised); }
-    .near__link:hover .near__cover ::ng-deep img { scale: 1.03; }
+    .near__link:hover .near__cover ::ng-deep img { scale: var(--folio-hover-scale); }
     .near__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
     .near__words { display: grid; gap: var(--folio-space-1); min-inline-size: 0; }
     .near__dir { display: inline-flex; align-items: center; gap: 6px; font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
     .near__dir folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
     .near__back { rotate: 180deg; }
-    .near__link:hover .near__dir folio-icon:not(.near__back) { translate: 3px 0; }
-    .near__link:hover .near__back { translate: -3px 0; }
+    .near__link:hover .near__dir folio-icon:not(.near__back) { translate: var(--folio-hover-shift) 0; }
+    .near__link:hover .near__back { translate: calc(-1 * var(--folio-hover-shift)) 0; }
     .near__title { font-family: var(--folio-font-display); font-size: var(--folio-step-2); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: balance; }
     .near__kind { font-size: 0.8125rem; color: var(--folio-text-faint); }
     .near__gap { display: none; }

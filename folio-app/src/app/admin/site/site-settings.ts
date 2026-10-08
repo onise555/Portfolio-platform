@@ -234,7 +234,7 @@ interface Search {
     .card__img { inline-size: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; display: block; }
     .card__img--none { display: grid; place-items: center; font-size: var(--folio-step--1); color: var(--folio-text-muted); background: var(--folio-surface); padding: var(--folio-space-3); text-align: center; }
     .card__body { display: grid; gap: 2px; padding: var(--folio-space-2) var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .card__site { font-size: 0.75rem; color: var(--folio-text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .card__site { font-size: 0.75rem; color: var(--folio-text-muted); text-transform: var(--folio-caps); letter-spacing: 0.03em; }
     .card__title { font-weight: 600; font-size: var(--folio-step-0); }
     .card__desc { font-size: var(--folio-step--1); color: var(--folio-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .advanced summary { cursor: pointer; font-size: var(--folio-step--1); font-weight: 500; min-block-size: 32px; display: flex; align-items: center; }

@@ -223,7 +223,7 @@ const GEOMETRY = `
       object-fit: var(--card-fit, cover);
       transition: scale var(--folio-duration-large) var(--folio-ease);
     }
-    .card__link:hover .card__cover img { scale: 1.03; }
+    .card__link:hover .card__cover img { scale: var(--folio-hover-scale); }
     /* At night a picture steps back 6%, so the screen does not glare. */
     :host-context([data-theme='dark']) .card__cover img { filter: brightness(0.94); }
     :host-context(.folio-band-dark) .card__cover img, :host-context([data-band='dark']) .card__cover img { filter: brightness(0.94); }
@@ -292,7 +292,7 @@ const GEOMETRY = `
       white-space: nowrap;
     }
     .card__more folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-    .card__link:hover .card__more folio-icon, .card__link:focus-visible .card__more folio-icon { translate: 3px 0; }
+    .card__link:hover .card__more folio-icon, .card__link:focus-visible .card__more folio-icon { translate: var(--folio-hover-shift) 0; }
   `
 })
 export class WorkCard {

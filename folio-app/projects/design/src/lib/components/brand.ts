@@ -53,7 +53,7 @@ import {
       inline-size: var(--brand-size, 28px);
       block-size: var(--brand-size, 28px);
       border-radius: var(--brand-radius, var(--folio-radius-tile));
-      border: 1px solid var(--folio-border);
+      border: 1px solid var(--folio-edge);
       background: var(--folio-surface);
       color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;

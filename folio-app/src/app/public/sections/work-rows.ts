@@ -199,7 +199,7 @@ interface Row {
         color var(--folio-duration-small) var(--folio-ease),
         translate var(--folio-duration-medium) var(--folio-ease);
     }
-    .row:hover .row__arrow, .row:focus-within .row__arrow { color: var(--folio-accent); translate: 4px 0; }
+    .row:hover .row__arrow, .row:focus-within .row__arrow { color: var(--folio-accent); translate: var(--folio-hover-shift) 0; }
 
     /* A tablet, or any screen without a hover: the cover beside the words, always there. */
     @media (min-width: 600px) {
@@ -241,7 +241,7 @@ interface Row {
       }
       .rows--list .row:hover .row__cover,
       .rows--list .row:focus-within .row__cover { opacity: 1; translate: 0 -50%; }
-      .rows--list .row:hover .row__cover img { scale: 1.03; }
+      .rows--list .row:hover .row__cover img { scale: var(--folio-hover-scale); }
     }
 
     /* ---- the grid: covers, no boxes --------------------------------------------------------- */
@@ -251,9 +251,9 @@ interface Row {
     .rows--grid .row { position: relative; }
     .rows--grid .row__body { align-items: start; gap: 14px; }
     .rows--grid .row__cover { aspect-ratio: 3 / 2; border-radius: var(--folio-radius-media); }
-    .rows--grid .row:hover .row__cover img { scale: 1.03; }
+    .rows--grid .row:hover .row__cover img { scale: var(--folio-hover-scale); }
     .rows--grid .row__text { gap: 6px; }
-    .rows--grid .row__meta { font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; }
+    .rows--grid .row__meta { font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); }
     .rows--grid .row__title, .rows--grid .row--lead .row__title { font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
     .rows--grid .row:hover .row__link { color: var(--folio-text-muted); }
     .rows--grid .row__summary { font-size: 0.9375rem; }

@@ -160,7 +160,7 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
       object-fit: cover;
       transition: scale var(--folio-duration-large) var(--folio-ease);
     }
-    .work__still:hover .work__still-frame img { scale: 1.03; }
+    .work__still:hover .work__still-frame img { scale: var(--folio-hover-scale); }
 
     /* The caption lines up with the column's first word, in the meta face. */
     .work__still-caption {

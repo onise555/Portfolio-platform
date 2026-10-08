@@ -140,7 +140,7 @@ import { LocalTime } from './local-time';
     @media (min-width: 760px) { .footer__side { justify-items: end; } }
     .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
     .footer__social { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
-    .footer__social:hover { translate: 0 -1px; }
+    .footer__social:hover { translate: 0 var(--folio-hover-lift); }
     .footer__social:hover folio-brand, .footer__social:hover .footer__tile { border-color: var(--folio-control); }
     .footer__social:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
@@ -149,7 +149,7 @@ import { LocalTime } from './local-time';
       place-items: center;
       inline-size: 40px;
       block-size: 40px;
-      border: 1px solid var(--folio-border);
+      border: 1px solid var(--folio-edge);
       border-radius: var(--folio-radius-tile);
       background: var(--folio-surface);
       color: var(--folio-text-title);

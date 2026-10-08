@@ -244,7 +244,7 @@ export interface OrbitItem {
       pointer-events: none;
       transition: scale var(--folio-duration-large) var(--folio-ease);
     }
-    .orbit__card--front:hover img { scale: 1.03; }
+    .orbit__card--front:hover img { scale: var(--folio-hover-scale); }
     .orbit__blank {
       display: grid;
       place-items: center;
@@ -359,7 +359,7 @@ export interface OrbitItem {
       text-decoration: none;
     }
     .orbit__open folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-    .orbit__open:hover folio-icon, .orbit__open:focus-visible folio-icon { translate: 3px 0; }
+    .orbit__open:hover folio-icon, .orbit__open:focus-visible folio-icon { translate: var(--folio-hover-shift) 0; }
 
     .orbit__controls {
       display: grid;

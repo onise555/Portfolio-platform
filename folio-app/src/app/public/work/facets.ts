@@ -676,7 +676,7 @@ export class Storyboard {
     .gallery__media { border-radius: var(--folio-radius-media, var(--folio-radius-2)); }
     .gallery__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; }
     .gallery__open .gallery__media ::ng-deep img { transition: scale var(--folio-duration-large) var(--folio-ease); }
-    .gallery__open:hover .gallery__media ::ng-deep img { scale: 1.03; }
+    .gallery__open:hover .gallery__media ::ng-deep img { scale: var(--folio-hover-scale); }
     .gallery__open:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 3px; }
     figcaption { font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-faint); }
 

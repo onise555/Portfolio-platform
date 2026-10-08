@@ -238,7 +238,7 @@ function month(iso: string | null | undefined): string {
     .sec { display: grid; gap: 20px; padding-block: 32px; border-block-start: 1px solid var(--folio-border); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); }
     @media (min-width: 960px) { .sec { padding-block: 40px; gap: 22px; } }
     .sec__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
-    .meta { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .meta { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .meta a { color: var(--folio-text-muted); text-decoration: none; text-transform: none; letter-spacing: 0; font-family: var(--folio-font-text); font-size: 0.8125rem; font-weight: 500; }
     .meta a:hover { color: var(--folio-text-title); }
 

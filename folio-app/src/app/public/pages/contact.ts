@@ -96,7 +96,7 @@ import { PageState } from './page-state';
     .ways__line:hover { color: var(--folio-accent); }
     .ways__social { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
     .ways__tile { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
-    .ways__tile:hover { translate: 0 -1px; } .ways__tile:hover folio-brand, .ways__tile:hover .tile { border-color: var(--folio-control); }
+    .ways__tile:hover { translate: 0 var(--folio-hover-lift); } .ways__tile:hover folio-brand, .ways__tile:hover .tile { border-color: var(--folio-control); }
     .ways__tile:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
     .tile folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }

@@ -71,7 +71,7 @@
 }
 .section__more folio-icon { inline-size: 18px; block-size: 18px; transition: translate var(--folio-duration-small) var(--folio-ease); }
 .section__more:hover { color: var(--folio-text-title); }
-.section__more:hover folio-icon { translate: 3px 0; }
+.section__more:hover folio-icon { translate: var(--folio-hover-shift) 0; }
 .section__more:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
 .section__empty { color: var(--folio-text-muted); margin: 0; }

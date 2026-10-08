@@ -177,7 +177,7 @@ import { LocalTime } from './local-time';
       align-items: center;
       gap: 2px;
       padding: 4px;
-      border: 1px solid var(--folio-border);
+      border: 1px solid var(--folio-edge);
       border-radius: 999px;
       background: var(--folio-surface);
       box-shadow: var(--folio-shadow-card);
@@ -361,12 +361,12 @@ import { LocalTime } from './local-time';
     .sheet a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
     .sheet__faces { display: grid; gap: 10px; padding-block: 24px; border-block-start: 1px solid var(--folio-border); }
-    .sheet__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .sheet__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .sheet__facelist { display: flex; flex-wrap: wrap; gap: 8px; }
     .sheet__face {
       display: inline-flex; align-items: center;
       min-block-size: 40px; padding: 0 14px;
-      border: 1px solid var(--folio-border); border-radius: 999px;
+      border: 1px solid var(--folio-edge); border-radius: 999px;
       color: var(--folio-text-muted); font-size: 0.9375rem; font-weight: 500; text-decoration: none;
     }
     .sheet__face.is-on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }

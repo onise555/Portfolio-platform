@@ -167,6 +167,7 @@ ring, a filled control under white text. These are the values the browser render
 | `--folio-signal` | `#1B9C5B` | `#3FD58A` | The dot that says "available": a mark, never text |
 | `--folio-error` | `#C62828` | `#FF6B6B` | A field's error edge and message. 5.6:1 light, 7.1:1 dark |
 | `--folio-border` | `#E4E4E4` | `#242424` | Hairlines only |
+| `--folio-edge` | `#CFCFCF` | `#363636` | The edge of a control - button, field, chip, brand tile - a step darker than a hairline, so it reads as pressable before the pointer reaches it |
 
 The accent appears where a reader needs it and nowhere else: a link, the current page's dot,
 the focus ring, and a filled control (`--folio-accent-solid` under `--folio-on-accent`). In a

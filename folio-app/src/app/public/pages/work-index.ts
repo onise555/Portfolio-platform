@@ -228,7 +228,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       .filters--narrow { display: none; }
     }
     .filters__group { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 12px; }
-    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .filters__pills, .sheet__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
     .filters__clear { justify-self: end; }
 

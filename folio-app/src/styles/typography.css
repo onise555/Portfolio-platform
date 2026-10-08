@@ -51,8 +51,8 @@
     font-family: var(--folio-font-text);
     font-size: var(--folio-step-0);
     font-optical-sizing: auto;
-    /* Georgian needs more leading than Latin at the same size. */
-    line-height: 1.6;
+    /* Georgian needs more leading than Latin at the same size: the token moves under :lang(ka). */
+    line-height: var(--folio-leading-body);
     text-rendering: optimizeLegibility;
   }
 
@@ -60,7 +60,7 @@
     font-family: var(--folio-font-display);
     font-weight: 600;
     line-height: 1.1;
-    letter-spacing: -0.015em;
+    letter-spacing: var(--folio-tracking-title);
     text-wrap: balance;
     margin: 0;
   }

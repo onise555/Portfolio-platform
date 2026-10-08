@@ -263,7 +263,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
       object-fit: cover;
       transition: scale var(--folio-duration-large) var(--folio-ease);
     }
-    .hero__visual:hover .hero__frame img, .hero__visual:hover .hero__film { scale: 1.03; }
+    .hero__visual:hover .hero__frame img, .hero__visual:hover .hero__film { scale: var(--folio-hover-scale); }
 
     /* The caption in the meta face: the title, then what and when. */
     .hero__caption {

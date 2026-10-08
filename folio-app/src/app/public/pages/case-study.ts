@@ -282,7 +282,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .study__open { display: grid; gap: 28px; }
     @media (min-width: 960px) { .study__open { gap: 32px; } }
     .study__head { display: grid; gap: 16px; max-inline-size: 52rem; }
-    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
+    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
     .study__meta > span { display: inline-flex; align-items: center; gap: 6px; }
     .study__meta > span + span::before { content: '·'; margin-inline: 8px; }
     .study__kind { color: var(--folio-text-title); font-weight: 500; }
@@ -310,7 +310,7 @@ interface Stage { id: string; title: string; detail: string | null }
       .fact--stack { flex: 1 1 18rem; max-inline-size: none; }
       .fact--links { flex: 0 0 auto; max-inline-size: none; margin-inline-start: auto; align-self: center; }
     }
-    .fact dt { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.4; color: var(--folio-text-faint); }
+    .fact dt { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
     .fact dd { margin: 0; font-size: 0.9375rem; line-height: 1.5; font-weight: 500; color: var(--folio-text-title); }
     .fact--stack dd { padding-block-start: 2px; }
     .fact--links dd { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
@@ -394,7 +394,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .study__foot { display: grid; gap: var(--folio-space-4); }
     .study__back { justify-self: start; min-block-size: 44px; }
     .study__back-icon { rotate: 180deg; }
-    .study__back:hover .study__back-icon { translate: -3px 0; }
+    .study__back:hover .study__back-icon { translate: calc(-1 * var(--folio-hover-shift)) 0; }
 
     /* --- the outline while loading: the sizes of the real thing ---------------------------- */
     .sk-meta { inline-size: 16rem; max-inline-size: 70%; block-size: 0.875rem; }
