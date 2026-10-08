@@ -6,7 +6,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Icon } from 'design';
-import { SiteStore } from '../../core/site/site';
+import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { ThemeModeStore } from '../../core/site/theme-mode';
 import { LanguageSwitch } from './language-switch';
 import { LocalTime } from './local-time';
@@ -17,9 +17,9 @@ import { LocalTime } from './local-time';
  * The name at the left. In the middle an island: Work · About · Contact (and the owner's header
  * pages) inside one rounded capsule with a hairline edge, where the page you are on sits on a
  * raised pill that slides to the word you chose - measured, not guessed, so it fits a long title
- * as well as a short one. At the right the languages as two small codes and light or dark as one
- * icon. Nothing opens on a wide screen: the face is chosen on Home and on the Work page, where it
- * means something, and search has no control here (Ctrl/⌘K opens it from anywhere).
+ * as well as a short one. At the right the faces as a segmented control (from 1024px), the
+ * languages as two small codes and light or dark as one icon. Nothing opens on a wide screen;
+ * search has no control here (Ctrl/⌘K opens it from anywhere).
  *
  * Transparent over the top of the page; past 24px of scroll it takes the page's own ground and a
  * hairline under it. Its sides sit on the page gutter, so the name starts where the content does.
@@ -56,6 +56,15 @@ import { LocalTime } from './local-time';
       </nav>
 
       <div class="header__tools">
+        @if (site.professions().length > 1) {
+          <nav class="faces" aria-label="Viewing as">
+            @for (f of site.professions(); track f.slug) {
+              <a class="faces__link" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
+                 [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null" [class.is-on]="site.profession()?.slug === f.slug"
+                 [attr.title]="f.title">{{ site.faceLabel(f) }}</a>
+            }
+          </nav>
+        }
         <folio-language-switch class="header__langs" [compact]="true" />
         <button type="button" class="header__theme" (click)="theme.toggle()"
                 [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'"
@@ -89,6 +98,18 @@ import { LocalTime } from './local-time';
             <li><a routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">How this site is built</a></li>
           </ul>
         </nav>
+
+        @if (site.professions().length > 1) {
+          <section class="sheet__faces" aria-labelledby="sheet-faces">
+            <h2 class="sheet__label" id="sheet-faces">Viewing as</h2>
+            <div class="sheet__facelist">
+              @for (f of site.professions(); track f.slug) {
+                <a class="sheet__face" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
+                   [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null" [class.is-on]="site.profession()?.slug === f.slug">{{ f.title }}</a>
+              }
+            </div>
+          </section>
+        }
 
         <div class="sheet__foot">
           <folio-language-switch />
@@ -198,6 +219,28 @@ import { LocalTime } from './local-time';
     .header__tools { display: flex; align-items: center; gap: 8px; }
     .header__langs { display: none; }
 
+    /* ---- the faces: who the reader is looking at, as a segmented control --------------------
+       The current face on the surface pill, the others as muted words; a face is an address
+       (?as=), so the back button undoes it. Shown from 1024px; on a phone it is in the sheet. */
+    .faces { display: none; align-items: center; gap: 2px; padding: 3px; margin-inline-end: 8px; border-radius: 10px; background: var(--folio-raised); }
+    .faces__link {
+      display: inline-flex;
+      align-items: center;
+      block-size: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      color: var(--folio-text-muted);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: color var(--folio-duration-small) var(--folio-ease), background-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .faces__link:hover { color: var(--folio-text-title); }
+    .faces__link.is-on { background: var(--folio-surface); color: var(--folio-text-title); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+    .faces__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    @media (min-width: 1024px) { .faces { display: inline-flex; } }
+
     /* Light or dark: an icon, no edge; the ground comes up under the pointer. */
     .header__theme {
       display: inline-grid;
@@ -305,6 +348,17 @@ import { LocalTime } from './local-time';
     .sheet__more a.is-active { color: var(--folio-text-title); }
     .sheet a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
+    .sheet__faces { display: grid; gap: 10px; padding-block: 24px; border-block-start: 1px solid var(--folio-border); }
+    .sheet__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .sheet__facelist { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sheet__face {
+      display: inline-flex; align-items: center;
+      min-block-size: 40px; padding: 0 14px;
+      border: 1px solid var(--folio-border); border-radius: 999px;
+      color: var(--folio-text-muted); font-size: 0.9375rem; font-weight: 500; text-decoration: none;
+    }
+    .sheet__face.is-on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }
+
     .sheet__foot { display: grid; gap: 8px; justify-items: start; align-self: end; padding-block-start: 24px; }
     .sheet__email { color: var(--folio-text-title); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
   `
@@ -337,6 +391,11 @@ export class Header {
 
   /** The first word of the name, for the narrowest header. */
   readonly firstName = computed(() => (this.site.ownerName() ?? '').split(/\s+/)[0]);
+
+  /** The address of a face: the page stays, `?as=` changes. */
+  faceQuery(slug: string): Record<string, string> {
+    return { [PROFESSION_PARAM]: slug };
+  }
 
   constructor() {
     // A choice in the sheet is a navigation; the sheet goes with it.
