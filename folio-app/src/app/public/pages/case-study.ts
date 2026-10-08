@@ -28,12 +28,12 @@ interface Stage { id: string; title: string; detail: string | null }
 /**
  * The case study - FRONTEND-DESIGN §9, the page that matters. `/work/{slug}`.
  *
- * An editorial story, not a form. The opening sits in the dark band: the meta line (kind,
- * practice, years, when it was published), the title, the summary as a lead, and the work
- * itself - the film playing in place, or the cover cropped about its focal point - carrying the
- * card's view-transition name, so the cover a reader pressed opens into this picture. Under it
- * the facts in one quiet strip: the role, the team, the timeline, the stack in its real marks,
- * and where the work lives (Play, Watch, Live, Source, Package).
+ * An editorial story, not a form. The opening sits on the paper: the meta line in the mono (kind,
+ * practice, years, when it was published), the title at display size, the summary as a lead, and
+ * the work itself - the film playing in place, or the cover cropped about its focal point -
+ * carrying the card's view-transition name, so the cover a reader pressed opens into this
+ * picture. Under it the facts in one strip between two hairlines: the role, the team, the
+ * timeline, the stack in its real marks, and where the work lives (Play, Watch, Live, Source).
  *
  * Then the body on paper: the blocks at the measure, and beside them on a desktop a sticky rail
  * with what each facet knows beyond the strip - the engine and the build, the repository, the
@@ -59,7 +59,7 @@ interface Stage { id: string; title: string; detail: string | null }
     @if (item(); as w) {
       <article class="study">
         <!-- The opening: the work in the dark band, the way a film's title card sits on black. -->
-        <div class="study__band folio-band-dark" data-band="dark">
+        <div class="study__band">
           <div class="folio-container study__open">
             <header class="study__head" [attr.lang]="w.language ?? w.primaryLanguage">
               <p class="study__meta">
@@ -216,7 +216,7 @@ interface Stage { id: string; title: string; detail: string | null }
               }
               @if (canSay()) {
                 <p class="refs__say">
-                  <a class="folio-button folio-button--soft" routerLink="/contact" [queryParams]="sayParams()"><folio-icon name="message" />Say something about this piece</a>
+                  <a class="folio-button" routerLink="/contact" [queryParams]="sayParams()">Say something about this piece <folio-icon name="message" /></a>
                 </p>
               }
             </section>
@@ -238,7 +238,7 @@ interface Stage { id: string; title: string; detail: string | null }
       <!-- The page's own outline while the piece is on its way: the same band, the same frame, the same columns. -->
       <div class="study study--loading" aria-busy="true">
         <p class="folio-visually-hidden" role="status">Loading the piece</p>
-        <div class="study__band folio-band-dark" data-band="dark">
+        <div class="study__band">
           <div class="folio-container study__open">
             <div class="study__head">
               <span class="folio-skeleton sk-meta"></span>
@@ -273,29 +273,31 @@ interface Stage { id: string; title: string; detail: string | null }
     :host { display: block; }
 
     /* --- the opening --------------------------------------------------------------------- */
-    .study__band { padding-block: var(--folio-space-5) var(--folio-space-4); background: var(--folio-bg); color: var(--folio-text); }
-    @media (min-width: 960px) { .study__band { padding-block-start: var(--folio-space-6); } }
-    .study__open { display: grid; gap: var(--folio-space-5); }
-    .study__head { display: grid; gap: var(--folio-space-3); max-inline-size: 52rem; }
-    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-1) 0; margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
+    .study__band { padding-block: 16px 0; }
+    @media (min-width: 960px) { .study__band { padding-block-start: 36px; } }
+    .study__open { display: grid; gap: 28px; }
+    @media (min-width: 960px) { .study__open { gap: 32px; } }
+    .study__head { display: grid; gap: 16px; max-inline-size: 52rem; }
+    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
     .study__meta > span { display: inline-flex; align-items: center; gap: 6px; }
-    .study__meta > span + span::before { content: '·'; margin-inline: var(--folio-space-2); }
+    .study__meta > span + span::before { content: '·'; margin-inline: 8px; }
     .study__kind { color: var(--folio-text-title); font-weight: 500; }
-    .study__kind folio-icon { inline-size: 16px; block-size: 16px; }
+    .study__kind folio-icon { inline-size: 14px; block-size: 14px; }
     .study__meta a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .study__meta a:hover { color: var(--folio-accent); }
     .study__meta a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
-    .study__title { font-size: var(--folio-step-4); line-height: 1.08; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 22ch; }
-    .study__lead { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 58ch; text-wrap: pretty; }
+    .study__title { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.5rem); font-weight: 600; line-height: 1.04; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 20ch; }
+    .study__lead { margin: 0; font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 58ch; text-wrap: pretty; }
 
     /* The work, across the container: 16:9 for a picture (cropped about its focal point), the
        film's own frame for a film. The media radius, nothing rounder. */
-    .study__hero { display: block; border-radius: var(--folio-radius-media); overflow: hidden; }
+    .study__hero { display: block; border-radius: 12px; overflow: hidden; }
     folio-media.study__hero { background-color: var(--folio-sunk); }
 
     /* The facts: a quiet strip on a desktop, two columns on a phone. */
-    .facts { padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
-    .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--folio-space-4) var(--folio-space-3); margin: 0; }
+    .facts { padding-block: 20px; border-block: 1px solid var(--folio-border); }
+    @media (min-width: 960px) { .facts { padding-block: 24px; } }
+    .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 0; }
     .fact { display: grid; gap: var(--folio-space-1); align-content: start; min-inline-size: 0; }
     .fact--stack, .fact--links { grid-column: 1 / -1; }
     @media (min-width: 960px) {
@@ -304,28 +306,22 @@ interface Stage { id: string; title: string; detail: string | null }
       .fact--stack { flex: 1 1 18rem; max-inline-size: none; }
       .fact--links { flex: 0 0 auto; max-inline-size: none; margin-inline-start: auto; align-self: center; }
     }
-    .fact dt { font-size: 0.8125rem; line-height: 1.4; color: var(--folio-text-faint); }
-    .fact dd { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; font-weight: 500; color: var(--folio-text-title); }
+    .fact dt { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.4; color: var(--folio-text-faint); }
+    .fact dd { margin: 0; font-size: 0.9375rem; line-height: 1.5; font-weight: 500; color: var(--folio-text-title); }
     .fact--stack dd { padding-block-start: 2px; }
     .fact--links dd { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
 
     /* --- the body: the story at the measure, the rail beside it ----------------------------- */
-    .study__main { display: grid; gap: var(--folio-section, var(--folio-space-6)); padding-block: var(--folio-space-5) var(--folio-space-6); }
-    .study__body { display: grid; gap: var(--folio-space-4); align-items: start; }
+    .study__main { display: grid; gap: 56px; padding-block: 32px 24px; }
+    @media (min-width: 960px) { .study__main { gap: 72px; padding-block: 48px 24px; } }
+    .study__body { display: grid; gap: 24px; align-items: start; }
     @media (min-width: 1024px) {
-      .study__body { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'story rail'; column-gap: var(--folio-space-6); }
+      .study__body { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'story rail'; column-gap: 72px; }
       .study__blocks { grid-area: story; }
       .study__rail {
         grid-area: rail;
         position: sticky;
-        inset-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4));
-        max-block-size: calc(100vh - var(--folio-header-height, 64px) - var(--folio-space-5));
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        /* Room for a focus ring inside the scrolling box, so it is not clipped at the edge. */
-        padding: 4px;
-        margin: -4px;
+        inset-block-start: calc(var(--folio-header-height, 64px) + 24px);
       }
     }
     .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
@@ -347,8 +343,8 @@ interface Stage { id: string; title: string; detail: string | null }
       .rail__content { display: grid; padding-block: 0; }
     }
 
-    .rail { display: grid; gap: var(--folio-space-3); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .rail__title { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .rail { display: grid; gap: 10px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
+    .rail__title { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
     .rail__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
     .awards { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-3); }
     .award { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: var(--folio-space-2); align-items: start; font-size: var(--folio-step--1); line-height: 1.5; }
@@ -369,22 +365,22 @@ interface Stage { id: string; title: string; detail: string | null }
 
     /* --- what people said: large type under a thin rule ------------------------------------ */
     .refs { display: grid; gap: var(--folio-space-5); scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
-    .refs__head { display: grid; gap: var(--folio-space-1); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .refs__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
+    .refs__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); }
+    .refs__title { font-size: 1.5rem; letter-spacing: -0.02em; color: var(--folio-text-title); }
     .refs__meta { margin: 0; color: var(--folio-text-muted); }
     .refs__list { display: grid; gap: var(--folio-space-5); }
     @media (min-width: 960px) {
       .refs__list--many { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--folio-space-6); }
       .refs__list--many .ref--lead { grid-column: 1 / -1; }
     }
-    .ref { margin: 0; display: grid; gap: var(--folio-space-3); align-content: start; padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-text-title); }
+    .ref { margin: 0; display: grid; gap: var(--folio-space-3); align-content: start; padding: 20px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); background: var(--folio-surface); }
     .ref__body { margin: 0; }
     .ref__body p { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-1); font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; max-inline-size: 52ch; }
     .ref--lead .ref__body p { font-size: var(--folio-step-3); line-height: 1.25; letter-spacing: -0.015em; max-inline-size: 34ch; text-wrap: balance; }
     .ref__by { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .ref__by > * + *::before { content: '·'; margin-inline: var(--folio-space-2); color: var(--folio-text-faint); }
     .ref__author { color: var(--folio-text-title); font-weight: 600; }
-    .ref__rating { color: var(--folio-accent); letter-spacing: 0.1em; }
+    .ref__rating { color: var(--folio-text-title); letter-spacing: 0.1em; }
     .ref__reply { display: grid; gap: var(--folio-space-1); padding-inline-start: var(--folio-space-3); border-inline-start: 1px solid var(--folio-border); max-inline-size: 60ch; }
     .ref__reply p { margin: 0; line-height: 1.6; }
     .ref__reply-by { font-size: 0.8125rem; color: var(--folio-text-faint); }
