@@ -1,11 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, computed, effect, inject, signal, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand, Icon, Ring, RingItem } from 'design';
-import { Subscription } from 'rxjs';
-import { PortfolioApi } from '../../core/api/portfolio-api';
 import { MediaRef, SectionKind, WorkItemSummary } from '../../core/api/models';
 import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
@@ -364,7 +362,6 @@ function firstSentence(text: string | null | undefined): string | null {
 })
 export class Home {
   readonly site = inject(SiteStore);
-  private readonly api = inject(PortfolioApi);
   private readonly seo = inject(SeoWriter);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -497,9 +494,25 @@ export class Home {
 
   // ---- the film ---------------------------------------------------------------------------
 
-  readonly film = signal<{ title: string; slug: string; video: MediaRef; poster: string | null; length: string | null } | null>(null);
+  /** True after the first paint, in a browser whose reader allows motion and data. */
+  private readonly motionAllowed = signal(false);
   readonly playing = signal(true);
   private readonly filmEl = viewChild<ElementRef<HTMLVideoElement>>('filmEl');
+
+  /**
+   * The first film piece whose summary carries its clip (`leadMedia`), for the band after the
+   * work - only in the browser, only when the reader allows motion and data, so the server
+   * renders the page without the video and nothing is fetched that will not play.
+   */
+  readonly film = computed(() => {
+    if (!this.motionAllowed()) return null;
+    const piece = this.site.workByLens().find((w: WorkItemSummary) => w.leadMedia?.kind === 'Video');
+    const lead = piece?.leadMedia;
+    if (!piece || !lead) return null;
+    const ms = (lead.media as MediaRef & { durationMs?: number | null }).durationMs ?? null;
+    const length = ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : null;
+    return { title: piece.title, slug: piece.slug, video: lead.media, poster: lead.poster?.url ?? null, length };
+  });
 
   constructor() {
     effect(() => {
@@ -507,34 +520,12 @@ export class Home {
       if (p) this.seo.write(p.seo, { title: p.fullName, description: p.headline, home: true }, this.site.media());
     });
 
-    // In the browser, when the reader allows motion and data: the first film piece with a clip
-    // of its own plays edge to edge after the work.
-    let read: Subscription | null = null;
-    inject(DestroyRef).onDestroy(() => read?.unsubscribe());
-    effect(() => {
-      const piece = this.site.workByLens().find((w: WorkItemSummary) => w.facets.includes('Film'));
-      const lang = this.site.language();
-      read?.unsubscribe();
-      this.film.set(null);
-      if (!this.inBrowser || !piece || !this.motionAllowed()) return;
-      read = this.api.workItem(this.site.slug, piece.slug, lang).subscribe({
-        next: w => {
-          const facet = w.facets.find(f => (f.type as string).toLowerCase() === 'film')?.film;
-          const video = facet?.videoId ? w.media.find(m => m.id === facet.videoId) : w.media.find(m => m.kind === 'Video');
-          const poster = facet?.posterId ? w.media.find(m => m.id === facet.posterId)?.url ?? null : null;
-          const ms = (video as MediaRef & { durationMs?: number | null } | undefined)?.durationMs ?? null;
-          const length = ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : null;
-          if (video) this.film.set({ title: w.title, slug: w.slug, video, poster, length });
-        },
-        error: () => this.film.set(null)
-      });
+    afterNextRender(() => {
+      const nav = globalThis.navigator as (Navigator & { connection?: { saveData?: boolean } }) | undefined;
+      if (nav?.connection?.saveData) return;
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      this.motionAllowed.set(true);
     });
-  }
-
-  private motionAllowed(): boolean {
-    const nav = globalThis.navigator as (Navigator & { connection?: { saveData?: boolean } }) | undefined;
-    if (nav?.connection?.saveData) return false;
-    return !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
 
   startFilm(): void {

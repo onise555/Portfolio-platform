@@ -141,13 +141,10 @@ export class PortfolioApi {
     return this.get<Page<Feedback>>(`${this.base}/${slug}/feedback`, params);
   }
 
-  /**
-   * What people said about one piece. The route has no filter by piece, so this reads the
-   * published feedback in one page of the most the route allows and keeps that piece's - a read of
-   * its own, so a case study never depends on which page of References another page has open.
-   */
+  /** What people said about one piece: the route filters by it. */
   feedbackFor(slug: string, workItemId: string): Observable<Feedback[]> {
-    return this.feedback(slug, 1, 100).pipe(map(p => p.items.filter(f => f.workItemId === workItemId)));
+    const params = new HttpParams().set('page', 1).set('size', 100).set('workItemId', workItemId);
+    return this.get<Page<Feedback>>(`${this.base}/${slug}/feedback`, params).pipe(map(p => p.items));
   }
 
   pages(slug: string, language?: string | null): Observable<PageSummary[]> {

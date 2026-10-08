@@ -30,6 +30,8 @@ export function forEngineers(site: SiteStore): boolean {
   if (site.lens() === 'Engineer') return true;
   const face = site.profession();
   if (!face) return false;
+  // The owner names the face's audience; the words are only a guess for a face that has none.
+  if (face.lens) return face.lens === 'Engineer';
   if (ENGINEERING.test(face.slug) || ENGINEERING.test(face.title)) return true;
   const lead = face.disciplineIds[0];
   const practice = lead ? site.discipline(lead) : null;
