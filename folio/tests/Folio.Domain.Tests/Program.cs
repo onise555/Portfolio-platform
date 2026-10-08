@@ -34,6 +34,7 @@ FileAndFaceTests.Run();
 ThreadTests.Run();
 ContentSnapshotTests.Run();
 MediaAssetDetailTests.Run();
+MediaUploadTests.Run();
 FieldAdditionTests.Run();
 MediaTests.Run();
 MediaErrorTests.Run();

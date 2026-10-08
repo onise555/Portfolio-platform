@@ -7,7 +7,17 @@ namespace Folio.Infrastructure.Media;
 public sealed class MediaStorageOptions
 {
     public string Root { get; set; } = "media";
-    public long MaxBytes { get; set; } = 20 * 1024 * 1024;
+    /// <summary>
+    /// What one stored file may weigh. A single request carries 25 MB at most, so anything
+    /// above that arrives in parts through the chunked upload and is assembled before it
+    /// reaches this limit.
+    /// </summary>
+    public long MaxBytes { get; set; } = 200L * 1024 * 1024;
+
+    /// <summary>How long an unfinished chunked upload keeps its parts before the sweeper discards them.</summary>
+    public TimeSpan UploadRetention { get; set; } = TimeSpan.FromHours(24);
+
+    public TimeSpan UploadSweepInterval { get; set; } = TimeSpan.FromHours(1);
 }
 
 /// <summary>

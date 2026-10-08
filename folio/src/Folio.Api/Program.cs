@@ -387,6 +387,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapShareLinkEndpoints();
     app.MapMediaEndpoints();
+    app.MapMediaUploadEndpoints();
     app.MapTaxonomyEndpoints();
     app.MapThreadEndpoints();
     app.MapContentSnapshotEndpoints();

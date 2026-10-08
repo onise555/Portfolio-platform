@@ -86,6 +86,49 @@ public sealed class FakeSpecPresetRepository : ISpecPresetRepository
     public void Remove(SpecPreset preset) => Items.Remove(preset.Id);
 }
 
+public sealed class FakeMediaUploadRepository : IMediaUploadRepository
+{
+    public readonly Dictionary<MediaUploadId, MediaUpload> Items = new();
+
+    public Task<MediaUpload?> GetById(MediaUploadId id, CancellationToken ct) =>
+        Task.FromResult<MediaUpload?>(Items.TryGetValue(id, out var u) ? u : null);
+
+    public Task<IReadOnlyList<MediaUpload>> ListStartedBefore(DateTimeOffset cutoff, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MediaUpload>>(Items.Values.Where(u => u.StartedAt < cutoff).ToList());
+
+    public void Add(MediaUpload upload) => Items[upload.Id] = upload;
+    public void Remove(MediaUpload upload) => Items.Remove(upload.Id);
+}
+
+/// <summary>The parts in memory; Assemble concatenates them in index order.</summary>
+public sealed class FakeUploadStaging : IUploadStaging
+{
+    public readonly Dictionary<(Guid Upload, int Index), byte[]> Parts = new();
+    public readonly HashSet<Guid> Discarded = new();
+
+    public async Task SavePart(Guid uploadId, int index, Stream content, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        Parts[(uploadId, index)] = buffer.ToArray();
+    }
+
+    public Task<Stream> Assemble(Guid uploadId, int partCount, CancellationToken ct)
+    {
+        var whole = new MemoryStream();
+        for (var i = 0; i < partCount; i++) whole.Write(Parts[(uploadId, i)]);
+        whole.Position = 0;
+        return Task.FromResult<Stream>(whole);
+    }
+
+    public Task Discard(Guid uploadId, CancellationToken ct)
+    {
+        Discarded.Add(uploadId);
+        foreach (var key in Parts.Keys.Where(k => k.Upload == uploadId).ToList()) Parts.Remove(key);
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class FakeMediaCollectionRepository : IMediaCollectionRepository
 {
     public readonly Dictionary<MediaCollectionId, MediaCollection> Items = new();

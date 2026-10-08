@@ -43,6 +43,7 @@ public sealed class FolioDbContext : DbContext
     public DbSet<Redirect> Redirects => Set<Redirect>();
     public DbSet<SpecPreset> SpecPresets => Set<SpecPreset>();
     public DbSet<MediaCollection> MediaCollections => Set<MediaCollection>();
+    public DbSet<MediaUpload> MediaUploads => Set<MediaUpload>();
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<SlugRedirect> SlugRedirects => Set<SlugRedirect>();
@@ -78,6 +79,7 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<NotificationSettingsId>().HaveConversion<NotificationSettingsIdConverter>();
         configurationBuilder.Properties<EmailSuppressionId>().HaveConversion<EmailSuppressionIdConverter>();
         configurationBuilder.Properties<MediaCollectionId>().HaveConversion<MediaCollectionIdConverter>();
+        configurationBuilder.Properties<MediaUploadId>().HaveConversion<MediaUploadIdConverter>();
         configurationBuilder.Properties<SnapshotId>().HaveConversion<SnapshotIdConverter>();
         configurationBuilder.Properties<BlockId>().HaveConversion<BlockIdConverter>();
         configurationBuilder.Properties<TechnologyId>().HaveConversion<TechnologyIdConverter>();

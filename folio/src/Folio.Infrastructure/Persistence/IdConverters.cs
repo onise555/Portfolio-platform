@@ -58,6 +58,11 @@ public sealed class SpecPresetIdConverter : ValueConverter<SpecPresetId, Guid>
     public SpecPresetIdConverter() : base(v => v.Value, v => new SpecPresetId(v)) { }
 }
 
+public sealed class MediaUploadIdConverter : ValueConverter<MediaUploadId, Guid>
+{
+    public MediaUploadIdConverter() : base(v => v.Value, v => new MediaUploadId(v)) { }
+}
+
 public sealed class MediaCollectionIdConverter : ValueConverter<MediaCollectionId, Guid>
 {
     public MediaCollectionIdConverter() : base(v => v.Value, v => new MediaCollectionId(v)) { }

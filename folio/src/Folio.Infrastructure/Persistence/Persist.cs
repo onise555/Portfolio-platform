@@ -390,6 +390,11 @@ public static class Persist
             v => JsonStore.Write(ThreadMap.From(v)),
             v => ThreadMap.To(JsonStore.Read<List<ThreadEvidenceSnap>>(v)));
 
+    public static readonly ValueConverter<List<int>, string> Ints =
+        new ValueConverter<List<int>, string>(
+            v => JsonStore.Write(v),
+            v => JsonStore.Read<List<int>>(v));
+
     public static readonly ValueConverter<List<CaptionTrack>, string> Captions =
         new ValueConverter<List<CaptionTrack>, string>(
             v => JsonStore.Write(v.Select(x => new CaptionSnap(x.Language, x.Label, x.StorageKey)).ToList()),

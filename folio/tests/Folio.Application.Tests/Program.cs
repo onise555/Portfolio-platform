@@ -45,5 +45,6 @@ await TaxonomyMaintenanceUseCaseTests.Run();
 await SharingGapUseCaseTests.Run();
 await WorkCopiesUseCaseTests.Run();
 await MediaAndFacesUseCaseTests.Run();
+await MediaUploadUseCaseTests.Run();
 
 return Check.Exit();

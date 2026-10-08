@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, catchError, from, throwError } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { API_ORIGIN } from '../core/api/api-origin';
 import { ApiProblem, Block, Page, Profession, WorkItem, WorkItemSummary } from '../core/api/models';
@@ -11,6 +12,7 @@ export type CurrentUser = Schemas['CurrentUserDto'];
 export type SignIn = Schemas['SignInRequest'];
 export type PortfolioSummary = Schemas['PortfolioSummaryDto'];
 export type PortfolioAdmin = Schemas['PortfolioAdminDto'];
+type MediaUploadReceipt = Schemas['MediaUploadDto'];
 export type CreateWork = Schemas['CreateWorkItemRequest'];
 export type WorkBasics = Schemas['UpdateWorkBasicsRequest'];
 export type MediaAsset = Schemas['MediaAssetDto'];
@@ -122,12 +124,36 @@ export class AdminApi {
 
   // --- media ----------------------------------------------------------------------------------
 
-  /** The type is read from the file's own bytes on the server, never from its name. */
-  upload(file: File, altText: string): Observable<MediaAsset> {
+  /**
+   * The type is read from the file's own bytes on the server, never from its name. A file over
+   * 20 MB goes up in parts - one request carries 25 MB at most - and is assembled on the server
+   * through the same door; `onProgress` hears each part land.
+   */
+  upload(file: File, altText: string, onProgress?: (done: number, total: number) => void): Observable<MediaAsset> {
+    if (file.size > 20 * 1024 * 1024) return from(this.uploadInParts(file, altText, onProgress));
     const form = new FormData();
     form.append('file', file, file.name);
     if (altText) form.append('altText', altText);
     return this.http.post<MediaAsset>(`${this.base}/media/upload`, form).pipe(catchError(toProblem));
+  }
+
+  private async uploadInParts(file: File, altText: string, onProgress?: (done: number, total: number) => void): Promise<MediaAsset> {
+    const receipt = await firstValueFrom(this.http.post<MediaUploadReceipt>(`${this.base}/media/uploads`,
+      { fileName: file.name, totalBytes: file.size, partBytes: null }).pipe(catchError(toProblem)));
+    try {
+      for (let index = 0; index < receipt.partCount; index++) {
+        const part = file.slice(index * receipt.partBytes, Math.min(file.size, (index + 1) * receipt.partBytes));
+        await firstValueFrom(this.http.put<MediaUploadReceipt>(`${this.base}/media/uploads/${receipt.id}/parts/${index}`, part,
+          { headers: { 'Content-Type': 'application/octet-stream' } }).pipe(catchError(toProblem)));
+        onProgress?.(index + 1, receipt.partCount);
+      }
+      return await firstValueFrom(this.http.post<MediaAsset>(`${this.base}/media/uploads/${receipt.id}/complete`, { altText: altText || null })
+        .pipe(catchError(toProblem)));
+    } catch (e) {
+      // The parts are kept for a day either way; a refusal of the whole (no alt text, an unreadable
+      // video) is the caller's to fix and complete again, so nothing is discarded here.
+      throw e;
+    }
   }
 
   /** The library, narrowed by kind (Image, Video, Model) and by words in the alt text, title or file name. */

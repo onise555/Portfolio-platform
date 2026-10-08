@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IRedirectRepository, RedirectRepository>();
         services.AddScoped<ISpecPresetRepository, SpecPresetRepository>();
         services.AddScoped<IMediaCollectionRepository, MediaCollectionRepository>();
+        services.AddScoped<IMediaUploadRepository, MediaUploadRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<INotificationSettingsRepository, NotificationSettingsRepository>();
 
@@ -248,6 +249,7 @@ public static class DependencyInjection
         services.AddScoped<IOutboxRetry, OutboxRetry>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+        services.AddSingleton<IUploadStaging, LocalUploadStaging>();
 
         // The first real outbox subscribers: slug changes become permanent redirects.
         services.AddScoped<IOutboxMessageHandler, PortfolioSlugChangedHandler>();
@@ -308,6 +310,7 @@ public static class DependencyInjection
 
         services.AddHostedService<OutboxDispatcher>();
         services.AddHostedService<IdempotencySweeper>();
+        services.AddHostedService<Media.MediaUploadSweeper>();
         services.AddHostedService<Publishing.ScheduledPublisher>();
         services.AddHostedService<Seo.LinkRotChecker>();
 

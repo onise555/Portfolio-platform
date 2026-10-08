@@ -3428,6 +3428,47 @@ public static class HttpContractTests
         var uncaptioned = await client.DeleteAsync($"/api/v1/media/{clipId}/captions/en");
         Check.True(uncaptioned.StatusCode == HttpStatusCode.NoContent, "and the track is removed");
 
+        // A file in parts: a 300 KB PNG cut at 256 KB, sent last part first, resumed from the
+        // receipt, assembled through the single upload's own door.
+        var bigPng = new List<byte> { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        bigPng.AddRange(PngChunk("IHDR", [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]));
+        bigPng.AddRange(PngChunk("IDAT", new byte[300_000]));
+        bigPng.AddRange(PngChunk("IEND", []));
+        var wholeFile = bigPng.ToArray();
+        var begun = await client.PostAsJsonAsync("/api/v1/media/uploads", new { fileName = "big.png", totalBytes = wholeFile.Length, partBytes = 262_144 });
+        Check.True(begun.StatusCode == HttpStatusCode.Created, $"a chunked upload begins ({(int)begun.StatusCode} {await CodeOf(begun)})");
+        var receipt = await begun.Content.ReadFromJsonAsync<JsonElement>();
+        var uploadId = receipt.GetProperty("id").GetGuid();
+        var partBytes = receipt.GetProperty("partBytes").GetInt32();
+        var partCount = receipt.GetProperty("partCount").GetInt32();
+        Check.True(partCount == 2 && partBytes == 262_144, $"cut at 256 KB into two parts ({partCount} x {partBytes})");
+        async Task<HttpResponseMessage> SendPart(int index)
+        {
+            var start = index * partBytes;
+            var length = Math.Min(partBytes, wholeFile.Length - start);
+            var content = new ByteArrayContent(wholeFile, start, length);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            return await client.PutAsync($"/api/v1/media/uploads/{uploadId}/parts/{index}", content);
+        }
+        var lastFirst = await SendPart(1);
+        Check.True(lastFirst.IsSuccessStatusCode, $"the last part may arrive first ({(int)lastFirst.StatusCode} {await CodeOf(lastFirst)})");
+        var completeEarly = await client.PostAsJsonAsync($"/api/v1/media/uploads/{uploadId}/complete", new { altText = "A big one" });
+        Check.True(completeEarly.StatusCode == HttpStatusCode.BadRequest && await CodeOf(completeEarly) == "upload.incomplete", "completing with a part missing is refused");
+        var resume = await client.GetFromJsonAsync<JsonElement>($"/api/v1/media/uploads/{uploadId}");
+        Check.True(resume.GetProperty("received").EnumerateArray().Select(e => e.GetInt32()).SequenceEqual(new[] { 1 }), "the receipt says part 0 is still wanted");
+        var partZero = await SendPart(0);
+        Check.True(partZero.IsSuccessStatusCode, $"part 0 arrives ({(int)partZero.StatusCode})");
+        var assembled = await client.PostAsJsonAsync($"/api/v1/media/uploads/{uploadId}/complete", new { altText = "A big one" });
+        var assembledBody = await assembled.Content.ReadAsStringAsync();
+        Check.True(assembled.StatusCode == HttpStatusCode.Created && assembledBody.Contains("\"kind\":\"Image\"", StringComparison.Ordinal),
+            $"the whole is stored as an image, read from its own bytes ({(int)assembled.StatusCode} {(assembled.IsSuccessStatusCode ? "" : assembledBody)})");
+        var receiptGone = await client.GetAsync($"/api/v1/media/uploads/{uploadId}");
+        Check.True(receiptGone.StatusCode == HttpStatusCode.NotFound, "and the receipt is gone");
+        var abandoned = await client.PostAsJsonAsync("/api/v1/media/uploads", new { fileName = "never.mp4", totalBytes = 1_000_000, partBytes = (int?)null });
+        var abandonId = (await abandoned.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var dropped = await client.DeleteAsync($"/api/v1/media/uploads/{abandonId}");
+        Check.True(dropped.StatusCode == HttpStatusCode.NoContent, "an upload is abandoned");
+
         await Call("a tool's presentation", HttpMethod.Put,
             $"/api/v1/tools/{presToolId}/presentation",
             new { websiteUrl = "https://audacityteam.org", icon = (string?)null });
@@ -7978,8 +8019,14 @@ public static class HttpContractTests
             + $"({(int)madeWork.StatusCode})");
         var workItemId = await madeWork.Content.ReadFromJsonAsync<Guid>();
 
+        // An upload for the part routes to be sent rubbish about: a wrong-length body is a 400.
+        var rubbishUpload = await client.PostAsJsonAsync("/api/v1/media/uploads", new { fileName = "rubbish.bin", totalBytes = 1_000_000, partBytes = (int?)null });
+        var rubbishUploadId = (await rubbishUpload.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
         var substitutions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["uploadId"] = rubbishUploadId.ToString(),
+            ["index"] = "0",
             ["portfolioId"] = portfolioId.ToString(),
             ["id"] = portfolioId.ToString(),
             ["workItemId"] = workItemId.ToString(),
@@ -8327,6 +8374,9 @@ public static class HttpContractTests
 
         foreach (var parameter in constructor.GetParameters())
         {
+            // A raw body - a stream, an array of bytes - has a constructor with unnamed parameters
+            // and no members to hollow; the flat bodies already ask what such a route makes of rubbish.
+            if (parameter.Name is null) continue;
             var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
             var name = char.ToLowerInvariant(parameter.Name![0]) + parameter.Name[1..];
 

@@ -66,6 +66,12 @@ public readonly record struct SpecPresetId(Guid Value)
     public override string ToString() => Value.ToString("N");
 }
 
+public readonly record struct MediaUploadId(Guid Value)
+{
+    public static MediaUploadId New() => new(Guid.NewGuid());
+    public override string ToString() => Value.ToString("N");
+}
+
 public readonly record struct MediaCollectionId(Guid Value)
 {
     public static MediaCollectionId New() => new(Guid.NewGuid());

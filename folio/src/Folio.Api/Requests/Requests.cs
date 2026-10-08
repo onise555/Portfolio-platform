@@ -170,6 +170,9 @@ public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.Awa
 public sealed record MediaFramingRequest(decimal? FocalX, decimal? FocalY, string? Placeholder);
 /// <summary>The still shown before a video plays; null clears it.</summary>
 public sealed record MediaPosterRequest(Guid? PosterId);
+/// <summary>A chunked upload: the file's name and size, and the part size to cut it at (256 KB to 8 MB; 8 MB when absent).</summary>
+public sealed record BeginMediaUploadRequest(string? FileName, long TotalBytes, int? PartBytes = null);
+public sealed record CompleteMediaUploadRequest(string? AltText);
 
 public sealed record MediaLibraryDetailsRequest(
     string? Title, string? OriginalFileName, string? Checksum, string? License, string? Attribution);
