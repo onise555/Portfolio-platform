@@ -476,6 +476,7 @@ public static class ErrorCatalogue
         new("tag.name", "Tag name is required (max 40 chars)."),
         new("tag.not_found", "Tag not found."),
         new("taxonomy.icon", "An icon key is at most {value} characters."),
+        new("taxonomy.mark_kind", "A mark is an image; a video or a model cannot stand for a brand."),
         new("taxonomy.merge_self", "An entry cannot be merged into itself; choose the entry it duplicates."),
         new("taxonomy.merge_target_not_found", "There is no entry of the same kind to merge into; a technology merges into a technology, a tag into a tag."),
         new("taxonomy.name", "Name is required (max {value} chars)."),

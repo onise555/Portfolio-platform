@@ -5,6 +5,7 @@ using Folio.Domain.Content;
 using Folio.Domain.Feedbacks;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
+using Folio.Domain.Taxonomy;
 using Folio.Domain.Threads;
 using Folio.Domain.Users;
 using Folio.Domain.Work;
@@ -70,6 +71,8 @@ public static class ReferenceGuardTests
         var certificateDiscipline = DisciplineId.New();
         var jobLogo = MediaId.New();
         var degreeLogo = MediaId.New();
+        var techMark = MediaId.New();
+        var toolMark = MediaId.New();
 
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip, gameTrailer, boardPicture,
@@ -77,7 +80,7 @@ public static class ReferenceGuardTests
                 avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
                 sectionDiscipline, skillDiscipline, threadDiscipline,
-                jobDiscipline, degreeDiscipline, certificateDiscipline, jobLogo, degreeLogo));
+                jobDiscipline, degreeDiscipline, certificateDiscipline, jobLogo, degreeLogo, techMark, toolMark));
 
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
@@ -111,7 +114,9 @@ public static class ReferenceGuardTests
             ("Profile.Avatar", avatar),
             ("CertificateEntry.Image", certificate),
             ("ExperienceEntry.Logo", jobLogo),
-            ("EducationEntry.Logo", degreeLogo)
+            ("EducationEntry.Logo", degreeLogo),
+            ("Technology.Mark", techMark),
+            ("Tool.Mark", toolMark)
         }.Select(x => (x.Item1, x.Item2.Value)).ToList());
 
         await Counts(guard, reader, ReferencedResource.Technology, new (string, Guid)[]
@@ -222,7 +227,7 @@ public static class ReferenceGuardTests
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
         DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline,
         DisciplineId JobDiscipline, DisciplineId DegreeDiscipline, DisciplineId CertificateDiscipline,
-        MediaId JobLogo, MediaId DegreeLogo);
+        MediaId JobLogo, MediaId DegreeLogo, MediaId TechMark, MediaId ToolMark);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
     {
@@ -330,6 +335,14 @@ public static class ReferenceGuardTests
                 Domain.Threads.ThreadEvidence.Create(WorkItemId.New(), DisciplineId.New(), "CI/CD.").Value
             }).Value;
 
+        // The vocabulary's own marks: a technology and a tool each drawing a library image.
+        var marked = Technology.Create("Zig", "zig", TechCategory.Language).Value;
+        Check.Ok(marked.SetPresentation(null, null, id.TechMark), "a technology with a mark of its own");
+        var markedTool = Tool.Create("Audacity", "audacity", ToolCategory.Audio).Value;
+        Check.Ok(markedTool.SetPresentation(null, null, id.ToolMark), "a tool with a mark of its own");
+
+        db.Technologies.Add(marked);
+        db.Tools.Add(markedTool);
         db.Threads.Add(thread);
         db.Portfolios.Add(portfolio);
         db.WorkItems.Add(project);

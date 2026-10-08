@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, input, linkedSignal, output, signal, viewChild
 } from '@angular/core';
 import { Brand, brandKeyOf } from 'design';
+import { MediaPicker } from '../shared/media-picker';
 import {
   BRAND_KEYS, Draft, FieldKey, FieldProblem, ICON_MAX, KindSpec, SLUG_MAX, SLUG_MIN, categoryLabel, isKnownBrandKey, slugify
 } from './taxonomy-kinds';
@@ -21,7 +22,7 @@ import {
  */
 @Component({
   selector: 'folio-taxonomy-form',
-  imports: [Brand],
+  imports: [Brand, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   host: { '(keydown.escape)': 'cancel.emit()' },
@@ -83,6 +84,10 @@ import {
                    [attr.aria-invalid]="!!err('websiteUrl')" />
             @if (err('websiteUrl'); as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
           </label>
+        </div>
+        <div class="field">
+          <span class="field__label">Your own mark <em>an image from the library, drawn instead of the icon key</em></span>
+          <folio-media-picker [value]="d().markId" [label]="'A mark for ' + (d().name.trim() || 'this ' + spec().singular)" (picked)="patch({ markId: $event?.id ?? null })" />
         </div>
         <div class="field">
           <span class="field__label">Marks the site can draw <em>{{ keyFilter() ? 'matching what you typed' : 'pick one; the likeliest come first' }}</em></span>

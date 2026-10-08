@@ -231,7 +231,7 @@ public sealed record ConfirmCvImportRequest(
 
 public sealed record SuppressionRequest(string Address, string? Reason, string? Detail);
 
-public sealed record PresentationRequest(string? WebsiteUrl, string? Icon);
+public sealed record PresentationRequest(string? WebsiteUrl, string? Icon, Guid? MarkId = null);
 
 public sealed record UserPreferencesRequest(string? TimeZone, string? Locale, Guid? AvatarId);
 

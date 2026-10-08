@@ -7,7 +7,7 @@ import { catchError, map, of, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import {
   CodeFacet, DesignFacet, Facet, FilmFacet, GalleryFacet, GameFacet, LayoutSpec, MediaRef, Page, Panel, Playable,
-  ProvenanceFacet, RepoStats, SequenceFacet, SystemNote, Tool, WorkItem
+  ProvenanceFacet, RepoStats, SequenceFacet, SystemNote, Tool, WorkItem, Technology
 } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
@@ -66,14 +66,14 @@ export function facetKind(type: string | null | undefined): string {
 }
 
 /** A chip's worth of a tool or a technology. */
-export interface TaxonomyChip { id: string; name: string; category: string; icon?: string | null; websiteUrl?: string | null }
+export interface TaxonomyChip { id: string; name: string; category: string; icon?: string | null; websiteUrl?: string | null; mark?: string | null }
 
 /** The tools behind the ids, with what a chip shows of each. */
 export function toolChips(all: readonly Tool[], ids: readonly string[] | null | undefined): TaxonomyChip[] {
   return (ids ?? [])
     .map(id => all.find(t => t.id === id))
     .filter((t): t is Tool => !!t)
-    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
+    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl, mark: t.markUrl }));
 }
 
 /**
@@ -111,9 +111,9 @@ const RAIL_STYLES = `
       @for (t of items(); track t.id) {
         <li class="chip" [attr.title]="t.category">
           @if (t.websiteUrl) {
-            <a [href]="t.websiteUrl" rel="noopener" target="_blank"><folio-brand [icon]="t.icon ?? null" [name]="t.name" /><span>{{ t.name }}</span></a>
+            <a [href]="t.websiteUrl" rel="noopener" target="_blank"><folio-brand [icon]="t.icon ?? null" [mark]="markOf(t)" [name]="t.name" /><span>{{ t.name }}</span></a>
           } @else {
-            <folio-brand [icon]="t.icon ?? null" [name]="t.name" /><span>{{ t.name }}</span>
+            <folio-brand [icon]="t.icon ?? null" [mark]="markOf(t)" [name]="t.name" /><span>{{ t.name }}</span>
           }
         </li>
       }
@@ -130,6 +130,11 @@ const RAIL_STYLES = `
   `
 })
 export class TaxonomyChips {
+  private readonly api = inject(PortfolioApi);
+
+  /** The entry's own mark as a full address; null leaves the icon key to stand. */
+  markOf(t: TaxonomyChip): string | null { return t.mark ? this.api.mediaUrl(t.mark) : null; }
+
   readonly items = input.required<readonly TaxonomyChip[]>();
 }
 
@@ -193,11 +198,11 @@ export function repoLine(s: RepoStats): string {
 }
 
 /** A code facet's technologies as chips. */
-export function codeStack(all: readonly TaxonomyChip[], c: CodeFacet): TaxonomyChip[] {
+export function codeStack(all: readonly Technology[], c: CodeFacet): TaxonomyChip[] {
   return c.technologyIds
     .map(id => all.find(t => t.id === id))
-    .filter((t): t is TaxonomyChip => !!t)
-    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl }));
+    .filter((t): t is Technology => !!t)
+    .map(t => ({ id: t.id, name: t.name, category: t.category, icon: t.icon, websiteUrl: t.websiteUrl, mark: t.markUrl }));
 }
 
 // --- a game -------------------------------------------------------------------------------

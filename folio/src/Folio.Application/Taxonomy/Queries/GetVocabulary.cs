@@ -17,11 +17,13 @@ public sealed class GetVocabularyHandler : IQueryHandler<GetVocabularyQuery, Voc
     private readonly ITechnologyRepository _technologies;
     private readonly IToolRepository _tools;
     private readonly ITagRepository _tags;
+    private readonly IMediaAssetRepository _media;
 
     public GetVocabularyHandler(
         IDisciplineRepository disciplines, ITechnologyRepository technologies,
-        IToolRepository tools, ITagRepository tags)
+        IToolRepository tools, ITagRepository tags, IMediaAssetRepository media)
     {
+        _media = media;
         _disciplines = disciplines;
         _technologies = technologies;
         _tools = tools;
@@ -41,8 +43,8 @@ public sealed class GetVocabularyHandler : IQueryHandler<GetVocabularyQuery, Voc
                 .Select(d => new DisciplineDto(d.Id.Value, d.Name, d.Slug.Value, d.Order))
                 .ToList(),
             // The owner's order first, then the name: an unordered list reads alphabetically.
-            technologies.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(),
-            tools.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(),
+            await TaxonomyMarks.WithUrls(_media, technologies.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(), ct),
+            await TaxonomyMarks.WithUrls(_media, tools.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(), ct),
             tags.Select(t => new TagDto(t.Id.Value, t.Name, t.Slug.Value, t.Order)).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList()));
     }
 }

@@ -1,3 +1,6 @@
+using Folio.Application.Abstractions;
+using Folio.Domain.Common;
+
 namespace Folio.Application.Contracts;
 
 /// <summary><c>Icon</c> is the owner's key for the mark - "dotnet", "unity" - which the
@@ -7,7 +10,9 @@ public sealed record TechnologyDto(
     // The address segment the owner chose, which an edit has to send back.
     string? Slug = null,
     // The owner's order for the list; the server sorts by it, then by name.
-    int Order = 0);
+    int Order = 0,
+    // The owner's own mark: the library image's id for the editor, its address for the page.
+    Guid? MarkId = null, string? MarkUrl = null);
 
 /// <summary>A field of practice: "Storyboard", "Shader Work", "Backend".</summary>
 public sealed record DisciplineDto(Guid Id, string Name, string Slug, int Order);
@@ -17,7 +22,9 @@ public sealed record ToolDto(
     // The same three a technology says: the slug an edit sends back, the brand mark's key and
     // the tool's own site - set through /presentation and, until now, never read back.
     string? Slug = null, string? Icon = null, string? WebsiteUrl = null,
-    int Order = 0);
+    int Order = 0,
+    // The owner's own mark: the library image's id for the editor, its address for the page.
+    Guid? MarkId = null, string? MarkUrl = null);
 
 public sealed record TagDto(Guid Id, string Name, string Slug, int Order = 0);
 
@@ -45,3 +52,34 @@ public sealed record EnumsDto(
     IReadOnlyDictionary<string, IReadOnlyList<string>> Enums,
     IReadOnlyList<string> Languages,
     string DefaultLanguage);
+
+/// <summary>
+/// Fills in the address of each entry's own mark, in one read of the library for the whole list.
+/// The projection carries the id (a fact about the entry); the address is a fact about the
+/// asset, and only the library knows it.
+/// </summary>
+public static class TaxonomyMarks
+{
+    public static async Task<IReadOnlyList<TechnologyDto>> WithUrls(
+        IMediaAssetRepository media, IReadOnlyList<TechnologyDto> items, CancellationToken ct)
+    {
+        var urls = await Urls(media, items.Where(t => t.MarkId is not null).Select(t => t.MarkId!.Value), ct);
+        return items.Select(t => t.MarkId is { } id && urls.TryGetValue(id, out var url) ? t with { MarkUrl = url } : t).ToList();
+    }
+
+    public static async Task<IReadOnlyList<ToolDto>> WithUrls(
+        IMediaAssetRepository media, IReadOnlyList<ToolDto> items, CancellationToken ct)
+    {
+        var urls = await Urls(media, items.Where(t => t.MarkId is not null).Select(t => t.MarkId!.Value), ct);
+        return items.Select(t => t.MarkId is { } id && urls.TryGetValue(id, out var url) ? t with { MarkUrl = url } : t).ToList();
+    }
+
+    private static async Task<Dictionary<Guid, string>> Urls(IMediaAssetRepository media, IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var wanted = ids.Distinct().Select(id => new MediaId(id)).ToList();
+        if (wanted.Count == 0) return new Dictionary<Guid, string>();
+        var assets = await media.GetByIds(wanted, ct);
+        return assets.ToDictionary(a => a.Id.Value, a => MediaRefs.From(a).Url);
+    }
+}
+

@@ -23,6 +23,7 @@ export interface Row {
   /** Null for the kinds without a presentation (tags, practices). */
   icon: string | null;
   websiteUrl: string | null;
+  markId: string | null;
 }
 
 /** The form's working copy. `slugTouched` stops the address following the name once edited by hand. */
@@ -34,6 +35,7 @@ export interface Draft {
   order: number;
   icon: string;
   websiteUrl: string;
+  markId: string | null;
 }
 
 export interface KindSpec {
@@ -173,14 +175,14 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
         nameMax: 60, categories: values('TechCategory', TECH_CATEGORIES), hasOrder: true,
         hasPresentation: true, slugOptional: false,
         list: () => api.technologies().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null, markId: t.markId ?? null
         })))),
         get: id => api.technology(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null, markId: t.markId ?? null
         }))),
         create: d => api.createTechnology({ name: d.name.trim(), slug: d.slug, category: d.category }),
         update: (id, d) => api.updateTechnology(id, { name: d.name.trim(), slug: d.slug, category: d.category, order: d.order }),
-        present: (id, d) => api.setTechnologyPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon) }),
+        present: (id, d) => api.setTechnologyPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon), markId: d.markId }),
         remove: id => api.deleteTechnology(id)
       };
     case 'tools':
@@ -190,14 +192,14 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
         nameMax: 60, categories: values('ToolCategory', TOOL_CATEGORIES), hasOrder: true,
         hasPresentation: true, slugOptional: false,
         list: () => api.tools().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null, markId: t.markId ?? null
         })))),
         get: id => api.tool(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null, markId: t.markId ?? null
         }))),
         create: d => api.createTool({ name: d.name.trim(), slug: d.slug, category: d.category }),
         update: (id, d) => api.updateTool(id, { name: d.name.trim(), slug: d.slug, category: d.category, order: d.order }),
-        present: (id, d) => api.setToolPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon) }),
+        present: (id, d) => api.setToolPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon), markId: d.markId }),
         remove: id => api.deleteTool(id)
       };
     case 'tags':
@@ -207,10 +209,10 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
         nameMax: 40, categories: null, hasOrder: true,
         hasPresentation: false, slugOptional: true,
         list: () => api.tags().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null, markId: null
         })))),
         get: id => api.tag(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null, markId: null
         }))),
         create: d => api.createTag({ name: d.name.trim(), slug: nullIfBlank(d.slug) }),
         update: (id, d) => api.updateTag(id, { name: d.name.trim(), slug: nullIfBlank(d.slug), order: d.order }),
@@ -224,10 +226,10 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
         nameMax: 60, categories: null, hasOrder: true,
         hasPresentation: false, slugOptional: false,
         list: () => api.disciplines().pipe(map(xs => [...xs].sort((a, b) => a.order - b.order).map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order, icon: null, websiteUrl: null, markId: null
         })))),
         get: id => api.discipline(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order, icon: null, websiteUrl: null, markId: null
         }))),
         create: d => api.createDiscipline({ name: d.name.trim(), slug: d.slug, order: d.order }),
         update: (id, d) => api.updateDiscipline(id, { name: d.name.trim(), slug: d.slug, order: d.order }),

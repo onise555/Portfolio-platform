@@ -2,6 +2,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Taxonomy;
 using Folio.Domain.Common;
+using Folio.Domain.Media;
 using Folio.Domain.Taxonomy;
 using Folio.Domain.Users;
 using Folio.TestKit;
@@ -125,6 +126,36 @@ public static class TaxonomyMaintenanceUseCaseTests
         var tagsWanted = new[] { a11y.Id.Value, perf.Id.Value }.Concat(allTags.Where(id => id != a11y.Id.Value && id != perf.Id.Value)).ToList();
         Check.Ok(await tags.Handle(new ReorderTagsCommand(admin.Id.Value, tagsWanted), default), "every tag once, in a new order");
         Check.True(a11y.Order == 0 && perf.Order == 1, "and the first two hold 0 and 1");
+
+        Check.Section("Taxonomy / a mark of the owner's own");
+
+        var logo = MediaAsset.Create(owner.Id, MediaKind.Image, "marks/csharp.png", "C# mark").Value;
+        var clip = MediaAsset.Create(owner.Id, MediaKind.Video, "marks/clip.mp4", "Not a mark", durationMs: 12_000).Value;
+        w.Media.Items[logo.Id] = logo;
+        w.Media.Items[clip.Id] = clip;
+
+        var present = new SetTechnologyPresentationHandler(w.Technologies, w.Users, w.Uow, w.Media);
+        Check.Fails(await present.Handle(new SetTechnologyPresentationCommand(admin.Id.Value, csharp.Id.Value, null, "csharp", Guid.NewGuid()), default),
+            "media.not_found", "a mark the library does not hold is refused");
+        Check.Fails(await present.Handle(new SetTechnologyPresentationCommand(admin.Id.Value, csharp.Id.Value, null, "csharp", clip.Id.Value), default),
+            "taxonomy.mark_kind", "a video cannot stand for a brand");
+        Check.Ok(await present.Handle(new SetTechnologyPresentationCommand(admin.Id.Value, csharp.Id.Value, null, "csharp", logo.Id.Value), default),
+            "an image from the library becomes the technology's mark");
+
+        var readBack = await new GetTechnologyHandler(w.Technologies, w.Media).Handle(new GetTechnologyQuery(csharp.Id.Value), default);
+        Check.True(!readBack.IsFailure && readBack.Value.MarkId == logo.Id.Value && readBack.Value.MarkUrl == "/media/marks/csharp.png",
+            "the technology reads back with its mark's id and address");
+        var listed = await new ListTechnologiesHandler(w.Technologies, w.Media).Handle(new ListTechnologiesQuery(), default);
+        Check.True(listed.Value.Single(t => t.Id == csharp.Id.Value).MarkUrl == "/media/marks/csharp.png", "and so does the list");
+        Check.True(listed.Value.Single(t => t.Id == angular.Id.Value).MarkUrl is null, "an entry without a mark has no address to give");
+
+        var toolMark = new SetToolPresentationHandler(w.Tools, w.Users, w.Uow, w.Media);
+        Check.Ok(await toolMark.Handle(new SetToolPresentationCommand(admin.Id.Value, kling.Id.Value, null, null, logo.Id.Value), default),
+            "a tool takes a mark the same way");
+        Check.True((await new GetToolHandler(w.Tools, w.Media).Handle(new GetToolQuery(kling.Id.Value), default)).Value.MarkUrl == "/media/marks/csharp.png",
+            "and reads it back");
+        Check.Ok(await present.Handle(new SetTechnologyPresentationCommand(admin.Id.Value, csharp.Id.Value, null, "csharp", null), default),
+            "presentation without a mark takes it off again");
     }
 
     private sealed class Places : IUsageReader

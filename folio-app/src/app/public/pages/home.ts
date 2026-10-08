@@ -5,6 +5,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Brand, Icon, Ring, RingItem } from 'design';
 import { MediaRef, SectionKind, WorkItemSummary } from '../../core/api/models';
+import { PortfolioApi } from '../../core/api/portfolio-api';
 import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
@@ -156,7 +157,7 @@ function firstSentence(text: string | null | undefined): string | null {
                 <header class="head"><h2 class="head__title head__title--small" id="stack-title">Works with</h2><a class="folio-link" routerLink="/about" [queryParams]="site.carried()" fragment="skills">Every skill <folio-icon name="arrow" /></a></header>
                 <ul class="stack__list">
                   @for (s of stack(); track s.id) {
-                    <li><a class="stack__item" routerLink="/about" [queryParams]="site.carried()" fragment="skills"><folio-brand [icon]="s.icon" [name]="s.name" />{{ s.name }}</a></li>
+                    <li><a class="stack__item" routerLink="/about" [queryParams]="site.carried()" fragment="skills"><folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />{{ s.name }}</a></li>
                   }
                 </ul>
               </section>
@@ -362,6 +363,7 @@ function firstSentence(text: string | null | undefined): string | null {
 })
 export class Home {
   readonly site = inject(SiteStore);
+  private readonly api = inject(PortfolioApi);
   private readonly seo = inject(SeoWriter);
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -485,7 +487,7 @@ export class Home {
     const core = skills.filter(s => s.tier === 'Primary');
     return [...core, ...skills.filter(s => s.tier !== 'Primary')].slice(0, 8).map(s => {
       const t = tech.find(x => x.id === s.technologyId);
-      return { id: s.technologyId, name: s.technologyName ?? t?.name ?? '', icon: t?.icon ?? null };
+      return { id: s.technologyId, name: s.technologyName ?? t?.name ?? '', icon: t?.icon ?? null, mark: t?.markUrl ? this.api.mediaUrl(t.markUrl) : null };
     }).filter(s => s.name);
   });
 

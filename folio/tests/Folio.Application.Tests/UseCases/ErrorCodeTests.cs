@@ -51,7 +51,7 @@ public static class ErrorCodeTests
 
         Check.Fails(await new GetFeedbackHandler(w.Feedback, w.Portfolios).Handle(new GetFeedbackQuery(owner, Guid.NewGuid()), default),
             "feedback.not_found", "feedback by an unknown id");
-        Check.Fails(await new GetToolHandler(w.Tools).Handle(new GetToolQuery(Guid.NewGuid()), default),
+        Check.Fails(await new GetToolHandler(w.Tools, w.Media).Handle(new GetToolQuery(Guid.NewGuid()), default),
             "tool.not_found", "a tool by an unknown id");
         Check.Fails(await new GetTagHandler(w.Tags).Handle(new GetTagQuery(Guid.NewGuid()), default),
             "tag.not_found", "a tag by an unknown id");

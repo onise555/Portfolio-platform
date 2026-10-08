@@ -5304,6 +5304,8 @@ export interface components {
         PresentationRequest: {
             websiteUrl?: string | null;
             icon?: string | null;
+            /** Format: uuid */
+            markId?: string | null;
         };
         ProblemDetails: {
             type?: string | null;
@@ -5908,6 +5910,9 @@ export interface components {
             slug?: string | null;
             /** Format: int32 */
             order: number;
+            /** Format: uuid */
+            markId?: string | null;
+            markUrl?: string | null;
         };
         TelegramLinkDto: {
             url: string;
@@ -6013,6 +6018,9 @@ export interface components {
             websiteUrl?: string | null;
             /** Format: int32 */
             order: number;
+            /** Format: uuid */
+            markId?: string | null;
+            markUrl?: string | null;
         };
         ToolOutcomeDto: {
             tool: string;

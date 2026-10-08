@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@a
 import { RouterLink } from '@angular/router';
 import { Brand, Icon } from 'design';
 import { MediaRef, SectionKind } from '../../core/api/models';
+import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
@@ -148,7 +149,7 @@ function month(iso: string | null | undefined): string {
                         <ul class="skills__grid">
                           @for (s of g.items; track s.id) {
                             <li class="skill">
-                              <folio-brand [icon]="s.icon" [name]="s.name" />
+                              <folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />
                               <span class="skill__words">
                                 <b>{{ s.name }}</b>
                                 <span class="meta">{{ s.level }}@if (s.proof.length) { · @for (w of s.proof; track w.slug; let last = $last) {<a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a>@if (!last) {, }} }</span>
@@ -307,6 +308,7 @@ function month(iso: string | null | undefined): string {
 })
 export class About {
   readonly site = inject(SiteStore);
+  private readonly api = inject(PortfolioApi);
   private readonly seo = inject(SeoWriter);
 
   period = period;
@@ -366,6 +368,7 @@ export class About {
       const t = tech.find(x => x.id === s.technologyId);
       return {
         id: s.technologyId, name: s.technologyName ?? t?.name ?? '', icon: t?.icon ?? null,
+        mark: t?.markUrl ? this.api.mediaUrl(t.markUrl) : null,
         level: label(SKILL_LEVEL, s.level), proof: (s.evidenceWork ?? []).slice(0, 2)
       };
     };

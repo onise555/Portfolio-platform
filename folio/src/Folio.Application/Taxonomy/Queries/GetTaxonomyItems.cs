@@ -10,15 +10,19 @@ public sealed record GetTechnologyQuery(Guid TechnologyId) : IQuery<TechnologyDt
 public sealed class GetTechnologyHandler : IQueryHandler<GetTechnologyQuery, TechnologyDto>
 {
     private readonly ITechnologyRepository _repo;
+    private readonly IMediaAssetRepository _media;
 
-    public GetTechnologyHandler(ITechnologyRepository repo) => _repo = repo;
+    public GetTechnologyHandler(ITechnologyRepository repo, IMediaAssetRepository media)
+    {
+        _repo = repo;
+        _media = media;
+    }
 
     public async Task<Result<TechnologyDto>> Handle(GetTechnologyQuery q, CancellationToken ct)
     {
         var found = await _repo.GetById(new TechnologyId(q.TechnologyId), ct);
-        return found is null
-            ? Result<TechnologyDto>.Fail(ApplicationErrors.TechnologyNotFound)
-            : Result<TechnologyDto>.Ok(EngagementProjection.ToDto(found));
+        if (found is null) return Result<TechnologyDto>.Fail(ApplicationErrors.TechnologyNotFound);
+        return Result<TechnologyDto>.Ok((await TaxonomyMarks.WithUrls(_media, [EngagementProjection.ToDto(found)], ct))[0]);
     }
 }
 
@@ -27,15 +31,19 @@ public sealed record GetToolQuery(Guid ToolId) : IQuery<ToolDto>;
 public sealed class GetToolHandler : IQueryHandler<GetToolQuery, ToolDto>
 {
     private readonly IToolRepository _repo;
+    private readonly IMediaAssetRepository _media;
 
-    public GetToolHandler(IToolRepository repo) => _repo = repo;
+    public GetToolHandler(IToolRepository repo, IMediaAssetRepository media)
+    {
+        _repo = repo;
+        _media = media;
+    }
 
     public async Task<Result<ToolDto>> Handle(GetToolQuery q, CancellationToken ct)
     {
         var found = await _repo.GetById(new ToolId(q.ToolId), ct);
-        return found is null
-            ? Result<ToolDto>.Fail(ApplicationErrors.ToolNotFound)
-            : Result<ToolDto>.Ok(EngagementProjection.ToDto(found));
+        if (found is null) return Result<ToolDto>.Fail(ApplicationErrors.ToolNotFound);
+        return Result<ToolDto>.Ok((await TaxonomyMarks.WithUrls(_media, [EngagementProjection.ToDto(found)], ct))[0]);
     }
 }
 

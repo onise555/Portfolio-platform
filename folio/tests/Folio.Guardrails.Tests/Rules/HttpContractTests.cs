@@ -3362,7 +3362,17 @@ public static class HttpContractTests
 
         await Call("a technology's presentation", HttpMethod.Put,
             $"/api/v1/technologies/{presTechId}/presentation",
-            new { websiteUrl = "https://ziglang.org", icon = (string?)null });
+            new { websiteUrl = "https://ziglang.org", icon = (string?)null, markId = asset.Id });
+
+        // The mark is the image uploaded earlier; the entry reads back with its address, which is
+        // what the page draws instead of the icon key.
+        var marked = await client.GetFromJsonAsync<JsonElement>($"/api/v1/technologies/{presTechId}");
+        Check.True(marked.TryGetProperty("markUrl", out var markUrl) && markUrl.ValueKind == JsonValueKind.String,
+            "a technology reads back with its own mark's address");
+        var wrongKind = await client.PutAsJsonAsync($"/api/v1/technologies/{presTechId}/presentation",
+            new { websiteUrl = "https://ziglang.org", icon = (string?)null, markId = Guid.NewGuid() });
+        Check.True(wrongKind.StatusCode == HttpStatusCode.NotFound && await CodeOf(wrongKind) == "media.not_found",
+            "a mark the library does not hold is refused");
 
         await Call("a tool's presentation", HttpMethod.Put,
             $"/api/v1/tools/{presToolId}/presentation",

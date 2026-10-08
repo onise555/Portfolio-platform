@@ -1,3 +1,4 @@
+using Folio.Domain.Common;
 using Folio.Domain.Taxonomy;
 using Folio.TestKit;
 
@@ -25,5 +26,14 @@ public static class TaxonomyTests
         Check.Ok(kling.Reorder(2), "so does a tool");
         Check.Ok(perf.Reorder(1), "and a tag");
         Check.True(csharp.Order == 3 && kling.Order == 2 && perf.Order == 1, "and each keeps the number it was given");
+
+        // A mark of the owner's own, beside the icon key.
+        var mark = MediaId.New();
+        Check.Ok(csharp.SetPresentation("https://dotnet.microsoft.com", "csharp", mark), "a technology takes its own mark");
+        Check.True(csharp.Mark == mark && csharp.Icon == "csharp", "the mark sits beside the icon key");
+        Check.Ok(csharp.SetPresentation(null, null), "presentation sent without a mark clears it");
+        Check.True(csharp.Mark is null, "no mark remains");
+        Check.Ok(kling.SetPresentation(null, "kling", mark), "a tool takes a mark too");
+        Check.True(kling.Mark == mark, "and keeps it");
     }
 }

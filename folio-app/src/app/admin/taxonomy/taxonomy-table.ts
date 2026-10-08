@@ -312,7 +312,7 @@ export class TaxonomyTable implements OnInit {
       category: this.category() || (s.categories?.[0] ?? ''),
       // A new practice goes last; Up and Down place it.
       order: s.hasOrder ? (orders.length ? Math.max(...orders) + 1 : 0) : 0,
-      icon: '', websiteUrl: ''
+      icon: '', websiteUrl: '', markId: null
     });
   }
 
@@ -345,7 +345,7 @@ export class TaxonomyTable implements OnInit {
         await this.load();
         this.editOriginal = {
           id, name: draft.name.trim(), slug: draft.slug || slugify(draft.name), category: draft.category || null,
-          order: s.hasOrder ? draft.order : null, icon: null, websiteUrl: null
+          order: s.hasOrder ? draft.order : null, icon: null, websiteUrl: null, markId: null
         };
         this.editDraft.set({ ...draft, slugTouched: true });
         this.editProblem.set(toFieldProblem(e));
@@ -385,7 +385,8 @@ export class TaxonomyTable implements OnInit {
         category: fresh.category ?? '',
         order: fresh.order ?? 0,
         icon: fresh.icon ?? '',
-        websiteUrl: fresh.websiteUrl ?? ''
+        websiteUrl: fresh.websiteUrl ?? '',
+        markId: fresh.markId ?? null
       });
       this.editingId.set(r.id);
     } catch (e) {
@@ -415,7 +416,8 @@ export class TaxonomyTable implements OnInit {
 
     const basicsChanged = name !== was.name || slug !== was.slug || (s.categories !== null && draft.category !== was.category);
     const presentationChanged = !!s.present
-      && (draft.icon.trim() !== (was.icon ?? '') || draft.websiteUrl.trim() !== (was.websiteUrl ?? ''));
+      && (draft.icon.trim() !== (was.icon ?? '') || draft.websiteUrl.trim() !== (was.websiteUrl ?? '')
+          || (draft.markId ?? null) !== (was.markId ?? null));
 
     if (!basicsChanged && !presentationChanged) { this.closeEdit(); return; }
 
@@ -460,7 +462,7 @@ export class TaxonomyTable implements OnInit {
     try {
       for (const x of changed) {
         await firstValueFrom(this.spec().update(x.id, {
-          name: x.name, slug: x.slug ?? slugify(x.name), slugTouched: true, category: '', order: x.order ?? 0, icon: '', websiteUrl: ''
+          name: x.name, slug: x.slug ?? slugify(x.name), slugTouched: true, category: '', order: x.order ?? 0, icon: '', websiteUrl: '', markId: x.markId ?? null
         }));
       }
     } catch (e) {

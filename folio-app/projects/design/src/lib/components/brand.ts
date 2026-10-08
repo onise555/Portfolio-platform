@@ -28,13 +28,15 @@ import {
   selector: 'folio-brand',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.brand--letter]': '!glyph()',
+    '[class.brand--letter]': '!glyph() && !mark()',
     '[attr.title]': 'name()',
     '[style.--brand-ink]': 'ink()',
     '[style.--brand-ink-dark]': 'inkDark()'
   },
   template: `
-    @if (glyph(); as g) {
+    @if (mark(); as m) {
+      <img [src]="m" alt="" width="24" height="24" loading="lazy" decoding="async" />
+    } @else if (glyph(); as g) {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="g.path" /></svg>
     } @else if (file(); as f) {
       <img [src]="f" alt="" width="24" height="24" loading="lazy" decoding="async" />
@@ -77,6 +79,8 @@ import {
 export class Brand {
   /** The API's icon key, or null for a technology without one. */
   readonly icon = input<string | null>(null);
+  /** The owner's own mark as a full address - drawn ahead of the key, for a brand no set carries. */
+  readonly mark = input<string | null>(null);
   /** The technology's name - the tooltip, and the letter when there is no glyph. */
   readonly name = input.required<string>();
 

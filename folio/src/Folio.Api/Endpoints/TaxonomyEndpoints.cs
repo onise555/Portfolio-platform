@@ -63,7 +63,7 @@ public static class TaxonomyEndpoints
                 PresentationRequest r, ICurrentUser user,
                 ICommandHandler<SetTechnologyPresentationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetTechnologyPresentationCommand(
-                actor, technologyId, r.WebsiteUrl, r.Icon), ct)))
+                actor, technologyId, r.WebsiteUrl, r.Icon, r.MarkId), ct)))
             .WithName("SetTechnologyPresentation")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The site and icon are facts about the technology, so they live here "
@@ -178,7 +178,7 @@ public static class TaxonomyEndpoints
                 ICurrentUser user,
                 ICommandHandler<SetToolPresentationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetToolPresentationCommand(
-                actor, toolId, r.WebsiteUrl, r.Icon), ct)))
+                actor, toolId, r.WebsiteUrl, r.Icon, r.MarkId), ct)))
             .WithName("SetToolPresentation")
             .Produces(StatusCodes.Status204NoContent);
 

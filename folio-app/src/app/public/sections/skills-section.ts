@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PortfolioSection, Skill } from '../../core/api/models';
+import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, SKILL_LEVEL, SKILL_TIER, label } from './labels';
 import { Brand, Icon } from 'design';
@@ -38,7 +39,7 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
               <dd>
                 @for (s of col.skills; track s.technologyId) {
                   <span class="chip" [class.chip--core]="s.tier === 'Primary'">
-                    <folio-brand [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" />{{ s.technologyName }}
+                    <folio-brand [icon]="tech(s)?.icon ?? null" [mark]="markOf(s)" [name]="s.technologyName ?? ''" />{{ s.technologyName }}
                   </span>
                 }
               </dd>
@@ -57,13 +58,13 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
                 <li>
                   @if (tech(s)?.websiteUrl; as url) {
                     <a class="chip chip--full" [href]="url" rel="noopener" target="_blank">
-                      <folio-brand [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" />
+                      <folio-brand [icon]="tech(s)?.icon ?? null" [mark]="markOf(s)" [name]="s.technologyName ?? ''" />
                       <span class="chip__name">{{ s.technologyName }}</span>
                       @if (rank(s); as r) { <span class="level" role="img" [attr.aria-label]="level(s)" [attr.title]="level(s)">@for (n of five; track n) {<i [class.on]="n <= r"></i>}</span> }
                     </a>
                   } @else {
                     <span class="chip chip--full">
-                      <folio-brand [icon]="tech(s)?.icon ?? null" [name]="s.technologyName ?? ''" />
+                      <folio-brand [icon]="tech(s)?.icon ?? null" [mark]="markOf(s)" [name]="s.technologyName ?? ''" />
                       <span class="chip__name">{{ s.technologyName }}</span>
                       @if (rank(s); as r) { <span class="level" role="img" [attr.aria-label]="level(s)" [attr.title]="level(s)">@for (n of five; track n) {<i [class.on]="n <= r"></i>}</span> }
                     </span>
@@ -162,6 +163,7 @@ const LEVEL_RANK: Record<string, number> = { Learning: 1, Familiar: 2, Proficien
 })
 export class SkillsSection {
   readonly site = inject(SiteStore);
+  private readonly api = inject(PortfolioApi);
 
   readonly section = input.required<PortfolioSection>();
   readonly skills = input.required<readonly Skill[]>();
@@ -219,6 +221,12 @@ export class SkillsSection {
   }
 
   /** The technology behind the skill, from the vocabulary: its mark and its site. */
+  /** The technology's own mark as a full address, else null and the icon key stands. */
+  markOf(s: Skill): string | null {
+    const url = this.tech(s)?.markUrl;
+    return url ? this.api.mediaUrl(url) : null;
+  }
+
   tech(s: Skill) {
     return this.site.vocabulary()?.technologies.find(t => t.id === s.technologyId) ?? null;
   }

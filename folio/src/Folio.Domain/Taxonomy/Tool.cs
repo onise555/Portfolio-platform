@@ -45,10 +45,17 @@ public sealed class Tool : AggregateRoot<ToolId>
     public string? Icon { get; private set; }
 
     /// <summary>
+    /// The owner's own mark - an image from the library - drawn ahead of the icon key: for a
+    /// brand the icon set withdrew, or a tool no set has ever carried. The library counts it
+    /// like any other reference, so the image cannot be deleted while the vocabulary draws it.
+    /// </summary>
+    public MediaId? Mark { get; private set; }
+
+    /// <summary>
     /// Set separately from <c>Rename</c>, because the two change for different reasons: a rename
     /// is a correction, and this is enrichment that arrives later and from elsewhere.
     /// </summary>
-    public Result SetPresentation(string? websiteUrl, string? icon)
+    public Result SetPresentation(string? websiteUrl, string? icon, MediaId? mark = null)
     {
         WebUrl? url = null;
 
@@ -65,6 +72,7 @@ public sealed class Tool : AggregateRoot<ToolId>
 
         WebsiteUrl = url;
         Icon = string.IsNullOrWhiteSpace(icon) ? null : icon.Trim();
+        Mark = mark;
         return Result.Ok();
     }
     public ToolCategory Category { get; private set; }

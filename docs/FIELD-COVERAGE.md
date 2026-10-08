@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**617 fields** on **97 schemas** from **33 public GET routes**: 424 shown, 109 spec, 25 head, 59 mechanics.
+**621 fields** on **97 schemas** from **33 public GET routes**: 426 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -176,11 +176,15 @@ Four destinations:
 | `TechnologyDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `TechnologyDto` | `slug` | mechanics — the stable key an import (a CV, a repository) matches a technology by; the site shows the name |
 | `TechnologyDto` | `icon`, `websiteUrl` | About › `folio-skills-section` — the brand mark on each skill, linked to the technology's site |
+| `TechnologyDto` | `markUrl` | About › `folio-skills-section` — the owner's own mark, drawn ahead of the icon key |
+| `TechnologyDto` | `markId` | mechanics — the library image the editor picked; the page reads the address |
 | `ToolDto` | `name`, `category` | `folio-facet-film`, `folio-facet-design` — the tools behind `toolIds` |
 | `ToolDto` | `id` | mechanics — the key `toolIds` points at |
 | `ToolDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `ToolDto` | `slug` | mechanics — the stable key an import matches a tool by; the site shows the name |
 | `ToolDto` | `icon`, `websiteUrl` | Case study › `folio-facet-film`, `folio-facet-design` — the tool's mark beside its name, the name linked to the tool's site |
+| `ToolDto` | `markUrl` | Case study › `folio-facet-film`, `folio-facet-design` — the owner's own mark on the chip, ahead of the icon key |
+| `ToolDto` | `markId` | mechanics — the library image the editor picked; the page reads the address |
 | `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |
 | `TagDto` | `id` | mechanics — the key `tagIds` points at |
 | `TagDto` | `order` | mechanics — the server sorts the list by it, then by name |

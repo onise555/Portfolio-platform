@@ -230,6 +230,16 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
         foreach (var entry in context.ChangeTracker.Entries<Domain.Pages.Page>().ToList())
             Apply(context, MediaOwnerKind.Page, entry.Entity.Id.Value, entry.State,
                 () => entry.Entity.Seo.OgImage is { } og ? new[] { og } : Array.Empty<MediaId>());
+
+        // A technology's or a tool's own mark: one image each, counted so the library cannot
+        // delete a mark the vocabulary still draws.
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Taxonomy.Technology>().ToList())
+            Apply(context, MediaOwnerKind.Technology, entry.Entity.Id.Value, entry.State,
+                () => entry.Entity.Mark is { } m ? new[] { m } : Array.Empty<MediaId>());
+
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Taxonomy.Tool>().ToList())
+            Apply(context, MediaOwnerKind.Tool, entry.Entity.Id.Value, entry.State,
+                () => entry.Entity.Mark is { } m ? new[] { m } : Array.Empty<MediaId>());
     }
 
     /// <summary>The properties a portfolio's media ids are read out of.</summary>

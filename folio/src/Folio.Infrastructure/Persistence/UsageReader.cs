@@ -119,6 +119,12 @@ public sealed class UsageReader : IUsageReader
             if (page.Seo.OgImage == id)
                 found.Add(new UsageDto("Page", page.Id.Value, page.Title, "seo.ogImage"));
 
+        foreach (var t in await _db.Technologies.AsNoTracking().Where(t => t.Mark == id).ToListAsync(ct))
+            found.Add(new UsageDto("Technology", t.Id.Value, t.Name, "mark"));
+
+        foreach (var t in await _db.Tools.AsNoTracking().Where(t => t.Mark == id).ToListAsync(ct))
+            found.Add(new UsageDto("Tool", t.Id.Value, t.Name, "mark"));
+
         return found;
     }
 

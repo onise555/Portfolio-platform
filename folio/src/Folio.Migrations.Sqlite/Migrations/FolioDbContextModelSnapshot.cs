@@ -1077,6 +1077,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("Mark")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -1122,6 +1125,9 @@ namespace Folio.Migrations.Sqlite.Migrations
 
                     b.Property<string>("Icon")
                         .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Mark")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")

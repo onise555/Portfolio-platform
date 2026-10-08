@@ -57,6 +57,8 @@ public sealed class ReferenceGuard : IReferenceGuard
         "SiteSettings.DefaultOgImage",
         "SiteSettings.Favicon",
         "User.Avatar",
+        "Technology.Mark",
+        "Tool.Mark",
 
         // Technology
         "CodeFacet.TechStack",

@@ -37,7 +37,7 @@ public static class CatalogUseCaseTests
         Check.Fails(await updateTech.Handle(new UpdateTechnologyCommand(owner, Guid.NewGuid(), "X", "x-framework", "Framework"), default),
             "technology.not_found", "renaming a missing technology rejected");
 
-        var listTech = new ListTechnologiesHandler(w.Technologies);
+        var listTech = new ListTechnologiesHandler(w.Technologies, w.Media);
         var techs = await listTech.Handle(new ListTechnologiesQuery(), default);
         Check.True(techs.Value.Any(t => t.Name == "Angular 19"), "the rename is visible to every reader at once");
 
