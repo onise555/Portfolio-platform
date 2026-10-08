@@ -1,28 +1,28 @@
 /*
  * One family, two optical sizes, and Georgian by unicode-range.
  *
- * Bricolage Grotesque carries every role: it has an optical-size axis (12-96), so the same face
- * is a text cut at 16px and a display cut at 48px, and one voice runs from the name on Home to
- * a caption under a picture. A display serif over a neutral sans was the earlier pairing; it
- * read as a template the moment it was next to one. Georgian - which Bricolage does not cover -
+ * Geist carries every role: a plain, exact grotesque in the Swiss line, set tight at display
+ * sizes and open at text sizes, so one voice runs from the name on Home to a caption under a
+ * picture without a quirk of its own competing with the work. Georgian - which Geist does not cover -
  * comes from Noto Sans Georgian on the same line at the same size, chosen per glyph.
  *
- * `local()` first means a font already installed is used without a download; the files land
- * in /fonts when they are self-hosted, and until then the same families arrive from Google
- * Fonts (index.html) behind these declarations, so the browser falls through per glyph.
+ * `local()` means a font already installed is used without a download; otherwise the same
+ * families arrive from Google Fonts (index.html), named next in each stack, so the browser falls
+ * through per glyph. A `url()` to /fonts would be a 404 on every page until the files are
+ * self-hosted, so none is declared.
  */
 
 @font-face {
   font-family: "Folio Sans";
-  src: local("Bricolage Grotesque"), url("/fonts/bricolage-grotesque.woff2") format("woff2");
-  font-weight: 200 800;
+  src: local("Geist");
+  font-weight: 100 900;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2212;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Folio Sans";
-  src: local("Noto Sans Georgian"), url("/fonts/noto-sans-georgian.woff2") format("woff2");
+  src: local("Noto Sans Georgian");
   font-weight: 400 700;
   unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
   font-display: swap;
@@ -30,15 +30,15 @@
 
 @font-face {
   font-family: "Folio Mono";
-  src: local("JetBrains Mono"), url("/fonts/jetbrains-mono.woff2") format("woff2");
+  src: local("Geist Mono");
   font-weight: 400 500;
   font-display: swap;
 }
 
 :root {
-  --folio-font-display: "Folio Sans", "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
-  --folio-font-text: "Folio Sans", "Bricolage Grotesque", "Noto Sans Georgian", system-ui, sans-serif;
-  --folio-font-mono: "Folio Mono", "JetBrains Mono", ui-monospace, monospace;
+  --folio-font-display: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-text: "Folio Sans", "Geist", "Noto Sans Georgian", system-ui, sans-serif;
+  --folio-font-mono: "Folio Mono", "Geist Mono", ui-monospace, monospace;
 }
 
 @layer base {

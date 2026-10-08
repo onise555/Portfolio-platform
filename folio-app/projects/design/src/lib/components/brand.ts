@@ -52,7 +52,7 @@ import {
       block-size: var(--brand-size, 28px);
       border-radius: var(--brand-radius, var(--folio-radius-tile));
       border: 1px solid var(--folio-border);
-      background: var(--folio-raised);
+      background: var(--folio-surface);
       color: var(--brand-ink, var(--folio-text));
       flex-shrink: 0;
       overflow: hidden;
@@ -119,18 +119,39 @@ export class Brand {
     return n.length <= 3 ? n : (n[0] ?? '').toUpperCase();
   });
 
-  /** The brand's own colour, as CSS. */
-  readonly ink = computed(() => { const g = this.glyph(); return g ? '#' + g.hex : this.tint() ? '#' + this.tint() : null; });
+  /** The brand's hex: the set's, unless the mark is better known in another (Angular's red). */
+  private readonly hex = computed(() => {
+    const key = this.icon()?.toLowerCase();
+    if (!key) return null;
+    return OVERRIDES[key] ?? this.glyph()?.hex ?? this.tint() ?? null;
+  });
 
-  /** The same, unless it would sink into a dark surface: then the page's ink. */
-  readonly inkDark = computed(() => {
-    const hex = this.glyph()?.hex ?? this.tint();
+  /** The brand's own colour, as CSS - unless it would vanish on the paper (Unity's white): then the ink. */
+  readonly ink = computed(() => {
+    const hex = this.hex();
     if (!hex) return null;
-    const n = parseInt(hex, 16);
-    const lum = (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
-    return lum < 0.2 ? 'var(--folio-text)' : '#' + hex;
+    return luminance(hex) > 0.92 ? 'var(--folio-text-title)' : '#' + hex;
+  });
+
+  /** The same, unless it would sink into a dark surface (GitHub's black): then the night's ink. */
+  readonly inkDark = computed(() => {
+    const hex = this.hex();
+    if (!hex) return null;
+    return luminance(hex) < 0.2 ? 'var(--folio-text-title)' : '#' + hex;
   });
 }
+
+/** A mark's relative luminance, 0 to 1, from its hex. */
+function luminance(hex: string): number {
+  const n = parseInt(hex, 16);
+  return (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
+}
+
+/**
+ * Colours the set no longer carries the way the brand is known: Angular's mark is drawn in the
+ * red the framework wore for a decade, not the 2023 logo's black.
+ */
+const OVERRIDES: Record<string, string> = { angular: 'DD0031' };
 
 /** Brands the set has withdrawn, kept by colour alone: the letters on the tile take it. */
 const COLORS: Record<string, string> = {

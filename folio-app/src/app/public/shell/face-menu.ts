@@ -75,15 +75,17 @@ import { SiteStore } from '../../core/site/site';
     :host(.face--list) { display: block; }
 
     /* A word and a chevron at the links' size and weight: muted until hovered or open. */
+    /* The face as a quiet pill: a word, a chevron and an edge, so it reads as a choice to make. */
     .trigger {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      min-block-size: 44px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--folio-text-muted);
+      gap: 6px;
+      min-block-size: 40px;
+      padding: 0 12px 0 14px;
+      border: 1px solid var(--folio-border);
+      border-radius: 999px;
+      background: var(--folio-surface);
+      color: var(--folio-text-title);
       font: inherit;
       font-size: 0.9375rem;
       font-weight: 500;
@@ -91,7 +93,7 @@ import { SiteStore } from '../../core/site/site';
       cursor: pointer;
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .trigger:hover, .trigger[aria-expanded='true'] { color: var(--folio-text-title); }
+    .trigger:hover, .trigger[aria-expanded='true'] { border-color: var(--folio-control); }
     .trigger:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
     .trigger__chevron { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: rotate var(--folio-duration-small) var(--folio-ease); }
     .trigger[aria-expanded='true'] .trigger__chevron { rotate: 180deg; }

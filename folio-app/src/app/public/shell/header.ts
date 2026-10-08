@@ -1,76 +1,76 @@
 import { DOCUMENT } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { Icon } from 'design';
 import { SiteStore } from '../../core/site/site';
-import { FaceMenu } from './face-menu';
+import { ThemeModeStore } from '../../core/site/theme-mode';
 import { LanguageSwitch } from './language-switch';
 import { LocalTime } from './local-time';
 
 /**
- * The header. Not a bar with things in it: the name and, beside it in the faint mono, where the
- * owner is and their time; at the other end Work · About · Contact as plain words and the face
- * as a quiet text control. Transparent over the top of the page; past 24px of scroll it takes the
- * page's own ground and a hairline under it - no glass, no blur, no capsule. 72px tall from 768,
- * 60 on a phone, its sides on the page gutter so the name starts where the content does.
+ * The header: one line, 64px (56 on a phone), in three parts.
  *
- * Every link is a route carrying the face and the language (`SiteStore.carried`). The owner's
- * pages marked `showInHeader` follow Contact; under the Engineer lens so does the colophon. The
- * active page is said by `aria-current` and drawn as a 1px accent rule under the word - a tab
- * marker, never a hover effect. Search has no control here: Ctrl/⌘K opens it from anywhere, and
- * the footer and the phone menu name it.
+ * The name at the left. In the middle an island: Work · About · Contact (and the owner's header
+ * pages) inside one rounded capsule with a hairline edge, where the page you are on sits on a
+ * raised pill that slides to the word you chose - measured, not guessed, so it fits a long title
+ * as well as a short one. At the right the languages as two small codes and light or dark as one
+ * icon. Nothing opens on a wide screen: the face is chosen on Home and on the Work page, where it
+ * means something, and search has no control here (Ctrl/⌘K opens it from anywhere).
  *
- * On a phone: the name, and "Menu" - a full-screen sheet (a modal <dialog>, so focus stays in it
- * and Escape closes it) with the three links large, the owner's other pages, the faces, the
+ * Transparent over the top of the page; past 24px of scroll it takes the page's own ground and a
+ * hairline under it. Its sides sit on the page gutter, so the name starts where the content does.
+ *
+ * On a phone: the name, the theme icon and "Menu" - a full-screen sheet (a modal <dialog>, so
+ * focus stays in it and Escape closes it) with the four pages large, the owner's other pages, the
  * languages, the email and the local time.
+ *
+ * Every link is a route carrying the face and the language (`SiteStore.carried`).
  */
 @Component({
   selector: 'folio-header',
-  imports: [RouterLink, RouterLinkActive, FaceMenu, LanguageSwitch, LocalTime],
+  imports: [RouterLink, RouterLinkActive, LanguageSwitch, LocalTime, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--solid]': 'scrolled()', '[class.header--share]': 'onShare()' },
+  host: { '[class.header--solid]': 'scrolled()' },
   template: `
     <div class="header__inner">
-      <div class="header__who">
-        <a class="header__name" routerLink="/" [queryParams]="site.carried()">
-          @if (site.ownerName(); as name) {
-            <span class="header__word--full">{{ name }}</span>
-            <span class="header__word--short" aria-hidden="true">{{ firstName() }}</span>
-          } @else {
-            Home
-          }
-        </a>
-        <folio-local-time class="header__time" />
-      </div>
+      <a class="header__name" routerLink="/" [queryParams]="site.carried()">
+        @if (site.ownerName(); as name) {
+          <span class="header__word--full">{{ name }}</span>
+          <span class="header__word--short" aria-hidden="true">{{ firstName() }}</span>
+        } @else {
+          Home
+        }
+      </a>
 
-      <nav class="header__nav" aria-label="Site">
-        <ul class="header__list">
-          <li><a class="header__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a></li>
-          <li><a class="header__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a></li>
-          <li><a class="header__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a></li>
-          <!-- The colophon is for the engineer: here under that lens, in the footer for everyone. -->
-          @if (site.lens() === 'Engineer') {
-            <li><a class="header__link" routerLink="/architecture" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">How this site is built</a></li>
-          }
-          @for (page of site.headerPages(); track page.id) {
-            <li><a class="header__link" [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a></li>
-          }
-        </ul>
+      <nav #island class="island" aria-label="Site" [class.island--measured]="measured()" [style.--x.px]="pill().x" [style.--w.px]="pill().w">
+        <a class="island__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a>
+        <a class="island__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a>
+        <a class="island__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a>
+        @for (page of site.headerPages(); track page.id) {
+          <a class="island__link" [routerLink]="['/', page.slug]" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.lang]="page.language">{{ page.title }}</a>
+        }
       </nav>
 
-      @if (!onShare()) { <folio-face-menu class="header__face" /> }
-
-      <button #menuButton type="button" class="header__menu" aria-haspopup="dialog" [attr.aria-expanded]="sheetOpen()" (click)="openSheet()">Menu</button>
+      <div class="header__tools">
+        <folio-language-switch class="header__langs" [compact]="true" />
+        <button type="button" class="header__theme" (click)="theme.toggle()"
+                [attr.aria-label]="theme.mode() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'"
+                [attr.aria-pressed]="theme.mode() === 'dark'">
+          <folio-icon [name]="theme.mode() === 'dark' ? 'sun' : 'moon'" />
+        </button>
+        <button #menuButton type="button" class="header__menu" aria-haspopup="dialog" [attr.aria-expanded]="sheetOpen()" (click)="openSheet()">Menu</button>
+      </div>
     </div>
 
     <dialog #sheet class="sheet" aria-label="Menu" (close)="closed()" (cancel)="closed()">
       <div class="sheet__inner">
         <div class="sheet__top">
           <a class="header__name" routerLink="/" [queryParams]="site.carried()">{{ site.ownerName() || 'Home' }}</a>
-          <button type="button" class="header__menu sheet__close" (click)="closeSheet()">Close</button>
+          <button type="button" class="header__theme sheet__close" aria-label="Close the menu" (click)="closeSheet()"><folio-icon name="close" /></button>
         </div>
 
         <nav class="sheet__nav" aria-label="Site">
@@ -90,16 +90,8 @@ import { LocalTime } from './local-time';
           </ul>
         </nav>
 
-        @if (!onShare() && site.professions().length > 1) {
-          <section class="sheet__group" aria-labelledby="sheet-faces">
-            <h2 class="sheet__label" id="sheet-faces">Viewing as</h2>
-            <folio-face-menu variant="list" />
-          </section>
-        }
-
-        <div class="sheet__langs"><folio-language-switch /></div>
-
         <div class="sheet__foot">
+          <folio-language-switch />
           @if (site.portfolio()?.contact?.email; as email) {
             <a class="sheet__email" [href]="'mailto:' + email">{{ email }}</a>
           }
@@ -125,17 +117,17 @@ import { LocalTime } from './local-time';
     :host(.header--solid) { background-color: var(--folio-bg); border-block-end-color: var(--folio-border); }
 
     .header__inner {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: var(--folio-space-4);
+      justify-content: space-between;
+      gap: 16px;
       block-size: 100%;
       inline-size: 100%;
       max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
       margin-inline: auto;
       padding-inline: var(--folio-gutter);
     }
-
-    .header__who { display: flex; align-items: baseline; gap: 12px; flex: 1 1 auto; min-inline-size: 0; }
 
     .header__name {
       display: inline-flex;
@@ -144,26 +136,55 @@ import { LocalTime } from './local-time';
       min-inline-size: 0;
       color: var(--folio-text-title);
       font-size: 0.9375rem;
-      font-weight: 500;
-      letter-spacing: -0.005em;
+      font-weight: 600;
+      letter-spacing: -0.01em;
       text-decoration: none;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .header__name:hover { color: var(--folio-text-title); }
     .header__word--short { display: none; }
     @media (max-width: 379px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
 
-    .header__time { display: none; }
-    @media (min-width: 900px) { .header__time { display: inline-flex; } }
-
-    .header__nav { display: none; }
-    .header__list { display: flex; align-items: center; gap: var(--folio-space-4); margin: 0; padding: 0; list-style: none; }
-    .header__link {
+    /* ---- the island: the pages in one capsule, the current one on a pill that slides ------ */
+    .island {
+      position: absolute;
+      inset-inline-start: 50%;
+      inset-block-start: 50%;
+      translate: -50% -50%;
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      border: 1px solid var(--folio-border);
+      border-radius: 999px;
+      background: var(--folio-surface);
+      box-shadow: var(--folio-shadow-card);
+      isolation: isolate;
+    }
+    .island::before {
+      content: '';
+      position: absolute;
+      inset-block: 4px;
+      inset-inline-start: 0;
+      inline-size: 0;
+      border-radius: 999px;
+      background: var(--folio-raised);
+      opacity: 0;
+      translate: var(--x, 0) 0;
+      z-index: -1;
+    }
+    .island--measured::before {
+      inline-size: var(--w, 0);
+      opacity: 1;
+      transition: translate var(--folio-duration-medium) var(--folio-ease), inline-size var(--folio-duration-medium) var(--folio-ease);
+    }
+    .island__link {
       display: inline-flex;
       align-items: center;
-      min-block-size: 44px;
+      block-size: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
       color: var(--folio-text-muted);
       font-size: 0.9375rem;
       font-weight: 500;
@@ -171,24 +192,36 @@ import { LocalTime } from './local-time';
       white-space: nowrap;
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .header__link:hover { color: var(--folio-text-title); }
-    /* The page you are on: ink, and a 1px accent rule 6px under the baseline. */
-    .header__link.is-active, .sheet__link.is-active {
-      color: var(--folio-text-title);
-      text-decoration: underline;
-      text-decoration-color: var(--folio-accent);
-      text-decoration-thickness: 1px;
-      text-underline-offset: 6px;
-    }
-    .header__link:focus-visible, .header__name:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .island__link:hover, .island__link.is-active { color: var(--folio-text-title); }
+    .island__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
-    .header__face { display: none; }
+    .header__tools { display: flex; align-items: center; gap: 8px; }
+    .header__langs { display: none; }
+
+    /* Light or dark: an icon, no edge; the ground comes up under the pointer. */
+    .header__theme {
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+      inline-size: 40px;
+      block-size: 40px;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--folio-text-title);
+      cursor: pointer;
+      transition: background-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .header__theme folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .header__theme:hover { background: var(--folio-raised); }
+    .header__theme:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     .header__menu {
       display: inline-flex;
       align-items: center;
       min-block-size: 44px;
-      padding: 0;
+      padding: 0 2px;
       border: 0;
       background: none;
       color: var(--folio-text-title);
@@ -197,15 +230,13 @@ import { LocalTime } from './local-time';
       font-weight: 500;
       cursor: pointer;
     }
-    .header__menu:hover { color: var(--folio-accent); }
-    .header__menu:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .header__menu:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
     @media (min-width: 768px) {
-      .header__nav { display: block; }
-      .header__face { display: inline-block; }
-      .header__menu:not(.sheet__close) { display: none; }
+      .island { display: inline-flex; }
+      .header__langs { display: contents; }
+      .header__menu { display: none; }
     }
-    :host(.header--share) .header__face { display: none; }
 
     /* ---- the phone menu: the whole screen, the page's own ground --------------------- */
     .sheet {
@@ -229,57 +260,71 @@ import { LocalTime } from './local-time';
 
     .sheet__inner {
       display: grid;
-      align-content: start;
-      gap: var(--folio-space-5);
+      grid-template-rows: auto 1fr auto;
       min-block-size: 100%;
-      padding: 0 var(--folio-gutter) calc(var(--folio-space-5) + env(safe-area-inset-bottom, 0px));
+      padding: 0 var(--folio-gutter) calc(24px + env(safe-area-inset-bottom, 0px));
     }
-    .sheet__top { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); block-size: var(--folio-header-height); }
+    .sheet__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; block-size: var(--folio-header-height); }
 
-    .sheet__nav { display: grid; gap: var(--folio-space-4); }
+    .sheet__nav { display: grid; align-content: start; gap: 28px; padding-block-start: 20px; }
     .sheet__links, .sheet__more { display: grid; margin: 0; padding: 0; list-style: none; }
     .sheet__link {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      min-block-size: 52px;
+      min-block-size: 56px;
+      padding-inline-start: 18px;
       color: var(--folio-text-title);
-      font-family: var(--folio-font-display);
-      font-size: 2rem;
+      font-size: 2.125rem;
       font-weight: 500;
       line-height: 1.15;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
       text-decoration: none;
     }
-    .sheet__link.is-active { text-underline-offset: 8px; }
+    .sheet__link.is-active::before {
+      content: '';
+      position: absolute;
+      inset-inline-start: 0;
+      inset-block-start: 50%;
+      inline-size: 6px;
+      block-size: 6px;
+      margin-block-start: -3px;
+      border-radius: 50%;
+      background: var(--folio-accent);
+    }
+    .sheet__more { padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); }
     .sheet__more a {
       display: inline-flex;
       align-items: center;
       min-block-size: 44px;
       color: var(--folio-text-muted);
-      font-size: 0.9375rem;
+      font-size: 1rem;
       font-weight: 500;
       text-decoration: none;
     }
     .sheet__more a.is-active { color: var(--folio-text-title); }
-    .sheet a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .sheet a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
-    .sheet__group { display: grid; gap: var(--folio-space-2); }
-    .sheet__label { margin: 0; font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-faint); letter-spacing: 0; }
-
-    .sheet__foot { display: grid; gap: var(--folio-space-2); align-self: end; }
-    .sheet__email { justify-self: start; color: var(--folio-accent); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
+    .sheet__foot { display: grid; gap: 8px; justify-items: start; align-self: end; padding-block-start: 24px; }
+    .sheet__email { color: var(--folio-text-title); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
   `
 })
 export class Header {
   readonly site = inject(SiteStore);
+  readonly theme = inject(ThemeModeStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly sheet = viewChild<ElementRef<HTMLDialogElement>>('sheet');
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  private readonly island = viewChild<ElementRef<HTMLElement>>('island');
 
   /** Past 24px of scroll: the header takes the page's ground and a hairline. */
   readonly scrolled = signal(false);
   readonly sheetOpen = signal(false);
+
+  /** Where the island's pill sits: the current link's offset and width, measured in the browser. */
+  readonly pill = signal({ x: 0, w: 0 });
+  readonly measured = signal(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -293,9 +338,6 @@ export class Header {
   /** The first word of the name, for the narrowest header. */
   readonly firstName = computed(() => (this.site.ownerName() ?? '').split(/\s+/)[0]);
 
-  /** A share link has its face chosen by the owner; the face control stays away. */
-  readonly onShare = computed(() => this.url().startsWith('/s/'));
-
   constructor() {
     // A choice in the sheet is a navigation; the sheet goes with it.
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => this.closeSheet(false));
@@ -308,8 +350,29 @@ export class Header {
       const read = () => this.scrolled.set(win.scrollY > 24);
       read();
       win.addEventListener('scroll', read, { passive: true });
-      destroy.onDestroy(() => win.removeEventListener('scroll', read));
+      const place = () => this.placePill();
+      win.addEventListener('resize', place, { passive: true });
+      destroy.onDestroy(() => { win.removeEventListener('scroll', read); win.removeEventListener('resize', place); });
+      // The pill after the first paint, and again when the fonts have settled the widths.
+      place();
+      this.document.fonts?.ready.then(place);
     });
+
+    // After every navigation, and when the owner's pages change the links: the pill moves.
+    effect(() => {
+      this.url();
+      this.site.headerPages();
+      if (this.document.defaultView) queueMicrotask(() => this.placePill());
+    });
+  }
+
+  /** Measure the current link and put the pill under it; none current: the pill fades. */
+  private placePill(): void {
+    const nav = this.island()?.nativeElement;
+    const link = nav?.querySelector<HTMLElement>('.island__link.is-active');
+    if (!nav || !link) { this.measured.set(false); return; }
+    this.pill.set({ x: link.offsetLeft, w: link.offsetWidth });
+    this.measured.set(true);
   }
 
   openSheet(): void {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
 
@@ -8,6 +8,9 @@ import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
  * a screen reader says "ქართული" in Georgian and a Georgian reader recognises it without
  * knowing English. Absent when there is one language - a switch with one position is not one.
  *
+ * `compact` is the header's form: the codes, "EN · KA", in the small mono, the current one on
+ * the raised ground. The footer and the phone menu use the names.
+ *
  * A link rather than a select, for the same reason the faces are links: the choice is an
  * address, the back button undoes it, and the server renders the page already in it.
  */
@@ -15,6 +18,7 @@ import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
   selector: 'folio-language-switch',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.langs--compact]': 'compact()' },
   template: `
     @if (options().length > 1) {
       <nav class="langs" aria-label="Language">
@@ -27,25 +31,37 @@ import { LANGUAGE_PARAM, SiteStore } from '../../core/site/site';
              [attr.hreflang]="o.code"
              [attr.lang]="o.code"
              [attr.aria-current]="o.current ? 'true' : null"
-             [class.langs__link--on]="o.current">{{ o.name }}</a>
+             [attr.aria-label]="compact() ? o.name : null"
+             [class.langs__link--on]="o.current">{{ compact() ? o.code.toUpperCase() : o.name }}</a>
         }
       </nav>
     }
   `,
   styles: `
     :host { display: contents; }
-    .langs { display: flex; gap: var(--folio-space-1); font-size: var(--folio-step--1); }
+    .langs { display: flex; gap: 2px; font-size: 0.9375rem; }
     .langs__link {
-      display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: var(--folio-space-2);
-      border-radius: var(--folio-radius-2); color: var(--folio-text-muted); text-decoration: none;
+      display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 8px;
+      border-radius: 8px; color: var(--folio-text-muted); font-weight: 500; text-decoration: none;
+      transition: color var(--folio-duration-small) var(--folio-ease), background-color var(--folio-duration-small) var(--folio-ease);
     }
-    .langs__link:hover { color: var(--folio-text); }
-    .langs__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .langs__link--on { color: var(--folio-text); font-weight: 600; }
+    .langs__link:hover { color: var(--folio-text-title); }
+    .langs__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .langs__link--on { color: var(--folio-text-title); font-weight: 600; }
+
+    /* The header's form: two codes in the mono, the current one on the raised ground. */
+    :host(.langs--compact) .langs { gap: 2px; padding: 3px; border-radius: 10px; background: var(--folio-raised); }
+    :host(.langs--compact) .langs__link {
+      min-block-size: 30px; padding-inline: 9px; border-radius: 8px;
+      font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.04em;
+    }
+    :host(.langs--compact) .langs__link--on { background: var(--folio-surface); color: var(--folio-text-title); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
   `
 })
 export class LanguageSwitch {
   private readonly site = inject(SiteStore);
+  /** The header's small form: codes, not names. */
+  readonly compact = input(false);
 
   readonly options = computed(() => {
     const all = this.site.languages();

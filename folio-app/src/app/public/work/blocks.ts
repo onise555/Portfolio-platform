@@ -96,7 +96,7 @@ export const CODE_PANEL_DARK = `
       font-size: var(--folio-step--1);
       line-height: 1.6;
     }
-    :host-context([data-theme='dark']) $ {CODE_PANEL_DARK}
+    :root[data-theme='dark'] folio-block-text .prose pre { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); }
     folio-block-text .prose pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
   `
 })
@@ -183,7 +183,7 @@ export class BlockMedia {
       background: var(--code-bg);
       color: var(--code-ink);
     }
-    :host-context([data-theme='dark']) $ {CODE_PANEL_DARK}
+    :host-context([data-theme='dark']) .code { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); }
     .code__bar {
       display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3);
       margin: 0; padding: var(--folio-space-1) var(--folio-space-1) var(--folio-space-1) var(--folio-space-3);

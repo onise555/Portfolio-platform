@@ -64,7 +64,7 @@
   gap: 8px;
   min-block-size: var(--folio-control-height);
   padding: 0 18px;
-  border: 1px solid var(--folio-control);
+  border: 1px solid var(--folio-border);
   border-radius: var(--folio-radius-control);
   background: var(--folio-surface);
   color: var(--folio-text-title);
@@ -84,29 +84,26 @@
     translate 100ms var(--folio-ease);
 }
 .folio-button folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; color: inherit; }
-.folio-button:hover { border-color: var(--folio-text-title); background: var(--folio-raised); color: var(--folio-text-title); }
+.folio-button:hover { border-color: var(--folio-control); background: var(--folio-raised); color: var(--folio-text-title); }
 .folio-button:active:not(:disabled):not([aria-disabled='true']) { translate: 0 1px; }
 .folio-button:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .folio-button:disabled, .folio-button[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; translate: none; }
-.folio-button:disabled:hover, .folio-button[aria-disabled='true']:hover { border-color: var(--folio-control); background: var(--folio-surface); }
+.folio-button:disabled:hover, .folio-button[aria-disabled='true']:hover { border-color: var(--folio-border); background: var(--folio-surface); }
 
 .folio-button--primary {
   border-color: var(--folio-text-title);
   background: var(--folio-text-title);
   color: var(--folio-bg);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--folio-bg) 16%, transparent),
-    0 1px 2px color-mix(in oklab, var(--folio-text-title) 18%, transparent);
 }
 .folio-button--primary:hover:not(:disabled):not([aria-disabled='true']) {
-  border-color: var(--folio-accent-solid);
-  background: var(--folio-accent-solid);
-  color: var(--folio-on-accent);
+  border-color: transparent;
+  background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg));
+  color: var(--folio-bg);
 }
 .folio-button--primary:disabled:hover, .folio-button--primary[aria-disabled='true']:hover { border-color: var(--folio-text-title); background: var(--folio-text-title); color: var(--folio-bg); }
 
 .folio-button--soft { border-color: transparent; background: var(--folio-accent-soft); color: var(--folio-accent); }
-.folio-button--soft:hover:not(:disabled) { border-color: transparent; background: color-mix(in oklab, var(--folio-accent-soft) 82%, var(--folio-accent)); color: var(--folio-accent); }
+.folio-button--soft:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); color: var(--folio-accent); }
 
 .folio-button--ghost { border-color: transparent; background: transparent; color: var(--folio-text-title); }
 .folio-button--ghost:hover:not(:disabled) { border-color: transparent; background: var(--folio-raised); }
@@ -142,12 +139,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--folio-accent);
-  font-weight: 500;
+  color: var(--folio-text-title);
+  font-size: 0.9375rem;
+  font-weight: 600;
   text-decoration: none;
 }
 .folio-link folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-.folio-link:hover { color: var(--folio-accent); }
+.folio-link:hover { color: var(--folio-text-muted); }
 .folio-link:hover folio-icon, .folio-link:focus-visible folio-icon { translate: 3px 0; }
 
 /*
@@ -176,7 +174,7 @@
   inline-size: 100%;
   min-block-size: var(--folio-control-height);
   padding: 0 14px;
-  border: 1px solid var(--folio-control);
+  border: 1px solid var(--folio-border);
   border-radius: var(--folio-radius-control);
   background: var(--folio-surface);
   color: var(--folio-text-title);
@@ -201,11 +199,11 @@
   pointer-events: none;
 }
 .folio-input::placeholder, .folio-textarea::placeholder { color: var(--folio-text-faint); }
-.folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-text-title); }
+.folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-control); }
 .folio-input:focus, .folio-textarea:focus, .folio-select:focus {
   outline: none;
-  border-color: var(--folio-accent-solid);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-accent-solid) 22%, transparent);
+  border-color: var(--folio-text-title);
+  box-shadow: 0 0 0 3px var(--folio-accent-soft);
 }
 .folio-input[aria-invalid='true'], .folio-textarea[aria-invalid='true'], .folio-select[aria-invalid='true'] { border-color: var(--folio-error); }
 .folio-input[aria-invalid='true']:focus, .folio-textarea[aria-invalid='true']:focus, .folio-select[aria-invalid='true']:focus {
@@ -314,17 +312,8 @@ main > *:not(router-outlet) { animation: folio-arrive var(--folio-duration-mediu
 @media (prefers-reduced-transparency: reduce) {
   :root, .folio-band-dark, [data-band='dark'] { --folio-panel: var(--folio-surface); --folio-panel-blur: none; }
 }
-body {
-  background-color: var(--folio-bg);
-  /* One warm light from the top left, the way a page sits under a lamp; nothing coloured. */
-  background-image: radial-gradient(80rem 40rem at 0% -10%, color-mix(in oklab, var(--folio-horizon-glow) 6%, transparent), transparent 70%);
-  background-attachment: fixed;
-}
-/* At night a 2% photographic grain, so the dark reads as paper and not as plastic. */
-:root[data-theme="dark"] body::before {
-    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
+/* Plain paper, plain night: nothing drawn behind the page. */
+body { background-color: var(--folio-bg); }
 
 /*
  * A lens spec's emphasis and a block's emphasis, as the owner set them for the reader the lens

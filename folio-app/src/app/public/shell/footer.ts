@@ -2,55 +2,52 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { Icon, Brand } from 'design';
 import { SiteStore } from '../../core/site/site';
-import { SearchState } from '../search/search';
-import { AVAILABILITY, SOCIAL_ICON, label, brandKey, socialName } from '../sections/labels';
+import { SOCIAL_ICON, brandKey, socialName } from '../sections/labels';
 import { LanguageSwitch } from './language-switch';
+import { LocalTime } from './local-time';
 
 /**
- * The footer: the page's closing word, set at night (a dark band - tokens.css) whatever the
- * page's theme, so the reading above stays on paper and the site still ends on black.
+ * The footer: the page's closing word, on the same paper as the page, a hairline above it.
  *
- * Top to bottom: one closing line in the owner's words - the availability note, else the
- * headline; never a sentence written here - then the email as the call to action, in the accent
- * and large, with a button that copies it; the social links as their real logos on 36px tiles;
- * where the owner is and whether they are open to work. Then one small line: the copyright, how
- * this site is built, the CV and the throughlines, the owner's own pages that asked for the
- * footer, search, the languages, and a quiet "For machines" that opens onto the files crawlers
- * and language models read (`llms.txt`, `llms-full.txt`, `sitemap.xml`, at the site's own origin,
- * where the proxy hands them to the API). No columns of links.
+ * Left: one closing line in the owner's words - the availability note, else the headline; never
+ * a sentence written here - and under it the email, with a button that copies it. Right: the
+ * social links as their real marks on 40px tiles, and where the owner is and what time it is
+ * there. Then one small line: the copyright, the CV, the throughlines, how this site is built,
+ * the owner's own pages that asked for the footer, and the languages. No columns of links, no
+ * search, nothing for machines - the files crawlers read are linked from the document head.
  *
  * Every link keeps the reader's face and language. With the API down and nothing known, the
  * parts that need data are left out rather than drawn empty.
  */
 @Component({
   selector: 'folio-footer',
-  imports: [RouterLink, Icon, Brand, LanguageSwitch],
+  imports: [RouterLink, Icon, Brand, LanguageSwitch, LocalTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'folio-band-dark' },
   template: `
     @let p = site.portfolio();
     <div class="footer__inner">
-      @if (closing(); as line) {
-        <p class="footer__line">{{ line }}</p>
-      }
-
-      @if (p?.contact?.email; as email) {
-        <div class="footer__mail">
-          <a class="footer__email" [href]="'mailto:' + email">{{ email }}</a>
-          <button type="button" class="folio-button folio-button--ghost folio-button--icon footer__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Email copied' : 'Copy email'">
-            <folio-icon [name]="copied() ? 'check' : 'copy'" />
-          </button>
-          <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
+      <div class="footer__top">
+        <div class="footer__word">
+          @if (closing(); as line) {
+            <p class="footer__line">{{ line }}</p>
+          }
+          @if (p?.contact?.email; as email) {
+            <div class="footer__mail">
+              <a class="footer__email" [href]="'mailto:' + email">{{ email }}</a>
+              <button type="button" class="footer__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Email copied' : 'Copy email'">
+                <folio-icon [name]="copied() ? 'check' : 'copy'" />
+              </button>
+              <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
+            </div>
+          }
         </div>
-      }
 
-      @if (p?.contact?.socials?.length || p?.location || availability()) {
-        <div class="footer__where">
+        <div class="footer__side">
           @if (p?.contact?.socials?.length) {
             <ul class="footer__socials" aria-label="Elsewhere">
               @for (s of p!.contact.socials; track s.url) {
                 <li>
-                  <a class="footer__social" [href]="s.url" rel="me noopener" [attr.aria-label]="s.label || socialName(s.kind, s.url)" [attr.title]="s.label || socialName(s.kind, s.url)">
+                  <a class="footer__social" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.label || socialName(s.kind, s.url)" [attr.title]="s.label || socialName(s.kind, s.url)">
                     @if (brandKey(s.kind, s.url); as key) {
                       <folio-brand [icon]="key" [name]="socialName(s.kind, s.url)" />
                     } @else {
@@ -61,33 +58,21 @@ import { LanguageSwitch } from './language-switch';
               }
             </ul>
           }
-          @if (p?.location || availability()) {
-            <p class="footer__place">
-              @if (p?.location) { <span>{{ p!.location }}</span> }
-              @if (availability(); as a) {
-                <span class="footer__availability" [class.footer__availability--open]="p?.availability !== 'Unavailable'">{{ a }}</span>
-              }
-            </p>
-          }
+          <folio-local-time class="footer__time" />
         </div>
-      }
+      </div>
 
       <div class="footer__small">
-        @if (site.ownerName(); as name) { <span>© {{ year }} {{ name }}</span> }
-        <a routerLink="/architecture" [queryParams]="site.carried()">How this site is built</a>
-        <a routerLink="/cv" [queryParams]="site.carried()">CV</a>
-        <a routerLink="/threads" [queryParams]="site.carried()">Throughlines</a>
-        @for (page of site.linkedPages(); track page.id) {
-          <a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" [attr.lang]="page.language">{{ page.title }}</a>
-        }
-        <button type="button" class="footer__search" (click)="search.open.set(true)" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Search</button>
-        <folio-language-switch />
-        <details class="footer__machines">
-          <summary>For machines</summary>
-          <span class="footer__files">
-            @for (f of machineFiles; track f) { <a [href]="'/' + f">{{ f }}</a> }
-          </span>
-        </details>
+        @if (site.ownerName(); as name) { <span class="footer__copyright">© {{ year }} {{ name }}</span> }
+        <div class="footer__links">
+          <a routerLink="/cv" [queryParams]="site.carried()">CV</a>
+          <a routerLink="/threads" [queryParams]="site.carried()">Throughlines</a>
+          <a routerLink="/architecture" [queryParams]="site.carried()">How this site is built</a>
+          @for (page of site.linkedPages(); track page.id) {
+            <a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" [attr.lang]="page.language">{{ page.title }}</a>
+          }
+          <folio-language-switch />
+        </div>
       </div>
     </div>
   `,
@@ -95,37 +80,41 @@ import { LanguageSwitch } from './language-switch';
     :host {
       display: block;
       margin-block-start: var(--folio-section);
-      padding-block: var(--folio-section) var(--folio-space-5);
+      border-block-start: 1px solid var(--folio-border);
+      padding-block: 48px 24px;
     }
+    @media (min-width: 960px) { :host { padding-block-start: 56px; } }
 
     .footer__inner {
       display: grid;
-      gap: var(--folio-space-4);
+      gap: 36px;
       inline-size: 100%;
       max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
       margin-inline: auto;
       padding-inline: var(--folio-gutter);
     }
 
-    /* The closing word, at a section title's size, in the owner's words. */
+    .footer__top { display: grid; gap: 24px; align-items: end; }
+    @media (min-width: 760px) { .footer__top { grid-template-columns: minmax(0, 1fr) auto; gap: 40px; } }
+
+    /* The closing word, in the owner's words. */
+    .footer__word { display: grid; gap: 16px; justify-items: start; min-inline-size: 0; }
     .footer__line {
       margin: 0;
-      max-inline-size: 28ch;
-      font-family: var(--folio-font-display);
-      font-size: var(--folio-step-3);
-      font-weight: 600;
+      max-inline-size: 22ch;
+      font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
+      font-weight: 500;
       line-height: 1.2;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.025em;
       color: var(--folio-text-title);
       text-wrap: balance;
     }
 
-    .footer__mail { display: flex; align-items: center; gap: var(--folio-space-2); flex-wrap: wrap; min-inline-size: 0; }
+    .footer__mail { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
     .footer__email {
       min-inline-size: 0;
-      color: var(--folio-accent);
-      font-family: var(--folio-font-display);
-      font-size: var(--folio-step-2);
+      color: var(--folio-text-title);
+      font-size: 1.25rem;
       font-weight: 500;
       letter-spacing: -0.01em;
       line-height: 1.2;
@@ -133,95 +122,72 @@ import { LanguageSwitch } from './language-switch';
       overflow-wrap: anywhere;
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .footer__email:hover { color: var(--folio-text-title); }
-    .footer__email:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; border-radius: var(--folio-radius-1); }
-    .footer__copy { color: var(--folio-text-muted); }
-
-    .footer__where {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--folio-space-3) var(--folio-space-4);
-      margin-block-start: var(--folio-space-3);
+    .footer__email:hover { color: var(--folio-text-muted); }
+    .footer__email:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: var(--folio-radius-1); }
+    .footer__copy {
+      display: inline-grid; place-items: center;
+      inline-size: 36px; block-size: 36px;
+      padding: 0; border: 0; border-radius: 10px;
+      background: transparent; color: var(--folio-text-muted);
+      cursor: pointer;
+      transition: background-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
-    .footer__socials { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin: 0; padding: 0; list-style: none; --brand-size: 36px; }
-    .footer__social { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; border-radius: var(--folio-radius-tile); }
-    .footer__social:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 0; }
-    .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
+    .footer__copy folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .footer__copy:hover { background: var(--folio-raised); color: var(--folio-text-title); }
+    .footer__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+
+    .footer__side { display: grid; gap: 14px; justify-items: start; }
+    @media (min-width: 760px) { .footer__side { justify-items: end; } }
+    .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
+    .footer__social { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .footer__social:hover { translate: 0 -1px; }
     .footer__social:hover folio-brand, .footer__social:hover .footer__tile { border-color: var(--folio-control); }
+    .footer__social:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
     .footer__tile {
       display: grid;
       place-items: center;
-      inline-size: 36px;
-      block-size: 36px;
+      inline-size: 40px;
+      block-size: 40px;
       border: 1px solid var(--folio-border);
       border-radius: var(--folio-radius-tile);
-      background: var(--folio-raised);
-      color: var(--folio-text);
+      background: var(--folio-surface);
+      color: var(--folio-text-title);
     }
-    .footer__tile folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
-
-    .footer__place { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; font-size: 0.875rem; color: var(--folio-text-muted); }
-    .footer__place > * + *::before { content: '·'; margin-inline-end: 8px; color: var(--folio-text-faint); }
-    /* Open to work: the one warm dot on the page's last line. */
-    .footer__availability--open { display: inline-flex; align-items: center; }
-    .footer__place > .footer__availability--open::before { order: -2; }
-    .footer__availability--open::after {
-      content: '';
-      order: -1;
-      inline-size: 6px;
-      block-size: 6px;
-      margin-inline-end: 8px;
-      border-radius: 50%;
-      background: var(--folio-horizon-glow);
-    }
+    .footer__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
+    .footer__time { font-size: 0.8125rem; }
 
     /* The one small line. */
     .footer__small {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0 var(--folio-space-4);
-      margin-block-start: var(--folio-space-5);
-      padding-block-start: var(--folio-space-3);
+      justify-content: space-between;
+      gap: 8px 24px;
+      padding-block-start: 20px;
       border-block-start: 1px solid var(--folio-border);
       font-size: 0.8125rem;
       color: var(--folio-text-faint);
     }
-    .footer__small a, .footer__search, .footer__machines summary {
+    .footer__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+    .footer__links a {
       display: inline-flex;
       align-items: center;
       min-block-size: 44px;
-      padding: 0;
-      border: 0;
-      background: none;
       color: var(--folio-text-muted);
-      font: inherit;
       font-size: 0.8125rem;
+      font-weight: 500;
       text-decoration: none;
-      cursor: pointer;
       transition: color var(--folio-duration-small) var(--folio-ease);
     }
-    .footer__small a:hover, .footer__search:hover, .footer__machines summary:hover { color: var(--folio-text-title); }
-    .footer__small a:focus-visible, .footer__search:focus-visible, .footer__machines summary:focus-visible {
-      outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1);
-    }
-    .footer__small folio-language-switch { font-size: 0.8125rem; }
-
-    .footer__machines { display: inline-flex; align-items: center; gap: var(--folio-space-3); }
-    .footer__machines summary { list-style: none; }
-    .footer__machines summary::-webkit-details-marker { display: none; }
-    .footer__machines[open] { display: inline-flex; }
-    .footer__files { display: inline-flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); font-family: var(--folio-font-mono); }
-    .footer__files a { font-family: var(--folio-font-mono); font-size: 0.75rem; }
+    .footer__links a:hover { color: var(--folio-text-title); }
+    .footer__links a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .footer__links folio-language-switch { font-size: 0.8125rem; }
   `
 })
 export class Footer {
   readonly site = inject(SiteStore);
-  readonly search = inject(SearchState);
   readonly year = new Date().getFullYear();
-  readonly machineFiles = ['llms.txt', 'llms-full.txt', 'sitemap.xml'] as const;
   readonly copied = signal(false);
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -232,11 +198,6 @@ export class Footer {
   readonly closing = computed(() => {
     const p = this.site.portfolio();
     return p?.availabilityNote?.trim() || p?.headline?.trim() || null;
-  });
-
-  readonly availability = computed(() => {
-    const a = this.site.portfolio()?.availability;
-    return a ? label(AVAILABILITY, a) : null;
   });
 
   icon(kind: string) {

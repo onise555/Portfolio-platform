@@ -5,7 +5,6 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Header } from './public/shell/header';
 import { Footer } from './public/shell/footer';
-import { TabBar } from './public/shell/tab-bar';
 import { AssistantLauncher } from './public/assistant/assistant-launcher';
 import { Search } from './public/search/search';
 import { PORTFOLIO_SLUG, SiteStore } from './core/site/site';
@@ -31,7 +30,7 @@ const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Header, Footer, TabBar, AssistantLauncher, Search],
+  imports: [RouterOutlet, Header, Footer, AssistantLauncher, Search],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'follow($event)' },
   template: `
@@ -47,7 +46,6 @@ const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
 
     @if (!admin()) {
       <folio-footer />
-      <folio-tab-bar />
       <folio-assistant-launcher />
       <folio-search />
     }
@@ -67,8 +65,6 @@ const NOT_A_PAGE = /^\/(api|media|swagger)(\/|$)|\.[a-z0-9]+$/i;
     .skip:focus { inset-inline-start: var(--folio-space-3); inset-block-start: var(--folio-space-3); }
 
     main { min-block-size: 60vh; }
-    /* The tab bar floats over the bottom of a phone screen; the page ends above it. */
-    @media (max-width: 767px) { :host { display: block; padding-block-end: 84px; } }
   `
 })
 export class App {

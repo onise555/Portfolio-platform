@@ -6,6 +6,8 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- The reader's light/dark choice, before the first paint (ThemeModeStore keeps it). -->
+  <script>try{if(localStorage.getItem('folio-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
   <!-- The files machines read, at the origin where they look for them; the proxy hands each to the API. -->
   <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
   <link rel="sitemap" type="application/xml" title="Video sitemap" href="/video-sitemap.xml">
@@ -14,7 +16,7 @@
   <!-- The faces the design is set in, until they are self-hosted in /fonts (FRONTEND-DESIGN §5). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Noto+Sans+Georgian:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Noto+Sans+Georgian:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
 </head>
 <body>
   <app-root></app-root>
