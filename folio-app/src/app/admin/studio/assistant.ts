@@ -286,7 +286,7 @@ export class Assistant {
     effect(() => {
       const p = this.session.portfolio();
       if (!p) return;
-      void this.loadList(p.id);
+      void this.loadList(p.id).then(() => this.openAsked());
       void this.loadEnabled();
       allWork(this.admin, p.id).then(
         (w: WorkItemSummary[]) => this.titles.set(new Map(w.map(x => [x.slug, x.title]))),
@@ -297,6 +297,15 @@ export class Assistant {
       // The open conversation moves on its own when it is a visitor's; never under a stream.
       if (this.selectedId() && !this.streaming() && !this.busy()) void this.reload();
     }, 30_000);
+  }
+
+  /** `?conversation=<id>`, from a feedback item the assistant passed on: opened once. */
+  private askedOpened = false;
+  private openAsked(): void {
+    const asked = this.route.snapshot.queryParamMap.get('conversation');
+    if (!asked || this.askedOpened) return;
+    this.askedOpened = true;
+    void this.open(asked);
   }
 
   private initialTab(): Tab {

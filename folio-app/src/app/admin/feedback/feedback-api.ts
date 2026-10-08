@@ -17,11 +17,11 @@ export type FeedbackPolicy = Schemas['FeedbackPolicyRequest'];
 export type FeedbackAuthorEntry = Schemas['FeedbackAuthorEntryDto'];
 
 /** The moderation states the list filters by. Withdrawal lands in Rejected, with its reason. */
-export const FEEDBACK_STATUSES = ['Pending', 'Published', 'Rejected'] as const;
+export const FEEDBACK_STATUSES = ['Pending', 'Published', 'Handled', 'Rejected'] as const;
 export const FEEDBACK_KINDS = ['Testimonial', 'Question', 'PrivateNote'] as const;
 
 /** The domain's limits, so the forms refuse what the API would. */
-export const FEEDBACK_LIMITS = { bodyMin: 10, bodyMax: 2000, authorName: 80, authorContext: 120, reply: 2000 } as const;
+export const FEEDBACK_LIMITS = { bodyMin: 10, bodyMax: 2000, authorName: 80, authorContext: 120, reply: 2000, answer: 5000 } as const;
 
 /**
  * The owner's side of feedback: the inbox, one item, what can be decided about it, and the two
@@ -102,6 +102,25 @@ export class FeedbackApi {
     return this.http.post<void>(`${this.base}/feedback/${id}/consent`, {}).pipe(catchError(toProblem));
   }
 
+  /** A private note or a question dealt with: out of the open queue, nothing made public. */
+  handled(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/handled`, {}).pipe(catchError(toProblem));
+  }
+
+  /** Back into the open queue; an answer already sent stays on the record. */
+  reopen(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/reopen`, {}).pipe(catchError(toProblem));
+  }
+
+  /**
+   * The answer queued for the site's own mail, to the address the author gave; `answeredAt` is
+   * recorded with it. Refused when the server has no email configured, so nothing claims to
+   * have gone that never will.
+   */
+  answer(id: string, body: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/feedback/${id}/answer`, { body }).pipe(catchError(toProblem));
+  }
+
   withdraw(id: string, reason: string): Observable<void> {
     return this.http.post<void>(`${this.base}/feedback/${id}/withdraw`, { reason }).pipe(catchError(toProblem));
   }
@@ -126,6 +145,7 @@ export function statusLabel(f: Pick<FeedbackAdmin, 'status' | 'withdrawn'> & { c
   switch (f.status) {
     case 'Pending': return 'Waiting';
     case 'Rejected': return f.content.kind === 'PrivateNote' ? 'Closed' : 'Rejected';
+    case 'Handled': return 'Handled';
     default: return f.status;
   }
 }

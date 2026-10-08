@@ -9,6 +9,7 @@ import { unsavedGuard } from '../shared/unsaved';
 import { FeedbackAuthorRights } from './feedback-author-rights';
 import { FEEDBACK_LIMITS, FeedbackAdmin, FeedbackApi, kindLabel, screeningLabel, sourceLabel, statusLabel } from './feedback-api';
 import { AdminSession } from '../admin-session';
+import { SystemApi } from '../system/system-api';
 
 type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'delete' | 'next';
 
@@ -24,10 +25,12 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
  * closed rather than approved. A testimonial cannot be approved before its author consents,
  * and the screen says so beside the button rather than waiting for the refusal.
  *
- * Answering by email opens the owner's own mail app with the drafted words in it: the site
- * sends nothing itself yet, so nothing here claims it was sent. After every decision the record
- * is read again, so what is shown is what was stored, and "Next waiting" moves through the
- * queue without going back to the list.
+ * A private note or a question is dealt with rather than judged: marked handled (and reopened
+ * if that was too soon), or answered by email. When the server has email configured the site
+ * sends the answer itself, queued through the outbox, and records when; otherwise the owner's
+ * own mail app opens with the drafted words, and nothing here claims it was sent. After every
+ * decision the record is read again, so what is shown is what was stored, and "Next waiting"
+ * moves through the queue without going back to the list.
  */
 @Component({
   selector: 'folio-admin-feedback-detail',
@@ -67,10 +70,8 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
               @switch (f.status) {
                 @case ('Pending') {
                   @if (f.content.kind === 'PrivateNote') {
-                    <p class="note">A private note is never put on the site. Answer it, then close it; the note you keep with it is for you.</p>
-                    <label class="field"><span class="field__label">Note to keep with it <em>required, such as “Answered by email”</em></span>
-                      <input class="input" [value]="rejectReason()" (input)="rejectReason.set(asInput($event).value)" maxlength="500" /></label>
-                    <div class="actions"><button class="button" type="button" (click)="reject('Closed.')" [disabled]="busy() || !rejectReason().trim()">Close it</button></div>
+                    <p class="note">A private note is never put on the site. Answer it below, which also marks it handled, or mark it handled when it needs nothing more.</p>
+                    <div class="actions"><button class="button" type="button" (click)="markHandled()" [disabled]="busy()">Mark handled</button></div>
                   } @else {
                     <div class="actions">
                       <button class="button" type="button" (click)="approve()" [disabled]="busy() || needsConsent()">Approve and publish</button>
@@ -79,7 +80,15 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
                     <label class="field"><span class="field__label">Reason for rejecting <em>kept with the record; required</em></span>
                       <textarea class="input input--area" rows="2" [value]="rejectReason()" (input)="rejectReason.set(asArea($event).value)"></textarea></label>
                     <div class="actions"><button class="button button--quiet" type="button" (click)="reject('Rejected.')" [disabled]="busy() || !rejectReason().trim()">Reject</button></div>
+                    @if (f.content.kind === 'Question') {
+                      <p class="note">Or keep it off the site: answer it by email below, then mark it handled.</p>
+                      <div class="actions"><button class="button button--quiet" type="button" (click)="markHandled()" [disabled]="busy()">Mark handled</button></div>
+                    }
                   }
+                }
+                @case ('Handled') {
+                  <p class="note">{{ f.handledAt ? 'Handled ' + (f.handledAt | date: 'd MMM yyyy, HH:mm') + '.' : 'Handled.' }} Nothing of it is on the site.</p>
+                  <div class="actions"><button class="button button--quiet" type="button" (click)="reopen()" [disabled]="busy()">Reopen</button></div>
                 }
                 @case ('Published') {
                   <p class="note">On the site. Withdrawing takes it off and keeps the record with your reason.</p>
@@ -108,14 +117,31 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
             @if (f.authorEmail) {
               <section class="panel">
                 <h2 class="panel__title">Answer by email <em class="note">to {{ f.authorEmail }}</em></h2>
-                <label class="field"><span class="field__label">Your answer</span>
-                  <textarea class="input input--area" rows="6" [value]="mailText()" (input)="mailText.set(asArea($event).value); mailHanded.set(false)"></textarea>
+                @if (f.answeredAt) {
+                  <div class="sent">
+                    <p class="note note--ok">Answered {{ f.answeredAt | date: 'd MMM yyyy, HH:mm' }}. Answering again replaces what is kept here.</p>
+                    @if (f.answer) { <blockquote class="body">{{ f.answer }}</blockquote> }
+                  </div>
+                }
+                <label class="field"><span class="field__label">Your answer <em>up to {{ limits.answer }} characters</em></span>
+                  <textarea class="input input--area" rows="6" [value]="mailText()" (input)="mailText.set(asArea($event).value); mailHanded.set(false)" [attr.maxlength]="limits.answer"></textarea>
                   @if (mailDraftedBy()) { <span class="field__help">{{ draftLabel(mailDraftedBy()!) }} Read it and make it yours before you send it.</span> }</label>
                 <div class="actions">
                   <button class="button button--quiet" type="button" (click)="draftMail()" [disabled]="busy()">{{ mailText().trim() ? 'Draft it again' : 'Draft it for me' }}</button>
-                  <a class="button" [class.is-off]="!mailText().trim()" [attr.aria-disabled]="!mailText().trim()" [href]="mailto(f)" (click)="handOver($event)">Open in your mail app</a>
+                  @if (canSend(f)) {
+                    <button class="button" type="button" (click)="sendAnswer()" [disabled]="busy() || !mailText().trim()">Send the answer</button>
+                    <a class="button button--quiet" [class.is-off]="!mailText().trim()" [attr.aria-disabled]="!mailText().trim()" [href]="mailto(f)" (click)="handOver($event)">Open in your mail app</a>
+                  } @else {
+                    <a class="button" [class.is-off]="!mailText().trim()" [attr.aria-disabled]="!mailText().trim()" [href]="mailto(f)" (click)="handOver($event)">Open in your mail app</a>
+                  }
                 </div>
-                <p class="field__help">Your mail app sends it, from your own address; this page does not record that it was sent.</p>
+                <p class="field__help">{{ canSend(f)
+                  ? 'Send the answer mails it from the site’s own address and records when. Your mail app sends it from your own address, and nothing is recorded here.'
+                  : f.content.kind === 'Testimonial'
+                    ? 'Your mail app sends it, from your own address; this page does not record that it was sent.'
+                    : emailReady() === false
+                      ? 'Email is not set up on the server, so your mail app sends it, from your own address; this page does not record that it was sent.'
+                      : 'Your mail app sends it, from your own address; this page does not record that it was sent.' }}</p>
                 @if (notes()['mail']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
               </section>
             }
@@ -163,6 +189,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
                 @if (f.content.authorContext) { <dt>Role</dt><dd>{{ f.content.authorContext }}</dd> }
                 <dt>About</dt><dd>@if (f.content.workItemId) { <a [routerLink]="['/admin/work', f.content.workItemId]">{{ f.workTitle || 'a piece of work' }}</a> } @else { the portfolio }</dd>
                 <dt>Arrived by</dt><dd>{{ source(f.source) }}</dd>
+                @if (f.conversationId) { <dt>Conversation</dt><dd><a [routerLink]="['/admin/studio/assistant']" [queryParams]="{ conversation: f.conversationId }">Read it</a></dd> }
                 <dt>Country</dt><dd>{{ f.country || '—' }}</dd>
                 <dt>Came from</dt><dd>{{ f.referrerHost || '—' }}</dd>
                 <dt>Page</dt><dd>{{ f.page || '—' }}</dd>
@@ -226,6 +253,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
     .facts dd { margin: 0; overflow-wrap: anywhere; }
     .panel__title em { font-size: var(--folio-step--1); font-weight: 400; font-style: normal; }
     .is-off { opacity: 0.45; pointer-events: none; }
+    .sent { display: grid; gap: var(--folio-space-2); }
   `
 })
 export class FeedbackDetail {
@@ -233,7 +261,10 @@ export class FeedbackDetail {
   private readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly system = inject(SystemApi);
   readonly people = inject(PeopleNames);
+  /** Whether the server can send email itself; null while it is being asked. */
+  readonly emailReady = signal<boolean | null>(null);
 
   readonly label = kindLabel;
   readonly stateOf = statusLabel;
@@ -272,6 +303,9 @@ export class FeedbackDetail {
 
   constructor() {
     void this.people.load();
+    firstValueFrom(this.system.integrations()).then(
+      i => this.emailReady.set(i.channels.find(c => c.channel === 'Email')?.configured ?? false),
+      () => this.emailReady.set(false));
     effect(() => {
       const id = this.id();
       if (id) void this.load(id);
@@ -338,6 +372,26 @@ export class FeedbackDetail {
       this.item.set(f);
       this.ok('screen', `Checked: ${screeningLabel(f.screening).toLowerCase()}.`);
     });
+  }
+
+  async markHandled(): Promise<void> {
+    await this.act('decide', () => this.api.handled(this.idOf()), 'Marked handled. Nothing of it is on the site.');
+  }
+
+  async reopen(): Promise<void> {
+    await this.act('decide', () => this.api.reopen(this.idOf()), 'Reopened. It is waiting again.');
+  }
+
+  /** The site sends it only for a note or a question with an address, and only with email set up. */
+  canSend(f: FeedbackAdmin): boolean {
+    return this.emailReady() === true && !!f.authorEmail && f.content.kind !== 'Testimonial';
+  }
+
+  async sendAnswer(): Promise<void> {
+    const body = this.mailText().trim();
+    if (!body) return;
+    await this.act('mail', () => this.api.answer(this.idOf(), body), 'Queued. The site mails it in a moment and records it as answered.');
+    if (!this.notes()['mail']?.bad) { this.mailText.set(''); this.mailDraftedBy.set(null); this.mailHanded.set(false); }
   }
 
   async approve(): Promise<void> {
