@@ -102,7 +102,7 @@ before_section('04', STATES)
 NAV = (
     '    <div class="note note--plan">'
     '<p><b>სქროლი</b>უკან/წინ — პოზიცია აღდგება (scrollPositionRestoration: enabled); ახალი გვერდი თავიდან იწყება; ფილტრის ცვლილება და ენის გადართვა ადგილზე რჩება; ანკერი ჰედერს არ ეფარება (scroll-margin-top 88); ჰედერი sticky-ა და ფოკუსირებულ ელემენტს არასდროს ფარავს.</p>'
-    '<p><b>სახეების კონტროლი</b>1024–1199 — <code>shortLabel</code> (ProfessionDto), ორივე ენაზე („AI ფილმი“, „Unity“); ≥1200 სრული სათაური; ტელეფონის ფურცელში ყოველთვის სრული. ჰედერი არასდროს იკეცება ორ ხაზად და არასდროს სქროლავს — რაც არ ეტევა, მოკლდება ამ წესით, არა ელიფსისით.</p>'
+    '<p><b>სახეების კონტროლი</b>1024–1199 — <code>shortLabel</code> (ProfessionDto), ორივე ენაზე („AI film“, „Unity“); ≥1200 სრული სათაური; ტელეფონის ფურცელში ყოველთვის სრული. ჰედერი არასდროს იკეცება ორ ხაზად და არასდროს სქროლავს — რაც არ ეტევა, მოკლდება ამ წესით, არა ელიფსისით.</p>'
     '<p><b>Landscape ტელეფონი (სიმაღლე ≤500)</b>ჰედერი 48; ჰირო „ერთი ეკრანი“ აღარ არის — უბრალოდ იკეცება; მენიუს ფურცელი, ასისტენტი და ⌘K შიგნით სქროლავს 8px არით; ტოსტი ზემოთ. safe-area: ფურცელი, ასისტენტი, ტოსტი და ფუტერი env(safe-area-inset-*)-ს ითვალისწინებს.</p>'
     '<p><b>ფართო ეკრანი (1600 · 1920 · 2560)</b>კონტეინერი 1200 ცენტრში, ქაღალდი ბოლომდე; არაფერი არ იზრდება — ზომები ფიქსირებულია; ფილმის ბენდი max-height 620 და მთელ სიგანეზე; რგოლის სცენა იგივე; ასისტენტი 24px კუთხიდან. აუდიტი 19 სიგანეზე: 320 … 1920 — ყველაფერი ნული.</p>'
     '</div>'
@@ -112,8 +112,7 @@ before_section('05', NAV)
 # ---- 05 home: the hero in Georgian ------------------------------------------------------------
 KA = {
     'Onise': 'ონისე', 'Tsotskhalashvili': 'ცოცხალაშვილი', 'Onise Tsotskhalashvili': 'ონისე ცოცხალაშვილი',
-    'Work': 'ნამუშევრები', 'About': 'შესახებ', 'Contact': 'კონტაქტი', 'Menu': 'მენიუ',
-    'Fullstack': 'ფულსტეკი', 'AI filmmaker': 'AI ფილმმეიკერი', 'Unity developer': 'Unity დეველოპერი',
+    # the navigation is not translated (the user's rule): Work · About · Contact, the faces, Menu stay
     'Tbilisi · 14:32': 'თბილისი · 14:32', 'Fullstack · Tbilisi, Georgia': 'ფულსტეკი · თბილისი, საქართველო',
     'Open to work': 'ღიაა სამუშაოსთვის', 'Backend engineer': 'ბექენდ ინჟინერი', 'Tbilisi, Georgia': 'თბილისი, საქართველო',
     'Backend engineer. Systems that stay up and say why when they do not.': 'ბექენდ ინჟინერი. სისტემები, რომლებიც დგას და ამბობს, რატომ — როცა არა.',
@@ -137,8 +136,8 @@ frag = frag.replace('alt="Onise, in silhouette by a window"', 'alt="ონის
 frag = frag.replace('<div class="langs"><a class="on">EN</a><a>KA</a></div>', '<div class="langs"><a>EN</a><a class="on">KA</a></div>')
 assert 'class="on">KA' in frag, 'language switch not found'
 # 1024-1199: the faces control shows ProfessionDto.shortLabel, in both languages; the sheet draws it for Georgian.
-SHORT = {'ფულსტეკი': 'ფულსტეკი', 'AI ფილმმეიკერი': 'AI ფილმი', 'Unity დეველოპერი': 'Unity'}
-frag, n = re.subn(r'(<a class="faces__a[^"]*">)(ფულსტეკი|AI ფილმმეიკერი|Unity დეველოპერი)(</a>)',
+SHORT = {'Fullstack': 'Fullstack', 'AI filmmaker': 'AI film', 'Unity developer': 'Unity'}
+frag, n = re.subn(r'(<a class="faces__a[^"]*">)(Fullstack|AI filmmaker|Unity developer)(</a>)',
                   lambda m: m.group(1) + '<span class="l">' + m.group(2) + '</span><span class="sh">' + SHORT[m.group(2)] + '</span>' + m.group(3), frag)
 assert n == 3, n
 desk = frag.replace('<div class="screen s" style="position:relative" id="home-desk">', '<div class="screen s" style="position:relative" id="home-ka" lang="ka">', 1) + '</div>'

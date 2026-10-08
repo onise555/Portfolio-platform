@@ -14,19 +14,23 @@ def cr(a, b):
 
 # v5: the neutrals carry a trace of the cobalt, so the greys read as chosen rather than default;
 # four surfaces in the dark (bg, panel, surface, raised) that can be told apart.
-LIGHT = dict(bg='#FFFFFF', panel='#F5F6F8', surface='#FFFFFF', raised='#EEF0F3', sunk='#E4E7EB', border='#E2E4E9', control='#858A95',
+# v11: `edge` is the edge of a thing you can press - a button, a field, a chip, a brand tile - a
+# step darker than the hairline between things, so a control reads as a control on pure white
+# (and, in the dark, lifts off the surface) before the pointer reaches it; `control` stays the
+# hover edge.
+LIGHT = dict(bg='#FFFFFF', panel='#F5F6F8', surface='#FFFFFF', raised='#EEF0F3', sunk='#E4E7EB', border='#E2E4E9', edge='#CDD1D9', control='#858A95',
              ink='#0B0C0F', text='#23252B', muted='#575C68', faint='#646974', accent='#1D4ED8', accentSoft='#E8EEFF', onAccent='#FFFFFF',
              signal='#15803D', error='#C62828',
              shadow='0 1px 2px rgb(11 12 15 / .05), 0 16px 40px -24px rgb(11 12 15 / .25)',
              shadowLg='0 2px 6px rgb(11 12 15 / .06), 0 32px 80px -32px rgb(11 12 15 / .4)',
              shadowBtn='0 1px 2px rgb(11 12 15 / .05)', btnEdge='inset 0 -1px 0 rgb(0 0 0 / .14)')
-DARK = dict(bg='#0B0C10', panel='#0F1116', surface='#15171E', raised='#1E2129', sunk='#06070A', border='#272A33', control='#6F7482',
+DARK = dict(bg='#0B0C10', panel='#0F1116', surface='#15171E', raised='#1E2129', sunk='#06070A', border='#272A33', edge='#363A46', control='#6F7482',
             ink='#F4F5F8', text='#D2D5DC', muted='#A0A5B1', faint='#878D9A', accent='#8AB0FF', accentSoft='#172644', onAccent='#0B0C10',
             signal='#3DD68C', error='#FF6B6B',
             shadow='0 0 0 1px #272A33', shadowLg='0 0 0 1px #272A33, 0 32px 80px -32px rgb(0 0 0 / .8)',
             shadowBtn='none', btnEdge='inset 0 1px 0 rgb(255 255 255 / .08)')
 PALETTES = {'ink': {'light': LIGHT, 'dark': DARK}}
-SWATCHES = ('bg', 'panel', 'raised', 'border', 'control', 'faint', 'muted', 'text', 'ink', 'accent')
+SWATCHES = ('bg', 'panel', 'raised', 'border', 'edge', 'control', 'faint', 'muted', 'text', 'ink', 'accent')
 
 def block(t):
     return ''.join(f'--{k}:{v};' for k, v in t.items())
@@ -55,7 +59,7 @@ def numbers(t, mode):
     return ' · '.join(f'{names[k]} {m[k]:.1f}:1' for k in ('ink', 'text', 'muted', 'faint', 'accent', 'error', 'signal')) + f' · მკრთალი პანელზე {m["faint/panel"]:.1f}:1'
 
 def palette_names(t, mode):
-    return (f'ქაღალდი {t["bg"]} · პანელი {t["panel"]} · ქარდი {t["surface"]} · ამოწეული {t["raised"]} · კიდე {t["border"]} · აქცენტი {t["accent"]}')
+    return (f'ქაღალდი {t["bg"]} · პანელი {t["panel"]} · ქარდი {t["surface"]} · ამოწეული {t["raised"]} · ხაზი {t["border"]} · კონტროლის კიდე {t["edge"]} · hover-კიდე {t["control"]} · აქცენტი {t["accent"]}')
 
 def sprite():
     brands = json.load(io.open(os.path.join(HERE, 'brands.json'), encoding='utf-8'))
