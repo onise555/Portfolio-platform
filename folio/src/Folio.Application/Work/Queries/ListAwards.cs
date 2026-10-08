@@ -30,10 +30,16 @@ public sealed class ListAwardsHandler : IQueryHandler<ListAwardsQuery, IReadOnly
 
         var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
 
+        // The owner's own awards sit in the same list, naming no piece: a reader sorting by
+        // date sees one record, not two.
+        var own = portfolio.Awards.Select(a => new PortfolioAwardDto(
+            a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value, null, null, null));
+
         return Result<IReadOnlyList<PortfolioAwardDto>>.Ok(items
             .SelectMany(w => w.Awards.Select(a => new PortfolioAwardDto(
                 a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value,
                 w.Id.Value, w.Title, w.Slug.Value)))
+            .Concat(own)
             .OrderByDescending(a => a.ReceivedOn)
             .ThenBy(a => a.Title, StringComparer.Ordinal)
             .ToList());

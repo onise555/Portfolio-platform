@@ -68,7 +68,8 @@ public sealed record AwardDto(string Title, string Issuer, DateOnly ReceivedOn, 
 /// </summary>
 public sealed record PortfolioAwardDto(
     string Title, string Issuer, DateOnly ReceivedOn, string? Note, string? Url,
-    Guid WorkItemId, string WorkTitle, string WorkSlug);
+    // The piece it was given for; null for the owner's own awards, which name no piece.
+    Guid? WorkItemId, string? WorkTitle, string? WorkSlug);
 
 public sealed record LanguageDto(string Name, string Proficiency);
 
@@ -141,6 +142,9 @@ public sealed record PortfolioAdminDto(
     DateTimeOffset? PublishedAt, FeedbackPolicyDto FeedbackPolicy,
     // One CV per lens, as the owner shaped it - defaults filled in, so the admin screen reads
     // the portfolio once and has every tab. The same value GET /cv-settings returns.
-    CvSettingsDto? CvSettings = null);
+    CvSettingsDto? CvSettings = null,
+    // The owner's own awards - the ones that name no piece - for the editor; the public
+    // Awards route lists them beside the pieces' own.
+    IReadOnlyList<AwardDto>? Awards = null);
 
 public sealed record PortfolioSummaryDto(Guid Id, string Slug, string FullName, string? Headline, string State);

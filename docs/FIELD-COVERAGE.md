@@ -92,8 +92,8 @@ Four destinations:
 | `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
 | `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
 | `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study` — the awards this work received |
-| `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" |
-| `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to |
+| `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" when it names a piece; the owner's own awards name none |
+| `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to; null for the owner's own |
 | `FacetDto` | `type`, `code`, `game`, `film`, `sequence`, `gallery`, `design`, `provenance` | Case study › `folio-facet-panel` — type picks the panel |
 | `FacetDto` | `boards` | Case study › `folio-facet-boards` — the piece's folders of pictures, each a tab |
 | `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |

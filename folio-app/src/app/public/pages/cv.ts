@@ -158,7 +158,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                   @for (a of c.awards; track a.title + a.receivedOn) {
                     <div class="entry">
                       <p class="entry__line"><b>{{ a.title }}</b><span class="entry__when">{{ a.issuer }}, {{ a.receivedOn | date: 'yyyy' }}</span></p>
-                      <p class="entry__sub">{{ a.workTitle }}</p>
+                      @if (a.workTitle) { <p class="entry__sub">{{ a.workTitle }}</p> }
                     </div>
                   }
                 </section>

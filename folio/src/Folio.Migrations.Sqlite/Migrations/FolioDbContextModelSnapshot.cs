@@ -579,6 +579,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<long>("UpdatedAtUtc")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("_awards")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("AwardsJson");
+
                     b.Property<string>("_certificates")
                         .IsRequired()
                         .HasColumnType("TEXT")

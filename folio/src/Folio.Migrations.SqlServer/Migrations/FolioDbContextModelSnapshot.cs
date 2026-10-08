@@ -584,6 +584,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("_awards")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AwardsJson");
+
                     b.Property<string>("_certificates")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")

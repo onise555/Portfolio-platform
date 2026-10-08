@@ -66,6 +66,10 @@ public static class PortfolioPersistenceTests
                 SkillEmphasis.Create(TechnologyId.New(), SkillTier.Primary, "3 projects", SkillLevel.Advanced,
                     evidence: new[] { WorkItemId.New() }).Value
             }, clock);
+            portfolio.ReplaceAwards(new[]
+            {
+                AwardEntry.Create("Best Short", "Tbilisi Film Week", new DateOnly(2025, 5, 1)).Value
+            }, clock);
             portfolio.UpdateCvSettings(CvLens.Engineer,
                 CvLensSettings.Create("Backend engineer", projects: new[] { WorkItemId.New() },
                     attachPdfToFirstAnswer: true).Value, clock);
@@ -97,6 +101,9 @@ public static class PortfolioPersistenceTests
             Check.True(loaded.Languages.Count == 2 && loaded.Skills[0].Level == SkillLevel.Advanced,
                 "languages and skill level restored");
             Check.True(loaded.State == PublicationState.Published, "publication state restored");
+
+            Check.True(loaded.Awards.Count == 1 && loaded.Awards[0].Issuer == "Tbilisi Film Week",
+                "the owner's own awards restored");
 
             var engineer = loaded.CvSettings.For(CvLens.Engineer);
             Check.True(engineer.Headline == "Backend engineer" && engineer.Projects.Count == 1

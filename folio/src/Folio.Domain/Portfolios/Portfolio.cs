@@ -18,6 +18,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     private readonly List<ExperienceEntry> _experience = new();
     private readonly List<EducationEntry> _education = new();
     private readonly List<CertificateEntry> _certificates = new();
+    private readonly List<AwardEntry> _awards = new();
     private readonly List<LanguageSkill> _languages = new();
     private readonly List<SkillEmphasis> _skills = new();
     private readonly List<Profession> _professions = new();
@@ -86,6 +87,8 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public IReadOnlyList<ExperienceEntry> Experience => _experience;
     public IReadOnlyList<EducationEntry> Education => _education;
     public IReadOnlyList<CertificateEntry> Certificates => _certificates;
+    /// <summary>The owner's own awards - the ones that name no single piece. A piece's awards live on the piece.</summary>
+    public IReadOnlyList<AwardEntry> Awards => _awards;
     public IReadOnlyList<LanguageSkill> Languages => _languages;
     public IReadOnlyList<SkillEmphasis> Skills => _skills;
     public IReadOnlyList<Profession> Professions => _professions;
@@ -382,6 +385,24 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         _certificates.Clear();
         _certificates.AddRange(copy);
         Raise(new PortfolioContentChanged(Id, "Certificates", clock.UtcNow));
+        return Result.Ok();
+    }
+
+    public const int MaxAwards = 20;
+
+    /// <summary>
+    /// A scholarship, a jury prize for a body of work, a placement that names the person and
+    /// not a piece: these had nowhere to live, because an award was a fact about a work item.
+    /// Replaced whole, like the certificates; the Awards section and the CV list them beside
+    /// the pieces' own.
+    /// </summary>
+    public Result ReplaceAwards(IReadOnlyList<AwardEntry> entries, IDateTimeProvider clock)
+    {
+        if (entries.Count > MaxAwards)
+            return Result.Fail(new Error("portfolio.awards_limit", $"At most {MaxAwards} awards."));
+        _awards.Clear();
+        _awards.AddRange(entries);
+        Raise(new PortfolioContentChanged(Id, "Awards", clock.UtcNow));
         return Result.Ok();
     }
 

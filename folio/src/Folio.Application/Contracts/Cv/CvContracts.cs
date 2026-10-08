@@ -36,4 +36,5 @@ public sealed record CvDto(
     // the pages already showed.
     IReadOnlyList<CvAwardDto>? Awards = null);
 
-public sealed record CvAwardDto(string Title, string Issuer, DateOnly ReceivedOn, string WorkTitle);
+/// <summary><paramref name="WorkTitle"/> is null for the owner's own awards, which name no piece.</summary>
+public sealed record CvAwardDto(string Title, string Issuer, DateOnly ReceivedOn, string? WorkTitle);

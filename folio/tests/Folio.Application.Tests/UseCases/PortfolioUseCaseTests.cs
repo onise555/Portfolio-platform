@@ -83,6 +83,16 @@ public static class PortfolioUseCaseTests
             new CertificateDto("Fullstack Development", "IT Academy Step", new DateOnly(2025, 1, 15), null, null)
         }), default), "certificates replaced");
 
+        var awards = new ReplacePortfolioAwardsHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
+        Check.Ok(await awards.Handle(new ReplacePortfolioAwardsCommand(owner.Value, pf.Value, new[]
+        {
+            new AwardDto("Scholarship of the year", "TSU", new DateOnly(2023, 6, 1), "Faculty of Exact Sciences", null)
+        }), default), "the owner's own awards replaced");
+        Check.Fails(await awards.Handle(new ReplacePortfolioAwardsCommand(owner.Value, pf.Value, new[]
+        {
+            new AwardDto("", "Nobody", new DateOnly(2023, 6, 1), null, null)
+        }), default), "award.fields", "an award without a title is refused");
+
         var languages = new ReplacePortfolioLanguagesHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
         Check.Ok(await languages.Handle(new ReplacePortfolioLanguagesCommand(owner.Value, pf.Value, new[]
         {

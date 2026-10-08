@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { toProblem } from '../admin-api';
@@ -14,6 +14,7 @@ export type Skill = Schemas['SkillDto'];
 export type Award = Schemas['AwardDto'];
 export type Technology = Schemas['TechnologyDto'];
 export type WorkItemFull = Schemas['WorkItemDto'];
+type PortfolioAdmin = Schemas['PortfolioAdminDto'];
 
 /**
  * The owner's history: the lists the CV and the About page read - jobs, schooling,
@@ -70,5 +71,14 @@ export class HistoryApi {
   /** Stored newest first whatever order they are sent in. */
   replaceAwards(workItemId: string, awards: Award[]): Observable<void> {
     return this.http.put<void>(`${this.base}/work/${workItemId}/awards`, { awards }).pipe(catchError(toProblem));
+  }
+
+  /** The owner's own awards - the ones that name no piece - as the admin read carries them. */
+  portfolioAwards(portfolioId: string): Observable<Award[]> {
+    return this.http.get<PortfolioAdmin>(`${this.base}/portfolios/${portfolioId}`).pipe(map(p => p.awards ?? []), catchError(toProblem));
+  }
+
+  replacePortfolioAwards(portfolioId: string, awards: Award[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/portfolios/${portfolioId}/awards`, { awards }).pipe(catchError(toProblem));
   }
 }

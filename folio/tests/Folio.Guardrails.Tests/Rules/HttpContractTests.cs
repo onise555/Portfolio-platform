@@ -2682,6 +2682,23 @@ public static class HttpContractTests
                 },
                 "the certificates"),
 
+            ($"/api/v1/portfolios/{portfolioId}/awards",
+                new
+                {
+                    awards = new[]
+                    {
+                        new
+                        {
+                            title = "Scholarship of the year",
+                            issuer = "TSU",
+                            receivedOn = "2023-06-01",
+                            note = "Faculty of Exact Sciences",
+                            url = (string?)null,
+                        },
+                    },
+                },
+                "the owner's own awards"),
+
             ($"/api/v1/portfolios/{portfolioId}/languages",
                 new
                 {
@@ -3129,6 +3146,14 @@ public static class HttpContractTests
         // The section that gathers awards has a route to read, and it names the work each award
         // was for - without that a visitor would see "Best pipeline" and not know for what.
         var awardsPage = await app.CreateClient().GetAsync("/api/v1/public/portfolios/system-probe/awards");
+        // The owner's own award, written earlier with the rest of the history, sits beside the
+        // pieces' awards and names no piece.
+        var withOwn = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/v1/public/portfolios/system-probe/awards");
+        // Null properties are left out of the JSON, so "names no piece" is the property's absence as
+        // much as its null.
+        Check.True(withOwn.EnumerateArray().Any(a => a.GetProperty("title").GetString() == "Scholarship of the year"
+                && (!a.TryGetProperty("workTitle", out var ownTitle) || ownTitle.ValueKind == JsonValueKind.Null)),
+            "the owner's own award is listed beside the pieces', naming no piece");
         var awardsBody = awardsPage.IsSuccessStatusCode ? await awardsPage.Content.ReadAsStringAsync() : "";
         Check.True(awardsPage.IsSuccessStatusCode
                    && awardsBody.Contains("\"Best pipeline\"", StringComparison.Ordinal)
@@ -7816,6 +7841,8 @@ public static class HttpContractTests
                 new { entries = new object?[] { null } }),
             ("certificates", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/certificates",
                 new { entries = new object?[] { null } }),
+            ("the owner's awards", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/awards",
+                new { awards = new object?[] { null } }),
             ("languages", HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/languages",
                 new { entries = new object?[] { null } }),
             ("blocks", HttpMethod.Put, $"/api/v1/work/{workItemId}/blocks",

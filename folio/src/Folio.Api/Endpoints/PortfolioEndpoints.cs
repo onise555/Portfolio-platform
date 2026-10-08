@@ -154,6 +154,13 @@ public static class PortfolioEndpoints
             .WithName("ReplaceCertificates")
             .Produces(StatusCodes.Status204NoContent);
 
+        group.MapPut("/{id:guid}/awards", (Guid id, AwardsRequest r, ICurrentUser user,
+                ICommandHandler<ReplacePortfolioAwardsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReplacePortfolioAwardsCommand(actor, id, r.Awards ?? Array.Empty<AwardDto>()), ct)))
+            .WithName("ReplacePortfolioAwards")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The owner's own awards - the ones that name no single piece. A piece's awards live on the piece.");
+
         // The faces of the portfolio. "Fullstack developer" is Backend and Frontend; a game
         // studio's link shows Game first. One is the default and it is what Home shows.
         group.MapPut("/{id:guid}/professions", (Guid id, ProfessionsRequest r, ICurrentUser user,

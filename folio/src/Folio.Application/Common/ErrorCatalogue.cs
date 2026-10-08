@@ -331,6 +331,7 @@ public static class ErrorCatalogue
         new("passkey.rejected", "That passkey is not registered."),
         new("phone.invalid", "Phone must contain 7-15 digits with an optional leading +."),
         new("portfolio.already_published", "Portfolio is already published."),
+        new("portfolio.awards_limit", "At most {value} awards."),
         new("portfolio.certificates_limit", "At most 30 certificates."),
         new("portfolio.education_limit", "At most 20 education entries."),
         new("portfolio.experience_limit", "At most 20 experience entries."),

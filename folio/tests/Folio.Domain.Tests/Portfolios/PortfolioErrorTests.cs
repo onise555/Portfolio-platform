@@ -68,6 +68,13 @@ public static class PortfolioErrorTests
         var cert = CertificateEntry.Create("Fullstack", "IT Academy Step", issued).Value;
         Check.Fails(portfolio.ReplaceCertificates(Enumerable.Repeat(cert, 31).ToList(), clock),
             "portfolio.certificates_limit", "31 certificates rejected");
+        var award = AwardEntry.Create("Best Short", "Tbilisi Film Week", issued).Value;
+        Check.Fails(portfolio.ReplaceAwards(Enumerable.Repeat(award, 21).ToList(), clock),
+            "portfolio.awards_limit", "21 awards rejected");
+        Check.Ok(portfolio.ReplaceAwards(new[] { award }, clock), "the owner's own award kept");
+        Check.True(portfolio.Awards.Count == 1
+                && portfolio.DomainEvents.OfType<PortfolioContentChanged>().Any(e => e.Area == "Awards"),
+            "and the change is announced, so the cached Awards section is dropped");
         var eleven = Enumerable.Range(0, 11)
             .Select(i => LanguageSkill.Create($"Language {i}", LanguageProficiency.Native).Value).ToList();
         Check.Fails(portfolio.ReplaceLanguages(eleven, clock), "portfolio.languages_limit", "11 languages rejected");

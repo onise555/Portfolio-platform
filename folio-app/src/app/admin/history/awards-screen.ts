@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
@@ -26,13 +26,8 @@ interface AwardRow {
  * show. The issuer is required on the same terms as the title - an award nobody named is a
  * claim nobody can check.
  */
-@Component({
-  selector: 'folio-work-awards',
-  imports: [RowTools, LoadState, SaveBar],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
-  styles: HISTORY_STYLES,
-  template: `
+/** One list of awards, edited in place: the same rows for a piece's awards and for the owner's own. */
+const AWARDS_TEMPLATE = `
     <div class="awards">
       <folio-load-state [editor]="this" />
       @if (phase() === 'ready') {
@@ -64,13 +59,21 @@ interface AwardRow {
                 @if (err(i, 'note'); as e) { <p class="field-error">{{ e }}</p> }</label>
             </li>
           } @empty {
-            <li class="empty">No awards on this piece.</li>
+            <li class="empty">{{ emptyText }}</li>
           }
         </ol>
         <folio-save-bar [editor]="this" label="the awards" />
       }
     </div>
-  `
+`;
+
+@Component({
+  selector: 'folio-work-awards',
+  imports: [RowTools, LoadState, SaveBar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../admin.css',
+  styles: HISTORY_STYLES,
+  template: AWARDS_TEMPLATE
 })
 export class WorkAwards extends ListEditor<Award, AwardRow> {
   private readonly history = inject(HistoryApi);
@@ -78,6 +81,7 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
   readonly workItemId = input.required<string>();
 
   readonly max = 12;
+  readonly emptyText = 'No awards on this piece.';
   readonly noun = 'award';
   readonly plural = 'awards';
 
@@ -120,6 +124,67 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
 }
 
 /**
+ * The owner's own awards - a scholarship, a jury prize for a body of work - which name no piece.
+ * The same rows as a piece's awards, saved to the portfolio; the public Awards section and the
+ * CV list them beside the pieces' own.
+ */
+@Component({
+  selector: 'folio-portfolio-awards',
+  imports: [RowTools, LoadState, SaveBar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../admin.css',
+  styles: HISTORY_STYLES,
+  template: AWARDS_TEMPLATE
+})
+export class PortfolioAwards extends ListEditor<Award, AwardRow> {
+  private readonly history = inject(HistoryApi);
+
+  readonly portfolioId = input.required<string>();
+
+  readonly max = 20;
+  readonly emptyText = 'No awards of your own yet.';
+  readonly noun = 'award';
+  readonly plural = 'awards';
+
+  protected source(): string { return this.portfolioId(); }
+
+  protected fetch(portfolioId: string): Promise<Award[]> {
+    return firstValueFrom(this.history.portfolioAwards(portfolioId));
+  }
+
+  protected persist(portfolioId: string, entries: Award[]): Promise<void> {
+    return firstValueFrom(this.history.replacePortfolioAwards(portfolioId, entries));
+  }
+
+  /** Newest first, as the server stores them; ties keep the order they were sent in. */
+  protected override settle(rows: AwardRow[]): AwardRow[] {
+    return [...rows].sort((a, b) => b.receivedOn.localeCompare(a.receivedOn));
+  }
+
+  protected toRow(d: Award): Omit<AwardRow, 'key'> {
+    return { title: d.title, issuer: d.issuer, receivedOn: d.receivedOn, note: d.note ?? '', url: d.url ?? '' };
+  }
+
+  protected toDto(r: AwardRow): Award {
+    return { title: r.title.trim(), issuer: r.issuer.trim(), receivedOn: r.receivedOn, note: nullable(r.note), url: nullable(r.url) };
+  }
+
+  protected blank(): Omit<AwardRow, 'key'> {
+    return { title: '', issuer: '', receivedOn: '', note: '', url: '' };
+  }
+
+  protected check(r: AwardRow): RowErrors {
+    return only({
+      title: required(r.title, 120, 'Title'),
+      issuer: required(r.issuer, 120, 'Issuer'),
+      receivedOn: date(r.receivedOn, 'The date received'),
+      note: r.note.trim().length > 300 ? 'The note is at most 300 characters.' : undefined,
+      url: webUrl(r.url)
+    });
+  }
+}
+
+/**
  * Awards live on the work they were given for, not on the portfolio: a prize names a piece.
  * So this screen is the owner's work, every piece, published or not, and each one opens to its
  * own list of awards with its own Save.
@@ -130,10 +195,12 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
  */
 @Component({
   selector: 'folio-admin-awards',
-  imports: [WorkAwards, RouterLink],
+  imports: [WorkAwards, PortfolioAwards, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
+    .own { display: grid; gap: var(--folio-space-2); margin-block-end: var(--folio-space-5); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); }
+    .own__title { margin: 0; font-size: var(--folio-step-1); }
     .pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-2); }
     .piece { display: grid; gap: var(--folio-space-3); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); background: var(--folio-surface); }
     .piece--open { border-color: var(--folio-text); }
@@ -147,7 +214,7 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Awards</h1>
-          <p class="screen__lead">Prizes belong to the piece they were given for. Open a piece to edit its awards; they show newest first.</p>
+          <p class="screen__lead">Prizes belong to the piece they were given for; the ones that name no piece are your own. Each list shows newest first.</p>
         </div>
       </header>
 
@@ -170,6 +237,13 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
           </div>
         }
         @default {
+          @if (session.portfolio()?.id; as pid) {
+            <section class="own" aria-labelledby="own-awards">
+              <h2 class="own__title" id="own-awards">Your own</h2>
+              <p class="note">A scholarship, a jury prize for a body of work - awards that name no single piece.</p>
+              <folio-portfolio-awards [portfolioId]="pid" />
+            </section>
+          }
           <ul class="pieces">
             @for (w of work(); track w.id) {
               @let isOpen = open().includes(w.id);
@@ -200,7 +274,7 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
 })
 export class AwardsScreen implements Unsaved {
   private readonly admin = inject(AdminApi);
-  private readonly session = inject(AdminSession);
+  readonly session = inject(AdminSession);
 
   readonly phase = signal<'loading' | 'ready' | 'failed'>('loading');
   readonly problem = signal<string | null>(null);
@@ -212,10 +286,13 @@ export class AwardsScreen implements Unsaved {
   readonly leaving = signal<((leave: boolean) => void) | null>(null);
 
   private readonly editors = viewChildren(WorkAwards);
+  private readonly own = viewChild(PortfolioAwards);
   readonly unsavedIds = computed(() => this.editors().filter(e => e.dirty()).map(e => e.workItemId()));
   readonly unsavedTitles = computed(() => {
     const ids = this.unsavedIds();
-    return this.work().filter(w => ids.includes(w.id)).map(w => w.title).join(', ');
+    const titles = this.work().filter(w => ids.includes(w.id)).map(w => w.title);
+    if (this.own()?.dirty()) titles.unshift('your own awards');
+    return titles.join(', ');
   });
 
   constructor() {
@@ -236,7 +313,7 @@ export class AwardsScreen implements Unsaved {
   }
 
   askLeave(): boolean | Promise<boolean> {
-    if (!this.unsavedIds().length) return true;
+    if (!this.unsavedIds().length && !this.own()?.dirty()) return true;
     return new Promise<boolean>(resolve => this.leaving.set(leave => {
       this.leaving.set(null);
       resolve(leave);

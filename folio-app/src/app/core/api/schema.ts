@@ -1638,6 +1638,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{id}/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The owner's own awards - the ones that name no single piece. A piece's awards live on the piece. */
+        put: operations["ReplacePortfolioAwards"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{id}/professions": {
         parameters: {
             query?: never;
@@ -4318,7 +4335,7 @@ export interface components {
             issuer: string;
             /** Format: date */
             receivedOn: string;
-            workTitle: string;
+            workTitle?: string | null;
         };
         CvDto: {
             lens: string;
@@ -5225,6 +5242,7 @@ export interface components {
             publishedAt?: string | null;
             feedbackPolicy: components["schemas"]["FeedbackPolicyDto"];
             cvSettings?: components["schemas"]["CvSettingsDto"] | null;
+            awards?: components["schemas"]["AwardDto"][] | null;
         };
         PortfolioAwardDto: {
             title: string;
@@ -5234,9 +5252,9 @@ export interface components {
             note?: string | null;
             url?: string | null;
             /** Format: uuid */
-            workItemId: string;
-            workTitle: string;
-            workSlug: string;
+            workItemId?: string | null;
+            workTitle?: string | null;
+            workSlug?: string | null;
         };
         PortfolioExportDto: {
             /** Format: date-time */
@@ -14571,6 +14589,84 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CertificatesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReplacePortfolioAwards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwardsRequest"];
             };
         };
         responses: {

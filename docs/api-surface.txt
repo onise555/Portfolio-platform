@@ -234,6 +234,7 @@ PUT /api/v1/media/{mediaId}/rendition -> 204,400,401,403,404,409,500
 PUT /api/v1/pages/{pageId} -> 204,400,401,403,404,409,412,428,500
 PUT /api/v1/pages/{pageId}/blocks -> 200,400,401,403,404,409,500
 PUT /api/v1/pages/{pageId}/translations/{language} -> 204,400,401,403,404,409,500
+PUT /api/v1/portfolios/{id}/awards -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/certificates -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/contact -> 204,400,401,403,404,409,500
 PUT /api/v1/portfolios/{id}/cv-settings/{lens} -> 204,400,401,403,404,409,500

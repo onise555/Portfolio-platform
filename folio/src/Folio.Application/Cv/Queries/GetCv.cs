@@ -111,6 +111,7 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var awards = ordered
             .SelectMany(w => w.Awards.Select(a => new CvAwardDto(a.Title, a.Issuer, a.ReceivedOn, w.InLanguage(q.Language).Title)))
+            .Concat(portfolio.Awards.Select(a => new CvAwardDto(a.Title, a.Issuer, a.ReceivedOn, null)))
             .OrderByDescending(a => a.ReceivedOn)
             .ToList();
 
