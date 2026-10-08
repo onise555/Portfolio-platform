@@ -1,0 +1,225 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero & Ring Prototype</title>
+<meta name="description" content="Folio-ს ჰიროსა და რგოლის ცალკე პროტოტიპი ცოცხალი სახელურებით">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Noto+Sans+Georgian:wght@400..700&display=swap">
+<style>
+/*TOKENS*/
+:root { --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace; --ka: "Noto Sans Georgian", "Geist", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--panel); color: var(--text); font: 400 15px/1.55 var(--ka); -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; }
+button { font: inherit; }
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* the prototype's own chrome */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: color-mix(in oklab, var(--bg) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+.bar__t { font-weight: 600; color: var(--ink); margin-right: auto; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--raised); border-radius: 10px; }
+.seg button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 500 13px var(--font); cursor: pointer; }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding: 20px 16px 80px; max-width: 1480px; margin-inline: auto; align-items: start; }
+.stage { display: grid; gap: 10px; min-width: 0; }
+.stage__c { display: flex; justify-content: space-between; font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.screen { container: screen / inline-size; width: min(100%, var(--w, 1280px)); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg); position: relative; }
+.ctl { position: sticky; top: 64px; display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-family: var(--ka); }
+.ctl h3 { margin: 0; font-size: 15px; color: var(--ink); }
+.ctl .k { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding-top: 6px; border-top: 1px solid var(--border); }
+.ctl label { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 8px; align-items: center; font-size: 13.5px; color: var(--text); }
+.ctl label > span:first-child { display: flex; justify-content: space-between; gap: 8px; }
+.ctl label i { font: 500 11.5px var(--mono); color: var(--faint); font-style: normal; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.ctl .sw { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+.ctl .sw i { width: 34px; height: 20px; border-radius: 999px; background: var(--control); position: relative; flex: none; transition: background .15s; } .ctl .sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; } .ctl .sw input { display: none; } .ctl .sw input:checked + i { background: var(--signal); } .ctl .sw input:checked + i::after { left: 16px; }
+.ctl select { height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink); font: 500 13px var(--font); padding: 0 8px; }
+.ctl .out { font: 500 12px var(--mono); color: var(--muted); white-space: pre-wrap; padding: 10px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border); user-select: all; }
+.note { font-size: 13.5px; color: var(--muted); display: grid; gap: 6px; }
+.note b { color: var(--ink); }
+@media (max-width: 1100px) { .lab { grid-template-columns: 1fr; } .ctl { position: static; } }
+
+/*SITE*/
+
+/* ===== the prototype's variables drive the two sections ===== */
+.s .hero { grid-template-columns: minmax(0, var(--pc, 5fr)) minmax(0, var(--tc, 7fr)); gap: var(--gap, 56px); }
+.s .hero__r { margin-top: var(--step, 112px); }
+.s .hero--hang { align-items: end; } .s .hero--hang .hero__r { margin-top: 0; translate: 0 var(--hang, 64px); margin-bottom: var(--hang, 64px); }
+.s .tcard { padding: var(--pad, 32px); } .s .tcard .display { font-size: var(--thesis, 46px); }
+.s .orb__stage { height: var(--ring-h, 300px); perspective: var(--persp, 1200px); }
+.s .orbit__ring { width: var(--cw, 320px); height: var(--ch, 213px); margin: calc(var(--ch, 213px) / -2) 0 0 calc(var(--cw, 320px) / -2); transform: rotateX(var(--tilt, 0deg)) translateZ(calc(var(--r, 400px) * -1)) rotateY(var(--rot, 0deg)); }
+.s .orbit__it { transform: rotateY(calc(var(--i) * (360deg / var(--n)))) translateZ(var(--r, 400px)); }
+.s .orbit__it::after { opacity: var(--dim, .55); } .s .orbit__it.near::after { opacity: calc(var(--dim, .55) * .55); } .s .orbit__it.front::after { opacity: 0; }
+.s .orbit__it.front { scale: var(--front, 1); }
+.s.no-reflect .orbit__it.front { -webkit-box-reflect: none; } .s.no-floor .orb__stage::before { display: none; }
+.s .orb__cap { transition: opacity .2s; } .s .orb__cap.fade { opacity: 0; }
+/* a thin progress line under the caption: one hairline per cover, the current one fills over the turn */
+.s .orb__prog { display: none; gap: 4px; width: 100%; max-width: 220px; margin-top: 4px; }
+.s.prog .orb__prog { display: flex; }
+.s .orb__prog i { flex: 1; height: 2px; border-radius: 2px; background: var(--border); position: relative; overflow: hidden; }
+.s .orb__prog i::after { content: ''; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+.s .orb__prog i.done::after { transform: scaleX(1); }
+.s .orb__prog i.on::after { transform: scaleX(1); transition: transform var(--every, 4000ms) linear; }
+.s.paused .orb__prog i.on::after { transition: none; transform: scaleX(.001); }
+.s .orb__stage.drag .orbit__ring { transition: none; }
+.s .orb__stage.glide .orbit__ring { transition: transform 1.1s cubic-bezier(.1, .6, .2, 1); }
+@container screen (max-width: 900px) { .s .hero__r { margin-top: calc(var(--step, 112px) * .66); } .s .tcard .display { font-size: 32px; } .s .orb__stage { height: var(--ring-h-m, 230px); } .s .orbit__ring { width: 210px; height: 140px; margin: -70px 0 0 -105px; transform: translateZ(-280px) rotateY(var(--rot, 0deg)); } .s .orbit__it { transform: rotateY(calc(var(--i) * (360deg / var(--n)))) translateZ(280px); } }
+@container screen (max-width: 600px) { .s .hero__r { margin-top: 0; } .s .tcard .display { font-size: 30px; } }
+</style>
+
+<!--SPRITE-->
+
+<div class="bar">
+  <span class="bar__t">Folio · ჰირო და რგოლი — პროტოტიპი</span>
+  <div class="seg" id="widths"><button data-w="1280" class="on">1280</button><button data-w="1024">1024</button><button data-w="820">820</button><button data-w="600">600</button><button data-w="390">390</button></div>
+  <div class="seg" id="themes"><button data-theme="light" class="on">ღია</button><button data-theme="dark">მუქი</button></div>
+</div>
+
+<main class="lab">
+  <div class="stage">
+    <div class="stage__c"><span>Home · ჰირო და Selected work</span><span id="wlabel">1280</span></div>
+    <div class="screen s" id="screen">
+      <div class="wrap hd"><a class="hd__name">Onise<span class="hd__sur"> Tsotskhalashvili</span></a><nav class="island" aria-label="Site"><a class="island__a">Work</a><a class="island__a">About</a><a class="island__a">Contact</a></nav><div class="hd__tools"><div class="faces"><a class="faces__a on">Fullstack</a><a class="faces__a">AI filmmaker</a><a class="faces__a">Unity developer</a></div><div class="langs"><a class="on">EN</a><a>KA</a></div><button class="ibtn js-theme" aria-label="Dark"><svg class="i"><use href="#i-moon"/></svg></button><button class="hd__menu">Menu</button></div></div>
+
+      <section class="wrap hero" id="hero">
+        <div class="hero__l"><div class="pcard"><div class="pcard__img"><img src="img/portrait.jpg" alt=""></div><div class="pcard__cap"><span class="meta"><b>Onise Tsotskhalashvili</b></span><span class="meta">Tbilisi · 14:32</span></div></div>
+          <div class="hero__id"><p class="meta"><b>Onise Tsotskhalashvili</b></p><p class="small muted">Fullstack · Tbilisi, Georgia</p><p class="hero__free"><i class="dot"></i>Open to work</p></div>
+          <div class="hero__links"><a class="tile" aria-label="GitHub"><svg><use href="#b-github"/></svg></a><a class="tile" aria-label="LinkedIn"><svg><use href="#b-linkedin"/></svg></a><a class="tile" aria-label="YouTube"><svg><use href="#b-youtube"/></svg></a><a class="tile" aria-label="Telegram"><svg><use href="#b-telegram"/></svg></a></div></div>
+        <div class="hero__r"><div class="tcard"><p class="meta"><b>Fullstack</b><i>·</i>Backend engineer<span class="meta__city"><i>·</i>Tbilisi, Georgia</span></p>
+          <h1 class="display">Backend engineer. Systems that stay up and say why when they do not.</h1>
+          <p class="lead">I build backends in .NET that explain themselves: stable error codes, audit trails, guardrails that fail the build before the deploy.</p>
+          <div class="hero__btns"><a class="btn btn--primary">See the work <svg class="i"><use href="#i-arrow"/></svg></a><a class="btn">Get in touch</a></div>
+          <p class="hero__free"><i class="dot"></i>Open to backend roles and to short film commissions from spring 2027.</p></div>
+          <div class="hero__faces"><span class="meta">Viewing as</span><div class="chips"><span class="chip on">Fullstack</span><span class="chip">AI filmmaker</span><span class="chip">Unity developer</span></div></div></div>
+      </section>
+
+      <section class="wrap sec"><div class="sec__h"><h2 class="h2">Selected work</h2><a class="lnk">All 7 pieces <svg class="i"><use href="#i-arrow"/></svg></a></div>
+        <div class="orb"><div class="orb__stage js-orbit" id="orbit"><div class="orbit__ring"></div><div class="orbit__edge"></div></div>
+          <div class="orb__cap js-cap"><span class="meta js-m"></span><h3 class="h2 js-t"></h3><p class="muted js-s"></p>
+            <div class="orb__nav"><a class="btn btn--small">Read the case study <svg class="i"><use href="#i-arrow"/></svg></a><span class="orb__arrows"><button class="btn btn--icon btn--small js-prev" aria-label="Previous"><svg class="i"><use href="#i-left"/></svg></button><button class="btn btn--icon btn--small js-next" aria-label="Next"><svg class="i"><use href="#i-right"/></svg></button></span><span class="meta js-n"></span></div>
+            <div class="orb__prog js-prog"></div></div></div>
+      </section>
+      <div style="height:48px"></div>
+    </div>
+  </div>
+
+  <aside class="ctl">
+    <h3>სახელურები</h3>
+    <span class="k">კიბე</span>
+    <label><span>საფეხური <i id="v-step">112</i></span><input type="range" id="step" min="40" max="200" step="4" value="112"></label>
+    <label class="sw"><input type="checkbox" id="hang"><i></i>ქვედა კიდით გასწორება (ქარდი პორტრეტზე ქვემოთ ჩამოდის)</label>
+    <label><span>რამდენით ჩამოდის <i id="v-hang">64</i></span><input type="range" id="hangv" min="0" max="160" step="4" value="64"></label>
+    <label><span>შუალედი <i id="v-gap">56</i></span><input type="range" id="gap" min="24" max="96" step="4" value="56"></label>
+    <label><span>პორტრეტის სვეტი <i id="v-pc">5 / 12</i></span><input type="range" id="pc" min="4" max="6" step="1" value="5"></label>
+    <label><span>თეზისი <i id="v-thesis">46</i></span><input type="range" id="thesis" min="36" max="56" step="1" value="46"></label>
+    <label><span>ქარდის შიგნით <i id="v-pad">32</i></span><input type="range" id="pad" min="20" max="48" step="2" value="32"></label>
+
+    <span class="k">რგოლი</span>
+    <label><span>ყდები <i id="v-n">7</i></span><input type="range" id="n" min="5" max="11" step="1" value="7"></label>
+    <label><span>სცენა <i id="v-rh">300</i></span><input type="range" id="rh" min="240" max="420" step="10" value="300"></label>
+    <label><span>რადიუსი <i id="v-r">400</i></span><input type="range" id="r" min="300" max="560" step="10" value="400"></label>
+    <label><span>ყდის სიგანე <i id="v-cw">320</i></span><input type="range" id="cw" min="240" max="400" step="10" value="320"></label>
+    <label><span>პერსპექტივა <i id="v-persp">1200</i></span><input type="range" id="persp" min="700" max="2000" step="50" value="1200"></label>
+    <label><span>დახრა (მაგიდა) <i id="v-tilt">0</i></span><input type="range" id="tilt" min="0" max="14" step="1" value="0"></label>
+    <label><span>უკანა ყდების ჩაბნელება <i id="v-dim">55</i></span><input type="range" id="dim" min="0" max="80" step="5" value="55"></label>
+    <label><span>წინა ყდის ზომა <i id="v-front">1.00</i></span><input type="range" id="front" min="100" max="112" step="1" value="100"></label>
+    <label><span>ავტო-ტრიალი <i id="v-every">4 s</i></span><input type="range" id="every" min="0" max="8000" step="500" value="4000"></label>
+    <label class="sw"><input type="checkbox" id="reflect" checked><i></i>ანარეკლი წინა ყდის ქვეშ</label>
+    <label class="sw"><input type="checkbox" id="floor" checked><i></i>იატაკის ჩრდილი</label>
+    <label class="sw"><input type="checkbox" id="prog"><i></i>პროგრესის ხაზი (ჰეარლაინები, არა წერტილები)</label>
+    <label class="sw"><input type="checkbox" id="inertia" checked><i></i>გათრევის ინერცია (გაშვებისას კიდევ ტრიალდება და ჯდება)</label>
+    <label class="sw"><input type="checkbox" id="fade" checked><i></i>ტექსტის გადასვლა ყდის ცვლილებისას</label>
+
+    <span class="k">არჩეული მნიშვნელობები</span>
+    <div class="out" id="out"></div>
+    <div class="note"><b>როგორ:</b> სიგანე ზემოთ (1280 → 390); ღია/მუქი. რგოლი — გაითრიე, დააჭირე ყდას, ისრები, კლავიშები ← →; hover-ზე ჩერდება. რაც მოგეწონება, „არჩეული მნიშვნელობები“ დამიკოპირე — ზუსტად ის ჩაიწერება ფურცელსა და კოდში.</div>
+  </aside>
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement, screen = document.getElementById('screen');
+  var items = [
+    ['folio', 'Folio', 'Code · 2026 · Backend', 'This site. A multi-tenant portfolio platform whose backend is the proof of the engineering it presents.'],
+    ['relay', 'Relay', 'Code · 2026', 'One notification gateway for three products: Telegram, email and push behind a single outbox.'],
+    ['ledger', 'Ledger', 'Code · 2026', 'Double-entry bookkeeping for a studio that had none. Settlement went from three days to one.'],
+    ['harbour', 'Harbour', 'Film · 1:30', 'A ninety-second explainer for a port logistics startup. Generated footage, real numbers.'],
+    ['signal-loss', 'Signal Loss', 'Film · 11 min', 'A lighthouse keeper stops hearing the shipping forecast. Eleven minutes from four hundred generated takes.'],
+    ['lantern-run', 'Lantern Run', 'Game · 48 h jam', 'Carry a lantern through a cave that only exists where the light falls.'],
+    ['tbilisi-type', 'Tbilisi Type', 'Design · Gallery', 'Three posters, one Georgian letter each, for a type fair.'],
+    ['harbour', 'Harbour · Cut 2', 'Film · 1:30', 'The second cut, with the voice-over recorded on the pier.'],
+    ['relay', 'Relay · Dashboard', 'Code · 2026', 'The delivery board: every message, every retry, in one table.'],
+    ['ledger', 'Ledger · Mobile', 'Code · 2026', 'The same ledger on a phone, for the people who count the cash.'],
+    ['folio', 'Folio · Admin', 'Code · 2026', 'The owner’s side: every endpoint behind a button.']
+  ];
+
+  // ---- theme and width
+  function setTheme(t) { root.setAttribute('data-theme', t); document.querySelectorAll('#themes button').forEach(function (b) { b.classList.toggle('on', b.dataset.theme === t); }); document.querySelectorAll('.js-theme use').forEach(function (u) { u.setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon'); }); }
+  setTheme('light');
+  document.querySelectorAll('#themes button').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.theme); }); });
+  document.querySelectorAll('.js-theme').forEach(function (b) { b.addEventListener('click', function () { setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); }); });
+  document.querySelectorAll('#widths button').forEach(function (b) { b.addEventListener('click', function () { document.querySelectorAll('#widths button').forEach(function (x) { x.classList.toggle('on', x === b); }); screen.style.setProperty('--w', b.dataset.w + 'px'); document.getElementById('wlabel').textContent = b.dataset.w; }); });
+
+  // ---- the controls write CSS variables on the screen
+  var vars = { step: 'px', gap: 'px', thesis: 'px', pad: 'px', rh: 'px', r: 'px', cw: 'px', persp: 'px', tilt: 'deg', hangv: 'px' };
+  var names = { step: '--step', gap: '--gap', thesis: '--thesis', pad: '--pad', rh: '--ring-h', r: '--r', cw: '--cw', persp: '--persp', tilt: '--tilt', hangv: '--hang' };
+  function $(id) { return document.getElementById(id); }
+  function apply() {
+    Object.keys(vars).forEach(function (k) { var v = $(k).value; screen.style.setProperty(names[k], v + vars[k]); var lab = $('v-' + k.replace('hangv', 'hang')); if (lab) lab.textContent = v; });
+    screen.style.setProperty('--ch', Math.round($('cw').value * 2 / 3) + 'px');
+    screen.style.setProperty('--pc', $('pc').value + 'fr'); screen.style.setProperty('--tc', (12 - $('pc').value) + 'fr'); $('v-pc').textContent = $('pc').value + ' / 12';
+    screen.style.setProperty('--dim', $('dim').value / 100); $('v-dim').textContent = $('dim').value;
+    screen.style.setProperty('--front', ($('front').value / 100).toFixed(2)); $('v-front').textContent = ($('front').value / 100).toFixed(2);
+    screen.style.setProperty('--every', $('every').value + 'ms'); $('v-every').textContent = $('every').value == 0 ? 'off' : ($('every').value / 1000) + ' s';
+    $('hero').classList.toggle('hero--hang', $('hang').checked);
+    screen.classList.toggle('no-reflect', !$('reflect').checked); screen.classList.toggle('no-floor', !$('floor').checked); screen.classList.toggle('prog', $('prog').checked);
+    ring.every = +$('every').value; ring.inertia = $('inertia').checked; ring.fade = $('fade').checked; ring.restart();
+    $('out').textContent = 'კიბე: ' + ($('hang').checked ? 'ქვედა კიდით, ჩამოდის ' + $('hangv').value : 'საფეხური ' + $('step').value) + ' · შუალედი ' + $('gap').value + ' · სვეტი ' + $('pc').value + '/12 · თეზისი ' + $('thesis').value + ' · ქარდი ' + $('pad').value +
+      '\nრგოლი: ყდები ' + $('n').value + ' · სცენა ' + $('rh').value + ' · რადიუსი ' + $('r').value + ' · ყდა ' + $('cw').value + '×' + Math.round($('cw').value * 2 / 3) + ' · პერსპექტივა ' + $('persp').value + ' · დახრა ' + $('tilt').value + '° · ჩაბნელება ' + $('dim').value + '% · წინა ' + ($('front').value / 100).toFixed(2) + ' · ავტო ' + ($('every').value / 1000) + 's' +
+      '\nანარეკლი ' + ($('reflect').checked ? 'კი' : 'არა') + ' · იატაკი ' + ($('floor').checked ? 'კი' : 'არა') + ' · პროგრესი ' + ($('prog').checked ? 'კი' : 'არა') + ' · ინერცია ' + ($('inertia').checked ? 'კი' : 'არა') + ' · ტექსტის გადასვლა ' + ($('fade').checked ? 'კი' : 'არა');
+  }
+
+  // ---- the ring: drag with inertia, snap, keys, click, auto-turn with a visible countdown, caption crossfade
+  var o = $('orbit'), ringEl = o.querySelector('.orbit__ring'), cap = document.querySelector('.js-cap'), prog = document.querySelector('.js-prog');
+  var ring = { n: 7, i: 0, rot: 0, timer: null, every: 4000, inertia: true, fade: true, hover: false };
+  function build() {
+    ring.n = +$('n').value; $('v-n').textContent = ring.n; o.style.setProperty('--n', ring.n);
+    ringEl.innerHTML = items.slice(0, ring.n).map(function (it, k) { return '<div class="orbit__it" style="--i:' + k + '"><img src="img/' + it[0] + '.jpg" alt="" draggable="false"></div>'; }).join('');
+    prog.innerHTML = items.slice(0, ring.n).map(function () { return '<i></i>'; }).join('');
+    ringEl.querySelectorAll('.orbit__it').forEach(function (it, k) { it.addEventListener('click', function () { if (!moved) { if (k === ring.i) return; go(k); ring.restart(); } }); });
+    go(0, true);
+  }
+  function paint(instant) {
+    ringEl.style.setProperty('--rot', ring.rot + 'deg');
+    var its = ringEl.querySelectorAll('.orbit__it'), n = ring.n;
+    its.forEach(function (it, k) { var d = Math.min((k - ring.i + n) % n, (ring.i - k + n) % n); it.classList.toggle('front', d === 0); it.classList.toggle('near', d === 1); });
+    var it = items[ring.i];
+    var write = function () { cap.querySelector('.js-t').textContent = it[1]; cap.querySelector('.js-m').textContent = it[2]; cap.querySelector('.js-s').textContent = it[3]; cap.querySelector('.js-n').textContent = (ring.i + 1) + ' / ' + n; cap.classList.remove('fade'); };
+    if (ring.fade && !instant) { cap.classList.add('fade'); setTimeout(write, 180); } else write();
+    prog.querySelectorAll('i').forEach(function (b, k) { b.classList.toggle('done', k < ring.i); b.classList.remove('on'); });
+    requestAnimationFrame(function () { var cur = prog.querySelectorAll('i')[ring.i]; if (cur) { cur.classList.remove('done'); cur.classList.add('on'); } });
+  }
+  function go(k, instant) { var n = ring.n; ring.i = ((k % n) + n) % n; var step = 360 / n; var target = -ring.i * step; while (target - ring.rot > 180) target -= 360; while (target - ring.rot < -180) target += 360; ring.rot = target; paint(instant); }
+  ring.restart = function () { clearInterval(ring.timer); ring.timer = null; screen.classList.toggle('paused', ring.every === 0 || ring.hover); if (ring.every > 0 && !ring.hover && !matchMedia('(prefers-reduced-motion: reduce)').matches) ring.timer = setInterval(function () { go(ring.i + 1); }, ring.every); paint(true); };
+  cap.querySelector('.js-prev').addEventListener('click', function () { go(ring.i - 1); ring.restart(); });
+  cap.querySelector('.js-next').addEventListener('click', function () { go(ring.i + 1); ring.restart(); });
+  var down = null, moved = false, vel = 0, lastX = 0, lastT = 0;
+  o.addEventListener('pointerdown', function (e) { down = { x: e.clientX, rot: ring.rot }; moved = false; vel = 0; lastX = e.clientX; lastT = performance.now(); o.classList.add('drag'); o.classList.remove('glide'); o.setPointerCapture(e.pointerId); clearInterval(ring.timer); ring.timer = null; screen.classList.add('paused'); });
+  o.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x; if (Math.abs(dx) > 4) moved = true; var now = performance.now(); vel = (e.clientX - lastX) / Math.max(1, now - lastT); lastX = e.clientX; lastT = now; ring.rot = down.rot + dx * 0.35; ringEl.style.setProperty('--rot', ring.rot + 'deg'); });
+  function up() {
+    if (!down) return; down = null; o.classList.remove('drag');
+    var step = 360 / ring.n, extra = ring.inertia ? vel * 0.35 * 260 : 0; // the throw keeps turning for ~260 ms worth of motion
+    var target = Math.round((ring.rot + extra) / step) * step;
+    ring.i = (((-Math.round(target / step)) % ring.n) + ring.n) % ring.n; ring.rot = target;
+    o.classList.add('glide'); paint(); setTimeout(function () { o.classList.remove('glide'); }, 1100);
+    ring.restart();
+  }
+  o.addEventListener('pointerup', up); o.addEventListener('pointercancel', up);
+  o.addEventListener('mouseenter', function () { ring.hover = true; ring.restart(); }); o.addEventListener('mouseleave', function () { ring.hover = false; if (!down) ring.restart(); });
+  o.tabIndex = 0; o.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { go(ring.i - 1); ring.restart(); e.preventDefault(); } if (e.key === 'ArrowRight') { go(ring.i + 1); ring.restart(); e.preventDefault(); } });
+
+  document.querySelectorAll('.ctl input, .ctl select').forEach(function (el) { el.addEventListener('input', function () { if (el.id === 'n') build(); apply(); }); });
+  build(); apply();
+})();
+</script>
