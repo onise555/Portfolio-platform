@@ -57,6 +57,11 @@ type Store = NonNullable<GameFacet['stores']>[number];
       </div>
     </fieldset>
 
+    <div class="row row--2">
+      <div class="field"><span class="field__label">Trailer <em>optional - the game moving, shown before the facts about it</em></span>
+        <folio-media-picker [value]="value().trailerId ?? null" [kinds]="['Video']" label="The trailer" (picked)="patch({ trailerId: $event?.id ?? null })" /></div>
+    </div>
+
     <div class="row row--3">
       <label class="field"><span class="field__label">Where it stands</span>
         <select class="input" (change)="patch({ status: raw($event) })">

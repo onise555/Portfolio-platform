@@ -344,6 +344,7 @@ export class AdminShell {
         { label: 'Skills', path: '/admin/history/skills' },
         { label: 'Languages', path: '/admin/history/languages' },
         { label: 'Awards', path: '/admin/history/awards' },
+        { label: 'CV', path: '/admin/history/cv' },
         { label: 'Fill from a CV', path: '/admin/studio/cv-import' }
       ] },
       { key: 'pages', label: 'Pages', icon: 'page', path: '/admin/pages', tabs: [

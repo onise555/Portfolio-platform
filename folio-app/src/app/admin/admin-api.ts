@@ -12,6 +12,9 @@ export type CurrentUser = Schemas['CurrentUserDto'];
 export type SignIn = Schemas['SignInRequest'];
 export type PortfolioSummary = Schemas['PortfolioSummaryDto'];
 export type PortfolioAdmin = Schemas['PortfolioAdminDto'];
+export type CvSettings = Schemas['CvSettingsDto'];
+export type CvLensSettings = Schemas['CvLensSettingsRequest'];
+export type CvSectionSetting = Schemas['CvSectionSettingDto'];
 type MediaUploadReceipt = Schemas['MediaUploadDto'];
 export type CreateWork = Schemas['CreateWorkItemRequest'];
 export type WorkBasics = Schemas['UpdateWorkBasicsRequest'];
@@ -57,6 +60,16 @@ export class AdminApi {
 
   portfolio(id: string): Observable<PortfolioAdmin> {
     return this.http.get<PortfolioAdmin>(`${this.base}/portfolios/${id}`).pipe(catchError(toProblem));
+  }
+
+  /** Every lens's CV, shaped or default, so the screen has no empty tab. */
+  cvSettings(id: string): Observable<CvSettings> {
+    return this.http.get<CvSettings>(`${this.base}/portfolios/${id}/cv-settings`).pipe(catchError(toProblem));
+  }
+
+  /** One lens's CV: headline, the parts in print order, the pieces put forward (picked, never typed), the PDF on the first answer. */
+  updateCvSettings(id: string, lens: string, body: CvLensSettings): Observable<void> {
+    return this.http.put<void>(`${this.base}/portfolios/${id}/cv-settings/${lens}`, body).pipe(catchError(toProblem));
   }
 
   updateProfile(id: string, body: UpdateProfile): Observable<void> {
