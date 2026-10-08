@@ -9,8 +9,9 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { MediaPicker } from '../shared/media-picker';
 import { MEDIA_LIMITS, MediaApi, MediaAsset, sha256 } from './media-api';
+import { UsageRef, usageField, usageKind, usageLink, usageTitle } from '../shared/usages';
 
-type Section = 'alt' | 'frame' | 'library' | 'delete' | 'poster' | 'captions';
+type Section = 'alt' | 'frame' | 'library' | 'delete' | 'poster' | 'captions' | 'replace' | 'usages';
 type Note = { text: string; bad: boolean };
 type Filing = { title: string; originalFileName: string; checksum: string; license: string; attribution: string };
 
@@ -23,6 +24,10 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
  * typed in another part. The original's name and its fingerprint (the SHA-256 the API keeps to
  * spot a duplicate) are read from the original file when the owner picks it - computed here,
  * nothing uploaded - never typed. Leaving with unsaved alt text or record asks first.
+ *
+ * Where it is used is listed by name, each a link to the screen that changes it, so a file that
+ * cannot be deleted says why. Replacing the file keeps the asset - its id, alt text, record and
+ * every place that uses it - and puts new bytes behind it; the sizes are made again.
  *
  * The rendition record - storage keys and content types, a repair tool - is not on this page; it
  * lives in `media-rendition-record.ts` for a System screen. Deleting asks twice, and says first
@@ -129,6 +134,38 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
           }
         </section>
 
+        <div class="row row--2">
+          <section class="panel">
+            <h2 class="panel__title">Where it is used <em class="note">{{ usages() ? usageCount() : '' }}</em></h2>
+            @if (usages(); as list) {
+              @if (list.length) {
+                <ul class="uses">
+                  @for (u of list; track u.kind + u.id + (u.field ?? '')) {
+                    <li>
+                      <span class="uses__kind">{{ kindWord(u) }}</span>
+                      <span class="uses__what">@if (link(u); as to) { <a [routerLink]="to">{{ titleOf(u) }}</a> } @else { {{ titleOf(u) }} }@if (fieldWord(u); as w) { <small class="note">{{ w }}</small> }</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty">Nothing uses it. It can be deleted.</p>
+              }
+            } @else if (notes()['usages']; as n) {
+              <div class="actions"><p class="note note--bad" role="status">{{ n.text }}</p><button class="button button--quiet" type="button" (click)="loadUsages(m.id)">Try again</button></div>
+            } @else {
+              <p class="empty" role="status">Looking for where it is used…</p>
+            }
+          </section>
+
+          <section class="panel">
+            <h2 class="panel__title">Replace the file <em class="note">same kind, same place everywhere</em></h2>
+            <p class="note">Every place that uses it shows the new file, with the same alt text and record. The sizes are made again; the old file's address stops working, so no browser keeps showing it.</p>
+            <label class="field"><span class="field__label">New {{ m.kind === 'Video' ? 'video' : m.kind === 'Model' ? '3D model' : 'picture' }} <em>up to 25 MB</em></span>
+              <input class="input" type="file" [attr.accept]="acceptFor(m.kind)" (change)="replace(m, $event)" [disabled]="busy()" /></label>
+            @if (notes()['replace']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+          </section>
+        </div>
+
         <section class="panel">
           <h2 class="panel__title">Your record <em class="note">for you; the site does not show it</em></h2>
           <div class="row row--2">
@@ -185,6 +222,12 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
     .facts dt { color: var(--folio-text-muted); }
     .facts dd { margin: 0; }
     .panel__title em { font-size: var(--folio-step--1); font-weight: 400; font-style: normal; }
+    .uses { list-style: none; margin: 0; padding: 0; display: grid; }
+    .uses li { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); gap: var(--folio-space-3); align-items: baseline; padding-block: 10px; border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); }
+    .uses li:last-child { border-block-end: 0; }
+    .uses__kind { color: var(--folio-text-muted); overflow-wrap: anywhere; }
+    .uses__what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-inline-size: 0; overflow-wrap: anywhere; }
+    .uses__what a { display: inline-flex; align-items: center; min-block-size: 24px; }
   `
 })
 export class MediaDetail {
@@ -201,6 +244,9 @@ export class MediaDetail {
   readonly busy = signal(false);
   readonly notes = signal<Partial<Record<Section, Note>>>({});
   readonly confirmDelete = signal(false);
+  /** Where the file is used; null until read. */
+  readonly usages = signal<UsageRef[] | null>(null);
+  readonly usageCount = computed(() => count(this.usages()?.length ?? 0, 'place'));
 
   readonly alt = signal('');
   readonly filing = signal<Filing>({ title: '', originalFileName: '', checksum: '', license: '', attribution: '' });
@@ -226,6 +272,8 @@ export class MediaDetail {
 
   private async load(id: string): Promise<void> {
     this.loadError.set(null);
+    this.usages.set(null);
+    void this.loadUsages(id);
     try { this.show(await firstValueFrom(this.api.get(id))); } catch (e) {
       this.loadError.set((e as ApiProblem).status === 404 ? 'There is no such file in the library. It may have been deleted.' : `The file could not be read: ${text(e)}`);
     }
@@ -241,6 +289,38 @@ export class MediaDetail {
     this.asset.set(m);
     if (!keepAlt) this.alt.set(m.altText ?? '');
     if (!keepFiling) this.filing.set({ title: m.title ?? '', originalFileName: m.originalFileName ?? '', checksum: m.checksum ?? '', license: m.license ?? '', attribution: m.attribution ?? '' });
+  }
+
+  async loadUsages(id: string): Promise<void> {
+    this.notes.update(n => ({ ...n, usages: undefined }));
+    try { this.usages.set(await firstValueFrom(this.api.usages(id))); }
+    catch (e) { this.notes.update(n => ({ ...n, usages: { text: `Where it is used could not be read: ${text(e)}`, bad: true } })); }
+  }
+
+  link(u: UsageRef): string[] | null { return usageLink(u); }
+  kindWord(u: UsageRef): string { return usageKind(u); }
+  fieldWord(u: UsageRef): string { return usageField(u); }
+  titleOf(u: UsageRef): string { return usageTitle(u); }
+
+  acceptFor(kind: string): string {
+    return kind === 'Video' ? 'video/mp4,video/webm,video/quicktime' : kind === 'Model' ? '.glb,.gltf,model/gltf-binary,model/gltf+json' : 'image/*';
+  }
+
+  /** New bytes behind the same asset; the screen then shows what the server stored. */
+  async replace(m: MediaAsset, e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      this.notes.update(n => ({ ...n, replace: { text: 'That file is over 25 MB. Upload it as a new file instead, then point the places that use this one at it.', bad: true } }));
+      return;
+    }
+    await this.run('replace', async () => {
+      this.show(await firstValueFrom(this.api.replaceFile(m.id, file)), 'replace');
+      void this.loadUsages(m.id);
+      this.ok('replace', `Replaced with ${file.name}. Every place that uses it now shows the new file.`);
+    });
   }
 
   usageText(m: MediaAsset): string {

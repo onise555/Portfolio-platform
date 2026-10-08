@@ -134,29 +134,7 @@ export function toFieldProblem(e: unknown): FieldProblem {
   return { field: fieldOf(code), text: problemText(e) };
 }
 
-/** Where in the admin a usage is edited, by the kind of thing the API says it is; null when there is no screen for it. */
-export function usageLink(u: Usage): string[] | null {
-  switch (u.kind.toLowerCase().replace(/[^a-z]/g, '')) {
-    case 'work': case 'workitem': case 'piece': case 'facet': return ['/admin/work', u.id];
-    case 'page': return ['/admin/pages', u.id];
-    case 'thread': case 'throughline': return ['/admin/threads', u.id];
-    case 'section': return ['/admin/site/sections'];
-    case 'profession': case 'face': case 'portfolio': case 'skill': return ['/admin/profile'];
-    case 'sharelink': return ['/admin/share-links', u.id];
-    case 'experience': return ['/admin/history/experience'];
-    default: return null;
-  }
-}
-
-/** What a usage is, in a word the owner uses. */
-export function usageKind(u: Usage): string {
-  const k = u.kind.toLowerCase().replace(/[^a-z]/g, '');
-  const words: Record<string, string> = {
-    work: 'Piece', workitem: 'Piece', piece: 'Piece', facet: 'Piece', page: 'Page', thread: 'Throughline', throughline: 'Throughline',
-    section: 'Section', profession: 'Face', face: 'Face', portfolio: 'Profile', skill: 'Skill', sharelink: 'Share link', experience: 'Experience'
-  };
-  return words[k] ?? u.kind.replace(/([a-z])([A-Z])/g, '$1 $2');
-}
+export { usageKind, usageLink } from '../shared/usages';
 
 const nullIfBlank = (s: string): string | null => (s.trim() ? s.trim() : null);
 

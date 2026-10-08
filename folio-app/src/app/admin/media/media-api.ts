@@ -4,6 +4,7 @@ import { Observable, catchError } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
 import { toProblem } from '../admin-api';
+import type { UsageRef } from '../shared/usages';
 
 type Schemas = components['schemas'];
 export type MediaAsset = Schemas['MediaAssetDto'];
@@ -49,6 +50,21 @@ export class MediaApi {
 
   get(id: string): Observable<MediaAsset> {
     return this.http.get<MediaAsset>(`${this.base}/media/${id}`).pipe(catchError(toProblem));
+  }
+
+  /** Every place that holds the file, the bin included; empty means it can be deleted. */
+  usages(id: string): Observable<UsageRef[]> {
+    return this.http.get<UsageRef[]>(`${this.base}/media/${id}/usages`).pipe(catchError(toProblem));
+  }
+
+  /**
+   * A new file behind the same asset: the id, alt text, record and every place that uses it stay;
+   * the bytes, size, type and sizes made from it are the new file's. Same kind only.
+   */
+  replaceFile(id: string, file: File): Observable<MediaAsset> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.put<MediaAsset>(`${this.base}/media/${id}/file`, form).pipe(catchError(toProblem));
   }
 
   /** Registers an object already in storage. Answers the new id. Images need alt text. */
