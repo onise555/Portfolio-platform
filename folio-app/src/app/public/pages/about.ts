@@ -13,9 +13,8 @@ import { PageState } from './page-state';
  * be long, because whoever came here wants all of it.
  *
  * The page title and the CV button; then the opening - the portrait in its mat beside "Who I am"
- * and the availability line (the About section in full); then, on a wide screen, an index of the
- * sections that stays under the header ("Experience · Education · …"), and the sections in the
- * owner's order. "Print CV" goes to the same history reordered by the lens and set to print.
+ * and the availability line (the About section in full); then the sections in the owner's order,
+ * one after another - the page is short enough to scroll, so it carries no index of itself. "Print CV" goes to the same history reordered by the lens and set to print.
  */
 @Component({
   selector: 'folio-about',
@@ -28,7 +27,7 @@ import { PageState } from './page-state';
         <a class="folio-button about__cv" routerLink="/cv" [queryParams]="site.carried()"><folio-icon name="print" />Print CV</a>
       </header>
       <folio-section-host [portfolio]="p" density="full" [only]="opening" />
-      <folio-section-host [portfolio]="p" density="full" [only]="kinds" [index]="true" />
+      <folio-section-host [portfolio]="p" density="full" [only]="kinds" />
     } @else {
       <folio-page-state [problem]="site.problem()" loading="Loading the profile…" shape="profile" />
     }
