@@ -249,7 +249,7 @@ const GEOMETRY = `
       line-height: 1.2;
       white-space: nowrap;
     }
-    .card__chip-words { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+    .card__chip-words { min-inline-size: 0; overflow-wrap: anywhere; }
     .card__kind { display: var(--card-tags, inline-flex); inset-inline-start: 12px; inset-block-end: 12px; }
     .card__kind folio-icon { inline-size: 14px; block-size: 14px; vertical-align: 0; flex-shrink: 0; }
     .card__award { inset-inline-end: 12px; inset-block-start: 12px; }

@@ -79,15 +79,15 @@ import { LocalTime } from './local-time';
   styles: `
     :host {
       display: block;
-      margin-block-start: var(--folio-section);
+      margin-block-start: 48px;
       border-block-start: 1px solid var(--folio-border);
-      padding-block: 48px 24px;
+      padding-block: 40px 24px;
     }
-    @media (min-width: 960px) { :host { padding-block-start: 56px; } }
+    @media (min-width: 960px) { :host { margin-block-start: 64px; padding-block-start: 56px; } }
 
     .footer__inner {
       display: grid;
-      gap: 36px;
+      gap: 32px;
       inline-size: 100%;
       max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
       margin-inline: auto;
@@ -137,7 +137,7 @@ import { LocalTime } from './local-time';
     .footer__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     .footer__side { display: grid; gap: 14px; justify-items: start; }
-    @media (min-width: 760px) { .footer__side { justify-items: end; } }
+    @media (min-width: 760px) { .footer__side { justify-items: end; } .footer__small { padding-inline-end: 184px; } }
     .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
     .footer__social { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
     .footer__social:hover { translate: 0 var(--folio-hover-lift); }
@@ -158,6 +158,7 @@ import { LocalTime } from './local-time';
     .footer__time { font-size: 0.8125rem; }
 
     /* The one small line. */
+    /* The small line keeps the assistant's corner free: a 48px button on a phone, the pill above 760. */
     .footer__small {
       display: flex;
       flex-wrap: wrap;
@@ -165,6 +166,7 @@ import { LocalTime } from './local-time';
       justify-content: space-between;
       gap: 8px 24px;
       padding-block-start: 20px;
+      padding-inline-end: 64px;
       border-block-start: 1px solid var(--folio-border);
       font-size: 0.8125rem;
       color: var(--folio-text-faint);

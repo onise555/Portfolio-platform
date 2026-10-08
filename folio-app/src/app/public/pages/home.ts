@@ -15,6 +15,7 @@ import { forEngineers } from '../sections/hero';
 import { PlatformSection } from '../sections/platform-section';
 import { SectionHost } from '../sections/section-host';
 import { PageState } from './page-state';
+import { LocalTime } from '../shell/local-time';
 
 /** The bio's first sentence. */
 function firstSentence(text: string | null | undefined): string | null {
@@ -41,7 +42,7 @@ function firstSentence(text: string | null | undefined): string | null {
  */
 @Component({
   selector: 'folio-home',
-  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection],
+  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection, LocalTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -56,6 +57,13 @@ function firstSentence(text: string | null | undefined): string | null {
                 <span class="pcard__initials" aria-hidden="true">{{ initials() }}</span>
               }
             </div>
+            <div class="pcard__cap"><span class="pcard__name">{{ p.fullName }}</span><folio-local-time class="pcard__time" /></div>
+          </div>
+          <!-- On a phone the name, the face and the availability stand beside the portrait; the card says them above 600px. -->
+          <div class="intro__id">
+            <p class="intro__who"><b>{{ p.fullName }}</b>@if (site.profession(); as f) { <span>{{ f.title }}</span> }</p>
+            @if (p.location) { <p class="intro__city">{{ p.location }}</p> }
+            <p class="intro__free intro__free--short" [class.intro__free--closed]="!open()"><i class="intro__dot" aria-hidden="true"></i>{{ open() ? 'Open to work' : 'Not available' }}</p>
           </div>
           @if (socials().length) {
             <ul class="intro__links" aria-label="Elsewhere">
@@ -89,6 +97,7 @@ function firstSentence(text: string | null | undefined): string | null {
           </div>
           @if (site.professions().length > 1) {
             <nav class="intro__faces" aria-label="Viewing as">
+              <span class="intro__faces-label">Viewing as</span>
               @for (f of site.professions(); track f.slug) {
                 <a class="folio-chip" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
                    [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null">{{ f.title }}</a>
@@ -209,21 +218,35 @@ function firstSentence(text: string | null | undefined): string | null {
     :host { display: block; overflow-x: clip; }
 
     /* ---- the opening: two cards on a stair --------------------------------------------- */
-    .intro { display: grid; gap: 20px; padding-block: 8px 48px; align-items: start; }
+    .intro { display: grid; gap: 16px; padding-block: 8px 48px; align-items: start; }
+    /* The stair: from 760 two columns 5/7, the portrait a step down, the words a bigger one. */
+    @media (min-width: 760px) {
+      .intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 32px; padding-block: 16px 64px; }
+      .intro__left { margin-block-start: 24px; }
+    }
     @media (min-width: 960px) {
-      .intro { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 48px; padding-block: 28px 72px; }
+      .intro { column-gap: 56px; padding-block: 24px 80px; }
+      .intro__left { margin-block-start: 32px; }
     }
     .intro__left { display: grid; gap: 14px; justify-items: start; }
+    .intro__id { display: none; }
     .pcard {
-      inline-size: 64%;
+      inline-size: 100%;
       padding: 8px;
       border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-card);
+      border-radius: 16px;
       background: var(--folio-surface);
       box-shadow: var(--folio-shadow-card);
     }
-    @media (min-width: 960px) { .pcard { inline-size: 100%; } }
-    .pcard__img { display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
+    .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
+    /* A hairline inside the picture, so a light photograph does not melt into the card. */
+    .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
+    :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+    .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .pcard__name { color: var(--folio-text-title); font-weight: 500; min-inline-size: 0; overflow-wrap: anywhere; }
+    .pcard__time { flex: none; font-size: inherit; }
+    /* A tablet's portrait column is too narrow for the name and the clock side by side. */
+    @media (max-width: 959.98px) { .pcard__time { display: none; } }
     .pcard__img folio-media { inline-size: 100%; block-size: 100%; }
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
@@ -236,7 +259,8 @@ function firstSentence(text: string | null | undefined): string | null {
     .intro__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
 
     .intro__right { display: grid; gap: 16px; justify-items: start; }
-    @media (min-width: 960px) { .intro__right { margin-block-start: 72px; } }
+    @media (min-width: 760px) { .intro__right { margin-block-start: 64px; } }
+    @media (min-width: 960px) { .intro__right { margin-block-start: 96px; } }
     .tcard {
       display: grid;
       gap: 16px;
@@ -267,7 +291,30 @@ function firstSentence(text: string | null | undefined): string | null {
     .intro__free { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 52ch; font-size: 0.875rem; line-height: 1.5; color: var(--folio-text-muted); }
     .intro__dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 6px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
     .intro__free--closed .intro__dot { background: var(--folio-text-faint); box-shadow: none; }
-    .intro__faces { display: flex; flex-wrap: wrap; gap: 8px; }
+    .intro__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .intro__faces-label { margin-inline-end: 4px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .intro__city { margin: 0; font-size: 0.9375rem; color: var(--folio-text-muted); }
+
+    /* ---- the phone: one screen -------------------------------------------------------------
+       The portrait is a 96px tile beside the name, the face and the availability; the thesis sits
+       on the paper, not in a card; two buttons share the width (one under the other in Georgian). */
+    @media (max-width: 599.98px) {
+      .intro { gap: 20px; padding-block: 4px 40px; }
+      .intro__left { grid-template-columns: 96px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+      .pcard { inline-size: 96px; padding: 4px; border-radius: 12px; }
+      .pcard__cap { display: none; }
+      .intro__id { display: grid; gap: 6px; min-inline-size: 0; }
+      .intro__id .intro__who { gap: 2px 0; }
+      .intro__links { grid-column: 1 / -1; }
+      .tcard { padding: 0; border: 0; background: transparent; gap: 14px; }
+      .tcard > .intro__who, .tcard > .intro__free { display: none; }
+      .intro__thesis { font-size: 1.875rem; max-inline-size: none; }
+      .intro__lede { font-size: 1.03125rem; max-inline-size: none; }
+      .intro__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; gap: 10px; }
+      .intro__actions .folio-button { inline-size: 100%; }
+      :host-context([lang='ka']) .intro__actions { grid-template-columns: minmax(0, 1fr); }
+      .intro__free--short { font-size: 0.875rem; }
+    }
 
     /* ---- a block's heading, and the way onward at the other end ------------------------- */
     .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-block-end: 20px; }

@@ -287,7 +287,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .study__meta > span + span::before { content: '·'; margin-inline: 8px; }
     .study__kind { color: var(--folio-text-title); font-weight: 500; }
     .study__kind folio-icon { inline-size: 14px; block-size: 14px; }
-    .study__meta a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .study__meta a { display: inline-flex; align-items: center; min-block-size: 24px; color: var(--folio-text-muted); font-weight: 500; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .study__meta a:hover { color: var(--folio-accent); }
     .study__meta a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
     .study__title { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.5rem); font-weight: 600; line-height: 1.04; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 20ch; }

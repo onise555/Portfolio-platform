@@ -121,9 +121,10 @@ const RAIL_STYLES = `
   `,
   styles: `
     :host { display: block; }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--folio-space-2) var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
+    /* 12px between rows: the link's hit area reaches 4px past the chip, never into the next row. */
+    .chips { display: flex; flex-wrap: wrap; gap: 12px var(--folio-space-3); margin: 0; padding: 0; list-style: none; }
     .chip, .chip a { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text); }
-    .chip a { min-block-size: 44px; margin-block: -8px; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .chip a { min-block-size: 36px; margin-block: -4px; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .chip a:hover { color: var(--folio-accent); }
     .chip a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
     folio-brand { --brand-size: 28px; }

@@ -247,13 +247,13 @@ interface Group { title: string | null; sections: Section[]; }
     .shell__site:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
     .shell__site folio-icon { color: var(--folio-text-faint); font-size: 16px; }
     .shell__site-text { flex: 1; display: grid; line-height: 1.3; font-weight: 500; }
-    .shell__site-text small, .shell__who-text small { color: var(--folio-text-faint); font-size: 0.8125rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shell__site-text small, .shell__who-text small { color: var(--folio-text-faint); font-size: 0.8125rem; font-weight: 400; overflow-wrap: anywhere; }
     .shell__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-text-faint); flex-shrink: 0; }
     .shell__dot--live { background: var(--admin-ok); box-shadow: 0 0 0 3px color-mix(in oklab, var(--admin-ok) 20%, transparent); }
     .shell__who { display: flex; align-items: center; gap: 10px; padding: 6px 4px 0 10px; }
     .shell__avatar { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--folio-raised); border: 1px solid var(--folio-border); color: var(--folio-text-title); font-weight: 600; font-size: 12px; flex-shrink: 0; }
     .shell__who-text { flex: 1; min-inline-size: 0; display: grid; line-height: 1.3; }
-    .shell__who-text b { font-weight: 500; color: var(--folio-text-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shell__who-text b { font-weight: 500; color: var(--folio-text-title); overflow-wrap: anywhere; }
     .shell__out { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; border: 0; border-radius: var(--admin-radius-control); background: none; color: var(--folio-text-faint); font-size: 18px; cursor: pointer; transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
     .shell__out:hover { color: var(--admin-danger); background: color-mix(in oklab, var(--admin-danger) 8%, transparent); }
     .shell__out:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
@@ -270,7 +270,8 @@ interface Group { title: string | null; sections: Section[]; }
     .shell__first[role="alert"] { border-color: color-mix(in oklab, var(--admin-danger) 35%, var(--folio-border)); background: var(--admin-danger-soft); color: var(--admin-danger); }
 
     /* The section's parts, above the screen: a 2px accent marker under the open one. A phone scrolls them sideways. */
-    .tabs { display: flex; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); max-inline-size: 72rem; border-block-end: 1px solid var(--folio-border); overflow-x: auto; scrollbar-width: none; }
+    /* Tabs wrap to a second row on a narrow screen; nothing on the admin scrolls sideways. */
+    .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-1); margin-block-end: var(--folio-space-5); max-inline-size: 72rem; border-block-end: 1px solid var(--folio-border); }
     .tabs__tab {
       flex-shrink: 0; display: inline-flex; align-items: center;
       min-block-size: 44px; padding: 0 12px; margin-block-end: -1px;

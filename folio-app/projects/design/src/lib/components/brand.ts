@@ -67,7 +67,7 @@ import {
     :host(.brand--letter) span {
       font-family: var(--folio-font-display);
       font-weight: 600;
-      font-size: calc(var(--brand-size, 28px) * 0.42);
+      font-size: max(11px, calc(var(--brand-size, 28px) * 0.42));
       letter-spacing: -0.02em;
       line-height: 1;
       color: var(--brand-ink, var(--folio-text-muted));

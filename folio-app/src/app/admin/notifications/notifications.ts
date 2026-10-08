@@ -479,7 +479,7 @@ const POLL_MS = 3000;
     .grid__kind { text-align: start; font-weight: 400; display: grid; gap: 2px; min-inline-size: 16rem; }
     .grid__label { font-weight: 500; }
     .grid__ch { text-align: center; }
-    .grid__tick { inline-size: 18px; block-size: 18px; accent-color: var(--folio-text); }
+    .grid__tick { inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--folio-text); cursor: pointer; }
     .grid__more td { border-block-start: 0; padding-block-start: 0; }
     .quiet { display: flex; align-items: center; gap: var(--folio-space-1); }
     .quiet .input { inline-size: 7.5rem; }

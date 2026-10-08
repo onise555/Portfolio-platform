@@ -42,7 +42,7 @@ const MAX_EVIDENCE = 5;
   styles: [HISTORY_STYLES, `
     .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--folio-space-1); }
     .chip { display: inline-flex; align-items: center; gap: var(--folio-space-1); padding: 0.1em 0.2em 0.1em 0.6em; border: 1px solid var(--folio-border); border-radius: 999px; font-size: var(--folio-step--1); }
-    .chip button { font: inherit; line-height: 1; background: none; border: 0; padding: 0.2em 0.4em; color: var(--folio-text-muted); cursor: pointer; border-radius: 999px; }
+    .chip button { font: inherit; line-height: 1; background: none; border: 0; min-inline-size: 24px; min-block-size: 24px; padding: 0 0.3em; display: inline-grid; place-items: center; color: var(--folio-text-muted); cursor: pointer; border-radius: 999px; }
     .chip button:hover { color: var(--folio-text); background: color-mix(in oklab, var(--folio-text) 8%, transparent); }
     .entry__name folio-brand { --brand-size: 22px; }
   `],

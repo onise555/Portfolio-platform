@@ -118,18 +118,18 @@ export interface RingItem {
       display: grid;
       gap: 16px;
       outline: none;
-      --ring-w: 200px;
-      --ring-h: 133px;
-      --ring-r: 260px;
-      --ring-stage: 260px;
+      --ring-w: 210px;
+      --ring-h: 140px;
+      --ring-r: 280px;
+      --ring-stage: 250px;
     }
     @container (min-width: 900px) {
-      .ring { --ring-w: 300px; --ring-h: 200px; --ring-r: 380px; --ring-stage: 420px; }
+      .ring { --ring-w: 320px; --ring-h: 213px; --ring-r: 400px; --ring-stage: 300px; }
     }
     .ring:focus-visible .ring__stage { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 12px; }
     @container (min-width: 900px) {
-      .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; }
-      .ring__cap { order: -1; }
+      .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
+      .ring__cap { order: -1; padding-block-start: 12px; }
     }
 
     /* ---- the stage: a circle in depth, the front cover at z = 0 ------------------------------ */

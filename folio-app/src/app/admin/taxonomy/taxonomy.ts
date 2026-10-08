@@ -50,7 +50,7 @@ const TAB_LABELS: Record<KindKey, string> = {
     </div>
   `,
   styles: `
-    .tabs { display: flex; gap: var(--folio-space-1); border-block-end: 1px solid var(--folio-border); overflow-x: auto; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-1); border-block-end: 1px solid var(--folio-border); }
     .tabs__tab {
       padding: var(--folio-space-2) var(--folio-space-3);
       margin-block-end: -1px;

@@ -45,7 +45,9 @@
   }
 
 /* ---- the screen ------------------------------------------------------------------------- */
-.screen { display: grid; gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; }
+/* The screen is a container: a two-column row collapses by the width the content actually has
+   (the rail takes 240px of a tablet), not by the window's. */
+.screen { display: grid; gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; container: admin-screen / inline-size; }
 .screen__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--folio-space-3) var(--folio-space-4); }
 .screen__head > div:first-child { display: grid; gap: var(--folio-space-2); min-inline-size: 0; flex: 1 1 22rem; }
 .screen__title { font-size: var(--folio-step-3); line-height: 1.1; color: var(--folio-text-title); }
@@ -134,7 +136,7 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 :where(input[type="range"]) { accent-color: var(--folio-accent-solid); }
 
 .row { display: grid; gap: var(--folio-space-3); min-inline-size: 0; }
-@media (min-width: 720px) { .row--2 { grid-template-columns: 1fr 1fr; } .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
+@container admin-screen (min-width: 640px) { .row--2 { grid-template-columns: 1fr 1fr; } .row--3 { grid-template-columns: 2fr 1fr 1fr; } }
 
 /* ---- checkbox, radio, switch ------------------------------------------------------------ */
 .check { display: inline-flex; align-items: center; gap: 10px; min-block-size: var(--admin-control); font-size: 0.9375rem; line-height: 1.35; color: var(--folio-text); cursor: pointer; }
@@ -282,6 +284,8 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
 
 /* ---- notes ------------------------------------------------------------------------------ */
 .note { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--folio-text-muted); }
+/* A link that stands on its own in a row, a note or a cell gets a 24px line box to press. */
+.screen :where(td, th, li, .note, .counts, .act, .entry, .line, .card, .meta) > a:not(.button):not(.tabs__tab) { display: inline-flex; align-items: center; min-block-size: 24px; }
 .note--ok { color: var(--admin-ok); }
 .note--bad { color: var(--admin-danger); }
 /* A note that speaks for the whole screen is a banner: a soft ground, a dot, room for its button. */
