@@ -1,5 +1,5 @@
-"""Build the design reference: tokens for three palettes (light and dark, measured), the brand
-sprite, and the template, into index.html."""
+"""Build the design reference: the ink palette (light and dark, measured), the swatch rows, the
+brand sprite, and the template, into index.html."""
 import io, json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,80 +12,76 @@ def lum(h):
 def cr(a, b):
     a, b = lum(a), lum(b); return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
-NEUTRAL_L = dict(bg='#FFFFFF', surface='#FFFFFF', raised='#F4F4F4', sunk='#EBEBEB', border='#E4E4E4', control='#8A8A8A',
-                 ink='#0A0A0A', text='#262626', muted='#5F5F5F', faint='#6E6E6E', error='#C62828', signal='#1B9C5B',
-                 shadow='0 1px 2px rgb(0 0 0 / .05), 0 16px 40px -24px rgb(0 0 0 / .25)')
-NEUTRAL_D = dict(bg='#0A0A0A', surface='#111111', raised='#1A1A1A', sunk='#000000', border='#242424', control='#6E6E6E',
-                 ink='#F5F5F5', text='#D6D6D6', muted='#A3A3A3', faint='#8A8A8A', error='#FF6B6B', signal='#3FD58A',
-                 shadow='0 0 0 1px #242424')
-
-PALETTES = {
-    'ink': {
-        'light': dict(NEUTRAL_L, faint='#6E6E6E', accent='#1A4FD6', accentSoft='#EAF0FF', onAccent='#FFFFFF'),
-        'dark': dict(NEUTRAL_D, accent='#7FA6FF', accentSoft='#15233F', onAccent='#0A0A0A'),
-    },
-    'cobalt': {
-        'light': dict(NEUTRAL_L, accent='#1A4FD6', accentSoft='#EAF0FF', onAccent='#FFFFFF'),
-        'dark': dict(NEUTRAL_D, accent='#7FA6FF', accentSoft='#15233F', onAccent='#0A0A0A'),
-    },
-    'ivory': {
-        'light': dict(bg='#F6F5F1', surface='#FFFFFF', raised='#EDEBE5', sunk='#E4E2DB', border='#E1DFD8', control='#8B8882',
-                      ink='#141412', text='#2B2A27', muted='#5F5D57', faint='#6B6962', error='#B3261E', signal='#2E8B57',
-                      shadow='0 1px 2px rgb(20 20 18 / .05), 0 16px 40px -24px rgb(20 20 18 / .25)',
-                      accent='#141412', accentSoft='#ECEAE3', onAccent='#FFFFFF'),
-        'dark': dict(bg='#121211', surface='#1A1A18', raised='#22221F', sunk='#0B0B0A', border='#2D2D2A', control='#747069',
-                     ink='#F4F2EC', text='#D7D4CC', muted='#A6A39A', faint='#8C8982', error='#FF7B72', signal='#4CCB86',
-                     shadow='0 0 0 1px #2D2D2A', accent='#F4F2EC', accentSoft='#262622', onAccent='#121211'),
-    },
-}
+# v5: the neutrals carry a trace of the cobalt, so the greys read as chosen rather than default;
+# four surfaces in the dark (bg, panel, surface, raised) that can be told apart.
+LIGHT = dict(bg='#FFFFFF', panel='#F5F6F8', surface='#FFFFFF', raised='#EEF0F3', sunk='#E4E7EB', border='#E2E4E9', control='#858A95',
+             ink='#0B0C0F', text='#23252B', muted='#575C68', faint='#646974', accent='#1D4ED8', accentSoft='#E8EEFF', onAccent='#FFFFFF',
+             signal='#15803D', error='#C62828',
+             shadow='0 1px 2px rgb(11 12 15 / .05), 0 16px 40px -24px rgb(11 12 15 / .25)',
+             shadowLg='0 2px 6px rgb(11 12 15 / .06), 0 32px 80px -32px rgb(11 12 15 / .4)')
+DARK = dict(bg='#0B0C10', panel='#0F1116', surface='#15171E', raised='#1E2129', sunk='#06070A', border='#272A33', control='#6F7482',
+            ink='#F4F5F8', text='#D2D5DC', muted='#A0A5B1', faint='#878D9A', accent='#8AB0FF', accentSoft='#172644', onAccent='#0B0C10',
+            signal='#3DD68C', error='#FF6B6B',
+            shadow='0 0 0 1px #272A33', shadowLg='0 0 0 1px #272A33, 0 32px 80px -32px rgb(0 0 0 / .8)')
+PALETTES = {'ink': {'light': LIGHT, 'dark': DARK}}
+SWATCHES = ('bg', 'panel', 'raised', 'border', 'control', 'faint', 'muted', 'text', 'ink', 'accent')
 
 def block(t):
     return ''.join(f'--{k}:{v};' for k, v in t.items())
 
-def measure():
-    rows = []
-    for name, p in PALETTES.items():
-        for mode, t in p.items():
-            pairs = {'ink': cr(t['ink'], t['bg']), 'text': cr(t['text'], t['bg']), 'muted': cr(t['muted'], t['bg']),
-                     'faint': cr(t['faint'], t['bg']), 'faint/raised': cr(t['faint'], t['raised']),
-                     'control': cr(t['control'], t['surface']), 'accent': cr(t['accent'], t['bg']),
-                     'onAccent': cr(t['onAccent'], t['accent']), 'error': cr(t['error'], t['bg']), 'signal': cr(t['signal'], t['bg'])}
-            rows.append((name, mode, {k: round(v, 2) for k, v in pairs.items()}))
-    return rows
+def measure(t):
+    return {'ink': cr(t['ink'], t['bg']), 'text': cr(t['text'], t['bg']), 'muted': cr(t['muted'], t['bg']),
+            'faint': cr(t['faint'], t['bg']), 'faint/raised': cr(t['faint'], t['raised']), 'faint/panel': cr(t['faint'], t['panel']),
+            'control': cr(t['control'], t['surface']), 'accent': cr(t['accent'], t['bg']), 'accent/surface': cr(t['accent'], t['surface']),
+            'onAccent': cr(t['onAccent'], t['accent']), 'error': cr(t['error'], t['bg']), 'signal': cr(t['signal'], t['bg']),
+            'bg/panel': cr(t['bg'], t['panel']), 'surface/bg': cr(t['surface'], t['bg']), 'raised/surface': cr(t['raised'], t['surface'])}
 
 def tokens_css():
-    css = []
-    ink_l, ink_d = PALETTES['ink']['light'], PALETTES['ink']['dark']
-    css.append(f':root{{{block(ink_l)}}}')
-    css.append(f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{block(ink_d)}color-scheme:dark}}}}')
-    for name, p in PALETTES.items():
-        css.append(f'[data-palette="{name}"]{{{block(p["light"])}color-scheme:light}}')
-        css.append(f'[data-palette="{name}"][data-theme="dark"]{{{block(p["dark"])}color-scheme:dark}}')
-        # the dark band: the palette's night, wherever the band is
-        css.append(f'[data-palette="{name}"] .band{{{block(p["dark"])}color-scheme:dark}}')
+    css = [f':root{{{block(LIGHT)}}}',
+           f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{block(DARK)}color-scheme:dark}}}}',
+           f'[data-theme="light"]{{{block(LIGHT)}color-scheme:light}}',
+           f'[data-theme="dark"]{{{block(DARK)}color-scheme:dark}}',
+           f'.band{{{block(DARK)}color-scheme:dark}}']
     return '\n'.join(css)
+
+def swatches(t):
+    return ''.join(f'<div><i style="background:{t[k]}"></i>{k}</div>' for k in SWATCHES)
+
+def numbers(t, mode):
+    m = measure(t)
+    names = {'ink': 'მელანი', 'text': 'ტექსტი', 'muted': 'მეორეხარისხოვანი', 'faint': 'მკრთალი', 'accent': 'კობალტი', 'error': 'შეცდომა', 'signal': 'მწვანე'}
+    return ' · '.join(f'{names[k]} {m[k]:.1f}:1' for k in ('ink', 'text', 'muted', 'faint', 'accent', 'error', 'signal')) + f' · მკრთალი პანელზე {m["faint/panel"]:.1f}:1'
+
+def palette_names(t, mode):
+    return (f'ქაღალდი {t["bg"]} · პანელი {t["panel"]} · ქარდი {t["surface"]} · ამოწეული {t["raised"]} · კიდე {t["border"]} · აქცენტი {t["accent"]}')
 
 def sprite():
     brands = json.load(io.open(os.path.join(HERE, 'brands.json'), encoding='utf-8'))
-    mono = {'github', 'angular', 'unity'}  # near-black or white marks follow the ink
+    mono = {'github', 'unity'}  # near-black or white marks follow the ink
     parts = []
     for key, b in brands.items():
         if not b: continue
-        fill = 'currentColor' if key in mono else '#' + b['hex']
+        fill = 'currentColor' if key in mono else '#' + ('DD0031' if key == 'angular' else b['hex'])
         parts.append(f'<symbol id="b-{key}" viewBox="0 0 24 24"><path fill="{fill}" d="{b["path"]}"/></symbol>')
     for key in ('csharp', 'linkedin'):
-        svg = io.open(os.path.join(HERE, '..', '..', '..', '..', '..', '..', '..', 'Desktop', 'folio-platform', 'folio-app', 'public', 'brands', key + '.svg'), encoding='utf-8').read() \
-            if False else io.open(f'C:/Users/tsots/Desktop/folio-platform/folio-app/public/brands/{key}.svg', encoding='utf-8').read()
+        svg = io.open(f'C:/Users/tsots/Desktop/folio-platform/folio-app/public/brands/{key}.svg', encoding='utf-8').read()
         inner = re.sub(r'^<svg[^>]*>|</svg>\s*$', '', svg.strip())
         parts.append(f'<symbol id="b-{key}" viewBox="0 0 128 128">{inner}</symbol>')
     parts.append('<symbol id="b-microsoft" viewBox="0 0 24 24"><rect x="2" y="2" width="9.5" height="9.5" fill="#F25022"/><rect x="12.5" y="2" width="9.5" height="9.5" fill="#7FBA00"/><rect x="2" y="12.5" width="9.5" height="9.5" fill="#00A4EF"/><rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#FFB900"/></symbol>')
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + ''.join(parts) + '</svg>'
 
 if __name__ == '__main__':
-    for name, mode, pairs in measure():
-        bad = [k for k, v in pairs.items() if (v < 3 if k in ('control',) else v < 4.5)]
-        print(name, mode, pairs, 'LOW:' + ','.join(bad) if bad else 'ok')
+    for mode, t in (('light', LIGHT), ('dark', DARK)):
+        m = measure(t)
+        bad = [k for k, v in m.items() if k in ('ink', 'text', 'muted', 'faint', 'faint/raised', 'faint/panel', 'accent', 'accent/surface', 'onAccent', 'error') and v < 4.5]
+        print(mode, {k: round(v, 2) for k, v in m.items()}, 'LOW:' + ','.join(bad) if bad else 'ok')
     t = io.open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
-    out = t.replace('/*TOKENS*/', tokens_css()).replace('<!--BRANDS-->', sprite())
+    out = (t.replace('/*TOKENS*/', tokens_css()).replace('<!--BRANDS-->', sprite())
+            .replace('<!--SW-LIGHT-->', swatches(LIGHT)).replace('<!--SW-DARK-->', swatches(DARK))
+            .replace('<!--CR-LIGHT-->', numbers(LIGHT, 'light')).replace('<!--CR-DARK-->', numbers(DARK, 'dark'))
+            .replace('<!--PAL-LIGHT-NAMES-->', palette_names(LIGHT, 'light')).replace('<!--PAL-DARK-NAMES-->', palette_names(DARK, 'dark')))
     io.open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='\n').write(out)
+    # the artifact gets its viewport meta from the publish skeleton
+    io.open(os.path.join(HERE, 'artifact.html'), 'w', encoding='utf-8', newline='\n').write(
+        out.replace('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n', '', 1))
     print('index.html', len(out) // 1024, 'KB')
