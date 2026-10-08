@@ -76,6 +76,19 @@ rep('<div class="view"><button class="on"><svg class="i"><use href="#i-orbit"/><
 # ---- the header: the surname goes on the phone ------------------------------------------------------------
 s = s.replace('<a class="hd__name">Onise Tsotskhalashvili</a>', '<a class="hd__name">Onise<span class="hd__sur"> Tsotskhalashvili</span></a>')
 
+# ---- the phone menu: pages, the two small links, the faces as one three-cell control, then the email and the
+# languages with the time - everything flows from the top, no empty middle
+rep_re(r'<div class="sheet open">.*?<span class="meta">Tbilisi · 14:32 · UTC\+4</span></div>\n          </div>',
+       '<div class="sheet open">\n'
+       '            <div class="sheet__top"><a class="hd__name">Onise<span class="hd__sur"> Tsotskhalashvili</span></a><button class="ibtn js-close" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button></div>\n'
+       '            <div class="sheet__body">\n'
+       '              <nav class="sheet__nav"><a class="on">Home</a><a>Work</a><a>About</a><a>Contact</a></nav>\n'
+       '              <div class="sheet__more"><a>CV</a><a>How this site is built</a><a>Throughlines</a></div>\n'
+       '              <div class="sheet__faces"><span class="meta">Viewing as</span><div class="seg3"><a class="on">Fullstack</a><a>AI filmmaker</a><a>Unity developer</a></div></div>\n'
+       '              <div class="sheet__foot"><a class="sheet__mail">onise@example.com <svg class="i"><use href="#i-copy"/></svg></a><div class="sheet__row"><span class="langs langs--s"><a class="on">EN</a><a>KA</a></span><span class="meta">Tbilisi · 14:32 · UTC+4</span></div></div>\n'
+       '            </div>\n'
+       '          </div>')
+
 # ---- shared pieces -----------------------------------------------------------------------------------------
 HD = lambda on: ('<div class="wrap hd"><a class="hd__name">Onise<span class="hd__sur"> Tsotskhalashvili</span></a><nav class="island" aria-label="Site">'
                  + ''.join(f'<a class="island__a{" on" if p == on else ""}">{p}</a>' for p in ('Work', 'About', 'Contact'))
@@ -123,7 +136,7 @@ BENTO = ('<section class="wrap sec"><div class="sec__h"><h2 class="h2">Profile</
          + row(T('csharp'), 'Junior Developer', 'Tbilisi Software · Full-time', '2019 — 2021')
          + '</div></div>'
          '<div class="bc bc--5"><div class="bc__h"><h3 class="h3">Works with</h3><a class="lnk lnk--s">Every skill ' + ARROW + '</a></div>' + STACK + '</div>'
-         '<div class="bc bc--8"><div class="bc__h"><h3 class="h3">Education &amp; certificates</h3></div><div class="rows">' + row(TT('TSU'), 'BSc Computer Science', 'Tbilisi State University', '2016 — 2020') + row(T('microsoft'), 'Microsoft Certified: Azure Developer Associate', 'Microsoft · AZ-204', 'Mar 2024') + '</div></div>'
+         '<div class="bc bc--8"><div class="bc__h"><h3 class="h3">Education, certificates &amp; awards</h3></div><div class="rows">' + row(TT('TSU'), 'BSc Computer Science', 'Tbilisi State University', '2016 — 2020') + row(T('microsoft'), 'Microsoft Certified: Azure Developer Associate', 'Microsoft · AZ-204', 'Mar 2024') + row(TT('TS'), 'Best Short · Tbilisi Shorts', 'Jury award · for Signal Loss', 'Nov 2026') + '</div></div>'
          '<div class="bc bc--4"><div class="bc__h"><h3 class="h3">Languages</h3></div><div class="lang-list"><div>Georgian<span class="meta">Native</span></div><div>English<span class="meta">Professional</span></div><div>Russian<span class="meta">Conversational</span></div></div></div>'
          '<div class="bc bc--quote"><q>Ten days from a whiteboard photo to something our sales team actually plays in meetings.</q><div class="bc__f"><div class="who"><i>DA</i><span><b>Dato A.</b><span>Founder, Harbour Logistics · about Harbour</span></span></div><a class="lnk lnk--s">All 3 references ' + ARROW + '</a></div></div>'
          '</div></section>')
@@ -171,8 +184,11 @@ s = s.replace('<span>1280 · ბრუნავს</span>', '<span>1280</span>')
 assert 'i-orbit"/></svg>Orbit' not in s
 
 # ---- 08 about: every part a card; the phone is a copy ------------------------------------------------------------------
-def tl(date, tile, title, co, p='', tags=()):
-    body = f'<b>{title}</b><span class="co">{co}</span>' + (f'<p>{p}</p>' if p else '') + ('<div class="tags">' + ''.join(f'<span class="tag">{t}</span>' for t in tags) + '</div>' if tags else '')
+EXT = '<svg class="i" style="width:13px;height:13px;display:inline;vertical-align:-1px;margin-left:3px;color:var(--faint)"><use href="#i-ext"/></svg>'
+def tl(date, tile, title, co, p='', tags=(), hl=()):
+    body = (f'<b>{title}</b><span class="co">{co}</span>' + (f'<p>{p}</p>' if p else '')
+            + ('<ul class="hl">' + ''.join(f'<li>{h}</li>' for h in hl) + '</ul>' if hl else '')
+            + ('<div class="tags">' + ''.join(f'<span class="tag">{t}</span>' for t in tags) + '</div>' if tags else ''))
     return f'<div class="tl__r"><span class="tl__d">{date}</span>{tile}<div class="tl__b">{body}</div></div>'
 def skill(k, name, level):
     return f'<div class="skill"><span class="tile tile--s"><svg><use href="#b-{k}"/></svg></span><div><b>{name}</b><span>{level}</span></div></div>'
@@ -183,12 +199,13 @@ ABOUT = ('<div class="screen s" id="about-desk">' + HD('About')
          '<div class="about__main">'
          '<p class="about__bio">I build backends in .NET that explain themselves: stable error codes, audit trails, guardrails that fail the build before the deploy. The same habit runs through the films, which are cut from hundreds of generated takes, and the games, which are small enough to finish. Based in Tbilisi.</p>'
          '<section class="asec" id="a-exp"><div class="asec__h"><h2 class="h3">Experience</h2><span class="meta">3 roles · 7 years</span></div><div class="tl">'
-         + tl('2023 — now', T('dotnet'), 'Backend Engineer', 'Lumen Studio · Full-time · Tbilisi', 'Payments, identity and the parts nobody photographs. Cut settlement time from three days to one; replaced a nightly batch with an outbox and a worker.', ('C#', 'ASP.NET Core', 'PostgreSQL'))
+         + tl('2023 — now', T('dotnet'), 'Backend Engineer', '<a class="ink">Lumen Studio' + EXT + '</a> · Full-time · Tbilisi', 'Payments, identity and the parts nobody photographs.', ('C#', 'ASP.NET Core', 'PostgreSQL'), hl=('Settlement time from three days to one', 'A nightly batch replaced by an outbox and a worker', 'Identity moved to passkeys; 2FA for the rest'))
          + tl('2021 — 2023', T('unity'), 'Unity Developer', 'Freelance', 'Prototypes and jam games for small studios.')
          + tl('2019 — 2021', T('csharp'), 'Junior Developer', 'Tbilisi Software · Full-time', 'Internal tools in C# and a lot of SQL.')
          + '</div></section>'
          '<section class="asec"><div class="asec__h"><h2 class="h3">Education</h2></div><div class="tl">' + tl('2016 — 2020', TT('TSU'), 'BSc Computer Science', 'Tbilisi State University') + '</div></section>'
-         '<section class="asec"><div class="asec__h"><h2 class="h3">Certificates</h2></div><div class="tl">' + tl('Mar 2024', T('microsoft'), 'Microsoft Certified: Azure Developer Associate <svg class="i" style="width:14px;height:14px;display:inline;vertical-align:-1px;color:var(--faint)"><use href="#i-ext"/></svg>', 'Microsoft · AZ-204 · credential verified') + '</div></section>'
+         '<section class="asec"><div class="asec__h"><h2 class="h3">Certificates</h2></div><div class="tl">' + tl('Mar 2024', T('microsoft'), 'Microsoft Certified: Azure Developer Associate' + EXT, 'Microsoft · AZ-204 · credential verified') + '</div></section>'
+         '<section class="asec"><div class="asec__h"><h2 class="h3">Awards</h2></div><div class="tl">' + tl('Nov 2026', TT('TS'), 'Best Short' + EXT, 'Tbilisi Shorts 2026 · jury award · for <a class="lnk lnk--s">Signal Loss ' + ARROW + '</a>', 'Eleven minutes, four hundred takes, one keeper.') + tl('Jun 2026', TT('LD'), 'Top 5 · Innovation', 'Ludum Dare 58 · for <a class="lnk lnk--s">Lantern Run ' + ARROW + '</a>') + '</div></section>'
          '<section class="asec"><div class="asec__h"><h2 class="h3">Skills</h2><span class="meta">9 · grouped by use</span></div><div class="skills">'
          '<div class="skills__g"><span class="meta">Core</span><div class="skills__grid">' + skill('dotnet', '.NET', 'Expert · Folio, Ledger') + skill('dotnet', 'ASP.NET Core', 'Expert · Folio, Relay') + skill('csharp', 'C#', 'Advanced') + skill('dotnet', 'EF Core', 'Advanced · Folio') + skill('postgresql', 'PostgreSQL', 'Advanced · Ledger') + skill('redis', 'Redis', 'Proficient · Relay') + '</div></div>'
          '<div class="skills__g"><span class="meta">Also</span><div class="skills__grid">' + skill('angular', 'Angular', 'Proficient · Folio') + skill('docker', 'Docker', 'Advanced') + skill('unity', 'Unity', 'Familiar · Lantern Run') + '</div></div></div></section>'
@@ -248,6 +265,74 @@ rep("""      '<a class="card"><span class="card__cover" style="aspect-ratio:21/9
       '<a class="card"><span class="card__cover" style="aspect-ratio:21/9"><img src="img/' + (mode === 'dark' ? 'relay' : 'harbour') + '.jpg" alt=""></span><span class="card__t"><span class="meta">Code · 2026</span><span class="card__title">Relay</span><span class="card__sum ellip">One notification gateway for three products behind a single outbox.</span></span></a>' +""")
 rep("""'<div class="chips"><span class="chip on">All</span><span class="chip">Code</span><span class="chip">Film</span></div>' +""",
     """'<div class="filters" style="padding:10px 12px"><div class="chips"><span class="chip on">All <small>7</small></span><span class="chip">Code <small>3</small></span><span class="chip">Film <small>2</small></span></div></div>' +""")
+
+# ---- 12 everything the backend sends, and where it shows; 13 the pages the sheet had not drawn -------------------------
+def cov(where, dtos, fields, shown):
+    return f'<tr><td>{where}</td><td><code>{dtos}</code></td><td>{fields}</td><td>{shown}</td></tr>'
+COV = ('\n\n  <!-- ===================================================== 12 coverage -->\n'
+       '  <section class="d-sec" id="p12">\n'
+       '    <div class="d-sec__h"><span class="d-n">12</span><div><h2>ბექიდან ყველაფერი — სად ჩანს</h2><p>საჯარო API-ს ყველა ტიპი (<code>docs/FIELD-COVERAGE.md</code>, 195 სტრიქონი) და ამ ფურცელზე მისი ადგილი. „მექანიკა“ — id-ები, state, cursor — განზრახ არ ჩანს. რაც აქ არ არის, არ არსებობს: ფურცელი ბექის სრული ასახვაა.</p></div></div>\n'
+       '    <div class="cov-wrap"><table class="cov"><thead><tr><th>სად</th><th>ტიპი</th><th>ველები</th><th>ფურცელზე</th></tr></thead><tbody>'
+       + cov('Home · ჰირო', 'PortfolioPublicDto', 'fullName, headline, location, availability, availabilityNote, bio (პირველი აბზაცი), avatar', '05 — სახელი და ქალაქი ქარდზე, თეზისი, ბიო, მწვანე წერტილი და ტექსტი, პორტრეტი')
+       + cov('', 'ProfessionDto', 'title, shortLabel, headline, slug, isDefault, lens', '04/05 — სახეების სეგმენტი და ჩიპები; თეზისი და რიგი სახის მიხედვით; ?as= მისამართი')
+       + cov('', 'PublicSiteDto · ContactDto · SocialLinkDto', 'timeZone · email, socials (kind, label, url)', '05 — ადგილობრივი დრო ქარდის ქვეშ; ოთხი ბრენდის ფილა')
+       + cov('Home · Selected work', 'SectionDto · WorkFilterDto', 'kind, order, isVisible, title, filter (facets, disciplineIds, tagIds)', '05 — სექციების რიგი და რომელი ნამუშევრები შედის რგოლში')
+       + cov('', 'WorkItemSummaryDto · CoverImageDto', 'title, summary, slug, facets, facts, publishedAt, start, end · url, altText, width, height, placeholder, variants', '05/06 — ყდა (srcset, blur-up), მონო მეტა ხაზი facts-იდან, სათაური, ერთი წინადადება')
+       + cov('', 'LeadMediaDto', 'kind, media, poster', '05 — ფილმის ბენდი: ვიდეო ხმის გარეშე, პოსტერი ყოველთვის')
+       + cov('Home · Profile', 'ExperienceDto · EducationDto · CertificateDto · PortfolioAwardDto', 'role, company, companyUrl, logoId, start, end, type, summary, highlights · institution, program · title, issuer, issuedOn, credentialUrl, imageId · title, issuer, receivedOn, note, url, workTitle', '05 — ბენტოს რიგები (ფილა = logoId/imageId, ბმული = companyUrl/credentialUrl/url); 08 — სრულად')
+       + cov('', 'SkillDto · TechnologyDto · LanguageDto', 'technologyName, tier, level, note, evidenceWork · icon, websiteUrl · name, proficiency', '05 — Works with ფილები; 08 — Core/Also ბადე „Expert · Folio, Ledger“; ენების სია')
+       + cov('', 'FeedbackPublicDto · OwnerReplyDto', 'kind, authorName, authorContext, rating, body, submittedAt, workItemId · text, at', '05 — ერთი ციტატა „about Harbour“ ბმულით; 08 — სამი ქარდი, პასუხი ქვეშ')
+       + cov('', 'ArchitectureDto · LayerDto · EnforcedRuleDto · SuiteResultDto', 'summary, layers, enforcedRules, verification, totalChecks, lastVerifiedAt', '05 — „How this site is built“ ქარდი; Colophon გვერდი სრულად')
+       + cov('Work', 'DisciplineDto · TagDto · WorkItemSummaryDtoPage', 'name, slug · name, slug · items, totalCount, hasNext…', '06 — ფილტრების ზოლი რაოდენობით, ტეგები, პეიჯერი')
+       + cov('Work detail', 'WorkItemDto · BlockDto · MetricDto · AwardDto · RelatedWorkDto', 'title, summary, start, end, publishedAt, primaryLanguage, tags, cover, facets, blocks · text/media/code/metrics/diagram/embed/comparison + caption · title, issuer, receivedOn · title, slug, summary, reason, coverImage', '07 — სათაური, ფაქტების ზოლი, ბლოკები (გადაწყვეტილება, კოდი, ნაბიჯები, მეტრიკები, გალერეა), ჯილდოები, Related')
+       + cov('', 'CodeFacetDto · RepoStatsDto', 'technologyIds, repositoryUrl, liveUrl, packageUrl, myRole · stars, forks, primaryLanguage, lastCommit, testCount, guardrailCount', '07 — Stack ჩიპები, Links, rail „Software“ (ტესტები, guardrails, ბოლო კომიტი)')
+       + cov('', 'FilmFacetDto · CreditDto · AspectDto · ToolDto', 'format, role, videoId, posterId, durationSeconds, client, credits · role, name, url · width, height · icon', '07b — პლეერი, კრედიტების ზოლი, rail „Film“ და „Provenance“')
+       + cov('', 'GameFacetDto · PlayableDto · StorePageDto · SystemNoteDto', 'engine, engineVersion, renderPipeline, platforms, inputs, systems · status, playableUrl, stores, buildSizeMb · store, url · name, problem, approach, snippet, clip', '07c — Play/Download/Source, engine-ის ზოლი, Systems სია კლიპებით')
+       + cov('', 'SequenceFacetDto · PanelDto · GalleryFacetDto · BoardsFacetDto · DesignFacetDto · ProvenanceFacetDto', 'panels, aspect, frameRate · shotNumber, slugline, action, image · items, layout · boards (title, isPublic, items: mediaId, caption) · client, toolIds, deliverables · summary, steps', '07b/07c/07d — სტორიბორდი, გალერეა, დაფები (ტაბები, 4:5 ბადე, მნახველი), დიზაინის მიწოდება, წარმომავლობის ნაბიჯები')
+       + cov('About', 'ყველა ზემოთ + FeedbackPublicDtoPage', '—', '08 — ყველა ნაწილი ქარდად, Awards ქარდი, References პეიჯერით, Print CV')
+       + cov('Contact', 'ContactDto · FeedbackPolicyDto · PublicSiteDto', 'email, phone, bookingUrl, socials · acceptsFeedback, requiresApproval, allowsAnonymous, requiresRating · cvByEmail', '09 — „ways“ ქარდი (ტელეფონი და booking თუ არის), ფორმის ფორმა პოლიტიკიდან, „Request a copy by email“')
+       + cov('ჰედერი · ფუტერი · head', 'PageSummaryDto · SeoDto · PublicSiteDto · language/translations', 'title, slug, showInFooter, showInHeader, order · metaTitle, metaDescription, ogImageId · siteName, defaults, assistantEnabled · lang', '04 — EN/KA; ფუტერის ბმულები (CV, Throughlines, Colophon); head; ასისტენტის პილი მხოლოდ თუ ჩართულია')
+       + cov('სხვა გვერდები', 'ThreadDto · ThreadEvidenceDto · ShareLinkOpenedDto · CvDto · CvProjectDto · SearchHitDto · RedirectDto · VocabularyDto', 'title, claim, evidence (work, note, lens) · label, headline, introMessage, highlighted, expiresAt · lens, projects, skills · kind, title, snippet, path · fromPath, toPath · disciplines, technologies, tools, tags', '13 — Throughline, გაზიარების შესავალი, CV ბეჭდვა, ⌘K; 11 — 404 გადამისამართებით; ლექსიკონი ყველა id-ს სახელად აქცევს')
+       + cov('ლეიაუთის სპეცი', 'LayoutSpecDto · GridSpecDto · CarouselSpecDto · MotionSpecDto · StyleSpecDto · CardSpecDto · LensSpecDto · ResponsiveOverrideDto', 'primitive, grid, carousel, sticky, responsive · columns, gapPx, spanRules · perspectivePx, autoplayMs · tracks, stagger, reducedMotionFallback · fontStep, paddingStep · shell, slots, aspect, hoverEffect · visibleTo', 'ამ ფურცლის განლაგებები ამ სპეცების <i>ნაგულისხმევი</i> მნიშვნელობებია; მფლობელი ადმინიდან სექციას გადააწყობს და section-host იმას ხატავს')
+       + '</tbody></table></div>\n'
+       '  </section>')
+
+THREAD = ('<div class="screen s">' + HD(None) + '<div class="wrap pg"><div class="pg__h"><div><span class="meta">Throughline · 1 of 3</span><h1 class="h1" style="margin-top:8px">Systems that explain themselves</h1></div></div>'
+          '<p class="lead" style="max-width:60ch">Every piece here keeps a written reason for what it does: stable error codes in the backend, a shot list in the film, a design note in the game. The habit is the throughline.</p>'
+          '<div class="grid3" style="margin-top:8px">'
+          '<a class="card"><span class="card__cover"><img src="img/folio.jpg" alt=""></span><span class="card__t"><span class="meta">Code <i>·</i> <b>563 error codes</b></span><span class="card__title">Folio</span><span class="card__sum">Every refusal names its rule; the guardrails fail the build before the deploy.</span></span></a>'
+          '<a class="card"><span class="card__cover"><img src="img/signal-loss.jpg" alt=""></span><span class="card__t"><span class="meta">Film <i>·</i> <b>the sheet</b></span><span class="card__title">Signal Loss</span><span class="card__sum">The keeper had a character sheet before a single take; drift was thrown out.</span></span></a>'
+          '<a class="card"><span class="card__cover"><img src="img/lantern-run.jpg" alt=""></span><span class="card__t"><span class="meta">Game <i>·</i> <b>systems notes</b></span><span class="card__title">Lantern Run</span><span class="card__sum">Each system has a problem and an approach written next to the code.</span></span></a>'
+          '</div><div class="pager" style="padding-top:28px"><a><img src="img/ledger.jpg" alt=""><span><span class="meta">Previous</span><b>Small enough to finish</b></span></a><a><img src="img/harbour.jpg" alt=""><span><span class="meta">Next</span><b>Numbers people can check</b></span></a></div></div></div>')
+SHARE = ('<div class="screen s">' + HD(None) + '<div class="wrap" style="padding-top:16px"><div class="share"><div class="share__t"><span class="meta">Sent by Onise · for Lumen Studio</span><b>Three pieces are highlighted for you — start there.</b><span class="small muted">The link works for 14 more days. Nothing is tracked beyond a view count.</span></div><a class="btn btn--primary btn--small">Open the highlighted ' + ARROW + '</a></div></div>'
+         '<section class="wrap hero" style="padding-top:24px"><div class="hero__l"><div class="pcard"><div class="pcard__img"><img src="img/portrait.jpg" alt=""></div><div class="pcard__cap"><span class="meta"><b>Onise Tsotskhalashvili</b></span><span class="meta">Tbilisi · 14:32</span></div></div><div class="hero__id"><p class="meta"><b>Onise Tsotskhalashvili</b></p><p class="small muted">Fullstack · Tbilisi, Georgia</p></div><div class="hero__links">' + SOCIAL + '</div></div>'
+         '<div class="hero__r"><div class="tcard"><p class="meta"><b>For Lumen Studio</b><i>·</i>Backend engineer</p><h1 class="display">Backend engineer. Systems that stay up and say why when they do not.</h1><p class="lead">The pitch written for this link: payments and identity work, with the receipts.</p><div class="hero__btns"><a class="btn btn--primary">See the highlighted ' + ARROW + '</a><a class="btn">Get in touch</a></div></div></div></section></div>')
+CMD = ('<div class="screen s" style="position:relative;height:560px;overflow:hidden">' + HD(None) + '<div class="wrap" style="padding-block:24px;display:grid;gap:14px"><span class="sk" style="height:46px;width:60%"></span><span class="sk" style="height:46px;width:40%"></span><span class="sk" style="height:200px;width:100%;border-radius:14px"></span></div>'
+       '<div class="cmd__veil"></div><div class="cmd"><div class="cmd__in"><svg class="i"><use href="#i-arrow"/></svg><input class="cmd__q" value="outbox" aria-label="Search"><span class="meta">Esc</span></div>'
+       '<div class="cmd__g"><span class="meta">Work</span><a class="cmd__h on"><img src="img/relay.jpg" alt=""><span><b>Relay</b><span>…three products behind a single <mark>outbox</mark>, with the retries written down.</span></span><span class="meta">Code</span></a><a class="cmd__h"><img src="img/folio.jpg" alt=""><span><b>Folio</b><span>…the <mark>outbox</mark> carries the event after the aggregate enforces the invariant.</span></span><span class="meta">Code</span></a></div>'
+       '<div class="cmd__g"><span class="meta">About</span><a class="cmd__h"><span class="tile tile--s"><svg><use href="#b-dotnet"/></svg></span><span><b>Backend Engineer · Lumen Studio</b><span>…replaced a nightly batch with an <mark>outbox</mark> and a worker.</span></span><span class="meta">Experience</span></a></div>'
+       '<div class="cmd__f"><span class="meta">↑↓ move · ↵ open</span><span class="meta">3 results</span></div></div></div>')
+CV = ('<div class="screen s" style="background:var(--panel)"><div class="cv"><header class="cv__h"><div><h1 class="h2">Onise Tsotskhalashvili</h1><p class="muted">Backend engineer · .NET, PostgreSQL, Angular</p></div><div class="cv__c"><span>onise@example.com</span><span>Tbilisi, Georgia</span><span>github.com/onise</span><span>onise.dev</span></div></header>'
+      '<section class="cv__s"><h2 class="cv__k">Experience</h2><div class="cv__r"><span class="meta">2023 — now</span><div><b>Backend Engineer · Lumen Studio</b><p>Payments, identity and the parts nobody photographs. Settlement from three days to one; a nightly batch replaced by an outbox and a worker.</p></div></div><div class="cv__r"><span class="meta">2021 — 2023</span><div><b>Unity Developer · Freelance</b><p>Prototypes and jam games for small studios.</p></div></div><div class="cv__r"><span class="meta">2019 — 2021</span><div><b>Junior Developer · Tbilisi Software</b><p>Internal tools in C# and a lot of SQL.</p></div></div></section>'
+      '<section class="cv__s"><h2 class="cv__k">Selected projects</h2><div class="cv__r"><span class="meta">2026</span><div><b>Folio</b> — multi-tenant portfolio platform; 286 endpoints, 4,315 tests, 42 guardrails. <span class="muted">C#, ASP.NET Core, Angular</span></div></div><div class="cv__r"><span class="meta">2026</span><div><b>Ledger</b> — double-entry bookkeeping for a studio; settlement 3 days → 1. <span class="muted">C#, PostgreSQL</span></div></div><div class="cv__r"><span class="meta">2026</span><div><b>Relay</b> — one notification gateway for three products. <span class="muted">C#, Redis</span></div></div></section>'
+      '<div class="cv__2"><section class="cv__s"><h2 class="cv__k">Education &amp; certificates</h2><div class="cv__r"><span class="meta">2016 — 2020</span><div><b>BSc Computer Science</b> — Tbilisi State University</div></div><div class="cv__r"><span class="meta">2024</span><div><b>Azure Developer Associate</b> — Microsoft</div></div></section>'
+      '<section class="cv__s"><h2 class="cv__k">Skills &amp; languages</h2><p>.NET, ASP.NET Core, C#, EF Core, PostgreSQL, Redis · Angular, Docker · Unity</p><p class="muted">Georgian (native) · English (professional) · Russian (conversational)</p></section></div>'
+      '<footer class="cv__f"><span class="meta">Generated from onise.dev · 8 October 2026 · Fullstack lens</span><span class="meta">Page 1 / 1</span></footer></div></div>')
+OTHER = ('\n\n  <!-- ===================================================== 13 other pages -->\n'
+         '  <section class="d-sec" id="p13">\n'
+         '    <div class="d-sec__h"><span class="d-n">13</span><div><h2>დანარჩენი გვერდები — იმავე ენაზე</h2><p>ყველაფერი, რასაც ბექი აგზავნის და ფურცელი აქამდე არ ხატავდა: <b>Throughline</b> (თემა, რომელიც სამივე პროფესიას გადაკვეთს — სათაური, თეზისი, მტკიცებულება ქარდებად, წინა/შემდეგი), <b>გაზიარების ბმული</b> (ვისთვის არის, რა არის მონიშნული, როდემდე — ერთი ზოლი Home-ის თავში), <b>CV ბეჭდვა</b> (ქაღალდი, სახის მიხედვით: გამოცდილება, პროექტები, განათლება, უნარები, ენები — Print CV ღილაკიდან), <b>⌘K ძებნა</b> (ერთი ველი, შედეგები ჯგუფებად — Work, About, Pages — ყდით ან ფილით, ნაპოვნი სიტყვა მონიშნული).</p></div></div>\n'
+         '    <div class="note note--plan"><p><b>Throughline</b> — ქარდები სამ სვეტად, ტაბლეტზე ორ, ტელეფონზე ერთ; წინა/შემდეგი ქარდებად.</p><p><b>გაზიარება</b> — ზოლი ქაღალდზე, ტელეფონზე ღილაკი ქვემოთ მთელ სიგანეზე.</p><p><b>CV</b> — A4 ქაღალდი 760px, ტელეფონზე მთელ სიგანეზე 20px არით; ბეჭდვისას ჰედერი და ფუტერი არ იბეჭდება.</p><p><b>⌘K</b> — 640px ქარდი ზემოდან 10vh-ზე, ტელეფონზე მთელ სიგანეზე 8px არით.</p></div>\n'
+         '    <div class="row row--page">\n'
+         '      <div class="frame"><span class="frame__c"><span>Throughline · დესკტოპი</span><span>1280</span></span>' + THREAD + '</div>\n'
+         '      <div class="frame"><span class="frame__c"><span>გაზიარების ბმული · Home-ის თავი</span><span>1280</span></span>' + SHARE + '</div>\n'
+         '      <div class="frame"><span class="frame__c"><span>⌘K ძებნა</span><span>1280</span></span>' + CMD + '</div>\n'
+         '      <div class="frame"><span class="frame__c"><span>CV · ბეჭდვის ხედი</span><span>1280</span></span>' + CV + '</div>\n'
+         '    </div>\n'
+         '  </section>')
+rep('</main>', COV + OTHER + '\n</main>')
+rep('<a href="#p11">11 მდგომარეობები</a>', '<a href="#p11">11 მდგომარეობები</a><a href="#p12">12 ბექიდან ყველაფერი</a><a href="#p13">13 დანარჩენი გვერდები</a>')
+rep('რაც აქ დამტკიცდება, ზუსტად ის იწერება კოდში.</p>',
+    'რაც აქ დამტკიცდება, ზუსტად ის იწერება კოდში. <b>გაზომილია:</b> ფურცლის 26 ეკრანი 15 სიგანეზე (360–1440) სკრიპტმა შეამოწმა — არც ერთი ელემენტი არ გადის ჩარჩოდან, არ იჭრება და არ ეფარება მეორეს (<code>docs/design/audit.js</code>).</p>')
 
 # ---- the plan, section by section: what each width gets, so nothing overlaps, collides or stretches ----------------
 PLANS = {

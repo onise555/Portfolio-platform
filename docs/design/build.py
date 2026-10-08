@@ -18,11 +18,13 @@ LIGHT = dict(bg='#FFFFFF', panel='#F5F6F8', surface='#FFFFFF', raised='#EEF0F3',
              ink='#0B0C0F', text='#23252B', muted='#575C68', faint='#646974', accent='#1D4ED8', accentSoft='#E8EEFF', onAccent='#FFFFFF',
              signal='#15803D', error='#C62828',
              shadow='0 1px 2px rgb(11 12 15 / .05), 0 16px 40px -24px rgb(11 12 15 / .25)',
-             shadowLg='0 2px 6px rgb(11 12 15 / .06), 0 32px 80px -32px rgb(11 12 15 / .4)')
+             shadowLg='0 2px 6px rgb(11 12 15 / .06), 0 32px 80px -32px rgb(11 12 15 / .4)',
+             shadowBtn='0 1px 2px rgb(11 12 15 / .05)', btnEdge='inset 0 -1px 0 rgb(0 0 0 / .14)')
 DARK = dict(bg='#0B0C10', panel='#0F1116', surface='#15171E', raised='#1E2129', sunk='#06070A', border='#272A33', control='#6F7482',
             ink='#F4F5F8', text='#D2D5DC', muted='#A0A5B1', faint='#878D9A', accent='#8AB0FF', accentSoft='#172644', onAccent='#0B0C10',
             signal='#3DD68C', error='#FF6B6B',
-            shadow='0 0 0 1px #272A33', shadowLg='0 0 0 1px #272A33, 0 32px 80px -32px rgb(0 0 0 / .8)')
+            shadow='0 0 0 1px #272A33', shadowLg='0 0 0 1px #272A33, 0 32px 80px -32px rgb(0 0 0 / .8)',
+            shadowBtn='none', btnEdge='inset 0 1px 0 rgb(255 255 255 / .08)')
 PALETTES = {'ink': {'light': LIGHT, 'dark': DARK}}
 SWATCHES = ('bg', 'panel', 'raised', 'border', 'control', 'faint', 'muted', 'text', 'ink', 'accent')
 
