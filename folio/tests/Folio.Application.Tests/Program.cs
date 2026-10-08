@@ -13,6 +13,7 @@ await CatalogUseCaseTests.Run(world, owner);
 await PresentationUseCaseTests.Run(world, owner, portfolio, project);
 await ErrorCodeTests.Run(world, owner, portfolio);
 await IntegrationUseCaseTests.Run(world);
+await AdministrationUseCaseTests.Run(world);
 
 // The slug is read rather than assumed: an earlier suite renames the portfolio, and a public
 // route that is asked for the wrong slug answers not-found for the wrong reason.
@@ -34,5 +35,14 @@ await EngagementUseCaseTests.Run(world, owner, portfolio, project, design);
 
 // No world of its own: it subscribes a MeterListener and drives the real decorator directly.
 await MetricsTests.Run();
+
+// A world of its own: it counts the people who left feedback, and a shared queue would make the
+// count whatever the other suites happened to submit.
+await MessagingUseCaseTests.Run();
+await ReadsUseCaseTests.Run();
+await TaxonomyMaintenanceUseCaseTests.Run();
+await SharingGapUseCaseTests.Run();
+await WorkCopiesUseCaseTests.Run();
+await MediaAndFacesUseCaseTests.Run();
 
 return Check.Exit();

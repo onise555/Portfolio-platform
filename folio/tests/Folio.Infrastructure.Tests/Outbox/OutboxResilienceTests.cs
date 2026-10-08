@@ -464,6 +464,120 @@ public static class OutboxResilienceTests
                 : $"a parked message kept its token forever: {parked.Payload}");
     }
 
+    /// <summary>
+    /// A parked message can be sent round again, and only one that still has something to send.
+    ///
+    /// <para>The dispatcher parks a message after its last attempt and logs that nothing will retry
+    /// it "until somebody releases it" - and until now nobody could, short of a SQL client. Driven
+    /// through the real dispatcher on both sides of the release, because what matters is not that
+    /// four columns changed but that the dispatcher then picks the row up and delivers it.</para>
+    ///
+    /// <para>After <see cref="Redaction"/>, which sweeps the queue, so the batches here contain
+    /// only the rows this writes.</para>
+    /// </summary>
+    public static async Task Retry(SqliteHarness harness, FixedClock clock)
+    {
+        Check.Section("Outbox / a parked message can be released, and a delivered one cannot");
+
+        var options = new OutboxOptions
+        {
+            MaxAttempts = 1,
+            BatchSize = 1000,
+            RetryBackoff = TimeSpan.FromMinutes(1),
+            MaxRetryBackoff = TimeSpan.FromMinutes(4),
+        };
+
+        var flaky = new Flaky("RetryEvent") { Failing = true };
+
+        async Task<Application.Abstractions.OutboxRetryOutcome> RetryOf(Guid id)
+        {
+            await using var db = harness.NewContext();
+            return await new OutboxRetry(db).Retry(id, default);
+        }
+
+        // ---- parked, then released, then delivered ----
+        var stuck = await Enqueue(harness, clock, "RetryEvent", "{\"slug\":\"a-page\"}");
+        await DispatchWith(harness, clock, options, flaky);
+
+        var parked = await Read(harness, stuck);
+        Check.True(parked.ParkedAt is not null && parked.Attempts == 1 && parked.LastError is not null,
+            $"a failing message parks (parked={parked.ParkedAt}, attempts={parked.Attempts})");
+
+        Check.True(await RetryOf(stuck) == Application.Abstractions.OutboxRetryOutcome.Released,
+            "a person releases it");
+
+        var released = await Read(harness, stuck);
+        Check.True(released.IsPending && released.Attempts == 0 && released.NextAttemptAt is null,
+            "pending again, with its whole attempt budget back and due on the next poll");
+        Check.True(released.LastError == parked.LastError,
+            "and the last error kept, so the reason it stopped is still readable while it goes round");
+
+        flaky.Failing = false;
+        await DispatchWith(harness, clock, options, flaky);
+
+        var delivered = await Read(harness, stuck);
+        Check.True(delivered.ProcessedAt is not null && delivered.LastError is null,
+            "the dispatcher then delivers it, and the delivery clears the error the release kept");
+
+        Check.True(await RetryOf(stuck) == Application.Abstractions.OutboxRetryOutcome.AlreadyProcessed,
+            "a delivered message is refused, because sending it again would send it twice");
+        Check.True((await Read(harness, stuck)).ProcessedAt == delivered.ProcessedAt,
+            "and the refusal leaves it as delivered");
+
+        Check.True(await RetryOf(Guid.NewGuid()) == Application.Abstractions.OutboxRetryOutcome.NotFound,
+            "an id no message carries is reported as not found");
+
+        // ---- waiting out a backoff ----
+        var patient = new OutboxOptions
+        {
+            MaxAttempts = 5,
+            BatchSize = 1000,
+            RetryBackoff = TimeSpan.FromMinutes(1),
+            MaxRetryBackoff = TimeSpan.FromMinutes(4),
+        };
+
+        flaky.Failing = true;
+        var waiting = await Enqueue(harness, clock, "RetryEvent", "{\"slug\":\"another-page\"}");
+        await DispatchWith(harness, clock, patient, flaky);
+
+        var backingOff = await Read(harness, waiting);
+        Check.True(backingOff.IsPending && backingOff.NextAttemptAt > clock.UtcNow,
+            "a message that failed once waits out its backoff");
+
+        Check.True(await RetryOf(waiting) == Application.Abstractions.OutboxRetryOutcome.MadeDue,
+            "and a retry makes it due now instead");
+
+        var due = await Read(harness, waiting);
+        Check.True(due.NextAttemptAt is null && due.Attempts == 1,
+            "with the attempt it already spent still counted - hurrying a message is not forgiving it");
+
+        flaky.Failing = false;
+        await DispatchWith(harness, clock, patient, flaky);
+        Check.True((await Read(harness, waiting)).ProcessedAt is not null,
+            "so the very next poll delivers it, without the clock having moved");
+
+        // ---- parked with its credential cleared ----
+        var secret = await Enqueue(harness, clock, "SecretRetry", "{\"token\":\"plaintext-retry\"}");
+        await DispatchWith(harness, clock, options, new Sensitive("SecretRetry", throws: true));
+
+        Check.True(await RetryOf(secret) == Application.Abstractions.OutboxRetryOutcome.Redacted,
+            "a parked message whose credential was cleared is refused: nothing is left to deliver");
+        Check.True((await Read(harness, secret)).ParkedAt is not null,
+            "and it stays parked rather than failing five more times on an empty body");
+    }
+
+    private sealed class Flaky : IOutboxMessageHandler
+    {
+        public Flaky(string eventType) => EventType = eventType;
+
+        public string EventType { get; }
+
+        public bool Failing { get; set; }
+
+        public Task Handle(OutboxMessage message, CancellationToken ct) =>
+            Failing ? Task.FromException(new InvalidOperationException("downstream is down")) : Task.CompletedTask;
+    }
+
     private static async Task<Guid> Enqueue(
         SqliteHarness harness, FixedClock clock, string type, string payload)
     {

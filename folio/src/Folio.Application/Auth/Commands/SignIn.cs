@@ -92,7 +92,11 @@ public sealed class SignInHandler
             if (string.IsNullOrWhiteSpace(c.TwoFactorCode))
                 return Result<SignedInUserDto>.Fail(TwoFactorRequired);
 
-            if (!Domain.Users.Totp.IsValid(user.TotpSecret, c.TwoFactorCode, _clock.UtcNow))
+            // A recovery code is accepted in the same field, in place of the authenticator's:
+            // the person typing it is the person whose phone is gone, and a second field for
+            // them would be a second form to find while locked out. Spent on use.
+            if (!Domain.Users.Totp.IsValid(user.TotpSecret, c.TwoFactorCode, _clock.UtcNow)
+                && !user.RedeemRecoveryCode(c.TwoFactorCode))
             {
                 // Counted like a wrong password, and for the same reason. Six digits is a million
                 // guesses; an attacker who already has the password would walk through them in an

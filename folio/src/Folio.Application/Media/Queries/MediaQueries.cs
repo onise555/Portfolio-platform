@@ -57,11 +57,13 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
 {
     private readonly IMediaAssetRepository _media;
     private readonly IUserRepository _users;
+    private readonly IReferenceGuard _guard;
 
-    public ListMediaAssetsHandler(IMediaAssetRepository media, IUserRepository users)
+    public ListMediaAssetsHandler(IMediaAssetRepository media, IUserRepository users, IReferenceGuard guard)
     {
         _media = media;
         _users = users;
+        _guard = guard;
     }
 
     public async Task<Result<Page<MediaAssetDto>>> Handle(ListMediaAssetsQuery q, CancellationToken ct)
@@ -77,6 +79,10 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
         if (text is { Length: > 100 }) text = text[..100];
 
         var page = await _media.List(actor.Value.Id, kind.Value, PageRequest.Of(q.Page, q.Size), ct, text);
-        return Result<Page<MediaAssetDto>>.Ok(page.Map(EngagementProjection.ToDto));
+
+        // How many places use each asset, for the whole page in one read: the library shows which
+        // files are safe to delete without opening them one by one.
+        var usages = await _guard.CountMediaUsages(page.Items.Select(m => m.Id.Value).ToList(), ct);
+        return Result<Page<MediaAssetDto>>.Ok(page.Map(m => EngagementProjection.ToDto(m, usages.GetValueOrDefault(m.Id.Value))));
     }
 }

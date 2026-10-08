@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**581 fields** on **90 schemas** from **31 public GET routes**: 399 shown, 104 spec, 25 head, 53 mechanics.
+**602 fields** on **95 schemas** from **32 public GET routes**: 416 shown, 105 spec, 25 head, 56 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -38,6 +38,8 @@ Four destinations:
 | `ProfessionDto` | `slug` | `folio-profession-switch` — the address of a face, `?as=fullstack`; share links name it |
 | `ProfessionDto` | `disciplineIds` | `folio-site` — which disciplines this face shows, the leading one first; every section filters by it |
 | `ProfessionDto` | `isDefault` | `folio-site` — the face Home shows to a visitor who chose nothing |
+| `ProfessionDto` | `shortLabel` | the header's face switch, once it reads it — what it says when the title does not fit |
+| `ProfessionDto` | `lens` | spec — the audience the face speaks to, which the site applies as its lens instead of guessing from the title |
 | `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
 | `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
 | `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |
@@ -76,6 +78,9 @@ Four destinations:
 | `WorkItemSummaryDtoCursorPage` | `items`, `nextCursor` | mechanics — the cursor continuation; the index pages by number and does not use this route yet |
 | `CoverImageDto` | `url`, `altText`, `width`, `height`, `placeholder` | `folio-cover` — src, alt, aspect, blur-up placeholder |
 | `CoverImageDto` | `id`, `storageKey` | mechanics — identity; url is derived from storageKey |
+| `WorkItemSummaryDto` | `leadMedia` | Home › the hero and the work rows, once they read it — a film's clip with its poster, else the image |
+| `LeadMediaDto` | `kind`, `media`, `poster` | Home › the hero, once it reads it — Video plays `media` over `poster`; Image shows `media` |
+| `CoverImageDto` | `variants` | the cover's `srcset`, once the card reads it — the renditions in the shape `MediaVariantRefDto` already has, so a phone stops loading the original |
 | `WorkItemDto` | `title`, `summary`, `start`, `end`, `publishedAt`, `primaryLanguage`, `tagIds`, `awards` | Case study › `folio-case-study` — title, summary, period, published date, language, tags, awards |
 | `WorkItemDto` | `coverImageId` | Case study › `folio-case-study` — the cover as the opening image |
 | `WorkItemDto` | `facets` | Case study › `folio-facet-panel` |
@@ -90,6 +95,7 @@ Four destinations:
 | `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" |
 | `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to |
 | `FacetDto` | `type`, `code`, `game`, `film`, `sequence`, `gallery`, `design`, `provenance` | Case study › `folio-facet-panel` — type picks the panel |
+| `FacetDto` | `boards` | Case study › `folio-facet-boards` — the piece's folders of pictures, each a tab |
 | `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |
 | `RepoStatsDto` | `stars`, `forks`, `primaryLanguage`, `lastCommit`, `testCount`, `guardrailCount` | Case study › `folio-facet-code` — the stats row |
 | `GameFacetDto` | `engine`, `engineVersion`, `renderPipeline`, `platforms`, `inputs`, `status`, `genre`, `playableUrl`, `stores`, `teamSize`, `myRole`, `jamName`, `jamPlacement`, `buildSizeMb`, `playtime`, `systemNames` | Case study › `folio-facet-game` |
@@ -107,6 +113,9 @@ Four destinations:
 | `PanelDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Case study › `folio-pager` |
 | `GalleryFacetDto` | `items`, `layout` | Case study › `folio-facet-gallery` |
 | `GalleryItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-gallery` |
+| `BoardsFacetDto` | `boards` | Case study › `folio-facet-boards` — the piece's folders of pictures, each a tab |
+| `BoardDto` | `id`, `title`, `order`, `isPublic`, `items` | Case study › `folio-facet-boards` — `id` and `order` are mechanics, `isPublic` is always true on the public read |
+| `BoardItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-boards` |
 | `DesignFacetDto` | `disciplineId`, `client`, `toolIds`, `deliverables` | Case study › `folio-facet-design` |
 | `ProvenanceFacetDto` | `summary`, `steps` | Case study › `folio-facet-provenance` |
 | `GenerationStepDto` | `order`, `kind`, `model`, `modelVersion`, `prompt`, `negativePrompt`, `seed`, `referenceIds`, `outputId`, `iterations`, `isPublic`, `notes` | Case study › `folio-facet-provenance` — one step; isPublic gates the prompt |
@@ -136,6 +145,7 @@ Four destinations:
 | `ShareLinkOpenedDto` | `label`, `headline`, `introMessage`, `highlighted`, `expiresAt` | Share › `folio-share` — "Sent by … for {label}", the pitch's headline, the letter, the pieces shown first, and until when the page stays open |
 | `ShareLinkOpenedDto` | `lens` | spec — `folio-share` sets the site's lens from it; the lens is never shown as text |
 | `ShareLinkOpenedDto` | `portfolioSlug`, `viewCount` | mechanics — which portfolio the page is, and the count the owner sees elsewhere |
+| `ShareLinkOpenedDto` | `isPreview` | Share › the page, once it reads the flag — a draft preview the owner opened from the editor says "preview" rather than "sent by" |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
 | `PageDto` | `language`, `translations` | head — `folio-seo` sets `<html lang>` from it and writes an hreflang alternate per translation |
@@ -198,6 +208,9 @@ Four destinations:
 | `SizingDto` | `minPx`, `maxPx` | spec — applied by `folio-section-host`: the card's narrowest and widest |
 | `PublicSiteDto` | `siteName`, `defaultMetaTitle`, `defaultMetaDescription`, `defaultOgImage`, `favicon`, `robots`, `indexingEnabled`, `canonicalHost` | head — `folio-seo` writes the fallback title and description, og:site_name, the favicon, the robots policy and the canonical link on every page |
 | `PublicSiteDto` | `assistantEnabled` | `folio-assistant-launcher` — the launcher is not drawn while the owner has the assistant off |
+| `ShareLinkStatusDto` | `active` | mechanics — the server rendering /s/{token} asks first, and answers a real 404 or 410 instead of drawing a page around nothing |
+| `PublicSiteDto` | `timeZone` | the header, once it reads it — the owner's local time beside the name |
+| `PublicSiteDto` | `cvByEmail` | Contact › the CV request form, once it reads the flag — it hides itself while this server cannot send email, instead of failing after the visitor typed an address |
 | `PublicSiteDto` | `turnstileSiteKey` | Contact › `folio-contact-forms` — the human check: `folio-turnstile` renders Cloudflare's widget with it and each form sends its token; absent while the check is off, and so is the widget |
 | `EnumsDto` | `enums`, `languages`, `defaultLanguage` | mechanics — the admin's forms read every enum's names and the supported languages from it; the site shows none of it |
 | `PushKeyDto` | `publicKey` | mechanics — the VAPID key the admin's notifications screen (`folio-admin-notifications`) hands to `PushManager.subscribe`; read by code, shown to nobody |

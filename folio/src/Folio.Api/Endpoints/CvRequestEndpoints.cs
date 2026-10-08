@@ -23,7 +23,8 @@ public static class CvRequestEndpoints
             string slug, CvRequestRequest r, HttpContext http,
             ICommandHandler<RequestCvCommand, bool> h, CancellationToken ct) =>
         {
-            var result = await h.Handle(new RequestCvCommand(slug, r.Email, r.Name, r.Context), ct);
+            var result = await h.Handle(new RequestCvCommand(
+                slug, r.Email, r.Name, r.Context, http.Request.Host.HasValue ? http.Request.Host.Value : null), ct);
 
             // Answered the same whether or not the address was already on the suppression list,
             // so the form cannot be used to discover who has unsubscribed.

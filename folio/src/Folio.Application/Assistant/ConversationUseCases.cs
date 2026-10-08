@@ -384,7 +384,10 @@ public sealed class HandOffConversationHandler : ICommandHandler<HandOffConversa
         var body = FeedbackBody.Create(Compose(c.Message, conversation));
         if (body.IsFailure) return Result<Guid>.Fail(body.Error);
 
-        var note = Feedback.HandOff(portfolio.Id, portfolio.FeedbackPolicy, author.Value, body.Value, _clock);
+        // The conversation travels with the note, so the queue can open the whole transcript and
+        // not only the tail the body has room for.
+        var note = Feedback.HandOff(
+            portfolio.Id, portfolio.FeedbackPolicy, author.Value, body.Value, _clock, conversation.Id);
         if (note.IsFailure) return Result<Guid>.Fail(note.Error);
 
         var handed = conversation.HandOff(note.Value.Id, _clock);

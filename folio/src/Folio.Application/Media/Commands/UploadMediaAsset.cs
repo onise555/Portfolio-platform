@@ -16,6 +16,18 @@ public sealed record UploadMediaAssetCommand(
 /// </summary>
 public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCommand, MediaAssetDto>
 {
+    internal static readonly Error VideoUnreadable = new("media.video_unreadable",
+        "The video's running time could not be read from the file; export it again as MP4 (H.264) or WebM and upload that.");
+
+    /// <summary>
+    /// Ordinal: a MIME type is ASCII, and a culture-sensitive comparison here answers
+    /// differently on a Turkish locale - where the uploaded video quietly becomes an image.
+    /// </summary>
+    internal static MediaKind KindOf(string contentType) =>
+        contentType.StartsWith("video/", StringComparison.Ordinal) ? MediaKind.Video
+        : contentType.StartsWith("model/", StringComparison.Ordinal) ? MediaKind.Model
+        : MediaKind.Image;
+
     private readonly IMediaStorage _storage;
     private readonly IMediaAssetRepository _media;
     private readonly IUserRepository _users;
@@ -39,13 +51,19 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
         if (stored.IsFailure) return Result<MediaAssetDto>.Fail(stored.Error);
 
         var file = stored.Value;
-        // Ordinal: a MIME type is ASCII, and a culture-sensitive comparison here answers
-        // differently on a Turkish locale - where the uploaded video quietly becomes an image.
-        var kind = file.ContentType.StartsWith("video/", StringComparison.Ordinal) ? MediaKind.Video
-            : file.ContentType.StartsWith("model/", StringComparison.Ordinal) ? MediaKind.Model
-            : MediaKind.Image;
+        var kind = KindOf(file.ContentType);
 
-        var asset = MediaAsset.Create(actor.Value.Id, kind, file.StorageKey, c.AltText, file.Width, file.Height);
+        // A video has to know how long it runs, and the only honest source is the file. When its
+        // container did not say, the refusal says that - rather than the domain's "a video has to
+        // know how long it runs", which reads as the owner's mistake and offers no way out.
+        if (kind == MediaKind.Video && file.DurationMs is null)
+        {
+            await _storage.Delete(file.StorageKey, ct);
+            return Result<MediaAssetDto>.Fail(VideoUnreadable);
+        }
+
+        var asset = MediaAsset.Create(actor.Value.Id, kind, file.StorageKey, c.AltText, file.Width, file.Height,
+            durationMs: file.DurationMs, bytes: file.Length, contentType: file.ContentType);
         if (asset.IsFailure)
         {
             // The domain rejected it, so the bytes have no owner — do not leave them behind.
@@ -55,6 +73,70 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
 
         _media.Add(asset.Value);
         await _uow.SaveChangesAsync(ct);
+
+        return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset.Value));
+    }
+}
+
+/// <summary>
+/// A new file behind an existing asset - a better export of the same picture, a re-cut clip -
+/// keeping its id, alt text and every place that uses it, so nothing that points at the asset
+/// has to be edited. The old file and its renditions are deleted once the new one is saved.
+/// </summary>
+public sealed record ReplaceMediaFileCommand(Guid ActorId, Guid MediaId, Stream Content, string FileName)
+    : ICommand<MediaAssetDto>;
+
+/// <summary>
+/// Saved before the old bytes are deleted, and outside the command transaction for that reason:
+/// the row has to be committed pointing at the new file before the old one can safely go. A
+/// failed save leaves the old file serving and the new one orphaned, which costs disk space;
+/// the other order could leave the row pointing at nothing.
+/// </summary>
+public sealed class ReplaceMediaFileHandler
+    : ICommandHandler<ReplaceMediaFileCommand, MediaAssetDto>, Behaviors.IWritesOutsideTransaction
+{
+    private readonly IMediaStorage _storage;
+    private readonly IMediaAssetRepository _media;
+    private readonly IUnitOfWork _uow;
+
+    public ReplaceMediaFileHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow)
+    {
+        _storage = storage;
+        _media = media;
+        _uow = uow;
+    }
+
+    public async Task<Result<MediaAssetDto>> Handle(ReplaceMediaFileCommand c, CancellationToken ct)
+    {
+        var asset = await MediaAccess.ForOwner(_media, c.MediaId, c.ActorId, ct);
+        if (asset.IsFailure) return Result<MediaAssetDto>.Fail(asset.Error);
+
+        var stored = await _storage.Save(c.Content, c.FileName, ct);
+        if (stored.IsFailure) return Result<MediaAssetDto>.Fail(stored.Error);
+
+        var file = stored.Value;
+        var kind = UploadMediaAssetHandler.KindOf(file.ContentType);
+
+        if (kind == MediaKind.Video && file.DurationMs is null)
+        {
+            await _storage.Delete(file.StorageKey, ct);
+            return Result<MediaAssetDto>.Fail(UploadMediaAssetHandler.VideoUnreadable);
+        }
+
+        var previous = asset.Value.Variants.Select(v => v.StorageKey).Prepend(asset.Value.StorageKey).ToList();
+
+        var replaced = asset.Value.ReplaceFile(kind, file.StorageKey, file.Width, file.Height,
+            file.Length, file.ContentType, file.DurationMs);
+        if (replaced.IsFailure)
+        {
+            await _storage.Delete(file.StorageKey, ct);
+            return Result<MediaAssetDto>.Fail(replaced.Error);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+
+        foreach (var key in previous.Where(k => !string.Equals(k, file.StorageKey, StringComparison.Ordinal)))
+            await _storage.Delete(key, ct);
 
         return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset.Value));
     }

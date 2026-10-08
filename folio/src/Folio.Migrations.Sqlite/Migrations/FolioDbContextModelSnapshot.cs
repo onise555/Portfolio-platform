@@ -137,6 +137,13 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Answer")
+                        .HasMaxLength(5000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("AnsweredAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Author")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -158,7 +165,13 @@ namespace Folio.Migrations.Sqlite.Migrations
                     b.Property<long?>("ConsentedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("HandledAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Kind")
@@ -721,6 +734,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsPreview")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -1258,6 +1274,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("PasskeysJson");
 
+                    b.Property<string>("_recoveryCodes")
+                        .HasMaxLength(700)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("RecoveryCodes");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -1480,6 +1501,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("AwardsJson");
+
+                    b.Property<string>("_blockTranslations")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("BlockTranslationsJson");
 
                     b.Property<string>("_blocks")
                         .IsRequired()

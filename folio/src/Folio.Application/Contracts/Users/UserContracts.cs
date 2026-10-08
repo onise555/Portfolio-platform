@@ -18,4 +18,7 @@ public sealed record UserDto(
 public sealed record AccountDto(
     Guid Id, string Email, string DisplayName, string Role, string Status,
     bool TwoFactorEnabled, bool HasPassword, string TimeZone, string Locale, Guid? AvatarId,
-    DateTimeOffset RegisteredAt, DateTimeOffset? LastSignInAt);
+    DateTimeOffset RegisteredAt, DateTimeOffset? LastSignInAt,
+    // How many recovery codes are unused, so the account screen can say when to make more. Zero
+    // with two-factor on means the owner has no way back if the authenticator goes.
+    int RecoveryCodesLeft = 0);

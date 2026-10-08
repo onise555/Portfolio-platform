@@ -25,7 +25,12 @@ public sealed record CertificateEntry
 
     /// <summary>The practices this certifies. Empty means unattributed, not universal -
     /// the same reading a skill's and a job's carry.</summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public CertificateEntry WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     public static Result<CertificateEntry> Create(
         string title, string issuer, DateOnly issuedOn, WebUrl? credentialUrl = null, MediaId? image = null,

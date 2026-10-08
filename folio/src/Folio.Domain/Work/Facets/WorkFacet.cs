@@ -19,4 +19,4 @@ public abstract record WorkFacet
     public abstract FacetKind Kind { get; }
 }
 
-public enum FacetKind { Code, Game, Film, Sequence, Gallery, Design, Provenance }
+public enum FacetKind { Code, Game, Film, Sequence, Gallery, Design, Provenance, Boards }

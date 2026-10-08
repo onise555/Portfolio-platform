@@ -25,8 +25,14 @@ public sealed class ListOutboxHandler : IQueryHandler<ListOutboxQuery, Page<Outb
         var owner = await UserAccess.RequireActiveAdministrator(_users, q.ActorId, ct);
         if (owner.IsFailure) return Result<Page<OutboxMessageDto>>.Fail(owner.Error);
 
-        return Result<Page<OutboxMessageDto>>.Ok(
-            await _outbox.List(Parse(q.View), PageRequest.Of(q.Page, q.Size), ct));
+        var page = await _outbox.List(Parse(q.View), PageRequest.Of(q.Page, q.Size), ct);
+
+        // Secrets masked on the way to a person. The row keeps them - a handler that has not run
+        // yet still needs the token - but nobody reading the list does.
+        return Result<Page<OutboxMessageDto>>.Ok(page with
+        {
+            Items = page.Items.Select(m => m with { Payload = PayloadMask.Apply(m.Payload) }).ToList(),
+        });
     }
 
     /// <summary>

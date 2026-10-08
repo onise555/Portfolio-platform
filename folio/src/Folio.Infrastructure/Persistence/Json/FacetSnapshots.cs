@@ -28,7 +28,8 @@ public sealed record FacetSnap(
     SequenceFacetSnap? Sequence = null,
     GalleryFacetSnap? Gallery = null,
     DesignFacetSnap? Design = null,
-    ProvenanceFacetSnap? Provenance = null);
+    ProvenanceFacetSnap? Provenance = null,
+    BoardsFacetSnap? Boards = null);
 
 public sealed record RepoStatsSnap(
     int Stars, int Forks, string? PrimaryLanguage,
@@ -86,6 +87,13 @@ public sealed record GalleryItemSnap(int Order, Guid Media, string? Caption);
 
 public sealed record GalleryFacetSnap(
     IReadOnlyList<GalleryItemSnap> Items, LayoutPrimitive? Layout);
+
+public sealed record BoardItemSnap(int Order, Guid Media, string? Caption);
+
+public sealed record BoardSnap(
+    Guid Id, string Title, int Order, bool IsPublic, IReadOnlyList<BoardItemSnap> Items);
+
+public sealed record BoardsFacetSnap(IReadOnlyList<BoardSnap> Boards);
 
 public sealed record DesignFacetSnap(
     Guid Discipline, string? Client,
@@ -162,6 +170,11 @@ public static class FacetMap
                 t.Iterations, t.IsPublic, t.Notes)).ToList(),
             v.Summary)),
 
+        BoardsFacet b => new FacetSnap("boards", Boards: new BoardsFacetSnap(
+            b.Boards.Select(x => new BoardSnap(
+                x.Id, x.Title, x.Order, x.IsPublic,
+                x.Items.Select(i => new BoardItemSnap(i.Order, i.Media.Value, i.Caption)).ToList())).ToList())),
+
         _ => throw new InvalidOperationException($"Unknown facet {facet.GetType().Name}.")
     };
 
@@ -174,6 +187,7 @@ public static class FacetMap
         "gallery" => ToGallery(s.Gallery ?? throw Missing("gallery")),
         "design" => ToDesign(s.Design ?? throw Missing("design")),
         "provenance" => ToProvenance(s.Provenance ?? throw Missing("provenance")),
+        "boards" => ToBoards(s.Boards ?? throw Missing("boards")),
         _ => throw new InvalidOperationException($"Unknown facet type '{s.Type}'.")
     };
 
@@ -225,6 +239,13 @@ public static class FacetMap
         GalleryFacet.Create(
             l.Items.Select(i => GalleryItem.Create(i.Order, new MediaId(i.Media), i.Caption).Value).ToList(),
             l.Layout).Value;
+
+    private static BoardsFacet ToBoards(BoardsFacetSnap b) =>
+        BoardsFacet.Create(
+            b.Boards.Select(x => Board.Create(
+                x.Id, x.Title, x.Order,
+                x.Items.Select(i => BoardItem.Create(i.Order, new MediaId(i.Media), i.Caption).Value).ToList(),
+                x.IsPublic).Value).ToList()).Value;
 
     private static DesignFacet ToDesign(DesignFacetSnap d) =>
         DesignFacet.Create(

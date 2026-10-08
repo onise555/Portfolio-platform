@@ -414,6 +414,65 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         return Result.Ok();
     }
 
+    // A taxonomy merge. Each goes through the ordinary Replace method, so every rule a list obeys
+    // is checked on the merged list too and the ordinary content-changed notice is raised. Ok(false)
+    // means the portfolio held nothing to change.
+
+    /// <summary>
+    /// Skills naming either technology become one skill: the first one in the list keeps its
+    /// place and its tier, level and note, and a second emphasis on the same technology - which
+    /// the list refuses - is dropped rather than failing the merge.
+    /// </summary>
+    public Result<bool> RepointTechnology(TechnologyId from, TechnologyId into, IDateTimeProvider clock)
+    {
+        if (!_skills.Any(s => s.Technology == from)) return Result<bool>.Ok(false);
+
+        var merged = _skills.Select(s => s.WithTechnology(from, into))
+            .GroupBy(s => s.Technology).Select(g => g.First()).ToList();
+
+        var replaced = ReplaceSkillEmphases(merged, clock);
+        return replaced.IsFailure ? Result<bool>.Fail(replaced.Error) : Result<bool>.Ok(true);
+    }
+
+    public Result<bool> RepointTag(TagId from, TagId into, IDateTimeProvider clock)
+    {
+        if (!_sections.Any(s => s.Filter.Tags.Contains(from))) return Result<bool>.Ok(false);
+
+        var replaced = ReplaceSections(
+            _sections.Select(s => s with { Filter = s.Filter.WithTag(from, into) }).ToList(), clock);
+        return replaced.IsFailure ? Result<bool>.Fail(replaced.Error) : Result<bool>.Ok(true);
+    }
+
+    public Result<bool> RepointDiscipline(DisciplineId from, DisciplineId into, IDateTimeProvider clock)
+    {
+        var touched = false;
+
+        Result Apply<T>(List<T> list, Func<T, T> swap, Func<IReadOnlyList<T>, Result> replace) where T : class
+        {
+            var next = list.Select(swap).ToList();
+            if (next.Zip(list).All(p => ReferenceEquals(p.First, p.Second))) return Result.Ok();
+            touched = true;
+            return replace(next);
+        }
+
+        foreach (var step in new Func<Result>[]
+        {
+            () => Apply(_sections, s => s.Filter.Disciplines.Contains(from) ? s with { Filter = s.Filter.WithDiscipline(from, into) } : s,
+                l => ReplaceSections(l, clock)),
+            () => Apply(_skills, s => s.WithDiscipline(from, into), l => ReplaceSkillEmphases(l, clock)),
+            () => Apply(_experience, e => e.WithDiscipline(from, into), l => ReplaceExperience(l, clock)),
+            () => Apply(_education, e => e.WithDiscipline(from, into), l => ReplaceEducation(l, clock)),
+            () => Apply(_certificates, c => c.WithDiscipline(from, into), l => ReplaceCertificates(l, clock)),
+            () => Apply(_professions, p => p.WithDiscipline(from, into), l => ReplaceProfessions(l, clock)),
+        })
+        {
+            var result = step();
+            if (result.IsFailure) return Result<bool>.Fail(result.Error);
+        }
+
+        return Result<bool>.Ok(touched);
+    }
+
     public Result ReplaceSkillEmphases(IReadOnlyList<SkillEmphasis> entries, IDateTimeProvider clock)
     {
         if (entries.Count > 15)

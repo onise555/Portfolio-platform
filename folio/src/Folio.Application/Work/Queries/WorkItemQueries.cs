@@ -119,9 +119,9 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
 public sealed record ListWorkItemsQuery(
     Guid ActorId, Guid PortfolioId, string? Facets, string? DisciplineIds, string? TagIds,
     int? Page, int? Size, string? State = null, string? Text = null)
-    : IQuery<Page<WorkItemSummaryDto>>;
+    : IQuery<Page<OwnerWorkItemSummaryDto>>;
 
-public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Page<WorkItemSummaryDto>>
+public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Page<OwnerWorkItemSummaryDto>>
 {
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
@@ -132,20 +132,20 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
         _work = work;
     }
 
-    public async Task<Result<Page<WorkItemSummaryDto>>> Handle(ListWorkItemsQuery q, CancellationToken ct)
+    public async Task<Result<Page<OwnerWorkItemSummaryDto>>> Handle(ListWorkItemsQuery q, CancellationToken ct)
     {
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
-        if (portfolio.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(portfolio.Error);
+        if (portfolio.IsFailure) return Result<Page<OwnerWorkItemSummaryDto>>.Fail(portfolio.Error);
 
         var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
-        if (filter.IsFailure) return Result<Page<WorkItemSummaryDto>>.Fail(filter.Error);
+        if (filter.IsFailure) return Result<Page<OwnerWorkItemSummaryDto>>.Fail(filter.Error);
 
         PublicationState? state = null;
         if (!string.IsNullOrWhiteSpace(q.State))
         {
             if (!Enum.TryParse<PublicationState>(q.State.Trim(), ignoreCase: true, out var parsed)
                 || !Enum.IsDefined(parsed))
-                return Result<Page<WorkItemSummaryDto>>.Fail(new Error("filter.state",
+                return Result<Page<OwnerWorkItemSummaryDto>>.Fail(new Error("filter.state",
                     $"A state is one of {string.Join(", ", Enum.GetNames<PublicationState>())}; leave it out for every state."));
             state = parsed;
         }
@@ -159,7 +159,13 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
             portfolio.Value.Id, filter.Value, publishedOnly: false, PageRequest.Of(q.Page, q.Size), ct,
             new WorkListNarrowing(state, text));
 
-        return Result<Page<WorkItemSummaryDto>>.Ok(page.Map(WorkItemProjection.ToSummary));
+        // The card, and the SEO record the owner's per-piece SEO screen reads beside it.
+        return Result<Page<OwnerWorkItemSummaryDto>>.Ok(page.Map(row => new OwnerWorkItemSummaryDto(
+            WorkItemProjection.ToSummary(row),
+            row.Seo is { } seo
+                ? new SeoDto(seo.MetaTitle, seo.MetaDescription, seo.OgImage?.Value)
+                : new SeoDto(null, null),
+            (row.Translations ?? []).Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList())));
     }
 }
 

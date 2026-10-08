@@ -187,6 +187,31 @@ public sealed class User : AggregateRoot<UserId>
         _passkeys.FirstOrDefault(p => p.CredentialId.SequenceEqual(credentialId));
 
     /// <summary>
+    /// Renames one of this account's authenticators. The security stamp is left alone: a new
+    /// name changes what the list says, not what the device can do, and ending every session
+    /// over a label would sign the owner out for tidying up.
+    ///
+    /// <para>The renamed passkey replaces the old one in the list rather than being edited where
+    /// it stands. The list is stored as one JSON column whose change check compares the items, and
+    /// an item edited in place compares equal to itself - the rename would read back as the old
+    /// name on the next request, with nothing anywhere having failed.</para>
+    /// </summary>
+    public Result RenamePasskey(byte[] credentialId, string? name)
+    {
+        var index = _passkeys.FindIndex(p => p.CredentialId.SequenceEqual(credentialId));
+
+        if (index < 0)
+            return Result.Fail(new Error("passkey.not_found", "No such passkey is registered."));
+
+        var renamed = _passkeys[index] with { };
+        var applied = renamed.Rename(name);
+        if (applied.IsFailure) return applied;
+
+        _passkeys[index] = renamed;
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// Preferences, set together because they are edited together on one screen and are all
     /// about how this person is addressed rather than what they may do.
     /// </summary>
@@ -228,6 +253,87 @@ public sealed class User : AggregateRoot<UserId>
             return Result.Fail(new Error("user.totp_absent", "Two-factor authentication is not enabled."));
 
         TotpSecret = null;
+
+        // The codes are a way round the second factor, so with no second factor they are a way
+        // round nothing - and kept, they would come back to life on the next enrolment.
+        _recoveryCodes = null;
+        SecurityStamp = Guid.NewGuid();
+        return Result.Ok();
+    }
+
+    /// <summary>
+    /// The digests of the recovery codes still unused, space separated. A field rather than a
+    /// property: nothing outside this type has any business with them, not even to read the
+    /// digests, and only the count is shown.
+    /// </summary>
+    private string? _recoveryCodes;
+
+    /// <summary>How many recovery codes are left, so the account screen can say when to make more.</summary>
+    public int RecoveryCodesLeft => string.IsNullOrEmpty(_recoveryCodes)
+        ? 0
+        : _recoveryCodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+    /// <summary>
+    /// A fresh set of recovery codes, replacing any left from before. Returned in the clear this
+    /// once and stored only as digests, so a set nobody wrote down is a set nobody can use - and
+    /// asking for a new one is how an owner who lost the sheet gets back to ten.
+    /// </summary>
+    public Result<IReadOnlyList<string>> IssueRecoveryCodes()
+    {
+        if (TotpSecret is null)
+            return Result<IReadOnlyList<string>>.Fail(
+                new Error("user.totp_absent", "Two-factor authentication is not enabled."));
+
+        var codes = RecoveryCodes.Generate();
+        _recoveryCodes = string.Join(' ', codes.Select(RecoveryCodes.DigestOf));
+        return Result<IReadOnlyList<string>>.Ok(codes);
+    }
+
+    /// <summary>
+    /// Spends one recovery code in place of an authenticator code. True and the code is gone, or
+    /// false and nothing changed. Compared in fixed time against every stored digest, so how long
+    /// a wrong guess takes says nothing about how close it was.
+    /// </summary>
+    public bool RedeemRecoveryCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrEmpty(_recoveryCodes)) return false;
+
+        var offered = System.Text.Encoding.UTF8.GetBytes(RecoveryCodes.DigestOf(code));
+        var stored = _recoveryCodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        var match = -1;
+        for (var i = 0; i < stored.Count; i++)
+        {
+            if (System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                    offered, System.Text.Encoding.UTF8.GetBytes(stored[i])))
+                match = i;
+        }
+
+        if (match < 0) return false;
+
+        stored.RemoveAt(match);
+        _recoveryCodes = stored.Count == 0 ? null : string.Join(' ', stored);
+        return true;
+    }
+
+    /// <summary>
+    /// Moves the account to another address. The caller proves it is the owner first - the
+    /// password, checked by the use case - because the address is where a reset link goes, and
+    /// whoever controls it controls the account.
+    ///
+    /// <para>Every other session ends and a pending reset is dropped: a link already sent to the
+    /// old address must not outlive the move, and a session that was there before the change is
+    /// exactly the one this protects against.</para>
+    /// </summary>
+    public Result ChangeEmail(EmailAddress email)
+    {
+        if (Status != UserStatus.Active)
+            return Result.Fail(new Error("user.not_active", "Only an active account can change its address."));
+
+        if (email == Email) return Result.Ok();
+
+        Email = email;
+        ClearPasswordReset();
         SecurityStamp = Guid.NewGuid();
         return Result.Ok();
     }
@@ -343,6 +449,53 @@ public sealed class User : AggregateRoot<UserId>
             return Result.Fail(new Error("user.not_suspended", "Only suspended users can be reactivated."));
         Status = UserStatus.Active;
         SuspensionReason = null;
+        return Result.Ok();
+    }
+
+    /// <summary>What an erased account is called wherever its id still appears.</summary>
+    public const string ErasedName = "Deleted user";
+
+    /// <summary>
+    /// Deletes the person and keeps the id.
+    ///
+    /// <para>The row cannot go. The audit trail names its actor by this id, every revision names
+    /// its author by it, and a removed row would leave all of them pointing at nothing - which
+    /// is the reason suspension was the only way out until now. What can go is everything that
+    /// is about the person rather than about the history: the address, the name, every
+    /// credential, the preferences, a pending reset. What is left says that somebody who was
+    /// here is not any more, and nothing about who.</para>
+    ///
+    /// <para>The address becomes one under <c>.invalid</c>, a top-level domain reserved so that
+    /// nothing is ever delivered to it, carrying the id so the unique index still holds. The real
+    /// address is then free, so the same person can be invited back as a new account.</para>
+    ///
+    /// <para>Signing in is refused three times over: no password, no passkey, and a status
+    /// <see cref="CanSignIn"/> refuses on its own. The stamp rotates, so a session that was open
+    /// when the account went ends on its next request.</para>
+    /// </summary>
+    public Result Erase()
+    {
+        if (Status == UserStatus.Deleted)
+            return Result.Fail(new Error("user.not_active", "This account has already been deleted."));
+
+        var placeholder = EmailAddress.Create(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture, $"deleted-{Id.Value:N}@deleted.invalid"));
+        if (placeholder.IsFailure) return Result.Fail(placeholder.Error);
+
+        Status = UserStatus.Deleted;
+        Email = placeholder.Value;
+        DisplayName = ErasedName;
+        SuspensionReason = null;
+        PasswordHash = null;
+        TotpSecret = null;
+        _recoveryCodes = null;
+        _passkeys.Clear();
+        ClearPasswordReset();
+        ClearFailedSignIns();
+        TimeZone = "UTC";
+        Locale = "en";
+        Avatar = null;
+        SecurityStamp = Guid.NewGuid();
         return Result.Ok();
     }
 }

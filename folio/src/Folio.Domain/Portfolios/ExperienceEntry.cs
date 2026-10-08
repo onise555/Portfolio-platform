@@ -43,7 +43,12 @@ public sealed record ExperienceEntry
     /// CV named them anyway, which is worse than not filtering at all, because the owner believed
     /// it was hidden.</para>
     /// </summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public ExperienceEntry WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     /// <summary>Five, like a skill's. An entry claimed across six practices is claimed
     /// everywhere, which tells a reader nothing.</summary>

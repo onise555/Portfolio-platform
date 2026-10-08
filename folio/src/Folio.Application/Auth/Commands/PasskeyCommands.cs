@@ -23,6 +23,8 @@ public sealed record ListPasskeysQuery(Guid ActorId) : IQuery<IReadOnlyList<Pass
 
 public sealed record RemovePasskeyCommand(Guid ActorId, string CredentialId) : ICommand<bool>;
 
+public sealed record RenamePasskeyCommand(Guid ActorId, string CredentialId, string? Name) : ICommand<bool>;
+
 public sealed class BeginPasskeyRegistrationHandler
     : ICommandHandler<BeginPasskeyRegistrationCommand, CeremonyStartDto>
 {
@@ -212,6 +214,51 @@ public sealed class RemovePasskeyHandler : ICommandHandler<RemovePasskeyCommand,
 
         var removed = actor.Value.RemovePasskey(credentialId);
         if (removed.IsFailure) return Result<bool>.Fail(removed.Error);
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+/// <summary>
+/// Renames one of the caller's own passkeys - "Passkey" is what an authenticator is called when
+/// nobody named it at enrolment, and a list of three of those is a list nobody can prune.
+///
+/// <para>Found the way removal finds it: on the signed-in account and nowhere else. A credential
+/// id belonging to somebody else is simply not in this account's list, so it answers not-found
+/// exactly as an id that exists nowhere does, and the route cannot be used to ask which
+/// credentials are registered.</para>
+/// </summary>
+public sealed class RenamePasskeyHandler : ICommandHandler<RenamePasskeyCommand, bool>
+{
+    private readonly IUserRepository _users;
+    private readonly IUnitOfWork _uow;
+
+    public RenamePasskeyHandler(IUserRepository users, IUnitOfWork uow)
+    {
+        _users = users;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(RenamePasskeyCommand c, CancellationToken ct)
+    {
+        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
+
+        byte[] credentialId;
+        try
+        {
+            credentialId = Convert.FromBase64String(c.CredentialId);
+        }
+        catch (FormatException)
+        {
+            return Result<bool>.Fail(new Error("passkey.not_found", "No such passkey is registered."));
+        }
+
+        // No security stamp here, unlike removal: a name changes what the list says, not what
+        // the device can do, so every session carries on.
+        var renamed = actor.Value.RenamePasskey(credentialId, c.Name);
+        if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);

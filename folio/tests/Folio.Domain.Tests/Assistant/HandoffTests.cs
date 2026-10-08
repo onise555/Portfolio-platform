@@ -33,6 +33,16 @@ public static class HandoffTests
         Check.True(note.Value.DomainEvents.Count == 0,
             "raising nothing itself - the conversation raises the one event, so the owner is told once");
 
+        var conversationId = ConversationId.New();
+        var traced = Feedback.HandOff(portfolioId, FeedbackPolicy.Default, author, body, clock, conversationId).Value;
+        Check.True(traced.ConversationId == conversationId && note.Value.ConversationId is null,
+            "and it keeps the conversation it came from, so the whole transcript is one click away");
+
+        // Screening decides publish or reject, and a private note is neither.
+        Check.Fails(traced.Screen(ScreeningVerdict.Publish, "Looks fine.", clock), "feedback.private_note",
+            "a model does not screen a private note");
+        Check.True(traced.Status == ModerationStatus.Pending && traced.Screening is null, "which stays as it was");
+
         Check.Fails(Feedback.HandOff(portfolioId, new FeedbackPolicy(false, true, true, false), author, body, clock),
             "feedback.closed", "a portfolio that accepts no feedback accepts no handoff either");
 

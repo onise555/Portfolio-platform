@@ -166,6 +166,13 @@ public static class SiteEndpoints
             .Produces<IReadOnlyList<RedirectDto>>(StatusCodes.Status200OK)
             .WithSummary("Least used first: the list exists to be pruned.");
 
+        redirects.MapGet("/system", (Guid portfolioId, ICurrentUser user,
+                IQueryHandler<ListSystemRedirectsQuery, IReadOnlyList<SystemRedirectDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListSystemRedirectsQuery(actor, portfolioId), ct)))
+            .WithName("ListSystemRedirects")
+            .Produces<IReadOnlyList<SystemRedirectDto>>(StatusCodes.Status200OK)
+            .WithSummary("The redirects slug changes wrote - read-only, newest first. Owner redirects are the list above.");
+
         redirects.MapPost("/", async (Guid portfolioId, RedirectRequest r, ICurrentUser user,
             ICommandHandler<CreateRedirectCommand, Guid> h, CancellationToken ct) =>
         {
@@ -268,6 +275,16 @@ public static class SiteEndpoints
                 new RemoveNotificationPreferenceCommand(actor, portfolioId, kind), ct)))
             .WithName("RemoveNotificationPreference")
             .Produces(StatusCodes.Status204NoContent);
+
+        // Sent now and answered now, so "does this reach me" is settled on the settings screen
+        // rather than by the first real notice that never arrives.
+        notifications.MapPost("/test", (Guid portfolioId, TestNotificationRequest r, ICurrentUser user,
+                ICommandHandler<SendTestNotificationCommand, TestNotificationDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new SendTestNotificationCommand(actor, portfolioId, r.Channel), ct)))
+            .WithName("SendTestNotification")
+            .Produces<TestNotificationDto>(StatusCodes.Status200OK)
+            .WithSummary("channel = Telegram | Email | Sms | WebPush. Refused per channel when the server lacks "
+                         + "it, or the portfolio has nowhere to send on it.");
 
         notifications.MapPut("/telegram", (Guid portfolioId, TelegramRequest r, ICurrentUser user,
                 ICommandHandler<ConnectTelegramCommand, bool> h, CancellationToken ct) =>

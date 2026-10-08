@@ -12,6 +12,23 @@ public static class TaxonomyEndpoints
     {
         var tech = app.MapGroup("/api/v1/technologies").WithTags("Taxonomy").WithFolioProblems();
 
+        // Where the entry is used, and folding it into the entry it duplicates. The same two
+        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        tech.MapGet("/{technologyId:guid}/usages", (Guid technologyId, ICurrentUser user,
+                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Technology, technologyId), ct)))
+            .WithName("ListTechnologyUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
+
+        tech.MapPost("/{technologyId:guid}/merge", (Guid technologyId, MergeTaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Technology, technologyId, r.IntoId), ct)))
+            .WithName("MergeTechnology")
+            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
+            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
+                         + "entry, in one transaction. Same kind only; never into itself.");
+
         tech.MapGet("/", (IQueryHandler<ListTechnologiesQuery, IReadOnlyList<TechnologyDto>> h,
                 CancellationToken ct) => h.Ask(new ListTechnologiesQuery(), ct))
             .WithName("ListTechnologies")
@@ -58,6 +75,32 @@ public static class TaxonomyEndpoints
 
         var disciplines = app.MapGroup("/api/v1/disciplines").WithTags("Taxonomy").WithFolioProblems();
 
+        // Where the entry is used, and folding it into the entry it duplicates. The same two
+        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        disciplines.MapGet("/{disciplineId:guid}/usages", (Guid disciplineId, ICurrentUser user,
+                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Discipline, disciplineId), ct)))
+            .WithName("ListDisciplineUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
+
+        disciplines.MapPost("/{disciplineId:guid}/merge", (Guid disciplineId, MergeTaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Discipline, disciplineId, r.IntoId), ct)))
+            .WithName("MergeDiscipline")
+            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
+            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
+                         + "entry, in one transaction. Same kind only; never into itself.");
+
+        // The practices in one call, first to last, instead of one update per practice - each of
+        // which would pass through a state where two practices share an order.
+        disciplines.MapPut("/order", (DisciplineOrderRequest r, ICurrentUser user,
+                ICommandHandler<ReorderDisciplinesCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReorderDisciplinesCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
+            .WithName("ReorderDisciplines")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Every discipline id exactly once; orders become 0, 1, 2… in the order given.");
+
         disciplines.MapGet("/", (IQueryHandler<ListDisciplinesQuery, IReadOnlyList<DisciplineDto>> h,
                 CancellationToken ct) => h.Ask(new ListDisciplinesQuery(), ct))
             .WithName("ListDisciplines")
@@ -97,6 +140,23 @@ public static class TaxonomyEndpoints
             .WithSummary("Refused with a count while any work, facet or section still names it.");
 
         var tools = app.MapGroup("/api/v1/tools").WithTags("Taxonomy").WithFolioProblems();
+
+        // Where the entry is used, and folding it into the entry it duplicates. The same two
+        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        tools.MapGet("/{toolId:guid}/usages", (Guid toolId, ICurrentUser user,
+                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tool, toolId), ct)))
+            .WithName("ListToolUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
+
+        tools.MapPost("/{toolId:guid}/merge", (Guid toolId, MergeTaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Tool, toolId, r.IntoId), ct)))
+            .WithName("MergeTool")
+            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
+            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
+                         + "entry, in one transaction. Same kind only; never into itself.");
 
         tools.MapPut("/{toolId:guid}/presentation", (Guid toolId, PresentationRequest r,
                 ICurrentUser user,

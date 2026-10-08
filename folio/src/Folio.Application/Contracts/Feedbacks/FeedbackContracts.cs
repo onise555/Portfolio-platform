@@ -27,4 +27,17 @@ public sealed record FeedbackAdminDto(
     DateTimeOffset? PublishedAt = null, DateTimeOffset? ModeratedAt = null, Guid? ModeratedBy = null,
     bool Withdrawn = false,
     // The title of the piece it is about; null when it is about the portfolio.
-    string? WorkTitle = null);
+    string? WorkTitle = null,
+    // The assistant conversation a handed-off note came from (GET /assistant/conversations/{id}
+    // is the owner's way to read the whole transcript); null for anything written on a form.
+    Guid? ConversationId = null,
+    // When a private note or a question was marked dealt with; null while it is open.
+    DateTimeOffset? HandledAt = null,
+    // The owner's last private answer by email, and when it was queued.
+    string? Answer = null, DateTimeOffset? AnsweredAt = null);
+
+/// <summary>
+/// One person who left feedback with an address, so the owner picks a person for an export or an
+/// erasure instead of typing an email from memory. The name is the latest one they gave.
+/// </summary>
+public sealed record FeedbackAuthorDto(string Email, string Name, int Count, DateTimeOffset LatestAt);

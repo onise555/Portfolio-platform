@@ -42,6 +42,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "FilmFacet.Poster",
         "SystemNote.Clip",
         "GalleryItem.Media",
+        "BoardItem.Media",
         "Panel.Image",
         "Panel.DeliveredShot",
         "GenerationStep.References",
@@ -110,6 +111,22 @@ public sealed class ReferenceGuard : IReferenceGuard
     /// deployment, and a projection for them would be maintenance for no measurable gain. The
     /// query-count guardrail is what keeps that judgement honest.</para>
     /// </summary>
+    /// <summary>One grouped read of the projection for a whole library page, rather than a COUNT per card.</summary>
+    public async Task<IReadOnlyDictionary<Guid, int>> CountMediaUsages(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return new Dictionary<Guid, int>();
+
+        var wanted = ids.Select(id => new MediaId(id)).ToList();
+        var rows = await _db.MediaReferences.AsNoTracking()
+            .Where(r => wanted.Contains(r.MediaId))
+            .Select(r => new { r.MediaId, r.Occurrences })
+            .ToListAsync(ct);
+
+        var counts = ids.ToDictionary(id => id, _ => 0);
+        foreach (var row in rows) counts[row.MediaId.Value] += row.Occurrences;
+        return counts;
+    }
+
     public async Task<int> CountUsages(ReferencedResource resource, Guid id, CancellationToken ct)
     {
         // One portfolio per deployment. Read for the section filters and skills that live in its
@@ -251,6 +268,9 @@ public sealed class ReferenceGuard : IReferenceGuard
 
         if (item.Facet<GalleryFacet>() is { } gallery)
             count += gallery.Items.Count(i => i.Media == id);
+
+        if (item.Facet<BoardsFacet>() is { } boards)
+            count += boards.Boards.Sum(b => b.Items.Count(i => i.Media == id));
 
         if (item.Facet<SequenceFacet>() is { } sequence)
         {

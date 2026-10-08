@@ -204,10 +204,16 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
         // both documents lead with had data behind it and no behaviour. AudienceLens.None is a
         // link that names no audience, and a reader nobody identified is shown everything.
         var lens = link.Value.Lens == AudienceLens.None ? (AudienceLens?)null : link.Value.Lens;
-        var dto = PortfolioProjection.ToPublic(portfolio, names, lens);
 
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
-        var reachable = ShareVisibility.Reachable(all, link.Value).Select(w => w.Id.Value).ToHashSet();
+        var opened = ShareVisibility.Reachable(all, link.Value).ToList();
+        var reachable = opened.Select(w => w.Id.Value).ToHashSet();
+
+        // The evidence under each skill, resolved to links the reader can follow - only the pieces
+        // this link opens, so a skill's proof cannot name a piece the link's own work route
+        // answers 404 for. The public read resolves published pieces the same way.
+        var refs = opened.ToDictionary(w => w.Id.Value, w => new WorkRefDto(w.Id.Value, w.Title, w.Slug.Value));
+        var dto = PortfolioProjection.ToPublic(portfolio, names, lens, work: refs);
 
         var pitch = link.Value.Pitch;
 
@@ -248,6 +254,11 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
                 .Select(s => s with
                 {
                     Evidence = (s.Evidence ?? Array.Empty<Guid>()).Where(reachable.Contains).ToList(),
+
+                    // Trimmed by the same rule as the ids. Only the ids were, so a filtered link
+                    // could still print the title and address of a piece it hid - the resolved
+                    // list is the one a reader actually sees.
+                    EvidenceWork = (s.EvidenceWork ?? Array.Empty<WorkRefDto>()).Where(w => reachable.Contains(w.Id)).ToList(),
                 })
                 .ToList(),
 

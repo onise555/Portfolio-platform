@@ -49,7 +49,8 @@ public sealed class ListFeedbackHandler : IQueryHandler<ListFeedbackQuery, Page<
     }
 }
 
-public sealed record ListPublishedFeedbackQuery(string PortfolioSlug, int? Page, int? Size)
+/// <param name="WorkItemId">Only the feedback about this piece, for the testimonials under a case study.</param>
+public sealed record ListPublishedFeedbackQuery(string PortfolioSlug, int? Page, int? Size, Guid? WorkItemId = null)
     : IQuery<Page<FeedbackPublicDto>>;
 
 /// <summary>Public: published testimonials only, and never the author's email address.</summary>
@@ -72,7 +73,8 @@ public sealed class ListPublishedFeedbackHandler
         if (portfolio is null || portfolio.State != PublicationState.Published)
             return Result<Page<FeedbackPublicDto>>.Fail(ApplicationErrors.PortfolioNotFound);
 
-        var page = await _feedback.ListPublished(portfolio.Id, PageRequest.Of(q.Page, q.Size), ct);
+        var page = await _feedback.ListPublished(portfolio.Id, PageRequest.Of(q.Page, q.Size), ct,
+            q.WorkItemId is { } piece ? new WorkItemId(piece) : null);
         return Result<Page<FeedbackPublicDto>>.Ok(page.Map(EngagementProjection.ToPublic));
     }
 }

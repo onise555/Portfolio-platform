@@ -85,6 +85,17 @@ public sealed class CreateShareLinkHandler : ICommandHandler<CreateShareLinkComm
 
         if (filter.IsFailure) return Result<ShareLinkCreatedDto>.Fail(filter.Error);
 
+        // A link scoped to one piece has to be scoped to one of this portfolio's: anything else
+        // mints a link that opens on nothing, or - worse - names somebody else's piece. Checked
+        // here because reach is fixed at creation; no edit can change it afterwards.
+        if (c.ScopedTo is { } scope)
+        {
+            var piece = await _work.GetById(new WorkItemId(scope), ct);
+            if (piece is null || piece.PortfolioId != portfolio.Value.Id)
+                return Result<ShareLinkCreatedDto>.Fail(new Error("sharelink.scope_unknown",
+                    "A link can only be scoped to one of this portfolio's pieces; that one is not."));
+        }
+
         var pitch = Pitch.Create(c.Headline, c.Bio);
         if (pitch.IsFailure) return Result<ShareLinkCreatedDto>.Fail(pitch.Error);
 
@@ -245,7 +256,7 @@ public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand,
         return Result<ShareLinkOpenedDto>.Ok(new ShareLinkOpenedDto(
             portfolio.Slug.Value, link.Lens.ToString(), link.IntroMessage,
             link.Highlighted.Select(h => h.Value).ToList(), link.ViewCount,
-            link.Label, link.Pitch.Headline, link.ExpiresAt));
+            link.Label, link.Pitch.Headline, link.ExpiresAt, link.IsPreview));
     }
 }
 

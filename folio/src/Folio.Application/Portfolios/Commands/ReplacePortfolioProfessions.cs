@@ -45,10 +45,14 @@ public sealed class ReplacePortfolioProfessionsHandler : PortfolioCommandHandler
         var entries = Mapping.All(entriesIn, dto =>
         {
             var slug = Slug.Create(dto.Slug);
-            return slug.IsFailure
-                ? Result<Profession>.Fail(slug.Error)
-                : Profession.Create(slug.Value, dto.Title, dto.Headline,
-                    (dto.DisciplineIds ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(), dto.IsDefault);
+            if (slug.IsFailure) return Result<Profession>.Fail(slug.Error);
+
+            var lens = Mapping.ToOptionalEnum<Domain.Sharing.AudienceLens>(dto.Lens, "profession.lens");
+            if (lens.IsFailure) return Result<Profession>.Fail(lens.Error);
+
+            return Profession.Create(slug.Value, dto.Title, dto.Headline,
+                (dto.DisciplineIds ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(), dto.IsDefault,
+                dto.ShortLabel, lens.Value);
         });
         if (entries.IsFailure) return entries;
 

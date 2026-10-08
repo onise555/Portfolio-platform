@@ -142,6 +142,13 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Answer")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("AnsweredAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Author")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -163,7 +170,13 @@ namespace Folio.Migrations.SqlServer.Migrations
                     b.Property<DateTimeOffset?>("ConsentedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("HandledAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int>("Kind")
@@ -726,6 +739,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("IsPreview")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -1263,6 +1279,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("PasskeysJson");
 
+                    b.Property<string>("_recoveryCodes")
+                        .HasMaxLength(700)
+                        .HasColumnType("nvarchar(700)")
+                        .HasColumnName("RecoveryCodes");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -1485,6 +1506,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AwardsJson");
+
+                    b.Property<string>("_blockTranslations")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("BlockTranslationsJson");
 
                     b.Property<string>("_blocks")
                         .IsRequired()

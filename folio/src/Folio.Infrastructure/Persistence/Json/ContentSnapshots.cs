@@ -43,12 +43,12 @@ public static class ContentMap
         {
             RichTextBlock r => basis with { Type = "richtext", Markdown = r.Body.Value },
             MediaBlock m => basis with { Type = "media", MediaId = m.Media.Value, MediaLayout = m.Layout, Caption = m.Caption },
-            CodeBlock c => basis with { Type = "code", Language = c.Language, Code = c.Code, Highlight = c.HighlightRange, ScrollReveal = c.ScrollReveal },
-            DiagramBlock d => basis with { Type = "diagram", Diagram = d.Source, Interactive = d.Interactive, Steps = d.Steps },
-            ComparisonBlock c => basis with { Type = "comparison", Before = c.Before.Value, After = c.After.Value, Mode = c.Mode },
+            CodeBlock c => basis with { Type = "code", Language = c.Language, Code = c.Code, Highlight = c.HighlightRange, ScrollReveal = c.ScrollReveal, Caption = c.Caption },
+            DiagramBlock d => basis with { Type = "diagram", Diagram = d.Source, Interactive = d.Interactive, Steps = d.Steps, Caption = d.Caption },
+            ComparisonBlock c => basis with { Type = "comparison", Before = c.Before.Value, After = c.After.Value, Mode = c.Mode, Caption = c.Caption },
             DecisionBlock d => basis with { Type = "decision", Title = d.Title, Context = d.Context, Choice = d.Choice, Tradeoff = d.Tradeoff },
             MetricsBlock m => basis with { Type = "metrics", Metrics = m.Metrics.Select(x => new MetricSnap(x.Label, x.Value, x.Unit)).ToList() },
-            EmbedBlock e => basis with { Type = "embed", Url = e.Url.Value, Provider = e.Provider },
+            EmbedBlock e => basis with { Type = "embed", Url = e.Url.Value, Provider = e.Provider, Caption = e.Caption },
             _ => throw new InvalidOperationException($"Unknown block {b.GetType().Name}.")
         };
     }
@@ -61,12 +61,12 @@ public static class ContentMap
         {
             "richtext" => RichTextBlock.Create(s.Order, Markdown.Create(s.Markdown).Value, style, id).Value,
             "media" => MediaBlock.Create(s.Order, new MediaId(s.MediaId!.Value), s.MediaLayout!.Value, s.Caption, style, id).Value,
-            "code" => CodeBlock.Create(s.Order, s.Language!, s.Code!, s.Highlight, s.ScrollReveal, style, id).Value,
-            "diagram" => DiagramBlock.Create(s.Order, s.Diagram!, s.Interactive, s.Steps, style, id).Value,
-            "comparison" => ComparisonBlock.Create(s.Order, new MediaId(s.Before!.Value), new MediaId(s.After!.Value), s.Mode!.Value, style, id).Value,
+            "code" => CodeBlock.Create(s.Order, s.Language!, s.Code!, s.Highlight, s.ScrollReveal, style, id, s.Caption).Value,
+            "diagram" => DiagramBlock.Create(s.Order, s.Diagram!, s.Interactive, s.Steps, style, id, s.Caption).Value,
+            "comparison" => ComparisonBlock.Create(s.Order, new MediaId(s.Before!.Value), new MediaId(s.After!.Value), s.Mode!.Value, style, id, s.Caption).Value,
             "decision" => DecisionBlock.Create(s.Order, s.Title!, s.Context!, s.Choice!, s.Tradeoff!, style, id).Value,
             "metrics" => MetricsBlock.Create(s.Order, s.Metrics!.Select(m => new Metric(m.Label, m.Value, m.Unit)).ToList(), style, id).Value,
-            "embed" => EmbedBlock.Create(s.Order, WebUrl.Create(s.Url).Value, s.Provider!.Value, style, id).Value,
+            "embed" => EmbedBlock.Create(s.Order, WebUrl.Create(s.Url).Value, s.Provider!.Value, style, id, s.Caption).Value,
             _ => throw new InvalidOperationException($"Unknown block type '{s.Type}'.")
         };
     }

@@ -9,6 +9,7 @@ await PdfTextTests.Run();
 await GitHubReaderTests.Run();
 await ImageVariantTests.Run();
 await MediaStorageErrorTests.Run();
+await VideoProbeTests.Run();
 await CacheTests.Run();
 await TurnstileTests.Run();
 await CloudflarePurgerTests.Run();

@@ -35,7 +35,9 @@ public sealed class ListWorkTranslationsHandler : IQueryHandler<ListWorkTranslat
 
         return Result<IReadOnlyList<WorkTranslationDto>>.Ok(item.Value.Translations
             .OrderBy(t => t.Language, StringComparer.Ordinal)
-            .Select(t => new WorkTranslationDto(t.Language, t.Title, t.Summary))
+            .Select(t => new WorkTranslationDto(t.Language, t.Title, t.Summary,
+                item.Value.BlockTranslations.FirstOrDefault(b => b.Language == t.Language)?.Blocks
+                    .Select(BlockMapper.FromDomain).ToList()))
             .ToList());
     }
 }

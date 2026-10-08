@@ -275,6 +275,22 @@ public static class PasskeyTests
         Check.True(user.FindPasskey(credentialId) is not null, "it can be found by its credential id");
         Check.True(user.FindPasskey([9, 9, 9, 9]) is null, "and an unknown id finds nothing");
 
+        // Renamed through the account rather than on the passkey it hands back: the list is one
+        // stored column, and an item edited where it stands compares equal to itself, so the
+        // rename has to arrive as a different item for the change to be seen and saved.
+        var renameStamp = user.SecurityStamp;
+        var beforeRename = user.FindPasskey(credentialId);
+        Check.Fails(user.RenamePasskey([4, 5, 6], "Phone"), "passkey.not_found",
+            "renaming one the account does not have is refused");
+        Check.Fails(user.RenamePasskey(credentialId, "   "), "passkey.name",
+            "and so is renaming one to nothing");
+        Check.Ok(user.RenamePasskey(credentialId, "  Work laptop  "), "the owner renames theirs");
+        Check.True(user.FindPasskey(credentialId)!.Name == "Work laptop", "and the new name is trimmed and kept");
+        Check.True(!ReferenceEquals(user.FindPasskey(credentialId), beforeRename) && beforeRename!.Name == "Laptop",
+            "as a new item in the list, with the old one untouched - which is what the change check sees");
+        Check.True(user.SecurityStamp == renameStamp,
+            "and no session ends over a name");
+
         var stampBefore = user.SecurityStamp;
         Check.Fails(user.RemovePasskey([4, 5, 6]), "passkey.not_found", "removing an unknown one is refused");
         Check.Ok(user.RemovePasskey(credentialId), "the owner removes theirs");

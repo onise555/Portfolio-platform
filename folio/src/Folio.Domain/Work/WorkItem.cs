@@ -29,6 +29,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     private readonly List<TagId> _tags = new();
     private readonly List<WorkFacet> _facets = new();
     private readonly List<DisciplineId> _disciplines = new();
+    private readonly List<BlockTranslation> _blockTranslations = new();
     private readonly List<AwardEntry> _awards = new();
     private readonly List<Translation> _translations = new();
 
@@ -178,14 +179,66 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Removes a language: its title and summary, and its blocks with them - a piece is read in
+    /// one language at a time, and blocks left behind in a language with no title would be a
+    /// translation nothing could ever serve.
+    /// </summary>
     public Result RemoveTranslation(string language)
     {
         var code = (language ?? string.Empty).Trim().ToLowerInvariant();
-        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
+        var removed = _translations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal))
+                      + _blockTranslations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal));
 
         return removed == 0
             ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
             : Result.Ok();
+    }
+
+    /// <summary>The case study's blocks in other languages; the piece's own are <see cref="Blocks"/>.</summary>
+    public IReadOnlyList<BlockTranslation> BlockTranslations => _blockTranslations;
+
+    /// <summary>
+    /// Adds or replaces the blocks in one language. The title and summary have to be translated
+    /// first: a reader is given the piece in one language, chosen by its title, so blocks in a
+    /// language with no title could never be served - and a Georgian case study under an English
+    /// title is exactly the half-translated page the pairing in <see cref="InLanguage"/> exists
+    /// to prevent.
+    /// </summary>
+    public Result SetBlockTranslation(BlockTranslation translation)
+    {
+        if (string.Equals(translation.Language, PrimaryLanguage, StringComparison.Ordinal))
+            return Result.Fail(new Error("translation.primary",
+                $"{PrimaryLanguage} is this item's own language and is written on the item itself."));
+
+        if (!_translations.Any(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal)))
+            return Result.Fail(new Error("translation.text_required",
+                "Translate the title and summary into this language first; the blocks follow the language the title is read in."));
+
+        _blockTranslations.RemoveAll(t => string.Equals(t.Language, translation.Language, StringComparison.Ordinal));
+        _blockTranslations.Add(translation);
+        return Result.Ok();
+    }
+
+    /// <summary>Removes only the blocks of a language, leaving its title and summary.</summary>
+    public Result RemoveBlockTranslation(string language)
+    {
+        var code = Translation.Normalise(language);
+        return _blockTranslations.RemoveAll(t => string.Equals(t.Language, code, StringComparison.Ordinal)) == 0
+            ? Result.Fail(new Error("translation.not_found", "There is no translation in that language."))
+            : Result.Ok();
+    }
+
+    /// <summary>
+    /// The blocks for a reader of <paramref name="language"/>: the translated ones when this
+    /// language has them, the piece's own otherwise. Asked with the language the title was
+    /// resolved to, so the blocks never disagree with the title above them.
+    /// </summary>
+    public IReadOnlyList<ContentBlock> BlocksIn(string? language)
+    {
+        var code = Translation.Normalise(language);
+        return _blockTranslations.FirstOrDefault(t => string.Equals(t.Language, code, StringComparison.Ordinal))?.Blocks
+               ?? Blocks;
     }
 
     /// <summary>
@@ -261,6 +314,55 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         _facets.RemoveAll(f => f.Kind == facet.Kind);
         _facets.Add(facet);
         return Result.Ok();
+    }
+
+    // A taxonomy merge, one id swapped for another wherever this piece holds it: in its own
+    // lists and inside the facets that name it. Each answers whether anything changed, so the
+    // merge counts what it touched. Facets are swapped where they stand rather than through
+    // SetFacet, which would move the replaced facet to the end of the list.
+
+    public bool RepointTechnology(TechnologyId from, TechnologyId into) =>
+        Facet<CodeFacet>() is { } code && SwapFacet(code, code.WithTechnology(from, into));
+
+    public bool RepointTool(ToolId from, ToolId into)
+    {
+        var film = Facet<FilmFacet>() is { } f && SwapFacet(f, f.WithTool(from, into));
+        var design = Facet<DesignFacet>() is { } d && SwapFacet(d, d.WithTool(from, into));
+        return film || design;
+    }
+
+    public bool RepointTag(TagId from, TagId into)
+    {
+        var tags = Repoint.Ids(_tags.ToList(), from, into);
+        if (tags.Count == _tags.Count && tags.SequenceEqual(_tags)) return false;
+
+        _tags.Clear();
+        _tags.AddRange(tags);
+        return true;
+    }
+
+    public bool RepointDiscipline(DisciplineId from, DisciplineId into)
+    {
+        var changed = false;
+        var disciplines = Repoint.Ids(_disciplines.ToList(), from, into);
+        if (!disciplines.SequenceEqual(_disciplines))
+        {
+            _disciplines.Clear();
+            _disciplines.AddRange(disciplines);
+            changed = true;
+        }
+
+        if (Facet<DesignFacet>() is { } design && SwapFacet(design, design.WithDiscipline(from, into)))
+            changed = true;
+
+        return changed;
+    }
+
+    private bool SwapFacet(WorkFacet current, WorkFacet next)
+    {
+        if (ReferenceEquals(current, next)) return false;
+        _facets[_facets.IndexOf(current)] = next;
+        return true;
     }
 
     public Result ReplaceFacets(IReadOnlyList<WorkFacet> facets)
@@ -567,6 +669,10 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
                     break;
                 case GalleryFacet g:
                     foreach (var item in g.Items) ids.Add(item.Media);
+                    break;
+                case BoardsFacet boards:
+                    foreach (var board in boards.Boards)
+                        foreach (var item in board.Items) ids.Add(item.Media);
                     break;
                 case SequenceFacet s:
                     foreach (var panel in s.Panels)

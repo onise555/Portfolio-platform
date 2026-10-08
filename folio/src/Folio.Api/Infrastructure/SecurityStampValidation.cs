@@ -88,8 +88,15 @@ public static class SecurityStampValidation
         var user = await users.GetById(new UserId(actorId), http.RequestAborted);
         if (user is null) return;
 
+        // The name and the address are re-read with the stamp. The cookie carries both for
+        // /auth/me, and a session that renamed itself or moved its address would otherwise keep
+        // answering with the old ones until it signed in again.
         var identity = new ClaimsIdentity(
-            http.User.Claims.Where(c => c.Type != ClaimType).Append(For(user.SecurityStamp)),
+            http.User.Claims
+                .Where(c => c.Type is not (ClaimType or ClaimTypes.Name or ClaimTypes.Email))
+                .Append(new Claim(ClaimTypes.Name, user.DisplayName))
+                .Append(new Claim(ClaimTypes.Email, user.Email.Value))
+                .Append(For(user.SecurityStamp)),
             CookieAuthenticationDefaults.AuthenticationScheme);
 
         await http.SignInAsync(

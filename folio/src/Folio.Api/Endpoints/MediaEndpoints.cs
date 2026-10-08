@@ -22,6 +22,15 @@ public static class MediaEndpoints
             .Produces<Page<MediaAssetDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");
 
+        // The places behind a refused delete's count, so the owner can go and change them.
+        group.MapGet("/{mediaId:guid}/usages", (Guid mediaId, ICurrentUser user,
+                IQueryHandler<ListMediaUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListMediaUsagesQuery(actor, mediaId), ct)))
+            .WithName("ListMediaUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the asset is used: [{kind, id, title, field}], the bin included. Empty means "
+                         + "nothing holds it and it can be deleted.");
+
         group.MapGet("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,
                 IQueryHandler<GetMediaAssetQuery, MediaAssetDto> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new GetMediaAssetQuery(actor, mediaId), ct)))
@@ -107,6 +116,23 @@ public static class MediaEndpoints
             .DisableAntiforgery()
             // SPEC 7.3: a concurrency limit, because the cost of an upload is how many images are
             // being decoded at once, not how often one arrives.
+            .RequireRateLimiting(RateLimitPolicies.Upload);
+
+        // A new file behind the same asset. Everything that points at the asset keeps pointing at
+        // it; the address of the file changes, which is what busts every cache of the old one.
+        group.MapPut("/{mediaId:guid}/file", async (Guid mediaId, IFormFile file, ICurrentUser user,
+            ICommandHandler<ReplaceMediaFileCommand, MediaAssetDto> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            await using var stream = file.OpenReadStream();
+            return ApiResults.Ok(await h.Handle(new ReplaceMediaFileCommand(actor, mediaId, stream, file.FileName), ct));
+        })
+            .WithName("ReplaceMediaFile")
+            .Produces<MediaAssetDto>(StatusCodes.Status200OK)
+            .WithSummary("Multipart 'file'. Keeps the id, alt text and usages; the bytes, size, type and "
+                         + "renditions are the new file's. Same kind only.")
+            .DisableAntiforgery()
             .RequireRateLimiting(RateLimitPolicies.Upload);
 
         group.MapDelete("/{mediaId:guid}", (Guid mediaId, ICurrentUser user,

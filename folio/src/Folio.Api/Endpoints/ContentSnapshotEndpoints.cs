@@ -35,7 +35,8 @@ public static class ContentSnapshotEndpoints
                 ICurrentUser user, ICommandHandler<RelabelContentSnapshotCommand, bool> h,
                 CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
-                new RelabelContentSnapshotCommand(actor, snapshotId, r.Label), ct)))
+                new RelabelContentSnapshotCommand(
+                    actor, SnapshotParent.WorkItem, workItemId, snapshotId, r.Label), ct)))
             .WithName("LabelWorkItemRevision")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("A label is what keeps a revision past the retention window.");
@@ -61,6 +62,16 @@ public static class ContentSnapshotEndpoints
             .WithSummary("Puts a palette, its typography and its scales back. Applied through the "
                          + "theme's own rules, so a restore cannot reinstate a contrast failure.");
 
+        themeHistory.MapPut("/{snapshotId:guid}/label", (Guid themeId, Guid snapshotId, LabelRequest r,
+                ICurrentUser user, ICommandHandler<RelabelContentSnapshotCommand, bool> h,
+                CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(
+                new RelabelContentSnapshotCommand(
+                    actor, SnapshotParent.Theme, themeId, snapshotId, r.Label), ct)))
+            .WithName("LabelThemeRevision")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The palette that worked, named so the retention window cannot take it.");
+
         var portfolioHistory = app.MapGroup("/api/v1/portfolios/{portfolioId:guid}/revisions")
             .WithTags("Revisions").WithFolioProblems();
 
@@ -83,7 +94,8 @@ public static class ContentSnapshotEndpoints
                 LabelRequest r, ICurrentUser user,
                 ICommandHandler<RelabelContentSnapshotCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(
-                new RelabelContentSnapshotCommand(actor, snapshotId, r.Label), ct)))
+                new RelabelContentSnapshotCommand(
+                    actor, SnapshotParent.Portfolio, portfolioId, snapshotId, r.Label), ct)))
             .WithName("LabelPortfolioRevision")
             .Produces(StatusCodes.Status204NoContent);
 

@@ -56,9 +56,14 @@ public sealed class WorkItemRepository : IWorkItemRepository
         // entirely. Strongly-typed ids are selected as they are - unwrapping them inside the
         // expression tree would ask the provider to translate a value converter it cannot see
         // through.
+        // Never-published pieces share a null PublishedAt, so they are ordered by when they were
+        // made, newest first, then by title and id - otherwise two drafts swap places between
+        // two reads of the same page and a paged list repeats one and skips another.
         var rows = await query
             .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
             .ThenBy(w => w.Title)
+            .ThenBy(w => w.Id)
             .Skip(page.Skip)
             .Take(page.Size)
             .Select(w => new
@@ -73,6 +78,7 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.Period,
                 w.PrimaryLanguage,
                 w.ScheduledPublishAt,
+                w.Seo,
 
                 // The facets, for the three facts a card says (WorkFacts). FacetsJson is small -
                 // a handful of ids and short strings - where BlocksJson is the case study itself,
@@ -96,7 +102,13 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 // the type mapping both sides and has no such seam.
                 Cover = _db.MediaAssets
                     .Where(m => m.Id == w.CoverImage)
-                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .Select(m => new
+                    {
+                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        // The renditions ride in the same column read, so a card can offer a
+                        // srcset without a second request per cover.
+                        Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
+                    })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -140,6 +152,18 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 .Select(t => new { t.Id, t.Name })
                 .ToDictionaryAsync(t => t.Id, t => t.Name, ct);
 
+        // The lead of every card - a film's clip and poster, else the cover - in one read for the
+        // page. Full assets rather than the cover's narrow projection, because a clip needs its
+        // duration and a hero its focal point.
+        var leadIds = rows
+            .SelectMany(r => LeadMedia.Candidates(r.Facets, r.CoverImage))
+            .Distinct()
+            .ToList();
+        var leadAssets = leadIds.Count == 0
+            ? new Dictionary<MediaId, Folio.Domain.Media.MediaAsset>()
+            : (await _db.MediaAssets.AsNoTracking().Where(m => leadIds.Contains(m.Id)).ToListAsync(ct))
+                .ToDictionary(m => m.Id);
+
         var mapped = rows
             .Select(r => new WorkItemListRow(
                 r.Id.Value,
@@ -148,14 +172,17 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 r.Title, r.Summary, r.Slug.Value,
                 r.CoverImage?.Value,
                 r.Cover is { } c
-                    ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder)
+                    ? new CoverImageRow(c.Id.Value, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder,
+                        Renditions(c.Rendition))
                     : null,
                 r.State, r.PublishedAt, r.Period.Start, r.Period.End,
                 r.PrimaryLanguage,
                 tags.TryGetValue(r.Id, out var t) ? t : Array.Empty<Guid>(),
                 WorkFacts.Describe(r.Facets, id => technologyNames.TryGetValue(id, out var n) ? n : null),
                 r.ScheduledPublishAt,
-                r.Translations))
+                r.Translations,
+                r.Seo,
+                LeadMedia.Choose(r.Facets, r.CoverImage, leadAssets)))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);
@@ -174,7 +201,12 @@ public sealed class WorkItemRepository : IWorkItemRepository
         PortfolioId portfolioId, bool publishedOnly, CancellationToken ct) =>
         await Filtered(portfolioId, WorkFilter.All, publishedOnly)
             .AsTracking()
+            // The same order the owner's list uses, for the same reason: a share link's preview
+            // is built from this, and drafts with no publication date must not reshuffle.
             .OrderByDescending(w => w.PublishedAt)
+            .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
+            .ThenBy(w => w.Title)
+            .ThenBy(w => w.Id)
             .ToListAsync(ct);
 
     /// <summary>
@@ -292,7 +324,13 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 // The same correlated lookup the list uses, for the same reason: see ListByPortfolio.
                 Cover = _db.MediaAssets
                     .Where(m => m.Id == w.CoverImage)
-                    .Select(m => new { m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder })
+                    .Select(m => new
+                    {
+                        m.Id, m.StorageKey, m.AltText, m.Width, m.Height, m.Placeholder,
+                        // The renditions ride in the same column read, so a card can offer a
+                        // srcset without a second request per cover.
+                        Rendition = EF.Property<Folio.Domain.Media.MediaRendition>(m, "_rendition"),
+                    })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -339,11 +377,16 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 sharedTags.GetValueOrDefault(c.Id),
                 c.PublishedAt,
                 c.Cover is { } cover
-                    ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                    ? new CoverImageRow(cover.Id.Value, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder,
+                        Renditions(cover.Rendition))
                     : null,
                 c.Translations))
             .ToList();
     }
+
+    private static IReadOnlyList<CoverVariantRow> Renditions(Folio.Domain.Media.MediaRendition? rendition) =>
+        rendition?.Variants.Select(v => new CoverVariantRow(v.Format.ToString(), v.Width, v.StorageKey)).ToList()
+        ?? (IReadOnlyList<CoverVariantRow>)Array.Empty<CoverVariantRow>();
 
     public void Add(WorkItem item) => _db.WorkItems.Add(item);
     public void Remove(WorkItem item) => _db.WorkItems.Remove(item);

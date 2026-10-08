@@ -154,7 +154,7 @@ public sealed class RelatedWorkHandler : IQueryHandler<RelatedWorkQuery, IReadOn
             score,
             reasons.Count > 0 ? string.Join(", ", reasons) : "recently published",
             c.Cover is { } cover
-                ? new CoverImageDto(cover.Id, cover.StorageKey, cover.AltText, cover.Width, cover.Height, cover.Placeholder)
+                ? CoverImageDto.From(cover)
                 : null);
     }
 }

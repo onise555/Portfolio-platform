@@ -1,4 +1,5 @@
 using Folio.Domain.Common;
+using Folio.Domain.Sharing;
 
 namespace Folio.Domain.Portfolios;
 
@@ -22,6 +23,7 @@ public sealed record Profession
     public const int MaxTitle = 60;
     public const int MaxHeadline = 160;
     public const int MaxDisciplines = 8;
+    public const int MaxShortLabel = 16;
 
     private Profession(Slug slug, string title, string? headline, IReadOnlyList<DisciplineId> disciplines, bool isDefault)
     {
@@ -42,14 +44,38 @@ public sealed record Profession
     public string? Headline { get; }
 
     /// <summary>The disciplines this version shows, the leading one first.</summary>
-    public IReadOnlyList<DisciplineId> Disciplines { get; }
+    public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
+
+    /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
+    public Profession WithDiscipline(DisciplineId from, DisciplineId into) =>
+        Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
+
 
     /// <summary>What Home shows to a visitor who has chosen nothing. Exactly one per portfolio.</summary>
-    public bool IsDefault { get; }
+    public bool IsDefault { get; private init; }
+
+    /// <summary>
+    /// What the header's face switch says when the title will not fit - "Backend", "Film" - at
+    /// most sixteen characters. Null means the switch shortens the title itself.
+    /// </summary>
+    public string? ShortLabel { get; private init; }
+
+    /// <summary>
+    /// The audience this face speaks to: Recruiter, Engineer or Client. Said by the owner, so the
+    /// site stops guessing "is this the engineering face" from words in the title. Null is a face
+    /// that speaks to everybody.
+    /// </summary>
+    public AudienceLens? Lens { get; private init; }
 
     public static Result<Profession> Create(
-        Slug slug, string title, string? headline, IReadOnlyList<DisciplineId> disciplines, bool isDefault)
+        Slug slug, string title, string? headline, IReadOnlyList<DisciplineId> disciplines, bool isDefault,
+        string? shortLabel = null, AudienceLens? lens = null)
     {
+        var label = string.IsNullOrWhiteSpace(shortLabel) ? null : shortLabel.Trim();
+        if (label is { Length: > MaxShortLabel })
+            return Result<Profession>.Fail(new Error("profession.short_label",
+                $"A short label is at most {MaxShortLabel} characters."));
+
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > MaxTitle)
             return Result<Profession>.Fail(new Error("profession.title", $"A profession needs a title (max {MaxTitle} chars)."));
 
@@ -66,9 +92,14 @@ public sealed record Profession
             return Result<Profession>.Fail(new Error("profession.disciplines_duplicate", "A discipline is listed once per profession."));
 
         var trimmedHeadline = string.IsNullOrWhiteSpace(headline) ? null : headline.Trim();
-        return Result<Profession>.Ok(new Profession(slug, title.Trim(), trimmedHeadline, disciplines.ToList(), isDefault));
+        // None is "no audience named", which is what null already says; one way to say it.
+        return Result<Profession>.Ok(new Profession(slug, title.Trim(), trimmedHeadline, disciplines.ToList(), isDefault)
+        {
+            ShortLabel = label,
+            Lens = lens is AudienceLens.None ? null : lens,
+        });
     }
 
     /// <summary>The same profession, marked default (or not). Used when the list is normalised.</summary>
-    public Profession AsDefault(bool isDefault) => new(Slug, Title, Headline, Disciplines, isDefault);
+    public Profession AsDefault(bool isDefault) => this with { IsDefault = isDefault };
 }

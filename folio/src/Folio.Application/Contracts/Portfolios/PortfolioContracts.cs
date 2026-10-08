@@ -77,7 +77,11 @@ public sealed record LanguageDto(string Name, string Proficiency);
 /// order, the leading one first. Exactly one is the default when there are any.
 /// </summary>
 public sealed record ProfessionDto(
-    string Slug, string Title, string? Headline, IReadOnlyList<Guid> DisciplineIds, bool IsDefault);
+    string Slug, string Title, string? Headline, IReadOnlyList<Guid> DisciplineIds, bool IsDefault,
+    // What the header's face switch shows when the title does not fit (at most 16 characters).
+    string? ShortLabel = null,
+    // The audience the face speaks to - Recruiter, Engineer or Client - or null for everybody.
+    string? Lens = null);
 
 /// <summary>
 /// <c>DisciplineIds</c> on these three is what lets a private link narrow the history the way it

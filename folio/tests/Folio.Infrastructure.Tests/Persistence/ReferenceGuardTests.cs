@@ -80,7 +80,11 @@ public static class ReferenceGuardTests
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
 
-        await Counts(guard, ReferencedResource.Media, new (string, MediaId)[]
+        // The list behind the count, read from the same fixture: every site the guard counts
+        // once is named as exactly one place, so "used in 1 place" always has a place to show.
+        var reader = new UsageReader(db);
+
+        await Counts(guard, reader, ReferencedResource.Media, new (string, MediaId)[]
         {
             ("WorkItem.CoverImage", cover),
 
@@ -106,24 +110,24 @@ public static class ReferenceGuardTests
             ("EducationEntry.Logo", degreeLogo)
         }.Select(x => (x.Item1, x.Item2.Value)).ToList());
 
-        await Counts(guard, ReferencedResource.Technology, new (string, Guid)[]
+        await Counts(guard, reader, ReferencedResource.Technology, new (string, Guid)[]
         {
             ("CodeFacet.TechStack", codeTech.Value),
             ("SkillEmphasis.Technology", skillTech.Value)
         });
 
-        await Counts(guard, ReferencedResource.Tool, new (string, Guid)[]
+        await Counts(guard, reader, ReferencedResource.Tool, new (string, Guid)[]
         {
             ("FilmFacet.Tools", filmTool.Value),
             ("DesignFacet.Tools", designTool.Value)
         });
 
-        await Counts(guard, ReferencedResource.Tag, new (string, Guid)[]
+        await Counts(guard, reader, ReferencedResource.Tag, new (string, Guid)[]
         {
             ("WorkItem.Tags", tag.Value)
         });
 
-        await Counts(guard, ReferencedResource.Discipline, new (string, Guid)[]
+        await Counts(guard, reader, ReferencedResource.Discipline, new (string, Guid)[]
         {
             ("WorkItem.Disciplines", itemDiscipline.Value),
             ("DesignFacet.Discipline", facetDiscipline.Value),
@@ -144,12 +148,48 @@ public static class ReferenceGuardTests
             "an unreferenced media asset reports no usages");
         Check.True(await guard.CountUsages(ReferencedResource.Discipline, Guid.NewGuid(), default) == 0,
             "an unreferenced discipline reports no usages");
+        Check.True((await reader.Find(ReferencedResource.Media, Guid.NewGuid(), default)).Count == 0
+                   && (await reader.Find(ReferencedResource.Tag, Guid.NewGuid(), default)).Count == 0,
+            "and names no places");
+
+        var batch = await guard.CountMediaUsages(new[] { cover.Value, inMediaBlock.Value, Guid.NewGuid() }, default);
+        Check.True(batch[cover.Value] == 1 && batch[inMediaBlock.Value] == 1 && batch.Values.Count(v => v == 0) == 1,
+            "a library page's usage counts come back in one grouped read, unused assets at zero");
+
+        var coverPlace = (await reader.Find(ReferencedResource.Media, cover.Value, default)).Single();
+        Check.True(coverPlace is { Kind: "WorkItem", Field: "coverImage" },
+            $"a cover is named as the piece's coverImage ({coverPlace.Kind}/{coverPlace.Field})");
+        var skillPlace = (await reader.Find(ReferencedResource.Technology, skillTech.Value, default)).Single();
+        Check.True(skillPlace is { Kind: "Skill", Field: "skills" } && skillPlace.Id == portfolioId.Value,
+            "and a skill as the portfolio's skills, by the portfolio's id, since a skill has none of its own");
 
         Check.True(portfolioId != default, "the reference fixture was persisted");
+
+        Check.Section("Portfolio / a face's short label and audience survive the round trip");
+
+        await using (var write = harness.NewContext())
+        {
+            var portfolio = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .FirstAsync(write.Portfolios, p => p.Id == portfolioId);
+            Check.Ok(portfolio.ReplaceProfessions(new[]
+            {
+                Profession.Create(Slug.Create("engineer").Value, "Backend engineer", null, new[] { jobDiscipline }, true,
+                    "Backend", Folio.Domain.Sharing.AudienceLens.Engineer).Value,
+            }, clock), "a face is written with a short label and an audience");
+            await write.SaveChangesAsync();
+        }
+
+        await using (var read = harness.NewContext())
+        {
+            var portfolio = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+                .FirstAsync(read.Portfolios, p => p.Id == portfolioId);
+            Check.True(portfolio.Professions.Single() is { ShortLabel: "Backend", Lens: Folio.Domain.Sharing.AudienceLens.Engineer },
+                "and reads back with both, from the portfolio's JSON");
+        }
     }
 
     private static async Task Counts(
-        ReferenceGuard guard, ReferencedResource resource, IReadOnlyList<(string Site, Guid Id)> sites)
+        ReferenceGuard guard, UsageReader reader, ReferencedResource resource, IReadOnlyList<(string Site, Guid Id)> sites)
     {
         foreach (var (site, id) in sites)
         {
@@ -158,6 +198,13 @@ public static class ReferenceGuardTests
                 count == 1
                     ? $"{site} counts as one usage"
                     : $"{site} should count as one usage but counted {count}");
+
+            var named = await reader.Find(resource, id, default);
+            Check.True(named.Count == 1 && named[0].Title.Length > 0 && named[0].Field.Length > 0,
+                named.Count == 1
+                    ? $"and is named as one place: {named[0].Kind} \"{named[0].Title}\" at {named[0].Field}"
+                    : $"{site} should be named as one place but was named {named.Count} times: "
+                      + string.Join("; ", named.Select(n => $"{n.Kind}/{n.Field}")));
         }
     }
 

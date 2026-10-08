@@ -15,4 +15,7 @@ public interface IMediaStorage
     Task Delete(string storageKey, CancellationToken ct);
 }
 
-public sealed record StoredFile(string StorageKey, string ContentType, long Length, int? Width, int? Height);
+/// <param name="DurationMs">How long a video runs, read from the file itself; null for anything
+/// that is not a video, and for a video whose container did not say.</param>
+public sealed record StoredFile(string StorageKey, string ContentType, long Length, int? Width, int? Height,
+    int? DurationMs = null);

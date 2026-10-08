@@ -92,7 +92,11 @@ public static class AuthorizationRules
         // codes the API can answer with and what each means, and a caller learns nothing from the
         // list that they would not learn by making the request and reading the answer. Requiring a
         // login to read a published contract would only stop the people writing clients against it.
-        "GET api/v1/errors"
+        "GET api/v1/errors",
+
+        // Whether first-run setup is open. Asked by a login page before anybody can sign in,
+        // and it answers one bit that POST /users would reveal anyway: is there an account yet.
+        "GET api/v1/auth/setup"
     };
 
     public static void Run(FolioAppFactory app)
@@ -206,7 +210,15 @@ public static class AuthorizationRules
             ("user.suspended", 403),
             ("motion.scroll_unexpected", 400),
             ("motion.scroll_required", 400),
-            ("work.cover_required", 400)
+            ("work.cover_required", 400),
+            ("outbox.not_found", 404),
+            ("outbox.already_processed", 409),
+            ("outbox.redacted", 409),
+            ("user.owns_portfolio", 409),
+            ("user.self_delete", 400),
+            ("user.last_administrator", 409),
+            ("auth.confirmation_required", 400),
+            ("http.rate_limited", 429)
         };
 
         foreach (var (code, expected) in cases)

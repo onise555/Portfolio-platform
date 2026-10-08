@@ -205,7 +205,8 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
                 w.Disciplines.Select(d => d.Value).ToList(),
                 w.Title, w.Summary, w.Slug.Value,
                 w.CoverImage?.Value, null, w.State, w.PublishedAt, w.Period.Start, w.Period.End,
-                w.PrimaryLanguage, ScheduledPublishAt: w.ScheduledPublishAt))
+                w.PrimaryLanguage, ScheduledPublishAt: w.ScheduledPublishAt, Seo: w.Seo,
+                Translations: w.Translations.ToList()))
             .ToList();
 
         return Task.FromResult(new Page<WorkItemListRow>(rows, all.Count, page.Number, page.Size));
@@ -248,12 +249,14 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
         return Task.FromResult(Paged(all, page));
     }
 
-    public Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct)
+    public Task<Page<Feedback>> ListPublished(PortfolioId portfolioId, PageRequest page, CancellationToken ct,
+        WorkItemId? about = null)
     {
         var all = Items.Values
             .Where(f => f.PortfolioId == portfolioId
                         && f.Status == ModerationStatus.Published
-                        && f.Kind != FeedbackKind.PrivateNote)
+                        && f.Kind != FeedbackKind.PrivateNote
+                        && (about is null || f.Target.WorkItemId == about))
             .ToList();
         return Task.FromResult(Paged(all, page));
     }
@@ -277,7 +280,7 @@ public sealed class FakeFeedbackRepository : IFeedbackRepository
 public sealed class FakeShareLinkRepository : IShareLinkRepository
 {
     public Task<int> CountCreatedSince(PortfolioId portfolioId, DateTimeOffset since, CancellationToken ct) =>
-        Task.FromResult(Items.Values.Count(l => l.PortfolioId == portfolioId && l.CreatedAt >= since));
+        Task.FromResult(Items.Values.Count(l => l.PortfolioId == portfolioId && l.CreatedAt >= since && !l.IsPreview));
 
     public readonly Dictionary<ShareLinkId, ShareLink> Items = new();
 
@@ -297,7 +300,7 @@ public sealed class FakeShareLinkRepository : IShareLinkRepository
 
     public Task<IReadOnlyList<ShareLink>> ListByPortfolio(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ShareLink>>(
-            Items.Values.Where(l => l.PortfolioId == portfolioId).ToList());
+            Items.Values.Where(l => l.PortfolioId == portfolioId && !l.IsPreview).ToList());
 
     public Task<IReadOnlyList<ShareLink>> ListAllForDeletion(PortfolioId portfolioId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ShareLink>>(
@@ -608,6 +611,15 @@ public sealed class FakeSlugRedirectStore : ISlugRedirectStore
 
     public Task<string?> ResolveWorkItem(string portfolioSlug, string oldSlug, CancellationToken ct) =>
         Task.FromResult(WorkItems.TryGetValue((portfolioSlug, oldSlug), out var current) ? current : null);
+
+    public Task<IReadOnlyList<Folio.Application.Contracts.SystemRedirectDto>> List(string portfolioSlug, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Folio.Application.Contracts.SystemRedirectDto>>(
+            Portfolios.Where(p => p.Value == portfolioSlug)
+                .Select(p => new Folio.Application.Contracts.SystemRedirectDto("Portfolio", p.Key, p.Value, DateTimeOffset.UnixEpoch))
+                .Concat(WorkItems.Where(w => w.Key.Scope == portfolioSlug)
+                    .Select(w => new Folio.Application.Contracts.SystemRedirectDto(
+                        "WorkItem", $"/work/{w.Key.Old}", $"/work/{w.Value}", DateTimeOffset.UnixEpoch)))
+                .ToList());
 }
 
 /// <summary>

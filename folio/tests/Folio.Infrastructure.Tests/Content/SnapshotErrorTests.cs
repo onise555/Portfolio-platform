@@ -14,8 +14,10 @@ public static class SnapshotErrorTests
 
         await using var db = harness.NewContext();
         var relabel = new RelabelContentSnapshotHandler(
-            new ContentSnapshotRepository(db), new WorkItemRepository(db), new PortfolioRepository(db), new EfUnitOfWork(db));
-        Check.Fails(await relabel.Handle(new RelabelContentSnapshotCommand(Guid.NewGuid(), Guid.NewGuid(), "Keep"), default),
+            new ContentSnapshotRepository(db), new WorkItemRepository(db), new PortfolioRepository(db),
+            new PresentationProfileRepository(db), new EfUnitOfWork(db));
+        Check.Fails(await relabel.Handle(new RelabelContentSnapshotCommand(
+                Guid.NewGuid(), SnapshotParent.WorkItem, Guid.NewGuid(), Guid.NewGuid(), "Keep"), default),
             "snapshot.not_found", "a revision by an unknown id");
 
         Check.Fails(new WorkItemContentRestorer().Restore(Some.WorkItem().Build(), "{\"blocks\":"),

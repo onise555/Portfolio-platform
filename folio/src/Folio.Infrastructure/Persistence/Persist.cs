@@ -173,6 +173,14 @@ public static class Persist
             v => JsonStore.Read<List<ThreadTranslationSnap>>(v)
                 .Select(t => new ThreadTranslation(t.Language, t.Title, t.Claim)).ToList());
 
+    public static readonly ValueConverter<List<BlockTranslation>, string> BlockTranslations =
+        new ValueConverter<List<BlockTranslation>, string>(
+            v => JsonStore.Write(v.Select(t => new PageTranslationSnap(
+                t.Language, string.Empty, t.Blocks.Select(b => ContentMap.From(b)).ToList())).ToList()),
+            v => JsonStore.Read<List<PageTranslationSnap>>(v)
+                .Select(t => new BlockTranslation(t.Language,
+                    t.Blocks.Select(b => ContentMap.To(b)).ToList())).ToList());
+
     public static readonly ValueConverter<List<Translation>, string> Translations =
         new ValueConverter<List<Translation>, string>(
             v => JsonStore.Write(v.Select(t => new TranslationSnap(t.Language, t.Title, t.Summary)).ToList()),

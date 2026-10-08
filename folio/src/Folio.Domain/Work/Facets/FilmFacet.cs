@@ -110,7 +110,12 @@ public sealed record FilmFacet : WorkFacet
     public FilmFormat Format { get; }
     public ProductionRole Role { get; }
     public ClientRef? Client { get; }
-    public IReadOnlyList<ToolId> Tools { get; }
+    public IReadOnlyList<ToolId> Tools { get; private init; }
+
+    /// <summary>The same facet with one tool swapped for another, for a taxonomy merge.</summary>
+    public FilmFacet WithTool(ToolId from, ToolId into) =>
+        Tools.Contains(from) ? this with { Tools = Repoint.Ids(Tools, from, into) } : this;
+
     public AspectRatio? Aspect { get; }
     public string? SpokenLanguage { get; }
     public IReadOnlyList<string> Subtitles { get; }

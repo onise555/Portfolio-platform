@@ -1,4 +1,5 @@
 using Folio.Api.Common;
+using Folio.Api.Infrastructure;
 using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Auth;
@@ -19,6 +20,42 @@ public static class UserEndpoints
             .WithName("GetMyAccount")
             .Produces<AccountDto>(StatusCodes.Status200OK)
             .WithSummary("Your own account: role, whether two-factor is on, and your preferences.");
+
+        // Your own name, which until now only an administrator could change - through the route
+        // meant for other people's accounts. The cookie is re-issued so /auth/me says it too.
+        group.MapPut("/me", async (UpdateMyAccountRequest r, ICurrentUser user, HttpContext http,
+                ICommandHandler<UpdateMyAccountCommand, bool> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new UpdateMyAccountCommand(actor, r.DisplayName), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            await SecurityStampValidation.Restamp(http, actor);
+            return Results.NoContent();
+        })
+            .WithName("UpdateMyAccount")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Your own display name. The role is not yours to give yourself.");
+
+        group.MapPut("/me/email", async (ChangeEmailRequest r, ICurrentUser user, HttpContext http,
+                ICommandHandler<ChangeMyEmailCommand, bool> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new ChangeMyEmailCommand(actor, r.Email, r.Password), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            // The stamp rotated, which ended every other session; this one is re-issued with the
+            // new stamp and the new address rather than signed out by its own change.
+            await SecurityStampValidation.Restamp(http, actor);
+            return Results.NoContent();
+        })
+            .WithName("ChangeMyEmail")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Needs the current password. Other sessions end and a pending reset link dies; "
+                         + "no confirmation mail is sent.")
+            .RequireRateLimiting(RateLimitPolicies.Credentials);
 
         // Only ever your own: a preference is not a permission, so there is no path here for an
         // administrator to set somebody else's time zone.
@@ -67,7 +104,7 @@ public static class UserEndpoints
             user.Guarded(actor => h.SendNoContent(new SuspendUserCommand(actor, userId, r.Reason), ct)))
             .WithName("SuspendUser")
             .Produces(StatusCodes.Status204NoContent)
-            .WithSummary("Users are suspended, never deleted: they own published work and audit history.");
+            .WithSummary("Revokes access and keeps everything, so it can be undone. Deleting erases the person.");
 
         group.MapPost("/{userId:guid}/reactivate", (Guid userId, ICurrentUser user,
                 ICommandHandler<ReactivateUserCommand, bool> h, CancellationToken ct) =>
@@ -81,6 +118,16 @@ public static class UserEndpoints
             .WithName("UnlockUser")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Lifts a sign-in lock early. The sessions of whoever was locked out are left alone.");
+
+        // An erasure, not a row removal: the audit trail, the revision history and the feedback a
+        // person moderated all name this id, so the id stays and everything about the person goes.
+        group.MapDelete("/{userId:guid}", (Guid userId, ICurrentUser user,
+                ICommandHandler<DeleteUserCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new DeleteUserCommand(actor, userId), ct)))
+            .WithName("DeleteUser")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Erases the address, the name and every credential; the id stays for the history. "
+                         + "Refused for yourself and for anyone who still owns a portfolio.");
 
         return app;
     }

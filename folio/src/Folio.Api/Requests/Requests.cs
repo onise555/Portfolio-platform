@@ -108,6 +108,10 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 // Taxonomy
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
+public sealed record DisciplineOrderRequest(IReadOnlyList<Guid>? Ids);
+
+public sealed record MergeTaxonomyRequest(Guid IntoId);
+
 public sealed record SiteSettingsRequest(
     string SiteName, string? DefaultMetaTitle, string? DefaultMetaDescription,
     Guid? DefaultOgImageId, Guid? FaviconId,
@@ -140,7 +144,18 @@ public sealed record CollectionItemsRequest(IReadOnlyList<Guid>? MediaIds);
 
 public sealed record TwoFactorRequest(string Secret, string? Code = null);
 
+/// <summary>What proves it is still the owner: the current password, or an authenticator or recovery code.</summary>
+public sealed record TwoFactorConfirmationRequest(string? Password = null, string? Code = null);
+
+public sealed record UpdateMyAccountRequest(string DisplayName);
+
+public sealed record ChangeEmailRequest(string Email, string Password);
+
 public sealed record LabelRequest(string? Label);
+
+public sealed record AnswerFeedbackRequest(string Body);
+
+public sealed record TestNotificationRequest(string Channel);
 
 public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescription, Guid? OgImageId = null);
 
@@ -198,6 +213,8 @@ public sealed record PushSubscriptionRequest(string Endpoint, string P256dh, str
 public sealed record PasskeyRegistrationRequest(Guid Handle, string ResponseJson, string? Name);
 
 public sealed record PasskeyAssertionRequest(Guid Handle, string ResponseJson);
+
+public sealed record RenamePasskeyRequest(string? Name);
 
 public sealed record CvRequestRequest(
     string Email, string? Name, string? Context,

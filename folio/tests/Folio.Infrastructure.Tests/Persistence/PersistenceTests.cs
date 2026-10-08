@@ -29,6 +29,8 @@ public static class PersistenceTests
         await ReferenceGuardTests.Run(harness, clock);
         await ReferenceGuardTests.Budget(harness);
         await ReferenceGuardTests.WorkItemSites(harness, clock);
+        await TaxonomyMergeTests.Run(harness, clock);
+        await CoverVariantTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Run(harness, clock, portfolioId);
         await ContentSnapshotTests.Portfolio(harness, clock, portfolioId);
         await ContentSnapshotTests.ThemeRollback(harness, clock, portfolioId);
@@ -58,7 +60,9 @@ public static class PersistenceTests
         await WeeklyDigestTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
         await WelcomeEmailTests.Run(harness, clock);
+        await FeedbackAnswerEmailTests.Run(harness, clock, portfolioId);
         await OutboxResilienceTests.Redaction(harness, clock);
+        await OutboxResilienceTests.Retry(harness, clock);
         await LinkRotTests.Run(harness, clock, portfolioId);
         await LinkRotTests.Rotates(harness, clock);
         await ReferenceCleanupTests.Run(harness, clock);

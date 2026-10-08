@@ -84,7 +84,11 @@ public interface IBinnedWorkItems
 /// image so nothing shifts when it loads; the placeholder, for the moment before it does.
 /// </summary>
 public sealed record CoverImageRow(
-    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder);
+    Guid Id, string StorageKey, string? AltText, int? Width, int? Height, string? Placeholder,
+    IReadOnlyList<CoverVariantRow>? Variants = null);
+
+/// <summary>One rendition of a cover: its format, its width and the key its file is served by.</summary>
+public sealed record CoverVariantRow(string Format, int Width, string StorageKey);
 
 public sealed record WorkItemListRow(
     Guid Id, IReadOnlyList<FacetKind> Facets, IReadOnlyList<Guid> Disciplines,
@@ -104,7 +108,12 @@ public sealed record WorkItemListRow(
     DateTimeOffset? ScheduledPublishAt = null,
     // The title and summary in every language the owner wrote, so a reader who asked for one
     // sees the cards in it - the same fallback a single piece applies, from the same column.
-    IReadOnlyList<Folio.Domain.Work.Translation>? Translations = null);
+    IReadOnlyList<Folio.Domain.Work.Translation>? Translations = null,
+    // The piece's SEO record, for the owner's list. A small JSON column, read with the row so the
+    // per-piece SEO screen does not have to fetch the whole portfolio to show forty titles.
+    Folio.Domain.Work.SeoMetadata? Seo = null,
+    // What the card leads with - a film's clip, else its image - resolved in one read per page.
+    LeadMediaDto? Lead = null);
 
 /// <summary>
 /// The owner's narrowing of their own list: one state, and words the title or summary contains.

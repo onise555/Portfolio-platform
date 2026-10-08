@@ -24,9 +24,12 @@ public static class WorkItemProjection
         return new(r.Id, r.Facets.Select(f => f.ToString()).ToList(), r.Disciplines,
             match?.Title ?? r.Title, match?.Summary ?? r.Summary, r.Slug,
             r.CoverImageId,
-            r.CoverImage is { } c ? new CoverImageDto(c.Id, c.StorageKey, c.AltText, c.Width, c.Height, c.Placeholder) : null,
+            r.CoverImage is { } c ? CoverImageDto.From(c) : null,
             r.State.ToString(), r.PublishedAt, r.Start, r.End, match?.Language ?? r.PrimaryLanguage,
-            TagIds: r.Tags ?? [], Facts: r.Facts ?? [], ScheduledPublishAt: r.ScheduledPublishAt);
+            TagIds: r.Tags ?? [], Facts: r.Facts ?? [], ScheduledPublishAt: r.ScheduledPublishAt)
+        {
+            LeadMedia = r.Lead,
+        };
     }
 
     // From the aggregate, which holds the cover's id and not the asset: the media library is a
@@ -78,7 +81,9 @@ public static class WorkItemProjection
             CompositionMapper.FromDomain(w.CustomLayout),
             // Blocks carry the same lens as sections, and for the same reason: a decision log
             // that speaks to an engineer is noise to a recruiter reading for two minutes.
-            w.Blocks
+            // In the language the title was resolved to, so the case study under a Georgian
+            // title is the Georgian one when it exists and the original when it does not.
+            w.BlocksIn(text.Language)
                 .Where(b => lens is not { } who || b.Style.Lens is null || b.Style.Lens.IsVisibleTo(who))
                 .Select(BlockMapper.FromDomain)
                 .ToList(),

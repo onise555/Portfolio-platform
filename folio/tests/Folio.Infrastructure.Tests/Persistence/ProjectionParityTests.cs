@@ -27,7 +27,10 @@ public static class ProjectionParityTests
 
         await using var db = harness.NewContext();
 
-        var items = await db.WorkItems.AsNoTracking().ToListAsync();
+        // The bin included. A piece in the bin keeps its projection rows - restoring it must put
+        // it back in every filter it was in - so leaving it out read its rows as orphans, and left
+        // its own parity unchecked.
+        var items = await db.WorkItems.AsNoTracking().IgnoreQueryFilters().ToListAsync();
 
         // A suite that ran this against an empty table would pass while proving nothing, so the
         // population is asserted before the parity is.

@@ -28,6 +28,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasColumnName("PasskeysJson")
             .HasConversion(Persist.Passkeys, Persist.ListComparer<Passkey>());
 
+        // Digests only, space separated: ten SHA-256 hex strings and the nine spaces between them.
+        b.Property<string?>("_recoveryCodes")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("RecoveryCodes")
+            .HasMaxLength(700);
+
         b.Ignore(x => x.Passkeys);
         b.Ignore(x => x.DomainEvents);
     }
