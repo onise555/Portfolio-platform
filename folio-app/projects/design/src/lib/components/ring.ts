@@ -111,19 +111,21 @@ export interface RingItem {
     </div>
   `,
   styles: `
-    :host {
-      display: block;
-      container-type: inline-size;
+    /* The host is the size container; the sizes live on the ring inside it, because a container
+       query reads the container's width for its descendants, never for itself. */
+    :host { display: block; container-type: inline-size; }
+    .ring {
+      display: grid;
+      gap: 16px;
+      outline: none;
       --ring-w: 200px;
       --ring-h: 133px;
       --ring-r: 260px;
       --ring-stage: 260px;
     }
     @container (min-width: 900px) {
-      :host { --ring-w: 300px; --ring-h: 200px; --ring-r: 380px; --ring-stage: 420px; }
+      .ring { --ring-w: 300px; --ring-h: 200px; --ring-r: 380px; --ring-stage: 420px; }
     }
-
-    .ring { display: grid; gap: 16px; outline: none; }
     .ring:focus-visible .ring__stage { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 12px; }
     @container (min-width: 900px) {
       .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; }
