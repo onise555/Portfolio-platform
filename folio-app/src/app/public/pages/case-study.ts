@@ -468,10 +468,9 @@ export class CaseStudy {
   readonly problem = computed(() => this.loaded().problem);
 
   /** Everything the piece mentions, by id: the cover, a block's picture, the film, a panel, a reference. */
-  /** The boards facet, when the piece has one; typed here until the contract is regenerated. */
+  /** The boards facet, when the piece has one. */
   boardsOf(w: WorkItem): BoardsFacetDto | null {
-    const f = w.facets.find(x => (x.type as string).toLowerCase() === 'boards') as (typeof w.facets)[number] & { boards?: BoardsFacetDto | null } | undefined;
-    return f?.boards ?? null;
+    return this.facetOf(w, 'Boards')?.boards ?? null;
   }
 
   readonly mediaById = computed<ReadonlyMap<string, MediaRef>>(() => new Map((this.item()?.media ?? []).map(m => [m.id, m])));

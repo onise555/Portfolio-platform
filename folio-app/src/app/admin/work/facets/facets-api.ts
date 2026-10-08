@@ -24,20 +24,19 @@ export type Technology = Schemas['TechnologyDto'];
 export type Tool = Schemas['ToolDto'];
 export type Discipline = Schemas['DisciplineDto'];
 
-/** A board and its pictures as the editor drafts them; the wire shape once the contract carries it. */
-export interface BoardItemDraft { order: number; mediaId: string; caption?: string | null }
-export interface BoardDraft { id: string; title: string; order: number; isPublic?: boolean; items: BoardItemDraft[] }
-export interface BoardsFacet { boards: BoardDraft[] }
+export type BoardsFacet = Schemas['BoardsFacetDto'];
+export type BoardDraft = Schemas['BoardDto'];
+export type BoardItemDraft = Schemas['BoardItemDto'];
 
 /** The eight kinds, in the order the editor lists them: what was built, then how it was made, then what was kept beside it. */
 export const FACET_KINDS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance', 'Boards'] as const;
 export type FacetKind = (typeof FACET_KINDS)[number];
 
 /** The payload key each kind travels under, which is its name in lower case. */
-export type FacetPayload = Exclude<keyof FacetDto, 'type'> | 'boards';
+export type FacetPayload = Exclude<keyof FacetDto, 'type'>;
 export const payloadKey = (kind: FacetKind) => kind.toLowerCase() as FacetPayload;
-/** The kind's payload on a facet the API returned - typed loosely until the contract carries every kind. */
-export const payloadOf = (facet: FacetDto, kind: FacetKind): unknown => (facet as unknown as Record<string, unknown>)[payloadKey(kind)];
+/** The kind's payload on a facet the API returned. */
+export const payloadOf = (facet: FacetDto, kind: FacetKind): unknown => facet[payloadKey(kind)];
 
 /**
  * The domain's vocabularies and limits, mirrored so a form stops where the factory would refuse.

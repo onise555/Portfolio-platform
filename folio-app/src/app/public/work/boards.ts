@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, signal, viewChild } from '@angular/core';
 import { Icon } from 'design';
 import { MediaRef } from '../../core/api/models';
+import type { components } from '../../core/api/schema';
+
+type Schemas = components['schemas'];
 import { Media } from '../media/media';
 
 /** The boards facet as the public read carries it: the owner's public, filled folders only. */
-export interface BoardsFacetDto {
-  boards: { id: string; title: string; order: number; isPublic?: boolean; items: { order: number; mediaId: string; caption?: string | null }[] }[];
-}
+export type BoardsFacetDto = Schemas['BoardsFacetDto'];
 
 interface Picture { mediaId: string; ref: MediaRef; caption: string | null }
 interface BoardView { id: string; title: string; pictures: Picture[] }

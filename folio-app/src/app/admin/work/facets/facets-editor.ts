@@ -326,7 +326,7 @@ export function toPayload(k: FacetKind, d: NonNullable<Drafts[FacetKind]>): { fa
         id: x.id || '00000000-0000-0000-0000-000000000000', title: x.title.trim(), order: i, isPublic: x.isPublic !== false,
         items: x.items.map((it, j) => ({ order: j, mediaId: it.mediaId, caption: it.caption ?? null }))
       }));
-      return { facet: { type: k, boards: { boards } } as unknown as FacetDto };
+      return { facet: { type: k, boards: { boards } } };
     }
   }
 }
