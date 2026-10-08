@@ -13,7 +13,7 @@ import { unsavedGuard } from '../shared/unsaved';
 import { allWork } from '../site/site-api';
 import { Block, OwnerPage, PagesApi, Thread } from './pages-api';
 
-type Kind = 'profile' | 'page' | 'thread' | 'work';
+type Kind = 'profile' | 'page' | 'thread' | 'work' | 'story';
 type Note = { text: string; bad: boolean };
 /** What is known about a translation before the owner opens it. */
 type Known = 'reading' | 'exists' | 'none' | 'unknown';
@@ -22,7 +22,8 @@ type Meta = { known: Known; busy: boolean; confirming: boolean; note: Note | nul
 type ProfileDraft = { headline: string; bio: string; availabilityNote: string; sectionTitles: Partial<Record<string, string>> };
 type PageDraft = { title: string; blocks: Block[] };
 type ThreadDraft = { title: string; claim: string };
-type WorkDraft = { title: string; summary: string };
+/** `blocks` null: the story shows in the original; `stored`: translated blocks are on the server. */
+type WorkDraft = { title: string; summary: string; blocks: Block[] | null; stored: boolean };
 
 /** What the screen reads: the profile, and the three lists, each carrying which languages it has. */
 interface Content {
@@ -242,7 +243,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
           <!-- Work -->
           <section class="panel">
             <h2 class="panel__title">Work <em class="note">{{ shownWork().length }} of {{ countOf(c.work.length, 'piece') }}</em></h2>
-            <p class="note">A piece's title and summary are translated here. Its content blocks cannot be translated yet; they show in the original.</p>
+            <p class="note">A piece's title and summary are translated here, and then its story, block by block. Until the story is translated it shows in the original.</p>
             @for (w of shownWork(); track w.id) {
               <details class="item" [id]="'work-' + w.id" [open]="focus() === w.id" (toggle)="opened('work', w.id, $event)">
                 <summary class="item__head">
@@ -262,6 +263,22 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="original"><span class="field__label">Summary</span><p class="prose">{{ w.summary }}</p></div>
                     <label class="field"><span class="field__label">Summary <em>{{ d.summary.length }} of {{ limits.workSummary }}</em></span>
                       <textarea class="input input--area" rows="3" [value]="d.summary" (input)="setWork(w.id, 'summary', text($event))" [attr.maxlength]="limits.workSummary"></textarea></label>
+                  </div>
+                  <div class="story">
+                    <span class="field__label">The story <em>{{ d.blocks ? countOf(d.blocks.length, 'block') + ' in ' + languageName(l) : 'shown in ' + languageName(w.primaryLanguage) }}</em></span>
+                    @if (d.blocks) {
+                      <folio-block-editor [blocks]="d.blocks" (blocksChange)="setWorkBlocks(w.id, $event)" [max]="limits.pageBlocks" emptyText="No blocks. Show the original instead, or add a block." />
+                      @if (metaOf('story', w.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                      <div class="actions">
+                        <button class="button" type="button" (click)="saveWorkBlocks(w)" [disabled]="metaOf('story', w.id).busy || !workHas(w.id, l) || !d.blocks.length">Save the story</button>
+                        <button class="button button--quiet" type="button" (click)="dropWorkBlocks(w)" [disabled]="metaOf('story', w.id).busy">{{ d.stored ? 'Remove the translated story' : 'Show the original instead' }}</button>
+                      </div>
+                      @if (!workHas(w.id, l)) { <p class="field__help">Save the title and summary first; the story is saved under them.</p> }
+                    } @else {
+                      <p class="field__help">Starts from a copy of the original's blocks, to be rewritten in {{ languageName(l) }}. Pictures and films stay the same.</p>
+                      @if (metaOf('story', w.id).note; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                      <div class="actions"><button class="button button--quiet" type="button" (click)="startWorkBlocks(w)" [disabled]="metaOf('story', w.id).busy">Translate the story too</button></div>
+                    }
                   </div>
                   <div class="item__foot">
                     <p class="note">{{ knownText('work', w.id) }}</p>
@@ -308,6 +325,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
     .original__block { display: grid; gap: var(--folio-space-1); padding-block: var(--folio-space-1); border-block-start: 1px solid var(--folio-border); }
     .original__block .state { justify-self: start; }
     .prose { white-space: pre-wrap; }
+    .story { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); min-inline-size: 0; }
   `
 })
 export class Translations {
@@ -550,10 +568,13 @@ export class Translations {
       if (this.works()[k]) return;
       const work = c.work.find(x => x.id === id);
       if (!work || work.primaryLanguage === lang) return;
-      this.works.update(d => ({ ...d, [k]: { title: '', summary: '' } }));
+      this.works.update(d => ({ ...d, [k]: { title: '', summary: '', blocks: null, stored: false } }));
       this.patchMeta('work', id, { known: 'reading' }, lang);
       const found = (await firstValueFrom(this.api.workTranslations(id))).find(t => t.language === lang);
-      if (found) this.works.update(d => ({ ...d, [k]: { title: found.title, summary: found.summary } }));
+      if (found) {
+        const blocks = found.blocks?.length ? found.blocks.map(b => ({ ...b })) : null;
+        this.works.update(d => ({ ...d, [k]: { title: found.title, summary: found.summary, blocks, stored: !!blocks } }));
+      }
       this.patchMeta('work', id, { known: found ? 'exists' : 'none' }, lang);
     } catch {
       this.patchMeta(kind, id, { known: 'unknown' }, lang);
@@ -655,7 +676,58 @@ export class Translations {
     await this.erase('work', w.id, async lang => {
       await firstValueFrom(this.api.removeWorkTranslation(w.id, lang));
       this.workLanguages.update(m => ({ ...m, [w.id]: drop(m[w.id], lang) }));
-      this.works.update(d => ({ ...d, [`${w.id}|${lang}`]: { title: '', summary: '' } }));
+      this.works.update(d => ({ ...d, [`${w.id}|${lang}`]: { title: '', summary: '', blocks: null, stored: false } }));
+    });
+  }
+
+  setWorkBlocks(id: string, blocks: Block[]): void {
+    const k = this.draftKey(id);
+    this.works.update(d => (d[k] ? { ...d, [k]: { ...d[k], blocks } } : d));
+    this.touch('story', id);
+  }
+
+  /** A copy of the original's blocks, without their ids: the translation's blocks are its own. */
+  async startWorkBlocks(w: WorkItemSummary): Promise<void> {
+    const lang = this.lang();
+    const k = `${w.id}|${lang}`;
+    this.patchMeta('story', w.id, { busy: true, note: null }, lang);
+    try {
+      const item = await firstValueFrom(this.admin.workItem(w.id));
+      const blocks = item.blocks.map(b => { const copy: Block = { ...b }; delete copy.id; return copy; });
+      this.works.update(d => (d[k] ? { ...d, [k]: { ...d[k], blocks } } : d));
+      this.touch('story', w.id);
+      this.patchMeta('story', w.id, { busy: false, note: blocks.length ? null : { text: 'The original has no blocks yet; add some here.', bad: false } }, lang);
+    } catch (e) {
+      this.patchMeta('story', w.id, { busy: false, note: { text: `The original could not be read: ${problemText(e)}`, bad: true } }, lang);
+    }
+  }
+
+  async saveWorkBlocks(w: WorkItemSummary): Promise<void> {
+    const d = this.workDraft(w.id);
+    if (!d?.blocks) return;
+    const blocks = d.blocks;
+    const problem = !blocks.length ? 'Add at least one block, or show the original instead.'
+      : blocks.length > LIMITS.pageBlocks ? `At most ${LIMITS.pageBlocks} blocks.` : null;
+    await this.write('story', w.id, problem, async lang => {
+      await firstValueFrom(this.api.setWorkBlockTranslation(w.id, lang, blocks));
+      this.works.update(x => { const k = `${w.id}|${lang}`; return x[k] ? { ...x, [k]: { ...x[k], stored: true } } : x; });
+    });
+  }
+
+  /** Back to the original story: the stored blocks go (the title and summary stay), or the unsaved copy is dropped. */
+  async dropWorkBlocks(w: WorkItemSummary): Promise<void> {
+    const d = this.workDraft(w.id);
+    if (!d) return;
+    const lang = this.lang();
+    const k = `${w.id}|${lang}`;
+    if (!d.stored) {
+      this.works.update(x => (x[k] ? { ...x, [k]: { ...x[k], blocks: null } } : x));
+      this.settle('story', w.id, lang);
+      return;
+    }
+    await this.erase('story', w.id, async l => {
+      await firstValueFrom(this.api.removeWorkBlockTranslation(w.id, l));
+      this.works.update(x => { const kk = `${w.id}|${l}`; return x[kk] ? { ...x, [kk]: { ...x[kk], blocks: null, stored: false } } : x; });
     });
   }
 

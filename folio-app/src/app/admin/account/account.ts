@@ -6,6 +6,7 @@ import { AccountAccess } from './account-access';
 import { PasskeysPanel } from './passkeys-panel';
 import { PasswordPanel } from './password-panel';
 import { PreferencesPanel } from './preferences-panel';
+import { SessionsPanel } from './sessions-panel';
 import { TwoFactorPanel } from './two-factor-panel';
 import { roleAbout, roleLabel, statusLabel } from './roles';
 
@@ -21,7 +22,7 @@ import { roleAbout, roleLabel, statusLabel } from './roles';
  */
 @Component({
   selector: 'folio-admin-account',
-  imports: [DatePipe, RouterLink, PasskeysPanel, TwoFactorPanel, PasswordPanel, PreferencesPanel],
+  imports: [DatePipe, RouterLink, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -63,6 +64,7 @@ import { roleAbout, roleLabel, statusLabel } from './roles';
             <folio-account-passkeys />
             <folio-account-two-factor />
             <folio-account-password />
+            <folio-account-sessions />
             <folio-account-preferences />
           }
         }

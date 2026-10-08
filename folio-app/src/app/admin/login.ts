@@ -5,13 +5,16 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiProblem } from '../core/api/models';
 import { PasskeySignIn } from './account/passkey-sign-in';
 import { AdminSession } from './admin-session';
-import { TOO_MANY } from './auth/auth-api';
+import { firstValueFrom } from 'rxjs';
+import { AuthApi, TOO_MANY } from './auth/auth-api';
+import { FirstRun } from './auth/first-run';
 import { AuthFrame, GATE_STYLES } from './auth/auth-frame';
 import { ForgotPassword } from './auth/forgot-password';
 import { PasswordField } from './auth/password-field';
 
-/** The second step's code: six digits. */
+/** The second step's code: six digits from the app, or a recovery code ("xxxxx-xxxxx", spaces and case forgiven). */
 const CODE = /^\d{6}$/;
+const RECOVERY = /^[a-z0-9]{5}[\s-]?[a-z0-9]{5}$/i;
 
 /**
  * Sign in. Email and password, then - only when the account asks for it - the code from the
@@ -26,16 +29,21 @@ const CODE = /^\d{6}$/;
  */
 @Component({
   selector: 'folio-admin-login',
-  imports: [ReactiveFormsModule, PasskeySignIn, PasswordField, AuthFrame, ForgotPassword],
+  imports: [ReactiveFormsModule, PasskeySignIn, PasswordField, AuthFrame, ForgotPassword, FirstRun],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
     <folio-auth-frame [flipped]="forgot()">
+      @if (setup()) {
+        <folio-admin-first-run (closed)="setup.set(false)" />
+      } @else {
       <form class="gate__form panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <header class="gate__head">
           <h1 class="gate__title">Sign in</h1>
           @if (expired) {
             <p class="note" role="status">Your session ended. Sign in again to carry on where you were.</p>
+          } @else if (everywhere) {
+            <p class="note" role="status">You are signed out on every browser, this one included.</p>
           } @else {
             <p class="screen__lead">The owner's side of the site.</p>
           }
@@ -50,12 +58,22 @@ const CODE = /^\d{6}$/;
           <folio-password-field><input class="input" type="password" formControlName="password" autocomplete="current-password" required /></folio-password-field>
         </label>
         @if (needsCode()) {
-          <label class="field">
-            <span class="field__label">Code from your authenticator app</span>
-            <input #codeInput class="input input--mono login__code" type="text" formControlName="code" inputmode="numeric" pattern="[0-9]*"
-                   autocomplete="one-time-code" maxlength="6" (input)="digitsOnly()" />
-            <span class="field__help">Open the app and type the six digits it shows for this site now.</span>
-          </label>
+          @if (recovery()) {
+            <label class="field">
+              <span class="field__label">A recovery code</span>
+              <input #codeInput class="input input--mono login__code login__code--recovery" type="text" formControlName="code" autocomplete="off"
+                     autocapitalize="off" spellcheck="false" maxlength="13" />
+              <span class="field__help">One of the ten you kept, such as abcde-fghjk. Each works once.</span>
+            </label>
+          } @else {
+            <label class="field">
+              <span class="field__label">Code from your authenticator app</span>
+              <input #codeInput class="input input--mono login__code" type="text" formControlName="code" inputmode="numeric" pattern="[0-9]*"
+                     autocomplete="one-time-code" maxlength="6" (input)="digitsOnly()" />
+              <span class="field__help">Open the app and type the six digits it shows for this site now.</span>
+            </label>
+          }
+          <div class="gate__ways"><button type="button" class="gate__link gate__link--button" (click)="useRecovery(!recovery())">{{ recovery() ? 'Use the code from the app' : 'Lost the phone? Use a recovery code' }}</button></div>
         }
         <label class="check login__keep">
           <input type="checkbox" formControlName="remember" />
@@ -78,12 +96,15 @@ const CODE = /^\d{6}$/;
         </div>
       </form>
 
+      }
+
       <!-- The back of the card: the forgotten-password form, turned round by the link above. -->
       <folio-admin-forgot back [embedded]="true" [prefill]="form.controls.email.value || null" (backToSignIn)="forgot.set(false)" />
     </folio-auth-frame>
   `,
   styles: [GATE_STYLES, `
     .login__code { max-inline-size: 10rem; letter-spacing: 0.2em; font-size: 1.0625rem; }
+    .login__code--recovery { max-inline-size: 14rem; letter-spacing: 0.08em; }
     .check.login__keep { align-items: flex-start; padding-block: 12px; min-block-size: 0; }
     .check.login__keep .note { display: block; font-size: 0.8125rem; color: var(--folio-text-faint); }
     .login__problem { padding: 10px 14px; border-radius: var(--folio-radius-control, 10px); background: var(--admin-danger-soft); }
@@ -96,10 +117,16 @@ export class AdminLogin {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly auth = inject(AuthApi);
 
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   readonly expired = this.route.snapshot.queryParamMap.get('reason') === 'expired';
+  readonly everywhere = this.route.snapshot.queryParamMap.get('reason') === 'everywhere';
+  /** The instance has no account yet: first-run setup is shown in place of this form. */
+  readonly setup = signal(false);
+  /** The code step takes a recovery code instead of the app's six digits. */
+  readonly recovery = signal(false);
 
   readonly form = this.fb.group({
     email: [this.route.snapshot.queryParamMap.get('email') ?? '', [Validators.required, Validators.email]],
@@ -118,7 +145,10 @@ export class AdminLogin {
 
   constructor() {
     // Somebody already signed in has nothing to do here.
-    void this.session.ensure().then(signedIn => { if (signedIn) void this.landed(); });
+    void this.session.ensure().then(signedIn => {
+      if (signedIn) { void this.landed(); return; }
+      firstValueFrom(this.auth.setupState()).then(s => this.setup.set(s.open), () => { /* sign-in stands */ });
+    });
 
     // A code belongs to one account: a different address starts the form over.
     this.form.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -131,14 +161,14 @@ export class AdminLogin {
   async submit(): Promise<void> {
     if (this.form.invalid || this.busy()) return;
     const v = this.form.getRawValue();
-    if (this.needsCode() && !CODE.test(v.code)) {
-      this.problem.set('The code is six digits.');
+    if (this.needsCode() && !(this.recovery() ? RECOVERY : CODE).test(v.code.trim())) {
+      this.problem.set(this.recovery() ? 'A recovery code is ten letters and digits, such as abcde-fghjk.' : 'The code is six digits.');
       return;
     }
     this.busy.set(true);
     this.problem.set(null);
     try {
-      await this.session.signIn(v.email.trim(), v.password, this.needsCode() ? v.code : null, v.remember);
+      await this.session.signIn(v.email.trim(), v.password, this.needsCode() ? v.code.trim() : null, v.remember);
       await this.landed();
     } catch (e) {
       this.refused(e as ApiProblem);
@@ -168,7 +198,9 @@ export class AdminLogin {
         return;
       case 'auth.two_factor_invalid':
         this.askForCode(true);
-        this.problem.set('That code is not right, or it has expired. Type the newest one the app shows.');
+        this.problem.set(this.recovery()
+          ? 'That recovery code is not right, or it has been used already.'
+          : 'That code is not right, or it has expired. Type the newest one the app shows.');
         return;
       case 'auth.invalid_credentials':
         this.misses.update(n => n + 1);
@@ -180,10 +212,18 @@ export class AdminLogin {
       : p.detail || p.title || 'That did not go through. Try again.');
   }
 
+  /** Switches the code step between the app's six digits and a recovery code. */
+  useRecovery(on: boolean): void {
+    this.recovery.set(on);
+    this.problem.set(null);
+    this.askForCode(true);
+  }
+
   /** Shows the code step, empty, with the cursor in it; or takes it away. */
   private askForCode(on: boolean): void {
+    if (!on) this.recovery.set(false);
     this.form.controls.code.setValue('');
-    this.form.controls.code.setValidators(on ? [Validators.required, Validators.pattern(CODE)] : []);
+    this.form.controls.code.setValidators(on ? [Validators.required, Validators.pattern(this.recovery() ? RECOVERY : CODE)] : []);
     this.form.controls.code.updateValueAndValidity();
     this.needsCode.set(on);
     if (on) afterNextRender(() => this.codeInput()?.nativeElement.focus(), { injector: this.injector });

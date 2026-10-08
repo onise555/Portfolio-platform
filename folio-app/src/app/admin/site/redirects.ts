@@ -6,7 +6,7 @@ import { AdminSession } from '../admin-session';
 import { PagesApi } from '../pages/pages-api';
 import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
-import { LIMITS, Redirect, SiteApi, allWork, problemText } from './site-api';
+import { LIMITS, Redirect, SiteApi, SystemRedirect, allWork, problemText } from './site-api';
 
 /** The API's own spelling of a path: leading slash, no trailing slash, lower case. */
 function normalisePath(raw: string): string {
@@ -81,7 +81,8 @@ export class RedirectTarget {
  * slide, sent somewhere sensible.
  *
  * Distinct from the redirects a renamed piece or a renamed portfolio leaves behind, which the
- * system keeps on its own and the API does not list. The API answers least used first, because
+ * system keeps on its own; those are listed below the owner's, read-only, newest first, so an old
+ * link that still works can be explained. The API answers the owner's least used first, because
  * the list exists to be pruned, and the visit count is what says a row is still earning its place.
  * A redirect's source is fixed - changing it is a new redirect - so a row edits only where it
  * lands and whether it is permanent. Paths are stored lower case with a leading slash and no
@@ -123,7 +124,7 @@ export class RedirectTarget {
       } @else if (list() === null) {
         <p class="empty">Loading…</p>
       } @else if (list()!.length) {
-        <p class="note">{{ count(list()!.length, 'redirect') }}. Addresses left behind by renaming a piece or the portfolio are kept automatically and are not listed here.</p>
+        <p class="note">{{ count(list()!.length, 'redirect') }}. Addresses left behind by renaming a piece or the portfolio are kept automatically; they are listed below.</p>
         <ul class="list">
           @for (r of list(); track r.id) {
             <li class="item">
@@ -165,6 +166,31 @@ export class RedirectTarget {
         <p class="empty">No redirects. Add one when an address you once shared has moved.</p>
       }
       @if (deletedNote(); as n) { <p class="note note--ok" role="status">{{ n }}</p> }
+
+      <section class="panel" aria-labelledby="rd-system">
+        <h2 class="panel__title" id="rd-system">Kept automatically <em class="note">when a piece or the portfolio is renamed</em></h2>
+        @if (systemError(); as e) {
+          <div class="actions"><p class="note note--bad" role="status">{{ e }}</p><button class="button button--quiet" type="button" (click)="reloadSystem()">Try again</button></div>
+        } @else if (system() === null) {
+          <p class="empty" role="status">Loading…</p>
+        } @else if (system()!.length) {
+          <p class="field__help">An old address keeps working after a rename, so links already shared do not break. These cannot be edited; renaming again adds a new one.</p>
+          <ul class="list">
+            @for (r of system(); track r.kind + r.fromPath + r.createdAt) {
+              <li class="item">
+                <div class="item__route">
+                  <code>{{ shown(r, r.fromPath) }}</code>
+                  <span aria-hidden="true">→</span>
+                  <code>{{ shown(r, r.toPath) }}</code>
+                </div>
+                <div class="item__meta note">{{ r.kind === 'Portfolio' ? 'The portfolio was renamed' : 'A piece was renamed' }} · {{ r.createdAt | date: 'd MMM yyyy' }}</div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">None yet. When a piece or the portfolio is renamed, its old address is kept here and keeps working.</p>
+        }
+      </section>
     </div>
   `,
   styles: `
@@ -185,6 +211,8 @@ export class RedirectsScreen {
   readonly max = LIMITS.redirectPath;
   readonly count = count;
   readonly list = signal<Redirect[] | null>(null);
+  readonly system = signal<SystemRedirect[] | null>(null);
+  readonly systemError = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
 
@@ -219,6 +247,7 @@ export class RedirectsScreen {
       const id = this.portfolioId();
       if (id) {
         void this.load(id);
+        void this.loadSystem(id);
         void this.loadTargets(id);
       }
     });
@@ -236,6 +265,25 @@ export class RedirectsScreen {
     } catch (e) {
       this.loadError.set(problemText(e));
     }
+  }
+
+  reloadSystem(): void {
+    const id = this.portfolioId();
+    if (id) void this.loadSystem(id);
+  }
+
+  private async loadSystem(id: string): Promise<void> {
+    this.systemError.set(null);
+    try {
+      this.system.set(await firstValueFrom(this.api.systemRedirects(id)));
+    } catch (e) {
+      this.systemError.set(problemText(e));
+    }
+  }
+
+  /** A piece's paths as they are; the portfolio's slugs as the address they were. */
+  shown(r: SystemRedirect, path: string): string {
+    return r.kind === 'Portfolio' && !path.startsWith('/') ? `/${path}` : path;
   }
 
   /** Pages, pieces and sections to pick from. A list that cannot be read is left out; typing still works. */

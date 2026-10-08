@@ -5,7 +5,7 @@ import { API_ORIGIN } from '../../core/api/api-origin';
 import { toProblem } from '../admin-api';
 
 /**
- * The two signed-out password routes: how somebody who cannot sign in gets back in.
+ * The signed-out routes: how somebody who cannot sign in gets back in, and first-run setup.
  *
  * They take no cookie. The forgot route always answers 204, whether the address exists or not,
  * so it cannot be used to find out who has an account; the screen says the same thing either
@@ -20,6 +20,16 @@ export class AuthApi {
 
   forgotPassword(email: string): Observable<void> {
     return this.http.post<void>(`${this.base}/forgot-password`, { email }).pipe(catchError(toProblem));
+  }
+
+  /** Whether the instance has no account yet, so first-run setup is offered instead of sign-in. */
+  setupState(): Observable<{ open: boolean }> {
+    return this.http.get<{ open: boolean }>(`${this.base}/setup`).pipe(catchError(toProblem));
+  }
+
+  /** The first account; the server makes it the administrator. Refused once any account exists. */
+  registerFirst(body: { email: string; displayName: string; password: string }): Observable<string> {
+    return this.http.post<string>(`${this.origin}/api/v1/users`, { ...body, role: 'Administrator' }).pipe(catchError(toProblem));
   }
 
   /** Single use: the token is spent the moment it succeeds. */

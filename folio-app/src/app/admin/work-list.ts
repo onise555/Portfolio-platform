@@ -9,9 +9,7 @@ import { AdminApi, Discipline } from './admin-api';
 import { AdminSession } from './admin-session';
 import { AdminEnums } from './shared/enums';
 import { count } from './shared/plural';
-import { SiteApi } from './site/site-api';
-import { duplicateWork } from './work/duplicate';
-import { FACET_NAMES, FacetKind, FacetsApi } from './work/facets/facets-api';
+import { FACET_NAMES, FacetKind } from './work/facets/facets-api';
 import { Tag, WorkApi } from './work/work-api';
 import { WorkPin } from './work/work-pin';
 
@@ -151,8 +149,6 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
 export class WorkList {
   private readonly api = inject(AdminApi);
   private readonly work = inject(WorkApi);
-  private readonly facetsApi = inject(FacetsApi);
-  private readonly site = inject(SiteApi);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -263,11 +259,9 @@ export class WorkList {
     this.busy.set(w.id);
     this.note.set(null);
     try {
-      const made = await duplicateWork({ admin: this.api, work: this.work, facets: this.facetsApi, site: this.site }, portfolio, w.id);
-      const note = made.missed.length
-        ? `A copy of ${w.title} is made, as a draft, without ${made.missed.join(', ')} - those did not go through.`
-        : `A copy of ${w.title} is made, as a draft. Change what makes it a different piece.`;
-      await this.router.navigate(['/admin/work', made.id], { state: { note } });
+      const id = await firstValueFrom(this.work.duplicate(w.id));
+      const note = `A copy of ${w.title} is made, as a draft. Its search text, awards and translations stay with the original; change what makes it a different piece.`;
+      await this.router.navigate(['/admin/work', id], { state: { note } });
     } catch (e) {
       const p = e as Partial<ApiProblem>;
       this.notes.update(n => ({ ...n, [w.id]: `No copy made: ${p.detail || p.title || 'that did not go through'}` }));

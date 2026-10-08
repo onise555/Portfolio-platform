@@ -17,6 +17,8 @@ export type MotionSpec = Schemas['MotionSpecDto'];
 export type StyleSpec = Schemas['StyleSpecDto'];
 export type CardSpec = Schemas['CardSpecDto'];
 export type Redirect = Schemas['RedirectDto'];
+/** A redirect a rename wrote: a piece's address (`WorkItem`, paths) or the portfolio's (`Portfolio`, slugs). */
+export type SystemRedirect = Schemas['SystemRedirectDto'];
 export type RedirectBody = Schemas['RedirectRequest'];
 export type SpecPreset = Schemas['SpecPresetDto'];
 export type SpecPresetBody = Schemas['SpecPresetRequest'];
@@ -103,6 +105,11 @@ export class SiteApi {
   /** Least used first: the list exists to be pruned. */
   redirects(portfolioId: string): Observable<Redirect[]> {
     return this.http.get<Redirect[]>(`${this.base}/portfolios/${portfolioId}/redirects`).pipe(catchError(toProblem));
+  }
+
+  /** The redirects renames left behind - a piece's or the portfolio's address - read-only, newest first. */
+  systemRedirects(portfolioId: string): Observable<SystemRedirect[]> {
+    return this.http.get<SystemRedirect[]>(`${this.base}/portfolios/${portfolioId}/redirects/system`).pipe(catchError(toProblem));
   }
 
   createRedirect(portfolioId: string, body: RedirectBody): Observable<string> {

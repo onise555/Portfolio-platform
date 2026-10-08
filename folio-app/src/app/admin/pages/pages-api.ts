@@ -174,6 +174,16 @@ export class PagesApi {
     return this.http.put<void>(`${this.base}/work/${workItemId}/translations/${language}`, body).pipe(catchError(toProblem));
   }
 
+  /** The piece's blocks in one language, replaced on every save; needs the title and summary first. */
+  setWorkBlockTranslation(workItemId: string, language: string, blocks: Block[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/work/${workItemId}/translations/${language}/blocks`, { blocks }).pipe(catchError(toProblem));
+  }
+
+  /** Only the translated blocks go; the language's title and summary stay. */
+  removeWorkBlockTranslation(workItemId: string, language: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/work/${workItemId}/translations/${language}/blocks`).pipe(catchError(toProblem));
+  }
+
   removeWorkTranslation(workItemId: string, language: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/work/${workItemId}/translations/${language}`).pipe(catchError(toProblem));
   }

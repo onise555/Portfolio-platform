@@ -18,6 +18,9 @@ export type UpdateUser = Schemas['UpdateUserRequest'];
 export type SuspendUser = Schemas['SuspendUserRequest'];
 export type SignedInUser = Schemas['CurrentUserDto'];
 export type Account = Schemas['AccountDto'];
+export type RecoveryCodes = Schemas['RecoveryCodesDto'];
+/** The password, or a code from the app or a recovery code: either one confirms it is you. */
+export type Confirmation = Schemas['TwoFactorConfirmationRequest'];
 
 /**
  * The account's routes: the signed-in person's own credentials and preferences, and - for an
@@ -52,14 +55,30 @@ export class AccountApi {
   /**
    * The secret and a code the app shows for it, checked by the server before anything is stored
    * (`user.totp_code` when it does not match). Refused as `user.totp_enrolled` when one is set up.
+   * Answers ten recovery codes, shown this once.
    */
-  enableTwoFactor(secret: string, code: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/auth/two-factor`, { secret, code }).pipe(catchError(toProblem));
+  enableTwoFactor(secret: string, code: string): Observable<RecoveryCodes> {
+    return this.http.post<RecoveryCodes>(`${this.base}/auth/two-factor`, { secret, code }).pipe(catchError(toProblem));
   }
 
-  /** Refused as `user.totp_absent` when none is set up. */
-  disableTwoFactor(): Observable<void> {
-    return this.http.delete<void>(`${this.base}/auth/two-factor`).pipe(catchError(toProblem));
+  /**
+   * Confirmed by the password or a code (`auth.confirmation_required` when neither is right; a
+   * wrong one counts as a failed sign-in). Refused as `user.totp_absent` when none is set up.
+   */
+  disableTwoFactor(confirm: Confirmation): Observable<void> {
+    return this.http.request<void>('DELETE', `${this.base}/auth/two-factor`, { body: confirm }).pipe(catchError(toProblem));
+  }
+
+  /** Ten new codes, shown once; the old set stops working. Confirmed like turning the app off. */
+  regenerateRecoveryCodes(confirm: Confirmation): Observable<RecoveryCodes> {
+    return this.http.post<RecoveryCodes>(`${this.base}/auth/two-factor/recovery-codes`, confirm).pipe(catchError(toProblem));
+  }
+
+  // --- sessions ---------------------------------------------------------------------------------
+
+  /** Every session of this account ends, this one included. */
+  signOutEverywhere(): Observable<void> {
+    return this.http.post<void>(`${this.base}/auth/sign-out-everywhere`, {}).pipe(catchError(toProblem));
   }
 
   // --- passkeys ---------------------------------------------------------------------------------

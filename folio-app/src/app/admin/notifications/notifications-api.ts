@@ -57,6 +57,14 @@ export class NotificationsApi {
 
   // --- addresses ------------------------------------------------------------------------------
 
+  /**
+   * A test notice on one channel, sent now: answers how many places it reached (chats, numbers,
+   * browsers). Refused per channel when the server lacks it or the portfolio has nowhere to send.
+   */
+  sendTest(portfolioId: string, channel: string): Observable<{ channel: string; delivered: number }> {
+    return this.http.post<{ channel: string; delivered: number }>(`${this.settingsUrl(portfolioId)}/test`, { channel }).pipe(catchError(toProblem));
+  }
+
   /** A t.me link with a one-time code; starting the bot from it connects that chat. Ten minutes. */
   telegramLink(portfolioId: string): Observable<TelegramLink> {
     return this.http.post<TelegramLink>(`${this.settingsUrl(portfolioId)}/telegram/link`, {}).pipe(catchError(toProblem));

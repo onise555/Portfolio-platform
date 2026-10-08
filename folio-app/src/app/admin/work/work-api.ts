@@ -20,6 +20,7 @@ export type SpecPreset = Schemas['SpecPresetDto'];
 export type RepositoryDraft = Schemas['RepositoryDraftDto'];
 export type RepositoryImport = Schemas['RepositoryImportResultDto'];
 export type ShareLinkCreated = Schemas['ShareLinkCreatedDto'];
+export type DraftPreview = Schemas['DraftPreviewDto'];
 
 /** How the work list narrows; every part optional. */
 export interface WorkFilter {
@@ -156,14 +157,21 @@ export class WorkApi {
   // --- a look before publishing ---------------------------------------------------------------
 
   /**
-   * A draft has no public address yet, so its preview is a private link: one day long, allowed to
-   * see drafts, leading with this piece. It is an ordinary share link and is listed with the others.
+   * A draft has no public address yet, so its preview is a private link: one day long, this piece
+   * only, drafts included. It is not a share link - not listed with them, not counted against the
+   * CV cap - and the public share routes open it.
    */
-  previewLink(portfolioId: string, workItemId: string, title: string): Observable<ShareLinkCreated> {
-    const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-    return this.http.post<ShareLinkCreated>(`${this.base}/portfolios/${portfolioId}/share-links`, {
-      label: `Preview: ${title}`.slice(0, 80), expiresAt, lens: 'None', includesDrafts: true, highlightedWorkItems: [workItemId]
-    }).pipe(catchError(toProblem));
+  previewLink(workItemId: string): Observable<DraftPreview> {
+    return this.http.post<DraftPreview>(`${this.base}/work/${workItemId}/preview`, {}).pipe(catchError(toProblem));
+  }
+
+  /**
+   * A draft copy made by the server in one step: blocks, facets, tags, practices, layout and cover,
+   * at "{slug}-copy" (numbered while taken). The SEO record, awards, translations, history and
+   * schedule stay with the original. Answers the copy's id.
+   */
+  duplicate(workItemId: string): Observable<string> {
+    return this.http.post<string>(`${this.base}/work/${workItemId}/duplicate`, {}).pipe(catchError(toProblem));
   }
 
   technologies(): Observable<Technology[]> {

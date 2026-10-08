@@ -325,6 +325,21 @@ const POLL_MS = 3000;
         }
       </section>
 
+      <!-- A test on each channel ------------------------------------------------------------ -->
+      <section class="panel" aria-labelledby="n-test">
+        <h2 class="panel__title" id="n-test">Send a test</h2>
+        <p class="field__help">A short notice, sent now on one channel, so you know it reaches you before a real one has to.</p>
+        <ul class="tests">
+          @for (c of channels; track c.key) {
+            <li class="tests__row">
+              <span class="tests__name">{{ c.label }}</span>
+              <button class="button button--quiet" type="button" (click)="sendTest(c.key)" [disabled]="busy() === 'test:' + c.key">{{ busy() === 'test:' + c.key ? 'Sending…' : 'Send a test' }}</button>
+              @if (note('test:' + c.key); as n) { <span class="note tests__note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+            </li>
+          }
+        </ul>
+      </section>
+
       <!-- Kinds ---------------------------------------------------------------------------- -->
       <section class="panel" aria-labelledby="n-kinds">
         <h2 class="panel__title" id="n-kinds">What to tell me about</h2>
@@ -490,7 +505,13 @@ const POLL_MS = 3000;
     .link__qr { inline-size: 10rem; block-size: 10rem; border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
     .link__text { display: grid; gap: var(--folio-space-2); flex: 1 1 18rem; }
     .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  `
+      .tests { list-style: none; margin: 0; padding: 0; display: grid; }
+    .tests__row { display: grid; grid-template-columns: minmax(0, 8rem) auto minmax(0, 1fr); gap: var(--folio-space-2) var(--folio-space-3); align-items: center; padding-block: 10px; border-block-end: 1px solid var(--folio-border); }
+    .tests__row:last-child { border-block-end: 0; }
+    .tests__name { font-weight: 550; color: var(--folio-text-title); }
+    .tests__note { min-inline-size: 0; overflow-wrap: anywhere; }
+    @container admin-screen (max-width: 560px) { .tests__row { grid-template-columns: minmax(0, 1fr) auto; } .tests__note { grid-column: 1 / -1; } }
+`
 })
 export class NotificationsScreen {
   private readonly enums = inject(AdminEnums);
@@ -637,6 +658,17 @@ export class NotificationsScreen {
   stateWord(s: StepState): string { return s === 'done' ? 'Done' : s === 'todo' ? 'To do' : 'After the step above'; }
 
   note(key: string): Note | null { return this.notes()[key] ?? null; }
+
+  async sendTest(channel: string): Promise<void> {
+    const label = CHANNELS.find(c => c.key === channel)?.label ?? channel;
+    await this.act('test:' + channel, async id => {
+      const r = await firstValueFrom(this.api.sendTest(id, channel));
+      const where = channel === 'WebPush' ? 'browser' : channel === 'Telegram' ? 'chat' : channel === 'Sms' ? 'number' : 'address';
+      return r.delivered > 0
+        ? `Sent to ${r.delivered} ${where}${r.delivered === 1 ? '' : 's'}. Check it arrived.`
+        : `${label} took the test but reached nowhere. Check the address above.`;
+    });
+  }
 
   reload(): void {
     const id = this.session.portfolio()?.id;

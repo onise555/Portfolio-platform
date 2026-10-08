@@ -4,7 +4,9 @@ import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
 import { SiteApi } from '../site/site-api';
 import { AccountAccess } from './account-access';
-import { AccountApi } from './account-api';
+import { PasswordField } from '../auth/password-field';
+import { AccountApi, Confirmation } from './account-api';
+import { RecoveryCodesSheet } from './recovery-codes';
 import { encodeQr, qrPath } from './qr';
 import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
 
@@ -23,13 +25,16 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
  * app is named after the site (its site name, else the portfolio's name), not the server's host
  * name, so it is recognisable in a list of thirty.
  *
- * There are no recovery codes yet, so a lost phone with no passkey and no other administrator is
- * a locked account; while the app is on and no passkey is registered the panel says so. Turning
- * it off asks for nothing on the API's side, so the confirmation step here is the only thing
- * between a click and a weaker account.
+ * Turning it on answers ten recovery codes, each good once in place of the app's code; they are
+ * shown that once, and the panel says how many are left afterwards and makes a new set on
+ * request. Making a new set and turning the app off are both confirmed with the password or a
+ * code (from the app, or a recovery code), as the API requires; a wrong one counts as a failed
+ * sign-in on the server. With no codes left and no passkey, the panel says plainly what a lost
+ * phone would mean.
  */
 @Component({
   selector: 'folio-account-two-factor',
+  imports: [PasswordField, RecoveryCodesSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -40,7 +45,9 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
       </div>
       <p class="field__help">A six-digit code from an app such as 1Password, Google Authenticator or Aegis, asked for after the password. Turning it on or off signs out every other session.</p>
 
-      @if (secret(); as s) {
+      @if (codes(); as list) {
+        <folio-recovery-codes [codes]="list" [lead]="codesLead()" [issuer]="issuer()" (kept)="codes.set(null)" />
+      } @else if (secret(); as s) {
         <ol class="tf__steps">
           <li>
             <p class="field__label">Scan this with the app, or type the key in.</p>
@@ -78,24 +85,40 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
       } @else if (known() === null) {
         <p class="empty">Checking…</p>
       } @else {
-        @if (known() && access.passkeyCount() === 0) {
-          <p class="note note--bad">There are no recovery codes: if this phone is lost, the way back in is a passkey or another administrator. Add a passkey too.</p>
+        @if (known()) {
+          <p class="note" [class.note--bad]="left() <= 2">Recovery codes: {{ left() }} of 10 left.@if (left() <= 2) { Make a new set before the last one is used. }</p>
+          @if (left() === 0 && access.passkeyCount() === 0) {
+            <p class="note note--bad">No recovery code is left and there is no passkey: if this phone is lost, only another administrator can let you back in. Make a new set now.</p>
+          }
         }
         @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
         @if (done(); as d) { <p class="note note--ok" role="status">{{ d }}</p> }
-        <div class="actions">
-          @if (!known()) {
-            <button class="button" type="button" (click)="start()" [disabled]="busy()">Set up an authenticator app</button>
-          } @else {
-            @if (confirming()) {
-              <span class="note">Sign-in will need only the password (or a passkey).</span>
-              <button class="button button--danger" type="button" (click)="disable()" [disabled]="busy()">Yes, turn it off</button>
-              <button class="button button--quiet" type="button" (click)="confirming.set(false)" [disabled]="busy()">Keep it</button>
+        @if (confirming(); as mode) {
+          <div class="tf__confirm">
+            <p class="note">{{ mode === 'off' ? 'Confirm it is you to turn the app off. Sign-in will then need only the password, or a passkey.' : 'Confirm it is you to make ten new codes. The ones you have stop working.' }}</p>
+            <div class="row row--2">
+              @if (hasPassword()) {
+                <label class="field"><span class="field__label">Your password</span>
+                  <folio-password-field><input class="input" type="password" autocomplete="current-password" [value]="pw()" (input)="pw.set(asInput($event).value)" (keydown.enter)="confirmNow()" /></folio-password-field></label>
+              }
+              <label class="field"><span class="field__label">{{ hasPassword() ? 'Or a code' : 'A code' }} <em>from the app, or a recovery code</em></span>
+                <input class="input input--mono tf__code" type="text" autocomplete="one-time-code" maxlength="13" [value]="otp()" (input)="otp.set(asInput($event).value)" (keydown.enter)="confirmNow()" /></label>
+            </div>
+            <div class="actions">
+              <button class="button" [class.button--danger]="mode === 'off'" type="button" (click)="confirmNow()" [disabled]="busy() || !confirmReady()">{{ busy() ? 'Checking…' : mode === 'off' ? 'Yes, turn it off' : 'Make new codes' }}</button>
+              <button class="button button--quiet" type="button" (click)="closeConfirm()" [disabled]="busy()">Cancel</button>
+            </div>
+          </div>
+        } @else {
+          <div class="actions">
+            @if (!known()) {
+              <button class="button" type="button" (click)="start()" [disabled]="busy()">Set up an authenticator app</button>
             } @else {
-              <button class="button button--quiet" type="button" (click)="confirming.set(true)" [disabled]="busy()">Turn off</button>
+              <button class="button button--quiet" type="button" (click)="openConfirm('codes')" [disabled]="busy()">Make new recovery codes</button>
+              <button class="button button--quiet" type="button" (click)="openConfirm('off')" [disabled]="busy()">Turn off</button>
             }
-          }
-        </div>
+          </div>
+        }
       }
     </section>
   `,
@@ -106,7 +129,8 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
     .tf__qr { inline-size: 12rem; block-size: 12rem; border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
     .tf__codes { display: grid; gap: var(--folio-space-2); min-inline-size: 0; }
     .tf__value { display: block; overflow-wrap: anywhere; user-select: all; min-block-size: 0; }
-    .tf__code { max-inline-size: 10rem; letter-spacing: 0.2em; }
+    .tf__code { max-inline-size: 12rem; letter-spacing: 0.12em; }
+    .tf__confirm { display: grid; gap: var(--folio-space-3); padding: 16px; border: 1px solid var(--folio-border); border-radius: 12px; background: var(--folio-raised); }
   `
 })
 export class TwoFactorPanel {
@@ -117,8 +141,10 @@ export class TwoFactorPanel {
 
   /** Whether the app is on; null until the account has been read. */
   readonly known = computed<boolean | null>(() => this.access.account()?.twoFactorEnabled ?? null);
+  readonly left = computed(() => this.access.account()?.recoveryCodesLeft ?? 0);
+  readonly hasPassword = computed(() => this.access.account()?.hasPassword ?? true);
   /** What the entry in the authenticator app is called. */
-  private readonly issuer = signal(typeof location !== 'undefined' ? location.hostname : 'Folio');
+  readonly issuer = signal(typeof location !== 'undefined' ? location.hostname : 'Folio');
 
   constructor() {
     effect(() => {
@@ -131,7 +157,14 @@ export class TwoFactorPanel {
   readonly secret = signal<string | null>(null);
   readonly code = signal('');
   readonly busy = signal(false);
-  readonly confirming = signal(false);
+  /** The confirmation step open for: turning the app off, or a new set of codes. */
+  readonly confirming = signal<'off' | 'codes' | null>(null);
+  readonly pw = signal('');
+  readonly otp = signal('');
+  readonly confirmReady = computed(() => !!this.pw() || this.otp().replace(/[\s-]/g, '').length >= 6);
+  /** Codes just handed over by the server, shown until the owner says they are kept. */
+  readonly codes = signal<string[] | null>(null);
+  readonly codesLead = signal('');
   readonly problem = signal<string | null>(null);
   readonly done = signal<string | null>(null);
   readonly copied = signal<'key' | 'uri' | null>(null);
@@ -154,7 +187,7 @@ export class TwoFactorPanel {
     this.code.set('');
     this.problem.set(null);
     this.done.set(null);
-    this.confirming.set(false);
+    this.closeConfirm();
   }
 
   cancel(): void {
@@ -173,9 +206,11 @@ export class TwoFactorPanel {
         this.problem.set('That code does not match this key. Check the app added the key above and that the phone\'s clock is right, then try the newest code.');
         return;
       }
-      await firstValueFrom(this.api.enableTwoFactor(secret, this.code().replace(/\s/g, '')));
+      const r = await firstValueFrom(this.api.enableTwoFactor(secret, this.code().replace(/\s/g, '')));
       this.secret.set(null);
-      this.access.patch({ twoFactorEnabled: true });
+      this.access.patch({ twoFactorEnabled: true, recoveryCodesLeft: r.codes.length });
+      this.codesLead.set('The authenticator app is on. Sign-in will ask for its code. Here are ten recovery codes, shown this once.');
+      this.codes.set(r.codes);
       this.done.set('The authenticator app is on. Sign-in will ask for its code.');
     } catch (e) {
       const p = e as ApiProblem;
@@ -193,27 +228,75 @@ export class TwoFactorPanel {
     }
   }
 
+  openConfirm(mode: 'off' | 'codes'): void {
+    this.pw.set('');
+    this.otp.set('');
+    this.problem.set(null);
+    this.done.set(null);
+    this.confirming.set(mode);
+  }
+
+  closeConfirm(): void {
+    this.pw.set('');
+    this.otp.set('');
+    this.confirming.set(null);
+  }
+
+  confirmNow(): void {
+    if (!this.confirmReady() || this.busy()) return;
+    void (this.confirming() === 'off' ? this.disable() : this.regenerate());
+  }
+
+  /** What confirms it: the password when one was typed, else the code. */
+  private confirmation(): Confirmation {
+    return this.pw() ? { password: this.pw(), code: null } : { password: null, code: this.otp().trim() };
+  }
+
   async disable(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.problem.set(null);
     this.done.set(null);
     try {
-      await firstValueFrom(this.api.disableTwoFactor());
-      this.access.patch({ twoFactorEnabled: false });
-      this.done.set('The authenticator app is off. Remove the entry from the app too.');
+      await firstValueFrom(this.api.disableTwoFactor(this.confirmation()));
+      this.access.patch({ twoFactorEnabled: false, recoveryCodesLeft: 0 });
+      this.closeConfirm();
+      this.done.set('The authenticator app is off, and its recovery codes with it. Remove the entry from the app too.');
     } catch (e) {
       const p = e as ApiProblem;
       if (p.code === 'user.totp_absent') {
         this.access.patch({ twoFactorEnabled: false });
+        this.closeConfirm();
         this.done.set('No authenticator app was set up, so there was nothing to turn off.');
       } else {
-        this.problem.set(p.detail || p.title || 'The authenticator app was not turned off.');
+        this.problem.set(this.refusal(p, 'The authenticator app was not turned off.'));
       }
     } finally {
       this.busy.set(false);
-      this.confirming.set(false);
     }
+  }
+
+  async regenerate(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.problem.set(null);
+    this.done.set(null);
+    try {
+      const r = await firstValueFrom(this.api.regenerateRecoveryCodes(this.confirmation()));
+      this.access.patch({ recoveryCodesLeft: r.codes.length });
+      this.closeConfirm();
+      this.codesLead.set('Ten new recovery codes, shown this once. The old ones no longer work.');
+      this.codes.set(r.codes);
+    } catch (e) {
+      this.problem.set(this.refusal(e as ApiProblem, 'No new codes were made.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private refusal(p: ApiProblem, fallback: string): string {
+    if (p.code === 'auth.confirmation_required') return 'That password or code is not right. A wrong one counts as a failed sign-in, so check it before trying again.';
+    return p.status === 429 ? 'Too many tries. Wait a few minutes, then try again.' : p.detail || p.title || fallback;
   }
 
   async copy(text: string, which: 'key' | 'uri'): Promise<void> {

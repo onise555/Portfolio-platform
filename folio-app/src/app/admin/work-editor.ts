@@ -519,15 +519,14 @@ export class WorkEditor {
    */
   async preview(): Promise<void> {
     const w = this.item();
-    const portfolio = this.session.portfolio()?.id;
-    if (!w || !portfolio) return;
+    if (!w) return;
     const tab = window.open('', '_blank');
     await this.run(this.note, async () => {
       try {
-        const link = await firstValueFrom(this.work.previewLink(portfolio, w.id, w.title));
+        const link = await firstValueFrom(this.work.previewLink(w.id));
         const url = `/s/${link.token}/work/${w.slug}`;
         if (tab) tab.location.href = url; else window.location.href = url;
-        this.ok('The preview is open in a new tab. Its private link works for one day.');
+        this.ok('The preview is open in a new tab. Its private link works for one day and is not listed with the share links.');
       } catch (e) {
         tab?.close();
         throw e;
