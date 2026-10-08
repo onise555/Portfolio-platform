@@ -1,8 +1,9 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Icon, Ring, RingItem } from 'design';
+import { cardCover } from '../media/cover';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, WorkItemSummary } from '../../core/api/models';
@@ -32,7 +33,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkRows, RouterLink, PageState, Icon, NgTemplateOutlet],
+  imports: [WorkRows, RouterLink, PageState, Icon, Ring, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'folio-container' },
   template: `
@@ -50,6 +51,11 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         <a class="folio-chip" routerLink="/work" [queryParams]="{ view: 'grid' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />Grid</a>
       </nav>
     </header>
+
+    <!-- The ring: the face's work turning, before the index narrows it. -->
+    @if (!filtered() && ringItems().length > 2) {
+      <folio-ring class="index__ring" [items]="ringItems()" label="The work" open="Open" />
+    }
 
     <ng-template #pillsOf let-group>
       @for (pill of group.pills; track pill.label) {
@@ -199,6 +205,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     }
     .index__count--sk { display: inline-block; block-size: 1.1em; inline-size: 5rem; }
     .index__views { display: flex; gap: 8px; }
+    .index__ring { display: block; margin-block: 0 40px; }
 
     /* ---- the bar: glass, under the header, the gutter wide ------------------------------------ */
     .index__bar {
@@ -343,6 +350,32 @@ export class WorkIndex {
     ),
     { initialValue: null }
   );
+
+  private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  /** The face's pieces on the ring, twelve at most, each with its cover and its mono line. */
+  readonly ringItems = computed<RingItem[]>(() =>
+    (this.everything()?.items ?? []).slice(0, 12).map(item => {
+      const c = cardCover(item.coverImage, this.inBrowser);
+      const q = Object.entries(this.site.carried()).filter((e): e is [string, string] => !!e[1]);
+      return {
+        id: item.id,
+        title: item.title,
+        summary: item.summary,
+        href: `/work/${item.slug}` + (q.length ? '?' + new URLSearchParams(q).toString() : ''),
+        meta: [
+          item.facets.map(f => label(FACET, f)).join(' · ') || null,
+          item.publishedAt?.slice(0, 4) ?? null,
+          this.site.disciplineNames(item.disciplineIds)[0] ?? null
+        ].filter((m): m is string => !!m).join(' · '),
+        coverUrl: c?.url ?? null,
+        coverAlt: c?.alt ?? '',
+        coverWidth: c?.width ?? null,
+        coverHeight: c?.height ?? null,
+        coverSources: c?.sources ?? [],
+        color: c?.color ?? null
+      };
+    }));
 
   /** The kinds published under this face, in the vocabulary's order; the chosen one always stays. */
   readonly facets = computed(() => {

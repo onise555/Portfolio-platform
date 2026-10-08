@@ -6,6 +6,7 @@
 
 export * from './lib/components/work-card';
 export * from './lib/components/orbit';
+export * from './lib/components/ring';
 export * from './lib/components/icon';
 export * from './lib/components/brand';
 export * from './lib/theme/theme-applier';

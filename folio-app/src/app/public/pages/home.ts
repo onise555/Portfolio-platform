@@ -3,7 +3,7 @@ import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, computed, effect, inject, signal, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Brand, Icon } from 'design';
+import { Brand, Icon, Ring, RingItem } from 'design';
 import { Subscription } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { MediaRef, SectionKind, WorkItemSummary } from '../../core/api/models';
@@ -42,7 +42,7 @@ function firstSentence(text: string | null | undefined): string | null {
  */
 @Component({
   selector: 'folio-home',
-  imports: [RouterLink, Icon, Brand, Media, PageState, SectionHost, PlatformSection],
+  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -105,17 +105,16 @@ function firstSentence(text: string | null | undefined): string | null {
             <section class="work folio-container" aria-labelledby="work-title">
               <header class="head">
                 <h2 class="head__title" id="work-title">Selected work</h2>
-                @if (site.workTotal() > shown().length) {
-                  <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">All {{ site.workTotal() }} pieces <folio-icon name="arrow" /></a>
+                @if (site.workTotal() > 0) {
+                  <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">All {{ site.workTotal() }} {{ site.workTotal() === 1 ? 'piece' : 'pieces' }} <folio-icon name="arrow" /></a>
                 }
               </header>
 
               @switch (site.workState()) {
                 @case ('loading') {
-                  <div class="grid" aria-hidden="true">
-                    <div class="tile tile--lead"><span class="tile__cover folio-skeleton"></span></div>
-                    <div class="tile"><span class="tile__cover folio-skeleton"></span><span class="sk folio-skeleton"></span></div>
-                    <div class="tile"><span class="tile__cover folio-skeleton"></span><span class="sk folio-skeleton"></span></div>
+                  <div class="ring-sk" aria-hidden="true">
+                    <div class="ring-sk__cap"><span class="folio-skeleton" style="block-size: 12px; inline-size: 40%"></span><span class="folio-skeleton" style="block-size: 34px; inline-size: 60%"></span><span class="folio-skeleton" style="block-size: 44px; inline-size: 90%"></span></div>
+                    <span class="folio-skeleton ring-sk__stage"></span>
                   </div>
                 }
                 @case ('failed') {
@@ -125,28 +124,8 @@ function firstSentence(text: string | null | undefined): string | null {
                   </div>
                 }
                 @default {
-                  @if (shown().length) {
-                    <div class="grid">
-                      @for (w of shown(); track w.item.id; let first = $first) {
-                        <a class="tile" [class.tile--lead]="first" [routerLink]="['/work', w.item.slug]" [queryParams]="site.carried()">
-                          <span class="tile__cover" [style.background-color]="w.cover?.color" [style.view-transition-name]="'work-' + w.item.id">
-                            @if (w.cover; as c) {
-                              <picture>
-                                @for (s of c.sources; track s.type) { <source [type]="s.type" [srcset]="s.srcset" [attr.sizes]="first ? '(min-width: 1264px) 1200px, 100vw' : '(min-width: 1264px) 584px, (min-width: 760px) 50vw, 100vw'" /> }
-                                <img [src]="c.url" [alt]="c.alt" [attr.width]="c.width" [attr.height]="c.height"
-                                     [attr.loading]="first ? 'eager' : 'lazy'" [attr.fetchpriority]="first ? 'high' : null" decoding="async" />
-                              </picture>
-                            }
-                          </span>
-                          <span class="tile__text">
-                            <span class="tile__meta">@for (m of w.meta; track $index) {<span>{{ m }}</span>}</span>
-                            <span class="tile__title">{{ w.item.title }}</span>
-                            <span class="tile__summary">{{ w.item.summary }}</span>
-                            @if (first) { <span class="folio-link tile__go">Read the case study <folio-icon name="arrow" /></span> }
-                          </span>
-                        </a>
-                      }
-                    </div>
+                  @if (ringItems().length) {
+                    <folio-ring [items]="ringItems()" label="Selected work" open="Read the case study" />
                   } @else {
                     <p class="work__empty">Nothing is published here yet.</p>
                   }
@@ -296,36 +275,12 @@ function firstSentence(text: string | null | undefined): string | null {
     .head__title { margin: 0; font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); }
     .head__title--small { font-size: 1.5rem; }
 
-    /* ---- selected work ------------------------------------------------------------------ */
+    /* ---- selected work: the ring ---------------------------------------------------------- */
     .work { padding-block: 0 72px; }
-    .grid { display: grid; gap: 32px; }
-    @media (min-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; } .tile--lead { grid-column: 1 / -1; } }
-
-    .tile { display: grid; gap: 14px; align-content: start; color: inherit; text-decoration: none; min-inline-size: 0; }
-    .tile__cover { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: var(--folio-radius-media); background-color: var(--folio-raised); }
-    .tile--lead .tile__cover { aspect-ratio: 4 / 3; border-radius: 12px; }
-    @media (min-width: 760px) { .tile--lead .tile__cover { aspect-ratio: 21 / 9; } }
-    .tile__cover picture { display: contents; }
-    .tile__cover img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; transition: scale 600ms var(--folio-ease); }
-    .tile:hover .tile__cover img { scale: 1.03; }
-    .tile__text { display: grid; gap: 6px; align-content: start; }
-    .tile__meta { display: flex; flex-wrap: wrap; gap: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
-    .tile__meta > span + span::before { content: '·'; margin-inline: 8px; }
-    .tile__title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
-    .tile:hover .tile__title { color: var(--folio-text-muted); }
-    .tile__summary { color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.5; max-inline-size: 56ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .tile__go { margin-block-start: 6px; }
-    .tile:hover .tile__go folio-icon { translate: 3px 0; }
-    @media (min-width: 960px) {
-      .tile--lead .tile__text { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 8px 48px; align-items: start; margin-block-start: 4px; }
-      .tile--lead .tile__title { grid-row: 2; font-size: 1.875rem; letter-spacing: -0.03em; }
-      .tile--lead .tile__summary { grid-column: 2; grid-row: 1 / span 3; font-size: 1.0625rem; -webkit-line-clamp: 3; max-inline-size: 46ch; }
-      .tile--lead .tile__go { grid-row: 3; }
-    }
-    @media (max-width: 959px) { .tile--lead .tile__title { font-size: 1.5rem; } }
-    .tile:focus-visible { outline: none; }
-    .tile:focus-visible .tile__cover { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
-    .sk { display: block; block-size: 20px; inline-size: 50%; }
+    .ring-sk { display: grid; gap: 16px; }
+    .ring-sk__cap { display: grid; gap: 10px; }
+    .ring-sk__stage { display: block; block-size: 300px; border-radius: 12px; }
+    @media (min-width: 960px) { .ring-sk { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; } .ring-sk__stage { block-size: 420px; } }
     .work__problem { display: grid; gap: 16px; justify-items: start; color: var(--folio-text-muted); }
     .work__problem p, .work__empty { margin: 0; color: var(--folio-text-muted); }
 
@@ -467,17 +422,34 @@ export class Home {
     return unique.length ? unique : ['Work', 'Testimonials'];
   });
 
-  /** The lead piece and the next four, each with what its tile shows. */
-  readonly shown = computed(() =>
-    this.site.workByLens().slice(0, 5).map(item => ({
-      item,
-      cover: cardCover(item.coverImage, this.inBrowser),
-      meta: [
-        item.facets.map(f => label(FACET, f)).join(' · ') || null,
-        item.publishedAt?.slice(0, 4) ?? null,
-        this.site.disciplineNames(item.disciplineIds)[0] ?? null
-      ].filter((m): m is string => !!m)
-    })));
+  /** The face's pieces on the ring, nine at most, each with its cover and its mono line. */
+  readonly ringItems = computed<RingItem[]>(() =>
+    this.site.workByLens().slice(0, 9).map(item => {
+      const c = cardCover(item.coverImage, this.inBrowser);
+      return {
+        id: item.id,
+        title: item.title,
+        summary: item.summary,
+        href: this.hrefOf(item.slug),
+        meta: [
+          item.facets.map(f => label(FACET, f)).join(' · ') || null,
+          item.publishedAt?.slice(0, 4) ?? null,
+          this.site.disciplineNames(item.disciplineIds)[0] ?? null
+        ].filter((m): m is string => !!m).join(' · '),
+        coverUrl: c?.url ?? null,
+        coverAlt: c?.alt ?? '',
+        coverWidth: c?.width ?? null,
+        coverHeight: c?.height ?? null,
+        coverSources: c?.sources ?? [],
+        color: c?.color ?? null
+      };
+    }));
+
+  /** A piece's address, carrying the face and the language. */
+  private hrefOf(slug: string): string {
+    const q = Object.entries(this.site.carried()).filter((e): e is [string, string] => !!e[1]);
+    return `/work/${slug}` + (q.length ? '?' + new URLSearchParams(q).toString() : '');
+  }
 
   /** What the owner works with: the core skills this face shows, as marks, eight at most. */
   readonly stack = computed(() => {

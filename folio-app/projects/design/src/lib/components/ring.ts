@@ -1,0 +1,308 @@
+import { isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, afterNextRender, computed, inject, input, signal
+} from '@angular/core';
+import { Icon } from './icon';
+
+/** What one cover on the ring needs, and nothing the API shapes. */
+export interface RingItem {
+  id: string;
+  title: string;
+  summary: string;
+  href: string;
+  /** "Code · 2026 · Backend" - the mono line above the title. */
+  meta: string;
+  coverUrl: string | null;
+  coverAlt: string;
+  coverWidth?: number | null;
+  coverHeight?: number | null;
+  /** The cover's encoded sizes, best format first, as `<source>` srcsets. */
+  coverSources?: readonly { type: string; srcset: string }[];
+  /** The cover's average colour, painted while the bytes arrive. */
+  color?: string | null;
+  /** The language the title and summary are written in, for `lang`. */
+  language?: string | null;
+}
+
+/**
+ * The ring: the pieces of work as covers standing on a circle in depth, the chosen one facing
+ * the reader, the others turning away to either side and dimming as they go. Beside it - on the
+ * left from 900px, below it on a phone - the front piece's meta, title, one line, the way in, and
+ * the arrows.
+ *
+ * Every cover sits at its own angle on the circle (so many degrees times its index) and the whole
+ * circle turns; the numbers go to CSS as custom properties, so a drag is live and a settle is one
+ * transition. Turning it: drag (mouse or touch), the two arrows, ← → on the keyboard, or a press
+ * on a cover that is not in front. Left alone, it turns one cover every `every` seconds - never
+ * while the pointer is over it, never while it has focus, never under reduced motion. The front
+ * cover is a link; the others are handles. The caption is announced when the reader turned the
+ * ring, not when it turned itself.
+ */
+@Component({
+  selector: 'folio-ring',
+  imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[style.--n]': 'items().length' },
+  template: `
+    <div
+      class="ring"
+      [class.ring--drag]="dragging()"
+      [style.--rot.deg]="rot()"
+      role="region"
+      aria-roledescription="carousel"
+      [attr.aria-label]="label()"
+      tabindex="0"
+      (keydown)="onKey($event)"
+      (pointerdown)="onDown($event)"
+      (pointermove)="onMove($event)"
+      (pointerup)="onUp()"
+      (pointercancel)="onUp()"
+      (mouseenter)="hovered.set(true)"
+      (mouseleave)="hovered.set(false)"
+      (focusin)="focused.set(true)"
+      (focusout)="focused.set(false)">
+      <div class="ring__stage">
+        <div class="ring__wheel">
+          @for (it of items(); track it.id; let k = $index) {
+            <a
+              class="ring__card"
+              [class.ring__card--front]="k === active()"
+              [class.ring__card--near]="distance(k) === 1"
+              [style.--i]="k"
+              [style.background-color]="it.color ?? null"
+              [attr.href]="it.href"
+              [attr.aria-hidden]="k === active() ? null : true"
+              [attr.tabindex]="k === active() ? 0 : -1"
+              [attr.lang]="it.language ?? null"
+              (click)="onCard($event, k)"
+              (dragstart)="$event.preventDefault()">
+              @if (it.coverUrl; as cover) {
+                <picture>
+                  @for (src of it.coverSources ?? []; track src.type) {
+                    <source [type]="src.type" [srcset]="src.srcset" sizes="(min-width: 900px) 320px, 240px" />
+                  }
+                  <img [src]="cover" [alt]="it.coverAlt" [attr.width]="it.coverWidth ?? null" [attr.height]="it.coverHeight ?? null"
+                       [attr.loading]="k < 3 ? 'eager' : 'lazy'" decoding="async" draggable="false" />
+                </picture>
+              } @else {
+                <span class="ring__blank">{{ it.title }}</span>
+              }
+            </a>
+          }
+        </div>
+        <div class="ring__edge" aria-hidden="true"></div>
+      </div>
+
+      @if (current(); as it) {
+        <div class="ring__cap" [attr.aria-live]="announce() ? 'polite' : 'off'" [attr.lang]="it.language ?? null">
+          <p class="ring__meta">{{ it.meta }}</p>
+          <p class="ring__title">{{ it.title }}</p>
+          <p class="ring__summary">{{ it.summary }}</p>
+          <div class="ring__nav">
+            <a class="folio-button folio-button--small" [attr.href]="it.href">{{ open() }} <folio-icon name="arrow" /></a>
+            <span class="ring__arrows">
+              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(-1)" aria-label="Previous piece"><folio-icon name="chevron-left" /></button>
+              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(1)" aria-label="Next piece"><folio-icon name="chevron-right" /></button>
+            </span>
+            <span class="ring__count" aria-hidden="true">{{ active() + 1 }} / {{ items().length }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+      container-type: inline-size;
+      --ring-w: 220px;
+      --ring-h: 147px;
+      --ring-r: 290px;
+      --ring-stage: 300px;
+    }
+    @container (min-width: 900px) {
+      :host { --ring-w: 300px; --ring-h: 200px; --ring-r: 380px; --ring-stage: 420px; }
+    }
+
+    .ring { display: grid; gap: 16px; outline: none; }
+    .ring:focus-visible .ring__stage { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 12px; }
+    @container (min-width: 900px) {
+      .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; }
+      .ring__cap { order: -1; }
+    }
+
+    /* ---- the stage: a circle in depth, the front cover at z = 0 ------------------------------ */
+    .ring__stage {
+      position: relative;
+      block-size: var(--ring-stage);
+      perspective: 1200px;
+      overflow: hidden;
+      touch-action: pan-y;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .ring--drag .ring__stage { cursor: grabbing; }
+    .ring__wheel {
+      position: absolute;
+      inset-inline-start: 50%;
+      inset-block-start: 50%;
+      inline-size: var(--ring-w);
+      block-size: var(--ring-h);
+      margin: calc(var(--ring-h) / -2) 0 0 calc(var(--ring-w) / -2);
+      transform-style: preserve-3d;
+      transform: translateZ(calc(-1 * var(--ring-r))) rotateY(var(--rot, 0deg));
+      transition: transform var(--folio-duration-large) var(--folio-ease);
+    }
+    .ring--drag .ring__wheel { transition: none; }
+    .ring__card {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      border-radius: var(--folio-radius-media);
+      overflow: hidden;
+      background: var(--folio-raised);
+      transform: rotateY(calc(var(--i) * (360deg / var(--n)))) translateZ(var(--ring-r));
+      box-shadow: 0 20px 50px -30px rgb(0 0 0 / 0.5);
+      text-decoration: none;
+      color: inherit;
+    }
+    .ring__card img { inline-size: 100%; block-size: 100%; object-fit: cover; pointer-events: none; }
+    .ring__card picture { display: contents; }
+    /* The covers behind dim under a veil of the page; the front one is clear. */
+    .ring__card::after { content: ''; position: absolute; inset: 0; background: var(--folio-bg); opacity: 0.55; transition: opacity var(--folio-duration-large) var(--folio-ease); }
+    .ring__card--near::after { opacity: 0.3; }
+    .ring__card--front::after { opacity: 0; }
+    .ring__card--front { cursor: pointer; }
+    .ring__card:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
+    .ring__blank { place-self: center; padding: 16px; text-align: center; font-weight: 600; color: var(--folio-text-muted); }
+    .ring__edge { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--folio-bg), transparent 14%, transparent 86%, var(--folio-bg)); }
+
+    /* ---- the caption: what is in front ---------------------------------------------------- */
+    .ring__cap { display: grid; gap: 10px; justify-items: start; min-inline-size: 0; }
+    .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
+    .ring__title { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
+    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); line-height: 1.55; }
+    .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block-start: 8px; }
+    .ring__arrows { display: inline-flex; gap: 6px; }
+    .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+
+    @media (prefers-reduced-motion: reduce) { .ring__wheel, .ring__card::after { transition: none; } }
+  `
+})
+export class Ring {
+  readonly items = input.required<readonly RingItem[]>();
+  readonly label = input('Selected work');
+  /** Seconds between turns when nobody is touching it; 0 turns it off. */
+  readonly every = input(4);
+  /** The word on the way in. */
+  readonly open = input('Open');
+
+  /** Degrees the ring has turned; negative brings the next cover to the front. */
+  readonly rot = signal(0);
+  readonly dragging = signal(false);
+  readonly hovered = signal(false);
+  readonly focused = signal(false);
+  /** Whether the next caption change is the reader's doing, and so worth announcing. */
+  readonly announce = signal(false);
+
+  private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly step$ = computed(() => (this.items().length ? 360 / this.items().length : 360));
+
+  /** The index of the cover facing the reader. */
+  readonly active = computed(() => {
+    const n = this.items().length;
+    if (!n) return 0;
+    return ((Math.round(-this.rot() / this.step$()) % n) + n) % n;
+  });
+  readonly current = computed(() => this.items()[this.active()] ?? null);
+
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private down: { x: number; rot: number; id: number } | null = null;
+  private moved = false;
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      this.start();
+      destroy.onDestroy(() => this.stop());
+    });
+  }
+
+  /** How many covers away from the front, the short way round. */
+  distance(k: number): number {
+    const n = this.items().length;
+    const d = Math.abs(k - this.active());
+    return Math.min(d, n - d);
+  }
+
+  /** Bring cover `k` to the front, the short way round. */
+  go(k: number, byReader = true): void {
+    const n = this.items().length;
+    if (!n) return;
+    const target = ((k % n) + n) % n;
+    // Keep turning in the same direction rather than unwinding: move from the current angle.
+    const current = this.rot();
+    const want = -target * this.step$();
+    let delta = ((want - current) % 360 + 540) % 360 - 180;
+    if (Math.abs(Math.abs(delta) - 180) < 0.001) delta = k > this.active() ? -180 : 180;
+    this.rot.set(current + delta);
+    this.announce.set(byReader);
+  }
+
+  step(by: number): void {
+    this.go(this.active() + by);
+    this.start();
+  }
+
+  onCard(event: MouseEvent, k: number): void {
+    if (this.moved) { event.preventDefault(); return; }
+    if (k !== this.active()) { event.preventDefault(); this.go(k); this.start(); }
+  }
+
+  onKey(event: KeyboardEvent): void {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); this.step(-1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); this.step(1); }
+  }
+
+  onDown(event: PointerEvent): void {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    this.down = { x: event.clientX, rot: this.rot(), id: event.pointerId };
+    this.moved = false;
+    this.dragging.set(true);
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.stop();
+  }
+
+  onMove(event: PointerEvent): void {
+    if (!this.down) return;
+    const dx = event.clientX - this.down.x;
+    if (Math.abs(dx) > 4) this.moved = true;
+    this.rot.set(this.down.rot + dx * 0.35);
+  }
+
+  onUp(): void {
+    if (!this.down) return;
+    this.down = null;
+    this.dragging.set(false);
+    // Settle on the nearest cover.
+    const step = this.step$();
+    this.rot.set(Math.round(this.rot() / step) * step);
+    this.announce.set(true);
+    this.start();
+  }
+
+  private start(): void {
+    this.stop();
+    if (!this.inBrowser || this.every() <= 0 || this.items().length < 2) return;
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    this.timer = setInterval(() => {
+      if (this.hovered() || this.focused() || this.dragging()) return;
+      this.go(this.active() + 1, false);
+    }, this.every() * 1000);
+  }
+
+  private stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+}
