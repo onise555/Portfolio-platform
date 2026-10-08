@@ -22,7 +22,7 @@ public sealed class TechnologyRepository : ITechnologyRepository
         await _db.Technologies.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Technology>> List(CancellationToken ct) =>
-        await _db.Technologies.AsNoTracking().OrderBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
+        await _db.Technologies.AsNoTracking().OrderBy(t => t.Order).ThenBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
 
     public Task<bool> SlugExists(string slug, CancellationToken ct)
 

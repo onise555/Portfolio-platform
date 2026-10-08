@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**614 fields** on **97 schemas** from **33 public GET routes**: 424 shown, 109 spec, 25 head, 56 mechanics.
+**617 fields** on **97 schemas** from **33 public GET routes**: 424 shown, 109 spec, 25 head, 59 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -173,14 +173,17 @@ Four destinations:
 | `DisciplineDto` | `id` | mechanics — the key every `disciplineIds` points at |
 | `TechnologyDto` | `name`, `category` | `folio-facet-code` — the stack chips behind `technologyIds`; CV |
 | `TechnologyDto` | `id` | mechanics — the key `technologyIds` points at |
+| `TechnologyDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `TechnologyDto` | `slug` | mechanics — the stable key an import (a CV, a repository) matches a technology by; the site shows the name |
 | `TechnologyDto` | `icon`, `websiteUrl` | About › `folio-skills-section` — the brand mark on each skill, linked to the technology's site |
 | `ToolDto` | `name`, `category` | `folio-facet-film`, `folio-facet-design` — the tools behind `toolIds` |
 | `ToolDto` | `id` | mechanics — the key `toolIds` points at |
+| `ToolDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `ToolDto` | `slug` | mechanics — the stable key an import matches a tool by; the site shows the name |
 | `ToolDto` | `icon`, `websiteUrl` | Case study › `folio-facet-film`, `folio-facet-design` — the tool's mark beside its name, the name linked to the tool's site |
 | `TagDto` | `name`, `slug` | Case study › `folio-case-study` — the tags row behind `tagIds`; Work filter |
 | `TagDto` | `id` | mechanics — the key `tagIds` points at |
+| `TagDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `MediaRefDto` | `url`, `kind`, `altText`, `width`, `height`, `placeholder`, `focalX`, `focalY`, `durationMs`, `variants` | `folio-media` — src, `<img>` vs `<video>`, alt, aspect, blur-up, object-position, srcset |
 | `MediaRefDto` | `id` | mechanics — the key every media id resolves through |
 | `MediaVariantRefDto` | `format`, `width`, `url` | `folio-media` — one `srcset` candidate |

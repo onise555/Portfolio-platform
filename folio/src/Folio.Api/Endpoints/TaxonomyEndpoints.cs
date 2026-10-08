@@ -14,6 +14,15 @@ public static class TaxonomyEndpoints
 
         // Where the entry is used, and folding it into the entry it duplicates. The same two
         // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        // The whole list in one call, as the practices have: a move is one request, never a
+        // pass through a state where two entries share a number.
+        tech.MapPut("/order", (TaxonomyOrderRequest r, ICurrentUser user,
+                ICommandHandler<ReorderTechnologiesCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReorderTechnologiesCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
+            .WithName("ReorderTechnologies")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Every technology exactly once, in the order they should appear.");
+
         tech.MapGet("/{technologyId:guid}/usages", (Guid technologyId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Technology, technologyId), ct)))
@@ -62,7 +71,7 @@ public static class TaxonomyEndpoints
 
         tech.MapPut("/{technologyId:guid}", (Guid technologyId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateTechnologyCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Slug, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateTechnologyCommand(actor, technologyId, r.Name, r.Slug, r.Category, r.Order), ct)))
             .WithName("UpdateTechnology")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Renaming here fixes the name everywhere it is referenced.");
@@ -143,6 +152,13 @@ public static class TaxonomyEndpoints
 
         // Where the entry is used, and folding it into the entry it duplicates. The same two
         // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        tools.MapPut("/order", (TaxonomyOrderRequest r, ICurrentUser user,
+                ICommandHandler<ReorderToolsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReorderToolsCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
+            .WithName("ReorderTools")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Every tool exactly once, in the order they should appear.");
+
         tools.MapGet("/{toolId:guid}/usages", (Guid toolId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tool, toolId), ct)))
@@ -188,7 +204,7 @@ public static class TaxonomyEndpoints
 
         tools.MapPut("/{toolId:guid}", (Guid toolId, TaxonomyRequest r, ICurrentUser user,
                 ICommandHandler<UpdateToolCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Slug, r.Category), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateToolCommand(actor, toolId, r.Name, r.Slug, r.Category, r.Order), ct)))
             .WithName("UpdateTool")
             .Produces(StatusCodes.Status204NoContent);
 

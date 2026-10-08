@@ -88,6 +88,43 @@ public static class TaxonomyMaintenanceUseCaseTests
         Check.Ok(await reorder.Handle(new ReorderDisciplinesCommand(admin.Id.Value, new[] { code.Id.Value, film.Id.Value, games.Id.Value }), default),
             "every practice once, in a new order");
         Check.True(code.Order == 0 && film.Order == 1 && games.Order == 2, "and the orders are 0, 1, 2 in that order");
+
+        Check.Section("Taxonomy / technologies, tools and tags in order, in one call each");
+
+        var csharp = Technology.Create("C#", "csharp", TechCategory.Language).Value;
+        var angular = Technology.Create("Angular", "angular", TechCategory.Framework).Value;
+        foreach (var t in new[] { csharp, angular }) w.Technologies.Add(t);
+        var techs = new ReorderTechnologiesHandler(w.Users, w.Technologies, w.Uow);
+        var every = w.Technologies.Items.Keys.Select(k => k.Value).ToList();
+        Check.Fails(await techs.Handle(new ReorderTechnologiesCommand(admin.Id.Value, new[] { csharp.Id.Value }), default),
+            "taxonomy.order_set", "a list that leaves a technology out is refused");
+        Check.Fails(await techs.Handle(new ReorderTechnologiesCommand(owner.Id.Value, every), default),
+            "user.forbidden", "only an administrator orders the shared list");
+        var wanted = new[] { angular.Id.Value, csharp.Id.Value }.Concat(every.Where(id => id != angular.Id.Value && id != csharp.Id.Value)).ToList();
+        Check.Ok(await techs.Handle(new ReorderTechnologiesCommand(admin.Id.Value, wanted), default), "every technology once, in a new order");
+        Check.True(angular.Order == 0 && csharp.Order == 1, "and the first two hold 0 and 1");
+
+        var kling = Tool.Create("Kling AI", "kling-ai", ToolCategory.AiVideo).Value;
+        var resolve = Tool.Create("DaVinci Resolve", "davinci-resolve", ToolCategory.VideoEditing).Value;
+        foreach (var t in new[] { kling, resolve }) w.Tools.Add(t);
+        var tools = new ReorderToolsHandler(w.Users, w.Tools, w.Uow);
+        var allTools = w.Tools.Items.Keys.Select(k => k.Value).ToList();
+        Check.Fails(await tools.Handle(new ReorderToolsCommand(admin.Id.Value, allTools.Concat(new[] { kling.Id.Value }).ToList()), default),
+            "taxonomy.order_set", "a list that names a tool twice is refused");
+        var toolsWanted = new[] { resolve.Id.Value, kling.Id.Value }.Concat(allTools.Where(id => id != resolve.Id.Value && id != kling.Id.Value)).ToList();
+        Check.Ok(await tools.Handle(new ReorderToolsCommand(admin.Id.Value, toolsWanted), default), "every tool once, in a new order");
+        Check.True(resolve.Order == 0 && kling.Order == 1, "and the first two hold 0 and 1");
+
+        var perf = Tag.Create("performance").Value;
+        var a11y = Tag.Create("accessibility").Value;
+        foreach (var t in new[] { perf, a11y }) w.Tags.Add(t);
+        var tags = new ReorderTagsHandler(w.Users, w.Tags, w.Uow);
+        var allTags = w.Tags.Items.Keys.Select(k => k.Value).ToList();
+        Check.Fails(await tags.Handle(new ReorderTagsCommand(admin.Id.Value, Array.Empty<Guid>()), default),
+            "taxonomy.order_set", "an empty list is refused while tags exist");
+        var tagsWanted = new[] { a11y.Id.Value, perf.Id.Value }.Concat(allTags.Where(id => id != a11y.Id.Value && id != perf.Id.Value)).ToList();
+        Check.Ok(await tags.Handle(new ReorderTagsCommand(admin.Id.Value, tagsWanted), default), "every tag once, in a new order");
+        Check.True(a11y.Order == 0 && perf.Order == 1, "and the first two hold 0 and 1");
     }
 
     private sealed class Places : IUsageReader

@@ -203,3 +203,133 @@ public sealed class ReorderDisciplinesHandler : ICommandHandler<ReorderDisciplin
         return Result<bool>.Ok(true);
     }
 }
+
+public sealed record ReorderTechnologiesCommand(Guid ActorId, IReadOnlyList<Guid> Ids) : ICommand<bool>;
+public sealed record ReorderToolsCommand(Guid ActorId, IReadOnlyList<Guid> Ids) : ICommand<bool>;
+public sealed record ReorderTagsCommand(Guid ActorId, IReadOnlyList<Guid> Ids) : ICommand<bool>;
+
+/// <summary>
+/// The rule the practices have, for the three lists that had none: every entry exactly once,
+/// numbered from 0 in the order given. The owner arranges a list once; a new entry starts at 0
+/// and sorts by name among its equals, so adding one never scrambles what was arranged.
+/// </summary>
+internal static class OrderSet
+{
+    public static Result Check(IReadOnlyList<Guid>? ids, IReadOnlyList<Guid> all, string kind)
+    {
+        ids ??= Array.Empty<Guid>();
+        if (ids.Count != all.Count || ids.Distinct().Count() != ids.Count || !all.All(ids.Contains))
+            return Result.Fail(new Error("taxonomy.order_set",
+                $"List every {kind} exactly once, in the order they should appear."));
+        return Result.Ok();
+    }
+}
+
+public sealed class ReorderTechnologiesHandler : ICommandHandler<ReorderTechnologiesCommand, bool>
+{
+    private readonly IUserRepository _users;
+    private readonly ITechnologyRepository _entries;
+    private readonly IUnitOfWork _uow;
+
+    public ReorderTechnologiesHandler(IUserRepository users, ITechnologyRepository entries, IUnitOfWork uow)
+    {
+        _users = users;
+        _entries = entries;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(ReorderTechnologiesCommand c, CancellationToken ct)
+    {
+        var admin = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
+        if (admin.IsFailure) return Result<bool>.Fail(admin.Error);
+
+        var all = await _entries.List(ct);
+        var check = OrderSet.Check(c.Ids, all.Select(t => t.Id.Value).ToList(), "technology");
+        if (check.IsFailure) return Result<bool>.Fail(check.Error);
+
+        // List() reads without tracking, so each one is loaded for the write.
+        for (var i = 0; i < c.Ids.Count; i++)
+        {
+            var entry = await _entries.GetById(new TechnologyId(c.Ids[i]), ct);
+            if (entry is null) return Result<bool>.Fail(ApplicationErrors.TechnologyNotFound);
+            var moved = entry.Reorder(i);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class ReorderToolsHandler : ICommandHandler<ReorderToolsCommand, bool>
+{
+    private readonly IUserRepository _users;
+    private readonly IToolRepository _entries;
+    private readonly IUnitOfWork _uow;
+
+    public ReorderToolsHandler(IUserRepository users, IToolRepository entries, IUnitOfWork uow)
+    {
+        _users = users;
+        _entries = entries;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(ReorderToolsCommand c, CancellationToken ct)
+    {
+        var admin = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
+        if (admin.IsFailure) return Result<bool>.Fail(admin.Error);
+
+        var all = await _entries.List(ct);
+        var check = OrderSet.Check(c.Ids, all.Select(t => t.Id.Value).ToList(), "tool");
+        if (check.IsFailure) return Result<bool>.Fail(check.Error);
+
+        // List() reads without tracking, so each one is loaded for the write.
+        for (var i = 0; i < c.Ids.Count; i++)
+        {
+            var entry = await _entries.GetById(new ToolId(c.Ids[i]), ct);
+            if (entry is null) return Result<bool>.Fail(ApplicationErrors.ToolNotFound);
+            var moved = entry.Reorder(i);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+
+public sealed class ReorderTagsHandler : ICommandHandler<ReorderTagsCommand, bool>
+{
+    private readonly IUserRepository _users;
+    private readonly ITagRepository _entries;
+    private readonly IUnitOfWork _uow;
+
+    public ReorderTagsHandler(IUserRepository users, ITagRepository entries, IUnitOfWork uow)
+    {
+        _users = users;
+        _entries = entries;
+        _uow = uow;
+    }
+
+    public async Task<Result<bool>> Handle(ReorderTagsCommand c, CancellationToken ct)
+    {
+        var admin = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
+        if (admin.IsFailure) return Result<bool>.Fail(admin.Error);
+
+        var all = await _entries.List(ct);
+        var check = OrderSet.Check(c.Ids, all.Select(t => t.Id.Value).ToList(), "tag");
+        if (check.IsFailure) return Result<bool>.Fail(check.Error);
+
+        // List() reads without tracking, so each one is loaded for the write.
+        for (var i = 0; i < c.Ids.Count; i++)
+        {
+            var entry = await _entries.GetById(new TagId(c.Ids[i]), ct);
+            if (entry is null) return Result<bool>.Fail(ApplicationErrors.TagNotFound);
+            var moved = entry.Reorder(i);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return Result<bool>.Ok(true);
+    }
+}
+

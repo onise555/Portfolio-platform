@@ -7,7 +7,7 @@ using Folio.Domain.Taxonomy;
 namespace Folio.Application.Taxonomy;
 
 public sealed record CreateTagCommand(Guid ActorId, string Name, string? Slug) : ICommand<Guid>;
-public sealed record UpdateTagCommand(Guid ActorId, Guid TagId, string Name, string? Slug) : ICommand<bool>;
+public sealed record UpdateTagCommand(Guid ActorId, Guid TagId, string Name, string? Slug, int? Order = null) : ICommand<bool>;
 public sealed record DeleteTagCommand(Guid ActorId, Guid TagId) : ICommand<bool>;
 
 public sealed class CreateTagHandler : ICommandHandler<CreateTagCommand, Guid>
@@ -64,6 +64,12 @@ public sealed class UpdateTagHandler : ICommandHandler<UpdateTagCommand, bool>
         var renamed = tag.Rename(c.Name, c.Slug);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
 
+        if (c.Order is { } order)
+        {
+            var moved = tag.Reorder(order);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
+
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
     }
@@ -114,6 +120,6 @@ public sealed class ListTagsHandler : IQueryHandler<ListTagsQuery, IReadOnlyList
     {
         var all = await _tags.List(ct);
         return Result<IReadOnlyList<TagDto>>.Ok(
-            all.Select(t => new TagDto(t.Id.Value, t.Name, t.Slug.Value)).OrderBy(t => t.Name).ToList());
+            all.Select(t => new TagDto(t.Id.Value, t.Name, t.Slug.Value, t.Order)).OrderBy(t => t.Order).ThenBy(t => t.Name).ToList());
     }
 }

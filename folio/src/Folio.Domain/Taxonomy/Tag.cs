@@ -27,6 +27,20 @@ public sealed class Tag : AggregateRoot<TagId>
     public string Name { get; private set; }
     public Slug Slug { get; private set; }
 
+    /// <summary>
+    /// The owner's order for the list, as a discipline has: 0 first. New entries start at 0 and
+    /// sort by name among themselves until the owner orders the whole list, so adding one never
+    /// scrambles what was arranged.
+    /// </summary>
+    public int Order { get; private set; }
+
+    public Result Reorder(int order)
+    {
+        if (order < 0) return Result.Fail(new Error("taxonomy.order", "Order cannot be negative."));
+        Order = order;
+        return Result.Ok();
+    }
+
     public static Result<Tag> Create(string name, string? slug = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 40)

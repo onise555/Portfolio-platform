@@ -5625,6 +5625,22 @@ public static class HttpContractTests
 
         Check.Section("HTTP / the practices in order, in one call");
 
+        // The three lists that had no order: every entry once, reversed, is accepted and read
+        // back in that order; a list with one missing is refused by the same code.
+        foreach (var kind in new[] { "technologies", "tools", "tags" })
+        {
+            var entries = await client.GetFromJsonAsync<List<DisciplineOrderRow>>($"/api/v1/{kind}");
+            var reversed = entries!.Select(e => e.Id).Reverse().ToList();
+            var missingOne = await client.PutAsJsonAsync($"/api/v1/{kind}/order", new { ids = reversed.Skip(1).ToList() });
+            Check.True(missingOne.StatusCode == HttpStatusCode.BadRequest && await CodeOf(missingOne) == "taxonomy.order_set",
+                $"{kind}: a list that leaves one out is refused");
+            var put = await client.PutAsJsonAsync($"/api/v1/{kind}/order", new { ids = reversed });
+            Check.True(put.StatusCode == HttpStatusCode.NoContent, $"{kind}: every entry once is accepted ({(int)put.StatusCode})");
+            var back = await client.GetFromJsonAsync<List<DisciplineOrderRow>>($"/api/v1/{kind}");
+            Check.True(back!.Select(e => e.Id).SequenceEqual(reversed) && back.Select(e => e.Order).SequenceEqual(Enumerable.Range(0, back.Count)),
+                $"{kind}: the list comes back in the order given, numbered from 0");
+        }
+
         var practices = await client.GetFromJsonAsync<List<DisciplineOrderRow>>("/api/v1/disciplines");
         var ordered = practices!.OrderBy(d => d.Order).Select(d => d.Id).ToList();
 

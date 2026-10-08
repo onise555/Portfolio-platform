@@ -18,7 +18,7 @@ public sealed class ToolRepository : IToolRepository
         _db.Tools.FirstOrDefaultAsync(t => t.Id == id, ct);
 
     public async Task<IReadOnlyList<Tool>> List(CancellationToken ct) =>
-        await _db.Tools.AsNoTracking().OrderBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
+        await _db.Tools.AsNoTracking().OrderBy(t => t.Order).ThenBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
 
     public Task<bool> SlugExists(string slug, CancellationToken ct)
 

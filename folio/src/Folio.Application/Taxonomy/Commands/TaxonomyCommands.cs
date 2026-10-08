@@ -11,11 +11,11 @@ namespace Folio.Application.Taxonomy;
 // "csharp" as three unrelated entries, and every skills list would be a lie.
 
 public sealed record CreateTechnologyCommand(Guid ActorId, string Name, string Slug, string Category) : ICommand<Guid>;
-public sealed record UpdateTechnologyCommand(Guid ActorId, Guid TechnologyId, string Name, string Slug, string Category) : ICommand<bool>;
+public sealed record UpdateTechnologyCommand(Guid ActorId, Guid TechnologyId, string Name, string Slug, string Category, int? Order = null) : ICommand<bool>;
 public sealed record DeleteTechnologyCommand(Guid ActorId, Guid TechnologyId) : ICommand<bool>;
 
 public sealed record CreateToolCommand(Guid ActorId, string Name, string Slug, string Category) : ICommand<Guid>;
-public sealed record UpdateToolCommand(Guid ActorId, Guid ToolId, string Name, string Slug, string Category) : ICommand<bool>;
+public sealed record UpdateToolCommand(Guid ActorId, Guid ToolId, string Name, string Slug, string Category, int? Order = null) : ICommand<bool>;
 public sealed record DeleteToolCommand(Guid ActorId, Guid ToolId) : ICommand<bool>;
 
 public sealed class CreateTechnologyHandler : ICommandHandler<CreateTechnologyCommand, Guid>
@@ -88,6 +88,12 @@ public sealed class UpdateTechnologyHandler : ICommandHandler<UpdateTechnologyCo
 
         var renamed = technology.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
+
+        if (c.Order is { } order)
+        {
+            var moved = technology.Reorder(order);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);
@@ -194,6 +200,12 @@ public sealed class UpdateToolHandler : ICommandHandler<UpdateToolCommand, bool>
 
         var renamed = tool.Rename(c.Name, c.Slug, category.Value);
         if (renamed.IsFailure) return Result<bool>.Fail(renamed.Error);
+
+        if (c.Order is { } order)
+        {
+            var moved = tool.Reorder(order);
+            if (moved.IsFailure) return Result<bool>.Fail(moved.Error);
+        }
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);

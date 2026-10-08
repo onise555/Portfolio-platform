@@ -48,10 +48,10 @@ public static class EngagementProjection
             usages);
 
     public static TechnologyDto ToDto(Technology t) =>
-        new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value, t.Slug.Value);
+        new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value, t.Slug.Value, t.Order);
 
     public static ToolDto ToDto(Tool t) =>
-        new(t.Id.Value, t.Name, t.Category.ToString(), t.Slug.Value, t.Icon, t.WebsiteUrl?.Value);
+        new(t.Id.Value, t.Name, t.Category.ToString(), t.Slug.Value, t.Icon, t.WebsiteUrl?.Value, t.Order);
 
     public static UserDto ToDto(User u) =>
         new(u.Id.Value, u.Email.Value, u.DisplayName, u.Role.ToString(), u.Status.ToString(),

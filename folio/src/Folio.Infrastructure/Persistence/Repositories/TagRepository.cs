@@ -21,7 +21,7 @@ public sealed class TagRepository : ITagRepository
         await _db.Tags.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Tag>> List(CancellationToken ct) =>
-        await _db.Tags.AsNoTracking().OrderBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
+        await _db.Tags.AsNoTracking().OrderBy(t => t.Order).ThenBy(t => t.Name).Take(ReferenceDataCap).ToListAsync(ct);
 
     public Task<bool> SlugExists(string slug, CancellationToken ct)
     {

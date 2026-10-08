@@ -259,13 +259,16 @@ PUT /api/v1/portfolios/{portfolioId}/site -> 204,400,401,403,404,409,500
 PUT /api/v1/presets/{presetId} -> 204,400,401,403,404,409,500
 PUT /api/v1/redirects/{redirectId} -> 204,400,401,403,404,409,500
 PUT /api/v1/share-links/{shareLinkId} -> 204,400,401,403,404,409,500
+PUT /api/v1/tags/order -> 204,400,401,403,404,409,500
 PUT /api/v1/tags/{tagId} -> 204,400,401,403,404,409,500
+PUT /api/v1/technologies/order -> 204,400,401,403,404,409,500
 PUT /api/v1/technologies/{technologyId} -> 204,400,401,403,404,409,500
 PUT /api/v1/technologies/{technologyId}/presentation -> 204,400,401,403,404,409,500
 PUT /api/v1/themes/{themeId} -> 204,400,401,403,404,409,500
 PUT /api/v1/themes/{themeId}/revisions/{snapshotId}/label -> 204,400,401,403,404,409,500
 PUT /api/v1/threads/{threadId} -> 204,400,401,403,404,409,500
 PUT /api/v1/threads/{threadId}/translations/{language} -> 204,400,401,403,404,409,500
+PUT /api/v1/tools/order -> 204,400,401,403,404,409,500
 PUT /api/v1/tools/{toolId} -> 204,400,401,403,404,409,500
 PUT /api/v1/tools/{toolId}/presentation -> 204,400,401,403,404,409,500
 PUT /api/v1/users/me -> 204,400,401,403,404,409,500

@@ -113,6 +113,8 @@ public sealed record UpdateMediaAssetRequest(string? AltText, int? Width, int? H
 public sealed record DisciplineRequest(string Name, string Slug, int Order);
 
 public sealed record DisciplineOrderRequest(IReadOnlyList<Guid>? Ids);
+/// <summary>Every entry of one kind exactly once, in the order they should appear.</summary>
+public sealed record TaxonomyOrderRequest(IReadOnlyList<Guid>? Ids);
 
 public sealed record MergeTaxonomyRequest(Guid IntoId);
 
@@ -178,8 +180,8 @@ public sealed record ThreadRequest(
     string Slug, string Title, string Claim, int Order,
     IReadOnlyList<Folio.Application.Contracts.ThreadEvidenceDto>? Evidence);
 
-public sealed record TaxonomyRequest(string? Name, string? Slug, string? Category);
-public sealed record TagRequest(string Name, string? Slug);
+public sealed record TaxonomyRequest(string? Name, string? Slug, string? Category, int? Order = null);
+public sealed record TagRequest(string Name, string? Slug, int? Order = null);
 
 // Themes
 public sealed record CreateThemeRequest(string Name, ThemePayload Theme);

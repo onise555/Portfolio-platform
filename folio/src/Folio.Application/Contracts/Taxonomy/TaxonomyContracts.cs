@@ -5,7 +5,9 @@ namespace Folio.Application.Contracts;
 public sealed record TechnologyDto(
     Guid Id, string Name, string Category, string? Icon = null, string? WebsiteUrl = null,
     // The address segment the owner chose, which an edit has to send back.
-    string? Slug = null);
+    string? Slug = null,
+    // The owner's order for the list; the server sorts by it, then by name.
+    int Order = 0);
 
 /// <summary>A field of practice: "Storyboard", "Shader Work", "Backend".</summary>
 public sealed record DisciplineDto(Guid Id, string Name, string Slug, int Order);
@@ -14,9 +16,10 @@ public sealed record ToolDto(
     Guid Id, string Name, string Category,
     // The same three a technology says: the slug an edit sends back, the brand mark's key and
     // the tool's own site - set through /presentation and, until now, never read back.
-    string? Slug = null, string? Icon = null, string? WebsiteUrl = null);
+    string? Slug = null, string? Icon = null, string? WebsiteUrl = null,
+    int Order = 0);
 
-public sealed record TagDto(Guid Id, string Name, string Slug);
+public sealed record TagDto(Guid Id, string Name, string Slug, int Order = 0);
 
 /// <summary>
 /// The whole vocabulary in one answer, for a visitor.

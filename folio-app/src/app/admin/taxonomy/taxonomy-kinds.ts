@@ -170,16 +170,16 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       return {
         key, label: 'Technologies', singular: 'technology', ...shared,
         lead: 'What the work is built with: languages, frameworks, databases. The icon and the website are facts about the technology, so they live here once.',
-        nameMax: 60, categories: values('TechCategory', TECH_CATEGORIES), hasOrder: false,
+        nameMax: 60, categories: values('TechCategory', TECH_CATEGORIES), hasOrder: true,
         hasPresentation: true, slugOptional: false,
-        list: () => api.technologies().pipe(map(xs => xs.map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+        list: () => api.technologies().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
         get: id => api.technology(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         }))),
         create: d => api.createTechnology({ name: d.name.trim(), slug: d.slug, category: d.category }),
-        update: (id, d) => api.updateTechnology(id, { name: d.name.trim(), slug: d.slug, category: d.category }),
+        update: (id, d) => api.updateTechnology(id, { name: d.name.trim(), slug: d.slug, category: d.category, order: d.order }),
         present: (id, d) => api.setTechnologyPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon) }),
         remove: id => api.deleteTechnology(id)
       };
@@ -187,16 +187,16 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       return {
         key, label: 'Tools', singular: 'tool', ...shared,
         lead: 'What the work is made with rather than built on: an editor, a renderer, a generator.',
-        nameMax: 60, categories: values('ToolCategory', TOOL_CATEGORIES), hasOrder: false,
+        nameMax: 60, categories: values('ToolCategory', TOOL_CATEGORIES), hasOrder: true,
         hasPresentation: true, slugOptional: false,
-        list: () => api.tools().pipe(map(xs => xs.map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+        list: () => api.tools().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         })))),
         get: id => api.tool(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: null, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
+          id: t.id, name: t.name, slug: t.slug ?? null, category: t.category, order: t.order ?? 0, icon: t.icon ?? null, websiteUrl: t.websiteUrl ?? null
         }))),
         create: d => api.createTool({ name: d.name.trim(), slug: d.slug, category: d.category }),
-        update: (id, d) => api.updateTool(id, { name: d.name.trim(), slug: d.slug, category: d.category }),
+        update: (id, d) => api.updateTool(id, { name: d.name.trim(), slug: d.slug, category: d.category, order: d.order }),
         present: (id, d) => api.setToolPresentation(id, { websiteUrl: nullIfBlank(d.websiteUrl), icon: nullIfBlank(d.icon) }),
         remove: id => api.deleteTool(id)
       };
@@ -204,16 +204,16 @@ export function kindSpec(api: TaxonomyApi, key: KindKey, enums?: AdminEnums): Ki
       return {
         key, label: 'Tags', singular: 'tag', ...shared,
         lead: 'Topical labels a visitor can filter the work by. The address is what a filter link is built from: /work?tag=performance.',
-        nameMax: 40, categories: null, hasOrder: false,
+        nameMax: 40, categories: null, hasOrder: true,
         hasPresentation: false, slugOptional: true,
-        list: () => api.tags().pipe(map(xs => xs.map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: null, icon: null, websiteUrl: null
+        list: () => api.tags().pipe(map(xs => [...xs].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(t => ({
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null
         })))),
         get: id => api.tag(id).pipe(map(t => ({
-          id: t.id, name: t.name, slug: t.slug, category: null, order: null, icon: null, websiteUrl: null
+          id: t.id, name: t.name, slug: t.slug, category: null, order: t.order ?? 0, icon: null, websiteUrl: null
         }))),
         create: d => api.createTag({ name: d.name.trim(), slug: nullIfBlank(d.slug) }),
-        update: (id, d) => api.updateTag(id, { name: d.name.trim(), slug: nullIfBlank(d.slug) }),
+        update: (id, d) => api.updateTag(id, { name: d.name.trim(), slug: nullIfBlank(d.slug), order: d.order }),
         present: null,
         remove: id => api.deleteTag(id)
       };

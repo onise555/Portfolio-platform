@@ -52,6 +52,6 @@ public sealed class GetTagHandler : IQueryHandler<GetTagQuery, TagDto>
         var found = await _repo.GetById(new TagId(q.TagId), ct);
         return found is null
             ? Result<TagDto>.Fail(ApplicationErrors.TagNotFound)
-            : Result<TagDto>.Ok(new TagDto(found.Id.Value, found.Name, found.Slug.Value));
+            : Result<TagDto>.Ok(new TagDto(found.Id.Value, found.Name, found.Slug.Value, found.Order));
     }
 }

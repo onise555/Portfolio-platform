@@ -17,6 +17,13 @@ public static class AdminEndpoints
 
         // Where the entry is used, and folding it into the entry it duplicates. The same two
         // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        group.MapPut("/order", (TaxonomyOrderRequest r, ICurrentUser user,
+                ICommandHandler<ReorderTagsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReorderTagsCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
+            .WithName("ReorderTags")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Every tag exactly once, in the order they should appear.");
+
         group.MapGet("/{tagId:guid}/usages", (Guid tagId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tag, tagId), ct)))
@@ -54,7 +61,7 @@ public static class AdminEndpoints
 
         group.MapPut("/{tagId:guid}", (Guid tagId, TagRequest r, ICurrentUser user,
                 ICommandHandler<UpdateTagCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new UpdateTagCommand(actor, tagId, r.Name, r.Slug), ct)))
+            user.Guarded(actor => h.SendNoContent(new UpdateTagCommand(actor, tagId, r.Name, r.Slug, r.Order), ct)))
             .WithName("UpdateTag")
             .Produces(StatusCodes.Status204NoContent);
 

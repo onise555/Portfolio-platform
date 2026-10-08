@@ -40,8 +40,9 @@ public sealed class GetVocabularyHandler : IQueryHandler<GetVocabularyQuery, Voc
                 .OrderBy(d => d.Order).ThenBy(d => d.Name, StringComparer.Ordinal)
                 .Select(d => new DisciplineDto(d.Id.Value, d.Name, d.Slug.Value, d.Order))
                 .ToList(),
-            technologies.Select(EngagementProjection.ToDto).OrderBy(t => t.Name, StringComparer.Ordinal).ToList(),
-            tools.Select(EngagementProjection.ToDto).OrderBy(t => t.Name, StringComparer.Ordinal).ToList(),
-            tags.Select(t => new TagDto(t.Id.Value, t.Name, t.Slug.Value)).OrderBy(t => t.Name, StringComparer.Ordinal).ToList()));
+            // The owner's order first, then the name: an unordered list reads alphabetically.
+            technologies.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(),
+            tools.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList(),
+            tags.Select(t => new TagDto(t.Id.Value, t.Name, t.Slug.Value, t.Order)).OrderBy(t => t.Order).ThenBy(t => t.Name, StringComparer.Ordinal).ToList()));
     }
 }

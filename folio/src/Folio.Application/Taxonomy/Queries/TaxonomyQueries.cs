@@ -16,7 +16,7 @@ public sealed class ListTechnologiesHandler : IQueryHandler<ListTechnologiesQuer
     {
         var all = await _repo.List(ct);
         return Result<IReadOnlyList<TechnologyDto>>.Ok(
-            all.Select(EngagementProjection.ToDto).OrderBy(t => t.Name).ToList());
+            all.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name).ToList());
     }
 }
 
@@ -32,6 +32,6 @@ public sealed class ListToolsHandler : IQueryHandler<ListToolsQuery, IReadOnlyLi
     {
         var all = await _repo.List(ct);
         return Result<IReadOnlyList<ToolDto>>.Ok(
-            all.Select(EngagementProjection.ToDto).OrderBy(t => t.Name).ToList());
+            all.Select(EngagementProjection.ToDto).OrderBy(t => t.Order).ThenBy(t => t.Name).ToList());
     }
 }
