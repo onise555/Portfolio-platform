@@ -240,6 +240,15 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
         foreach (var entry in context.ChangeTracker.Entries<Domain.Taxonomy.Tool>().ToList())
             Apply(context, MediaOwnerKind.Tool, entry.Entity.Id.Value, entry.State,
                 () => entry.Entity.Mark is { } m ? new[] { m } : Array.Empty<MediaId>());
+
+        // A video's poster: the one image an asset itself points at. Only when the poster
+        // changed - every upload and every variant the worker writes is a media save too, and
+        // none of those has a reference to reconcile.
+        foreach (var entry in context.ChangeTracker.Entries<Domain.Media.MediaAsset>().ToList())
+            if (entry.State is EntityState.Added or EntityState.Deleted
+                || entry.Property(nameof(Domain.Media.MediaAsset.Poster)).IsModified)
+                Apply(context, MediaOwnerKind.MediaAsset, entry.Entity.Id.Value, entry.State,
+                    () => entry.Entity.Poster is { } poster ? new[] { poster } : Array.Empty<MediaId>());
     }
 
     /// <summary>The properties a portfolio's media ids are read out of.</summary>

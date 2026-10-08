@@ -125,6 +125,9 @@ public sealed class UsageReader : IUsageReader
         foreach (var t in await _db.Tools.AsNoTracking().Where(t => t.Mark == id).ToListAsync(ct))
             found.Add(new UsageDto("Tool", t.Id.Value, t.Name, "mark"));
 
+        foreach (var v in await _db.MediaAssets.AsNoTracking().Where(m => m.Poster == id).ToListAsync(ct))
+            found.Add(new UsageDto("MediaAsset", v.Id.Value, v.Title ?? v.OriginalFileName ?? v.StorageKey, "poster"));
+
         return found;
     }
 

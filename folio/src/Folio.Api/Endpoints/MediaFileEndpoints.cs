@@ -29,6 +29,7 @@ public static class MediaFileEndpoints
                 ".mov" => "video/quicktime",
                 ".webm" => "video/webm",
                 ".glb" => "model/gltf-binary",
+                ".vtt" => "text/vtt",
                 _ => "application/octet-stream"
             };
 

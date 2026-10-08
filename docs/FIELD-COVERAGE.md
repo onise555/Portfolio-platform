@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**621 fields** on **97 schemas** from **33 public GET routes**: 426 shown, 109 spec, 25 head, 61 mechanics.
+**626 fields** on **98 schemas** from **33 public GET routes**: 431 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -190,6 +190,8 @@ Four destinations:
 | `TagDto` | `order` | mechanics — the server sorts the list by it, then by name |
 | `MediaRefDto` | `url`, `kind`, `altText`, `width`, `height`, `placeholder`, `focalX`, `focalY`, `durationMs`, `variants` | `folio-media` — src, `<img>` vs `<video>`, alt, aspect, blur-up, object-position, srcset |
 | `MediaRefDto` | `id` | mechanics — the key every media id resolves through |
+| `MediaRefDto` | `posterUrl`, `captions` | `folio-media` — the still a video shows before play; its subtitle tracks as `<track>` elements |
+| `CaptionRefDto` | `language`, `label`, `url` | `folio-media` — one `<track>`: srclang, the menu label, src |
 | `MediaVariantRefDto` | `format`, `width`, `url` | `folio-media` — one `srcset` candidate |
 | `ArchitectureDto` | `summary`, `layers`, `enforcedRules`, `verification`, `totalChecks`, `lastVerifiedAt` | Colophon › `folio-colophon` — the platform's own architecture, linked from the footer |
 | `LayerDto` | `name`, `responsibility`, `dependsOn` | Colophon › `folio-colophon` |

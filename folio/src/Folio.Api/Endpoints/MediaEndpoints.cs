@@ -99,6 +99,34 @@ public static class MediaEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Machine-produced: what the uploader measured and the resizer emitted.");
 
+        group.MapPut("/{mediaId:guid}/poster", (Guid mediaId, MediaPosterRequest r, ICurrentUser user,
+                ICommandHandler<SetMediaPosterCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new SetMediaPosterCommand(actor, mediaId, r.PosterId), ct)))
+            .WithName("SetMediaPoster")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The still shown before a video plays: an image from the library, or null to clear it.");
+
+        group.MapPost("/{mediaId:guid}/captions", async (Guid mediaId, IFormFile file, [FromForm] string language,
+            [FromForm] string? label, ICurrentUser user,
+            ICommandHandler<AddMediaCaptionsCommand, MediaAssetDto> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            await using var stream = file.OpenReadStream();
+            return ApiResults.Ok(await h.Handle(new AddMediaCaptionsCommand(actor, mediaId, stream, language, label), ct));
+        })
+            .WithName("AddMediaCaptions")
+            .Produces<MediaAssetDto>(StatusCodes.Status200OK)
+            .WithSummary("Multipart 'file' (WebVTT), 'language' (a tag such as ka or en) and an optional 'label'. "
+                         + "One track per language; the same language again replaces.")
+            .DisableAntiforgery();
+
+        group.MapDelete("/{mediaId:guid}/captions/{language}", (Guid mediaId, string language, ICurrentUser user,
+                ICommandHandler<RemoveMediaCaptionsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemoveMediaCaptionsCommand(actor, mediaId, language), ct)))
+            .WithName("RemoveMediaCaptions")
+            .Produces(StatusCodes.Status204NoContent);
+
         group.MapPost("/upload", async (IFormFile file, [FromForm] string? altText, ICurrentUser user,
             ICommandHandler<UploadMediaAssetCommand, MediaAssetDto> h, CancellationToken ct) =>
         {

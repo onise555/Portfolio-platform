@@ -300,6 +300,9 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("Poster")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StorageKey")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -313,6 +316,11 @@ namespace Folio.Migrations.Sqlite.Migrations
 
                     b.Property<int?>("Width")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("_captions")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CaptionsJson");
 
                     b.Property<string>("_rendition")
                         .IsRequired()

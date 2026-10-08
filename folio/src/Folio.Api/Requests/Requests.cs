@@ -168,6 +168,8 @@ public sealed record PortfolioSeoRequest(string? MetaTitle, string? MetaDescript
 public sealed record AwardsRequest(IReadOnlyList<Folio.Application.Contracts.AwardDto>? Awards);
 
 public sealed record MediaFramingRequest(decimal? FocalX, decimal? FocalY, string? Placeholder);
+/// <summary>The still shown before a video plays; null clears it.</summary>
+public sealed record MediaPosterRequest(Guid? PosterId);
 
 public sealed record MediaLibraryDetailsRequest(
     string? Title, string? OriginalFileName, string? Checksum, string? License, string? Attribution);

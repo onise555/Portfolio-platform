@@ -305,6 +305,9 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<Guid?>("Poster")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("StorageKey")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -318,6 +321,11 @@ namespace Folio.Migrations.SqlServer.Migrations
 
                     b.Property<int?>("Width")
                         .HasColumnType("int");
+
+                    b.Property<string>("_captions")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("CaptionsJson");
 
                     b.Property<string>("_rendition")
                         .IsRequired()

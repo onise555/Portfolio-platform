@@ -61,6 +61,24 @@ export class MediaApi {
     return this.http.put<void>(`${this.base}/media/${id}/library`, body).pipe(catchError(toProblem));
   }
 
+  /** The still shown before a video plays; null clears it. */
+  setPoster(id: string, posterId: string | null): Observable<void> {
+    return this.http.put<void>(`${this.base}/media/${id}/poster`, { posterId }).pipe(catchError(toProblem));
+  }
+
+  /** A WebVTT track in one language; the same language again replaces. */
+  addCaptions(id: string, file: File, language: string, label: string | null): Observable<MediaAsset> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('language', language);
+    if (label) form.append('label', label);
+    return this.http.post<MediaAsset>(`${this.base}/media/${id}/captions`, form).pipe(catchError(toProblem));
+  }
+
+  removeCaptions(id: string, language: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/media/${id}/captions/${encodeURIComponent(language)}`).pipe(catchError(toProblem));
+  }
+
   setRendition(id: string, body: Rendition): Observable<void> {
     return this.http.put<void>(`${this.base}/media/${id}/rendition`, body).pipe(catchError(toProblem));
   }

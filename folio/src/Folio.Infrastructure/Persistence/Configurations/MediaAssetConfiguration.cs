@@ -32,6 +32,13 @@ public sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsse
             .HasConversion(Persist.MediaRendition, Persist.MediaRenditionComparer);
 
         b.Ignore(x => x.Variants);
+
+        // The subtitle tracks: a handful of small records per video, read with the asset.
+        b.Property<List<CaptionTrack>>("_captions")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnName("CaptionsJson")
+            .HasConversion(Persist.Captions, Persist.ListComparer<CaptionTrack>());
+        b.Ignore(x => x.Captions);
         b.Ignore(x => x.Status);
         b.Ignore(x => x.StatusReason);
         b.Ignore(x => x.DomainEvents);

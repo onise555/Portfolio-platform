@@ -7,9 +7,10 @@ import { ApiProblem } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
 import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
+import { MediaPicker } from '../shared/media-picker';
 import { MEDIA_LIMITS, MediaApi, MediaAsset, sha256 } from './media-api';
 
-type Section = 'alt' | 'frame' | 'library' | 'delete';
+type Section = 'alt' | 'frame' | 'library' | 'delete' | 'poster' | 'captions';
 type Note = { text: string; bad: boolean };
 type Filing = { title: string; originalFileName: string; checksum: string; license: string; attribution: string };
 
@@ -29,7 +30,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
  */
 @Component({
   selector: 'folio-admin-media-detail',
-  imports: [RouterLink, DecimalPipe],
+  imports: [RouterLink, DecimalPipe, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -54,7 +55,31 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
         <div class="split">
           <section class="panel">
             @if (m.kind === 'Video') {
-              <video class="media" [src]="url(m.storageKey)" controls preload="metadata"></video>
+              <video #clip class="media" [src]="url(m.storageKey)" controls preload="metadata" crossorigin="anonymous"></video>
+              <div class="actions">
+                <button class="button button--quiet" type="button" (click)="capture(m, clip)" [disabled]="busy()">Make this frame the poster</button>
+              </div>
+              <folio-media-picker [value]="m.posterId" label="The still shown before it plays" (picked)="setPoster(m, $event?.id ?? null)" />
+              @if (notes()['poster']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+              <h3 class="panel__title">Subtitles <em class="note">WebVTT, one track per language</em></h3>
+              @if (m.captions?.length) {
+                <ul class="tracks">
+                  @for (c of m.captions; track c.language) {
+                    <li><span>{{ c.label }} <small class="note">{{ c.language }}</small></span>
+                      <a [href]="fileUrl(c.url)" target="_blank" rel="noopener">Open</a>
+                      <button class="button button--quiet" type="button" (click)="removeCaptions(m, c.language)" [disabled]="busy()">Remove</button></li>
+                  }
+                </ul>
+              }
+              <div class="row row--3">
+                <label class="field"><span class="field__label">Language <em>ka, en, de…</em></span>
+                  <input class="input" [value]="captionLanguage()" (input)="captionLanguage.set(asInput($event).value)" maxlength="20" /></label>
+                <label class="field"><span class="field__label">Label <em>optional</em></span>
+                  <input class="input" [value]="captionLabel()" (input)="captionLabel.set(asInput($event).value)" maxlength="60" /></label>
+                <label class="field"><span class="field__label">WebVTT file</span>
+                  <input class="input" type="file" accept=".vtt,text/vtt" (change)="addCaptions(m, $event)" [disabled]="busy()" /></label>
+              </div>
+              @if (notes()['captions']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
             } @else if (m.kind === 'Image') {
               <div class="frame" (click)="frame(m, $event)" title="Click where the subject is">
                 <img class="media" [src]="url(m.storageKey)" [alt]="m.altText ?? ''" />
@@ -284,6 +309,52 @@ export class MediaDetail {
   }
 
   url(key: string): string { return this.admin.mediaUrl(key); }
+  /** A file address the API gave as /media/{key}, on the API's origin. */
+  fileUrl(path: string): string { return this.admin.mediaUrl(path.replace(/^\/media\//, '')); }
+
+  readonly captionLanguage = signal('');
+  readonly captionLabel = signal('');
+
+  async setPoster(m: MediaAsset, posterId: string | null): Promise<void> {
+    await this.act('poster', () => firstValueFrom(this.api.setPoster(m.id, posterId)), posterId ? 'Poster set.' : 'Poster cleared.');
+  }
+
+  /** Draws the frame the video is paused on and uploads it as the poster - no decoding on the server. */
+  async capture(m: MediaAsset, video: HTMLVideoElement): Promise<void> {
+    await this.run('poster', async () => {
+      if (!video.videoWidth) throw { detail: 'Play the video to the frame you want, pause it, then try again.' };
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d')!.drawImage(video, 0, 0);
+      const blob = await new Promise<Blob | null>(resolve => { try { canvas.toBlob(resolve, 'image/jpeg', 0.9); } catch { resolve(null); } });
+      if (!blob) throw { detail: 'The frame could not be read from this video; pick a still from the library instead.' };
+      const file = new File([blob], `${m.title || 'poster'}.jpg`, { type: 'image/jpeg' });
+      const still = await firstValueFrom(this.admin.upload(file, `A frame from ${m.title || m.originalFileName || 'the video'}`));
+      await firstValueFrom(this.api.setPoster(m.id, still.id));
+      this.show(await firstValueFrom(this.api.get(m.id)), 'poster');
+      this.ok('poster', 'This frame is now the poster.');
+    });
+  }
+
+  async addCaptions(m: MediaAsset, e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    await this.run('captions', async () => {
+      const language = this.captionLanguage().trim();
+      if (!language) throw { detail: 'Say which language the track is in - ka, en, de.' };
+      await firstValueFrom(this.api.addCaptions(m.id, file, language, this.captionLabel().trim() || null));
+      this.show(await firstValueFrom(this.api.get(m.id)), 'captions');
+      this.captionLabel.set('');
+      this.ok('captions', `Subtitles in ${language} attached.`);
+    });
+    input.value = '';
+  }
+
+  async removeCaptions(m: MediaAsset, language: string): Promise<void> {
+    await this.act('captions', () => firstValueFrom(this.api.removeCaptions(m.id, language)), `Subtitles in ${language} removed.`);
+  }
   asInput(e: Event): HTMLInputElement { return e.target as HTMLInputElement; }
   asArea(e: Event): HTMLTextAreaElement { return e.target as HTMLTextAreaElement; }
 

@@ -29,6 +29,9 @@ public static class MediaAssetDetailTests
         Check.Section("Media assets / fully populated");
         FullyPopulated();
 
+        Check.Section("Media assets / a poster and subtitles");
+        PosterAndCaptionRules();
+
         Check.Section("Media assets / where the pipeline is with it");
         StatusRules();
     }
@@ -142,6 +145,37 @@ public static class MediaAssetDetailTests
 
         Check.Ok(asset.SetFocalPoint(null, null), "clearing the focal point accepted");
         Check.True(asset.FocalX is null && asset.FocalY is null, "a cleared focal point is null on both axes");
+    }
+
+    private static void PosterAndCaptionRules()
+    {
+        var owner = UserId.New();
+        var still = MediaAsset.Create(owner, MediaKind.Image, "stills/one.jpg", "A still").Value;
+        var clip = MediaAsset.Create(owner, MediaKind.Video, "clips/one.mp4", null, durationMs: 4_000).Value;
+
+        Check.Fails(still.SetPoster(MediaId.New()), "media.poster_kind", "an image takes no poster");
+        Check.Fails(clip.SetPoster(clip.Id), "media.poster_self", "a video cannot be its own poster");
+        Check.Ok(clip.SetPoster(still.Id), "a video takes a still as its poster");
+        Check.True(clip.Poster == still.Id, "and keeps it");
+        Check.Ok(clip.SetPoster(null), "and lets it go");
+
+        Check.Fails(CaptionTrack.Create("", "Georgian", "subs/ka.vtt"), "media.captions_language", "a track needs a language");
+        Check.Fails(CaptionTrack.Create("not a tag", null, "subs/x.vtt"), "media.captions_language", "and it is a language tag");
+        Check.Fails(CaptionTrack.Create("ka", new string('l', 61), "subs/ka.vtt"), "media.captions_label", "a label is at most 60 chars");
+        Check.Fails(CaptionTrack.Create("ka", "Georgian", " "), "media.captions_key", "a track needs its file");
+        var ka = CaptionTrack.Create("ka", null, "subs/ka.vtt").Value;
+        Check.True(ka.Label == "ka", "a track with no label is labelled by its language");
+
+        Check.Fails(still.AddCaptions(ka), "media.captions_kind", "an image takes no subtitles");
+        Check.Ok(clip.AddCaptions(ka), "a video takes a track");
+        Check.Ok(clip.AddCaptions(CaptionTrack.Create("KA", "Georgian", "subs/ka2.vtt").Value), "the same language replaces, whatever its case");
+        Check.True(clip.Captions.Count == 1 && clip.Captions[0].StorageKey == "subs/ka2.vtt", "so one track per language remains");
+        foreach (var lang in new[] { "en", "de", "fr", "es", "it" })
+            Check.Ok(clip.AddCaptions(CaptionTrack.Create(lang, null, $"subs/{lang}.vtt").Value), $"a {lang} track");
+        Check.Fails(clip.AddCaptions(CaptionTrack.Create("pt", null, "subs/pt.vtt").Value), "media.captions_limit", "a seventh language is refused");
+        Check.Fails(clip.RemoveCaptions("pt"), "media.captions_not_found", "removing a language the video has not got");
+        Check.Ok(clip.RemoveCaptions("ka"), "a track is removed");
+        Check.True(clip.Captions.Count == 5 && clip.Captions.All(c => c.Language != "ka"), "and is gone");
     }
 
     private static void DurationRules()

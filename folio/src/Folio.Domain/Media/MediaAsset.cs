@@ -14,6 +14,7 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     public const int MaxStatusReason = 300;
 
     private MediaRendition _rendition = MediaRendition.Pending();
+    private readonly List<CaptionTrack> _captions = new();
 
     private MediaAsset(
         MediaId id, UserId ownerId, MediaKind kind, string storageKey, string? altText,
@@ -52,6 +53,49 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     public string? AltText { get; private set; }
     public int? Width { get; private set; }
     public int? Height { get; private set; }
+
+    /// <summary>
+    /// The still shown before a video plays - an image from the library. Null for anything
+    /// that is not a video, and for a video until the owner picks one; a player then shows
+    /// the first frame, or a black box, which is the reason this exists.
+    /// </summary>
+    public MediaId? Poster { get; private set; }
+
+    /// <summary>Subtitle tracks, one per language, on a video; empty on anything else.</summary>
+    public IReadOnlyList<CaptionTrack> Captions => _captions;
+
+    public const int MaxCaptions = 6;
+
+    public Result SetPoster(MediaId? poster)
+    {
+        if (Kind != MediaKind.Video)
+            return Result.Fail(new Error("media.poster_kind", "Only a video takes a poster; a picture is its own."));
+        if (poster == Id)
+            return Result.Fail(new Error("media.poster_self", "A video cannot be its own poster; pick a still."));
+        Poster = poster;
+        return Result.Ok();
+    }
+
+    /// <summary>Adds a track; the one already in that language is replaced, whatever its case.</summary>
+    public Result AddCaptions(CaptionTrack track)
+    {
+        if (Kind != MediaKind.Video)
+            return Result.Fail(new Error("media.captions_kind", "Only a video carries subtitles."));
+        var same = _captions.FindIndex(c => string.Equals(c.Language, track.Language, StringComparison.OrdinalIgnoreCase));
+        if (same < 0 && _captions.Count >= MaxCaptions)
+            return Result.Fail(new Error("media.captions_limit", $"At most {MaxCaptions} subtitle tracks on a video."));
+        if (same >= 0) _captions[same] = track; else _captions.Add(track);
+        return Result.Ok();
+    }
+
+    public Result RemoveCaptions(string? language)
+    {
+        var tag = language?.Trim() ?? string.Empty;
+        var removed = _captions.RemoveAll(c => string.Equals(c.Language, tag, StringComparison.OrdinalIgnoreCase));
+        return removed == 0
+            ? Result.Fail(new Error("media.captions_not_found", "No subtitles in that language on this video."))
+            : Result.Ok();
+    }
 
     /// <summary>
     /// Where the subject actually sits, as a fraction of the width and of the height, so that

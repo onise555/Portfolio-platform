@@ -1,3 +1,4 @@
+using System.Text;
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
@@ -81,6 +82,47 @@ public static class MediaAndFacesUseCaseTests
                    && library.Value.Items.Single(m => m.Id == reel.Value.Id).Usages == 0,
             "each row carries its usage count, zero meaning safe to delete");
 
+        Check.Section("Media / subtitles and a poster on a video");
+
+        var clip = MediaAsset.Create(owner.Id, MediaKind.Video, "2026/10/clip.mp4", null, durationMs: 4_000).Value;
+        w.Media.Items[clip.Id] = clip;
+        var captions = new AddMediaCaptionsHandler(storage, w.Media, w.Uow);
+        storage.Next = new StoredFile("2026/10/ka.vtt", "text/vtt", 120, null, null);
+        Check.Fails(await captions.Handle(new AddMediaCaptionsCommand(owner.Id.Value, clip.Id.Value,
+                new MemoryStream(Encoding.UTF8.GetBytes("1\n00:00.000 --> 00:01.000\nhello")), "ka", null), default),
+            "media.captions_format", "a file that is not WebVTT is refused");
+        Check.Fails(await captions.Handle(new AddMediaCaptionsCommand(owner.Id.Value, clip.Id.Value,
+                new MemoryStream(new byte[AddMediaCaptionsHandler.MaxBytes + 1]), "ka", null), default),
+            "media.captions_too_large", "a track over a megabyte is refused");
+        Check.Fails(await captions.Handle(new AddMediaCaptionsCommand(owner.Id.Value, cover.Id.Value, Vtt(), "ka", null), default),
+            "media.captions_kind", "an image takes no subtitles");
+        var withKa = await captions.Handle(new AddMediaCaptionsCommand(owner.Id.Value, clip.Id.Value, Vtt(), "ka", "ქართული"), default);
+        Check.True(withKa.IsSuccess && withKa.Value.Captions is [{ Language: "ka", Label: "ქართული", Url: "/media/2026/10/ka.vtt" }],
+            $"a WebVTT track is stored and read back with its address ({(withKa.IsFailure ? withKa.Error.Code : "ok")})");
+        storage.Next = new StoredFile("2026/10/ka-2.vtt", "text/vtt", 120, null, null);
+        Check.Ok(await captions.Handle(new AddMediaCaptionsCommand(owner.Id.Value, clip.Id.Value, Vtt(), "ka", null), default),
+            "the same language again replaces");
+        Check.True(storage.Deleted.Contains("2026/10/ka.vtt") && clip.Captions.Count == 1, "and the old file is deleted");
+        var removeCaptions = new RemoveMediaCaptionsHandler(storage, w.Media, w.Uow);
+        Check.Fails(await removeCaptions.Handle(new RemoveMediaCaptionsCommand(owner.Id.Value, clip.Id.Value, "en"), default),
+            "media.captions_not_found", "a language the video has not got");
+        Check.Ok(await removeCaptions.Handle(new RemoveMediaCaptionsCommand(owner.Id.Value, clip.Id.Value, "ka"), default), "a track is removed");
+        Check.True(storage.Deleted.Contains("2026/10/ka-2.vtt") && clip.Captions.Count == 0, "with its file");
+
+        var poster = new SetMediaPosterHandler(w.Media, w.Uow);
+        Check.Fails(await poster.Handle(new SetMediaPosterCommand(owner.Id.Value, clip.Id.Value, Guid.NewGuid()), default),
+            "media.not_found", "a poster the library does not hold");
+        Check.Fails(await poster.Handle(new SetMediaPosterCommand(owner.Id.Value, clip.Id.Value, clip.Id.Value), default),
+            "media.poster_image", "a poster must be an image");
+        Check.Fails(await poster.Handle(new SetMediaPosterCommand(owner.Id.Value, cover.Id.Value, cover.Id.Value), default),
+            "media.poster_kind", "an image takes no poster");
+        Check.Ok(await poster.Handle(new SetMediaPosterCommand(owner.Id.Value, clip.Id.Value, cover.Id.Value), default),
+            "a still becomes the video's poster");
+        Check.True(clip.Poster == cover.Id, "and the video keeps it");
+        var refs = await MediaRefs.Resolve(w.Media, new HashSet<MediaId> { clip.Id }, default);
+        Check.True(refs.Count == 1 && refs[0].PosterUrl == "/media/" + cover.StorageKey,
+            "a public reference carries the poster's address, resolved from the library in a second read");
+
         Check.Section("Feedback / the testimonials about one piece");
 
         var piece = Some.WorkItem().In(portfolio.Id).At("piece-with-praise").Published(w.Clock).Build();
@@ -133,6 +175,8 @@ public static class MediaAndFacesUseCaseTests
         Check.True(site.IsSuccess && site.Value.TimeZone == "Asia/Tbilisi",
             "the public site says the owner's time zone, so the header can show their local time");
     }
+
+    private static MemoryStream Vtt() => new(Encoding.UTF8.GetBytes("WEBVTT\n\n00:00.000 --> 00:01.000\nგამარჯობა\n"));
 
     private sealed class ScriptedStorage : IMediaStorage
     {

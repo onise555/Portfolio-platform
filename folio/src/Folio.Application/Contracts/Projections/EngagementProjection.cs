@@ -45,7 +45,9 @@ public static class EngagementProjection
                 v.Format.ToString(), v.Width, v.StorageKey, v.Bytes)).ToList(),
             m.Status.ToString(), m.StatusReason,
             m.Title, m.OriginalFileName, m.Checksum, m.License, m.Attribution,
-            usages);
+            usages,
+            m.Poster?.Value,
+            m.Captions.Select(c => new CaptionTrackDto(c.Language, c.Label, $"/media/{c.StorageKey}")).ToList());
 
     public static TechnologyDto ToDto(Technology t) =>
         new(t.Id.Value, t.Name, t.Category.ToString(), t.Icon, t.WebsiteUrl?.Value, t.Slug.Value, t.Order, t.Mark?.Value);

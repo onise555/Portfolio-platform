@@ -34,7 +34,13 @@ public sealed record MediaAssetDto(
     /// is the number a delete is refused with. Counted on the single read only; a list leaves it
     /// null rather than walk every reference once per row.
     /// </summary>
-    int? Usages = null);
+    int? Usages = null,
+
+    /// <summary>A video's still and its subtitle tracks; null on anything that is not a video.</summary>
+    Guid? PosterId = null, IReadOnlyList<CaptionTrackDto>? Captions = null);
+
+/// <summary>One subtitle track on a video, with the address a player loads it from.</summary>
+public sealed record CaptionTrackDto(string Language, string Label, string Url);
 
 /// <summary>
 /// One place something is used, so a refused delete can show where instead of how many.

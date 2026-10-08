@@ -3,6 +3,7 @@ using Folio.Domain.Common;
 using Folio.Domain.Composition;
 using Folio.Domain.Content;
 using Folio.Domain.Feedbacks;
+using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
 using Folio.Domain.Taxonomy;
@@ -73,6 +74,7 @@ public static class ReferenceGuardTests
         var degreeLogo = MediaId.New();
         var techMark = MediaId.New();
         var toolMark = MediaId.New();
+        var videoPoster = MediaId.New();
 
         var portfolioId = await Seed(harness, clock,
             new Ids(cover, inMediaBlock, before, after, filmVideo, filmPoster, systemClip, gameTrailer, boardPicture,
@@ -80,7 +82,7 @@ public static class ReferenceGuardTests
                 avatar, certificate, socialCard, codeTech, skillTech, filmTool, designTool,
                 tag, itemDiscipline, facetDiscipline,
                 sectionDiscipline, skillDiscipline, threadDiscipline,
-                jobDiscipline, degreeDiscipline, certificateDiscipline, jobLogo, degreeLogo, techMark, toolMark));
+                jobDiscipline, degreeDiscipline, certificateDiscipline, jobLogo, degreeLogo, techMark, toolMark, videoPoster));
 
         await using var db = harness.NewContext();
         var guard = new ReferenceGuard(db);
@@ -116,7 +118,8 @@ public static class ReferenceGuardTests
             ("ExperienceEntry.Logo", jobLogo),
             ("EducationEntry.Logo", degreeLogo),
             ("Technology.Mark", techMark),
-            ("Tool.Mark", toolMark)
+            ("Tool.Mark", toolMark),
+            ("MediaAsset.Poster", videoPoster)
         }.Select(x => (x.Item1, x.Item2.Value)).ToList());
 
         await Counts(guard, reader, ReferencedResource.Technology, new (string, Guid)[]
@@ -227,7 +230,7 @@ public static class ReferenceGuardTests
         TagId Tag, DisciplineId ItemDiscipline, DisciplineId FacetDiscipline,
         DisciplineId SectionDiscipline, DisciplineId SkillDiscipline, DisciplineId ThreadDiscipline,
         DisciplineId JobDiscipline, DisciplineId DegreeDiscipline, DisciplineId CertificateDiscipline,
-        MediaId JobLogo, MediaId DegreeLogo, MediaId TechMark, MediaId ToolMark);
+        MediaId JobLogo, MediaId DegreeLogo, MediaId TechMark, MediaId ToolMark, MediaId VideoPoster);
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, Ids id)
     {
@@ -341,6 +344,11 @@ public static class ReferenceGuardTests
         var markedTool = Tool.Create("Audacity", "audacity", ToolCategory.Audio).Value;
         Check.Ok(markedTool.SetPresentation(null, null, id.ToolMark), "a tool with a mark of its own");
 
+        // A video with a still of its own: the one reference an asset itself holds.
+        var clip = MediaAsset.Create(UserId.New(), MediaKind.Video, "clips/trailer.mp4", null, durationMs: 9_000).Value;
+        Check.Ok(clip.SetPoster(id.VideoPoster), "a video with a poster");
+
+        db.MediaAssets.Add(clip);
         db.Technologies.Add(marked);
         db.Tools.Add(markedTool);
         db.Threads.Add(thread);

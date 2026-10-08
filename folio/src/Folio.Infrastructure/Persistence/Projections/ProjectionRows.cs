@@ -81,7 +81,7 @@ public sealed class WorkItemToolRow
 /// <para><c>Page</c> joined the list when SeoMetadata gained an OpenGraph image: a page had no
 /// media before, and now the picture a shared link shows can live on one.</para>
 /// </summary>
-public enum MediaOwnerKind { WorkItem, Portfolio, MediaCollection, SiteSettings, User, Page, Technology, Tool }
+public enum MediaOwnerKind { WorkItem, Portfolio, MediaCollection, SiteSettings, User, Page, Technology, Tool, MediaAsset }
 
 /// <summary>
 /// One aggregate's use of one image, with how many times it uses it.

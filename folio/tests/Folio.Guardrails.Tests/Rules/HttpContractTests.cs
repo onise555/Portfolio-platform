@@ -3399,6 +3399,35 @@ public static class HttpContractTests
         Check.True(wrongKind.StatusCode == HttpStatusCode.NotFound && await CodeOf(wrongKind) == "media.not_found",
             "a mark the library does not hold is refused");
 
+        // A video's still and subtitles. The video is registered by its facts - the upload path
+        // is proved earlier - and the still is the image uploaded earlier.
+        var clipRegistered = await client.PostAsJsonAsync("/api/v1/media",
+            new { kind = "Video", storageKey = "probe/clip.mp4", altText = (string?)null, width = 1920, height = 1080, durationMs = 4000 });
+        Check.True(clipRegistered.StatusCode == HttpStatusCode.Created,
+            $"a video is registered for its poster and subtitles ({(int)clipRegistered.StatusCode} {await CodeOf(clipRegistered)})");
+        var clipId = await clipRegistered.Content.ReadFromJsonAsync<Guid>();
+        var postered = await client.PutAsJsonAsync($"/api/v1/media/{clipId}/poster", new { posterId = asset.Id });
+        Check.True(postered.StatusCode == HttpStatusCode.NoContent,
+            $"the uploaded image becomes the video's poster ({(int)postered.StatusCode} {await CodeOf(postered)})");
+        var selfPoster = await client.PutAsJsonAsync($"/api/v1/media/{clipId}/poster", new { posterId = clipId });
+        Check.True(selfPoster.StatusCode == HttpStatusCode.BadRequest && await CodeOf(selfPoster) == "media.poster_image",
+            "a video is not a still");
+        using var vtt = new MultipartFormDataContent();
+        var vttBytes = new ByteArrayContent(Encoding.UTF8.GetBytes("WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n"));
+        vttBytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/vtt");
+        vtt.Add(vttBytes, "file", "en.vtt");
+        vtt.Add(new StringContent("en"), "language");
+        vtt.Add(new StringContent("English"), "label");
+        var captioned = await client.PostAsync($"/api/v1/media/{clipId}/captions", vtt);
+        var captionedBody = await captioned.Content.ReadAsStringAsync();
+        Check.True(captioned.IsSuccessStatusCode && captionedBody.Contains("\"language\":\"en\"", StringComparison.Ordinal),
+            $"a WebVTT track is attached and read back ({(int)captioned.StatusCode} {(captioned.IsSuccessStatusCode ? "" : captionedBody)})");
+        var clipRead = await client.GetFromJsonAsync<JsonElement>($"/api/v1/media/{clipId}");
+        Check.True(clipRead.GetProperty("posterId").GetGuid() == asset.Id && clipRead.GetProperty("captions").GetArrayLength() == 1,
+            "the video reads back with its poster and its track");
+        var uncaptioned = await client.DeleteAsync($"/api/v1/media/{clipId}/captions/en");
+        Check.True(uncaptioned.StatusCode == HttpStatusCode.NoContent, "and the track is removed");
+
         await Call("a tool's presentation", HttpMethod.Put,
             $"/api/v1/tools/{presToolId}/presentation",
             new { websiteUrl = "https://audacityteam.org", icon = (string?)null });

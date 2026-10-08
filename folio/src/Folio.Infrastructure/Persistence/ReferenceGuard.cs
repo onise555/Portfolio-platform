@@ -59,6 +59,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "User.Avatar",
         "Technology.Mark",
         "Tool.Mark",
+        "MediaAsset.Poster",
 
         // Technology
         "CodeFacet.TechStack",

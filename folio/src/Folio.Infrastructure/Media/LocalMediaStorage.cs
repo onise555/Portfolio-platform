@@ -31,7 +31,9 @@ public sealed class LocalMediaStorage : IMediaStorage
         // "glTF" in ASCII: the magic of a binary glTF container. The JSON form (.gltf) is not
         // accepted - it references its buffers by relative path, and a single-file upload cannot
         // carry them, so a .gltf on its own would be a model with no geometry.
-        [".glb"] = (new byte[] { 0x67, 0x6C, 0x54, 0x46 }, "model/gltf-binary")
+        [".glb"] = (new byte[] { 0x67, 0x6C, 0x54, 0x46 }, "model/gltf-binary"),
+        // "WEBVTT": a subtitle track. Text, so there is no metadata to strip and no size to read.
+        [".vtt"] = (new byte[] { 0x57, 0x45, 0x42, 0x56, 0x54, 0x54 }, "text/vtt")
     };
 
     private readonly MediaStorageOptions _options;
@@ -63,7 +65,7 @@ public sealed class LocalMediaStorage : IMediaStorage
 
         if (detected is null)
             return Result<StoredFile>.Fail(new Error("media.unsupported_type",
-                "Only PNG, JPEG, GIF, WebP, MP4, MOV and WebM files are accepted."));
+                "Only PNG, JPEG, GIF, WebP, MP4, MOV, WebM and WebVTT files are accepted."));
 
         var (extension, contentType) = detected.Value;
 

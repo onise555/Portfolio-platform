@@ -35,7 +35,11 @@ import { averageColor, toDataUrl } from '../../core/media/blurhash';
         controls
         preload="metadata"
         playsinline
-        [attr.aria-label]="videoLabel()"></video>
+        [attr.aria-label]="videoLabel()">
+        @for (c of m.captions ?? []; track c.language) {
+          <track kind="subtitles" [src]="captionUrl(c.url)" [srclang]="c.language" [label]="c.label" />
+        }
+      </video>
     } @else {
       <picture>
         @for (source of sources(); track source.type) {
@@ -87,13 +91,15 @@ export class Media {
 
   readonly isVideo = computed(() => this.ref().kind === 'Video');
   readonly src = computed(() => this.api.mediaUrl(this.ref().url));
+  /** A subtitle track's address, on the API's origin like the video itself. */
+  captionUrl(url: string): string { return this.api.mediaUrl(url); }
   /**
    * The frame drawn before a video plays: the poster the caller names (a film's own), else a
    * still the server encoded for the video itself - any image variant it carries, the widest - so
    * a clip in a block or a system note is a picture and not a black box. None when it has neither.
    */
   readonly poster = computed(() => {
-    const own = this.posterUrl();
+    const own = this.posterUrl() ?? this.ref().posterUrl;
     if (own) return this.api.mediaUrl(own);
     if (!this.isVideo()) return null;
     const still = [...(this.ref().variants ?? [])]

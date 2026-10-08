@@ -109,6 +109,7 @@ public sealed class DeleteMediaAssetHandler : ICommandHandler<DeleteMediaAssetCo
         // picture being served.
         var keys = new List<string> { asset.Value.StorageKey };
         keys.AddRange(asset.Value.Variants.Select(v => v.StorageKey));
+        keys.AddRange(asset.Value.Captions.Select(t => t.StorageKey));
 
         _media.Remove(asset.Value);
         await _uow.SaveChangesAsync(ct);
