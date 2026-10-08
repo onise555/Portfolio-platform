@@ -133,9 +133,9 @@ a.tile:hover { border-color: var(--control); background: var(--raised); }
 .pcard__cap .meta { min-width: 0; }
 .hero__id { display: none; }
 .hero__links { display: flex; gap: 8px; }
-/* the stair: the words start a step lower and lie a little over the portrait card's edge */
-.hero__r { display: grid; gap: 14px; margin-top: 96px; margin-left: -80px; position: relative; z-index: 1; min-width: 0; }
-.tcard { display: grid; gap: 18px; justify-items: start; padding: 32px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+/* the stair: the words start a step lower, beside the portrait card, never over it */
+.hero__r { display: grid; gap: 14px; margin-top: 96px; min-width: 0; }
+.tcard { display: grid; gap: 18px; justify-items: start; padding: 32px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
 .meta__city { display: inline; }
 .tcard .display { font-size: 46px; }
 .tcard .lead { font-size: 17.5px; max-width: 44ch; }
@@ -143,15 +143,15 @@ a.tile:hover { border-color: var(--control); background: var(--raised); }
 .hero__free { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--muted); }
 .hero__faces { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .hero__t { display: grid; gap: 22px; justify-items: start; margin-top: 112px; }
-@container screen (max-width: 900px) { .hero { gap: 32px; padding-block: 24px 64px; } .hero__r { margin-top: 64px; margin-left: -56px; } .tcard { padding: 24px; gap: 14px; } .tcard .display { font-size: 32px; } .tcard .lead { font-size: 16.5px; } .pcard__cap { display: none; } .meta__city { display: none; } .hero__faces { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+@container screen (max-width: 900px) { .hero { gap: 32px; padding-block: 24px 64px; } .hero__r { margin-top: 64px; } .tcard { padding: 24px; gap: 14px; } .tcard .display { font-size: 32px; } .tcard .lead { font-size: 16.5px; } .pcard__cap { display: none; } .meta__city { display: none; } .hero__faces { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 @container screen (max-width: 600px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 8px 48px; }
   .hero__l { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
   .pcard { padding: 4px; border-radius: 14px; } .pcard__img { border-radius: 10px; }
   .hero__id { display: grid; gap: 5px; min-width: 0; } .hero__id .hero__free { font-size: 14px; }
   .hero__links { grid-column: 1 / -1; }
-  .hero__r { margin-top: 0; margin-left: 0; gap: 16px; }
-  .tcard { padding: 0; border: 0; background: transparent; box-shadow: none; gap: 12px; }
+  .hero__r { margin-top: 0; gap: 16px; }
+  .tcard { padding: 0; border: 0; background: transparent; gap: 12px; }
   .tcard > .meta, .tcard > .hero__free { display: none; }
   .tcard .display { font-size: 30px; max-width: none; } .tcard .lead { font-size: 16px; max-width: none; }
   .hero__btns { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero__btns:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr); } .hero__btns .btn { width: 100%; min-width: 0; padding-inline: 12px; }
