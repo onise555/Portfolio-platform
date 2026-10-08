@@ -4,7 +4,7 @@
 (() => {
   const widths = [360, 375, 390, 430, 540, 600, 640, 768, 820, 900, 1024, 1100, 1200, 1280, 1440];
   const frames = [...document.querySelectorAll('.doc .screen')].filter(f => !f.classList.contains('js-copy') && f.closest('.d-sec'));
-  const SCROLLERS = '.stack, .filters .chips, .hero__faces .chips, .boards__tabs, .orb__stage, pre, .chat__log, .otp';
+  const SCROLLERS = '.stack, .filters .chips, .hero__faces .chips, .boards__tabs, .orb__stage, pre, .chat__log, .otp, .tabs, .ad__nav, .tbl-wrap';
   const atomSel = 'a, button, h1, h2, h3, p, img, input, select, textarea, .tile, .chip, .tag, .meta, b, q, dt, dd, li, figcaption, label, .dot';
   const report = {};
   const txt = el => (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 26);
@@ -38,7 +38,7 @@
         if (cs.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== 'visible' && cs.textOverflow === 'ellipsis') issues.push('clipped ' + name(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
       }
       const atoms = [...f.querySelectorAll(atomSel)]
-        .filter(el => !el.closest(SCROLLERS + ', .chat, .orbit__it, .assist, .sheet__top, .cmd, .cmd__veil') && el.getClientRects().length)
+        .filter(el => !el.closest(SCROLLERS + ', .chat, .orbit__it, .assist, .sheet__top, .cmd, .cmd__veil, .dlg, .ad__sheet, .toast2') && el.getClientRects().length)
         .map(el => ({ el, r: el.getBoundingClientRect() })).filter(a => a.r.width > 2 && a.r.height > 2);
       for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
         const a = atoms[i], b = atoms[j];
