@@ -59,6 +59,8 @@
       for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
         const a = atoms[i], b = atoms[j];
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        // the stair: the words card lies over the portrait card's edge on purpose
+        if ((a.el.closest('.tcard') && b.el.closest('.pcard')) || (b.el.closest('.tcard') && a.el.closest('.pcard'))) continue;
         const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
         if (x > 4 && y > 4 && !inside(a.r, b.r) && !inside(b.r, a.r)) issues.push('overlap ' + name(a.el) + ' × ' + name(b.el) + ' ' + Math.round(x) + 'x' + Math.round(y));
       }

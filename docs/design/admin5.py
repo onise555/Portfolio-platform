@@ -59,7 +59,7 @@ CSS = r'''
 .ph { display: grid; gap: 12px; } .ph__r { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .ph__t { display: grid; gap: 4px; min-width: 0; } .ph__t p { color: var(--muted); font-size: 14.5px; max-width: 60ch; }
 .ph__a { display: flex; gap: 8px; flex-wrap: wrap; }
-.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); }
 .tabs a { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .tabs a.on { color: var(--ink); } .tabs a.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--ink); border-radius: 2px; }
 .tabs a small { font: 500 11px var(--mono); color: var(--faint); }
@@ -108,7 +108,7 @@ CSS = r'''
 .pick { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 6px 5px 5px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); min-width: 0; } .pick img { width: 54px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; flex: none; } .pick > div { flex: 1; min-width: 0; } .pick b { display: block; font-size: 14px; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; } .pick span { display: block; font-size: 12px; color: var(--faint); } .pick .btn--small { height: 30px; padding: 0 10px; flex: none; }
 .sw { display: inline-flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--ink); cursor: pointer; } .sw i { width: 36px; height: 22px; border-radius: 999px; background: var(--control); position: relative; flex: none; transition: background .15s; } .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; } .sw i.on { background: var(--signal); } .sw i.on::after { left: 17px; }
 .mgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.mitem { display: grid; gap: 6px; min-width: 0; align-content: start; } .mitem img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--raised); } .mitem b { font-size: 13px; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .mitem span { font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
+.mitem { display: grid; gap: 6px; min-width: 0; align-content: start; } .mitem img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--raised); } .mitem b { font-size: 13px; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; } .mitem span { font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
 .mitem.sel img { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mitem.unused span { color: var(--error); }
 .msg2 { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--panel); font-size: 14.5px; color: var(--text); line-height: 1.5; } .msg2 .meta { font-size: 11px; }
@@ -154,7 +154,7 @@ CSS = r'''
   .ad { grid-template-columns: 1fr; min-height: 0; } .ad__rail { display: none; }
   .ad__top { padding: 0 16px; gap: 8px; } .ad__menu { display: inline-grid; } .ad__crumb { font-size: 14.5px; }
   .ad__search { width: 36px; padding: 0; justify-content: center; } .ad__search span, .ad__search .meta { display: none; }
-  .ad__body { padding: 16px 16px 40px; gap: 16px; }
+  .ad__body { padding: 16px 16px 40px; gap: 16px; } .ad__body .h2 { font-size: 24px; } .ed__bar .h3 { font-size: 18px; } .ph__t p { font-size: 14px; } .tabs a { height: 36px; padding: 0 10px; font-size: 13.5px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kpi { padding: 14px; } .kpi b { font-size: 24px; }
   .frow { grid-template-columns: 1fr; } .mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .bar .inp, .bar .sel { width: 100%; } .bar .meta { margin-left: 0; }
