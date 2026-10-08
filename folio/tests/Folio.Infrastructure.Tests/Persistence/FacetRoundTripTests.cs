@@ -34,12 +34,12 @@ public static class FacetRoundTripTests
         foreach (var facet in Populated())
             Verify(facet);
 
-        Check.True(Populated().Select(f => f.Kind).Distinct().Count() == 7,
-            "all seven facet kinds are covered by this test");
+        Check.True(Populated().Select(f => f.Kind).Distinct().Count() == 8,
+            "all eight facet kinds are covered by this test");
 
-        // The seventh kind exists in the enum, so a facet added later without a FacetMap arm
+        // The eighth kind exists in the enum, so a facet added later without a FacetMap arm
         // fails here rather than at three in the morning on a save.
-        Check.True(Enum.GetValues<FacetKind>().Length == 7,
+        Check.True(Enum.GetValues<FacetKind>().Length == 8,
             "no facet kind exists that this test does not populate");
     }
 
@@ -120,6 +120,13 @@ public static class FacetRoundTripTests
             GalleryFacet.Create(
                 new[] { GalleryItem.Create(0, media, "Final frame").Value },
                 LayoutPrimitive.Masonry).Value,
+
+            BoardsFacet.Create(new[]
+            {
+                Board.Create(Guid.NewGuid(), "Characters", 0,
+                    new[] { BoardItem.Create(0, media, "The keeper, front").Value }).Value,
+                Board.Create(Guid.NewGuid(), "Style frames", 1, Array.Empty<BoardItem>(), isPublic: false).Value
+            }).Value,
 
             DesignFacet.Create(DisciplineId.New(),
                 client: new ClientRef("Chris Berkenkamp"),

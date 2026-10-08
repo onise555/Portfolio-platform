@@ -18,6 +18,7 @@ FacetTests.Run();
 FilmFacetTests.Run();
 SequenceFacetTests.Run();
 GalleryFacetTests.Run();
+BoardsFacetTests.Run();
 DesignFacetTests.Run();
 ProvenanceFacetTests.Run();
 PortfolioTests.Run();

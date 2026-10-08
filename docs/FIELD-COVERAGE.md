@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**592 fields** on **92 schemas** from **32 public GET routes**: 408 shown, 105 spec, 25 head, 54 mechanics.
+**602 fields** on **95 schemas** from **32 public GET routes**: 416 shown, 105 spec, 25 head, 56 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -95,6 +95,7 @@ Four destinations:
 | `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" |
 | `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to |
 | `FacetDto` | `type`, `code`, `game`, `film`, `sequence`, `gallery`, `design`, `provenance` | Case study › `folio-facet-panel` — type picks the panel |
+| `FacetDto` | `boards` | Case study › `folio-facet-boards` — the piece's folders of pictures, each a tab |
 | `CodeFacetDto` | `technologyIds`, `repositoryUrl`, `liveUrl`, `packageUrl`, `myRole`, `teamSize`, `stats` | Case study › `folio-facet-code` |
 | `RepoStatsDto` | `stars`, `forks`, `primaryLanguage`, `lastCommit`, `testCount`, `guardrailCount` | Case study › `folio-facet-code` — the stats row |
 | `GameFacetDto` | `engine`, `engineVersion`, `renderPipeline`, `platforms`, `inputs`, `status`, `genre`, `playableUrl`, `stores`, `teamSize`, `myRole`, `jamName`, `jamPlacement`, `buildSizeMb`, `playtime`, `systemNames` | Case study › `folio-facet-game` |
@@ -112,6 +113,9 @@ Four destinations:
 | `PanelDtoPage` | `items`, `totalCount`, `pageNumber`, `pageSize`, `totalPages`, `hasNext`, `hasPrevious` | Case study › `folio-pager` |
 | `GalleryFacetDto` | `items`, `layout` | Case study › `folio-facet-gallery` |
 | `GalleryItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-gallery` |
+| `BoardsFacetDto` | `boards` | Case study › `folio-facet-boards` — the piece's folders of pictures, each a tab |
+| `BoardDto` | `id`, `title`, `order`, `isPublic`, `items` | Case study › `folio-facet-boards` — `id` and `order` are mechanics, `isPublic` is always true on the public read |
+| `BoardItemDto` | `order`, `mediaId`, `caption` | Case study › `folio-facet-boards` |
 | `DesignFacetDto` | `disciplineId`, `client`, `toolIds`, `deliverables` | Case study › `folio-facet-design` |
 | `ProvenanceFacetDto` | `summary`, `steps` | Case study › `folio-facet-provenance` |
 | `GenerationStepDto` | `order`, `kind`, `model`, `modelVersion`, `prompt`, `negativePrompt`, `seed`, `referenceIds`, `outputId`, `iterations`, `isPublic`, `notes` | Case study › `folio-facet-provenance` — one step; isPublic gates the prompt |

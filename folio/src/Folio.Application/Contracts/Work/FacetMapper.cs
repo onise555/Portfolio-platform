@@ -25,6 +25,7 @@ public static class FacetMapper
             "gallery" => Gallery(dto.Gallery),
             "design" => Design(dto.Design),
             "provenance" => Provenance(dto.Provenance),
+            "boards" => Boards(dto.Boards),
             _ => Fail("facet.unknown_type", $"Unknown facet type '{dto.Type}'.")
         };
 
@@ -93,6 +94,16 @@ public static class FacetMapper
         ProvenanceFacet v => new FacetDto("Provenance", Provenance: new ProvenanceFacetDto(
             v.Steps.Select(s => Step(s, asOwner)).ToList(),
             v.Summary)),
+
+        // A visitor sees the boards the owner made public and filled; the owner sees them all.
+        BoardsFacet b => new FacetDto("Boards", Boards: new BoardsFacetDto(
+            b.Boards
+                .Where(x => asOwner || (x.IsPublic && x.Items.Count > 0))
+                .Select(x => new BoardDto(
+                    x.Id, x.Title, x.Order,
+                    x.Items.Select(i => new BoardItemDto(i.Order, i.Media.Value, i.Caption)).ToList(),
+                    x.IsPublic))
+                .ToList())),
 
         _ => throw new InvalidOperationException($"Unknown facet {facet.GetType().Name}.")
     };
@@ -299,6 +310,29 @@ public static class FacetMapper
         }
 
         return Widen(GalleryFacet.Create(items, layout.Value));
+    }
+
+    private static Result<WorkFacet> Boards(BoardsFacetDto? dto)
+    {
+        if (dto is null) return Missing("boards");
+
+        var boards = new List<Board>();
+        foreach (var board in dto.Boards)
+        {
+            var items = new List<BoardItem>();
+            foreach (var item in board.Items)
+            {
+                var builtItem = BoardItem.Create(item.Order, new MediaId(item.MediaId), item.Caption);
+                if (builtItem.IsFailure) return Result<WorkFacet>.Fail(builtItem.Error);
+                items.Add(builtItem.Value);
+            }
+
+            var built = Board.Create(board.Id, board.Title, board.Order, items, board.IsPublic);
+            if (built.IsFailure) return Result<WorkFacet>.Fail(built.Error);
+            boards.Add(built.Value);
+        }
+
+        return Widen(BoardsFacet.Create(boards));
     }
 
     private static Result<WorkFacet> Design(DesignFacetDto? dto)

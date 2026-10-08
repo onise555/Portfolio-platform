@@ -19,7 +19,8 @@ public sealed record FacetDto(
     SequenceFacetDto? Sequence = null,
     GalleryFacetDto? Gallery = null,
     DesignFacetDto? Design = null,
-    ProvenanceFacetDto? Provenance = null);
+    ProvenanceFacetDto? Provenance = null,
+    BoardsFacetDto? Boards = null);
 
 public sealed record RepoStatsDto(
     int Stars, int Forks, string? PrimaryLanguage,
@@ -104,3 +105,15 @@ public sealed record GenerationStepDto(
 
 public sealed record ProvenanceFacetDto(
     IReadOnlyList<GenerationStepDto> Steps, string? Summary = null);
+
+public sealed record BoardItemDto(int Order, Guid MediaId, string? Caption = null);
+
+/// <summary>
+/// A board: a titled folder of pictures kept with a piece. <c>Id</c> is the owner's handle on it
+/// across saves (a new board sends an empty id and gets one back); <c>IsPublic</c> false keeps it
+/// beside the piece and off the page - the public read never carries such a board, nor an empty one.
+/// </summary>
+public sealed record BoardDto(
+    Guid Id, string Title, int Order, IReadOnlyList<BoardItemDto> Items, bool IsPublic = true);
+
+public sealed record BoardsFacetDto(IReadOnlyList<BoardDto> Boards);

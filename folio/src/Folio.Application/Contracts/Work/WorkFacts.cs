@@ -55,6 +55,7 @@ public static class WorkFacts
         },
         SequenceFacet q => new[] { Count(q.Panels.Count, "panel") },
         GalleryFacet l => new[] { Count(l.Items.Count, "image") },
+        BoardsFacet b => new[] { Count(b.Boards.Count(x => x.IsPublic && x.Items.Count > 0), "board") },
         DesignFacet d => new[] { d.Client?.Name, d.Deliverables.FirstOrDefault() },
         ProvenanceFacet v => new[] { Count(v.Steps.Count, "generation step") },
         _ => Array.Empty<string?>(),

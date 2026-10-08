@@ -42,6 +42,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         "FilmFacet.Poster",
         "SystemNote.Clip",
         "GalleryItem.Media",
+        "BoardItem.Media",
         "Panel.Image",
         "Panel.DeliveredShot",
         "GenerationStep.References",
@@ -267,6 +268,9 @@ public sealed class ReferenceGuard : IReferenceGuard
 
         if (item.Facet<GalleryFacet>() is { } gallery)
             count += gallery.Items.Count(i => i.Media == id);
+
+        if (item.Facet<BoardsFacet>() is { } boards)
+            count += boards.Boards.Sum(b => b.Items.Count(i => i.Media == id));
 
         if (item.Facet<SequenceFacet>() is { } sequence)
         {

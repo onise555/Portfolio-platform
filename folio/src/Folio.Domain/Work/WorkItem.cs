@@ -670,6 +670,10 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
                 case GalleryFacet g:
                     foreach (var item in g.Items) ids.Add(item.Media);
                     break;
+                case BoardsFacet boards:
+                    foreach (var board in boards.Boards)
+                        foreach (var item in board.Items) ids.Add(item.Media);
+                    break;
                 case SequenceFacet s:
                     foreach (var panel in s.Panels)
                     {
