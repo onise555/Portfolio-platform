@@ -16,39 +16,6 @@ export class SearchState {
   readonly open = signal(false);
 }
 
-/**
- * The header's way into search: a button that says what it does and which key does it too.
- * ⌘K or Ctrl+K anywhere on the site opens the same overlay; the overlay itself lives once, in
- * the shell, so the hotkey works on every page.
- */
-@Component({
-  selector: 'folio-search-trigger',
-  imports: [Icon],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <button type="button" class="trigger" (click)="state.open.set(true)" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-      <folio-icon name="search" /><span class="trigger__word">Search</span>
-    </button>
-  `,
-  styles: `
-    :host { display: inline-flex; }
-    .trigger {
-      display: inline-flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: 44px; min-inline-size: 44px; justify-content: center; padding-inline: var(--folio-space-2);
-      font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--folio-text-muted);
-      background: none; border: 0; border-radius: var(--folio-radius-control); cursor: pointer;
-      transition: color var(--folio-duration-small) var(--folio-ease), background var(--folio-duration-small) var(--folio-ease);
-    }
-    .trigger folio-icon { inline-size: 18px; block-size: 18px; }
-    .trigger:hover { color: var(--folio-text-title); background: var(--folio-raised); }
-    .trigger:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    @media (max-width: 767px) { .trigger__word { display: none; } }
-  `
-})
-export class SearchTrigger {
-  readonly state = inject(SearchState);
-}
-
 interface Group { kind: string; label: string; hits: SearchHit[] }
 
 const PAGE_SIZE = 10;

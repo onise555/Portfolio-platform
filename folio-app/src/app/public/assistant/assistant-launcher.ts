@@ -163,44 +163,41 @@ const MAX_TEXT = 2000;
     }
   `,
   styles: `
-    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-gutter); inset-block-end: calc(var(--folio-space-3) + env(safe-area-inset-bottom, 0px)); }
-    @media (max-width: 767px) { :host { inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-gutter); inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
-    /* Glass: the panel colour over a blur, a one-pixel light along the top, the float shadow. */
-    .launcher, .panel {
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge), var(--folio-shadow-float);
-      border: 1px solid var(--folio-border);
-      color: var(--folio-text);
-    }
-
-    /* The launcher: a small glass pill - 36px to the eye, 44 to the finger. */
+    /* The launcher: a pill in the ink, 40px to the eye, 44 to the finger, the green dot that says it is live. */
     .launcher {
       position: relative;
-      display: inline-flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: var(--folio-control-height-small); padding: 0 14px 0 12px;
+      display: inline-flex; align-items: center; gap: 8px;
+      min-block-size: 40px; padding: 0 16px 0 12px;
+      border: 1px solid transparent;
       border-radius: var(--folio-radius-pill);
-      font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--folio-text-title);
+      background: var(--folio-text-title);
+      box-shadow: var(--folio-shadow-float);
+      font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--folio-bg);
       cursor: pointer;
-      transition: border-color var(--folio-duration-small) var(--folio-ease), translate 100ms var(--folio-ease);
+      transition: background-color var(--folio-duration-small) var(--folio-ease), translate 100ms var(--folio-ease);
     }
     .launcher::after { content: ''; position: absolute; inset: -4px 0; }
-    .launcher:hover { border-color: var(--folio-control); }
+    .launcher:hover { background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg)); }
     .launcher:active { translate: 0 1px; }
-    .launcher:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .launcher__dot, .panel__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--folio-horizon-glow); flex-shrink: 0; }
+    .launcher:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .launcher__dot, .panel__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--folio-signal); flex-shrink: 0; }
 
+    /* The panel: a card on the surface, 16px corners, the float shadow; nothing blurs. */
     .panel {
-      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--folio-space-3);
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 14px;
       inline-size: min(400px, calc(100vw - 2 * var(--folio-gutter)));
       max-block-size: min(72vh, 640px);
-      padding: var(--folio-space-3);
-      border-radius: var(--folio-radius-2);
+      padding: 16px;
+      border: 1px solid var(--folio-border);
+      border-radius: 16px;
+      background: var(--folio-surface);
+      color: var(--folio-text);
+      box-shadow: var(--folio-shadow-float);
     }
-    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-3); padding-block-end: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); }
-    .panel__title { margin: 0; display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step-0); font-weight: 600; color: var(--folio-text-title); }
+    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block-end: 12px; border-block-end: 1px solid var(--folio-border); }
+    .panel__title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
 
     .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; padding-inline-end: 2px; }
     .hint { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
@@ -210,7 +207,7 @@ const MAX_TEXT = 2000;
     .turn--visitor { justify-self: end; justify-items: end; }
     .bubble {
       margin: 0; padding: 10px 12px;
-      border-radius: var(--folio-radius-2);
+      border-radius: 12px;
       font-size: 0.9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
       background: var(--folio-raised); color: var(--folio-text);
     }
@@ -227,12 +224,12 @@ const MAX_TEXT = 2000;
     .sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .source {
       display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; padding: 4px 10px 4px 8px;
-      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-1); background: var(--folio-surface);
+      border: 1px solid var(--folio-border); border-radius: 8px; background: var(--folio-surface);
       font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-title); text-decoration: none;
       transition: border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
     .source folio-icon { inline-size: 14px; block-size: 14px; color: var(--folio-text-faint); }
-    .source:hover { border-color: var(--folio-control); color: var(--folio-accent); }
+    .source:hover { border-color: var(--folio-control); }
     .source:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 
     .proposal { display: grid; gap: var(--folio-space-2); padding: var(--folio-space-2) var(--folio-space-3); border-inline-start: 2px solid var(--folio-accent); }
