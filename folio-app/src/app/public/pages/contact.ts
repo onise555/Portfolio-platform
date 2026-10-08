@@ -1,122 +1,119 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Brand, Icon } from 'design';
 import { map } from 'rxjs';
-import { PortfolioSection, PublicSite } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
-import { AVAILABILITY, label } from '../sections/labels';
-import { ContactSection } from '../sections/contact-section';
+import { AVAILABILITY, brandKey, label, socialName } from '../sections/labels';
+import { LocalTime } from '../shell/local-time';
 import { ContactForms } from './contact-forms';
 import { PageState } from './page-state';
 
 /**
- * Contact - FRONTEND-DESIGN §15 and the spec's Contact part. One title and one sentence - who
- * the owner is open to, from their availability - then, on a wide screen, the form in seven
- * columns and the other ways in five: the email large with Copy, the phone and the booking link
- * when published, the places elsewhere, where the owner is and their time zone ("Tbilisi ·
- * UTC+4"), and the CV - by email where the site can send it, else a link to the CV page. On a
- * phone the ways come first, the form after. No promise about how soon an answer comes: that is
- * the owner's to make, and the page does not make it for them.
+ * Contact. Left: the title, one sentence on who the owner is open to (their own note, else the
+ * status in words), the email large with a button that copies it, the phone and the booking link
+ * when published, the owner's places elsewhere as their marks, where they are and what time it is
+ * there, and the CV as one link. Right: one form in a card - a note to the owner - and, where the
+ * site can send mail, the CV request under it. On a phone the form follows the ways.
  *
- * Rendered even when the owner hid the Contact section from Home: the page is the site's
- * shape, the section is the owner's teaser of it. Without "Accept feedback" there is no form,
- * and the ways take the page.
+ * No reference mode here: a reference starts from a piece ("Say something about this piece") or
+ * from the References on About, and arrives with `?about=`, which the form reads. Without "Accept
+ * feedback" there is no form, and the ways take the page.
  */
 @Component({
   selector: 'folio-contact',
-  imports: [ContactSection, ContactForms, PageState, RouterLink, Icon],
+  imports: [ContactForms, PageState, RouterLink, Icon, Brand, LocalTime],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
-      <header class="contact__head">
-        <h1 class="contact__title">Contact</h1>
-        @if (lead(); as l) {
-          <p class="contact__lead"><span class="contact__dot" [class.contact__dot--on]="open()" aria-hidden="true"></span>{{ l }}</p>
-        }
-      </header>
+      <div class="contact folio-container" [class.contact--solo]="!accepts()">
+        <div class="ways">
+          <h1 class="ways__title">Contact</h1>
+          @if (lead(); as l) { <p class="ways__lead"><i class="dot" [class.dot--off]="!open()" aria-hidden="true"></i>{{ l }}</p> }
 
-      <div class="contact__grid" [class.contact__grid--solo]="!accepts()">
-        @if (accepts()) {
-          <folio-contact-forms class="contact__form" [portfolio]="p" [about]="about()" part="note" />
-        }
-
-        <aside class="contact__reach" aria-label="Other ways to reach me">
-          <folio-contact-section [section]="section()" [contact]="p.contact" density="full" [bare]="true" />
-          @if (p.location || zone()) {
-            <p class="contact__place">
-              <folio-icon name="pin" />
-              @if (p.location) { <span>{{ p.location }}</span> }
-              @if (zone(); as z) { <span>{{ z }}</span> }
-            </p>
+          @if (p.contact?.email; as email) {
+            <div class="ways__mail">
+              <a class="ways__email" [href]="'mailto:' + email">{{ email }}</a>
+              <button type="button" class="ways__copy" (click)="copy(email)" [attr.aria-label]="copied() ? 'Email copied' : 'Copy email'"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
+              <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
+            </div>
           }
-        </aside>
+          @if (p.contact?.phone; as phone) { <a class="ways__line" [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a> }
+          @if (p.contact?.bookingUrl; as url) { <a class="ways__line" [href]="url" rel="noopener" target="_blank"><folio-icon name="calendar" />Book a call <folio-icon class="ext" name="external" /></a> }
 
-        <div class="contact__cv">
-          @if (site.cvByEmail()) {
-            <folio-contact-forms [portfolio]="p" part="cv" />
-          } @else {
-            <a class="folio-link" routerLink="/cv" [queryParams]="site.carried()">Read the CV <folio-icon name="arrow" /></a>
+          @if (socials().length) {
+            <ul class="ways__social" aria-label="Elsewhere">
+              @for (s of socials(); track s.url) {
+                <li><a class="ways__tile" [href]="s.url" rel="me noopener" target="_blank" [attr.aria-label]="s.name" [attr.title]="s.name">
+                  @if (s.brand) { <folio-brand [icon]="s.brand" [name]="s.name" /> } @else { <span class="tile"><folio-icon name="external" /></span> }
+                </a></li>
+              }
+            </ul>
           }
+
+          <dl class="facts">
+            @if (p.location) { <div><dt>Based in</dt><dd><folio-local-time /></dd></div> }
+            <div><dt>CV</dt><dd><a class="folio-link" routerLink="/cv" [queryParams]="site.carried()">Read it online <folio-icon name="arrow" /></a></dd></div>
+          </dl>
         </div>
+
+        @if (accepts()) {
+          <div class="forms">
+            <folio-contact-forms class="card" [portfolio]="p" [about]="about()" part="note" [simple]="true" />
+            @if (site.cvByEmail()) {
+              <folio-contact-forms class="card" [portfolio]="p" part="cv" />
+            }
+          </div>
+        }
       </div>
     } @else {
-      <folio-page-state [problem]="site.problem()" loading="Loading the contact details" shape="contact" />
+      <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the contact details" shape="contact" /></div>
     }
   `,
   styles: `
-    :host {
-      display: block;
-      max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
-      margin-inline: auto;
-      padding-inline: var(--folio-gutter);
-      padding-block-end: var(--folio-section);
-    }
-    .contact__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-5); max-inline-size: 46rem; }
-    .contact__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); }
-    .contact__lead { margin: 0; display: flex; align-items: baseline; gap: var(--folio-space-2); font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); text-wrap: pretty; }
-    .contact__dot { display: none; }
-    .contact__dot--on { display: inline-block; flex-shrink: 0; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-horizon-glow); translate: 0 -0.15em; }
+    :host { display: block; padding-block-end: 24px; }
+    .contact { display: grid; gap: 32px; padding-block: 12px 0; align-items: start; }
+    @media (min-width: 960px) { .contact { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding-block-start: 36px; } .contact--solo { grid-template-columns: minmax(0, 1fr); } }
 
-    .contact__grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'reach' 'form' 'cv';
-      gap: var(--folio-section) var(--folio-space-6);
-      padding-block-start: var(--folio-space-5);
-      border-block-start: 1px solid var(--folio-border);
-    }
-    .contact__form { grid-area: form; }
-    .contact__reach { grid-area: reach; display: grid; gap: var(--folio-space-4); align-content: start; min-inline-size: 0; }
-    .contact__cv { grid-area: cv; min-inline-size: 0; }
-    .contact__grid--solo { grid-template-areas: 'reach' 'cv'; }
+    /* ---- the ways ------------------------------------------------------------------------- */
+    .ways { display: grid; gap: 20px; justify-items: start; min-inline-size: 0; }
+    .ways__title { margin: 0; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--folio-text-title); }
+    .ways__lead { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 44ch; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem); line-height: 1.5; color: var(--folio-text-muted); text-wrap: pretty; }
+    .dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 8px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
+    .dot--off { background: var(--folio-text-faint); box-shadow: none; }
 
-    @media (min-width: 960px) {
-      .contact__grid {
-        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-        grid-template-rows: auto 1fr;
-        grid-template-areas: 'form reach' 'form cv';
-        row-gap: var(--folio-space-6);
-      }
-      .contact__grid--solo { grid-template-rows: auto; grid-template-areas: 'reach cv'; }
-      .contact__reach, .contact__cv { padding-inline-start: var(--folio-space-5); border-inline-start: 1px solid var(--folio-border); }
-      .contact__grid--solo .contact__reach { padding-inline-start: 0; border-inline-start: 0; }
-    }
+    .ways__mail { display: flex; align-items: center; gap: 6px; min-inline-size: 0; max-inline-size: 100%; }
+    .ways__email { min-inline-size: 0; font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem); font-weight: 500; letter-spacing: -0.02em; color: var(--folio-text-title); text-decoration: none; overflow-wrap: anywhere; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .ways__email:hover { color: var(--folio-accent); }
+    .ways__email:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 4px; }
+    .ways__copy { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--folio-text-muted); cursor: pointer; flex: none; transition: background-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
+    .ways__copy folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .ways__copy:hover { background: var(--folio-raised); color: var(--folio-text-title); }
+    .ways__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .ways__line { display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; color: var(--folio-text-title); font-size: 0.9375rem; font-weight: 500; text-decoration: none; }
+    .ways__line folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; color: var(--folio-text-muted); } .ways__line .ext { inline-size: 14px; block-size: 14px; }
+    .ways__line:hover { color: var(--folio-accent); }
+    .ways__social { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
+    .ways__tile { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .ways__tile:hover { translate: 0 -1px; } .ways__tile:hover folio-brand, .ways__tile:hover .tile { border-color: var(--folio-control); }
+    .ways__tile:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
+    .tile folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .facts { display: grid; gap: 10px; margin: 12px 0 0; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); inline-size: 100%; max-inline-size: 26rem; }
+    .facts div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; font-size: 0.9375rem; }
+    .facts dt { color: var(--folio-text-faint); } .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
+    .facts folio-local-time { font-size: 0.8125rem; }
 
-    .contact__place { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .contact__place folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
-    .contact__place span + span::before { content: '·'; margin-inline-end: var(--folio-space-2); color: var(--folio-text-faint); }
+    /* ---- the form, in a card ------------------------------------------------------------- */
+    .forms { display: grid; gap: 20px; min-inline-size: 0; }
+    .card { display: block; padding: 20px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); }
+    @media (min-width: 600px) { .card { padding: 28px; } }
   `
 })
 export class ContactPage {
   readonly site = inject(SiteStore);
   private readonly seo = inject(SeoWriter);
-
-  /** The owner's Contact section if there is one - its title - or a stand-in for the page. */
-  readonly section = computed<PortfolioSection>(() =>
-    this.site.sections().find(s => s.kind === 'Contact') ?? { kind: 'Contact', key: 'contact', order: 0, isVisible: true }
-  );
 
   /** `?about=` a piece's slug: the reader came from its case study to say something about it. */
   readonly about = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map(q => q.get('about'))), { initialValue: null });
@@ -138,21 +135,24 @@ export class ContactPage {
     return said ? (/[.!?…]$/.test(said) ? said : `${said}.`) : '';
   });
 
-  /**
-   * "UTC+4", from the site's time zone when the public settings carry one. Computed for the
-   * moment the page is drawn, so summer time is right on the day it is read.
-   */
-  readonly zone = computed(() => {
-    const tz = (this.site.settings() as (PublicSite & { timeZone?: string | null }) | null)?.timeZone;
-    if (!tz) return null;
+  readonly socials = computed(() =>
+    (this.site.portfolio()?.contact?.socials ?? []).map(s => ({
+      url: s.url, name: s.label || socialName(s.kind, s.url), brand: brandKey(s.kind, s.url)
+    })));
+
+  readonly copied = signal(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async copy(email: string): Promise<void> {
     try {
-      const part = new Intl.DateTimeFormat('en', { timeZone: tz, timeZoneName: 'shortOffset' })
-        .formatToParts(new Date()).find(x => x.type === 'timeZoneName')?.value ?? '';
-      return part.replace(/^GMT/, 'UTC') || null;
+      await navigator.clipboard.writeText(email);
+      this.copied.set(true);
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      return null;
+      // No clipboard (an insecure origin, a refused permission): the address is on screen to select.
     }
-  });
+  }
 
   constructor() {
     effect(() => {

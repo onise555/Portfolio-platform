@@ -49,7 +49,7 @@ export type NoteMode = 'note' | 'reference';
   template: `
     @if (part() !== 'cv' && policy().acceptsFeedback) {
       <section class="block" aria-labelledby="note-title">
-        <h2 class="block__title" id="note-title">Write to me</h2>
+        <h2 class="block__title" [class.block__title--card]="simple()" id="note-title">{{ simple() ? (mode() === 'reference' ? 'A reference' : 'Write to me') : 'Write to me' }}</h2>
 
         @if (noteState() === 'sent') {
           <div class="done" role="status" tabindex="-1" #noteDone>
@@ -60,7 +60,7 @@ export type NoteMode = 'note' | 'reference';
           </div>
         } @else {
           <form #noteForm class="form" [formGroup]="note" (ngSubmit)="sendNote()" (focusin)="started('note')" novalidate>
-            <fieldset class="modes">
+            <fieldset class="modes" [class.modes--hidden]="simple() && !about()">
               <legend class="folio-field__label">What are you writing?</legend>
               <div class="segments">
                 <label class="segment" [class.segment--on]="mode() === 'note'">
@@ -256,6 +256,9 @@ export type NoteMode = 'note' | 'reference';
 
     /* The two modes as a segmented control: one edge around both, the chosen one in ink. */
     .modes { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+    /* The Contact page's one form: a note, and the switch stays away until a piece is named. */
+    .modes--hidden { display: none; }
+    .block__title--card { font-size: 1.25rem; letter-spacing: -0.02em; }
     .modes legend { padding: 0; margin-block-end: 6px; }
     .segments {
       display: inline-grid;
@@ -340,6 +343,8 @@ export class ContactForms {
   readonly about = input<string | null>(null);
   /** Which form this instance draws: the note, the CV request, or both. */
   readonly part = input<'note' | 'cv' | 'both'>('both');
+  /** The Contact page's form: one note, no mode switch unless a piece is named (`about`). */
+  readonly simple = input(false);
 
   private readonly noteForm = viewChild<ElementRef<HTMLFormElement>>('noteForm');
   private readonly cvForm = viewChild<ElementRef<HTMLFormElement>>('cvForm');
