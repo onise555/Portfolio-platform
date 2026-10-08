@@ -149,6 +149,8 @@ export class SectionHost {
   readonly density = input<'teaser' | 'full'>('teaser');
   /** The kinds this page hosts. Empty means all of them. */
   readonly only = input<readonly SectionKind[]>([]);
+  /** Draw a default section for each part of the person the owner filled in but never made a section for (About does; Home asks for it). */
+  readonly defaults = input(false);
 
   /** Draw the in-page index above the sections (About), when there are two or more to move between. */
   readonly index = input(false);
@@ -217,7 +219,7 @@ export class SectionHost {
     // A kind the owner made and hid stays hidden; only a kind with no section at all is added -
     // and only on the full profile (About). Home is a teaser: it shows what the owner put there,
     // and the CV-shaped lists stay one click away instead of doubling its length.
-    for (const kind of this.density() === 'full' ? DEFAULT_KINDS : []) {
+    for (const kind of this.density() === 'full' || this.defaults() ? DEFAULT_KINDS : []) {
       if (made.has(kind)) continue;
       const at = list.reduce((last, s, i) => (rank(s.kind) < rank(kind) ? i : last), -1);
       list.splice(at + 1, 0, { kind, key: `default-${kind.toLowerCase()}`, order: 0, isVisible: true });

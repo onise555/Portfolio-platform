@@ -182,7 +182,7 @@ function firstSentence(text: string | null | undefined): string | null {
           }
 
           @default {
-            <folio-section-host class="folio-container" [portfolio]="p" density="teaser" [only]="[b]" />
+            <folio-section-host class="folio-container" [portfolio]="p" density="teaser" [defaults]="true" [only]="[b]" />
           }
         }
       }
@@ -411,18 +411,45 @@ export class Home {
   }
 
   /**
-   * The owner's visible sections for this face, in their order, one block per kind. About is
-   * the opening's, Contact the footer's. With no sections made yet: the work and a reference.
+   * The owner's visible sections for this face, in their order, one block per kind - and, after
+   * them, every part of the person the owner filled in but never made a section for (experience,
+   * education, certificates, awards, languages), so nothing the profile holds is missing from
+   * Home. About is the opening's, Contact the footer's. A kind the owner made and hid stays hidden.
    */
   readonly blocks = computed<SectionKind[]>(() => {
     const lens = this.site.lens();
-    const kinds = this.site.sections()
+    const owned = this.site.sections();
+    const made = new Set(owned.map(s => s.kind as SectionKind));
+    const kinds = owned
       .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)))
-      .map(s => s.kind as SectionKind)
-      .filter(k => k !== 'Contact' && k !== 'About');
-    const unique = [...new Set(kinds)];
-    return unique.length ? unique : ['Work', 'Testimonials'];
+      .map(s => s.kind as SectionKind);
+    const order: SectionKind[] = ['Work', 'Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
+    const rank = (k: string) => order.indexOf(k as SectionKind);
+    // A part the owner never made a section for takes its usual place among the ones they did.
+    const list: SectionKind[] = [...new Set(kinds)];
+    for (const kind of order) {
+      if (made.has(kind)) continue;
+      const at = list.reduce((last, k, i) => (rank(k) < rank(kind) ? i : last), -1);
+      list.splice(at + 1, 0, kind);
+    }
+    return list.filter(k => k !== 'Contact' && k !== 'About').filter(k => this.hasContent(k));
   });
+
+  /** Whether a kind has anything for this reader, after the face's filter - an empty block is not drawn. */
+  private hasContent(kind: SectionKind): boolean {
+    const p = this.site.portfolio();
+    if (!p) return false;
+    switch (kind) {
+      case 'Experience': return p.experience.some(e => this.site.shows(e.disciplineIds));
+      case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
+      case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));
+      case 'Awards': return this.site.awards().length > 0;
+      case 'Languages': return p.languages.length > 0;
+      case 'Skills': return this.stack().length > 0;
+      case 'Testimonials': return !!this.reference();
+      default: return true;
+    }
+  }
 
   /** The face's pieces on the ring, nine at most, each with its cover and its mono line. */
   readonly ringItems = computed<RingItem[]>(() =>

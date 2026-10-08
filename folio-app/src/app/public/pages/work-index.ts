@@ -1,9 +1,8 @@
-import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Icon, Ring, RingItem } from 'design';
-import { cardCover } from '../media/cover';
+import { Icon } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, WorkItemSummary } from '../../core/api/models';
@@ -33,7 +32,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkRows, RouterLink, PageState, Icon, Ring, NgTemplateOutlet],
+  imports: [WorkRows, RouterLink, PageState, Icon, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'folio-container' },
   template: `
@@ -47,15 +46,10 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         }
       </div>
       <nav class="index__views" aria-label="Show the work as">
-        <a class="folio-chip" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null"><folio-icon name="menu" />List</a>
-        <a class="folio-chip" routerLink="/work" [queryParams]="{ view: 'grid' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />Grid</a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />Grid</a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null"><folio-icon name="menu" />List</a>
       </nav>
     </header>
-
-    <!-- The ring: the face's work turning, before the index narrows it. -->
-    @if (!filtered() && ringItems().length > 2) {
-      <folio-ring class="index__ring" [items]="ringItems()" label="The work" open="Open" />
-    }
 
     <ng-template #pillsOf let-group>
       @for (pill of group.pills; track pill.label) {
@@ -204,24 +198,28 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       font-variant-numeric: tabular-nums;
     }
     .index__count--sk { display: inline-block; block-size: 1.1em; inline-size: 5rem; }
-    .index__views { display: flex; gap: 8px; }
-    .index__ring { display: block; margin-block: 0 40px; }
+    /* The view: a segmented control, the chosen one on the surface pill. */
+    .index__views { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--folio-raised); }
+    .index__view {
+      display: inline-flex; align-items: center; gap: 6px;
+      block-size: 32px; padding: 0 12px;
+      border-radius: 8px;
+      color: var(--folio-text-muted);
+      font-size: 0.875rem; font-weight: 500; text-decoration: none;
+      transition: color var(--folio-duration-small) var(--folio-ease), background-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .index__view folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; }
+    .index__view:hover { color: var(--folio-text-title); }
+    .index__view[aria-current] { background: var(--folio-surface); color: var(--folio-text-title); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+    .index__view:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
-    /* ---- the bar: glass, under the header, the gutter wide ------------------------------------ */
+    /* ---- the bar: the filters between two hairlines, on the paper ----------------------------- */
     .index__bar {
-      position: sticky;
-      inset-block-start: var(--folio-header-height);
-      z-index: 5;
-      margin-inline: calc(-1 * var(--folio-gutter));
-      margin-block-end: 24px;
-      padding: 12px var(--folio-gutter);
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge);
+      margin-block-end: 28px;
+      padding: 16px 0;
       border-block: 1px solid var(--folio-border);
     }
-    @media (min-width: 960px) { .index__bar { margin-block-end: 32px; } }
+    @media (min-width: 960px) { .index__bar { margin-block-end: 36px; padding: 18px 0; } }
 
     .filters--wide { display: none; }
     .filters--narrow { display: flex; align-items: center; gap: 8px; }
@@ -230,7 +228,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       .filters--narrow { display: none; }
     }
     .filters__group { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 12px; }
-    .filters__label { margin: 0; font-family: var(--folio-font-text); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-muted); }
+    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--folio-text-faint); }
     .filters__pills, .sheet__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
     .filters__clear { justify-self: end; }
 
@@ -328,9 +326,9 @@ export class WorkIndex {
     facet: q.get('facet'),
     discipline: q.get('discipline'),
     tag: q.get('tag'),
-    view: q.get('view') === 'grid' ? 'grid' as const : 'list' as const,
+    view: q.get('view') === 'list' ? 'list' as const : 'grid' as const,
     page: Math.max(1, Number(q.get('page') ?? '1') || 1)
-  }))), { initialValue: { facet: null, discipline: null, tag: null as string | null, view: 'list' as const, page: 1 } });
+  }))), { initialValue: { facet: null, discipline: null, tag: null as string | null, view: 'grid' as const, page: 1 } });
 
   readonly facet = computed(() => this.query().facet);
   readonly discipline = computed(() => this.query().discipline);
@@ -350,32 +348,6 @@ export class WorkIndex {
     ),
     { initialValue: null }
   );
-
-  private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-
-  /** The face's pieces on the ring, twelve at most, each with its cover and its mono line. */
-  readonly ringItems = computed<RingItem[]>(() =>
-    (this.everything()?.items ?? []).slice(0, 12).map(item => {
-      const c = cardCover(item.coverImage, this.inBrowser);
-      const q = Object.entries(this.site.carried()).filter((e): e is [string, string] => !!e[1]);
-      return {
-        id: item.id,
-        title: item.title,
-        summary: item.summary,
-        href: `/work/${item.slug}` + (q.length ? '?' + new URLSearchParams(q).toString() : ''),
-        meta: [
-          item.facets.map(f => label(FACET, f)).join(' · ') || null,
-          item.publishedAt?.slice(0, 4) ?? null,
-          this.site.disciplineNames(item.disciplineIds)[0] ?? null
-        ].filter((m): m is string => !!m).join(' · '),
-        coverUrl: c?.url ?? null,
-        coverAlt: c?.alt ?? '',
-        coverWidth: c?.width ?? null,
-        coverHeight: c?.height ?? null,
-        coverSources: c?.sources ?? [],
-        color: c?.color ?? null
-      };
-    }));
 
   /** The kinds published under this face, in the vocabulary's order; the chosen one always stays. */
   readonly facets = computed(() => {

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiProblem } from '../core/api/models';
 import { PasskeySignIn } from './account/passkey-sign-in';
 import { AdminSession } from './admin-session';
 import { TOO_MANY } from './auth/auth-api';
 import { AuthFrame, GATE_STYLES } from './auth/auth-frame';
+import { ForgotPassword } from './auth/forgot-password';
 import { PasswordField } from './auth/password-field';
 
 /** The second step's code: six digits. */
@@ -25,11 +26,11 @@ const CODE = /^\d{6}$/;
  */
 @Component({
   selector: 'folio-admin-login',
-  imports: [ReactiveFormsModule, RouterLink, PasskeySignIn, PasswordField, AuthFrame],
+  imports: [ReactiveFormsModule, PasskeySignIn, PasswordField, AuthFrame, ForgotPassword],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
-    <folio-auth-frame>
+    <folio-auth-frame [flipped]="forgot()">
       <form class="gate__form panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <header class="gate__head">
           <h1 class="gate__title">Sign in</h1>
@@ -65,7 +66,7 @@ const CODE = /^\d{6}$/;
           <p class="note note--bad login__problem" role="alert">{{ p }}
             @if (misses() >= 2) {
               After several wrong tries an account is locked for a while, even to the right password.
-              Not sure of it? <a routerLink="/admin/forgot" [queryParams]="{ email: form.controls.email.value }">Reset it</a>.
+              Not sure of it? <button type="button" class="login__reset" (click)="forgot.set(true)">Reset it</button>.
             }
           </p>
         }
@@ -73,17 +74,20 @@ const CODE = /^\d{6}$/;
         <button class="button gate__submit" type="submit" [disabled]="form.invalid || busy()" [attr.aria-busy]="busy() || null">{{ busy() ? 'Signing in…' : needsCode() ? 'Continue' : 'Sign in' }}</button>
         <folio-passkey-sign-in [conditional]="true" (signedIn)="landed()" />
         <div class="gate__ways">
-          <a class="gate__link" routerLink="/admin/forgot" [queryParams]="{ email: form.controls.email.value || null }">Forgot your password?</a>
+          <button type="button" class="gate__link gate__link--button" (click)="forgot.set(true)">Forgot your password?</button>
         </div>
       </form>
+
+      <!-- The back of the card: the forgotten-password form, turned round by the link above. -->
+      <folio-admin-forgot back [embedded]="true" [prefill]="form.controls.email.value || null" (backToSignIn)="forgot.set(false)" />
     </folio-auth-frame>
   `,
   styles: [GATE_STYLES, `
     .login__code { max-inline-size: 10rem; letter-spacing: 0.2em; font-size: 1.0625rem; }
     .check.login__keep { align-items: flex-start; padding-block: 12px; min-block-size: 0; }
     .check.login__keep .note { display: block; font-size: 0.8125rem; color: var(--folio-text-faint); }
-    .login__problem { padding: 10px 14px; border-radius: var(--folio-radius-control, 8px); background: var(--admin-danger-soft); }
-    .login__problem a { color: inherit; }
+    .login__problem { padding: 10px 14px; border-radius: var(--folio-radius-control, 10px); background: var(--admin-danger-soft); }
+    .login__reset { padding: 0; border: 0; background: none; font: inherit; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   `]
 })
 export class AdminLogin {
@@ -107,6 +111,8 @@ export class AdminLogin {
   readonly busy = signal(false);
   readonly problem = signal<string | null>(null);
   readonly needsCode = signal(false);
+  /** The card turned over to the forgotten-password form. */
+  readonly forgot = signal(false);
   /** Wrong email-or-password answers in a row; the lock hint shows from the second. */
   readonly misses = signal(0);
 
