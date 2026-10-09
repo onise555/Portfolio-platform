@@ -54,7 +54,8 @@ public static class WorkItemProjection
     /// The owner's own view: nothing withheld, because it is all theirs.
     /// </summary>
     /// <summary>The owner sees their own page whole, whoever it was written for.</summary>
-    public static WorkItemDto ToOwnerDto(WorkItem w) => ToDto(w, asOwner: true);
+    public static WorkItemDto ToOwnerDto(WorkItem w, IReadOnlyList<MediaRefDto>? media = null) =>
+        ToDto(w, asOwner: true, media: media);
 
     /// <summary>
     /// What a visitor sees. The default, and deliberately the safe one: a provenance step marked

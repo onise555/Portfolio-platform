@@ -251,7 +251,7 @@ public static class PortfolioEndpoints
             user.Guarded(actor => h.Ask(new GetOwnerCountsQuery(actor, id), ct)))
             .WithName("GetOwnerCounts")
             .Produces<OwnerCountsDto>(StatusCodes.Status200OK)
-            .WithSummary("How many pieces (outside the bin), media files and pages there are, how much "
+            .WithSummary("How many pieces there are outside the bin and in it, media files and pages, how much "
                          + "feedback waits for a decision, how many share links are live, and - for an "
                          + "administrator, null for anybody else - how many deliveries stopped and wait "
                          + "for a person.");

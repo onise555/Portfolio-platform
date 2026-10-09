@@ -8,23 +8,31 @@ namespace Folio.Application.Work;
 
 public sealed record GetWorkItemByIdQuery(Guid ActorId, Guid WorkItemId) : IQuery<WorkItemDto>;
 
+/// <summary>
+/// The owner's own copy of a piece, private steps included, with every file it points at
+/// resolved (`media`) - the cover, the blocks' pictures, a film's clip - as the public read has
+/// them. Without them the editor had an id for its cover and nothing to draw it from, and said
+/// "No cover yet" over a piece that had one.
+/// </summary>
 public sealed class GetWorkItemByIdHandler : IQueryHandler<GetWorkItemByIdQuery, WorkItemDto>
 {
     private readonly IWorkItemRepository _work;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IMediaAssetRepository _media;
 
-    public GetWorkItemByIdHandler(IWorkItemRepository work, IPortfolioRepository portfolios)
+    public GetWorkItemByIdHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IMediaAssetRepository media)
     {
         _work = work;
         _portfolios = portfolios;
+        _media = media;
     }
 
     public async Task<Result<WorkItemDto>> Handle(GetWorkItemByIdQuery q, CancellationToken ct)
     {
         var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
-        return loaded.IsFailure
-            ? Result<WorkItemDto>.Fail(loaded.Error)
-            : Result<WorkItemDto>.Ok(WorkItemProjection.ToOwnerDto(loaded.Value));
+        if (loaded.IsFailure) return Result<WorkItemDto>.Fail(loaded.Error);
+        var media = await MediaRefs.Resolve(_media, loaded.Value.MediaReferences(), ct);
+        return Result<WorkItemDto>.Ok(WorkItemProjection.ToOwnerDto(loaded.Value, media));
     }
 }
 

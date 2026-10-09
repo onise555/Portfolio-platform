@@ -1949,7 +1949,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How many pieces (outside the bin), media files and pages there are, how much feedback waits for a decision, how many share links are live, and - for an administrator, null for anybody else - how many deliveries stopped and wait for a person. */
+        /** How many pieces there are outside the bin and in it, media files and pages, how much feedback waits for a decision, how many share links are live, and - for an administrator, null for anybody else - how many deliveries stopped and wait for a person. */
         get: operations["GetOwnerCounts"];
         put?: never;
         post?: never;
@@ -5242,6 +5242,8 @@ export interface components {
             shareLinksActive: number;
             /** Format: int32 */
             deliveriesParked?: number | null;
+            /** Format: int32 */
+            binned: number;
         };
         OwnerReplyDto: {
             text: string;

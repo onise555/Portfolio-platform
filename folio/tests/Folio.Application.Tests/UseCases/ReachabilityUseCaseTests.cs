@@ -99,7 +99,7 @@ public static class ReachabilityUseCaseTests
             }), default),
             "awards replaced");
 
-        var read = new Folio.Application.Work.GetWorkItemByIdHandler(w.Work, w.Portfolios);
+        var read = new Folio.Application.Work.GetWorkItemByIdHandler(w.Work, w.Portfolios, w.Media);
         var dto = await read.Handle(new Folio.Application.Work.GetWorkItemByIdQuery(owner, item.Value), default);
         Check.True(dto.Value.Awards.Count == 2 && dto.Value.Awards[0].Title == "Best Game",
             "awards reach the wire, newest first");

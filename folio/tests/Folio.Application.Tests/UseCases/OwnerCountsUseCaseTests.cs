@@ -36,13 +36,18 @@ public static class OwnerCountsUseCaseTests
         Seed(w, admin.Id, mine.Id, theirs.Id, owner.Id);
 
         var outbox = new TwoParked();
-        var counts = new GetOwnerCountsHandler(w.Portfolios, w.Work, w.Media, w.Pages, w.Feedback, w.Links,
+        var binned = Some.WorkItem().In(mine.Id).Titled("An old idea").At("old-idea").Build();
+        Check.Ok(binned.Bin(w.Clock), "a fourth piece goes to the bin");
+        w.Work.Items[binned.Id] = binned;
+
+        var counts = new GetOwnerCountsHandler(w.Portfolios, w.Work, w.Binned, w.Media, w.Pages, w.Feedback, w.Links,
             w.Users, outbox, w.Clock);
 
         var asAdmin = await counts.Handle(new GetOwnerCountsQuery(admin.Id.Value, mine.Id.Value), default);
         Check.Ok(asAdmin, "the owner reads the counts");
         Check.True(asAdmin.Value is { Work: 3, Media: 4, Pages: 2 },
             $"three pieces, four files and two pages - nobody else's ({asAdmin.Value.Work}, {asAdmin.Value.Media}, {asAdmin.Value.Pages})");
+        Check.True(asAdmin.Value.Binned == 1, $"and the piece in the bin is counted there, not among the work ({asAdmin.Value.Binned})");
         Check.True(asAdmin.Value.InboxWaiting == 1, "the inbox counts what waits for a decision, not what was decided");
         Check.True(asAdmin.Value.ShareLinksActive == 1, "a revoked link and an expired one are not live");
         Check.True(asAdmin.Value.DeliveriesParked == 2 && outbox.Asked == OutboxView.Parked,

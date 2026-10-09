@@ -224,6 +224,8 @@ public sealed class FakeWorkItemRepository : IWorkItemRepository
     /// </summary>
     private IEnumerable<WorkItem> Filtered(PortfolioId portfolioId, WorkFilter filter, bool publishedOnly) =>
         Items.Values.Where(w => w.PortfolioId == portfolioId
+            // The bin is not the list, as the real store's query filter has it.
+            && w.DeletedAt == null
             && (!publishedOnly || w.State == PublicationState.Published)
             && filter.Matches(w));
 

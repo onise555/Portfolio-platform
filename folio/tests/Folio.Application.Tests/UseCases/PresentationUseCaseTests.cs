@@ -154,7 +154,7 @@ public static class PresentationUseCaseTests
         Check.Ok(count, "block appended without resending the document");
         Check.True(count.Value == 3, "append returns the new block count");
 
-        var detail = await new GetWorkItemByIdHandler(w.Work, w.Portfolios)
+        var detail = await new GetWorkItemByIdHandler(w.Work, w.Portfolios, w.Media)
             .Handle(new GetWorkItemByIdQuery(owner, workItemId), default);
         Check.True(detail.Value.Blocks.Count == 3, "the item now holds three blocks");
 

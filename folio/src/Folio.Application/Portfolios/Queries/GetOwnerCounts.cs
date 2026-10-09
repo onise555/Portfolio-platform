@@ -17,13 +17,14 @@ namespace Folio.Application.Portfolios;
 public sealed record GetOwnerCountsQuery(Guid ActorId, Guid PortfolioId) : IQuery<OwnerCountsDto>;
 
 /// <summary>
-/// <paramref name="Work"/> counts every piece outside the bin, whatever its state;
+/// <paramref name="Work"/> counts every piece outside the bin, whatever its state, and
+/// <paramref name="Binned"/> the ones in it (they leave after thirty days);
 /// <paramref name="InboxWaiting"/> is feedback still waiting for a decision;
 /// <paramref name="ShareLinksActive"/> is links neither revoked nor expired;
 /// <paramref name="DeliveriesParked"/> is messages that stopped after their last retry.
 /// </summary>
 public sealed record OwnerCountsDto(
-    int Work, int Media, int Pages, int InboxWaiting, int ShareLinksActive, int? DeliveriesParked);
+    int Work, int Media, int Pages, int InboxWaiting, int ShareLinksActive, int? DeliveriesParked, int Binned = 0);
 
 public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, OwnerCountsDto>
 {
@@ -31,6 +32,7 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
 
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
+    private readonly IBinnedWorkItems _bin;
     private readonly IMediaAssetRepository _media;
     private readonly IPageRepository _pages;
     private readonly IFeedbackRepository _feedback;
@@ -40,12 +42,13 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
     private readonly IDateTimeProvider _clock;
 
     public GetOwnerCountsHandler(
-        IPortfolioRepository portfolios, IWorkItemRepository work, IMediaAssetRepository media,
+        IPortfolioRepository portfolios, IWorkItemRepository work, IBinnedWorkItems bin, IMediaAssetRepository media,
         IPageRepository pages, IFeedbackRepository feedback, IShareLinkRepository links,
         IUserRepository users, IOutboxReader outbox, IDateTimeProvider clock)
     {
         _portfolios = portfolios;
         _work = work;
+        _bin = bin;
         _media = media;
         _pages = pages;
         _feedback = feedback;
@@ -63,6 +66,8 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
 
         // One after another: the repositories share a unit of work, which takes one query at a time.
         var work = await _work.ListByPortfolio(p.Id, WorkFilter.All, publishedOnly: false, JustTheTotal, ct);
+        // The bin is small by construction - a piece leaves it after thirty days - so its list is the count.
+        var binned = await _bin.ListForPortfolio(p.Id, ct);
         var media = await _media.List(p.OwnerId, null, JustTheTotal, ct);
         var pages = await _pages.ListByPortfolio(p.Id, publishedOnly: false, ct);
         var waiting = await _feedback.CountPending(p.Id, ct);
@@ -79,6 +84,7 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
             pages.Count,
             waiting,
             links.Count(l => !l.IsPreview && l.IsActive(_clock)),
-            parked));
+            parked,
+            binned.Count));
     }
 }

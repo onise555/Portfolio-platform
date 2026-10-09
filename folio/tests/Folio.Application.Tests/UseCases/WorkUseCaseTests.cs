@@ -191,7 +191,7 @@ public static class WorkUseCaseTests
         w.Work.Items.Remove(neverPublic.Id);
 
         // And the owner, who is looking at their own copy, loses nothing.
-        var ownerRead = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
+        var ownerRead = new GetWorkItemByIdHandler(w.Work, w.Portfolios, w.Media);
         var seenByOwner = await ownerRead.Handle(new GetWorkItemByIdQuery(owner, project.Value), default);
 
         var ownerHeld = seenByOwner.Value.Facets
@@ -273,7 +273,7 @@ public static class WorkUseCaseTests
             new ListPublishedWorkQuery("onise-dev", null, null, null, null, null), default);
         Check.True(published.Value.TotalCount == 1, "visitors see published work only");
 
-        var detail = new GetWorkItemByIdHandler(w.Work, w.Portfolios);
+        var detail = new GetWorkItemByIdHandler(w.Work, w.Portfolios, w.Media);
         var dto = await detail.Handle(new GetWorkItemByIdQuery(owner, episode.Value), default);
         var filmDto = dto.Value.Facets.Single(f => f.Type == "Film").Film!;
         Check.True(filmDto.DurationSeconds == 300 && filmDto.Role == "Editor",

@@ -70,6 +70,15 @@ public static class ReadsUseCaseTests
                    && owned.Value.Items.Single(i => i.Id == piece.Id.Value).Seo is { MetaTitle: "A title for search" },
             "the SEO screen reads every piece's record from the list, not the portfolio export");
 
+        Check.Section("Work / the owner's copy names its files");
+
+        piece.SetCover(asset.Id);
+        var opened = await new GetWorkItemByIdHandler(w.Work, w.Portfolios, w.Media).Handle(
+            new GetWorkItemByIdQuery(owner.Id.Value, piece.Id.Value), default);
+        Check.True(opened.IsSuccess && opened.Value.CoverImageId == asset.Id.Value
+                   && opened.Value.Media.Any(m => m.Id == asset.Id.Value),
+            "the editor's read carries the cover among its media, so it can draw it");
+
         Check.Section("Site / whether the CV form can work");
 
         var integrations = new Integrations();
