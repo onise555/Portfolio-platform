@@ -10,6 +10,7 @@ import { PortfolioApi, problemText } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, SearchHit } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { TPipe } from '../copy-pipe';
+import { cardCover } from '../media/cover';
 
 /** Open or closed, shared by the trigger in the header and the overlay in the shell. */
 @Injectable({ providedIn: 'root' })
@@ -58,15 +59,22 @@ const PAGE_SIZE = 10;
             @if (r.totalCount === 0) {
               <p class="search__note">{{ 'Nothing published mentions “{q}”. Try a technology, a tool, a discipline or a tag.' | t: { q: query() } }}</p>
             } @else {
-              <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? ('result' | t) : ('results' | t) }}@if (r.totalPages > 1) {{{ ', page {n} of {total}' | t: { n: r.pageNumber, total: r.totalPages } }}}</p>
               @for (g of groups(); track g.kind) {
                 <h2 class="search__kind">{{ g.label }}</h2>
                 <ul class="search__list">
                   @for (h of g.hits; track h.id) {
                     <li>
-                      <a class="search__hit" [routerLink]="h.path" queryParamsHandling="preserve" (click)="close()">
-                        <span class="search__title">{{ h.title }}</span>
-                        @if (h.snippet) { <span class="search__snippet">{{ h.snippet }}</span> }
+                      <a class="search__hit" [class.search__hit--on]="h.id === activeId()" [routerLink]="h.path" queryParamsHandling="preserve"
+                         (click)="close()" (mouseenter)="activate(h.id)">
+                        <span class="search__thumb" aria-hidden="true">
+                          @if (thumb(h); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { {{ h.title.charAt(0) }} }
+                        </span>
+                        <span class="search__words">
+                          <span class="search__title">{{ h.title }}</span>
+                          @if (h.snippet) {
+                            <span class="search__snippet">@for (m of marks(h.snippet); track $index) {@if (m.hit) {<mark>{{ m.text }}</mark>} @else {{{ m.text }}}}</span>
+                          }
+                        </span>
                       </a>
                     </li>
                   }
@@ -91,6 +99,14 @@ const PAGE_SIZE = 10;
             <p class="search__note">{{ 'Two letters or more. Enter opens the first result.' | t }}</p>
           }
         </div>
+
+        <!-- The sheet's foot: the keys on the left, how many on the right. -->
+        <footer class="search__foot">
+          <span><kbd>↑↓</kbd> {{ 'Move' | t }} · <kbd>↵</kbd> {{ 'Open' | t }}</span>
+          @if (result(); as r) {
+            @if (r.totalCount) { <span>{{ r.totalCount }} {{ r.totalCount === 1 ? ('result' | t) : ('results' | t) }}@if (r.totalPages > 1) {{{ ', page {n} of {total}' | t: { n: r.pageNumber, total: r.totalPages } }}}</span> }
+          }
+        </footer>
       </section>
     }
   `,
@@ -114,27 +130,41 @@ const PAGE_SIZE = 10;
     .search__box::placeholder { color: var(--folio-text-faint); }
     .search__box::-webkit-search-cancel-button { display: none; }
     .search__form:has(.search__box:focus-visible) { box-shadow: inset 0 -2px 0 var(--folio-accent); }
-    .search__close kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; color: var(--folio-text-muted); }
+    .search__close kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-muted); }
 
     .search__results { overflow: auto; padding: var(--folio-space-2) var(--folio-space-2) var(--folio-space-3); display: grid; gap: var(--folio-space-1); align-content: start; }
     .search__note, .search__count { margin: 0; padding: var(--folio-space-2); color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     .search__note--bad { display: flex; gap: 6px; align-items: flex-start; color: var(--folio-error); }
     .search__note--bad folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
     .search__count { color: var(--folio-text-faint); padding-block-end: 0; }
-    .search__kind { margin: var(--folio-space-3) 0 0; padding-inline: var(--folio-space-2); font-size: 0.8125rem; font-weight: 600; color: var(--folio-text-faint); }
+    .search__kind { margin: var(--folio-space-3) 0 2px; padding-inline: var(--folio-space-2); font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .search__list { list-style: none; margin: 0; padding: 0; display: grid; }
     .search__hit {
-      display: grid; gap: 2px; min-block-size: 44px; padding: var(--folio-space-2);
+      display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; min-block-size: 44px; padding: 8px var(--folio-space-2);
       border-radius: var(--folio-radius-1); text-decoration: none; color: var(--folio-text-title);
       transition: background var(--folio-duration-small) var(--folio-ease);
     }
-    .search__hit:hover, .search__hit:focus-visible { background: var(--folio-raised); outline: none; }
+    .search__hit:hover, .search__hit:focus-visible, .search__hit--on { background: var(--folio-raised); outline: none; }
+    .search__thumb {
+      display: grid; place-items: center; inline-size: 40px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px;
+      background: var(--folio-ground); box-shadow: inset 0 0 0 1px var(--folio-edge, rgb(0 0 0 / 0.06));
+      font-size: 13px; font-weight: 600; color: var(--folio-text-muted);
+    }
+    .search__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    .search__words { display: grid; gap: 2px; min-inline-size: 0; }
+    .search__snippet mark { padding: 0 2px; border-radius: 3px; background: var(--folio-accent-soft, color-mix(in oklab, var(--folio-accent) 14%, transparent)); color: var(--folio-text-title); }
     .search__hit:focus-visible { box-shadow: inset 2px 0 0 var(--folio-accent); }
     .search__title { font-weight: 600; }
     .search__snippet { font-size: var(--folio-step--1); color: var(--folio-text-muted); line-height: 1.45; }
     .search__pager { display: flex; align-items: center; justify-content: space-between; gap: var(--folio-space-2); margin-block-start: var(--folio-space-3); padding-inline: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
     .search__waiting { display: grid; gap: var(--folio-space-1); padding-block-start: var(--folio-space-2); }
     .search__sk { display: grid; gap: 6px; padding: var(--folio-space-2); }
+    .search__foot {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px var(--folio-space-3);
+      border-block-start: 1px solid var(--folio-border);
+      font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint);
+    }
+    .search__foot kbd { font-family: inherit; }
   `
 })
 export class Search {
@@ -173,6 +203,28 @@ export class Search {
   readonly result = computed(() => this.loaded().result);
   readonly problem = computed(() => this.loaded().problem);
 
+  /** The hit the arrows are on - the one Enter opens; the first until the reader moves. */
+  readonly activeId = signal<string | null>(null);
+  private readonly flat = computed(() => this.groups().flatMap(g => g.hits));
+
+  activate(id: string): void { this.activeId.set(id); }
+
+  /** The query's words, marked where they appear in a snippet - the whole snippet, nothing cut. */
+  marks(text: string): { text: string; hit: boolean }[] {
+    const words = this.query().trim().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!words.length) return [{ text, hit: false }];
+    const split = new RegExp(`(${words.join('|')})`, 'gi');
+    const whole = new RegExp(`^(${words.join('|')})$`, 'i');
+    return text.split(split).filter(part => part.length).map(part => ({ text: part, hit: whole.test(part) }));
+  }
+
+  /** A piece's picture when the site has read it already; a page or a throughline shows its letter. */
+  thumb(h: SearchHit): string | null {
+    if (h.kind !== 'work') return null;
+    const w = this.site.work().find(x => x.id === h.id);
+    return w?.coverImage ? cardCover(w.coverImage, true)?.url ?? null : null;
+  }
+
   /** The hits by kind, in the order the API ranked the first of each. */
   readonly groups = computed<Group[]>(() => {
     const groups = new Map<string, Group>();
@@ -186,6 +238,8 @@ export class Search {
 
   constructor() {
     // Opening remembers where focus was, puts it in the box, and starts from the first page.
+    // A new answer puts the arrows back on its first hit.
+    effect(() => this.activeId.set(this.flat()[0]?.id ?? null));
     effect(() => {
       if (!this.state.open()) return;
       this.returnTo = this.document.activeElement as HTMLElement | null;
@@ -199,10 +253,10 @@ export class Search {
     this.page.set(1);
   }
 
-  /** Enter: the first hit, if there is one. */
+  /** Enter: the hit the arrows are on - the first, if the reader has not moved. */
   first(e: Event): void {
     e.preventDefault();
-    const hit = this.result()?.items[0];
+    const hit = this.flat().find(h => h.id === this.activeId()) ?? this.flat()[0];
     if (!hit) return;
     this.close();
     void this.router.navigateByUrl(hit.path);
@@ -242,6 +296,15 @@ export class Search {
       return;
     }
     if (e.key === 'Escape' && this.state.open()) this.close();
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.state.open()) {
+      const list = this.flat();
+      if (!list.length) return;
+      e.preventDefault();
+      const at = Math.max(0, list.findIndex(h => h.id === this.activeId()));
+      const next = e.key === 'ArrowDown' ? Math.min(list.length - 1, at + 1) : Math.max(0, at - 1);
+      this.activeId.set(list[next].id);
+      setTimeout(() => this.dialog()?.nativeElement.querySelector('.search__hit--on')?.scrollIntoView({ block: 'nearest' }));
+    }
   }
 }
 

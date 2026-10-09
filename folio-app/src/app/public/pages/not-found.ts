@@ -7,7 +7,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { SiteStore } from '../../core/site/site';
-import { SearchState } from '../search/search';
 import { TPipe } from '../copy-pipe';
 
 /** How many redirects one miss may follow before it is admitted as a miss. */
@@ -41,18 +40,13 @@ const MAX_HOPS = 3;
     } @else {
       <section class="nf" aria-labelledby="nf-title">
         <p class="nf__code">404</p>
-        <h1 class="nf__title" id="nf-title">{{ 'Nothing at this address.' | t }}</h1>
-        <p class="nf__text">{{ 'It may have moved, or it was never written. Search the work, or go on from here.' | t }}</p>
+        <h1 class="nf__title" id="nf-title">{{ 'There is no page here.' | t }}</h1>
+        <p class="nf__text">{{ 'The link may be old, or the piece was taken down. The work is still where it was.' | t }}</p>
+        <!-- The sheet's 404 (section 11): one sentence, the way on, and home. -->
         <div class="nf__actions">
-          <button type="button" class="folio-button folio-button--primary" (click)="search.open.set(true)" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-            <folio-icon name="search" />{{ 'Search the work' | t }}
-          </button>
+          <a class="folio-button folio-button--primary" routerLink="/work" [queryParams]="site.carried()">{{ 'See the work' | t }} <folio-icon name="arrow" /></a>
+          <a class="folio-button folio-button--secondary" routerLink="/" [queryParams]="site.carried()">Home</a>
         </div>
-        <nav class="nf__links" [attr.aria-label]="'Onward' | t">
-          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'The work' | t }} <folio-icon name="arrow" /></a>
-          <a class="folio-link" routerLink="/about" [queryParams]="site.carried()">About {{ site.ownerName() ?? 'me' }} <folio-icon name="arrow" /></a>
-          <a class="folio-link" routerLink="/" [queryParams]="site.carried()">Home <folio-icon name="arrow" /></a>
-        </nav>
       </section>
     }
   `,
@@ -67,7 +61,8 @@ const MAX_HOPS = 3;
     .nf__code { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
     .nf__title { margin: 0; font-size: var(--folio-step-5); line-height: 1.05; letter-spacing: -0.025em; color: var(--folio-text-title); text-wrap: balance; }
     .nf__text { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 46ch; text-wrap: pretty; }
-    .nf__actions { margin-block-start: var(--folio-space-3); }
+    .nf__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: var(--folio-space-3); }
+    @media (max-width: 479px) { .nf__actions { inline-size: 100%; } .nf__actions > * { flex: 1 1 100%; } }
     .nf__links { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-4); margin-block-start: var(--folio-space-2); }
     .nf__links a { min-block-size: 44px; }
     .nf__sk--title { block-size: clamp(2.6rem, 6vw, 3.25rem); inline-size: min(28rem, 85%); }
@@ -76,7 +71,6 @@ const MAX_HOPS = 3;
 })
 export class NotFound {
   readonly site = inject(SiteStore);
-  readonly search = inject(SearchState);
   private readonly api = inject(PortfolioApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

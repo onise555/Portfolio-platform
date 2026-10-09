@@ -138,7 +138,7 @@ import { TPipe } from '../copy-pipe';
     .footer__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
     .footer__side { display: grid; gap: 14px; justify-items: start; }
-    @media (min-width: 760px) { .footer__side { justify-items: end; } .footer__small { padding-inline-end: 184px; } }
+    @media (min-width: 760px) { .footer__side { justify-items: end; } }
     .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
     .footer__social { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
     .footer__social:hover { translate: 0 var(--folio-hover-lift); }
@@ -173,6 +173,8 @@ import { TPipe } from '../copy-pipe';
       color: var(--folio-text-faint);
     }
     .footer__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+    /* After the base rule, so it wins: above 760 the assistant is a pill, and its corner stays clear. */
+    @media (min-width: 760px) { .footer__small { padding-inline-end: 184px; } }
     .footer__links a {
       display: inline-flex;
       align-items: center;

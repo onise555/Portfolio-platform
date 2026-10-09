@@ -41,6 +41,8 @@ export const KA: Record<string, string> = {
 
   // ---- home -----------------------------------------------------------------------------------
   'See the work': 'ნამუშევრების ნახვა',
+  'There is no page here.': 'აქ გვერდი არ არის.',
+  'The link may be old, or the piece was taken down. The work is still where it was.': 'ბმული შეიძლება ძველია, ან ნამუშევარი მოხსნილია. ნამუშევრები ისევ თავის ადგილზეა.',
   'Get in touch': 'დამიკავშირდით',
   'Selected work': 'რჩეული ნამუშევრები',
   'All': 'ყველა',
@@ -287,6 +289,8 @@ export const KA: Record<string, string> = {
   'Searching': 'ვეძებ',
   'Two letters or more. Enter opens the first result.': 'ორი ასო მაინც. Enter პირველ შედეგს ხსნის.',
   'result': 'შედეგი',
+  'Move': 'გადაადგილება',
+  'Open': 'გახსნა',
   'results': 'შედეგი',
   'This link has expired.': 'ამ ბმულს ვადა გაუვიდა.',
   'Links are sent for a while, not forever. Ask for a new one, or read the public site.': 'ბმულები დროებით იგზავნება. ითხოვეთ ახალი, ან ნახეთ საჯარო საიტი.',
