@@ -12,6 +12,17 @@ public sealed record PageVisit(string Path, int DwellMs, int MaxScroll, DateTime
 
     private static readonly char[] QueryOrFragment = ['?', '#'];
 
+    /// <summary>
+    /// The page a shared link opens, kept without its address's token. The token is the link -
+    /// whoever holds it can open what it shares - so it is never stored as a page; which link it
+    /// was is counted on the link itself, under Share links.
+    /// </summary>
+    public const string SharedLinkPage = "/s";
+
+    /// <summary>The path as a visit keeps it: a shared link's <c>/s/{token}</c> becomes <c>/s</c>.</summary>
+    public static string Scrub(string path) =>
+        path.StartsWith(SharedLinkPage + "/", StringComparison.Ordinal) ? SharedLinkPage : path;
+
     public static Result<PageVisit> Create(string? path, int dwellMs, int maxScroll, DateTimeOffset at)
     {
         if (string.IsNullOrWhiteSpace(path) || path[0] != '/')
@@ -21,10 +32,11 @@ public sealed record PageVisit(string Path, int DwellMs, int MaxScroll, DateTime
             return Result<PageVisit>.Fail(new Error("visit.path_too_long",
                 $"A path is at most {MaxPathLength} characters."));
 
-        // The path is kept and the query string is not: a search term, a share token or a
-        // campaign parameter all live after the question mark, and none of them is the page.
+        // The path is kept and the query string is not: a search term or a campaign parameter
+        // lives after the question mark, and none of them is the page. A shared link's token is
+        // in the path itself, and goes too.
         var cut = path.IndexOfAny(QueryOrFragment);
-        var bare = (cut < 0 ? path : path[..cut]).Trim();
+        var bare = Scrub((cut < 0 ? path : path[..cut]).Trim());
 
         if (dwellMs < 0)
             return Result<PageVisit>.Fail(new Error("visit.dwell_negative", "Dwell time cannot be negative."));

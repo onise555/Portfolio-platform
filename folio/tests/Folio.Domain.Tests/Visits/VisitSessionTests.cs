@@ -31,6 +31,11 @@ public static class VisitSessionTests
 
         var page = PageVisit.Create("/work/ledger?utm_source=x#top", 5_000, 80, at).Value;
         Check.True(page.Path == "/work/ledger", "the query string and fragment are not kept - they are where tokens and search terms live");
+        Check.True(PageVisit.Create("/s/4MIf4nX1DOQtk0y8LVXkrc", 5_000, 80, at).Value.Path == PageVisit.SharedLinkPage,
+            "a shared link's token is in its path, and a visit keeps the page as /s - the token is the link");
+        Check.True(PageVisit.Create("/s", 5_000, 80, at).Value.Path == "/s" && PageVisit.Create("/sitemap", 5_000, 80, at).Value.Path == "/sitemap"
+                   && PageVisit.Create("/work/s/plain", 5_000, 80, at).Value.Path == "/work/s/plain",
+            "and only a shared link's: /s itself, /sitemap and a deeper /s/ are left as they are");
         Check.True(PageVisit.Create("/work", int.MaxValue, 0, at).Value.DwellMs == PageVisit.MaxDwellMs,
             "a dwell longer than a day is a tab left open, and is capped at a day");
 

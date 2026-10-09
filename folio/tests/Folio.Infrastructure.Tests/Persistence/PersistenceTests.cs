@@ -48,6 +48,7 @@ public static class PersistenceTests
         NotificationLanguageTests.NoticeDetails();
         await CvRequestedNotificationTests.Run(harness, clock);
         await VisitPersistenceTests.Run(harness, clock, portfolioId);
+        await VisitTokenTests.Run(harness);
         await HighIntentVisitorNotificationTests.Run(harness, clock);
         await TelegramFallbackTests.Run(harness, clock);
         await TelegramButtonsTests.Run(harness, clock);

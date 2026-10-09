@@ -95,8 +95,9 @@ public static class VisitPersist
     public static readonly ValueConverter<List<PageVisit>, string> Pages =
         new ValueConverter<List<PageVisit>, string>(
             v => JsonStore.Write(v.Select(p => new PageSnap(p.Path, p.DwellMs, p.MaxScroll, p.At)).ToList()),
+            // A row written before a shared link's token was dropped reads without it.
             v => JsonStore.Read<List<PageSnap>>(v)
-                .Select(p => new PageVisit(p.Path, p.DwellMs, p.MaxScroll, p.At)).ToList());
+                .Select(p => new PageVisit(PageVisit.Scrub(p.Path), p.DwellMs, p.MaxScroll, p.At)).ToList());
 
     public static readonly ValueConverter<List<InteractionEvent>, string> Events =
         new ValueConverter<List<InteractionEvent>, string>(
@@ -114,7 +115,24 @@ public static class VisitPersist
     public static readonly ValueConverter<IReadOnlyList<RollupEntry>, string> Entries =
         new ValueConverter<IReadOnlyList<RollupEntry>, string>(
             v => JsonStore.Write(v.Select(e => new EntrySnap(e.Key, e.Count)).ToList()),
-            v => JsonStore.Read<List<EntrySnap>>(v).Select(e => new RollupEntry(e.Key, e.Count)).ToList());
+            v => Merge(JsonStore.Read<List<EntrySnap>>(v)));
+
+    /// <summary>
+    /// The entries as stored, with an old day's shared-link pages - one per token - read as the
+    /// one <c>/s</c> they are now, their counts added, most first as a top list is kept.
+    /// </summary>
+    private static List<RollupEntry> Merge(List<EntrySnap> stored)
+    {
+        if (stored.TrueForAll(e => string.Equals(e.Key, PageVisit.Scrub(e.Key), StringComparison.Ordinal)))
+            return stored.Select(e => new RollupEntry(e.Key, e.Count)).ToList();
+
+        return stored
+            .GroupBy(e => PageVisit.Scrub(e.Key), StringComparer.Ordinal)
+            .Select(g => new RollupEntry(g.Key, g.Sum(e => e.Count)))
+            .OrderByDescending(e => e.Count)
+            .ThenBy(e => e.Key, StringComparer.Ordinal)
+            .ToList();
+    }
 
     public static readonly ValueComparer<IReadOnlyList<RollupEntry>> EntriesComparer =
         new ValueComparer<IReadOnlyList<RollupEntry>>(

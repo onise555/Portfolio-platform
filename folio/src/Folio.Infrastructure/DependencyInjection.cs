@@ -320,6 +320,7 @@ public static class DependencyInjection
         // Once at start: the media projection back in step with what the pieces hold, so a rule
         // added to it reaches the rows written before the rule.
         services.AddHostedService<Persistence.Projections.MediaReferenceReconciler>();
+        services.AddHostedService<Visits.VisitTokenScrubber>();
 
         // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
         services.AddHostedService<Visits.VisitRollupJob>();
