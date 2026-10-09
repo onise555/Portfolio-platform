@@ -232,7 +232,7 @@ export class ProfileBento {
       key: 'c' + i, title: c.title, name: c.issuer, line: c.issuer, date: this.month(c.issuedOn),
       mark: c.imageId ? this.site.media().get(c.imageId) ?? null : null, brand: orgBrand(c.issuer), letters: orgLetters(c.issuer)
     })) : [];
-    const awards = this.has('Awards') ? this.site.awards().map((a, i) => ({
+    const awards = this.has('Awards') ? this.site.facedAwards().map((a, i) => ({
       // "Best Short · Tbilisi Shorts": the issuer after the title, unless the title already says it.
       key: 'a' + i, title: a.issuer && !a.title.toLowerCase().includes(a.issuer.toLowerCase()) ? `${a.title} · ${a.issuer}` : a.title, name: a.issuer,
       line: [a.note, a.workTitle ? copy('for {title}', this.site.language() ?? 'en', { title: a.workTitle }) : null].filter(Boolean).join(' · '),

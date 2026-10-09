@@ -83,7 +83,7 @@ import { copy } from '../copy';
           <folio-certificates-section [section]="s" [entries]="p.certificates" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Awards') {
-          <folio-awards-section [section]="s" [awards]="site.awards()" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
+          <folio-awards-section [section]="s" [awards]="site.facedAwards()" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
         }
         @case ('Languages') {
           <folio-languages-section [section]="s" [languages]="p.languages" [density]="density()" [class]="specClass(s)" [attr.role]="role(s)" [attr.data-emphasis]="s.lens?.emphasis" [folioMotion]="s.motion" motionTarget="items" />
@@ -240,7 +240,7 @@ export class SectionHost {
       case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
       case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));
       case 'Languages': return p.languages.length > 0;
-      case 'Awards': return this.site.awards().length > 0;
+      case 'Awards': return this.site.facedAwards().length > 0;
       case 'Skills': return p.skills.some(s => this.site.shows(s.disciplineIds));
       // Still on its way: drawn, saying so. Read and empty, or unreadable: not drawn.
       case 'Testimonials': return this.site.feedbackState() === 'loading' || this.site.testimonials().length > 0;

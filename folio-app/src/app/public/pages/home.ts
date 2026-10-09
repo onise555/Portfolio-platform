@@ -1,16 +1,16 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, untracked, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand, Icon, Ring, RingItem } from 'design';
-import { MediaRef, SectionKind, WorkItemSummary } from '../../core/api/models';
+import { MediaRef, SectionKind } from '../../core/api/models';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
 import { cardCover } from '../media/cover';
-import { AVAILABILITY, FACET, brandKey, label, socialName, workMeta } from '../sections/labels';
+import { AVAILABILITY, brandKey, label, socialName, workMeta } from '../sections/labels';
 import { forEngineers } from '../sections/hero';
 import { PlatformSection } from '../sections/platform-section';
 import { ProfileBento } from '../sections/profile-bento';
@@ -36,8 +36,8 @@ function firstSentence(text: string | null | undefined): string | null {
  * chips, so a reader chooses who they are looking at where it changes what they see.
  *
  * Then the sections the owner left visible, in their order. Work: the lead piece wide, the next
- * four two to a row, each a cover with its meta, title and one line; and, when the face has a
- * film with a clip of its own, the film edge to edge. Skills: what the owner works with, as one
+ * four two to a row, each a cover with its meta, title and one line. (The film band the sheet
+ * drew after the work was taken out at the owner's word, 2026-10-09: it broke the page's rhythm.) Skills: what the owner works with, as one
  * row of brand tiles. References: one, set large. Experience, education, certificates, awards,
  * languages: their teasers. About is not drawn twice - the bio is in the opening - and Contact is
  * the footer's. For the reader who builds things, how the site is built closes the page.
@@ -153,23 +153,6 @@ function firstSentence(text: string | null | undefined): string | null {
               }
             </section>
 
-            @if (film(); as f) {
-              <section class="film folio-band-dark" data-band="dark" aria-label="Film: {{ f.title }}">
-                <video #filmEl class="film__video" [src]="f.video.url" [attr.poster]="f.poster ?? null" muted loop playsinline preload="metadata"
-                       [attr.aria-label]="f.video.altText ?? f.title" (loadedmetadata)="startFilm()"></video>
-                <div class="film__shade" aria-hidden="true"></div>
-                <div class="film__caption folio-container">
-                  <p class="film__kind">{{ 'Film' | t }}@if (f.length) { · {{ f.length }}}</p>
-                  <p class="film__title">{{ f.title }}</p>
-                  <div class="film__actions">
-                    <a class="folio-button folio-button--primary film__watch" [routerLink]="['/work', f.slug]" [queryParams]="site.carried()">{{ 'Watch the case study' | t }} <folio-icon name="arrow" /></a>
-                    <button type="button" class="film__toggle" (click)="toggleFilm()" [attr.aria-label]="playing() ? ('Pause the film' | t) : ('Play the film' | t)">
-                      <folio-icon [name]="playing() ? 'pause' : 'play'" />
-                    </button>
-                  </div>
-                </div>
-              </section>
-            }
           }
 
           @case ('Profile') {
@@ -339,35 +322,6 @@ function firstSentence(text: string | null | undefined): string | null {
     .work__problem { display: grid; gap: 16px; justify-items: start; color: var(--folio-text-muted); }
     .work__problem p, .work__empty { margin: 0; color: var(--folio-text-muted); }
 
-    /* ---- the film ------------------------------------------------------------------------- */
-    /* The sheet's film band: 21:9 up to 620 (16:9 under 900, 4:5 on a phone), 72 below it (48). */
-    .film { position: relative; display: grid; aspect-ratio: 21 / 9; max-block-size: 620px; margin-block: 0 72px; overflow: hidden; background: var(--folio-bg); }
-    @media (max-width: 900px) { .film { aspect-ratio: 16 / 9; } }
-    @media (max-width: 600px) { .film { aspect-ratio: 4 / 5; margin-block-end: 48px; } }
-    .film__video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
-    .film__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.72) 100%); }
-    .film__caption { position: relative; align-self: end; display: grid; gap: 10px; justify-items: start; padding-block: 0 44px; }
-    @media (max-width: 600px) { .film__caption { padding-block-end: 24px; } }
-    .film__kind { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: rgb(255 255 255 / 0.72); }
-    .film__title { margin: 0; font-size: 2.75rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: #FFFFFF; }
-    @media (max-width: 900px) { .film__title { font-size: 2.125rem; } }
-    @media (max-width: 600px) { .film__title { font-size: 1.75rem; } }
-    .film__actions { display: flex; gap: 10px; align-items: center; margin-block-start: 6px; }
-    .film__watch { background: #FFFFFF; border-color: #FFFFFF; color: #0A0A0A; }
-    .film__watch:hover { background: #E4E4E4 !important; border-color: #E4E4E4 !important; color: #0A0A0A !important; }
-    .film__toggle {
-      display: inline-grid; place-items: center;
-      inline-size: 44px; block-size: 44px;
-      border-radius: 50%;
-      border: 1px solid rgb(255 255 255 / 0.35);
-      background: rgb(255 255 255 / 0.1);
-      color: #FFFFFF;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-    }
-    .film__toggle folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
-    .film__toggle:hover { background: rgb(255 255 255 / 0.2); }
-    .film__toggle:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
   `
 })
@@ -478,7 +432,7 @@ export class Home {
       case 'Experience': return p.experience.some(e => this.site.shows(e.disciplineIds));
       case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
       case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));
-      case 'Awards': return this.site.awards().length > 0;
+      case 'Awards': return this.site.facedAwards().length > 0;
       case 'Languages': return p.languages.length > 0;
       case 'Skills': return this.stack().length > 0;
       case 'Testimonials': return !!this.reference();
@@ -526,33 +480,11 @@ export class Home {
   /** The first published reference in the owner's order. */
   readonly reference = computed(() => this.site.testimonials().find(f => !!f.body) ?? null);
 
-  // ---- the film ---------------------------------------------------------------------------
-
-  /** True after the first paint, in a browser whose reader allows motion and data. */
-  private readonly motionAllowed = signal(false);
-  readonly playing = signal(true);
-  private readonly filmEl = viewChild<ElementRef<HTMLVideoElement>>('filmEl');
-
   // ---- a change of face in the opening ----------------------------------------------------
 
   private readonly tcard = viewChild<ElementRef<HTMLElement>>('tcard');
   /** On after the first change of face: from then on the new words fade in. Never on the first paint. */
   readonly faceSwapped = signal(false);
-
-  /**
-   * The first film piece whose summary carries its clip (`leadMedia`), for the band after the
-   * work - only in the browser, only when the reader allows motion and data, so the server
-   * renders the page without the video and nothing is fetched that will not play.
-   */
-  readonly film = computed(() => {
-    if (!this.motionAllowed()) return null;
-    const piece = this.site.workByLens().find((w: WorkItemSummary) => w.leadMedia?.kind === 'Video');
-    const lead = piece?.leadMedia;
-    if (!piece || !lead) return null;
-    const ms = (lead.media as MediaRef & { durationMs?: number | null }).durationMs ?? null;
-    const length = ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, '0')}` : null;
-    return { title: piece.title, slug: piece.slug, video: lead.media, poster: lead.poster?.url ?? null, length };
-  });
 
   constructor() {
     effect(() => {
@@ -593,25 +525,6 @@ export class Home {
       onCleanup(() => ro.disconnect());
     });
 
-    afterNextRender(() => {
-      const nav = globalThis.navigator as (Navigator & { connection?: { saveData?: boolean } }) | undefined;
-      if (nav?.connection?.saveData) return;
-      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      this.motionAllowed.set(true);
-    });
-  }
-
-  startFilm(): void {
-    const v = this.filmEl()?.nativeElement;
-    if (!v) return;
-    v.muted = true;
-    void v.play().then(() => this.playing.set(true), () => this.playing.set(false));
-  }
-
-  toggleFilm(): void {
-    const v = this.filmEl()?.nativeElement;
-    if (!v) return;
-    if (v.paused) { void v.play(); this.playing.set(true); } else { v.pause(); this.playing.set(false); }
   }
 
   initialsOf(name: string | null | undefined): string {

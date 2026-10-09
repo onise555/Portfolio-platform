@@ -359,6 +359,17 @@ export class SiteStore {
     { initialValue: { state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 } }
   );
   readonly work = computed(() => this.workRead().items);
+
+  /**
+   * The awards this face shows: one given for a piece shows where the piece does; the owner's own
+   * (no piece) show on every face. Until the face's pieces are read, all of them.
+   */
+  readonly facedAwards = computed(() => {
+    const all = this.awards();
+    if (this.workState() !== 'ready' || !this.disciplineIds()) return all;
+    const shown = new Set(this.work().map(w => w.id));
+    return all.filter(a => !a.workItemId || shown.has(a.workItemId));
+  });
   /** Every published piece of this face, not only the ones fetched. */
   readonly workTotal = computed(() => this.workRead().total);
   readonly workState = computed(() => this.workRead().state);

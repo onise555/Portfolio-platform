@@ -135,7 +135,7 @@ function month(iso: string | null | undefined): string {
                 }
                 @case ('Awards') {
                   <ol class="tl">
-                    @for (a of site.awards(); track $index) {
+                    @for (a of site.facedAwards(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ month(a.receivedOn) }}</span>
                         <ng-container *ngTemplateOutlet="tile; context: { $implicit: null, name: a.issuer }" />
@@ -509,7 +509,7 @@ export class About {
       case 'Experience': return this.experience().length > 0;
       case 'Education': return this.education().length > 0;
       case 'Certificates': return this.certificates().length > 0;
-      case 'Awards': return this.site.awards().length > 0;
+      case 'Awards': return this.site.facedAwards().length > 0;
       case 'Skills': return this.skillGroups().length > 0;
       case 'Languages': return p.languages.length > 0;
       case 'Testimonials': return this.site.testimonials().length > 0;
