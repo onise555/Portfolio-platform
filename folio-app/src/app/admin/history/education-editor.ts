@@ -44,12 +44,13 @@ interface SchoolRow {
       @if (phase() === 'ready') {
         <ol class="entries">
           @for (r of rows(); track r.key; let i = $index) {
-            <li class="entry">
+            <li class="entry" [class.entry--open]="isOpen(r.key)" [attr.data-entry]="r.key">
               <div class="entry__head">
-                <p class="entry__name"><span class="entry__n">{{ i + 1 }}</span><span>{{ r.program || 'New entry' }}{{ r.institution ? ' · ' + r.institution : '' }}</span></p>
+                <button type="button" class="entry__name" (click)="toggle(r.key)" [attr.aria-expanded]="isOpen(r.key)"><span class="entry__n">{{ i + 1 }}</span><span class="entry__words"><b>{{ r.program || 'New entry' }}{{ r.institution ? ' · ' + r.institution : '' }}</b>@if (meta(r); as m) { <small>{{ m }}</small> }</span>@if (flagged(i)) { <span class="entry__flag">Needs a look</span> }</button>
                 <folio-row-tools [editor]="this" [index]="i" [key]="r.key" />
               </div>
-              <div class="entry__body">
+              @if (isOpen(r.key)) {
+              <div class="entry__body entry__body--split">
                 <div class="entry__main">
                   <div class="row row--2">
                     <label class="field"><span class="field__label">Institution</span>
@@ -77,6 +78,7 @@ interface SchoolRow {
                   <folio-discipline-checks [disciplines]="disciplines()" [value]="r.disciplineIds" (changed)="patch(i, { disciplineIds: $event })" />
                 </div>
               </div>
+              }
             </li>
           } @empty {
             <li class="empty">No education yet.</li>
@@ -91,6 +93,10 @@ export class EducationEditor extends PortfolioListEditor<Education, SchoolRow> {
   readonly max = 20;
   readonly noun = 'entry';
   readonly plural = 'entries';
+
+  override meta(r: SchoolRow): string {
+    return r.start ? `${r.start.slice(0, 7)} – ${r.end ? r.end.slice(0, 7) : 'now'}` : '';
+  }
 
   protected pick(c: PortfolioAdmin['content']): Education[] { return c.education; }
 

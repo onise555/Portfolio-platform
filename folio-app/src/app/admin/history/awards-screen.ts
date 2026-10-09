@@ -1,3 +1,4 @@
+import { UnsavedPrompt } from '../shared/unsaved';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -34,11 +35,13 @@ const AWARDS_TEMPLATE = `
       @if (phase() === 'ready') {
         <ol class="entries">
           @for (r of rows(); track r.key; let i = $index) {
-            <li class="entry">
+            <li class="entry" [class.entry--open]="isOpen(r.key)" [attr.data-entry]="r.key">
               <div class="entry__head">
-                <p class="entry__name"><span class="entry__n">{{ i + 1 }}</span><span>{{ r.title || 'New award' }}{{ r.issuer ? ' · ' + r.issuer : '' }}</span></p>
+                <button type="button" class="entry__name" (click)="toggle(r.key)" [attr.aria-expanded]="isOpen(r.key)"><span class="entry__n">{{ i + 1 }}</span><span class="entry__words"><b>{{ r.title || 'New award' }}{{ r.issuer ? ' · ' + r.issuer : '' }}</b>@if (meta(r); as m) { <small>{{ m }}</small> }</span>@if (flagged(i)) { <span class="entry__flag">Needs a look</span> }</button>
                 <folio-row-tools [editor]="this" [index]="i" [key]="r.key" [movable]="false" />
               </div>
+              @if (isOpen(r.key)) {
+              <div class="entry__body">
               <div class="row row--2">
                 <label class="field"><span class="field__label">Title</span>
                   <input class="input" [value]="r.title" (input)="patch(i, { title: val($event) })" maxlength="120" required />
@@ -58,6 +61,8 @@ const AWARDS_TEMPLATE = `
               <label class="field"><span class="field__label">Note <em>which category, out of how many - {{ r.note.length }} / 300</em></span>
                 <textarea class="input input--area" rows="2" [value]="r.note" (input)="patch(i, { note: val($event) })" maxlength="300"></textarea>
                 @if (err(i, 'note'); as e) { <p class="field-error">{{ e }}</p> }</label>
+              </div>
+              }
             </li>
           } @empty {
             <li class="empty">{{ emptyText }}</li>
@@ -100,6 +105,8 @@ export class WorkAwards extends ListEditor<Award, AwardRow> {
   protected override settle(rows: AwardRow[]): AwardRow[] {
     return [...rows].sort((a, b) => b.receivedOn.localeCompare(a.receivedOn));
   }
+
+  override meta(r: AwardRow): string { return r.receivedOn ? `Received ${r.receivedOn}` : ''; }
 
   protected toRow(d: Award): Omit<AwardRow, 'key'> {
     return { title: d.title, issuer: d.issuer, receivedOn: d.receivedOn, note: d.note ?? '', url: d.url ?? '' };
@@ -162,6 +169,8 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
     return [...rows].sort((a, b) => b.receivedOn.localeCompare(a.receivedOn));
   }
 
+  override meta(r: AwardRow): string { return r.receivedOn ? `Received ${r.receivedOn}` : ''; }
+
   protected toRow(d: Award): Omit<AwardRow, 'key'> {
     return { title: d.title, issuer: d.issuer, receivedOn: d.receivedOn, note: d.note ?? '', url: d.url ?? '' };
   }
@@ -208,7 +217,6 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
     .piece__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--folio-space-2); }
     .piece__title { margin: 0; display: grid; gap: 0.1em; min-inline-size: 0; }
     .piece__title a { font-weight: 500; }
-    .ask { position: sticky; inset-block-start: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--folio-space-2); padding: var(--folio-space-3); border: 1px solid var(--folio-accent); border-radius: var(--folio-radius-2); background: var(--folio-surface); }
   `],
   template: `
     <div class="screen">
@@ -219,16 +227,6 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
         </div>
       </header>
       <folio-admin-tabs />
-
-      @if (leaving(); as answer) {
-        <div class="ask" role="alert">
-          <p class="note note--bad">Unsaved awards on {{ unsavedTitles() }}. Leave and lose them?</p>
-          <div class="actions">
-            <button type="button" class="button button--danger" (click)="answer(true)">Yes, leave</button>
-            <button type="button" class="button button--quiet" (click)="answer(false)">Stay</button>
-          </div>
-        </div>
-      }
 
       @switch (phase()) {
         @case ('loading') { <p class="empty" role="status">Reading the work…</p> }
@@ -258,7 +256,7 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
                   <div class="actions">
                     @if (unsavedIds().includes(w.id)) { <span class="state">Unsaved changes</span> }
                     <span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span>
-                    <button type="button" class="button button--quiet" (click)="toggle(w.id)" [attr.aria-expanded]="isOpen" [attr.aria-controls]="'awards-' + w.id">{{ isOpen ? 'Close' : 'Edit awards' }}</button>
+                    <button type="button" class="button button--quiet button--small" (click)="toggle(w.id)" [attr.aria-expanded]="isOpen" [attr.aria-controls]="'awards-' + w.id">{{ isOpen ? 'Close' : 'Edit awards' }}</button>
                   </div>
                 </div>
                 @if (opened().includes(w.id)) {
@@ -285,7 +283,7 @@ export class AwardsScreen implements Unsaved {
   readonly open = signal<string[]>([]);
   /** Ever opened - kept alive so closing a piece keeps its edits. */
   readonly opened = signal<string[]>([]);
-  readonly leaving = signal<((leave: boolean) => void) | null>(null);
+  private readonly prompt = inject(UnsavedPrompt);
 
   private readonly editors = viewChildren(WorkAwards);
   private readonly own = viewChild(PortfolioAwards);
@@ -316,10 +314,7 @@ export class AwardsScreen implements Unsaved {
 
   askLeave(): boolean | Promise<boolean> {
     if (!this.unsavedIds().length && !this.own()?.dirty()) return true;
-    return new Promise<boolean>(resolve => this.leaving.set(leave => {
-      this.leaving.set(null);
-      resolve(leave);
-    }));
+    return this.prompt.ask(`awards on ${this.unsavedTitles()}`);
   }
 
   private async load(portfolioId: string): Promise<void> {

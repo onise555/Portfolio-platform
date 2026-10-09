@@ -62,16 +62,17 @@ const MAX_EVIDENCE = 5;
         <ol class="entries">
           @for (r of rows(); track r.key; let i = $index) {
             @let tech = techOf(r.technologyId);
-            <li class="entry">
+            <li class="entry" [class.entry--open]="isOpen(r.key)" [attr.data-entry]="r.key">
               <div class="entry__head">
-                <p class="entry__name">
+                <button type="button" class="entry__name" (click)="toggle(r.key)" [attr.aria-expanded]="isOpen(r.key)">
                   <span class="entry__n">{{ i + 1 }}</span>
                   @if (tech) { <folio-brand [icon]="tech.icon ?? null" [name]="tech.name" /> }
-                  <span>{{ tech?.name || 'New skill' }}{{ r.level ? ' · ' + levelLabel(r.level) : '' }}</span>
-                </p>
+                  <span class="entry__words"><b>{{ tech?.name || 'New skill' }}{{ r.level ? ' · ' + levelLabel(r.level) : '' }}</b>@if (meta(r); as m) { <small>{{ m }}</small> }</span>
+                @if (flagged(i)) { <span class="entry__flag">Needs a look</span> }</button>
                 <folio-row-tools [editor]="this" [index]="i" [key]="r.key" />
               </div>
-              <div class="entry__body">
+              @if (isOpen(r.key)) {
+              <div class="entry__body entry__body--split">
                 <div class="entry__main">
                   <div class="field"><span class="field__label">Technology</span>
                     <folio-technology-picker [technologies]="technologies()" [value]="r.technologyId" [taken]="taken()" [label]="'Technology for skill ' + (i + 1)" [create]="createTechnology" (picked)="patch(i, { technologyId: $event.id })" />
@@ -112,6 +113,7 @@ const MAX_EVIDENCE = 5;
                   <folio-discipline-checks [disciplines]="disciplines()" [value]="r.disciplineIds" (changed)="patch(i, { disciplineIds: $event })" />
                 </div>
               </div>
+              }
             </li>
           } @empty {
             <li class="empty">No curated skills yet. The Skills section falls back to what the work uses.</li>
@@ -144,6 +146,12 @@ export class SkillsEditor extends PortfolioListEditor<Skill, SkillRow> {
   private readonly cited = signal<Record<string, string>>({});
 
   readonly taken = computed(() => this.rows().map(r => r.technologyId));
+
+  override meta(r: SkillRow): string {
+    const tier = this.tiers.find(t => t.value === r.tier)?.label;
+    const proof = r.evidence.length ? `${r.evidence.length} ${r.evidence.length === 1 ? 'piece' : 'pieces'} of evidence` : 'no evidence yet';
+    return [tier, proof].filter(Boolean).join(' · ');
+  }
 
   protected pick(c: PortfolioAdmin['content']): Skill[] {
     const titles: Record<string, string> = {};

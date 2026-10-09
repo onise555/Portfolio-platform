@@ -1,6 +1,8 @@
-import { Directive, computed, effect, signal, untracked } from '@angular/core';
+import { Directive, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
 import { ApiProblem } from '../../core/api/models';
+import { AdminConfirm } from '../shared/confirm';
+import { UnsavedPrompt } from '../shared/unsaved';
 
 /** Every row carries a key of its own, so moving one moves its inputs with it. */
 export interface Row { key: number }
@@ -23,8 +25,12 @@ let nextKey = 1;
  * They are shown after the first attempt to save, not while the first row is still blank. What
  * the server still refuses is shown beside the Save button that sent it.
  *
- * Leaving with unsaved changes - another admin screen, or the tab - asks first; the in-app
- * question is asked in the save bar, not in a browser dialog.
+ * Leaving with unsaved changes - another admin screen, or the tab - asks first, in the shell's
+ * dialog; so do removing an entry and undoing every change.
+ *
+ * The list reads as one line per entry (sheet section 19, "list + form"): its number, its name,
+ * a line of what it holds; the entry's form opens under its line, one at a time. A new entry
+ * opens at once, and a save refused for a field opens the first entry that needs a look.
  */
 @Directive({ host: { '(window:beforeunload)': 'beforeUnload($event)' } })
 export abstract class ListEditor<D, R extends Row> {
@@ -56,10 +62,11 @@ export abstract class ListEditor<D, R extends Row> {
   readonly busy = signal(false);
   readonly tried = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
-  readonly confirming = signal<number | null>(null);
-  readonly confirmingUndo = signal(false);
-  readonly leaving = signal<((leave: boolean) => void) | null>(null);
+  /** The entry whose form is open; the others read as one line each. */
+  readonly openKey = signal<number | null>(null);
   private readonly saved = signal<D[]>([]);
+  private readonly confirm = inject(AdminConfirm);
+  private readonly prompt = inject(UnsavedPrompt);
 
   readonly entries = computed(() => this.rows().map(r => this.toDto(r)));
   readonly dirty = computed(() => this.phase() === 'ready' && JSON.stringify(this.entries()) !== JSON.stringify(this.saved()));
@@ -71,6 +78,10 @@ export abstract class ListEditor<D, R extends Row> {
     this.rows().length > this.max ? `At most ${this.max} ${this.plural}.` : this.checkList(this.rows()));
   readonly valid = computed(() => !this.listProblem() && this.errors().every(e => Object.keys(e).length === 0));
   readonly full = computed(() => this.rows().length >= this.max);
+  /** What still stands in the way of a save, once one was tried; it goes as the fields are fixed. */
+  readonly checkNote = computed(() => (this.tried() && !this.valid()
+    ? this.listProblem() ?? 'Some fields need a look - the entries are marked above.'
+    : null));
 
   constructor() {
     effect(() => {
@@ -89,9 +100,23 @@ export abstract class ListEditor<D, R extends Row> {
     return (e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
   }
 
+  isOpen(key: number): boolean { return this.openKey() === key; }
+  toggle(key: number): void { this.openKey.update(k => (k === key ? null : key)); }
+
+  /** An entry the server would refuse, once a save was tried: its line says so while it is closed. */
+  flagged(i: number): boolean { return this.tried() && Object.keys(this.errors()[i] ?? {}).length > 0; }
+
+  /** The line under an entry's name - its dates, its level; each list says what fits. */
+  meta(_r: R): string { return ''; }
+
   add(): void {
     if (this.full()) return;
-    this.rows.update(r => [...r, { ...this.blank(), key: nextKey++ } as R]);
+    const row = { ...this.blank(), key: nextKey++ } as R;
+    this.rows.update(r => [...r, row]);
+    this.openKey.set(row.key);
+    if (typeof document !== 'undefined') {
+      setTimeout(() => document.querySelector(`[data-entry="${row.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    }
   }
 
   patch(i: number, change: Partial<R>): void {
@@ -108,15 +133,33 @@ export abstract class ListEditor<D, R extends Row> {
     });
   }
 
-  askRemove(key: number): void { this.confirming.set(key); }
+  async askRemove(key: number): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Remove this ${this.noun}?`,
+      text: `It leaves the list when the ${this.plural} are saved; until then, Undo changes brings it back.`,
+      yes: 'Remove', danger: true
+    });
+    if (yes) this.remove(key);
+  }
+
   remove(key: number): void {
     this.rows.update(rows => rows.filter(r => r.key !== key));
-    this.confirming.set(null);
+    if (this.openKey() === key) this.openKey.set(null);
+    if (!this.dirty()) this.tried.set(false);
+  }
+
+  async askUndo(): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Undo every change to the ${this.plural}?`,
+      text: 'The list goes back to how it was last saved.',
+      yes: 'Undo changes', danger: true
+    });
+    if (yes) this.undo();
   }
 
   undo(): void {
     this.rows.set(this.saved().map(d => this.keyed(d)));
-    this.confirmingUndo.set(false);
+    this.openKey.set(null);
     this.tried.set(false);
     this.note.set(null);
   }
@@ -132,7 +175,8 @@ export abstract class ListEditor<D, R extends Row> {
     this.tried.set(true);
     this.note.set(null);
     if (!this.valid()) {
-      this.note.set({ text: this.listProblem() ?? 'Some fields need attention - they are marked above.', bad: true });
+      const first = this.errors().findIndex(e => Object.keys(e).length > 0);
+      if (first >= 0) this.openKey.set(this.rows()[first].key);
       return;
     }
     this.busy.set(true);
@@ -149,13 +193,9 @@ export abstract class ListEditor<D, R extends Row> {
     }
   }
 
-  /** For the route guard: true to leave, false to stay, asked in the save bar when it matters. */
+  /** For the route guard: true to leave, false to stay, asked in the shell's dialog when it matters. */
   askLeave(): boolean | Promise<boolean> {
-    if (!this.dirty()) return true;
-    return new Promise<boolean>(resolve => this.leaving.set(leave => {
-      this.leaving.set(null);
-      resolve(leave);
-    }));
+    return this.dirty() ? this.prompt.ask(`changes to the ${this.plural}`) : true;
   }
 
   beforeUnload(e: BeforeUnloadEvent): void {
@@ -185,7 +225,7 @@ export abstract class ListEditor<D, R extends Row> {
 /** A screen that can be left with work unsent. */
 export interface Unsaved { askLeave(): boolean | Promise<boolean> }
 
-/** `canDeactivate` for every history route: asks in the screen, not in a browser dialog. */
+/** `canDeactivate` for every history route: the screen asks, in the shell's dialog. */
 export const leaveHistory: CanDeactivateFn<Unsaved> = screen => screen?.askLeave?.() ?? true;
 
 export function problemText(e: unknown): string {

@@ -45,7 +45,7 @@ interface LanguageRow {
       @if (phase() === 'ready') {
         <ol class="entries">
           @for (r of rows(); track r.key; let i = $index) {
-            <li class="entry lang">
+            <li class="entry lang" [attr.data-entry]="r.key">
               <span class="entry__n">{{ i + 1 }}</span>
               <label class="field"><span class="field__label">Language</span>
                 <select class="input" (change)="patch(i, { name: val($event) })" required>
@@ -57,7 +57,7 @@ interface LanguageRow {
                 <select class="input" (change)="patch(i, { proficiency: val($event) })">
                   @for (p of levels; track p.value) { <option [value]="p.value" [selected]="p.value === r.proficiency">{{ p.label }}</option> }
                 </select></label>
-              <folio-row-tools [editor]="this" [index]="i" [key]="r.key" />
+              <folio-row-tools [editor]="this" [index]="i" [key]="r.key" [foldable]="false" />
             </li>
           } @empty {
             <li class="empty">No languages yet.</li>

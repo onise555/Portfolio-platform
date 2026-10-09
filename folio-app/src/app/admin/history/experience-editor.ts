@@ -55,12 +55,13 @@ interface JobRow {
       @if (phase() === 'ready') {
         <ol class="entries">
           @for (r of rows(); track r.key; let i = $index) {
-            <li class="entry">
+            <li class="entry" [class.entry--open]="isOpen(r.key)" [attr.data-entry]="r.key">
               <div class="entry__head">
-                <p class="entry__name"><span class="entry__n">{{ i + 1 }}</span><span>{{ r.role || 'New job' }}{{ r.company ? ' · ' + r.company : '' }}</span></p>
+                <button type="button" class="entry__name" (click)="toggle(r.key)" [attr.aria-expanded]="isOpen(r.key)"><span class="entry__n">{{ i + 1 }}</span><span class="entry__words"><b>{{ r.role || 'New job' }}{{ r.company ? ' · ' + r.company : '' }}</b>@if (meta(r); as m) { <small>{{ m }}</small> }</span>@if (flagged(i)) { <span class="entry__flag">Needs a look</span> }</button>
                 <folio-row-tools [editor]="this" [index]="i" [key]="r.key" />
               </div>
-              <div class="entry__body">
+              @if (isOpen(r.key)) {
+              <div class="entry__body entry__body--split">
                 <div class="entry__main">
                   <div class="row row--2">
                     <label class="field"><span class="field__label">Role</span>
@@ -98,6 +99,7 @@ interface JobRow {
                   <folio-discipline-checks [disciplines]="disciplines()" [value]="r.disciplineIds" (changed)="patch(i, { disciplineIds: $event })" />
                 </div>
               </div>
+              }
             </li>
           } @empty {
             <li class="empty">No jobs yet. Add your current or most recent one first.</li>
@@ -113,6 +115,11 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
   readonly noun = 'job';
   readonly plural = 'jobs';
   readonly types = Object.entries(EMPLOYMENT).map(([value, label]) => ({ value, label }));
+
+  override meta(r: JobRow): string {
+    const when = r.start ? `${r.start.slice(0, 7)} – ${r.end ? r.end.slice(0, 7) : 'now'}` : '';
+    return [this.types.find(t => t.value === r.type)?.label, when].filter(Boolean).join(' · ');
+  }
 
   protected pick(c: PortfolioAdmin['content']): Experience[] { return c.experience; }
 
