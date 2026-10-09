@@ -92,16 +92,20 @@ function month(iso: string | null | undefined): string {
                     @for (e of experience(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ period(e.start, e.end) }}</span>
-                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.company }" />
+                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.company, tech: e.mark }" />
                         <div class="tl__body">
                           <b>{{ e.role }}</b>
                           <span class="tl__co">
-                            @if (e.companyUrl) { <a [href]="e.companyUrl" rel="noopener" target="_blank">{{ e.company }}</a> } @else { {{ e.company }} }
+                            @if (e.companyUrl) { <a [href]="e.companyUrl" rel="noopener" target="_blank">{{ e.company }} <folio-icon class="ext" name="external" /></a> } @else { {{ e.company }} }
                             @if (e.kind) { <span>{{ e.kind }}</span> }
+                            @if (e.location) { <span>{{ e.location }}</span> }
                           </span>
                           @if (e.summary) { <p>{{ e.summary }}</p> }
                           @if (e.highlights.length) {
                             <ul class="tl__points">@for (h of e.highlights; track $index) { <li>{{ h }}</li> }</ul>
+                          }
+                          @if (e.tools.length) {
+                            <p class="tl__tags" [attr.aria-label]="'Tools' | t">@for (t of e.tools; track t.id) { <span class="folio-tag">{{ t.name }}</span> }</p>
                           }
                         </div>
                       </li>
@@ -127,7 +131,7 @@ function month(iso: string | null | undefined): string {
                         <ng-container *ngTemplateOutlet="tile; context: { $implicit: c.image, name: c.issuer }" />
                         <div class="tl__body">
                           <b>@if (c.credentialUrl) { <a [href]="c.credentialUrl" rel="noopener" target="_blank">{{ c.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ c.title }} }</b>
-                          <span class="tl__co">{{ c.issuer }}</span>
+                          <span class="tl__co">{{ c.issuer }}@if (c.credentialId) { <span>{{ c.credentialId }}</span> }</span>
                         </div>
                       </li>
                     }
@@ -210,10 +214,10 @@ function month(iso: string | null | undefined): string {
       <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the profile…" unreadable="The profile could not be read just now." shape="profile" /></div>
     }
 
-    <ng-template #tile let-logo let-name="name">
+    <ng-template #tile let-logo let-name="name" let-tech="tech">
       @if (logo) {
         <span class="tile tile--img" aria-hidden="true"><folio-media [ref]="logo" sizes="36px" crop="1 / 1" /></span>
-      } @else if (brandOf(name); as b) {
+      } @else if (brandOf(name) ?? tech; as b) {
         <folio-brand class="tile tile--brand" [icon]="b" [name]="name" />
       } @else {
         <span class="tile tile--t" aria-hidden="true">{{ lettersOf(name) }}</span>
@@ -322,8 +326,11 @@ function month(iso: string | null | undefined): string {
     .tl__co a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; } .tl__co a:hover { color: var(--folio-text-title); }
     .tl__co > span::before { content: '·'; margin-inline: 8px; color: var(--folio-text-faint); }
     .tl__body p { margin: 4px 0 0; max-inline-size: 60ch; font-size: 0.9375rem; line-height: 1.55; color: var(--folio-text); }
-    .tl__points { margin: 6px 0 0; padding-inline-start: 1.1em; display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 60ch; }
+    /* The sheet's .hl: solid points 18 in, 2 apart, 14.5 in the text colour; the marks faint. */
+    .tl__points { margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; display: grid; gap: 2px; font-size: 0.90625rem; line-height: 1.55; color: var(--folio-text); max-inline-size: 60ch; }
     .tl__points li::marker { color: var(--folio-text-faint); }
+    /* The sheet's .tags under a job: its tools, 6 apart, 8 below the words. */
+    .tl__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 
     /* ---- skills: tiles in two groups ------------------------------------------------------- */
     /* Skills: the sheet's tiles, three to a row (two to 900, one on a phone), 8 apart. */
@@ -356,10 +363,10 @@ function month(iso: string | null | undefined): string {
     .ref blockquote { margin: 0; } .ref blockquote p { margin: 0; font-size: 1.03125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; }
     .ref blockquote p::before { content: '“'; } .ref blockquote p::after { content: '”'; }
     .who { display: flex; align-items: center; gap: 12px; }
-    .who__avatar { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; background: var(--folio-raised); color: var(--folio-text-title); font-weight: 600; font-size: 0.75rem; flex: none; }
+    .who__avatar { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 50%; background: var(--folio-raised); color: var(--folio-text-title); font-weight: 600; font-size: 0.8125rem; flex: none; }
     .who__name { display: grid; gap: 1px; min-inline-size: 0; }
-    .who__name b { font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
-    .who__name span { font-size: 0.8125rem; color: var(--folio-text-muted); }
+    .who__name b { font-size: 0.875rem; font-weight: 600; color: var(--folio-text-title); }
+    .who__name span { font-size: 0.875rem; color: var(--folio-text-muted); }
     .who__name a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; } .who__name a:hover { color: var(--folio-text-title); }
 
     /* ---- contact --------------------------------------------------------------------------- */
@@ -368,8 +375,10 @@ function month(iso: string | null | undefined): string {
     @media (max-width: 600px) { .contact__mail { font-size: 1.375rem; } }
     .contact__mail:hover { color: var(--folio-accent); }
     .contact__social { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .contact__tile { display: block; border-radius: var(--folio-radius-tile); }
-    .contact__tile:hover folio-brand, .contact__tile:hover .tile { border-color: var(--folio-control); }
+    .contact__tile { display: block; border-radius: 10px; transition: scale 120ms var(--folio-ease); }
+    .contact__tile:active { scale: 0.94; }
+    .contact__tile folio-brand, .contact__tile .tile { transition: background-color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease); }
+    .contact__tile:hover folio-brand, .contact__tile:hover .tile, .contact__tile:active folio-brand, .contact__tile:active .tile { border-color: var(--folio-control); background: var(--folio-raised); }
     .contact__tile:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
   `
 })
@@ -438,8 +447,20 @@ export class About {
 
   readonly experience = computed(() =>
     (this.site.portfolio()?.experience ?? []).filter(e => this.site.shows(e.disciplineIds)).map(e => ({
-      ...e, kind: employmentOf(e.type, e.company), logo: this.media(e.logoId), highlights: e.highlights ?? []
+      ...e, kind: employmentOf(e.type, e.company), logo: this.media(e.logoId), highlights: e.highlights ?? [],
+      ...this.tools(e.technologyIds)
     })));
+
+  /**
+   * A job's tools, named from the vocabulary in the owner's order - an id the vocabulary no longer
+   * has is left out - and the first one with a mark, for the tile when the company has none: the
+   * sheet's Backend Engineer row carries the .NET mark.
+   */
+  private tools(ids: readonly string[] | null | undefined) {
+    const all = this.site.vocabulary()?.technologies ?? [];
+    const tools = (ids ?? []).map(id => all.find(t => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
+    return { tools, mark: tools.find(t => t.icon)?.icon ?? null };
+  }
 
   readonly education = computed(() =>
     (this.site.portfolio()?.education ?? []).filter(e => this.site.shows(e.disciplineIds)).map(e => ({ ...e, logo: this.media(e.logoId) })));

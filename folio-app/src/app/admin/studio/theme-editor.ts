@@ -298,9 +298,10 @@ export class ScaleEditor {
                   <a class="preview__link" href="#" (click)="$event.preventDefault()">An accent link</a>
                 </div>
                 <p class="preview__body">Body text on the page background.</p>
-                <div class="preview__actions">
-                  <button type="button" class="preview__button">A button</button>
-                  <button type="button" class="preview__button preview__button--quiet">Quiet</button>
+                <!-- Samples of the two buttons, drawn in the palette: not controls, so nothing to press or tab to. -->
+                <div class="preview__actions" aria-hidden="true">
+                  <span class="preview__button">A button</span>
+                  <span class="preview__button preview__button--quiet">Quiet</span>
                 </div>
                 <div class="preview__motion">
                   <span class="preview__track"><span class="preview__dot" [class.preview__dot--moved]="moved()"></span></span>
@@ -369,6 +370,7 @@ export class ScaleEditor {
     }
     .preview__button:hover { background: var(--folio-accent); border-color: var(--folio-accent); }
     .preview__button--quiet { background: transparent; color: var(--folio-text); border-color: var(--folio-border); }
+    span.preview__button { cursor: default; }
     .preview__button--quiet:hover { background: transparent; color: var(--folio-accent); }
     .preview__motion { display: grid; gap: var(--folio-space-2); }
     .preview__track { display: block; block-size: 12px; border-radius: 6px; background: var(--folio-surface); border: 1px solid var(--folio-border); position: relative; }

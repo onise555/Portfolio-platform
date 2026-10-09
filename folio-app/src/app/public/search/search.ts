@@ -4,14 +4,14 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Brand, Icon } from 'design';
 import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi, problemText } from '../../core/api/portfolio-api';
 import { ApiProblem, Page, SearchHit } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { TPipe } from '../copy-pipe';
 import { cardCover } from '../media/cover';
-import { workKind } from '../sections/labels';
+import { orgBrand, orgLetters, workKind } from '../sections/labels';
 import { copy } from '../copy';
 
 /** Open or closed, shared by the trigger in the header and the overlay in the shell. */
@@ -37,7 +37,7 @@ const PAGE_SIZE = 10;
  */
 @Component({
   selector: 'folio-search',
-  imports: [RouterLink, Icon, TPipe],
+  imports: [RouterLink, Icon, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'key($event)'
@@ -62,14 +62,16 @@ const PAGE_SIZE = 10;
               <p class="search__note">{{ 'Nothing published mentions “{q}”. Try a technology, a tool, a discipline or a tag.' | t: { q: query() } }}</p>
             } @else {
               @for (g of groups(); track g.kind) {
-                <h2 class="search__kind">{{ g.label }}</h2>
+                <h2 class="search__kind">{{ g.label | t }}</h2>
                 <ul class="search__list">
                   @for (h of g.hits; track h.id) {
                     <li>
                       <a class="search__hit" [class.search__hit--on]="h.id === activeId()" [routerLink]="h.path" queryParamsHandling="preserve"
                          (click)="close()" (mouseenter)="activate(h.id)">
-                        <span class="search__thumb" aria-hidden="true">
-                          @if (thumb(h); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { {{ h.title.charAt(0) }} }
+                        <span class="search__thumb" [class.search__thumb--tile]="!!orgOf(h)" aria-hidden="true">
+                          @if (thumb(h); as src) { <img [src]="src" alt="" loading="lazy" /> }
+                          @else if (orgOf(h); as org) { @if (markOf(h, org); as b) { <folio-brand [icon]="b" [name]="org" /> } @else { {{ lettersOf(org) }} } }
+                          @else { {{ h.title.charAt(0) }} }
                         </span>
                         <span class="search__words">
                           <span class="search__title">{{ h.title }}</span>
@@ -154,6 +156,9 @@ const PAGE_SIZE = 10;
       font-size: 13px; font-weight: 600; color: var(--folio-text-muted);
     }
     .search__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    /* A history hit's tile, as the sheet's .tile--s: 32 square, 8 round, the issuer's mark or its letters. */
+    .search__thumb--tile { inline-size: 32px; aspect-ratio: 1; justify-self: center; border-radius: 8px; background: var(--folio-surface); font-size: 11.5px; --brand-size: 32px; --brand-radius: 8px; }
+    .search__thumb--tile:has(folio-brand) { box-shadow: none; }
     .search__words { display: grid; gap: 2px; min-inline-size: 0; }
     /* The sheet's right-hand word: what the hit is - "Code", "Film", "Experience". */
     .search__what { font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); white-space: nowrap; }
@@ -251,19 +256,49 @@ export class Search {
       const w = this.pieces().get(h.id);
       return w ? workKind(w.facets) : null;
     }
-    return KIND_LABEL[h.kind] ? copy(KIND_LABEL[h.kind]) : null;
+    const label = ABOUT_KINDS[h.kind] ?? KIND_LABEL[h.kind];
+    return label ? copy(label) : null;
   }
 
-  /** The hits by kind, in the order the API ranked the first of each. */
+  /**
+   * The hits by kind, in the order the API ranked the first of each. The history on About - a
+   * job, a school, a certificate, an award - is one group, "About", as the sheet's ⌘K sets it,
+   * each hit saying on the right which of them it is.
+   */
   readonly groups = computed<Group[]>(() => {
     const groups = new Map<string, Group>();
     for (const h of this.result()?.items ?? []) {
-      const g = groups.get(h.kind) ?? { kind: h.kind, label: KIND_LABEL[h.kind] ?? h.kind, hits: [] };
+      const kind = ABOUT_KINDS[h.kind] ? 'about' : h.kind;
+      const g = groups.get(kind) ?? { kind, label: KIND_LABEL[kind] ?? h.kind, hits: [] };
       g.hits.push(h);
-      groups.set(h.kind, g);
+      groups.set(kind, g);
     }
     return [...groups.values()];
   });
+
+  /**
+   * Whose a history hit is - the company, the school, the issuer - for its tile: the words after
+   * the dot in "Backend Engineer · Lumen Studio", or the issuer the line under a certificate starts with.
+   */
+  orgOf(h: SearchHit): string | null {
+    if (!ABOUT_KINDS[h.kind]) return null;
+    const after = h.title.split(' · ')[1];
+    if (after) return after;
+    return (h.snippet ?? '').split(' · ')[0] || h.title;
+  }
+
+  /**
+   * The tile's mark, as About draws the same row: the organisation's own when the set knows it,
+   * else - for a job - the first of its tools that has one (the sheet's .NET on Backend Engineer).
+   */
+  markOf(h: SearchHit, org: string): string | null {
+    const own = orgBrand(org);
+    if (own || h.kind !== 'experience') return own;
+    const job = this.site.portfolio()?.experience.find(e => `${e.role} · ${e.company}` === h.title);
+    const all = this.site.vocabulary()?.technologies ?? [];
+    return (job?.technologyIds ?? []).map(id => all.find(t => t.id === id)?.icon).find((i): i is string => !!i) ?? null;
+  }
+  lettersOf(name: string): string { return orgLetters(name); }
 
   constructor() {
     // Opening remembers where focus was, puts it in the box, and starts from the first page.
@@ -341,5 +376,14 @@ export class Search {
 const KIND_LABEL: Record<string, string> = {
   work: 'Work',
   thread: 'Throughlines',
-  page: 'Pages'
+  page: 'Pages',
+  about: 'About'
+};
+
+/** The About page's kinds of hit, and the word each says on the right. */
+const ABOUT_KINDS: Record<string, string> = {
+  experience: 'Experience',
+  education: 'Education',
+  certificate: 'Certificate',
+  award: 'Award'
 };

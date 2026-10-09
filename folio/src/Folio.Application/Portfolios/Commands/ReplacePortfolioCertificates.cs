@@ -28,7 +28,7 @@ public sealed class ReplacePortfolioCertificatesHandler : PortfolioCommandHandle
 
             return CertificateEntry.Create(dto.Title, dto.Issuer, dto.IssuedOn, url.Value,
                 dto.ImageId is null ? null : new MediaId(dto.ImageId.Value),
-                Fields(dto.DisciplineIds));
+                Fields(dto.DisciplineIds), dto.CredentialId);
         });
         if (entries.IsFailure) return entries;
 

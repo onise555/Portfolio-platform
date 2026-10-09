@@ -49,7 +49,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         </nav>
         @if (disciplines().length > 1) {
           <nav class="toolbar__group" [attr.aria-label]="'The discipline it leads with' | t">
-            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: null }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null">{{ 'Everything' | t }}</a>
+            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: 'all' }" queryParamsHandling="merge" [attr.aria-current]="!focusSlug() ? 'true' : null">{{ 'Everything' | t }}</a>
             @for (d of disciplines(); track d.id) {
               <a class="folio-chip" [routerLink]="[]" [queryParams]="{ focus: d.slug }" queryParamsHandling="merge" [attr.aria-current]="focusSlug() === d.slug ? 'true' : null">{{ d.name }}</a>
             }
@@ -73,7 +73,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             <a [href]="'mailto:' + c.email">{{ c.email }}</a>
             @if (c.phone) { <a [href]="'tel:' + c.phone">{{ c.phone }}</a> }
             @if (c.location) { <span>{{ c.location }}</span> }
-            @for (l of c.links; track l.url) { <a [href]="l.url" rel="noopener">{{ l.label || hostOf(l.url) }}</a> }
+            @for (l of c.links; track l.url) { <a [href]="l.url" rel="noopener" [attr.aria-label]="l.label || null">{{ hostOf(l.url) }}</a> }
           </p>
         </header>
 
@@ -85,7 +85,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             }
             @case ('Skills') {
               @if (c.skills.length) {
-                <section class="part" aria-labelledby="cv-skills">
+                <section class="part part--half" aria-labelledby="cv-skills">
                   <h2 class="part__title" id="cv-skills">{{ 'Skills' | t }}</h2>
                   <p class="part__text">{{ c.skills.join(', ') }}</p>
                 </section>
@@ -99,11 +99,11 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                     <div class="entry">
                       <span class="entry__when">{{ span(p.period) }}</span>
                       <div class="entry__body">
-                        <p><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b> — {{ p.summary }}</p>
-                        @if (p.client || p.disciplines?.length) {
-                          <p class="entry__sub">@if (p.client) {{{ p.client }}}@if (p.client && p.disciplines?.length) { · }@if (p.disciplines?.length) {{{ p.disciplines!.join(', ') }}}</p>
+                        <p><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b> — {{ p.summary }}@if (p.technologies.length) { <span class="entry__stack">{{ p.technologies.join(', ') }}</span> }</p>
+                        <!-- The discipline is the lens itself when one leads the sheet; it is said only on the whole CV. -->
+                        @if (p.client || (!focusSlug() && p.disciplines?.length)) {
+                          <p class="entry__sub">@if (p.client) {{{ p.client }}}@if (p.client && !focusSlug() && p.disciplines?.length) { · }@if (!focusSlug() && p.disciplines?.length) {{{ p.disciplines!.join(', ') }}}</p>
                         }
-                        @if (p.technologies.length) { <p class="entry__sub">{{ p.technologies.join(', ') }}</p> }
                       </div>
                     </div>
                   }
@@ -118,7 +118,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                     <div class="entry">
                       <span class="entry__when">{{ years(e.start, e.end) }}</span>
                       <div class="entry__body">
-                        <p><b>{{ e.role }} · @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b>@if (employment(e.type, e.company); as t) { <span class="entry__kind">{{ t }}</span> }</p>
+                        <p><b>{{ e.role }} · @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b>@if (employment(e.type, e.company); as t) { <span class="entry__kind">{{ t }}@if (e.location) { · {{ e.location }}}</span> } @else if (e.location) { <span class="entry__kind">{{ e.location }}</span> }</p>
                         @if (e.summary) { <p class="entry__text">{{ e.summary }}</p> }
                         @if (e.highlights.length) { <ul class="entry__list">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
                       </div>
@@ -129,7 +129,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             }
             @case ('Education') {
               @if (c.education.length) {
-                <section class="part" aria-labelledby="cv-education">
+                <section class="part part--half" aria-labelledby="cv-education">
                   <h2 class="part__title" id="cv-education">{{ 'Education' | t }}</h2>
                   @for (e of c.education; track e.institution + e.program) {
                     <div class="entry">
@@ -145,12 +145,12 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             }
             @case ('Certificates') {
               @if (c.certificates.length) {
-                <section class="part" aria-labelledby="cv-certificates">
+                <section class="part part--half" aria-labelledby="cv-certificates">
                   <h2 class="part__title" id="cv-certificates">{{ 'Certificates' | t }}</h2>
                   @for (x of c.certificates; track x.title) {
                     <div class="entry">
                       <span class="entry__when">{{ x.issuedOn | date: 'yyyy' }}</span>
-                      <div class="entry__body"><p><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b> — {{ x.issuer }}</p></div>
+                      <div class="entry__body"><p><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b> — {{ x.issuer }}@if (x.credentialId) { · {{ x.credentialId }}}</p></div>
                     </div>
                   }
                 </section>
@@ -158,7 +158,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             }
             @case ('Languages') {
               @if (c.languages.length) {
-                <section class="part" aria-labelledby="cv-languages">
+                <section class="part part--half" aria-labelledby="cv-languages">
                   <h2 class="part__title" id="cv-languages">{{ 'Languages' | t }}</h2>
                   <p class="part__text">@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ' · ' }}}</p>
                 </section>
@@ -166,7 +166,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
             }
             @case ('Awards') {
               @if (c.awards?.length) {
-                <section class="part" aria-labelledby="cv-awards">
+                <section class="part part--half" aria-labelledby="cv-awards">
                   <h2 class="part__title" id="cv-awards">{{ 'Awards' | t }}</h2>
                   @for (a of c.awards; track a.title + a.receivedOn) {
                     <div class="entry">
@@ -184,7 +184,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         }
 
         <footer class="sheet__foot">
-          <span>@if (host(); as h) {{{ h }} · }{{ today | date: 'd MMM yyyy' }}</span>
+          <span>@if (host(); as h) {{{ 'Generated from {host}' | t: { host: h } }} · }{{ today | date: 'd MMMM yyyy' }}</span>
           <span>{{ lensTitle(c.lens) | t }}</span>
         </footer>
       </article>
@@ -228,6 +228,11 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
       font-size: 14px;
       line-height: 1.5;
     }
+    /* The sheet's foot pairs the short parts two to a row - education and certificates beside
+       skills and languages - so the CV keeps to one page; everything else spans the paper. */
+    .sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; }
+    .sheet > * { grid-column: 1 / -1; }
+    .sheet > .part--half { grid-column: auto; }
     .sheet p { margin: 0; }
     .sheet a { color: inherit; text-decoration: none; }
     .sheet a:hover { color: var(--folio-accent); }
@@ -240,7 +245,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     .sheet__contact { display: grid; justify-items: end; gap: 2px; font-size: 12.5px; color: #575C68; text-align: end; overflow-wrap: anywhere; }
     .sheet__summary { line-height: 1.6; }
 
-    .part { display: grid; gap: 10px; break-inside: avoid-page; }
+    .part { display: grid; gap: 10px; align-content: start; break-inside: avoid-page; }
     .part__title { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F; }
     /* Georgian has no capitals and no mono face: the labels read in the text face, a size up. */
     .sheet:lang(ka) .part__title, .sheet:lang(ka) .sheet__foot { font-family: var(--folio-font-text); font-size: 12.5px; }
@@ -252,6 +257,8 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     .entry__body b { font-weight: 600; color: #0B0C0F; }
     .entry__kind { margin-inline-start: 8px; font-size: 12.5px; color: #80858F; }
     .entry__sub { font-size: 12.5px; color: #575C68; }
+    .entry__stack { margin-inline-start: 0.35em; color: #80858F; }
+    .entry__when { white-space: nowrap; }
     .entry__text { color: #23252B; }
     .entry__list { margin: 2px 0 0; padding-inline-start: 1.1em; }
 
@@ -268,6 +275,8 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
       .sheet__head { grid-template-columns: minmax(0, 1fr); }
       .sheet__contact { justify-items: start; text-align: start; }
       .entry { grid-template-columns: minmax(0, 1fr); }
+      .sheet { grid-template-columns: minmax(0, 1fr); }
+      .sheet > .part--half { grid-column: 1 / -1; }
     }
 
     /* On paper: the sheet alone, black on white, at the paper's own margins. */
@@ -278,7 +287,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
       .sheet { max-inline-size: none; min-block-size: 0; box-shadow: none; border-radius: 0; padding: 0; color: #000; gap: 10pt; font-size: 10pt; }
       .sheet__name { font-size: 22pt; color: #000; }
       .entry__body b, .part__title { color: #000; }
-      .entry__when, .entry__sub, .sheet__availability, .sheet__foot { color: #444; }
+      .entry__when, .entry__sub, .entry__stack, .sheet__availability, .sheet__foot { color: #444; }
     }
   `
 })
@@ -306,8 +315,18 @@ export class CvPage {
   /** The disciplines a reader can lead the CV with. */
   readonly disciplines = computed(() => [...(this.site.vocabulary()?.disciplines ?? [])].sort((a, b) => a.order - b.order));
 
-  /** `?focus=` names a discipline by its slug; the API takes its id. */
-  readonly focusSlug = computed(() => this.query().get('focus'));
+  /**
+   * `?focus=` names a discipline by its slug; the API takes its id. Without one the CV leads with
+   * the face the reader is viewing as - a Fullstack reader's CV is the backend one, as the sheet's
+   * "Fullstack lens"; `?focus=all` is everything.
+   */
+  readonly focusSlug = computed(() => {
+    const asked = this.query().get('focus');
+    if (asked === 'all') return null;
+    if (asked) return asked;
+    const lead = this.site.disciplineIds()?.[0];
+    return lead ? this.disciplines().find(d => d.id === lead)?.slug ?? null : null;
+  });
   private readonly focusId = computed(() => {
     const slug = this.focusSlug();
     return slug ? this.disciplines().find(d => d.slug === slug)?.id ?? null : null;
@@ -317,9 +336,13 @@ export class CvPage {
   readonly again = () => this.attempt.update(n => n + 1);
 
   private readonly loaded = toSignal(
-    combineLatest([toObservable(computed(() => ({ lens: this.lens(), focus: this.focusId(), lang: this.site.language() }))), toObservable(this.attempt)]).pipe(
-      switchMap(([{ lens, focus, lang }]) =>
-        this.api.cv(this.site.slug, lens, focus, lang).pipe(
+    combineLatest([toObservable(computed(() => ({
+      lens: this.lens(), focus: this.focusId(), lang: this.site.language(),
+      // The face the reader is viewing as: the CV speaks as it, as About and a share link do.
+      face: this.site.unfaced() ? null : this.site.profession()?.slug ?? null
+    }))), toObservable(this.attempt)]).pipe(
+      switchMap(([{ lens, focus, lang, face }]) =>
+        this.api.cv(this.site.slug, lens, focus, lang, face).pipe(
           map(cv => ({ cv: cv as Cv | null, problem: null as ApiProblem | null })),
           catchError((problem: ApiProblem) => of({ cv: null as Cv | null, problem })),
           startWith({ cv: null as Cv | null, problem: null as ApiProblem | null })

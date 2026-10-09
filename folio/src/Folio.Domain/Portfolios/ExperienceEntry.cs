@@ -7,7 +7,8 @@ public sealed record ExperienceEntry
     private ExperienceEntry(
         string role, string company, DateRange period, string? summary,
         EmploymentType type, IReadOnlyList<string> highlights, WebUrl? companyUrl,
-        IReadOnlyList<DisciplineId> disciplines, MediaId? logo)
+        IReadOnlyList<DisciplineId> disciplines, MediaId? logo, string? location,
+        IReadOnlyList<TechnologyId> technologies)
     {
         Role = role;
         Company = company;
@@ -18,6 +19,8 @@ public sealed record ExperienceEntry
         CompanyUrl = companyUrl;
         Disciplines = disciplines;
         Logo = logo;
+        Location = location;
+        Technologies = technologies;
     }
 
     public string Role { get; }
@@ -45,6 +48,23 @@ public sealed record ExperienceEntry
     /// </summary>
     public IReadOnlyList<DisciplineId> Disciplines { get; private init; }
 
+    /// <summary>Where the job was done - "Tbilisi", "Remote" - the third word on the row after the
+    /// company and the kind of employment. Optional.</summary>
+    public string? Location { get; private init; }
+
+    /// <summary>
+    /// The tools the job was done with, from the shared registry, in the owner's order: the tags
+    /// under the row on About ("C#, ASP.NET Core, PostgreSQL"). At most <see cref="MaxTechnologies"/>.
+    /// </summary>
+    public IReadOnlyList<TechnologyId> Technologies { get; private init; }
+
+    /// <summary>The same entry with one technology swapped for another, for a taxonomy merge; a
+    /// second mention of the survivor is dropped rather than refused.</summary>
+    public ExperienceEntry WithTechnology(TechnologyId from, TechnologyId into) =>
+        Technologies.Contains(from)
+            ? this with { Technologies = Technologies.Select(t => t == from ? into : t).Distinct().ToList() }
+            : this;
+
     /// <summary>The same entry with one discipline swapped for another, for a taxonomy merge.</summary>
     public ExperienceEntry WithDiscipline(DisciplineId from, DisciplineId into) =>
         Disciplines.Contains(from) ? this with { Disciplines = Repoint.Ids(Disciplines, from, into) } : this;
@@ -54,11 +74,16 @@ public sealed record ExperienceEntry
     /// everywhere, which tells a reader nothing.</summary>
     public const int MaxDisciplines = 5;
 
+    /// <summary>A row's tags, not its whole stack: past twelve they stop being read.</summary>
+    public const int MaxTechnologies = 12;
+    public const int MaxLocation = 100;
+
     public static Result<ExperienceEntry> Create(
         string role, string company, DateRange period, string? summary = null,
         EmploymentType type = EmploymentType.FullTime,
         IReadOnlyList<string>? highlights = null, WebUrl? companyUrl = null,
-        IReadOnlyList<DisciplineId>? disciplines = null, MediaId? logo = null)
+        IReadOnlyList<DisciplineId>? disciplines = null, MediaId? logo = null, string? location = null,
+        IReadOnlyList<TechnologyId>? technologies = null)
     {
         if (string.IsNullOrWhiteSpace(role) || role.Trim().Length > 100 ||
             string.IsNullOrWhiteSpace(company) || company.Trim().Length > 100)
@@ -80,8 +105,21 @@ public sealed record ExperienceEntry
             return Result<ExperienceEntry>.Fail(new Error("experience.disciplines_duplicate",
                 "Disciplines must be unique."));
 
+        var place = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+        if (place is { Length: > MaxLocation })
+            return Result<ExperienceEntry>.Fail(new Error("experience.location",
+                $"The place is at most {MaxLocation} characters."));
+
+        var tools = technologies ?? Array.Empty<TechnologyId>();
+        if (tools.Count > MaxTechnologies)
+            return Result<ExperienceEntry>.Fail(new Error("experience.technologies_limit",
+                $"At most {MaxTechnologies} technologies can be named."));
+        if (tools.Distinct().Count() != tools.Count)
+            return Result<ExperienceEntry>.Fail(new Error("experience.technologies_duplicate",
+                "Technologies must be unique."));
+
         return Result<ExperienceEntry>.Ok(new ExperienceEntry(
             role.Trim(), company.Trim(), period, summary?.Trim(), type,
-            points.Select(h => h.Trim()).ToList(), companyUrl, fields.ToList(), logo));
+            points.Select(h => h.Trim()).ToList(), companyUrl, fields.ToList(), logo, place, tools.ToList()));
     }
 }

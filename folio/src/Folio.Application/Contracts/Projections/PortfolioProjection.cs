@@ -28,7 +28,7 @@ public static class PortfolioProjection
         string? language = null) =>
         new(
             p.Id.Value, p.Slug.Value, p.Profile.FullName, p.ProfileIn(language).Headline, p.ProfileIn(language).Bio,
-            p.Profile.Location, p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
+            p.LocationIn(language), p.Profile.Avatar?.Value, p.Profile.Availability.ToString(),
             p.ProfileIn(language).AvailabilityNote, p.ThemeId?.Value,
             new ContactDto(
                 p.Contact.Email.Value, p.Contact.Phone?.Value, p.Contact.BookingUrl?.Value,
@@ -63,12 +63,13 @@ public static class PortfolioProjection
             p.Languages.Select(l => new LanguageDto(l.Name, l.Proficiency.ToString())).ToList(),
             p.Certificates
                 .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value,
-                    c.Image?.Value, c.Disciplines.Select(d => d.Value).ToList()))
+                    c.Image?.Value, c.Disciplines.Select(d => d.Value).ToList(), c.CredentialId))
                 .ToList(),
             p.Experience
                 .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
                     e.Type.ToString(), e.Summary, e.Highlights, e.CompanyUrl?.Value,
-                    e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value))
+                    e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value, e.Location,
+                    e.Technologies.Select(t => t.Value).ToList()))
                 .ToList(),
             p.Education
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End,

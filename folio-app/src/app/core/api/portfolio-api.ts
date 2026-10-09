@@ -168,10 +168,14 @@ export class PortfolioApi {
     return this.get<Thread>(`${this.base}/${slug}/threads/${threadSlug}`, lang(language));
   }
 
-  /** The CV for a lens, optionally narrowed to one discipline's slug, in a language. */
-  cv(slug: string, lens: AudienceLens, focus?: string | null, language?: string | null): Observable<Cv> {
+  /**
+   * The CV for a lens, leaning toward one discipline, in a language - and, given a face, speaking
+   * as that face the way About does: its headline and bio, the history narrowed to it.
+   */
+  cv(slug: string, lens: AudienceLens, focus?: string | null, language?: string | null, face?: string | null): Observable<Cv> {
     let params = lang(language).set('lens', lens);
     if (focus) params = params.set('focus', focus);
+    if (face) params = params.set('face', face);
     return this.get<Cv>(`${this.base}/${slug}/cv`, params);
   }
 

@@ -293,7 +293,7 @@ public sealed record TranslationSnap(string Language, string Title, string Summa
 public sealed record ProfileTranslationSnap(
     string Language, string? Headline, string? Bio, string? AvailabilityNote,
     Dictionary<string, string>? SectionTitles, Dictionary<string, FaceTranslationSnap>? Faces = null,
-    string? ResponseTime = null);
+    string? ResponseTime = null, string? Location = null);
 
 /// <summary>A face's headline and bio in one language.</summary>
 public sealed record FaceTranslationSnap(string? Headline, string? Bio);

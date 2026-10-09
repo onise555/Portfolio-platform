@@ -34,7 +34,8 @@ public sealed class ReplacePortfolioExperienceHandler : PortfolioCommandHandler<
 
             return ExperienceEntry.Create(dto.Role, dto.Company, period.Value, dto.Summary,
                 type.Value, dto.Highlights, companyUrl.Value, Fields(dto.DisciplineIds),
-                dto.LogoId is null ? null : new MediaId(dto.LogoId.Value));
+                dto.LogoId is null ? null : new MediaId(dto.LogoId.Value), dto.Location,
+                (dto.TechnologyIds ?? Array.Empty<Guid>()).Select(t => new TechnologyId(t)).ToList());
         });
         if (entries.IsFailure) return entries;
 

@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**629 fields** on **98 schemas** from **33 public GET routes**: 434 shown, 109 spec, 25 head, 61 mechanics.
+**632 fields** on **98 schemas** from **33 public GET routes**: 437 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -62,9 +62,11 @@ Four destinations:
 | `LanguageDto` | `name`, `proficiency` | About › `folio-languages-section`; CV |
 | `CertificateDto` | `title`, `issuer`, `issuedOn`, `credentialUrl`, `imageId` | About › `folio-certificates-section` — title, issuer, date, the credential link, the thumbnail |
 | `CertificateDto` | `disciplineIds` | About › `folio-certificates-section` — the lens decides order |
+| `CertificateDto` | `credentialId` | About › `folio-certificates-section` — the issuer's number beside the issuer |
 | `ExperienceDto` | `role`, `company`, `start`, `end`, `type`, `summary`, `highlights`, `companyUrl` | About › `folio-experience-section` — timeline rows |
 | `ExperienceDto` | `disciplineIds` | About › `folio-experience-section` — the lens decides order |
 | `ExperienceDto` | `logoId` | About › `folio-experience-section` — the company's mark on the tile, else its initial |
+| `ExperienceDto` | `location`, `technologyIds` | About › `folio-experience-section` — the place after the kind of job; the tools as tags under the row |
 | `EducationDto` | `institution`, `program`, `start`, `end`, `description` | About › `folio-education-section` |
 | `EducationDto` | `disciplineIds` | About › `folio-education-section` — the lens decides order |
 | `EducationDto` | `logoId` | About › `folio-education-section` — the school's mark on the tile, else its initial |

@@ -167,6 +167,10 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public string? ResponseTimeIn(string? language) =>
         TranslationFor(language)?.ResponseTime ?? Profile.ResponseTime;
 
+    /// <summary>Where the owner is, in a language, falling back to the profile's own words.</summary>
+    public string? LocationIn(string? language) =>
+        TranslationFor(language)?.Location ?? Profile.Location;
+
     /// <summary>
     /// A face's headline and bio in a language, falling back field by field to the face's own
     /// words and then to the profile's: a face without a bio of its own says the profile's.
@@ -472,13 +476,25 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     /// </summary>
     public Result<bool> RepointTechnology(TechnologyId from, TechnologyId into, IDateTimeProvider clock)
     {
-        if (!_skills.Any(s => s.Technology == from)) return Result<bool>.Ok(false);
+        var inSkills = _skills.Any(s => s.Technology == from);
+        var inHistory = _experience.Any(e => e.Technologies.Contains(from));
+        if (!inSkills && !inHistory) return Result<bool>.Ok(false);
 
-        var merged = _skills.Select(s => s.WithTechnology(from, into))
-            .GroupBy(s => s.Technology).Select(g => g.First()).ToList();
+        if (inSkills)
+        {
+            var merged = _skills.Select(s => s.WithTechnology(from, into))
+                .GroupBy(s => s.Technology).Select(g => g.First()).ToList();
+            var replaced = ReplaceSkillEmphases(merged, clock);
+            if (replaced.IsFailure) return Result<bool>.Fail(replaced.Error);
+        }
 
-        var replaced = ReplaceSkillEmphases(merged, clock);
-        return replaced.IsFailure ? Result<bool>.Fail(replaced.Error) : Result<bool>.Ok(true);
+        // A job's tags name the survivor; one that named both keeps it once.
+        if (inHistory)
+        {
+            var history = ReplaceExperience(_experience.Select(e => e.WithTechnology(from, into)).ToList(), clock);
+            if (history.IsFailure) return Result<bool>.Fail(history.Error);
+        }
+        return Result<bool>.Ok(true);
     }
 
     public Result<bool> RepointTag(TagId from, TagId into, IDateTimeProvider clock)

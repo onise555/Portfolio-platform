@@ -153,6 +153,16 @@ export class BlockMedia {
 
 // --- code -------------------------------------------------------------------------------------
 
+/** The languages a code block names, as their people write them. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  csharp: 'C#', cs: 'C#', 'c#': 'C#', fsharp: 'F#', ts: 'TypeScript', typescript: 'TypeScript', js: 'JavaScript',
+  javascript: 'JavaScript', py: 'Python', python: 'Python', sql: 'SQL', json: 'JSON', html: 'HTML', css: 'CSS',
+  scss: 'SCSS', bash: 'Shell', sh: 'Shell', shell: 'Shell', powershell: 'PowerShell', ps1: 'PowerShell', yaml: 'YAML',
+  yml: 'YAML', xml: 'XML', go: 'Go', rust: 'Rust', rs: 'Rust', kotlin: 'Kotlin', kt: 'Kotlin', swift: 'Swift',
+  java: 'Java', cpp: 'C++', 'c++': 'C++', c: 'C', gdscript: 'GDScript', hlsl: 'HLSL', glsl: 'GLSL',
+  shaderlab: 'ShaderLab', lua: 'Lua', md: 'Markdown', markdown: 'Markdown', dockerfile: 'Dockerfile', razor: 'Razor'
+};
+
 /**
  * Code with its language and a copy button, the lines inside `highlightRange` marked, on the
  * dark panel - ink on paper by day, a step below the page by night. With `scrollReveal` the
@@ -166,14 +176,14 @@ export class BlockMedia {
   template: `
     <figure class="code" [class.code--reveal]="block().scrollReveal" [class.code--shown]="shown()">
       <figcaption class="code__bar">
-        <span class="code__lang">{{ block().language || 'Code' }}</span>
+        <span class="code__lang">@if (fileName(); as f) {<span class="code__file">{{ f }}</span> · }{{ languageName() || ('Code' | t) }}</span>
         <button type="button" class="code__copy" (click)="copy()" [attr.aria-label]="copied() ? ('Copied' | t) : ('Copy the code' | t)">
           <folio-icon [name]="copied() ? 'check' : 'copy'" /><span aria-hidden="true">{{ copied() ? ('Copied' | t) : ('Copy' | t) }}</span>
         </button>
         <span class="sr" role="status">{{ copied() ? ('Copied to the clipboard' | t) : '' }}</span>
       </figcaption>
-      <pre tabindex="0" [attr.aria-label]="(block().language || 'Code') + ', ' + lines().length + ' lines'"><code>@for (line of lines(); track $index; let i = $index) {<span class="code__line" [class.code__line--hit]="line.hit" [style.--i]="i">{{ line.text || ' ' }}</span>}</code></pre>
-      @if (block().caption) { <p class="code__caption">{{ block().caption }}</p> }
+      <pre tabindex="0" [attr.aria-label]="(fileName() ? fileName() + ', ' : '') + (languageName() || ('Code' | t)) + ', ' + lines().length + ' lines'"><code>@for (line of lines(); track $index; let i = $index) {<span class="code__line" [class.code__line--hit]="line.hit" [style.--i]="i">{{ line.text || ' ' }}</span>}</code></pre>
+      @if (block().caption && !fileName()) { <p class="code__caption">{{ block().caption }}</p> }
     </figure>
   `,
   styles: `
@@ -194,6 +204,7 @@ export class BlockMedia {
       font-size: 0.78125rem; letter-spacing: 0.04em; color: var(--code-faint);
     }
     .code__lang { font-family: var(--folio-font-mono); }
+    .code__file { color: var(--code-ink); }
     .code__copy {
       position: relative; display: inline-flex; align-items: center; gap: 6px;
       block-size: 28px; padding: 0 10px;
@@ -221,6 +232,21 @@ export class BlockMedia {
 })
 export class BlockCode {
   readonly block = input.required<Block>();
+
+  /** The language as its people write it - "csharp" is C# - or the owner's own word for it. */
+  readonly languageName = computed(() => {
+    const raw = (this.block().language ?? '').trim();
+    return LANGUAGE_NAMES[raw.toLowerCase()] ?? raw;
+  });
+
+  /**
+   * A caption that is a file's name - "PublishWorkItemHandler.cs" - heads the panel beside the
+   * language, as the sheet's bar does; any other caption stays under the code.
+   */
+  readonly fileName = computed(() => {
+    const c = this.block().caption?.trim();
+    return c && /^[\w.\/-]+\.[A-Za-z][A-Za-z0-9]{0,7}$/.test(c) ? c : null;
+  });
   readonly copied = signal(false);
   readonly armed = signal(false);
   readonly shown = signal(false);
@@ -539,7 +565,7 @@ export class BlockCompare {
  */
 @Component({
   selector: 'folio-block-decision',
-  imports: [Icon, TPipe],
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -550,7 +576,7 @@ export class BlockCompare {
       @if (b.choice || b.tradeoff) {
         <div class="decision__r" [class.decision__r--one]="!b.choice || !b.tradeoff">
           @if (b.choice) {
-            <div class="decision__choice"><p class="decision__k"><folio-icon name="check-circle" />{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
+            <div class="decision__choice"><p class="decision__k">{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
           }
           @if (b.tradeoff) {
             <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
@@ -577,7 +603,6 @@ export class BlockCompare {
     @media (max-width: 600px) { .decision__r { grid-template-columns: minmax(0, 1fr); } }
     .decision__choice, .decision__cost { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border-radius: 10px; background: var(--folio-raised); font-size: 0.9375rem; line-height: 1.5; color: var(--folio-text); }
     .decision__k { display: inline-flex; align-items: center; gap: 6px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
-    .decision__k folio-icon { inline-size: 14px; block-size: 14px; color: var(--folio-signal); }
     .decision__chosen { color: var(--folio-text-title); }
   `
 })

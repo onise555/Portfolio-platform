@@ -209,7 +209,7 @@ public sealed record TranslationRequest(string Title, string Summary);
 public sealed record ProfileTranslationRequest(
     string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles,
     Dictionary<string, Folio.Application.Contracts.FaceTranslationDto>? Faces = null,
-    string? ResponseTime = null);
+    string? ResponseTime = null, string? Location = null);
 
 public sealed record PageTranslationRequest(string Title, IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 

@@ -169,6 +169,7 @@
   background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg));
   color: var(--folio-bg);
 }
+.folio-button--primary:active:not(:disabled):not([aria-disabled='true']) { background: color-mix(in oklab, var(--folio-text-title) 90%, var(--folio-bg)); }
 .folio-button--primary:disabled:hover, .folio-button--primary[aria-disabled='true']:hover { border-color: var(--folio-text-title); background: var(--folio-text-title); color: var(--folio-bg); }
 
 .folio-button--soft { border-color: transparent; background: var(--folio-accent-soft); color: var(--folio-accent); }
@@ -213,14 +214,15 @@
   font-weight: 600;
   text-decoration: none;
 }
-.folio-link folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
+.folio-link folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; transition: translate var(--folio-duration-medium) var(--folio-ease); }
 .folio-link:hover { color: var(--folio-text-title); }
+.folio-link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 6px; }
 .folio-link:hover folio-icon, .folio-link:focus-visible folio-icon { translate: var(--folio-hover-shift) 0; }
 
 /*
  * Fields on the public site. A field is a column: label above, the control, help or the error
- * below. The control's edge is 3:1 (--folio-control); hover darkens it to ink; focus is a soft
- * accent halo, not an outline jump. [aria-invalid="true"] draws the error edge, and
+ * below. The control's edge is 3:1 (--folio-control); hover darkens it to ink; focus draws the
+ * sheet's accent ring 2px outside the edge. [aria-invalid="true"] draws the error edge (and an error ring), and
  * .folio-field__error says why underneath.
  *
  *   <div class="folio-field">
@@ -273,13 +275,12 @@
 .folio-input::placeholder, .folio-textarea::placeholder { color: var(--folio-text-faint); }
 .folio-input:hover, .folio-textarea:hover, .folio-select:hover { border-color: var(--folio-control); }
 .folio-input:focus, .folio-textarea:focus, .folio-select:focus {
-  outline: none;
-  border-color: var(--folio-accent);
-  box-shadow: 0 0 0 3px var(--folio-accent-soft);
+  outline: 2px solid var(--folio-accent);
+  outline-offset: 2px;
 }
 .folio-input[aria-invalid='true'], .folio-textarea[aria-invalid='true'], .folio-select[aria-invalid='true'] { border-color: var(--folio-error); }
 .folio-input[aria-invalid='true']:focus, .folio-textarea[aria-invalid='true']:focus, .folio-select[aria-invalid='true']:focus {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-error) 22%, transparent);
+  outline-color: var(--folio-error);
 }
 .folio-input:disabled, .folio-textarea:disabled, .folio-select:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -330,6 +331,31 @@
 .folio-chip folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; }
 .folio-chip:hover { border-color: var(--folio-control); color: var(--folio-text-title); }
 .folio-chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+.folio-chip:disabled, .folio-chip[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
+
+/*
+ * A tag: a word filed on a piece - "Open source", "Personal" - or a tool on a role. Not a control,
+ * so not a chip: the sheet's .tag, 24px, a 6px corner, the raised ground, muted 12.5/500. As a
+ * link (the piece's tags lead to the work filtered by them) it inks on hover.
+ *   <a class="folio-tag" ...>Open source</a>   <span class="folio-tag">C#</span>
+ */
+.folio-tag {
+  display: inline-flex;
+  align-items: center;
+  block-size: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--folio-raised);
+  color: var(--folio-text-muted);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--folio-duration-small) var(--folio-ease);
+}
+a.folio-tag:hover { color: var(--folio-text-title); }
+a.folio-tag:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .folio-chip--on, .folio-chip[aria-pressed='true'], .folio-chip[aria-current]:not([aria-current='false']),
 .folio-chip[aria-checked='true'], .folio-chip[aria-selected='true'] {
   border-color: var(--folio-text-title);

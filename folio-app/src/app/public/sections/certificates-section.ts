@@ -40,6 +40,7 @@ import { TPipe } from '../copy-pipe';
             </h3>
             <p class="row__meta">
               <span>{{ c.issuer }}</span>
+              @if (c.credentialId) { <span>{{ c.credentialId }}</span> }
               @for (d of disciplines(c); track d) { <span>{{ d }}</span> }
               @if (image(c); as img) {
                 <span><button type="button" class="row__action" (click)="view(c, img)" [attr.aria-label]="'View the certificate: ' + c.title"><folio-icon name="image" />{{ 'View' | t }}</button></span>

@@ -44,6 +44,7 @@ import { TPipe } from '../copy-pipe';
                 }
               </span>
               @if (type(e); as t) { <span>{{ t }}</span> }
+              @if (e.location) { <span>{{ e.location }}</span> }
               @for (d of disciplines(e); track d) { <span>{{ d }}</span> }
             </p>
             @if (years(e); as y) { <p class="row__date">{{ y }}</p> }
@@ -55,6 +56,9 @@ import { TPipe } from '../copy-pipe';
                     @for (h of e.highlights; track $index) { <li>{{ h }}</li> }
                   </ul>
                 }
+                @if (tools(e); as ts) { @if (ts.length) {
+                  <p class="row__tags" [attr.aria-label]="'Tools' | t">@for (t of ts; track t) { <span class="folio-tag">{{ t }}</span> }</p>
+                } }
               </div>
             }
           </li>
@@ -106,5 +110,11 @@ export class ExperienceSection {
 
   disciplines(e: ExperienceEntry): string[] {
     return this.site.disciplineNames(e.disciplineIds);
+  }
+
+  /** The job's tools by name, in the owner's order; an id the vocabulary no longer has is left out. */
+  tools(e: ExperienceEntry): string[] {
+    const all = this.site.vocabulary()?.technologies ?? [];
+    return (e.technologyIds ?? []).map(id => all.find(t => t.id === id)?.name).filter((n): n is string => !!n);
   }
 }

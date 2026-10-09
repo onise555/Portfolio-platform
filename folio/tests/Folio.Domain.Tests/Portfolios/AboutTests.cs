@@ -55,6 +55,10 @@ public static class AboutTests
         Check.Fails(portfolio.SetProfileTranslation(ProfileTranslation.Create("en", "Backend engineer", null, null).Value, clock),
             "translation.primary", "the portfolio's own language is not a translation");
         Check.Fails(ProfileTranslation.Create("ka", null, null, null), "translation.empty", "an empty translation is refused");
+        Check.True(ProfileTranslation.Create("ka", null, null, null, location: "  თბილისი, საქართველო ").Value.Location == "თბილისი, საქართველო",
+            "the place alone is a translation: a Georgian page says თბილისი, trimmed");
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null, location: new string('თ', 81)),
+            "profile.location", "a place longer than the profile's own is refused");
         Check.Fails(ProfileTranslation.Create("ka", null, null, null, new Dictionary<string, string> { ["about"] = "" }),
             "translation.section_title", "a blank section title is refused");
         var kaProfile = ProfileTranslation.Create("ka", "  ბექენდ ინჟინერი  ", null, "ღიაა შემოთავაზებებისთვის",
@@ -124,6 +128,20 @@ public static class AboutTests
         Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period, highlights: nine),
             "experience.highlights", "9 highlights rejected");
         Check.Fails(ExperienceEntry.Create(" ", "Upwork", period), "experience.fields", "blank role rejected");
+        Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period, location: new string('t', 101)),
+            "experience.location", "a 101-character place rejected");
+        Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period,
+                technologies: Enumerable.Range(0, 13).Select(_ => TechnologyId.New()).ToList()),
+            "experience.technologies_limit", "thirteen technologies on a job rejected: a row's tags, not its whole stack");
+        var twice = TechnologyId.New();
+        Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period, technologies: new[] { twice, twice }),
+            "experience.technologies_duplicate", "the same technology twice on a job rejected");
+        var placed = ExperienceEntry.Create("Backend Engineer", "Lumen Studio", period, location: "  Tbilisi  ",
+            technologies: new[] { twice }).Value;
+        Check.True(placed.Location == "Tbilisi" && placed.Technologies.SequenceEqual(new[] { twice }),
+            "a job keeps its place, trimmed, and its tools in the owner's order");
+        Check.True(ExperienceEntry.Create("Dev", "Upwork", period, location: "   ").Value.Location is null,
+            "a blank place is no place");
 
         var exp = ExperienceEntry.Create("Freelance Fullstack Developer", "Upwork", period,
             type: EmploymentType.Freelance,

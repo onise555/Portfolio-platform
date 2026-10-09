@@ -14,8 +14,10 @@ import { TPipe } from '../copy-pipe';
  * as stars when there is one, the kind, the date, the owner's reply as an aside, and the work it
  * was about as a link when the piece is known.
  *
- * Set as type, not as cards: the best one large under a thin rule, the rest smaller, two abreast
- * on a wide screen, each under its own rule. On Home, the one large quote; on About, all of them.
+ * The sheet's reference card, as About draws it: the quote, then the author - initials, name,
+ * context - then the meta line, and the owner's answer under it on the panel. Three abreast on a
+ * wide screen, two on a tablet, one on a phone; the best one first. On Home, the one; on About,
+ * all of them.
  */
 @Component({
   selector: 'folio-testimonials-section',
@@ -35,9 +37,9 @@ import { TPipe } from '../copy-pipe';
             <li class="quote" [class.quote--lead]="first">
               <figure class="quote__figure">
                 <blockquote class="quote__body"><p>{{ f.body }}</p></blockquote>
-                <figcaption class="quote__by">
-                  <span class="quote__author">{{ f.authorName }}</span>
-                  @if (f.authorContext) { <span>{{ f.authorContext }}</span> }
+                <figcaption class="who">
+                  <span class="who__avatar" aria-hidden="true">{{ initials(f.authorName) }}</span>
+                  <span class="who__name"><b>{{ f.authorName }}</b>@if (f.authorContext) { <span>{{ f.authorContext }}</span> }</span>
                 </figcaption>
               </figure>
               <p class="quote__meta">
@@ -78,55 +80,40 @@ import { TPipe } from '../copy-pipe';
     </div>
   `,
   styles: `
-    .quotes {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--folio-space-5) var(--folio-space-5);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    @media (min-width: 768px) {
-      .quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .quote--lead { grid-column: 1 / -1; }
-    }
+    .quotes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+    @media (max-width: 900px) { .quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .quotes { grid-template-columns: minmax(0, 1fr); } }
+    :host(.section--teaser) .quotes { grid-template-columns: minmax(0, 1fr); max-inline-size: 640px; }
 
-    /* Each quote under its own thin rule; the lead one under the title ink, the rest a hairline. */
-    .quote { display: grid; gap: var(--folio-space-3); align-content: start; padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
-    .quote--lead { border-block-start-color: var(--folio-text-title); }
-    .quote__figure { margin: 0; display: grid; gap: var(--folio-space-3); }
+    /* The card: the page's ground in a hairline, 14 round, 20 inside (16 on a phone). */
+    .quote { display: grid; gap: 16px; align-content: start; padding: 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-bg); }
+    @media (max-width: 600px) { .quote { padding: 16px; } }
+    .quote__figure { margin: 0; display: grid; gap: 16px; }
     .quote__body { margin: 0; }
-    .quote__body p {
-      margin: 0;
-      font-family: var(--folio-font-display);
-      font-size: var(--folio-step-1);
-      font-weight: 500;
-      line-height: 1.45;
-      color: var(--folio-text-title);
-      text-wrap: pretty;
-      max-inline-size: 52ch;
-    }
-    .quote--lead .quote__body p { font-size: var(--folio-step-3); line-height: 1.25; letter-spacing: -0.015em; max-inline-size: 30ch; text-indent: -0.4em; }
+    .quote__body p { margin: 0; font-size: 1.03125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; }
     .quote__body p::before { content: '“'; }
     .quote__body p::after { content: '”'; }
 
-    .quote__by { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .quote__by > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); color: var(--folio-text-faint); }
-    .quote__author { color: var(--folio-text-title); font-weight: 600; }
+    .who { display: flex; align-items: center; gap: 12px; }
+    .who__avatar { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; flex: none; border-radius: 50%; background: var(--folio-raised); color: var(--folio-text-title); font-size: 0.8125rem; font-weight: 600; }
+    .who__name { display: grid; gap: 1px; min-inline-size: 0; }
+    .who__name b { font-size: 0.875rem; font-weight: 600; color: var(--folio-text-title); }
+    .who__name span { font-size: 0.875rem; color: var(--folio-text-muted); }
 
-    .quote__meta { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
-    .quote__meta > * + *::before { content: '·'; margin-inline-end: var(--folio-space-2); }
-    .quote__meta a { color: var(--folio-text); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    /* The meta line in mono: the stars, the kind, the month, the piece it is about. */
+    .quote__meta { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .quote__meta > * + *::before { content: '·'; margin-inline-end: 0.6em; }
+    .quote__meta a { color: var(--folio-text-muted); text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .quote__meta a:hover { color: var(--folio-accent); }
     .quote__stars { color: var(--folio-text-muted); letter-spacing: 0.08em; }
 
-    /* The reply is the owner's aside: indented under a short rule, never a second quote. */
-    .quote__reply { display: grid; gap: 2px; padding-inline-start: var(--folio-space-3); border-inline-start: 1px solid var(--folio-border); font-size: var(--folio-step--1); }
+    /* The owner's answer, under the card's words on the panel: never a second quote. */
+    .quote__reply { display: grid; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--folio-ground); font-size: 0.875rem; }
     .quote__reply p { margin: 0; }
-    .quote__reply-by { color: var(--folio-text-faint); }
-    .quote__reply-text { color: var(--folio-text-muted); line-height: 1.5; }
+    .quote__reply-by { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .quote__reply-text { color: var(--folio-text); line-height: 1.5; }
 
-    .quote[aria-busy] { gap: var(--folio-space-2); }
+    .quote[aria-busy] { gap: 10px; }
   `
 })
 export class TestimonialsSection {
@@ -153,6 +140,11 @@ export class TestimonialsSection {
   );
 
   readonly shown = computed(() => (this.teaser() ? this.ordered().slice(0, 1) : this.ordered()));
+
+  /** The author's initials for the avatar: two letters, or a dot when there is no name. */
+  initials(name: string | null | undefined): string {
+    return (name ?? '').split(/\s+/).map(w => w[0] ?? '').join('').slice(0, 2).toUpperCase() || '·';
+  }
 
   /** The stars given, and only those: a four is four stars, not four and an empty one. */
   stars(rating: number): string {

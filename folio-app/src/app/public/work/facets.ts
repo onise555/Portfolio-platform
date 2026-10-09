@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Brand, Icon, IconName } from 'design';
+import { Brand, Icon } from 'design';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import {
@@ -12,7 +12,7 @@ import {
 import { SiteStore } from '../../core/site/site';
 import { CompositionStyles } from '../composition/composition';
 import { Media } from '../media/media';
-import { FACET, FACET_ICON, label, languageLabel } from '../sections/labels';
+import { FACET, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
 import { CODE_PANEL, CODE_PANEL_DARK } from './blocks';
 import { TPipe } from '../copy-pipe';
@@ -97,6 +97,7 @@ const RAIL_STYLES = `
   .sub { font-size: 0.875rem; font-weight: 600; color: var(--folio-text-title); margin-block-start: 8px; }
   .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   .list li { display: grid; gap: 0; }
+  .lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 `;
 
 // --- tools and technologies as chips ----------------------------------------------------------
@@ -157,10 +158,15 @@ export class TaxonomyChips {
       @if (c.myRole) { <p><span class="k">{{ 'Role' | t }}</span>{{ c.myRole }}@if (c.teamSize && c.teamSize > 1) {, {{ 'team of' | t }} {{ c.teamSize }}}</p> }
     }
     @if (c.stats; as s) {
-      @if (repoLine(s); as line) {
-        <p><span class="k">{{ 'Repository' | t }}</span>{{ line }}</p>
-      }
-      @if (s.lastCommit) { <p class="small">{{ 'Last commit' | t }} <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></p> }
+      <ul class="lines">
+        @if (s.stars > 0 || s.forks > 0 || s.primaryLanguage) {
+          <li>{{ 'Repository' | t }}@if (s.stars > 0) { · {{ (s.stars === 1 ? '{n} star' : '{n} stars') | t: { n: count(s.stars) } }}}@if (s.forks > 0) { · {{ (s.forks === 1 ? '{n} fork' : '{n} forks') | t: { n: count(s.forks) } }}}@if (s.primaryLanguage) { · {{ 'mostly {language}' | t: { language: s.primaryLanguage } }}}</li>
+        }
+        @if (s.testCount || s.guardrailCount) {
+          <li>@if (s.testCount) {{{ (s.testCount === 1 ? '{n} test' : '{n} tests') | t: { n: count(s.testCount) } }}}@if (s.testCount && s.guardrailCount) { · }@if (s.guardrailCount) {{{ (s.guardrailCount === 1 ? '{n} guardrail' : '{n} guardrails') | t: { n: count(s.guardrailCount) } }}}</li>
+        }
+        @if (s.lastCommit) { <li>{{ 'Last commit' | t }} <time [attr.datetime]="s.lastCommit">{{ s.lastCommit | date: 'd MMMM yyyy' }}</time></li> }
+      </ul>
     }
     @if (!strip()) {
       <p class="links">
@@ -184,6 +190,11 @@ export class FacetCode {
    */
   repoLine(s: RepoStats): string {
     return repoLine(s);
+  }
+
+  /** A count as the sheet writes it: Latin digits, grouped - 1,180. */
+  count(n: number): string {
+    return n.toLocaleString('en');
   }
 
   /** The technologies behind the ids, named, with their category, mark and site. */
@@ -948,12 +959,12 @@ export class FacetProvenance {
  */
 @Component({
   selector: 'folio-facet-panel',
-  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign, RouterLink, Icon, TPipe],
+  imports: [FacetCode, FacetGame, FacetFilm, FacetDesign, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (f of shown(); track f.type) {
       <section class="facet" [attr.aria-labelledby]="'facet-' + kind(f)">
-        <h2 class="facet__title" [id]="'facet-' + kind(f)"><folio-icon [name]="icon(f)" />{{ name(f) }}</h2>
+        <h2 class="facet__title" [id]="'facet-' + kind(f)">{{ name(f) }}</h2>
         @switch (kind(f)) {
           @case ('Code') { @if (f.code; as c) { <folio-facet-code [facet]="c" [strip]="strip()" /> } }
           @case ('Game') { @if (f.game; as g) { <folio-facet-game [facet]="g" [media]="media()" [playable]="playable()" [strip]="strip()" /> } }
@@ -983,7 +994,6 @@ export class FacetProvenance {
     .facet { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
     .facet:first-child { padding-block-start: 0; border-block-start: 0; }
     .facet__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
-    .facet__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
     .facet p { margin: 0; font-size: 0.90625rem; color: var(--folio-text-muted); }
     .facet a { color: var(--folio-accent); font-weight: 600; text-decoration: none; min-block-size: 32px; display: inline-flex; align-items: center; transition: color var(--folio-duration-small) var(--folio-ease); }
     .facet a:hover { color: var(--folio-text-title); }
@@ -1001,8 +1011,7 @@ export class FacetPanel {
   readonly shown = computed(() => this.item().facets.filter(f => this.hasRail(f)));
 
   kind(f: Facet): string { return facetKind(f.type); }
-  name(f: Facet): string { return label(FACET, facetKind(f.type)); }
-  icon(f: Facet): IconName { return FACET_ICON[facetKind(f.type)] ?? 'layers'; }
+  name(f: Facet): string { return facetKind(f.type) === 'Code' ? copy('Software') : label(FACET, facetKind(f.type)); }
   /** The pictures the gallery will actually draw: the ones whose media the read resolved. */
   shownCount(g: GalleryFacet): number { return g.items.filter(i => this.media().has(i.mediaId)).length; }
   firstModel(p: ProvenanceFacet): string { return firstModel(p); }

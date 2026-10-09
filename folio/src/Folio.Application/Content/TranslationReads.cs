@@ -58,7 +58,7 @@ public sealed class ListProfileTranslationsHandler : IQueryHandler<ListProfileTr
             .Select(t => new ProfileTranslationDto(t.Language, t.Headline, t.Bio, t.AvailabilityNote,
                 new Dictionary<string, string>(t.SectionTitles, StringComparer.Ordinal),
                 t.Faces.ToDictionary(kv => kv.Key, kv => new FaceTranslationDto(kv.Value.Headline, kv.Value.Bio), StringComparer.Ordinal),
-                t.ResponseTime))
+                t.ResponseTime, t.Location))
             .ToList());
     }
 }

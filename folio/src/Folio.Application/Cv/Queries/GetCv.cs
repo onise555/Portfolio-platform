@@ -12,8 +12,15 @@ namespace Folio.Application.Cv;
 /// <paramref name="Focus"/> is the discipline the reader came for. ARCHITECTURE 02.5 specifies
 /// <c>?lens=Recruiter&amp;focus=backend</c> and says exactly what it may do: <em>focus changes the
 /// order and the emphasis, not the membership</em>.
+/// <para><paramref name="Face"/> is the face the reader is viewing the site as (a profession's
+/// slug). It speaks the way About speaks for that face: the face's headline and bio, and the
+/// history - experience, education, certificates, skills - narrowed by the face's disciplines,
+/// an entry with no disciplines kept, as on the page. The pieces are the face's pieces, as its
+/// Work page shows them: the owner's pick where it is the face's, else the lens's cut of them.
+/// An unknown face is no face.</para>
 /// </summary>
-public sealed record GetCvQuery(string PortfolioSlug, string Lens, Guid? Focus = null, string? Language = null) : IQuery<CvDto>;
+public sealed record GetCvQuery(string PortfolioSlug, string Lens, Guid? Focus = null, string? Language = null,
+    string? Face = null) : IQuery<CvDto>;
 
 /// <summary>
 /// One dataset, three audiences. The lens does not invent content — it decides how much of
@@ -54,7 +61,19 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         var printed = shape.Sections.Where(s => s.Visible).Select(s => s.Section).ToList();
         bool Prints(CvSection section) => printed.Contains(section);
 
-        var items = await _work.ListAll(portfolio.Id, publishedOnly: true, ct);
+        // The face, read the way the public site reads it (SiteStore.shows): an entry is shown
+        // when it names none of the disciplines, or one of the face's.
+        var face = q.Face is { Length: > 0 } wanted
+            ? portfolio.Professions.FirstOrDefault(p => string.Equals(p.Slug.Value, wanted, StringComparison.OrdinalIgnoreCase))
+            : null;
+        bool Shows(IReadOnlyList<DisciplineId> ids) =>
+            face is null || ids.Count == 0 || ids.Any(face.Disciplines.Contains);
+        var (faceHeadline, faceBio) = face is null ? (null, null) : portfolio.FaceIn(face, q.Language);
+
+        // As a face, the face's pieces only - what its Work page lists.
+        var items = (await _work.ListAll(portfolio.Id, publishedOnly: true, ct))
+            .Where(w => Shows(w.Disciplines))
+            .ToList();
 
         // A client cares what it looked like; an engineer cares how it was built. The test is
         // now "does this carry code" rather than "is this a software project", which is the same
@@ -75,9 +94,10 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         // The owner's pick, in the owner's order, wins over the lens's cut; a piece that has
         // since been unpublished simply drops out, it is not a hole on the page.
-        ordered = shape.Projects.Count > 0
-            ? shape.Projects.Select(id => items.FirstOrDefault(w => w.Id == id)).Where(w => w is not null).Select(w => w!).ToList()
-            : Covering(ordered, take);
+        // As a face, the pick keeps what is the face's; a pick with nothing of the face's leaves
+        // the cut to choose, rather than a CV with no work on it.
+        var picked = shape.Projects.Select(id => items.FirstOrDefault(w => w.Id == id)).Where(w => w is not null).Select(w => w!).ToList();
+        ordered = shape.Projects.Count > 0 && (face is null || picked.Count > 0) ? picked : Covering(ordered, take);
 
         // One query for every discipline named across the whole CV, in the same shape the
         // technology names already use. Per project it would be a query per row, which is the
@@ -112,6 +132,7 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
                 .ToList())).ToList();
 
         var skills = portfolio.Skills
+            .Where(s => Shows(s.Disciplines))
             .Where(s => lens.Value != CvLens.Recruiter || s.Tier == SkillTier.Primary)
             .Select(s => Named(s.Technology))
             .OfType<string>()
@@ -126,31 +147,35 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         return Result<CvDto>.Ok(new CvDto(
             lens.Value.ToString(),
             portfolio.Profile.FullName,
-            shape.Headline ?? portfolio.ProfileIn(q.Language).Headline,
-            portfolio.Profile.Location,
+            faceHeadline ?? shape.Headline ?? portfolio.ProfileIn(q.Language).Headline,
+            portfolio.LocationIn(q.Language),
             portfolio.Profile.Availability.ToString(),
             portfolio.Contact.Email.Value,
             portfolio.Contact.Phone?.Value,
             portfolio.Contact.Links.Select(l => new SocialLinkDto(l.Kind.ToString(), l.Label, l.Url.Value)).ToList(),
-            Prints(CvSection.Summary) ? portfolio.ProfileIn(q.Language).Bio : null,
+            Prints(CvSection.Summary) ? faceBio ?? portfolio.ProfileIn(q.Language).Bio : null,
             Prints(CvSection.Skills) ? skills : Array.Empty<string>(),
             Prints(CvSection.Projects) ? projects : Array.Empty<CvProjectDto>(),
             Prints(CvSection.Experience)
                 ? portfolio.Experience
+                    .Where(e => Shows(e.Disciplines))
                     .Select(e => new ExperienceDto(e.Role, e.Company, e.Period.Start, e.Period.End,
                         e.Type.ToString(), e.Summary,
                         lens.Value == CvLens.Recruiter ? e.Highlights.Take(3).ToList() : e.Highlights,
-                        e.CompanyUrl?.Value))
+                        e.CompanyUrl?.Value, Location: e.Location))
                     .ToList()
                 : Array.Empty<ExperienceDto>(),
             Prints(CvSection.Education)
                 ? portfolio.Education
+                    .Where(e => Shows(e.Disciplines))
                     .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End, e.Description))
                     .ToList()
                 : Array.Empty<EducationDto>(),
             Prints(CvSection.Certificates)
                 ? portfolio.Certificates
-                    .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value))
+                    .Where(c => Shows(c.Disciplines))
+                    .Select(c => new CertificateDto(c.Title, c.Issuer, c.IssuedOn, c.CredentialUrl?.Value, c.Image?.Value,
+                        CredentialId: c.CredentialId))
                     .ToList()
                 : Array.Empty<CertificateDto>(),
             Prints(CvSection.Languages)

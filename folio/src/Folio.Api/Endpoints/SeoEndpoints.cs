@@ -142,14 +142,16 @@ public static class SeoEndpoints
             .WithSummary("Every published piece with its blocks as Markdown, the pages and the "
                          + "threads, under headings with stable anchors. One document, the whole site.");
 
-        group.MapGet("/cv", async (string slug, string? lens, Guid? focus, string? lang,
+        group.MapGet("/cv", async (string slug, string? lens, Guid? focus, string? lang, string? face,
             IQueryHandler<GetCvQuery, CvDto> h, CancellationToken ct) =>
-            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus, lang), ct)))
+            ApiResults.Ok(await h.Handle(new GetCvQuery(slug, lens ?? "Recruiter", focus, lang, face), ct)))
             .WithName("GetCv")
             .Produces<CvDto>(StatusCodes.Status200OK)
             .WithSummary("lens=Recruiter|Engineer|Client - one dataset, three depths. "
                          + "focus=<disciplineId> leans the order toward one practice and never "
-                         + "empties another: the cut keeps at least one piece from each.");
+                         + "empties another: the cut keeps at least one piece from each. "
+                         + "face=<profession slug> speaks as that face, as About does: its headline "
+                         + "and bio, and the history narrowed by its disciplines.");
 
         // ARCHITECTURE 13.1. Public and cached: it is a portfolio page, and the thing it
         // describes changes on a deploy rather than on a request.

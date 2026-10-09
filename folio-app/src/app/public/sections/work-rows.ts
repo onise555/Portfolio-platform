@@ -258,7 +258,7 @@ interface Row {
     :host-context([data-theme='dark']) .rows--grid .row__cover::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
     .rows--grid .row:hover .row__cover img { scale: var(--folio-hover-scale); }
     .rows--grid .row__text { gap: 6px; }
-    .rows--grid .row__meta { font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); }
+    .rows--grid .row__meta { font-size: var(--folio-text-meta); line-height: 1.55; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); }
     .rows--grid .row__title, .rows--grid .row--lead .row__title { font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
     :host-context([lang='ka']) .rows--grid .row__title { letter-spacing: -0.01em; line-height: 1.3; }
     .rows--grid .row:hover .row__link { color: var(--folio-accent); }

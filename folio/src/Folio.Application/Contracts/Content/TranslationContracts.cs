@@ -15,7 +15,9 @@ public sealed record ProfileTranslationDto(
     string Language, string? Headline, string? Bio, string? AvailabilityNote,
     IReadOnlyDictionary<string, string> SectionTitles,
     IReadOnlyDictionary<string, FaceTranslationDto>? Faces = null,
-    string? ResponseTime = null);
+    string? ResponseTime = null,
+    // Where the owner is, in this language ("თბილისი, საქართველო"); empty reads the profile's own.
+    string? Location = null);
 
 /// <summary>A face's headline and bio in one language; either may be left to the original.</summary>
 public sealed record FaceTranslationDto(string? Headline, string? Bio);

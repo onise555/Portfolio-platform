@@ -61,7 +61,7 @@
   --folio-caps: uppercase;
   --folio-tracking-meta: 0.06em;
   --folio-tracking-title: -0.015em;
-  --folio-leading-body: 1.6;
+  --folio-leading-body: 1.55; /* the sheet's body: 24.8 on 16, 26.35 on 17 */
   --folio-hover-scale: 1.03;
   --folio-hover-shift: 3px;
   --folio-hover-lift: -1px;

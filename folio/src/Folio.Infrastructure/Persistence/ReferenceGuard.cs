@@ -64,6 +64,7 @@ public sealed class ReferenceGuard : IReferenceGuard
         // Technology
         "CodeFacet.TechStack",
         "SkillEmphasis.Technology",
+        "ExperienceEntry.Technologies",
 
         // Tool
         "FilmFacet.Tools",
@@ -179,7 +180,10 @@ public sealed class ReferenceGuard : IReferenceGuard
             ReferencedResource.Technology =>
                 await _db.Set<WorkItemTechnologyRow>().AsNoTracking()
                     .CountAsync(r => r.TechnologyId == new TechnologyId(id), ct)
-                + portfolios.Sum(p => p.Skills.Count(sk => sk.Technology == new TechnologyId(id))),
+                + portfolios.Sum(p => p.Skills.Count(sk => sk.Technology == new TechnologyId(id)))
+                // A job's tools, on the portfolio rows already loaded: deleting a technology a job
+                // names would leave a tag that names nothing.
+                + portfolios.Sum(p => p.Experience.Count(e => e.Technologies.Contains(new TechnologyId(id)))),
 
             ReferencedResource.Tool =>
                 await _db.Set<WorkItemToolRow>().AsNoTracking()
@@ -301,7 +305,8 @@ public sealed class ReferenceGuard : IReferenceGuard
     private static int CountTechnology(
         IReadOnlyList<WorkItem> work, IReadOnlyList<Portfolio> portfolios, TechnologyId id) =>
         work.Count(w => w.Facet<CodeFacet>()?.TechStack.Contains(id) == true)
-        + portfolios.Sum(p => p.Skills.Count(s => s.Technology == id));
+        + portfolios.Sum(p => p.Skills.Count(s => s.Technology == id))
+        + portfolios.Sum(p => p.Experience.Count(e => e.Technologies.Contains(id)));
 
     private static int CountTool(IReadOnlyList<WorkItem> work, ToolId id) =>
         work.Count(w => w.Facet<FilmFacet>()?.Tools.Contains(id) == true)

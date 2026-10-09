@@ -93,12 +93,16 @@ public sealed record ProfessionDto(
 /// reading a skill carries, so a reader meeting several lists on one page holds one rule.
 /// </summary>
 public sealed record CertificateDto(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl,
-    Guid? ImageId, IReadOnlyList<Guid>? DisciplineIds = null);
+    Guid? ImageId, IReadOnlyList<Guid>? DisciplineIds = null,
+    // The issuer's number for it ("AZ-204"), said beside the issuer.
+    string? CredentialId = null);
 
 public sealed record ExperienceDto(
     string Role, string Company, DateOnly Start, DateOnly? End, string Type,
     string? Summary, IReadOnlyList<string> Highlights, string? CompanyUrl,
-    IReadOnlyList<Guid>? DisciplineIds = null, Guid? LogoId = null);
+    IReadOnlyList<Guid>? DisciplineIds = null, Guid? LogoId = null,
+    // Where the job was done, and the tools it was done with (registry ids, in order).
+    string? Location = null, IReadOnlyList<Guid>? TechnologyIds = null);
 
 public sealed record EducationDto(string Institution, string Program, DateOnly Start, DateOnly? End,
     string? Description, IReadOnlyList<Guid>? DisciplineIds = null, Guid? LogoId = null);

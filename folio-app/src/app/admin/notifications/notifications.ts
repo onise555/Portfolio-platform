@@ -725,9 +725,17 @@ export class NotificationsScreen {
 
   /** What the server can send on, Telegram's webhook, and the push key - then whether this browser can subscribe. */
   private async loadServer(): Promise<void> {
-    firstValueFrom(this.api.integrations()).then(i => this.integrations.set(i), () => { /* the steps stay "to do" */ });
     void this.readWebhook();
-    try { this.publicKey.set((await firstValueFrom(this.api.pushKey())).publicKey); } catch { this.publicKey.set(null); }
+    // The integrations read already says the push key - null when the server has none - so the
+    // public key route is asked only when that read is not open to this account. Asked first, it
+    // answered 404 on every visit to a server with push not set up.
+    const integrations = await firstValueFrom(this.api.integrations()).catch(() => null);
+    if (integrations) {
+      this.integrations.set(integrations);
+      this.publicKey.set(integrations.webPushPublicKey ?? null);
+    } else {
+      try { this.publicKey.set((await firstValueFrom(this.api.pushKey())).publicKey); } catch { this.publicKey.set(null); }
+    }
     await this.checkPush();
   }
 

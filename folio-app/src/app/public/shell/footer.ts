@@ -113,12 +113,11 @@ import { TPipe } from '../copy-pipe';
 
     .footer__side { display: grid; gap: 14px; justify-items: end; }
     .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .footer__social { display: block; border-radius: 10px; transition: translate var(--folio-duration-small) var(--folio-ease), scale 120ms var(--folio-ease); }
-    .footer__social:hover { translate: 0 var(--folio-hover-lift); }
+    .footer__social { display: block; border-radius: 10px; transition: scale 120ms var(--folio-ease); }
     .footer__social:active { scale: 0.94; }
-    .footer__social:hover folio-brand, .footer__social:hover .footer__tile { border-color: var(--folio-control); }
+    .footer__social folio-brand, .footer__social .footer__tile { transition: background-color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease); }
+    .footer__social:hover folio-brand, .footer__social:hover .footer__tile, .footer__social:active folio-brand, .footer__social:active .footer__tile { border-color: var(--folio-control); background: var(--folio-raised); }
     .footer__social:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
-    .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
     .footer__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
     .footer__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
     .footer__time { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }

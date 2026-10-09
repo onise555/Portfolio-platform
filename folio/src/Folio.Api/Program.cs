@@ -167,8 +167,8 @@ try
             // so a key missing here is a key absent from the cache key: /cv also takes ?focus=,
             // and with only "lens" listed two readers asking for different disciplines shared one
             // body for ten minutes - the focus feature was invisible over HTTP while passing
-            // every handler-level test.
-            .SetVaryByQuery("lens", "focus", "lang")
+            // every handler-level test. ?face= is the same lesson again: the CV speaks as a face.
+            .SetVaryByQuery("lens", "focus", "lang", "face")
             .Tag(PublishedContentCacheEviction.PublicContentTag)
             // And the miss, last, so its word on a 404 is the last word. An endpoint carries one
             // policy - the middleware reads one - so the two are composed here, not stacked there.

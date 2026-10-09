@@ -70,10 +70,18 @@ public static class RepointTests
             SkillEmphasis.Create(unity3d, SkillTier.Secondary, "older name", disciplines: new[] { gamedev }).Value,
         }, clock);
 
+        var job = DateRange.Create(new DateOnly(2021, 1, 1), new DateOnly(2023, 1, 1)).Value;
+        portfolio.ReplaceExperience(new[]
+        {
+            ExperienceEntry.Create("Unity Developer", "Freelance", job, technologies: new[] { unity3d, csharp, unity }).Value,
+        }, clock);
+
         var merged = portfolio.RepointTechnology(unity3d, unity, clock);
         Check.True(merged is { IsSuccess: true, Value: true } && portfolio.Skills.Count == 2
                    && portfolio.Skills[0] is { Note: "the engine I know", Tier: SkillTier.Primary },
             "two skills on one technology become the first, rather than a list the editor would refuse");
+        Check.True(portfolio.Experience.Single().Technologies.SequenceEqual(new[] { unity, csharp }),
+            "and a job's tags name the survivor once, in place of the duplicate");
 
         portfolio.ReplaceSkillEmphases(new[]
         {

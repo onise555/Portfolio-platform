@@ -216,10 +216,10 @@ function firstSentence(text: string | null | undefined): string | null {
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
     .intro__links { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .intro__link { display: block; border-radius: 10px; transition: translate var(--folio-duration-small) var(--folio-ease), scale 120ms var(--folio-ease); }
-    .intro__link:hover { translate: 0 var(--folio-hover-lift); }
+    .intro__link { display: block; border-radius: 10px; transition: scale 120ms var(--folio-ease); }
     .intro__link:active { scale: 0.94; }
-    .intro__link:hover folio-brand, .intro__link:hover .intro__tile { border-color: var(--folio-control); }
+    .intro__link folio-brand, .intro__link .intro__tile { transition: background-color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease); }
+    .intro__link:hover folio-brand, .intro__link:hover .intro__tile, .intro__link:active folio-brand, .intro__link:active .intro__tile { border-color: var(--folio-control); background: var(--folio-raised); }
     .intro__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .intro__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
     .intro__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
@@ -495,7 +495,9 @@ export class Home {
     // The card's height eases from the old face's words to the new one's: its top stays, and the
     // chips under it travel 320ms rather than jump. A resize of the window is not a change of face.
     let lastFace: string | null | undefined;
-    let faceAt = 0;
+    // Never, until a face is switched: at 0 the page's own first 800ms counted as a switch, and a
+    // load in Georgian - whose words land late - eased the card and tripped the observer's loop.
+    let faceAt = Number.NEGATIVE_INFINITY;
     effect(() => {
       const slug = this.site.profession()?.slug ?? null;
       if (lastFace !== undefined && slug !== lastFace) {
@@ -513,11 +515,17 @@ export class Home {
         const byFace = performance.now() - faceAt < 800;
         const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         if (byFace && !still && Math.abs(now - last) > 1) {
-          faceAt = 0;
+          faceAt = Number.NEGATIVE_INFINITY;
           el.getAnimations().forEach(a => a.cancel());
           el.classList.add('tcard--sizing');
+          // The ease changes the card's height inside its own observer, which the browser reports
+          // as a loop it could not deliver: the card is let go while it eases, and taken back after.
+          ro.unobserve(el);
           const grow = el.animate([{ blockSize: `${last}px` }, { blockSize: `${now}px` }], { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-          grow.finished.catch(() => undefined).finally(() => el.classList.remove('tcard--sizing'));
+          grow.finished.catch(() => undefined).finally(() => {
+            el.classList.remove('tcard--sizing');
+            ro.observe(el);
+          });
         }
         last = now;
       });

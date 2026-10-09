@@ -135,7 +135,7 @@ interface Stage { id: string; title: string; detail: string | null }
 
                 @if (w.awards.length) {
                   <section class="rail" aria-labelledby="rail-awards">
-                    <h2 class="rail__title" id="rail-awards"><folio-icon name="award" />{{ 'Awards' | t }}</h2>
+                    <h2 class="rail__title" id="rail-awards">{{ 'Awards' | t }}</h2>
                     <ul class="awards">
                       @for (a of w.awards; track a.title) {
                         <li class="award">
@@ -153,10 +153,10 @@ interface Stage { id: string; title: string; detail: string | null }
 
                 @if (tags().length) {
                   <section class="rail" aria-labelledby="rail-tags">
-                    <h2 class="rail__title" id="rail-tags"><folio-icon name="tag" />{{ 'Filed under' | t }}</h2>
+                    <h2 class="rail__title" id="rail-tags">{{ 'Filed under' | t }}</h2>
                     <p class="tags">
                       @for (t of tags(); track t.id) {
-                        <a class="folio-chip" [routerLink]="['/work']" [queryParams]="withCarried({ tag: t.slug })">{{ t.name }}</a>
+                        <a class="folio-tag" [routerLink]="['/work']" [queryParams]="withCarried({ tag: t.slug })">{{ t.name }}</a>
                       }
                     </p>
                   </section>
@@ -172,7 +172,7 @@ interface Stage { id: string; title: string; detail: string | null }
 
                 @if (stages().length) {
                   <nav class="rail" aria-labelledby="rail-toc">
-                    <h2 class="rail__title" id="rail-toc"><folio-icon name="layers" />{{ 'On this page' | t }}</h2>
+                    <h2 class="rail__title" id="rail-toc">{{ 'On this page' | t }}</h2>
                     <ol class="toc">
                       <li><a [routerLink]="[]" fragment="story" queryParamsHandling="preserve"><span>{{ 'The story' | t }}</span></a></li>
                       @for (s of stages(); track s.id) {
@@ -193,7 +193,7 @@ interface Stage { id: string; title: string; detail: string | null }
               @if (actions().length) {
                 <p class="study__actions">
                   @for (l of actions(); track l.url + l.label) {
-                    <a class="folio-button" [class.folio-button--primary]="l.primary" [class.study__action]="!l.primary" [href]="l.url" rel="noopener" target="_blank">
+                    <a class="folio-button" [class.folio-button--primary]="l.primary" [href]="l.url" rel="noopener" target="_blank">
                       {{ l.label }}<folio-icon [name]="l.primary ? 'play' : 'external'" />
                     </a>
                   }
@@ -373,8 +373,6 @@ interface Stage { id: string; title: string; detail: string | null }
     .study__story { display: grid; gap: 40px; align-content: start; min-inline-size: 0; }
     .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
     .study__actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
-    .study__actions folio-icon { inline-size: 16px; block-size: 16px; }
-    .study__action { color: var(--folio-accent); }
 
     /* On a phone and a tablet the rail is a disclosure above the story; from 901 it is open. */
     .rail__toggle {
@@ -401,7 +399,6 @@ interface Stage { id: string; title: string; detail: string | null }
 
     .rail { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
     .rail__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
-    .rail__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
     .rail__share { margin: 0; }
     .rail__copy { display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding: 0; border: 0; background: none; color: var(--folio-accent); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
     .rail__copy folio-icon { inline-size: 14px; block-size: 14px; }
@@ -418,7 +415,6 @@ interface Stage { id: string; title: string; detail: string | null }
     .award__meta { color: var(--folio-text-muted); }
     .award__note { color: var(--folio-text-faint); }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
-    .tags .folio-chip { min-block-size: 28px; padding: 0 10px; font-size: 0.8125rem; }
     .toc { margin: 0; padding: 0; list-style: none; display: grid; }
     .toc a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-block-size: 36px; padding-block: 8px; border-block-end: 1px solid var(--folio-border); font-size: 0.90625rem; font-weight: 500; color: var(--folio-text-muted); }
     .toc li:last-child a { border-block-end: 0; }

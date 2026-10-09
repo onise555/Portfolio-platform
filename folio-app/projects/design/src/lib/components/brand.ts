@@ -130,19 +130,34 @@ export class Brand {
     return OVERRIDES[key] ?? this.glyph()?.hex ?? this.tint() ?? null;
   });
 
-  /** The brand's own colour, as CSS - unless it would vanish on the paper (Unity's white): then the ink. */
+  /**
+   * The brand's own colour, as CSS - unless it would vanish on the paper (Unity's white): then the
+   * ink. A mark with no colour of its own - GitHub's near-black, Unity's white - is the ink in both
+   * themes, as the sheet draws it ("GitHub/Unity follow the ink").
+   */
   readonly ink = computed(() => {
     const hex = this.hex();
     if (!hex) return null;
-    return luminance(hex) > 0.92 ? 'var(--folio-text-title)' : '#' + hex;
+    return achromatic(hex) || luminance(hex) > 0.92 ? 'var(--folio-text-title)' : '#' + hex;
   });
 
-  /** The same, unless it would sink into a dark surface (GitHub's black): then the night's ink. */
+  /**
+   * The same at night, unless it would sink into the dark surface - under 2:1 against it, a navy
+   * or a near-black: then the night's ink. Angular's red (0.16) and C#'s purple stay their own
+   * colour; the old line at 0.2 turned them white.
+   */
   readonly inkDark = computed(() => {
     const hex = this.hex();
     if (!hex) return null;
-    return luminance(hex) < 0.2 ? 'var(--folio-text-title)' : '#' + hex;
+    return achromatic(hex) || luminance(hex) < 0.07 ? 'var(--folio-text-title)' : '#' + hex;
   });
+}
+
+/** Black, white or a grey: a mark whose channels sit within a few steps of each other. */
+function achromatic(hex: string): boolean {
+  const n = parseInt(hex, 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return Math.max(...c) - Math.min(...c) < 16;
 }
 
 /** A mark's relative luminance, 0 to 1, from its hex. */

@@ -50,6 +50,10 @@ public static class PortfolioErrorTests
             "certificate.disciplines_limit", "six disciplines on a certificate rejected");
         Check.Fails(CertificateEntry.Create("Fullstack", "IT Academy Step", issued, disciplines: new[] { discipline, discipline }),
             "certificate.disciplines_duplicate", "the same discipline twice on a certificate rejected");
+        Check.Fails(CertificateEntry.Create("Azure Developer Associate", "Microsoft", issued, credentialId: new string('A', 81)),
+            "certificate.credential_id", "an 81-character credential id rejected");
+        Check.True(CertificateEntry.Create("Azure Developer Associate", "Microsoft", issued, credentialId: " AZ-204 ").Value.CredentialId == "AZ-204",
+            "a certificate keeps the issuer's number for it, trimmed");
 
         Check.Fails(ExperienceEntry.Create("Dev", "Upwork", period, summary: new string('s', 501)),
             "experience.summary_long", "501-character experience summary rejected");

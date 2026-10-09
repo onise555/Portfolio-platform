@@ -165,6 +165,41 @@ public static class MediaAndFacesUseCaseTests
         Check.True(publicPortfolio.Professions.Single() is { ShortLabel: "Backend", Lens: "Engineer" },
             "and the public read returns both");
 
+        Check.Section("CV / speaks as the face the reader is viewing as");
+
+        var film = Folio.Domain.Taxonomy.Discipline.Create("Film", Slug.Create("film").Value, 1).Value;
+        w.Disciplines.Add(film);
+        Check.Ok(await faces.Handle(new ReplacePortfolioProfessionsCommand(owner.Id.Value, portfolio.Id.Value, new[]
+            {
+                new ProfessionDto("engineer", "Backend engineer", "Builds backends that explain themselves",
+                    new[] { practice.Id.Value }, true, "Backend", "Engineer", "The backend face's own words."),
+            }), default),
+            "the face has its own headline and bio");
+        var history = new ReplacePortfolioExperienceHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions, w.Clock);
+        Check.Ok(await history.Handle(new ReplacePortfolioExperienceCommand(owner.Id.Value, portfolio.Id.Value, new[]
+            {
+                new ExperienceDto("Backend Engineer", "Lumen Studio", new DateOnly(2023, 1, 1), null, "FullTime", null,
+                    Array.Empty<string>(), null, new[] { practice.Id.Value }),
+                new ExperienceDto("Editor", "Lumen Studio", new DateOnly(2022, 1, 1), null, "PartTime", null,
+                    Array.Empty<string>(), null, new[] { film.Id.Value }),
+                new ExperienceDto("Intern", "Tbilisi Software", new DateOnly(2020, 1, 1), new DateOnly(2021, 1, 1), "Internship", null,
+                    Array.Empty<string>(), null),
+            }), default),
+            "three roles: one in code, one in film, one that names no practice");
+
+        var cv = new Folio.Application.Cv.GetCvHandler(w.Portfolios, w.Work, w.Technologies, w.Disciplines);
+        var asFace = await cv.Handle(new Folio.Application.Cv.GetCvQuery("media-faces", "Recruiter", null, null, "engineer"), default);
+        Check.True(!asFace.IsFailure && asFace.Value.Headline == "Builds backends that explain themselves"
+                && asFace.Value.Summary == "The backend face's own words."
+                && asFace.Value.Experience.Select(e => e.Role).SequenceEqual(new[] { "Backend Engineer", "Intern" })
+                && asFace.Value.Projects.All(pr => pr.Disciplines is not { Count: > 0 } ds || ds.Contains("Code")),
+            "as a face, the CV says the face's headline and bio and keeps the history About keeps: its practice's and the unattributed");
+        var whole = await cv.Handle(new Folio.Application.Cv.GetCvQuery("media-faces", "Recruiter"), default);
+        Check.True(!whole.IsFailure && whole.Value.Experience.Count == 3 && whole.Value.Summary != "The backend face's own words.",
+            "without a face, the whole history and the profile's own words");
+        var unknown = await cv.Handle(new Folio.Application.Cv.GetCvQuery("media-faces", "Recruiter", null, null, "astronaut"), default);
+        Check.True(!unknown.IsFailure && unknown.Value.Experience.Count == 3, "a face the portfolio does not have is no face");
+
         Check.Section("Site / the owner's time zone on the public site");
 
         var settings = SiteSettings.Create(portfolio.Id, "Media and faces").Value;

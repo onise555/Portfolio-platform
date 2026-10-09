@@ -161,7 +161,7 @@ public static class Persist
                 t.Language, t.Headline, t.Bio, t.AvailabilityNote,
                 t.SectionTitles.ToDictionary(kv => kv.Key, kv => kv.Value),
                 t.Faces.ToDictionary(kv => kv.Key, kv => new FaceTranslationSnap(kv.Value.Headline, kv.Value.Bio)),
-                t.ResponseTime)).ToList()),
+                t.ResponseTime, t.Location)).ToList()),
             v => JsonStore.Read<List<ProfileTranslationSnap>>(v)
                 .Select(t => new ProfileTranslation(t.Language, t.Headline, t.Bio, t.AvailabilityNote,
                     t.SectionTitles ?? new Dictionary<string, string>())
@@ -169,6 +169,7 @@ public static class Persist
                     Faces = (t.Faces ?? new Dictionary<string, FaceTranslationSnap>())
                         .ToDictionary(kv => kv.Key, kv => new FaceTranslation(kv.Value.Headline, kv.Value.Bio), StringComparer.Ordinal),
                     ResponseTime = t.ResponseTime,
+                    Location = t.Location,
                 }).ToList());
 
     public static readonly ValueConverter<List<PageTranslation>, string> PageTranslations =

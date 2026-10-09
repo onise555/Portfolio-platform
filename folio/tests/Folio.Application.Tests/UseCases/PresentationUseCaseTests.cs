@@ -452,6 +452,13 @@ public static class PresentationUseCaseTests
             "search.term_too_short", "a one-character search is refused rather than scanning everything");
         var hits = await search.Handle(new SearchPortfolioQuery("onise-dev", "subtitle", null, null), default);
         Check.True(hits.Value.TotalCount == 1, "search finds the published work item");
+        var job = await search.Handle(new SearchPortfolioQuery("onise-dev", "upwork chrome", null, null), default);
+        Check.True(job.Value.Items.Any(h => h is { Kind: "experience", Title: "Freelance Fullstack Developer · Upwork", Path: "/about#experience" }
+                && h.Snippet.Contains("Chrome extension")),
+            "a job on About answers a search too, every word matched, its highlight as the line under it");
+        Check.True((await search.Handle(new SearchPortfolioQuery("onise-dev", "upwork film", null, null), default)).Value.Items
+                .All(h => h.Kind != "experience"),
+            "and every word has to be in it, as with the work");
     }
 
     private static Guid Publish(

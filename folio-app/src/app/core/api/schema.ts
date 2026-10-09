@@ -2436,7 +2436,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** lens=Recruiter|Engineer|Client - one dataset, three depths. focus=<disciplineId> leans the order toward one practice and never empties another: the cut keeps at least one piece from each. */
+        /** lens=Recruiter|Engineer|Client - one dataset, three depths. focus=<disciplineId> leans the order toward one practice and never empties another: the cut keeps at least one piece from each. face=<profession slug> speaks as that face, as About does: its headline and bio, and the history narrowed by its disciplines. */
         get: operations["GetCv"];
         put?: never;
         post?: never;
@@ -4367,6 +4367,7 @@ export interface components {
             /** Format: uuid */
             imageId?: string | null;
             disciplineIds?: string[] | null;
+            credentialId?: string | null;
         };
         CertificatesRequest: {
             entries: components["schemas"]["CertificateDto"][];
@@ -4753,6 +4754,8 @@ export interface components {
             disciplineIds?: string[] | null;
             /** Format: uuid */
             logoId?: string | null;
+            location?: string | null;
+            technologyIds?: string[] | null;
         };
         ExperienceRequest: {
             entries: components["schemas"]["ExperienceDto"][];
@@ -5636,6 +5639,7 @@ export interface components {
                 [key: string]: components["schemas"]["FaceTranslationDto"];
             } | null;
             responseTime?: string | null;
+            location?: string | null;
         };
         ProfileTranslationRequest: {
             headline?: string | null;
@@ -5648,6 +5652,7 @@ export interface components {
                 [key: string]: components["schemas"]["FaceTranslationDto"];
             } | null;
             responseTime?: string | null;
+            location?: string | null;
         };
         ProvenanceFacetDto: {
             steps: components["schemas"]["GenerationStepDto"][];
@@ -18480,6 +18485,7 @@ export interface operations {
                 lens?: string;
                 focus?: string;
                 lang?: string;
+                face?: string;
             };
             header?: never;
             path: {

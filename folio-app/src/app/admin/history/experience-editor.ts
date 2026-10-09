@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { EMPLOYMENT } from '../../public/sections/labels';
 import type { PortfolioAdmin } from '../admin-api';
 import { MediaPicker } from '../shared/media-picker';
-import type { Experience } from './history-api';
+import type { Experience, Technology } from './history-api';
+import { ChipOption, ChipPicker } from '../shared/chip-picker';
 import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { RowErrors, date, lines, longest, nullable, only, range, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
@@ -20,6 +21,10 @@ interface JobRow {
   /** One highlight per line, as typed; split on the way out. */
   highlights: string;
   companyUrl: string;
+  /** Where it was: "Tbilisi", "Remote". */
+  location: string;
+  /** The tools it was done with, in the order chosen: the tags under the row on About. */
+  technologyIds: string[];
   disciplineIds: string[];
   logoId: string | null;
 }
@@ -37,7 +42,7 @@ interface JobRow {
  */
 @Component({
   selector: 'folio-admin-experience',
-  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker, ChipPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -83,9 +88,18 @@ interface JobRow {
                       <input class="input" type="date" [value]="r.end" (input)="patch(i, { end: val($event) })" [min]="r.start" />
                       @if (err(i, 'end'); as e) { <p class="field-error">{{ e }}</p> }</label>
                   </div>
-                  <label class="field"><span class="field__label">Company website <em>optional</em></span>
-                    <input class="input" type="url" inputmode="url" [value]="r.companyUrl" (input)="patch(i, { companyUrl: val($event) })" placeholder="https://" />
-                    @if (err(i, 'companyUrl'); as e) { <p class="field-error">{{ e }}</p> }</label>
+                  <div class="row row--2">
+                    <label class="field"><span class="field__label">Company website <em>optional</em></span>
+                      <input class="input" type="url" inputmode="url" [value]="r.companyUrl" (input)="patch(i, { companyUrl: val($event) })" placeholder="https://" />
+                      @if (err(i, 'companyUrl'); as e) { <p class="field-error">{{ e }}</p> }</label>
+                    <label class="field"><span class="field__label">Where <em>optional - a city, or Remote</em></span>
+                      <input class="input" [value]="r.location" (input)="patch(i, { location: val($event) })" maxlength="100" placeholder="Tbilisi" />
+                      @if (err(i, 'location'); as e) { <p class="field-error">{{ e }}</p> }</label>
+                  </div>
+                  <div class="field"><span class="field__label">Tools <em>optional - at most {{ maxTools }}; the tags under the job on About, in this order</em></span>
+                    <folio-chip-picker [options]="techOptions()" [value]="r.technologyIds" [marks]="true" [max]="maxTools"
+                      [label]="'Tools for ' + (r.role || 'this job')" empty="No tools named." (changed)="patch(i, { technologyIds: $event })" />
+                    @if (err(i, 'technologyIds'); as e) { <p class="field-error">{{ e }}</p> }</div>
                   <label class="field"><span class="field__label">Summary <em>{{ r.summary.length }} / 500</em></span>
                     <textarea class="input input--area" rows="3" [value]="r.summary" (input)="patch(i, { summary: val($event) })" maxlength="500"></textarea>
                     @if (err(i, 'summary'); as e) { <p class="field-error">{{ e }}</p> }</label>
@@ -115,6 +129,18 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
   readonly noun = 'job';
   readonly plural = 'jobs';
   readonly types = Object.entries(EMPLOYMENT).map(([value, label]) => ({ value, label }));
+  /** ExperienceEntry.MaxTechnologies: a row's tags, not its whole stack. */
+  readonly maxTools = 12;
+
+  /** The shared vocabulary, for the tools a job names. */
+  readonly technologies = signal<Technology[]>([]);
+  readonly techOptions = computed<ChipOption[]>(() =>
+    this.technologies().map(t => ({ id: t.id, name: t.name, icon: t.icon ?? null, note: t.category })));
+
+  protected override async prepare(): Promise<void> {
+    await super.prepare();
+    this.technologies.set(await firstValueFrom(this.history.technologies()));
+  }
 
   override meta(r: JobRow): string {
     const when = r.start ? `${r.start.slice(0, 7)} – ${r.end ? r.end.slice(0, 7) : 'now'}` : '';
@@ -138,6 +164,7 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
     return {
       role: d.role, company: d.company, start: d.start, end: d.end ?? '', type: d.type,
       summary: d.summary ?? '', highlights: (d.highlights ?? []).join('\n'), companyUrl: d.companyUrl ?? '',
+      location: d.location ?? '', technologyIds: [...(d.technologyIds ?? [])],
       disciplineIds: [...(d.disciplineIds ?? [])], logoId: d.logoId ?? null
     };
   }
@@ -146,12 +173,13 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
     return {
       role: r.role.trim(), company: r.company.trim(), start: r.start, end: r.end || null, type: r.type,
       summary: nullable(r.summary), highlights: lines(r.highlights), companyUrl: nullable(r.companyUrl),
+      location: nullable(r.location), technologyIds: r.technologyIds,
       disciplineIds: r.disciplineIds, logoId: r.logoId
     };
   }
 
   protected blank(): Omit<JobRow, 'key'> {
-    return { role: '', company: '', start: '', end: '', type: 'FullTime', summary: '', highlights: '', companyUrl: '', disciplineIds: [], logoId: null };
+    return { role: '', company: '', start: '', end: '', type: 'FullTime', summary: '', highlights: '', companyUrl: '', location: '', technologyIds: [], disciplineIds: [], logoId: null };
   }
 
   protected check(r: JobRow): RowErrors {
@@ -164,7 +192,9 @@ export class ExperienceEditor extends PortfolioListEditor<Experience, JobRow> {
       summary: longest(r.summary, 500, 'Summary'),
       highlights: points.length > 8 ? 'At most 8 highlights.'
         : points.some(p => p.length > 200) ? 'Each highlight is at most 200 characters.' : undefined,
-      companyUrl: webUrl(r.companyUrl)
+      companyUrl: webUrl(r.companyUrl),
+      location: longest(r.location, 100, 'Where'),
+      technologyIds: r.technologyIds.length > this.maxTools ? `At most ${this.maxTools} tools.` : undefined
     });
   }
 

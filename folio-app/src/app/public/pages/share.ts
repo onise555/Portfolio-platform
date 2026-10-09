@@ -74,7 +74,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
               <p class="banner__line">{{ 'This is how the piece reads before it is published - only this link opens it.' | t }}</p>
               @if (daysLeft(); as d) { <p class="banner__small">{{ (d === 1 ? 'The link works for one more day.' : 'The link works for {n} more days.') | t: { n: d } }}</p> }
             } @else {
-              <p class="banner__from">{{ 'Sent by {name}' | t: { name: p.fullName } }}</p>
+              <p class="banner__from">{{ 'Sent by {name}' | t: { name: firstName(p.fullName) } }}</p>
               @if (highlightedCount(); as n) { <p class="banner__line">{{ (n === 1 ? 'One piece is highlighted for you - start there.' : '{n} pieces are highlighted for you - start there.') | t: { n: n } }}</p> }
               <p class="banner__small">
                 @if (daysLeft(); as d) {{{ (d === 1 ? 'The link works for one more day.' : 'The link works for {n} more days.') | t: { n: d } }} }{{ 'Each opening is counted - when, from which country, and which pieces were read. No cookies, and nothing that names you.' | t }}
@@ -265,12 +265,13 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
     .intro__links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .intro__link { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
-    .intro__link:hover { translate: 0 var(--folio-hover-lift); }
-    .intro__link:hover folio-brand, .intro__link:hover .intro__tile { border-color: var(--folio-control); }
+    .intro__link { display: block; border-radius: 10px; transition: scale 120ms var(--folio-ease); }
+    .intro__link:active { scale: 0.94; }
+    .intro__link folio-brand, .intro__link .intro__tile { transition: background-color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease); }
+    .intro__link:hover folio-brand, .intro__link:hover .intro__tile, .intro__link:active folio-brand, .intro__link:active .intro__tile { border-color: var(--folio-control); background: var(--folio-raised); }
     .intro__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
-    .intro__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
-    .intro__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
+    .intro__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
+    .intro__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
 
     .intro__right { display: grid; gap: 16px; justify-items: start; }
     @media (min-width: 760px) { .intro__right { margin-block-start: 64px; } }
@@ -343,6 +344,9 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
   `
 })
 export class SharePage {
+  /** "Onise" - the banner names the sender as a person signs a note, by the first name. */
+  firstName(full: string | null | undefined): string { return (full ?? '').trim().split(/\s+/)[0] ?? ''; }
+
   readonly site = inject(SiteStore);
   private readonly api = inject(PortfolioApi);
   private readonly route = inject(ActivatedRoute);

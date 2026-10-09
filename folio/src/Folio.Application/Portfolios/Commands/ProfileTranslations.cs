@@ -16,7 +16,7 @@ public sealed record SetProfileTranslationCommand(
     string? Headline, string? Bio, string? AvailabilityNote,
     IReadOnlyDictionary<string, string>? SectionTitles,
     IReadOnlyDictionary<string, FaceTranslationDto>? Faces = null,
-    string? ResponseTime = null) : ICommand<bool>;
+    string? ResponseTime = null, string? Location = null) : ICommand<bool>;
 
 public sealed record RemoveProfileTranslationCommand(Guid ActorId, Guid PortfolioId, string Language) : ICommand<bool>;
 
@@ -37,7 +37,7 @@ public sealed class SetProfileTranslationHandler : PortfolioCommandHandler<SetPr
         var translation = ProfileTranslation.Create(
             c.Language, c.Headline, c.Bio, c.AvailabilityNote, c.SectionTitles,
             c.Faces?.ToDictionary(kv => kv.Key, kv => new FaceTranslation(kv.Value.Headline, kv.Value.Bio), StringComparer.Ordinal),
-            c.ResponseTime);
+            c.ResponseTime, c.Location);
         if (translation.IsFailure) return translation;
         return portfolio.SetProfileTranslation(translation.Value, _clock);
     }

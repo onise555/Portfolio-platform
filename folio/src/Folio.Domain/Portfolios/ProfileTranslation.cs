@@ -9,8 +9,10 @@ namespace Folio.Domain.Portfolios;
 /// <see cref="Translation"/> set for work items (SPEC 19): a missing one is normal and the
 /// page falls back to the language the profile was written in.
 ///
-/// <para>Not the name, not the location, not the contact: those are the same in every
-/// language, and a field that is translated is a field that can drift.</para>
+/// <para>Not the name, not the contact: those are the same in every language, and a field that
+/// is translated is a field that can drift. The place is the exception the sheet makes: a Georgian
+/// page says "თბილისი, საქართველო", not "Tbilisi, Georgia" - so it may be said again here, and
+/// left empty it reads as written.</para>
 /// </summary>
 public sealed record ProfileTranslation(
     string Language, string? Headline, string? Bio, string? AvailabilityNote,
@@ -30,11 +32,14 @@ public sealed record ProfileTranslation(
     /// <summary>"Answers in", in this language; empty reads the profile's own.</summary>
     public string? ResponseTime { get; init; }
 
+    /// <summary>Where the owner is, in this language; empty reads the profile's own.</summary>
+    public string? Location { get; init; }
+
     public static Result<ProfileTranslation> Create(
         string? language, string? headline, string? bio, string? availabilityNote,
         IReadOnlyDictionary<string, string>? sectionTitles = null,
         IReadOnlyDictionary<string, FaceTranslation>? faces = null,
-        string? responseTime = null)
+        string? responseTime = null, string? location = null)
     {
         var code = Translation.Normalise(language);
         if (!Translation.IsSupported(code))
@@ -50,6 +55,8 @@ public sealed record ProfileTranslation(
         if (availabilityNote is { Length: > 140 })
             return Result<ProfileTranslation>.Fail(new Error("profile.availability_note",
                 "Availability note exceeds 140 characters."));
+        if (Trimmed(location) is { Length: > 80 })
+            return Result<ProfileTranslation>.Fail(new Error("profile.location", "Location exceeds 80 characters."));
         if (Trimmed(responseTime) is { Length: > Profile.MaxResponseTime })
             return Result<ProfileTranslation>.Fail(new Error("profile.response_time",
                 $"How soon you answer is at most {Profile.MaxResponseTime} characters."));
@@ -85,7 +92,7 @@ public sealed record ProfileTranslation(
 
         var empty = string.IsNullOrWhiteSpace(headline) && string.IsNullOrWhiteSpace(bio)
                     && string.IsNullOrWhiteSpace(availabilityNote) && string.IsNullOrWhiteSpace(responseTime)
-                    && titles.Count == 0 && faceWords.Count == 0;
+                    && string.IsNullOrWhiteSpace(location) && titles.Count == 0 && faceWords.Count == 0;
         if (empty)
             return Result<ProfileTranslation>.Fail(new Error("translation.empty",
                 "A translation has to say something: a headline, a bio, a note, a section title or a face's words."));
@@ -95,6 +102,7 @@ public sealed record ProfileTranslation(
         {
             Faces = faceWords,
             ResponseTime = Trimmed(responseTime),
+            Location = Trimmed(location),
         });
     }
 

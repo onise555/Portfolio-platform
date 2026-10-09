@@ -4,7 +4,7 @@ import type { PortfolioAdmin } from '../admin-api';
 import { MediaPicker } from '../shared/media-picker';
 import type { Certificate } from './history-api';
 import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
-import { RowErrors, date, nullable, only, required, webUrl } from './list-editor';
+import { RowErrors, date, longest, nullable, only, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
 import { SectionTabs } from '../shared/section-tabs';
@@ -14,6 +14,8 @@ interface CertificateRow {
   issuer: string;
   issuedOn: string;
   credentialUrl: string;
+  /** The issuer's number for it: "AZ-204". */
+  credentialId: string;
   imageId: string | null;
   disciplineIds: string[];
 }
@@ -65,6 +67,9 @@ interface CertificateRow {
                     <label class="field"><span class="field__label">Credential link <em>optional</em></span>
                       <input class="input" type="url" inputmode="url" [value]="r.credentialUrl" (input)="patch(i, { credentialUrl: val($event) })" placeholder="https://" />
                       @if (err(i, 'credentialUrl'); as e) { <p class="field-error">{{ e }}</p> }</label>
+                    <label class="field"><span class="field__label">Credential id <em>optional - the issuer's number, e.g. AZ-204</em></span>
+                      <input class="input" [value]="r.credentialId" (input)="patch(i, { credentialId: val($event) })" maxlength="80" />
+                      @if (err(i, 'credentialId'); as e) { <p class="field-error">{{ e }}</p> }</label>
                     <label class="field"><span class="field__label">Issued on</span>
                       <input class="input" type="date" [value]="r.issuedOn" (input)="patch(i, { issuedOn: val($event) })" required />
                       @if (err(i, 'issuedOn'); as e) { <p class="field-error">{{ e }}</p> }</label>
@@ -104,20 +109,20 @@ export class CertificatesEditor extends PortfolioListEditor<Certificate, Certifi
 
   protected toRow(d: Certificate): Omit<CertificateRow, 'key'> {
     return {
-      title: d.title, issuer: d.issuer, issuedOn: d.issuedOn, credentialUrl: d.credentialUrl ?? '',
+      title: d.title, issuer: d.issuer, issuedOn: d.issuedOn, credentialUrl: d.credentialUrl ?? '', credentialId: d.credentialId ?? '',
       imageId: d.imageId ?? null, disciplineIds: [...(d.disciplineIds ?? [])]
     };
   }
 
   protected toDto(r: CertificateRow): Certificate {
     return {
-      title: r.title.trim(), issuer: r.issuer.trim(), issuedOn: r.issuedOn, credentialUrl: nullable(r.credentialUrl),
+      title: r.title.trim(), issuer: r.issuer.trim(), issuedOn: r.issuedOn, credentialUrl: nullable(r.credentialUrl), credentialId: nullable(r.credentialId),
       imageId: r.imageId, disciplineIds: r.disciplineIds
     };
   }
 
   protected blank(): Omit<CertificateRow, 'key'> {
-    return { title: '', issuer: '', issuedOn: '', credentialUrl: '', imageId: null, disciplineIds: [] };
+    return { title: '', issuer: '', issuedOn: '', credentialUrl: '', credentialId: '', imageId: null, disciplineIds: [] };
   }
 
   protected check(r: CertificateRow): RowErrors {
@@ -125,7 +130,8 @@ export class CertificatesEditor extends PortfolioListEditor<Certificate, Certifi
       title: required(r.title, 120, 'Title'),
       issuer: required(r.issuer, 120, 'Issuer'),
       issuedOn: date(r.issuedOn, 'The date issued'),
-      credentialUrl: webUrl(r.credentialUrl)
+      credentialUrl: webUrl(r.credentialUrl),
+      credentialId: longest(r.credentialId, 80, 'The credential id')
     });
   }
 }

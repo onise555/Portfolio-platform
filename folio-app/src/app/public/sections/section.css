@@ -173,6 +173,8 @@ folio-brand.row__logo { --brand-size: 44px; }
 .row__body { grid-area: body; display: grid; gap: var(--folio-space-2); margin-block-start: var(--folio-space-2); max-inline-size: var(--folio-measure); }
 .row__text { margin: 0; color: var(--folio-text); line-height: 1.6; text-wrap: pretty; }
 .row__note { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
+/* The sheet's .tags under a job: its tools, 6 apart. */
+.row__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .row__list { margin: 0; padding-inline-start: 1.1em; display: grid; gap: var(--folio-space-1); color: var(--folio-text-muted); line-height: 1.55; }
 .row__list li::marker { color: var(--folio-text-faint); }
 
