@@ -150,6 +150,50 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
+## Current state (2026-10-09) - read this first
+
+The front is being brought to the **v13 design sheet** (`docs/design/template.html`, 94 frames;
+served by the `folio-mock` launch config on :8768) value by value, measured, not eyeballed. The
+tools that measure it are in `tools/verify/` (see its README). The owner's rules for this work:
+answer in Georgian; every page and state to the sheet in light and dark at 375/820/1280; no
+squeezed, stretched or off-centre element, no ellipsis, no horizontal scroll; nav words stay
+English, numbers/dates/units Latin; real pictures only (licensed or drawn); verify data changes go
+through the owner API only - never touch `folio/src/Folio.Api/folio-dev.db`; no secrets in chat.
+
+**Done and verified** (main, suites Domain 1538 / Application 1002 / Infrastructure 913 /
+Guardrails 1228 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
+request, no button without a listener):
+- Public pages (Home, Work, case study for film/game/code, About, Contact, CV, share link, search,
+  assistant, throughline, 404/states) to their frames; type scale and palette are the sheet's.
+- Every control state (button, chip, field, tile, link, tag, card) measured against the sheet's
+  "every state" and "cards" frames in both themes.
+- CV speaks as the face being viewed (`GET /cv?face=`); history fields the sheet draws:
+  `ExperienceEntry.Location/.Technologies`, `CertificateEntry.CredentialId`,
+  `ProfileTranslation.Location`; search answers About (jobs, schools, certificates, awards).
+- Sign-in states and the admin screens follow their frames structurally.
+
+**Next, in order:**
+1. **Collaborator role** - decided by the owner on 2026-10-09: a Collaborator works on a
+   portfolio someone else owns, **drafts only** (creates and edits pieces that are not published;
+   cannot publish, schedule, take down or archive; marks a draft "ready" and the owner sees it in
+   Overview's "Needs you"), and **sees neither Inbox nor Visits** (visitors' personal data). Not
+   the owner's account, users, share links, notifications, site settings, layout, look, profile
+   or deletion. Today the role exists (`UserRole.Collaborator`) and does nothing. Build: portfolio
+   membership + `PortfolioAccess.ForEditor` beside `ForOwner`, media uploaded by a collaborator
+   owned by the portfolio's owner, a guardrail that makes every owner-scoped handler declare
+   owner-only or owner-or-collaborator, an HTTP test per endpoint in that role, the admin rail and
+   screens gated by role, and `tools/verify/func-roles.py` clean.
+2. Admin gaps against the sheet: Layout's Home bands editor (per face), Account's per-device
+   sessions (needs backend), Media storage meter + kind counts, Notifications' simple toggles over
+   the per-channel matrix, Work list count + pager.
+3. Skills editor autofill: on picking a technology, prefill evidence from
+   `GET /api/v1/technologies/{id}/usages`, disciplines from those pieces, tier/level suggestion.
+4. Remaining frame checks: assistant on a phone, Home tablet + dark, About dark phone, the
+   elements frames, sign-up (first run) and setup dark, messages (email/Telegram/SMS/push).
+5. `tools/verify/sweep.py 375 820 1280` - symmetry/overflow on every route, fix what it finds.
+6. Waiting on the owner: Geist self-hosting (needs permission to download), hosting and real
+   integration keys (`folio/scripts/test-integrations.ps1`, run by the owner), CI (Known gaps 1).
+
 ## Next work on the frontend
 
 `docs/FRONTEND-DESIGN.md` §20 is the order; steps 1 to 4 are done. The case study is
@@ -157,7 +201,7 @@ have rather than more code:
 `facets.ts`, `related.ts`); throughlines, owner pages, the CV and the colophon are beside it in
 `pages/`; the share link is `pages/share.ts`, and the case study reads through the token on
 `/s/{token}/work/{slug}`. Nothing on either side is missing from the other (`docs/admin/ROUND3.md`).
-Next: the design pass - the round three pages are complete and plain.
+The design pass against the v13 sheet is under way - see "Current state" above for where it stands.
 
 - `/s/{token}` is the page; the browser reads the share data from `/api/v1/public/share/{token}`
   like any other public read (the API still answers `/s/{token}` with JSON for old links, and

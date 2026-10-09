@@ -458,8 +458,17 @@ export class MediaLibrary {
   }
 
   /** The file's name: its title, else the name it was uploaded with, else its stored name. */
+  /**
+   * What a tile is called: its title, the name it was uploaded with, else the stored name - unless
+   * that is a content hash ("1545c33ac590…2fc.png"), which says nothing and runs three lines: then
+   * what it is and its size, "PNG · 1200×630".
+   */
   name(m: MediaAsset): string {
-    return m.title || m.originalFileName || m.storageKey.split('/').pop() || 'A file';
+    if (m.title || m.originalFileName) return (m.title || m.originalFileName)!;
+    const stored = m.storageKey.split('/').pop() ?? '';
+    if (stored && !/^[0-9a-f]{24,}(\.[a-z0-9]+)?$/i.test(stored)) return stored;
+    const ext = stored.includes('.') ? stored.split('.').pop()!.toUpperCase() : m.kind;
+    return m.width && m.height ? `${ext} · ${m.width}×${m.height}` : ext || 'A file';
   }
 
   used(m: MediaAsset): string {

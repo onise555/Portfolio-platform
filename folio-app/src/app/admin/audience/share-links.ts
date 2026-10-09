@@ -204,7 +204,7 @@ type Note = { text: string; bad: boolean };
                         <span>{{ l.privateNote ? l.privateNote + ' · ' : '' }}created {{ l.createdAt | date: 'd MMM' }}</span>
                       </div>
                     </td>
-                    <td class="sl__c-lens">{{ lensLabel(l.lens) }}</td>
+                    <td class="sl__c-lens">{{ lensWord(l.lens) }}</td>
                     <td class="sl__hl num">{{ l.highlighted.length ? pieces(l.highlighted.length) : '—' }}</td>
                     <td class="num sl__c-opens">{{ opens(l.viewCount) }}@if (l.lastViewedAt) { <br /><small class="sl__last">last {{ l.lastViewedAt | date: 'd MMM, HH:mm' }}</small> }</td>
                     <td class="num sl__c-exp">{{ expiresIn(l) }}</td>
@@ -572,6 +572,8 @@ export class ShareLinks {
   }
 
   lensLabel(lens: string): string { return lens === 'None' ? 'No lens' : `For a ${lens.toLowerCase()}`; }
+  /** The table's word for it, as the sheet's LENS column says it: "Engineer", or a dash. */
+  lensWord(lens: string): string { return lens === 'None' ? '—' : lens; }
   times(n: number): string { return n ? count(n, 'time') : 'Not yet'; }
 
   /** The row's "⋯": its page, a month more, a new link like it, and stopping it - after a question. */

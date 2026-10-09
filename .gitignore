@@ -57,3 +57,8 @@ folio/src/Folio.Api/media/
 
 # Local integration secrets written by folio/scripts/test-integrations.bat; never committed.
 folio/secrets.local.env
+
+# ---- verification tools: their pictures, reports and the test accounts they make ----
+tools/verify/shots/
+tools/verify/audits/
+tools/verify/__pycache__/

@@ -59,7 +59,7 @@ import { ToastHost } from './shared/ui/toasts';
           </a>
           @if (session.user(); as u) {
             <div class="who">
-              <span class="who__i" aria-hidden="true">{{ initials(u.displayName || u.email || '') }}</span>
+              <span class="who__i" aria-hidden="true">{{ initials(session.portfolio()?.fullName || u.displayName || u.email || '') }}</span>
               <span class="who__t rail__text">{{ who() }}</span>
               <button type="button" class="ibtn who__out" (click)="out()" aria-label="Sign out"
                       (mouseenter)="tipAt($event, 'Sign out')" (mouseleave)="tip.set(null)"><folio-icon name="logout" /></button>
@@ -126,7 +126,7 @@ import { ToastHost } from './shared/ui/toasts';
             <a class="foot__site" href="/" target="_blank" rel="noopener"><folio-icon name="website" /><span>View the site</span></a>
             @if (session.user(); as u) {
               <div class="who">
-                <span class="who__i" aria-hidden="true">{{ initials(u.displayName || u.email || '') }}</span>
+                <span class="who__i" aria-hidden="true">{{ initials(session.portfolio()?.fullName || u.displayName || u.email || '') }}</span>
                 <span class="who__t">{{ who() }}</span>
                 <button type="button" class="ibtn who__out" (click)="out()" aria-label="Sign out"><folio-icon name="logout" /></button>
               </div>
@@ -472,6 +472,8 @@ export class AdminShell {
     this.tip.set({ text, x: Math.round(r.right + 10), y: Math.round(r.top + r.height / 2) });
   }
 
+  /** Two letters, the sheet's "OT": the owner's full name when the portfolio says it, since an
+   *  account's display name is often the first name alone. */
   initials(name: string): string {
     const parts = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
     return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';

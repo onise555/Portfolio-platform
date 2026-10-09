@@ -57,8 +57,9 @@ const RECOVERY = /^[a-z0-9]{5}[\s-]?[a-z0-9]{5}$/i;
 
             <label class="field">
               <span class="field__label">Email</span>
-              <input class="input" type="email" formControlName="email" autocomplete="username webauthn" autofocus required
-                     [attr.aria-invalid]="refused() ? true : null" />
+              <!-- A refusal marks the password alone, as the sheet's error frame does: the sentence
+                   under it says the pair did not match, and the email is usually the right one. -->
+              <input class="input" type="email" formControlName="email" autocomplete="username webauthn" autofocus required />
             </label>
             <div class="field" [class.gate__shake]="shaking()">
               <label class="field__label" for="login-password">Password</label>

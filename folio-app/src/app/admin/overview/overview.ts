@@ -14,6 +14,7 @@ import { kindLabel } from '../feedback/feedback-api';
 import { count } from '../shared/plural';
 import { ConversationSummary, StudioApi } from '../studio/studio-api';
 import { SystemApi, eventName } from '../system/system-api';
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
 
 type Schemas = components['schemas'];
 type VisitSummary = Schemas['VisitSummaryDto'];
@@ -68,7 +69,7 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
  */
 @Component({
   selector: 'folio-admin-overview',
-  imports: [RouterLink, DatePipe, DecimalPipe, Icon],
+  imports: [RouterLink, DatePipe, DecimalPipe, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -219,7 +220,7 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
                       <td><span class="state" [class]="'state ' + stateClass(p)">{{ stateLabel(p) }}</span></td>
                       <td class="num">{{ updated(p) }}</td>
                       <td class="num">{{ views(p) }}</td>
-                      <td><a class="ibtn" [routerLink]="['/admin/work', p.id]" [attr.aria-label]="'Edit ' + p.title"><folio-icon name="chevron-right" /></a></td>
+                      <td class="num"><folio-row-menu [label]="'Actions for ' + p.title" [items]="rowMenu(p)" /></td>
                     </tr>
                   }
                 </tbody>
@@ -528,6 +529,13 @@ export class AdminOverview {
   tries(n: number): string { return count(n, 'try', 'tries'); }
 
   /** The face a piece belongs to: the profession whose disciplines it shares, by its short name. */
+  /** A row's "⋯" here: open the piece, or see it where readers do once it is published. */
+  rowMenu(p: Piece): RowMenuItem[] {
+    const items: RowMenuItem[] = [{ label: 'Edit', link: ['/admin/work', p.id] }];
+    if (p.state === 'Published') items.push({ label: 'View on the site', href: `/work/${p.slug}` });
+    return items;
+  }
+
   face(p: Piece): string {
     const own = new Set(p.disciplineIds);
     const f = this.professions().find(x => x.disciplineIds.some(d => own.has(d)));
