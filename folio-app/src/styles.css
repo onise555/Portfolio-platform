@@ -52,6 +52,11 @@
 .theme-wipe::view-transition-old(root) { animation: none; }
 .theme-wipe::view-transition-new(root) { animation: folio-dusk 720ms cubic-bezier(0.2, 0, 0, 1); mix-blend-mode: normal; }
 .theme-wipe * { view-transition-name: none !important; }
+/* The colours change at once under the edge: no button, chip or card fades from the old theme's
+   colour after the edge has passed it. The same for a switch without the edge (reduced motion, or a
+   browser without view transitions), where .theme-still is on for one frame. */
+.theme-wipe *, .theme-wipe *::before, .theme-wipe *::after,
+.theme-still *, .theme-still *::before, .theme-still *::after { transition: none !important; }
 @keyframes folio-dusk {
   from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); }
   to { clip-path: polygon(0 -40%, 100% 0, 100% 100%, 0 100%); }

@@ -37,6 +37,10 @@ export interface RingItem {
  * while the pointer is over it, never while it has focus, never under reduced motion. The front
  * cover is a link; the others are handles. The caption is announced when the reader turned the
  * ring, not when it turned itself.
+ *
+ * Every piece's caption stands in the same cell, the front one seen and the rest unseen, so the
+ * caption is as tall as its longest piece whichever is in front: a turn cross-fades the words and
+ * nothing under the ring moves. Sizes are the v13 sheet's .orb, value for value.
  */
 @Component({
   selector: 'folio-ring',
@@ -94,66 +98,108 @@ export interface RingItem {
       </div>
 
       @if (current(); as it) {
-        <div class="ring__cap" [attr.aria-live]="announce() ? 'polite' : 'off'" [attr.lang]="it.language ?? null">
-          <p class="ring__meta">{{ it.meta }}</p>
-          <p class="ring__title">{{ it.title }}</p>
-          <p class="ring__summary">{{ it.summary }}</p>
-          <div class="ring__nav">
-            <a class="folio-button folio-button--small" [attr.href]="it.href">{{ open() }} <folio-icon name="arrow" /></a>
-            <span class="ring__arrows">
-              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(-1)" [attr.aria-label]="previous()"><folio-icon name="chevron-left" /></button>
-              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(1)" [attr.aria-label]="next()"><folio-icon name="chevron-right" /></button>
-            </span>
-            <span class="ring__count" aria-hidden="true">{{ active() + 1 }} / {{ items().length }}</span>
+        <!-- The piece in front, its words then the way in; and in the same cell, unseen, every
+             piece's words with the way in's room, so the caption keeps its longest piece's height
+             and a turn moves nothing outside it. -->
+        <div class="ring__cap">
+          <div class="ring__live">
+            @for (say of [it]; track say.id) {
+              <div class="ring__say" [attr.lang]="say.language ?? null">
+                <p class="ring__meta">{{ say.meta }}</p>
+                <p class="ring__title">{{ say.title }}</p>
+                <p class="ring__summary">{{ say.summary }}</p>
+              </div>
+            }
+            <span class="folio-visually-hidden" [attr.aria-live]="announce() ? 'polite' : 'off'" [attr.lang]="it.language ?? null">{{ announce() ? it.title : '' }}</span>
+            <div class="ring__nav">
+              <a class="folio-button folio-button--small" [attr.href]="it.href">{{ open() }} <folio-icon name="arrow" /></a>
+              @if (items().length > 1) {
+                <span class="ring__arrows">
+                  <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(-1)" [attr.aria-label]="previous()"><folio-icon name="chevron-left" /></button>
+                  <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(1)" [attr.aria-label]="next()"><folio-icon name="chevron-right" /></button>
+                </span>
+                <span class="ring__count" aria-hidden="true">{{ active() + 1 }} / {{ items().length }}</span>
+              }
+            </div>
           </div>
+          @for (say of items(); track say.id) {
+            <div class="ring__ghost" aria-hidden="true" inert>
+              <div class="ring__say" [attr.lang]="say.language ?? null">
+                <p class="ring__meta">{{ say.meta }}</p>
+                <p class="ring__title">{{ say.title }}</p>
+                <p class="ring__summary">{{ say.summary }}</p>
+              </div>
+              <div class="ring__nav">
+                <span class="folio-button folio-button--small">{{ open() }} <folio-icon name="arrow" /></span>
+                @if (items().length > 1) {
+                  <span class="ring__arrows"><span class="folio-button folio-button--small folio-button--icon"></span><span class="folio-button folio-button--small folio-button--icon"></span></span>
+                  <span class="ring__count">{{ items().length }} / {{ items().length }}</span>
+                }
+              </div>
+            </div>
+          }
         </div>
       }
     </div>
   `,
   styles: `
-    /* The host is the size container; the sizes live on the ring inside it, because a container
-       query reads the container's width for its descendants, never for itself. */
-    :host { display: block; container-type: inline-size; }
+    /* The v13 sheet's .orb. Above 900px: the caption on the left (5 of 12), the stage on the right,
+       32 apart and centred on each other. To 900px: one column, the stage then the caption, 8 apart. */
+    :host { display: block; }
     .ring {
       display: grid;
-      gap: 16px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding-block: 8px 0;
       outline: none;
       --ring-w: 210px;
       --ring-h: 140px;
       --ring-r: 280px;
-      --ring-stage: 250px;
+      --ring-stage: 230px;
+      --ring-depth: 900px;
     }
-    @container (min-width: 900px) {
-      .ring { --ring-w: 320px; --ring-h: 213px; --ring-r: 400px; --ring-stage: 300px; }
+    .ring > * { min-inline-size: 0; }
+    @media (min-width: 901px) {
+      .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; --ring-w: 320px; --ring-h: 213px; --ring-r: 400px; --ring-stage: 300px; --ring-depth: 1200px; }
+      .ring__cap { order: -1; }
     }
     .ring:focus-visible .ring__stage { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 12px; }
-    @container (min-width: 900px) {
-      .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
-      .ring__cap { order: -1; padding-block-start: 12px; }
-    }
 
-    /* ---- the stage: a circle in depth, the front cover at z = 0 ------------------------------ */
+    /* ---- the stage: a circle in depth, the front cover at z = 0, a soft floor under it --------- */
     .ring__stage {
       position: relative;
       block-size: var(--ring-stage);
-      perspective: 1200px;
+      perspective: var(--ring-depth);
       overflow: hidden;
       touch-action: pan-y;
       cursor: grab;
       user-select: none;
       -webkit-user-select: none;
     }
+    .ring__stage::before {
+      content: '';
+      position: absolute;
+      inset-inline-start: 50%;
+      inset-block-end: 10px;
+      inline-size: 56%;
+      block-size: 28px;
+      translate: -50% 0;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, color-mix(in oklab, var(--folio-text-title) 16%, transparent), transparent);
+      filter: blur(6px);
+      pointer-events: none;
+    }
     .ring--drag .ring__stage { cursor: grabbing; }
     .ring__wheel {
       position: absolute;
       inset-inline-start: 50%;
-      inset-block-start: 50%;
+      inset-block-start: 42%;
       inline-size: var(--ring-w);
       block-size: var(--ring-h);
       margin: calc(var(--ring-h) / -2) 0 0 calc(var(--ring-w) / -2);
       transform-style: preserve-3d;
       transform: translateZ(calc(-1 * var(--ring-r))) rotateY(var(--rot, 0deg));
-      transition: transform var(--folio-duration-large) var(--folio-ease);
+      transition: transform 800ms var(--folio-ease);
     }
     .ring--drag .ring__wheel { transition: none; }
     .ring__card {
@@ -167,30 +213,40 @@ export interface RingItem {
       box-shadow: 0 20px 50px -30px rgb(0 0 0 / 0.5);
       text-decoration: none;
       color: inherit;
-      transition: scale var(--folio-duration-large) var(--folio-ease);
+      transition: box-shadow 600ms var(--folio-ease);
     }
-    .ring__card--front { scale: 1.08; }
-    .ring__card--front:hover { scale: 1.1; }
+    /* The front cover: a deeper shadow, a faint reflection on the floor, a hairline of light. */
+    .ring__card--front { box-shadow: 0 30px 60px -28px rgb(0 0 0 / 0.55); -webkit-box-reflect: below 3px linear-gradient(transparent 74%, rgb(0 0 0 / 0.2)); }
+    .ring__card--front::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); pointer-events: none; }
     .ring__card img { inline-size: 100%; block-size: 100%; object-fit: cover; pointer-events: none; }
     .ring__card picture { display: contents; }
     /* The covers behind dim under a veil of the page; the front one is clear. */
-    .ring__card::after { content: ''; position: absolute; inset: 0; background: var(--folio-bg); opacity: 0.55; transition: opacity var(--folio-duration-large) var(--folio-ease); }
+    .ring__card::after { content: ''; position: absolute; inset: 0; background: var(--folio-bg); opacity: 0.55; transition: opacity 600ms var(--folio-ease); }
     .ring__card--near::after { opacity: 0.3; }
     .ring__card--front::after { opacity: 0; }
     .ring__card:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
     .ring__blank { place-self: center; padding: 16px; text-align: center; font-weight: 600; color: var(--folio-text-muted); }
     .ring__edge { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--folio-bg), transparent 14%, transparent 86%, var(--folio-bg)); }
 
-    /* ---- the caption: what is in front ---------------------------------------------------- */
-    .ring__cap { display: grid; gap: 10px; justify-items: start; min-inline-size: 0; }
+    /* ---- the caption: what is in front - meta 12.5, title 32 (25 to 900px), one line at 17 ---- */
+    .ring__cap { display: grid; }
+    .ring__cap > * { grid-area: 1 / 1; min-inline-size: 0; }
+    .ring__live, .ring__ghost { display: grid; gap: 10px; align-content: start; justify-items: start; }
+    .ring__ghost { visibility: hidden; pointer-events: none; }
+    .ring__say { display: grid; gap: 10px; justify-items: start; }
+    /* A turn: the new words come up out of nothing where the old ones stood. */
+    .ring__live .ring__say { animation: ring-say-in 320ms var(--folio-ease) both; }
+    @keyframes ring-say-in { from { opacity: 0; } }
     .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
-    .ring__title { margin: 0; font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
-    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.55; overflow-wrap: anywhere; }
-    .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block-start: 6px; }
+    .ring__title { margin: 0; font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
+    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
+    @media (max-width: 900px) { .ring__title { font-size: 1.5625rem; } }
+    :host-context([lang='ka']) .ring__title { letter-spacing: -0.01em; line-height: 1.2; }
+    .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-block-start: 10px; }
     .ring__arrows { display: inline-flex; gap: 6px; }
-    .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+    .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
 
-    @media (prefers-reduced-motion: reduce) { .ring__wheel, .ring__card::after { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .ring__wheel, .ring__card, .ring__card::after { transition: none; } .ring__live .ring__say { animation: none; } }
   `
 })
 export class Ring {

@@ -149,6 +149,33 @@ export function socialName(kind: string, url?: string | null): string {
   return label(SOCIAL, kind);
 }
 
+/**
+ * What a piece is, in one word: its medium. Code underlies a game, a gallery shows a design, and
+ * the boards and the provenance are evidence rather than kinds - so "Code, Game, Boards" is a
+ * Game, "Gallery, Design" a Design, and "Film, Provenance, Boards" a Film.
+ */
+const KIND_ORDER = ['Film', 'Game', 'Design', 'Sequence', 'Gallery', 'Code'] as const;
+export function workKind(facets: readonly string[]): string | null {
+  const kind = KIND_ORDER.find(k => facets.includes(k)) ?? facets[0] ?? null;
+  return kind ? label(FACET, kind) : null;
+}
+
+/** A length among a piece's facts - "11 min", "2 min", "15 minutes", "1:30", "48 h" - or null. */
+export function workLength(facts: readonly string[] | null | undefined): string | null {
+  return (facts ?? []).find(f => /^\d+(?:[.,]\d+)?\s?(?:s|sec|min|mins|minutes?|h|hrs?|hours?)/i.test(f.trim()) || /^\d{1,2}:\d{2}(?::\d{2})?$/.test(f.trim()))?.trim() ?? null;
+}
+
+/**
+ * The v13 sheet's line over a piece's title: its kind, then its length when it has one (a film, a
+ * game's session) or else its year and the practice it was made in - "Film · 11 min",
+ * "Code · 2026 · Backend". Three parts at most, so it stays one line.
+ */
+export function workMeta(item: { facets: readonly string[]; facts?: readonly string[] | null; publishedAt?: string | null; start?: string | null }, practice?: string | null): string {
+  const length = workLength(item.facts);
+  const year = (item.publishedAt ?? item.start ?? '').slice(0, 4) || null;
+  return [workKind(item.facets), length ?? year, length ? null : practice ?? null].filter((m): m is string => !!m).join(' · ');
+}
+
 /** A work item's facets as icon + label pairs, for a card's meta row. */
 export function facetKinds(facets: readonly string[]): { icon: IconName; label: string }[] {
   return facets.map(f => ({ icon: FACET_ICON[f] ?? 'link', label: label(FACET, f) }));

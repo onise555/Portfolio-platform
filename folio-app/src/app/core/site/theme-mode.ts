@@ -30,15 +30,22 @@ export class ThemeModeStore {
     };
     const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? true;
     if (!animate || mode === this.mode() || !doc.startViewTransition || still) {
+      // No edge: the colours still change in one step, nothing fading on its own afterwards.
+      const root = this.document.documentElement;
+      root.classList.add('theme-still');
       this.apply(mode);
+      if (!view) { root.classList.remove('theme-still'); return; }
+      void view.getComputedStyle(root).color;
+      view.requestAnimationFrame(() => root.classList.remove('theme-still'));
       return;
     }
     const root = this.document.documentElement;
     root.classList.add('theme-wipe');
-    // One frame inside the update, so the header's icon has turned before the new picture is taken.
+    // The update is synchronous. Rendering is held while it runs, so waiting in it for a frame (as
+    // the first version did) waited for the browser's 4s timeout and lost the edge. With every
+    // transition off under .theme-wipe, the header's icon has turned when the new picture is taken.
     const wipe = doc.startViewTransition(() => {
       this.apply(mode);
-      return new Promise<void>(done => view!.requestAnimationFrame(() => done()));
     });
     wipe.ready.catch(() => { /* a hidden tab skips the picture; the theme is applied either way */ });
     wipe.finished.catch(() => undefined).finally(() => root.classList.remove('theme-wipe'));

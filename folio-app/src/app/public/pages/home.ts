@@ -10,7 +10,7 @@ import { PROFESSION_PARAM, SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
 import { cardCover } from '../media/cover';
-import { AVAILABILITY, FACET, brandKey, label, socialName } from '../sections/labels';
+import { AVAILABILITY, FACET, brandKey, label, socialName, workMeta } from '../sections/labels';
 import { forEngineers } from '../sections/hero';
 import { PlatformSection } from '../sections/platform-section';
 import { ProfileBento } from '../sections/profile-bento';
@@ -520,11 +520,7 @@ export class Home {
         title: item.title,
         summary: item.summary,
         href: this.hrefOf(item.slug),
-        meta: [
-          item.facets.map(f => label(FACET, f)).join(' · ') || null,
-          item.publishedAt?.slice(0, 4) ?? null,
-          this.site.disciplineNames(item.disciplineIds)[0] ?? null
-        ].filter((m): m is string => !!m).join(' · '),
+        meta: workMeta(item, this.site.disciplineNames(item.disciplineIds)[0]),
         coverUrl: c?.url ?? null,
         coverAlt: c?.alt ?? '',
         coverWidth: c?.width ?? null,
