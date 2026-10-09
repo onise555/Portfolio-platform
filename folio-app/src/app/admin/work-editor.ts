@@ -68,7 +68,19 @@ type Note = { text: string; bad: boolean };
             @else if (unsavedCount()) { <span class="meta ed__saved ed__saved--due">{{ unsavedCount() }} unsaved</span> }
           </div>
           <div class="ed__acts">
-            @if (w.state === 'Published') {
+            @if (session.helping()) {
+              <!-- docs/ROLES.md: someone who helps saves drafts and hands them over; the owner publishes. -->
+              @if (w.state === 'Published') { <a class="button button--quiet" [href]="'/work/' + w.slug" target="_blank" rel="noopener">View <folio-icon name="external" /></a> }
+              @if (!locked()) {
+                <button class="button button--quiet" type="button" (click)="preview()" [disabled]="busy()">Preview</button>
+                <button class="button button--quiet" type="button" (click)="saveAll()" [disabled]="busy() || (!basicsDirty() && !blocksDirty())">Save</button>
+                @if (w.readyAt) {
+                  <button class="button" type="button" (click)="handOver(false)" [disabled]="busy()"><folio-icon name="check" />With the owner - take back</button>
+                } @else {
+                  <button class="button" type="button" (click)="handOver(true)" [disabled]="busy()">Mark ready for the owner</button>
+                }
+              }
+            } @else if (w.state === 'Published') {
               <a class="button button--quiet" [href]="'/work/' + w.slug" target="_blank" rel="noopener">View <folio-icon name="external" /></a>
               <button class="button" type="button" (click)="saveAll()" [disabled]="busy() || (!basicsDirty() && !blocksDirty())">Save</button>
             } @else {
@@ -99,6 +111,10 @@ type Note = { text: string; bad: boolean };
         <div class="actions"><button class="button button--quiet" type="button" (click)="reread()" [disabled]="busy()">Read it again</button><span class="note">Somebody saved this piece after you opened it. Your edit is still in the form; read again, then save it once more.</span></div>
       }
 
+      @if (locked()) {
+        <p class="note" role="status">Only the owner changes a piece that is published, scheduled or archived. You can read it here, or duplicate it from the Work list as a new draft.</p>
+      }
+
       @switch (phase()) {
         @case ('loading') { <p class="empty" role="status">Reading the piece…</p> }
         @case ('failed') {
@@ -108,7 +124,8 @@ type Note = { text: string; bad: boolean };
           </div>
         }
         @default {
-          <div class="ed" [class.ed--new]="!item()">
+          <!-- Read only for someone who helps when the piece is not a draft: nothing in it can be pressed or typed into. -->
+          <div class="ed" [class.ed--new]="!item()" [attr.inert]="locked() ? '' : null">
             <div class="ed__main">
               <!-- Every part stays on the page, hidden when its tab is not open, so its unsaved work survives a change of tab. -->
               <div class="ed__part" [hidden]="!!item() && tab() !== 'content'">
@@ -215,6 +232,16 @@ type Note = { text: string; bad: boolean };
 
             @if (item(); as w) {
               <aside class="ed__rail" aria-label="About this piece">
+                @if (session.helping()) {
+                <section class="rail__box">
+                  <div class="rail__h"><h2>Hand-over</h2><span [class]="'state ' + stateClass(w)">{{ stateLabel(w) }}</span></div>
+                  @if (w.readyAt) {
+                    <p class="rail__p">With the owner since {{ since(w.readyAt) }}, ready to publish.</p>
+                  } @else {
+                    <p class="rail__p">When it reads well, mark it ready: the owner sees it in their Overview and publishes it.</p>
+                  }
+                </section>
+                } @else {
                 <section class="rail__box">
                   <div class="rail__h"><h2>Publish</h2><span [class]="'state ' + stateClass(w)">{{ w.state === 'Published' ? 'Live' : stateLabel(w) }}</span></div>
                   @if (w.state === 'Published') {
@@ -225,6 +252,11 @@ type Note = { text: string; bad: boolean };
                   } @else if (w.state === 'Archived') {
                     <p class="rail__p">Finished and off the site, kept as it is.</p>
                   } @else {
+                    @if (w.readyAt) {
+                      <!-- docs/ROLES.md: a draft someone handed over - publish it, or send it back for more work. -->
+                      <p class="rail__p">Handed over as ready, {{ since(w.readyAt) }}.</p>
+                      <button class="button button--quiet button--small" type="button" (click)="handOver(false)" [disabled]="busy()">Send it back</button>
+                    }
                     <p class="rail__p">Not on the site yet. It needs a cover and a block.</p>
                     <folio-work-schedule [item]="w" (saved)="refresh()" />
                   }
@@ -234,6 +266,7 @@ type Note = { text: string; bad: boolean };
                   <div class="rail__h"><h2>Front page</h2></div>
                   <folio-work-pin [workItemId]="w.id" [detail]="true" />
                 </section>
+                }
 
                 <section class="rail__box">
                   <div class="rail__h"><h2>Address</h2></div>
@@ -319,7 +352,13 @@ type Note = { text: string; bad: boolean };
 export class WorkEditor {
   private readonly api = inject(AdminApi);
   private readonly work = inject(WorkApi);
-  private readonly session = inject(AdminSession);
+  readonly session = inject(AdminSession);
+
+  /** Someone who helps, on a piece that is not a draft: theirs to read, the owner's to change (docs/ROLES.md). */
+  readonly locked = computed(() => {
+    const w = this.item();
+    return this.session.helping() && !!w && (w.state !== 'Draft' || !!w.scheduledPublishAt);
+  });
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -444,6 +483,14 @@ export class WorkEditor {
   views(w: WorkItem): string | null {
     const hit = this.topPages().find(e => e.key === `/work/${w.slug}`);
     return hit ? `${hit.count.toLocaleString('en-GB')} ${hit.count === 1 ? 'view' : 'views'} in 30 days` : null;
+  }
+
+  /** "today, 14:20" or "8 Oct, 14:20": when a hand-over happened. */
+  since(iso: string): string {
+    const d = new Date(iso);
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date(this.now()).toDateString()
+      ? `today, ${time}` : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
   }
 
   ago(at: number): string {
@@ -692,6 +739,18 @@ export class WorkEditor {
       await this.load(w.id, { basics: true, blocks: true });
       this.savedAt.set(Date.now());
       this.coverNote.set({ text: 'The cover is set.', bad: false });
+    });
+  }
+
+  /** A draft handed over to the owner, or the hand-over taken back. */
+  async handOver(on: boolean): Promise<void> {
+    const w = this.item();
+    if (!w) return;
+    await this.run(this.note, async () => {
+      await firstValueFrom(on ? this.api.markReady(w.id) : this.api.clearReady(w.id));
+      await this.load(w.id, { basics: true, blocks: true });
+      this.ok(on ? 'With the owner, ready to publish. They see it in their Overview.'
+        : this.session.helping() ? 'Back in your hands.' : 'Sent back: it is a draft to work on again.');
     });
   }
 

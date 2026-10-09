@@ -22,7 +22,7 @@ import { ShowcaseStore } from './work/work-pin';
 
 type Schemas = components['schemas'];
 /** The owner's row: the public card plus when it last changed. */
-type Piece = WorkItemSummary & { updatedAt?: string | null };
+type Piece = WorkItemSummary & { updatedAt?: string | null; readyAt?: string | null; readyById?: string | null };
 type Profession = Schemas['ProfessionDto'];
 type VisitSummary = Schemas['VisitSummaryDto'];
 type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loading: boolean };
@@ -92,7 +92,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 
-      @if (picked().size) {
+      @if (picked().size && !session.helping()) {
         <div class="pick" role="region" aria-label="With the ticked pieces">
           <b>{{ picked().size }} ticked</b>
           <button class="button button--quiet button--small" type="button" (click)="many('publish')" [disabled]="busyMany()">Publish</button>
@@ -112,14 +112,14 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
         <table class="table wl">
           <thead>
             <tr>
-              <th class="wl__pick"><input type="checkbox" aria-label="Tick every piece on this page" [checked]="allPicked()" [indeterminate]="somePicked()" (change)="pickAll(asBox($event).checked)" /></th>
+              <th class="wl__pick">@if (!session.helping()) {<input type="checkbox" aria-label="Tick every piece on this page" [checked]="allPicked()" [indeterminate]="somePicked()" (change)="pickAll(asBox($event).checked)" />}</th>
               <th>Piece</th><th class="wl__face">Face</th><th>State</th><th class="num wl__upd">Updated</th><th class="num">Views · 30 d</th><th><span class="sr">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             @for (w of items(); track w.id) {
               <tr [class.wl__row--on]="picked().has(w.id)">
-                <td class="wl__pick"><input type="checkbox" [attr.aria-label]="'Tick ' + w.title" [checked]="picked().has(w.id)" (change)="pick(w.id, asBox($event).checked)" /></td>
+                <td class="wl__pick">@if (!session.helping()) {<input type="checkbox" [attr.aria-label]="'Tick ' + w.title" [checked]="picked().has(w.id)" (change)="pick(w.id, asBox($event).checked)" />}</td>
                 <td class="wl__piece">
                   <div class="piece">
                     @if (w.coverImage; as c) { <img [src]="thumb(c.storageKey)" alt="" width="56" height="37" loading="lazy" /> }
@@ -201,7 +201,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
 export class WorkList {
   private readonly api = inject(AdminApi);
   private readonly work = inject(WorkApi);
-  private readonly session = inject(AdminSession);
+  readonly session = inject(AdminSession);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly enums = inject(AdminEnums);
@@ -298,9 +298,10 @@ export class WorkList {
     });
     void firstValueFrom(this.work.tags()).then(t => this.tags.set([...t].sort((a, b) => a.name.localeCompare(b.name))), () => { /* the tag filter stays away */ });
     void firstValueFrom(this.api.disciplines()).then(d => this.disciplines.set(d), () => { /* the practice filter stays away */ });
-    void this.showcase.ensure().catch(() => { /* the pin item says "Pin" until it knows */ });
+    const helping = this.session.helping();
+    if (!helping) void this.showcase.ensure().catch(() => { /* the pin item says "Pin" until it knows */ });
     const id = this.session.portfolio()?.id;
-    if (id) {
+    if (id && !helping) {
       void firstValueFrom(this.api.portfolio(id)).then(p => this.professions.set(p.content.professions ?? []), () => { /* the face column says a dash */ });
       void firstValueFrom(this.http.get<VisitSummary>(`${this.base}/portfolios/${id}/visits/summary`, { params: new HttpParams().set('days', 30) }))
         .then(v => this.visits.set(v), () => { /* the views column says a dash */ });
@@ -321,6 +322,17 @@ export class WorkList {
   /** The row's "⋯": what can be done to this piece, the bin last, under a rule. */
   menu(w: Piece): RowMenuItem[] {
     const busy = this.busy() !== null || this.busyMany();
+    // docs/ROLES.md: someone who helps works on drafts and hands them over; the rest is the owner's.
+    if (this.session.helping()) {
+      const draft = w.state === 'Draft' && !w.scheduledPublishAt;
+      const own: RowMenuItem[] = [{ label: draft ? 'Edit' : 'Open', link: ['/admin/work', w.id] }];
+      if (w.state === 'Published') own.push({ label: 'View on the site', href: `/work/${w.slug}` });
+      if (draft) own.push(w.readyAt
+        ? { label: 'Take back the hand-over', run: () => void this.ready(w, false), disabled: busy }
+        : { label: 'Mark ready for the owner', run: () => void this.ready(w, true), disabled: busy });
+      own.push({ label: 'Duplicate as a draft', run: () => void this.duplicate(w), disabled: busy });
+      return own;
+    }
     const pinned = (this.showcase.ids() ?? []).includes(w.id);
     const items: RowMenuItem[] = [{ label: 'Edit', link: ['/admin/work', w.id] }];
     if (w.state === 'Published') items.push({ label: 'View on the site', href: `/work/${w.slug}` });
@@ -337,6 +349,12 @@ export class WorkList {
   }
 
   async publish(w: Piece): Promise<void> { await this.act(w, () => this.api.publish(w.id)); }
+
+  /** A draft handed over to the owner, or the hand-over taken back. */
+  async ready(w: Piece, on: boolean): Promise<void> {
+    if (await this.act(w, () => on ? this.api.markReady(w.id) : this.api.clearReady(w.id)))
+      this.note.set({ text: on ? `${w.title} is with the owner, ready to publish.` : `${w.title} is back in your hands.`, bad: false });
+  }
   async unpublish(w: Piece): Promise<void> { await this.act(w, () => this.api.unpublish(w.id)); }
 
   /** Files a published piece away as finished - not a draft to come back to, not a deletion. */

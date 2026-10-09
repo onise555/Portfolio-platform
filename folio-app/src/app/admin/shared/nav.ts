@@ -9,9 +9,9 @@ import { AdminSession } from '../admin-session';
 import { AdminCrumb } from './crumb';
 
 /** One screen inside a section: a tab under the screen's head. `count` names the number beside it. */
-export interface NavTab { label: string; path: string; exact?: boolean; adminOnly?: boolean; count?: keyof OwnerCounts; }
+export interface NavTab { label: string; path: string; exact?: boolean; adminOnly?: boolean; count?: keyof OwnerCounts; helpers?: boolean; }
 /** One rail entry: a section, opened at its first tab. */
-export interface NavSection { key: string; label: string; icon: IconName; path: string; tabs?: NavTab[]; adminOnly?: boolean; count?: keyof OwnerCounts; }
+export interface NavSection { key: string; label: string; icon: IconName; path: string; tabs?: NavTab[]; adminOnly?: boolean; count?: keyof OwnerCounts; helpers?: boolean; }
 export interface NavGroup { title: string | null; sections: NavSection[]; }
 export interface NavCrumb { label: string; path: string | null; }
 
@@ -41,16 +41,16 @@ export class AdminNav {
 
   readonly groups: NavGroup[] = [
     { title: null, sections: [
-      { key: 'overview', label: 'Overview', icon: 'dashboard', path: '/admin' }
+      { key: 'overview', label: 'Overview', icon: 'dashboard', path: '/admin', helpers: true }
     ] },
     { title: 'Content', sections: [
-      { key: 'work', label: 'Work', icon: 'folder', path: '/admin/work', count: 'work', tabs: [
-        { label: 'All work', path: '/admin/work', exact: true, count: 'work' },
-        { label: 'From a repository', path: '/admin/work/from-repository' },
+      { key: 'work', label: 'Work', icon: 'folder', path: '/admin/work', count: 'work', helpers: true, tabs: [
+        { label: 'All work', path: '/admin/work', exact: true, count: 'work', helpers: true },
+        { label: 'From a repository', path: '/admin/work/from-repository', helpers: true },
         { label: 'Bin', path: '/admin/work/bin', count: 'binned' }
       ] },
-      { key: 'media', label: 'Media', icon: 'image', path: '/admin/media', count: 'media', tabs: [
-        { label: 'Library', path: '/admin/media', exact: true, count: 'media' },
+      { key: 'media', label: 'Media', icon: 'image', path: '/admin/media', count: 'media', helpers: true, tabs: [
+        { label: 'Library', path: '/admin/media', exact: true, count: 'media', helpers: true },
         { label: 'Collections', path: '/admin/media/collections' }
       ] },
       { key: 'profile', label: 'Profile & history', icon: 'user', path: '/admin/profile', tabs: [
@@ -96,8 +96,8 @@ export class AdminNav {
     { title: 'You', sections: [
       { key: 'copilot', label: 'Insights', icon: 'sparkles', path: '/admin/studio/copilot' },
       { key: 'notifications', label: 'Notifications', icon: 'bell', path: '/admin/notifications', count: 'deliveriesParked' },
-      { key: 'account', label: 'Account & security', icon: 'shield', path: '/admin/account', tabs: [
-        { label: 'Account & security', path: '/admin/account', exact: true },
+      { key: 'account', label: 'Account & security', icon: 'shield', path: '/admin/account', helpers: true, tabs: [
+        { label: 'Account & security', path: '/admin/account', exact: true, helpers: true },
         { label: 'Users', path: '/admin/account/users', adminOnly: true }
       ] },
       { key: 'advanced', label: 'Advanced', icon: 'server', path: '/admin/system/integrations', tabs: [
@@ -128,7 +128,12 @@ export class AdminNav {
   readonly section = computed(() => (this.leaf().data['section'] as string | undefined) ?? null);
 
   private readonly admin = computed(() => this.access.canManageUsers() === true);
-  readonly allowed = (x: { adminOnly?: boolean }) => !x.adminOnly || this.admin();
+  /**
+   * What the rail offers: someone who helps on the portfolio sees only what docs/ROLES.md gives
+   * them; an owner sees everything but the administrator's own screens.
+   */
+  readonly allowed = (x: { adminOnly?: boolean; helpers?: boolean }) =>
+    this.session.helping() ? !!x.helpers : !x.adminOnly || this.admin();
 
   readonly visibleGroups = computed(() =>
     this.groups.map(g => ({ ...g, sections: g.sections.filter(this.allowed) })).filter(g => g.sections.length));
@@ -178,7 +183,8 @@ export class AdminNav {
   async loadCounts(force = false): Promise<void> {
     const id = this.session.portfolio()?.id;
     const now = Date.now();
-    if (!id || (!force && now - this.countsAsked < 2000)) return;
+    // The numbers are the owner's - the Inbox, the visits, the deliveries - not a helper's.
+    if (!id || this.session.helping() || (!force && now - this.countsAsked < 2000)) return;
     this.countsAsked = now;
     try { this.counts.set(await firstValueFrom(this.api.counts(id))); } catch { /* the rail keeps what it had */ }
   }

@@ -39,6 +39,13 @@ export class AdminSession {
   private asked = false;
 
   readonly signedIn = computed(() => this.user() !== null);
+
+  /**
+   * Whether this person helps on the portfolio rather than owning it (docs/ROLES.md): they work
+   * on drafts and the library, and the admin offers them nothing else - no Inbox, no Visits, no
+   * settings, no publishing. The portfolio list says it per portfolio.
+   */
+  readonly helping = computed(() => this.portfolio()?.role === 'Collaborator');
   /** True only when the API answered that this account has no portfolio - not when it could not answer. */
   readonly portfolioMissing = computed(() => this.portfolioState() === 'none');
 
@@ -129,4 +136,19 @@ export const adminGuard: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
   if (await session.ensure()) return true;
   return router.createUrlTree(['/admin/login'], { queryParams: { to: state.url } });
+};
+
+/**
+ * The screens someone who helps may open (docs/ROLES.md): Overview, the work and its drafts, a
+ * repository draft, the library and a file in it, their own account. Anything else - typed into
+ * the address bar or followed from an old link - lands on Overview instead of on a screen whose
+ * every call would be refused.
+ */
+const HELPER_SCREENS = [/^\/admin\/?$/, /^\/admin\/work(\/new|\/from-repository|\/[0-9a-f-]{36})?\/?$/, /^\/admin\/media(\/[0-9a-f-]{36})?\/?$/, /^\/admin\/account\/?$/];
+
+export const roleGuard: CanActivateFn = (_route, state) => {
+  const session = inject(AdminSession);
+  if (!session.helping()) return true;
+  const path = state.url.split(/[?#]/)[0];
+  return HELPER_SCREENS.some(r => r.test(path)) ? true : inject(Router).createUrlTree(['/admin']);
 };

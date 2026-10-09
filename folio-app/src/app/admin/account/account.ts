@@ -11,6 +11,8 @@ import { SessionsPanel } from './sessions-panel';
 import { TwoFactorPanel } from './two-factor-panel';
 
 import { SectionTabs } from '../shared/section-tabs';
+import { AdminSession } from '../admin-session';
+import { HelpersPanel } from './helpers-panel';
 /**
  * Account and security: who you are here, your own ways in, and how you are addressed.
  *
@@ -23,7 +25,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-account',
-  imports: [SectionTabs, RouterLink, Icon, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
+  imports: [SectionTabs, RouterLink, Icon, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel, HelpersPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -50,16 +52,20 @@ import { SectionTabs } from '../shared/section-tabs';
                 <folio-account-identity />
                 <folio-account-two-factor />
                 <folio-account-sessions />
+                <!-- The owner decides who helps (docs/ROLES.md); someone who helps has their own account here and no more. -->
+                @if (session.portfolio() && !session.helping()) { <folio-account-helpers /> }
               </div>
               <div class="acc__col">
                 <folio-account-password />
                 <folio-account-passkeys />
                 <folio-account-preferences />
+                @if (!session.helping()) {
                 <section class="panel">
                   <h2 class="panel__title">Delete this account</h2>
                   <p class="note">The portfolio and everything in it - pieces, feedback, share links, pages, settings - is deleted under Site settings, after a backup is offered. The account itself stays, so somebody can always sign in; another administrator can remove it from Users.</p>
                   <div class="actions"><a class="button button--danger button--small" routerLink="/admin/site" fragment="delete-portfolio"><folio-icon name="trash" />Delete the portfolio…</a></div>
                 </section>
+                }
               </div>
             </div>
           }
@@ -76,6 +82,7 @@ import { SectionTabs } from '../shared/section-tabs';
 })
 export class AccountScreen {
   readonly access = inject(AccountAccess);
+  readonly session = inject(AdminSession);
 
   private readonly password = viewChild(PasswordPanel);
   private readonly preferences = viewChild(PreferencesPanel);

@@ -100,7 +100,7 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
         // that was restarting is exactly what the backoff exists for.
         if (sent.IsFailure)
             throw new InvalidOperationException(
-                $"The welcome email for {payload.UserId.Value} was not sent: "
+                $"The welcome email to {user.DisplayName} ({user.Email}) was not sent: "
                 + $"{sent.Error.Code} - {sent.Error.Message}");
 
         _logger.LogInformation("A welcome email was sent for {UserId}.", payload.UserId.Value);

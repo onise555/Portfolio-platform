@@ -59,7 +59,7 @@ import { ToastHost } from './shared/ui/toasts';
           </a>
           @if (session.user(); as u) {
             <div class="who">
-              <span class="who__i" aria-hidden="true">{{ initials(session.portfolio()?.fullName || u.displayName || u.email || '') }}</span>
+              <span class="who__i" aria-hidden="true">{{ initials((!session.helping() && session.portfolio()?.fullName) || u.displayName || u.email || '') }}</span>
               <span class="who__t rail__text">{{ who() }}</span>
               <button type="button" class="ibtn who__out" (click)="out()" aria-label="Sign out"
                       (mouseenter)="tipAt($event, 'Sign out')" (mouseleave)="tip.set(null)"><folio-icon name="logout" /></button>
@@ -126,7 +126,7 @@ import { ToastHost } from './shared/ui/toasts';
             <a class="foot__site" href="/" target="_blank" rel="noopener"><folio-icon name="website" /><span>View the site</span></a>
             @if (session.user(); as u) {
               <div class="who">
-                <span class="who__i" aria-hidden="true">{{ initials(session.portfolio()?.fullName || u.displayName || u.email || '') }}</span>
+                <span class="who__i" aria-hidden="true">{{ initials((!session.helping() && session.portfolio()?.fullName) || u.displayName || u.email || '') }}</span>
                 <span class="who__t">{{ who() }}</span>
                 <button type="button" class="ibtn who__out" (click)="out()" aria-label="Sign out"><folio-icon name="logout" /></button>
               </div>
@@ -415,7 +415,8 @@ export class AdminShell {
   readonly who = computed(() => {
     const u = this.session.user();
     const first = (u?.displayName || u?.email?.replace(/@.*/, '') || 'You').trim().split(/\s+/)[0];
-    return this.session.portfolio() ? `${first} · owner` : first;
+    if (!this.session.portfolio()) return first;
+    return this.session.helping() ? `${first} · collaborator` : `${first} · owner`;
   });
 
   /** A delivery stopped and waits for a person: the bell's dot. */

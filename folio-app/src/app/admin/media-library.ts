@@ -9,6 +9,7 @@ import { UsageRef, usageField, usageKind, usageLink, usageTitle } from './shared
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
 import { AdminApi, MediaAsset } from './admin-api';
+import { AdminSession } from './admin-session';
 import { AdminEnums } from './shared/enums';
 import { count } from './shared/plural';
 import { unsavedGuard } from './shared/unsaved';
@@ -182,14 +183,18 @@ let nextKey = 1;
             </div>
 
             <div class="actions detail__acts">
-              <label class="button button--quiet button--small" [class.is-busy]="busy()">
-                Replace the file
-                <input type="file" [accept]="m.kind === 'Video' ? 'video/*' : 'image/*'" hidden (change)="replace(m, $event)" />
-              </label>
+              @if (!session.helping()) {
+                <label class="button button--quiet button--small" [class.is-busy]="busy()">
+                  Replace the file
+                  <input type="file" [accept]="m.kind === 'Video' ? 'video/*' : 'image/*'" hidden (change)="replace(m, $event)" />
+                </label>
+              }
               <a class="button button--quiet button--small" [href]="url(m.storageKey)" [attr.download]="name(m)">Download</a>
-              <button class="button button--danger button--small" type="button" (click)="remove(m)" [disabled]="busy() || (usages()?.length ?? m.usages ?? 1) > 0">Delete</button>
+              @if (!session.helping()) {
+                <button class="button button--danger button--small" type="button" (click)="remove(m)" [disabled]="busy() || (usages()?.length ?? m.usages ?? 1) > 0">Delete</button>
+              }
             </div>
-            <p class="detail__hint">Deleting is offered once nothing uses it. <a class="lnk lnk--small" [routerLink]="['/admin/media', m.id]">Its whole record <folio-icon name="arrow" /></a></p>
+            <p class="detail__hint">@if (!session.helping()) {Deleting is offered once nothing uses it. }<a class="lnk lnk--small" [routerLink]="['/admin/media', m.id]">Its whole record <folio-icon name="arrow" /></a></p>
           </aside>
         }
       </div>
@@ -264,6 +269,7 @@ let nextKey = 1;
 })
 export class MediaLibrary {
   private readonly api = inject(AdminApi);
+  readonly session = inject(AdminSession);
   private readonly enums = inject(AdminEnums);
 
   readonly words = signal('');

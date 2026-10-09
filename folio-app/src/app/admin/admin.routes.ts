@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard } from './admin-session';
+import { adminGuard, roleGuard } from './admin-session';
 import { leaveHistory } from './history/list-editor';
 import { leaveUnsaved } from './shared/unsaved';
 
@@ -15,6 +15,8 @@ export const routes: Routes = [
   {
     path: '',
     canActivate: [adminGuard],
+    // Someone who helps opens only the screens docs/ROLES.md gives them.
+    canActivateChild: [roleGuard],
     loadComponent: () => import('./admin-shell').then(m => m.AdminShell),
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./overview/overview').then(m => m.AdminOverview), canDeactivate: [leaveUnsaved], title: 'Overview', data: { section: 'overview' } },

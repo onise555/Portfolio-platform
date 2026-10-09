@@ -134,6 +134,15 @@ export class AdminApi {
     return this.http.post<void>(`${this.base}/work/${id}/publish`, {}).pipe(catchError(toProblem));
   }
 
+  /** docs/ROLES.md: a draft handed over to the owner ("ready to publish"), and taken back. */
+  markReady(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/work/${id}/ready`, {}).pipe(catchError(toProblem));
+  }
+
+  clearReady(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/work/${id}/ready`).pipe(catchError(toProblem));
+  }
+
   unpublish(id: string): Observable<void> {
     return this.http.post<void>(`${this.base}/work/${id}/unpublish`, {}).pipe(catchError(toProblem));
   }

@@ -8,6 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminApi } from '../admin-api';
+import { AdminSession } from '../admin-session';
 import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { MediaPicker } from '../shared/media-picker';
@@ -160,6 +161,8 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
             }
           </section>
 
+          <!-- Replacing and deleting reach published pages: the owner's (docs/ROLES.md). -->
+          @if (!session.helping()) {
           <section class="panel">
             <h2 class="panel__title">Replace the file <em class="note">same kind, same place everywhere</em></h2>
             <p class="note">Every place that uses it shows the new file, with the same alt text and record. The sizes are made again; the old file's address stops working, so no browser keeps showing it.</p>
@@ -167,6 +170,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
               <input class="input" type="file" [attr.accept]="acceptFor(m.kind)" (change)="replace(m, $event)" [disabled]="busy()" /></label>
             @if (notes()['replace']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
           </section>
+          }
         </div>
 
         <section class="panel">
@@ -192,6 +196,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
           </div>
         </section>
 
+        @if (!session.helping()) {
         <section class="panel">
           <h2 class="panel__title">Delete</h2>
           <p class="note">{{ m.usages ? 'Used in ' + places(m.usages) + '. It cannot be deleted until nothing uses it.' : 'Nothing uses it. Deleting removes the file and every size made from it, for good.' }}</p>
@@ -200,6 +205,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
           </div>
           @if (notes()['delete']; as n) { <p class="note note--bad" role="status">{{ n.text }}</p> }
         </section>
+        }
       } @else if (loadError(); as e) {
         <div class="actions" role="alert">
           <p class="note note--bad">{{ e }}</p>
@@ -234,6 +240,7 @@ export class MediaDetail {
 
   private readonly api = inject(MediaApi);
   private readonly admin = inject(AdminApi);
+  readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 

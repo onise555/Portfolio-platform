@@ -103,6 +103,26 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
             <li><b>Choose who hears about visits</b><span>Email, Telegram, SMS or this browser, for feedback, CV requests and the rest.</span></li>
           </ol>
         </section>
+      } @else if (session.helping()) {
+        <!-- docs/ROLES.md: someone who helps works on drafts and hands them over; the visits,
+             the Inbox and the deliveries are the owner's and are not shown here. -->
+        <section class="panel" aria-labelledby="drafts-title">
+          <div class="box__h"><h2 class="panel__title" id="drafts-title">Drafts</h2><a class="lnk" routerLink="/admin/work" [queryParams]="{ state: 'Draft' }">All <folio-icon name="arrow" /></a></div>
+          <p class="note">You work on drafts. When one is done, mark it ready and the owner publishes it.</p>
+          <div class="act">
+            @for (p of draftList(); track p.id) {
+              <div class="act__r">
+                <span class="act__t" aria-hidden="true"><folio-icon [name]="p.readyAt ? 'check' : 'folder'" /></span>
+                <div class="act__w"><a class="act__a" [routerLink]="['/admin/work', p.id]"><b>{{ p.title }}</b></a>
+                  <span>{{ p.readyAt ? 'Handed over ' + agoWords(p.readyAt) + ' - waiting for the owner' : 'In progress' }}</span></div>
+                <a class="button button--quiet button--small" [routerLink]="['/admin/work', p.id]">Open</a>
+              </div>
+            } @empty {
+              @if (!work() && !failed().work) { <div class="act__skel" role="status" aria-label="Reading"><span class="skeleton"></span><span class="skeleton"></span></div> }
+              @else { <p class="act__none">No drafts yet. Start one with New piece.</p> }
+            }
+          </div>
+        </section>
       } @else {
         <div class="kpis">
           <a class="kpi" routerLink="/admin/visits">
@@ -462,6 +482,14 @@ export class AdminOverview {
         action: { label: 'Retry', run: () => void this.retry(m) }
       });
     }
+    // A draft someone handed over: the owner publishes it, or sends it back (docs/ROLES.md).
+    for (const p of this.handedOver().slice(0, 3)) {
+      out.push({
+        key: 'r' + p.id, icon: 'check', title: `${p.title} is ready to publish`,
+        sub: `Handed over by ${this.helperName(p.readyById)} · ${this.agoWords(p.readyAt!)}`,
+        action: { label: 'Review', link: ['/admin/work', p.id] }
+      });
+    }
     for (const p of this.scheduled().slice(0, 2)) {
       out.push({
         key: 's' + p.id, icon: 'folder', title: `${p.title} is scheduled`,
@@ -470,6 +498,20 @@ export class AdminOverview {
     }
     return out;
   });
+
+  /** The drafts handed over as ready, oldest first: the one waiting longest is answered first. */
+  readonly handedOver = computed(() =>
+    (this.work()?.items ?? []).filter(p => p.state === 'Draft' && p.readyAt)
+      .sort((a, b) => a.readyAt!.localeCompare(b.readyAt!)));
+
+  /** Someone who helps sees the drafts, newest change first. */
+  readonly draftList = computed(() => (this.work()?.items ?? []).filter(p => p.state === 'Draft').slice(0, 8));
+
+  /** Who helps, by account id, for "handed over by Nino"; read with the portfolio. */
+  private readonly helpers = signal<Record<string, string>>({});
+  helperName(id: string | null | undefined): string {
+    return (id && this.helpers()[id]) || (id && id === this.session.user()?.userId ? 'you' : 'someone who helps');
+  }
 
   /** The owner's own writes, newest first: not visitors' sessions, not sign-ins, not uploads in flight. */
   private readonly mine = computed(() => {
@@ -582,7 +624,7 @@ export class AdminOverview {
     return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   }
 
-  private agoWords(at: string): string {
+  agoWords(at: string): string {
     const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
     if (s < 60) return 'just now';
     if (s < 3600) return `${count(Math.floor(s / 60), 'minute')} ago`;
@@ -677,6 +719,15 @@ export class AdminOverview {
       if (state) params = params.set('state', state);
       return this.http.get<Pieces>(`${this.base}/portfolios/${id}/work`, { params });
     };
+    if (this.session.helping()) {
+      await Promise.all([
+        part('work', pieces(null, 50), v => this.work.set(v)),
+        part('work', pieces('Draft', 1), v => this.drafts.set(v.totalCount)),
+        part('work', pieces('Published', 1), v => this.published.set(v.totalCount)),
+        firstValueFrom(this.api.portfolio(id)).then(p => this.professions.set(p.content.professions ?? []), () => { /* a dash */ })
+      ]);
+      return;
+    }
     const calls: Promise<void>[] = [
       part('visits', visits(30), v => this.visits.set(v)),
       part('visits', visits(60), v => this.window.set(v)),
@@ -687,7 +738,10 @@ export class AdminOverview {
       part('work', pieces('Draft', 1), v => this.drafts.set(v.totalCount)),
       part('work', pieces('Published', 1), v => this.published.set(v.totalCount)),
       part('chats', this.studio.conversations(id, 200), v => this.chats.set(v)),
-      firstValueFrom(this.api.portfolio(id)).then(p => this.professions.set(p.content.professions ?? []), () => { /* the face column says a dash */ })
+      firstValueFrom(this.api.portfolio(id)).then(p => {
+        this.professions.set(p.content.professions ?? []);
+        this.helpers.set(Object.fromEntries((p.collaborators ?? []).map(c => [c.userId, c.displayName])));
+      }, () => { /* the face column says a dash */ })
     ];
     if (admin) {
       calls.push(part('delivery', this.system.outbox('parked', 1, 5), v => this.parked.set(v)));
