@@ -51,5 +51,6 @@ await MediaUploadUseCaseTests.Run();
 await CollaboratorUseCaseTests.Run();
 await SkillSuggestionUseCaseTests.Run();
 await MediaSummaryUseCaseTests.Run();
+await SectionFacesUseCaseTests.Run();
 
 return Check.Exit();

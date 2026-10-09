@@ -51,6 +51,8 @@ interface Row {
   disciplineIds: string[];
   tagIds: string[];
   lens: LensSpec;
+  /** The faces (profession slugs) it is shown on; empty is every face. */
+  faces: string[];
   /** The design as the API holds it. */
   saved: Design;
   /** The design as edited here, sent with the next save. */
@@ -81,6 +83,12 @@ let nextUid = 1;
  *
  * A section's key is its anchor on the page (`#work`). A new section's key follows its title until
  * the owner edits it; a saved section keeps its key, because links to it already exist.
+ *
+ * A portfolio with several faces reads the list as one face's Home (the sheet's "Home ·
+ * Fullstack"): choose the face above the list and each row's switch says whether the band shows
+ * there - off on one face keeps it on the others, on adds this face. "Every face" is the plain
+ * list, where the switch shows or hides a band everywhere. The faces a band is on are also in
+ * its form, and a band on every face names none.
  */
 @Component({
   selector: 'folio-admin-sections',
@@ -96,7 +104,7 @@ let nextUid = 1;
         </div>
         @if (rows()) {
           <div class="actions">
-            <a class="button button--quiet" href="/" target="_blank" rel="noopener">Preview as a visitor <folio-icon name="external" /></a>
+            <a class="button button--quiet" [href]="face() ? '/?as=' + face() : '/'" target="_blank" rel="noopener">Preview as a visitor <folio-icon name="external" /></a>
             <button class="button" type="button" (click)="save()" [disabled]="busy() || !rows()?.length">Save order</button>
           </div>
         }
@@ -109,18 +117,29 @@ let nextUid = 1;
       } @else if (rows(); as list) {
         <div class="lay" [class.lay--open]="open()">
           <section class="panel lay__list" aria-label="The sections, in order">
-            <div class="lay__h"><h2 class="panel__title">Home and About</h2><span class="meta">{{ list.length }} {{ list.length === 1 ? 'section' : 'sections' }}</span></div>
+            <div class="lay__h">
+              <div class="lay__hl">
+                <h2 class="panel__title">Home and About</h2>
+                @if (faces().length > 1) {
+                  <select class="input lay__face" aria-label="The face whose Home this is" (change)="face.set(asSelect($event).value)">
+                    <option value="" [selected]="!face()">Every face</option>
+                    @for (p of faces(); track p.slug) { <option [value]="p.slug" [selected]="p.slug === face()">{{ p.title }}</option> }
+                  </select>
+                }
+              </div>
+              <span class="meta">{{ list.length }} {{ list.length === 1 ? 'section' : 'sections' }}</span>
+            </div>
             @for (r of list; track r.uid; let i = $index, first = $first, last = $last) {
-              <div class="lay__row" [class.lay__row--on]="selIndex() === i" [class.lay__row--off]="!r.isVisible">
+              <div class="lay__row" [class.lay__row--on]="selIndex() === i" [class.lay__row--off]="!shownHere(r)">
                 <span class="lay__n" aria-hidden="true">{{ i + 1 }}</span>
                 <span class="lay__t" aria-hidden="true"><folio-icon [name]="icon(r.kind)" /></span>
                 <div class="lay__w">
                   <b>{{ r.title || r.kind }}</b>
-                  <span>{{ hostOf(r.kind) }}{{ r.isVisible ? '' : ' · hidden' }}@if (designSummary(r) !== 'none set') { · {{ designSummary(r) }} }</span>
+                  <span>{{ hostOf(r.kind) }}@if (facesLine(r); as f) { · {{ f }} }{{ r.isVisible ? '' : ' · hidden' }}@if (designSummary(r) !== 'none set') { · {{ designSummary(r) }} }</span>
                   @if (r.error) { <span class="lay__err" role="alert">{{ r.error }}</span> }
                 </div>
                 <div class="lay__tools">
-                  <label class="check check--switch" [attr.aria-label]="'Show ' + (r.title || r.kind)"><input type="checkbox" [checked]="r.isVisible" (change)="set(i, { isVisible: asInput($event).checked })" /></label>
+                  <label class="check check--switch" [attr.aria-label]="'Show ' + (r.title || r.kind) + (faceTitle() ? ' on ' + faceTitle() : '')"><input type="checkbox" [checked]="shownHere(r)" (change)="showHere(i, asInput($event).checked)" /></label>
                   <button class="ibtn ibtn--small" type="button" (click)="shift(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' up'"><folio-icon name="chevron-up" /></button>
                   <button class="ibtn ibtn--small" type="button" (click)="shift(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' down'"><folio-icon name="chevron-down" /></button>
                   <button class="button button--quiet button--small" type="button" (click)="select(i)" [attr.aria-pressed]="selIndex() === i">Edit</button>
@@ -163,6 +182,19 @@ let nextUid = 1;
                 <span class="note">Link: #{{ norm(r.key) || '…' }}</span>
                 <button class="button button--quiet" type="button" (click)="set(i, { keyOpen: true })" [attr.aria-label]="'Edit the link of ' + (r.title || r.kind)">Edit</button>
               </div>
+            }
+
+            @if (faces().length > 1) {
+              <fieldset class="sec__set">
+                <legend class="field__label">Faces <em>the Homes it is on</em></legend>
+                <div class="actions">
+                  @for (p of faces(); track p.slug) {
+                    @let on = !r.faces.length || r.faces.includes(p.slug);
+                    <label class="check"><input type="checkbox" [checked]="on" [disabled]="on && onFaces(r) === 1"
+                      (change)="toggleFace(i, p.slug)" /> {{ p.title }}</label>
+                  }
+                </div>
+              </fieldset>
             }
 
             <folio-lens-spec-form [spec]="r.lens" (specChange)="setLens(i, $event)" [nullable]="false" emphasisLabel="Emphasis" emphasisNone="As designed" />
@@ -258,6 +290,8 @@ let nextUid = 1;
     @container admin-screen (min-width: 900px) { .lay--open { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
     .lay__list { gap: 0; }
     .lay__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
+    .lay__hl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-inline-size: 0; }
+    .lay__face { inline-size: auto; min-block-size: 34px; block-size: 34px; padding-block: 0; font-size: 14px; }
     .lay__row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
     .lay__row--on { box-shadow: inset 3px 0 0 var(--folio-accent); padding-inline-start: 8px; }
     .lay__row--off .lay__w b { color: var(--folio-text-muted); }
@@ -326,6 +360,10 @@ export class SectionsEditor {
   readonly presetChoice = signal<Record<number, string>>({});
 
   readonly rows = signal<Row[] | null>(null);
+  /** The portfolio's faces, and the one whose Home the list is read as ('' is every face). */
+  readonly faces = signal<{ slug: string; title: string }[]>([]);
+  readonly face = signal('');
+  readonly faceTitle = computed(() => this.faces().find(p => p.slug === this.face())?.title ?? '');
   readonly disciplines = signal<Discipline[]>([]);
   readonly tags = signal<Tag[]>([]);
   readonly tagsError = signal<string | null>(null);
@@ -369,6 +407,8 @@ export class SectionsEditor {
         firstValueFrom(this.adminApi.disciplines())
       ]);
       this.disciplines.set([...disciplines].sort((a, b) => a.order - b.order));
+      this.faces.set((admin.content.professions ?? []).map(p => ({ slug: p.slug, title: p.shortLabel || p.title })));
+      if (this.face() && !this.faces().some(p => p.slug === this.face())) this.face.set('');
       this.rows.set([...admin.content.sections].sort((a, b) => a.order - b.order).map(s => toRow(s)));
     } catch (e) {
       this.loadError.set(problemText(e));
@@ -415,10 +455,12 @@ export class SectionsEditor {
     this.note.set({ text: `"${preset.name}" is in the ${part} of ${r.title || r.kind}; save the sections to keep it.${why ? ' ' + why : ''}`, bad: false });
   }
 
+  /** A new band, at the end - on the face being read when one is chosen, else on every face. */
   add(): void {
     const kind = this.addKind();
     const key = this.uniqueKey(kind, -1);
-    this.rows.update(list => [...(list ?? []), toRow({ kind, key, order: list?.length ?? 0, isVisible: true }, null)]);
+    const faces = this.face() ? this.normFaces([this.face()]) : [];
+    this.rows.update(list => [...(list ?? []), { ...toRow({ kind, key, order: list?.length ?? 0, isVisible: true }, null), faces }]);
   }
 
   move(i: number, by: -1 | 1): void {
@@ -461,6 +503,59 @@ export class SectionsEditor {
     const r = this.rows()?.[i];
     if (!r) return;
     this.set(i, { kind, ...(r.savedKey === null && !r.keyEdited && !r.title ? { key: this.uniqueKey(kind, i) } : {}) });
+  }
+
+  /** Whether the band shows on the face being read - or anywhere, with every face chosen. */
+  shownHere(r: Row): boolean {
+    const f = this.face();
+    return r.isVisible && (!f || !r.faces.length || r.faces.includes(f));
+  }
+
+  /**
+   * The row's switch. With every face chosen it shows or hides the band everywhere; with one face
+   * chosen it adds or takes away that face only - and a band taken off its last face is hidden.
+   */
+  showHere(i: number, on: boolean): void {
+    const f = this.face();
+    const r = this.rows()?.[i];
+    if (!r) return;
+    if (!f) { this.set(i, { isVisible: on }); return; }
+    const all = this.faces().map(p => p.slug);
+    if (on) {
+      if (!r.isVisible) { this.set(i, { isVisible: true, faces: all.length > 1 ? [f] : [] }); return; }
+      this.set(i, { faces: this.normFaces([...r.faces, f]) });
+      return;
+    }
+    const left = (r.faces.length ? r.faces : all).filter(x => x !== f);
+    this.set(i, left.length ? { faces: this.normFaces(left) } : { isVisible: false, faces: [] });
+  }
+
+  /** A face ticked or unticked in the band's form; the last one stays - the switch hides a band. */
+  toggleFace(i: number, slug: string): void {
+    const r = this.rows()?.[i];
+    if (!r) return;
+    const all = this.faces().map(p => p.slug);
+    const now = r.faces.length ? r.faces : all;
+    const next = now.includes(slug) ? now.filter(x => x !== slug) : [...now, slug];
+    if (!next.length) return;
+    this.set(i, { faces: this.normFaces(next) });
+  }
+
+  /** How many faces the band is on. */
+  onFaces(r: Row): number { return r.faces.length || this.faces().length; }
+
+  /** "AI filmmaker only", "Fullstack, Unity only" - nothing when it is on every face. */
+  facesLine(r: Row): string {
+    if (!r.faces.length || this.faces().length < 2) return '';
+    return `${this.faces().filter(p => r.faces.includes(p.slug)).map(p => p.title).join(', ')} only`;
+  }
+
+  /** In the faces' own order; every face is said as none. */
+  private normFaces(list: string[]): string[] {
+    const all = this.faces().map(p => p.slug);
+    const set = new Set(list);
+    const ordered = all.filter(s => set.has(s));
+    return ordered.length >= all.length ? [] : ordered;
   }
 
   setLens(i: number, lens: LensSpec | null): void {
@@ -538,6 +633,7 @@ export class SectionsEditor {
         title: r.title.trim() || null,
         filter: { facets: r.facets, disciplineIds: r.disciplineIds, tagIds: r.tagIds },
         lens: { visibleTo: r.lens.visibleTo ?? [], emphasis: r.lens.emphasis || null },
+        faces: r.faces,
         layout: send.layout ?? null,
         motion: send.motion ?? null,
         style: send.style ?? null,
@@ -634,6 +730,7 @@ function toRow(s: Pick<Section, 'kind' | 'key' | 'order' | 'isVisible'> & Partia
     disciplineIds: [...(s.filter?.disciplineIds ?? [])],
     tagIds: [...(s.filter?.tagIds ?? [])],
     lens: { visibleTo: [...(s.lens?.visibleTo ?? [])], emphasis: s.lens?.emphasis ?? null },
+    faces: [...(s.faces ?? [])],
     saved,
     draft: { ...saved },
     error: null

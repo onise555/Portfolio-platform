@@ -46,7 +46,8 @@ public static class PortfolioProjection
                     // choice they made. Every other spec on this section is returned for exactly
                     // that reason and this one was not, because it was returned by nothing.
                     CompositionMapper.FromDomain(s.Lens),
-                    CompositionMapper.FromDomain(s.Card)))
+                    CompositionMapper.FromDomain(s.Card),
+                    (s.Faces ?? []).Select(f => f.Value).ToList()))
                 .ToList(),
             p.Showcase.Select(id => id.Value).ToList(),
             p.Skills

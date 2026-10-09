@@ -369,6 +369,7 @@ public static class ErrorCatalogue
         new("portfolio.professions_duplicate", "Each profession needs its own slug."),
         new("portfolio.professions_limit", "At most 8 professions."),
         new("portfolio.profile_incomplete", "Profile needs a headline before publishing."),
+        new("portfolio.section_face", "A section is shown on this portfolio's faces; '{value}' is not one of them."),
         new("portfolio.section_motion", "Section motion cannot use hover/press triggers."),
         new("portfolio.sections_invalid", "At least one section is required."),
         new("portfolio.showcase_duplicate", "Showcase items must be unique."),

@@ -5989,6 +5989,7 @@ export interface components {
             style?: components["schemas"]["StyleSpecDto"] | null;
             lens?: components["schemas"]["LensSpecDto"] | null;
             card?: components["schemas"]["CardSpecDto"] | null;
+            faces?: string[] | null;
         };
         SectionsRequest: {
             sections: components["schemas"]["SectionDto"][];

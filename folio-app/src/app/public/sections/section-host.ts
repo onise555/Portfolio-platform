@@ -215,7 +215,8 @@ export class SectionHost {
     const made = new Set(owned.map(s => s.kind));
     const list = owned
       .filter(s => s.isVisible)
-      .filter(s => !s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens));
+      .filter(s => !s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens))
+      .filter(s => this.site.onFace(s.faces));
 
     // A kind the owner made and hid stays hidden; only a kind with no section at all is added -
     // and only on the full profile (About). Home is a teaser: it shows what the owner put there,

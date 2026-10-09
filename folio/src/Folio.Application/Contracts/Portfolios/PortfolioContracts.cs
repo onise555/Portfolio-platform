@@ -40,7 +40,10 @@ public sealed record SectionDto(
     LensSpecDto? Lens = null,
     // How the section's cards are drawn - shell, aspect, slots, card motion. Null is the
     // section kind's own card.
-    CardSpecDto? Card = null);
+    CardSpecDto? Card = null,
+    // The faces (profession slugs) it is shown on; empty is every face. Omitted on a write, the
+    // section keeps the faces it had.
+    IReadOnlyList<string>? Faces = null);
 
 /// <summary>
 /// A skill, and the practices it was proved in. Without the attribution "C#" appears once and

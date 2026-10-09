@@ -83,9 +83,25 @@ public sealed class ReplacePortfolioSectionsHandler : PortfolioCommandHandler<Re
                 card = mapped.Value;
             }
 
+            // The faces it is shown on, carried over the same way when omitted.
+            var faces = previous?.Faces;
+            if (dto.Faces is not null)
+            {
+                var named = new List<Slug>();
+                foreach (var face in dto.Faces)
+                {
+                    var slug = Slug.Create(face);
+                    if (slug.IsFailure)
+                        return Result<PortfolioSection>.Fail(new Error("portfolio.section_face",
+                            $"A section is shown on this portfolio's faces; '{face}' is not one of them."));
+                    named.Add(slug.Value);
+                }
+                faces = named;
+            }
+
             return Result<PortfolioSection>.Ok(new PortfolioSection(
                 kind.Value, key.Value, dto.Order, dto.IsVisible, dto.Title, filter.Value,
-                layout, motion, style, lens, card));
+                layout, motion, style, lens, card, faces));
         });
         if (sections.IsFailure) return sections;
 

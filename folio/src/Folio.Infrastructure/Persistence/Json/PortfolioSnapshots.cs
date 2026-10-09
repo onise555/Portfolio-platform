@@ -18,9 +18,12 @@ public sealed record WorkFilterSnap(
 /// <summary>A stored pitch: the headline and bio one link presents, either or both absent.</summary>
 public sealed record PitchSnap(string? Headline, string? Bio);
 
+/// <param name="Faces">The faces (profession slugs) a band is shown on; absent in a document written
+/// before it existed, which reads back as every face - what it was.</param>
 public sealed record SectionSnap(SectionKind Kind, string Key, int Order, bool IsVisible,
     string? CustomTitle, WorkFilterSnap Filter,
-    LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style, LensSnap? Lens = null, CardSnap? Card = null);
+    LayoutSnap? Layout, MotionSnap? Motion, StyleSnap? Style, LensSnap? Lens = null, CardSnap? Card = null,
+    IReadOnlyList<string>? Faces = null);
 /// <summary>
 /// <paramref name="Disciplines"/> is optional on all three of these records for the reason
 /// <c>SeoSnap</c> states: a document written before the property existed simply has no such
@@ -127,7 +130,8 @@ public static class PortfolioMap
                 s.Filter.Disciplines.Select(d => d.Value).ToList(),
                 s.Filter.Tags.Select(t => t.Value).ToList()),
             CompositionMap.From(s.Layout), CompositionMap.From(s.Motion), CompositionMap.From(s.Style),
-            CompositionMap.From(s.Lens), CompositionMap.From(s.Card));
+            CompositionMap.From(s.Lens), CompositionMap.From(s.Card),
+            s.Faces is { Count: > 0 } faces ? faces.Select(f => f.Value).ToList() : null);
 
     public static PortfolioSection To(SectionSnap s) =>
         new(s.Kind, Domain.Common.Slug.Create(s.Key).Value, s.Order, s.IsVisible, s.CustomTitle,
@@ -136,7 +140,8 @@ public static class PortfolioMap
                 s.Filter.Disciplines.Select(d => new Domain.Common.DisciplineId(d)).ToList(),
                 s.Filter.Tags.Select(t => new Domain.Common.TagId(t)).ToList()).Value,
             CompositionMap.To(s.Layout), CompositionMap.To(s.Motion), CompositionMap.To(s.Style),
-            CompositionMap.To(s.Lens), CompositionMap.To(s.Card));
+            CompositionMap.To(s.Lens), CompositionMap.To(s.Card),
+            s.Faces?.Select(f => Domain.Common.Slug.Create(f).Value).ToList());
 
     public static ExperienceSnap From(ExperienceEntry e) =>
         new(e.Role, e.Company, ContentMap.From(e.Period), e.Summary, e.Type, e.Highlights, e.CompanyUrl?.Value,

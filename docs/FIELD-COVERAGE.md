@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**634 fields** on **98 schemas** from **33 public GET routes**: 437 shown, 109 spec, 25 head, 63 mechanics.
+**635 fields** on **98 schemas** from **33 public GET routes**: 438 shown, 109 spec, 25 head, 63 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -47,7 +47,7 @@ Four destinations:
 | `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |
 | `PortfolioPublicDto` | `themeId` | mechanics — the theme loader fetches the palette by id |
 | `PortfolioPublicDto` | `id`, `slug` | mechanics — routing key and identity |
-| `SectionDto` | `kind`, `order`, `isVisible`, `key` | `folio-section-host` — dispatch, order, visibility, anchor |
+| `SectionDto` | `kind`, `order`, `isVisible`, `key`, `faces` | `folio-section-host` — dispatch, order, visibility (the face being read), anchor |
 | `SectionDto` | `title` | every section component — the heading |
 | `SectionDto` | `filter` | `folio-work-section` — the query the section runs |
 | `SectionDto` | `layout`, `motion`, `style`, `lens`, `card` | spec — applied by `folio-section-host` |

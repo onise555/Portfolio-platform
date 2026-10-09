@@ -312,6 +312,17 @@ export class SiteStore {
   }
 
   /**
+   * Whether a band of the page belongs to the face being read (the admin's "Home · Fullstack"): a
+   * band names the faces it is on, none named is every face, and no face chosen - `?as=all`, a
+   * share link's page - shows every band.
+   */
+  onFace(faces: readonly string[] | null | undefined): boolean {
+    if (!faces?.length || this.unfaced()) return true;
+    const face = this.profession();
+    return !face || faces.includes(face.slug);
+  }
+
+  /**
    * Switch face: the address changes, so the choice is a link and the back button undoes it.
    * The router runs the navigation inside a View Transition (`withViewTransitions`), and the
    * elements that carry a `view-transition-name` - the faces, the headline, the cards - move

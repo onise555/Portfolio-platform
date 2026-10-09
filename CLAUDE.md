@@ -20,7 +20,7 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 - **Domain**: 210 types, 72 enums. Twenty-three aggregates, strongly typed ids, invariants in constructors.
 - **Application**: 290 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 313 Minimal API endpoints, 612 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 313 Minimal API endpoints, 613 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -160,8 +160,8 @@ squeezed, stretched or off-centre element, no ellipsis, no horizontal scroll; na
 English, numbers/dates/units Latin; real pictures only (licensed or drawn); verify data changes go
 through the owner API only - never touch `folio/src/Folio.Api/folio-dev.db`; no secrets in chat.
 
-**Done and verified** (main, suites Domain 1549 / Application 1064 / Infrastructure 917 /
-Guardrails 1239 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
+**Done and verified** (main, suites Domain 1559 / Application 1070 / Infrastructure 918 /
+Guardrails 1242 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
 request, no button without a listener):
 - Public pages (Home, Work, case study for film/game/code, About, Contact, CV, share link, search,
   assistant, throughline, 404/states) to their frames; type scale and palette are the sheet's.
@@ -189,9 +189,12 @@ request, no button without a listener):
    row's CreatedAt; one global `.meta` (12.5/11.5) instead of seven local copies. Notifications -
    the sheet's switches beside Channels (on = connected Telegram + email), the per-channel matrix
    folded under them. Unknown `/admin/...` addresses get an admin not-found inside the shell, and
-   the rail's words (`/admin/layout`, `/inbox`, `/look`, `/insights`, ...) redirect. STILL TO DO:
-   Layout's Home bands per face (`PortfolioSection.Faces`), Account's per-device sessions + the
-   sheet's "Sign-ins from a new device" notice (needs a server-side session store).
+   the rail's words (`/admin/layout`, `/inbox`, `/look`, `/insights`, ...) redirect. Layout - Home
+   per face: `PortfolioSection.Faces` (profession slugs, empty = every face; `portfolio.section_face`;
+   a removed face is pruned and a band left with none is switched off), the editor's "Home and
+   About · <face>" picker with per-face switches, the public pages filter by `SiteStore.onFace`.
+   STILL TO DO: Account's per-device sessions + the sheet's "Sign-ins from a new device" notice
+   (needs a server-side session store).
 3. **Skills editor autofill - DONE (2026-10-09).** `GET /portfolios/{id}/skills/suggestion?technologyId=`
    (SuggestSkillHandler, owner only): the pieces that use the technology - code stack, a game's
    engine by name ("Unity 6"), a film's or design's tools by name - published first, as evidence;

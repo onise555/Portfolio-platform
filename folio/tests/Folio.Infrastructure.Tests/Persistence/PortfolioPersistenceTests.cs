@@ -80,6 +80,12 @@ public static class PortfolioPersistenceTests
                 Profession.Create(Slug.Create("backend").Value, "Backend engineer", "Systems that stay up",
                     new[] { DisciplineId.New() }, true, bio: "I build the parts nobody sees.").Value,
             }, clock);
+            // A band on that face only, written once the face exists.
+            portfolio.ReplaceSections(new[]
+            {
+                portfolio.Sections[0],
+                portfolio.Sections[1] with { Faces = new[] { Slug.Create("backend").Value } }
+            }, clock);
             portfolio.SetProfileTranslation(ProfileTranslation.Create("ka", "ბექენდ ინჟინერი", null, null, null,
                 new Dictionary<string, FaceTranslation> { ["backend"] = new("სისტემები, რომლებიც არ ჩერდება", "ვაშენებ იმას, რაც არ ჩანს.") }).Value, clock);
             portfolio.Publish(clock);
@@ -100,6 +106,9 @@ public static class PortfolioPersistenceTests
             Check.True(loaded.Contact.Links.Count == 2 && loaded.Contact.Phone!.Value == "+995555123456",
                 "contact links and phone restored");
             Check.True(loaded.Sections.Count == 2, "sections restored");
+            Check.True(loaded.Sections.Single(s => s.Kind == SectionKind.About).Faces is [{ Value: "backend" }]
+                       && loaded.Sections.Single(s => s.Kind == SectionKind.Work).Faces is null or { Count: 0 },
+                "the faces a band is shown on are restored, and a band on every face stays on every face");
 
             var work = loaded.Sections.First(s => s.Kind == SectionKind.Work);
             Check.True(work.Layout!.Grid!.Columns == 3, "section LayoutSpec restored");

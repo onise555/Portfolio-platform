@@ -505,7 +505,7 @@ export class About {
     const owned = this.site.sections();
     const made = new Set(owned.map(s => s.kind));
     const kinds = owned
-      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)))
+      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces))
       .map(s => s.kind as SectionKind);
     // A part the owner never made a section for takes its usual place among the ones they did:
     // after the last owned section that comes before it in the profile's natural order.

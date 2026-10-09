@@ -1379,6 +1379,29 @@ public static class HttpContractTests
                 "with the short label the header switch shows and the audience the face speaks to");
         }
 
+        // A band on some faces: a face the portfolio does not have is refused by name; one it has
+        // is read back on the public portfolio, where the page filters by the face being read.
+        using (var current = JsonDocument.Parse(await client.GetStringAsync($"/api/v1/portfolios/{portfolioId}")))
+        {
+            var bands = current.RootElement.GetProperty("content").GetProperty("sections").EnumerateArray()
+                .Select(s => new { kind = s.GetProperty("kind").GetString()!, key = s.GetProperty("key").GetString()!, order = s.GetProperty("order").GetInt32(), isVisible = s.GetProperty("isVisible").GetBoolean() })
+                .OrderBy(s => s.order).ToList();
+            var faceRefused = await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/sections",
+                new { sections = bands.Select((b, i) => new { b.kind, b.key, order = i, b.isVisible, title = (string?)null, faces = i == 0 ? new[] { "astronaut" } : Array.Empty<string>() }) });
+            Check.True(faceRefused.StatusCode == HttpStatusCode.BadRequest && await CodeOf(faceRefused) == "portfolio.section_face",
+                $"a band on a face the portfolio does not have is refused ({(int)faceRefused.StatusCode} {await CodeOf(faceRefused)})");
+            var faced = await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/sections",
+                new { sections = bands.Select((b, i) => new { b.kind, b.key, order = i, b.isVisible, title = (string?)null, faces = i == 0 ? new[] { "fullstack" } : Array.Empty<string>() }) });
+            Check.True(faced.StatusCode == HttpStatusCode.NoContent,
+                $"a band on the fullstack face only is kept ({(int)faced.StatusCode} {await CodeOf(faced)})");
+            using var seen = JsonDocument.Parse(await app.CreateClient().GetStringAsync("/api/v1/public/portfolios/system-probe"));
+            Check.True(seen.RootElement.GetProperty("sections").EnumerateArray()
+                    .Single(s => s.GetProperty("key").GetString() == bands[0].key).GetProperty("faces")[0].GetString() == "fullstack",
+                "and a visitor's page reads which faces the band is on");
+            await SendWithMatch(HttpMethod.Put, $"/api/v1/portfolios/{portfolioId}/sections",
+                new { sections = bands.Select((b, i) => new { b.kind, b.key, order = i, b.isVisible, title = (string?)null, faces = Array.Empty<string>() }) });
+        }
+
         async Task<HttpResponseMessage> SendWithMatch(HttpMethod method, string path, object body)
         {
             var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };

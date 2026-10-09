@@ -395,7 +395,7 @@ export class Home {
     const owned = this.site.sections();
     const made = new Set(owned.map(s => s.kind as SectionKind));
     const kinds = owned
-      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)))
+      .filter(s => s.isVisible && (!s.lens?.visibleTo?.length || s.lens.visibleTo.includes(lens)) && this.site.onFace(s.faces))
       .map(s => s.kind as SectionKind);
     const order: SectionKind[] = ['Work', 'Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
     const rank = (k: string) => order.indexOf(k as SectionKind);

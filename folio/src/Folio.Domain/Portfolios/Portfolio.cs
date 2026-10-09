@@ -315,12 +315,23 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
                     "Section orders must be contiguous starting at 0."));
         }
 
+        var faces = _professions.Select(p => p.Slug).ToHashSet();
         foreach (var section in sections)
         {
             if (section.Motion is not null &&
                 section.Motion.Trigger is MotionTrigger.OnHover or MotionTrigger.OnPress)
                 return Result.Fail(new Error("portfolio.section_motion",
                     "Section motion cannot use hover/press triggers."));
+
+            // A band is shown on the portfolio's own faces, each named once.
+            if (section.Faces is { Count: > 0 } named)
+            {
+                if (named.Distinct().Count() != named.Count)
+                    return Result.Fail(new Error("portfolio.section_face", "A section names each face once."));
+                if (named.FirstOrDefault(f => !faces.Contains(f)) is { } unknown)
+                    return Result.Fail(new Error("portfolio.section_face",
+                        $"A section is shown on this portfolio's faces; '{unknown.Value}' is not one of them."));
+            }
         }
 
         var ordered = sections.OrderBy(s => s.Order).ToList();
@@ -500,6 +511,19 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
         _professions.Clear();
         _professions.AddRange(copy);
         Raise(new PortfolioContentChanged(Id, "Professions", clock.UtcNow));
+
+        // A band shown on a face that is gone is shown on the faces it has left; one left with
+        // none is switched off rather than shown on every face, which nobody chose.
+        var kept = copy.Select(p => p.Slug).ToHashSet();
+        var pruned = false;
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            if (_sections[i].Faces is not { Count: > 0 } named || named.All(kept.Contains)) continue;
+            var left = named.Where(kept.Contains).ToList();
+            _sections[i] = _sections[i] with { Faces = left, IsVisible = _sections[i].IsVisible && left.Count > 0 };
+            pruned = true;
+        }
+        if (pruned) Raise(new PortfolioContentChanged(Id, "Sections", clock.UtcNow));
         return Result.Ok();
     }
 

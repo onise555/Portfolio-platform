@@ -21,7 +21,15 @@ namespace Folio.Domain.Portfolios;
 /// Client" true rather than a claim. <see cref="IsVisible"/> stays and means something different:
 /// it is the owner switching a section off entirely, while the lens decides who sees it when it
 /// is on. Null is everyone, which is what most sections are.</para>
+///
+/// <para><see cref="Faces"/> is the same idea for the portfolio's faces (its professions, by
+/// slug): the Home a visitor reads as the AI filmmaker can carry a Film band the Fullstack Home
+/// does not (the sheet's "Home · Fullstack"). Empty or null is every face.</para>
 public sealed record PortfolioSection(
     SectionKind Kind, Slug Key, int Order, bool IsVisible, string? CustomTitle, WorkFilter Filter,
     LayoutSpec? Layout = null, MotionSpec? Motion = null, StyleSpec? Style = null,
-    LensSpec? Lens = null, CardSpec? Card = null);
+    LensSpec? Lens = null, CardSpec? Card = null, IReadOnlyList<Slug>? Faces = null)
+{
+    /// <summary>Whether a visitor reading the portfolio as <paramref name="face"/> is shown it, switched on or not.</summary>
+    public bool IsOnFace(Slug face) => Faces is not { Count: > 0 } || Faces.Contains(face);
+}
