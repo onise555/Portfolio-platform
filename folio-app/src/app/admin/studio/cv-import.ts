@@ -12,6 +12,7 @@ import {
 } from './studio-api';
 import { AdminEnums } from '../shared/enums';
 
+import { SectionTabs } from '../shared/section-tabs';
 type ProfileKey = 'fullName' | 'headline' | 'bio' | 'location';
 type Section = 'profile' | 'experience' | 'education' | 'skills';
 
@@ -31,7 +32,7 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
  */
 @Component({
   selector: 'folio-admin-cv-import',
-  imports: [MediaPicker, RouterLink],
+  imports: [SectionTabs, MediaPicker, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -42,6 +43,7 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
           <p class="screen__lead">Read a PDF into a draft, check it against what your profile says now, then write the parts you choose.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <section class="panel">
         <label class="field"><span class="field__label">CV <em>PDF</em></span>

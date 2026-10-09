@@ -7,6 +7,7 @@ import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from '
 import { RowErrors, date, nullable, only, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface CertificateRow {
   key: number;
   title: string;
@@ -26,7 +27,7 @@ interface CertificateRow {
  */
 @Component({
   selector: 'folio-admin-certificates',
-  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -38,6 +39,7 @@ interface CertificateRow {
           <p class="screen__lead">Courses and exams finished, in the order the page shows them. A credential link lets a reader check it.</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

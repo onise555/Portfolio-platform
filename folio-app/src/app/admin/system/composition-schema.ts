@@ -4,6 +4,7 @@ import { ApiProblem } from '../../core/api/models';
 import { SchemaBrowser, SchemaDoc } from '../shared/schema-browser';
 import { SystemApi } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /** The five specs a section or a block carries, in the order a designer reaches for them. */
 const ROOTS = [
   { def: 'LayoutSpecDto', label: 'Layout', about: 'How the children are arranged: stack, grid, carousel, orbit, scene…' },
@@ -22,7 +23,7 @@ const ROOTS = [
  */
 @Component({
   selector: 'folio-admin-composition-schema',
-  imports: [SchemaBrowser],
+  imports: [SectionTabs, SchemaBrowser],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -34,6 +35,7 @@ const ROOTS = [
         </div>
         @if (doc()) { <button class="button button--quiet" type="button" (click)="download()">Download the JSON Schema</button> }
       </header>
+      <folio-admin-tabs />
 
       <div class="actions" role="tablist" aria-label="Which spec">
         @for (r of roots; track r.def) {

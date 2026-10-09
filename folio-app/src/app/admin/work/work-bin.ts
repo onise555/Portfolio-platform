@@ -6,6 +6,7 @@ import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { WorkApi, WorkSummary } from './work-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Note = { text: string; bad: boolean };
 
 /**
@@ -20,7 +21,7 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-admin-work-bin',
-  imports: [DatePipe],
+  imports: [SectionTabs, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -31,6 +32,7 @@ type Note = { text: string; bad: boolean };
           <p class="screen__lead">Pieces moved out of the work list. Restore one, or delete it for good.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 

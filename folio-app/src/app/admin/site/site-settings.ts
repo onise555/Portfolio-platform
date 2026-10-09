@@ -11,6 +11,7 @@ import { MediaPicker } from '../shared/media-picker';
 import { unsavedGuard } from '../shared/unsaved';
 import { LIMITS, SiteApi, SiteSettings, normaliseSlug, problemText } from './site-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Note = { text: string; bad: boolean } | null;
 type Key = 'pub' | 'general' | 'search' | 'slug';
 
@@ -50,7 +51,7 @@ interface Search {
  */
 @Component({
   selector: 'folio-admin-site-settings',
-  imports: [DatePipe, RouterLink, MediaPicker, LocalePanel, DeletePanel],
+  imports: [SectionTabs, DatePipe, RouterLink, MediaPicker, LocalePanel, DeletePanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -61,6 +62,7 @@ interface Search {
           <p class="screen__lead">Whether the site is public, what it is called, how it looks in search results and shared links, and its address.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>

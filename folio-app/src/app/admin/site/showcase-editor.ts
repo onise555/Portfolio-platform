@@ -8,6 +8,7 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { LIMITS, SiteApi, allWork, problemText } from './site-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The few pieces the site puts first, in order.
  *
@@ -19,7 +20,7 @@ import { LIMITS, SiteApi, allWork, problemText } from './site-api';
  */
 @Component({
   selector: 'folio-admin-showcase',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -30,6 +31,7 @@ import { LIMITS, SiteApi, allWork, problemText } from './site-api';
           <p class="screen__lead">Pinned pieces come first wherever the site lists work: every Work section and the Work page. Up to {{ max }}.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>

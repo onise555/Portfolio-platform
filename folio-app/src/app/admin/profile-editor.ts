@@ -11,6 +11,7 @@ import { MediaPicker } from './shared/media-picker';
 import { unsavedGuard } from './shared/unsaved';
 import { normaliseSlug } from './site/site-api';
 
+import { SectionTabs } from './shared/section-tabs';
 type Note = { text: string; bad: boolean } | null;
 
 /** A face as the form edits it: `slugTouched` stops its link name following the title once edited by hand. */
@@ -33,7 +34,7 @@ const MAX_FACE_PRACTICES = 8;
  */
 @Component({
   selector: 'folio-admin-profile',
-  imports: [ReactiveFormsModule, RouterLink, MediaPicker, ContactPanel],
+  imports: [SectionTabs, ReactiveFormsModule, RouterLink, MediaPicker, ContactPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -44,6 +45,7 @@ const MAX_FACE_PRACTICES = 8;
           <p class="screen__lead">What the site says about you, the faces it can show, and how to reach you.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (!session.portfolio()) {
         <section class="panel">

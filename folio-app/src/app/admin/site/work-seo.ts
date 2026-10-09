@@ -9,6 +9,7 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { LIMITS, SiteApi, allWork, normaliseSlug, problemText } from './site-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface Seo { metaTitle: string; metaDescription: string; ogImageId: string | null; }
 
 interface Row { work: WorkItemSummary; seo: Seo; }
@@ -31,7 +32,7 @@ interface Edit extends Seo { slug: string; }
  */
 @Component({
   selector: 'folio-admin-work-seo',
-  imports: [MediaPicker, RouterLink],
+  imports: [SectionTabs, MediaPicker, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -42,6 +43,7 @@ interface Edit extends Seo { slug: string; }
           <p class="screen__lead">Each piece's address, and how it looks in a search result. Blank fields fall back to the piece's own title and summary.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>

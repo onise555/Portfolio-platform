@@ -6,6 +6,7 @@ import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
 import { AuditEntry, RECORD_TYPES, SystemApi, UserRecord, actionName, adminLinkFor, changedNames, recordName } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * Activity: every create, change and delete, written by the database interceptor rather than by
  * anyone remembering to - who did it, to what, which details changed (never their values), and
@@ -20,7 +21,7 @@ import { AuditEntry, RECORD_TYPES, SystemApi, UserRecord, actionName, adminLinkF
  */
 @Component({
   selector: 'folio-admin-audit-log',
-  imports: [DatePipe, RouterLink],
+  imports: [SectionTabs, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -31,6 +32,7 @@ import { AuditEntry, RECORD_TYPES, SystemApi, UserRecord, actionName, adminLinkF
           <p class="screen__lead">Every change, recorded as it was saved. Only the names of what changed are kept, never the values.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <div class="actions">
         <select class="input" style="inline-size:auto" aria-label="Kind of record" (change)="setType(asSelect($event).value)">

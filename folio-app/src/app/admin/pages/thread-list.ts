@@ -7,6 +7,7 @@ import { AdminSession } from '../admin-session';
 import { count } from '../shared/plural';
 import { PagesApi, Thread } from './pages-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The throughlines: one skill each, claimed once and proved in at least two practices. The
  * list shows the claim and which practices its evidence spans, because that span is what makes
@@ -18,7 +19,7 @@ import { PagesApi, Thread } from './pages-api';
  */
 @Component({
   selector: 'folio-admin-thread-list',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -32,6 +33,7 @@ import { PagesApi, Thread } from './pages-api';
         </div>
         <a class="button" routerLink="/admin/threads/new">New throughline</a>
       </header>
+      <folio-admin-tabs />
 
       @if (problem(); as p) {
         <div class="actions" role="alert">

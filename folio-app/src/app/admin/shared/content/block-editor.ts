@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
 import type { components } from '../../../core/api/schema';
 import { MediaAsset } from '../../admin-api';
@@ -29,7 +30,7 @@ type Block = components['schemas']['BlockDto'];
  */
 @Component({
   selector: 'folio-block-editor',
-  imports: [MediaPicker, BlockDesign],
+  imports: [MediaPicker, BlockDesign, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   template: `
@@ -42,14 +43,14 @@ type Block = components['schemas']['BlockDto'];
               @if (mark(b); as m) { <span class="note">{{ m }}</span> }
             </span>
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="i === 0 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' up'">Up</button>
-              <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="i === blocks().length - 1 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' down'">Down</button>
               @if (confirming() === i) {
                 <span class="note note--bad">Remove this block?</span>
-                <button class="button button--danger" type="button" (click)="remove(i)">Yes, remove</button>
-                <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
+                <button class="button button--danger button--solid button--small" type="button" (click)="remove(i)">Yes, remove</button>
+                <button class="button button--quiet button--small" type="button" (click)="confirming.set(null)">Keep</button>
               } @else {
-                <button class="button button--danger" type="button" (click)="confirming.set(i)" [disabled]="disabled()">Remove</button>
+                <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="i === 0 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' up'" title="Move up"><folio-icon name="chevron-up" /></button>
+                <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="i === blocks().length - 1 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' down'" title="Move down"><folio-icon name="chevron-down" /></button>
+                <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="confirming.set(i)" [disabled]="disabled()" [attr.aria-label]="'Remove block ' + (i + 1)" title="Remove"><folio-icon name="trash" /></button>
               }
             </span>
           </div>

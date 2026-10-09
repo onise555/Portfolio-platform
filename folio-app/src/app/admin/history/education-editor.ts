@@ -7,6 +7,7 @@ import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from '
 import { RowErrors, date, longest, nullable, only, range, required } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface SchoolRow {
   key: number;
   institution: string;
@@ -25,7 +26,7 @@ interface SchoolRow {
  */
 @Component({
   selector: 'folio-admin-education',
-  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -37,6 +38,7 @@ interface SchoolRow {
           <p class="screen__lead">Schools and programs, in the order the page shows them. An empty end date reads as "still studying".</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

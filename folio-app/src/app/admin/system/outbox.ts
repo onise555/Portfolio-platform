@@ -5,6 +5,7 @@ import { ApiProblem } from '../../core/api/models';
 import { count } from '../shared/plural';
 import { OUTBOX_VIEWS, OutboxMessage, SystemApi, eventName, maskedPayload } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /** OutboxOptions.MaxAttempts: after this many failures the dispatcher parks a message. */
 const MAX_ATTEMPTS = 5;
 
@@ -25,7 +26,7 @@ type Message = OutboxMessage & { parkedAt?: string | null };
  */
 @Component({
   selector: 'folio-admin-outbox',
-  imports: [DatePipe],
+  imports: [SectionTabs, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -37,6 +38,7 @@ type Message = OutboxMessage & { parkedAt?: string | null };
         </div>
         <button class="button button--quiet" type="button" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
       </header>
+      <folio-admin-tabs />
 
       <div class="actions" role="tablist" aria-label="Which messages">
         @for (v of views; track v.key) {

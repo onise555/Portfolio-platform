@@ -8,6 +8,7 @@ import { RowErrors, only, required } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 import { LANGUAGE_OPTIONS, englishName } from '../shared/content/languages';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface LanguageRow {
   key: number;
   name: string;
@@ -23,7 +24,7 @@ interface LanguageRow {
  */
 @Component({
   selector: 'folio-admin-languages',
-  imports: [RowTools, LoadState, SaveBar],
+  imports: [SectionTabs, RowTools, LoadState, SaveBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -38,6 +39,7 @@ interface LanguageRow {
           <p class="screen__lead">The languages you work in, in the order the page shows them.</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { ErrorEntry, SystemApi } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The error contract, browsable: every code the API can answer with, its HTTP status and the
  * sentence that goes with it. The screens branch on these codes, so this is the list a refusal
@@ -12,6 +13,7 @@ import { ErrorEntry, SystemApi } from './system-api';
  */
 @Component({
   selector: 'folio-admin-error-catalogue',
+  imports: [SectionTabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -22,6 +24,7 @@ import { ErrorEntry, SystemApi } from './system-api';
           <p class="screen__lead">{{ all().length }} codes, each a contract: the code, the status it answers with, and what it means.</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <div class="actions">
         <input class="input" style="inline-size: min(100%, 24rem)" type="search" placeholder="Search codes and sentences" aria-label="Search the error codes" [value]="query()" (input)="query.set(asInput($event).value)" />
         <select class="input" style="inline-size:auto" aria-label="Module" (change)="module.set(asSelect($event).value)">

@@ -11,6 +11,7 @@ import { allWork } from '../site/site-api';
 import { RevisionTable } from './revision-table';
 import { Snapshot, StudioApi, problemText } from './studio-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Scope = 'portfolio' | 'work';
 
 /**
@@ -27,7 +28,7 @@ type Scope = 'portfolio' | 'work';
  */
 @Component({
   selector: 'folio-admin-revisions',
-  imports: [RevisionTable, RouterLink, DatePipe],
+  imports: [SectionTabs, RevisionTable, RouterLink, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -38,6 +39,7 @@ type Scope = 'portfolio' | 'work';
           <p class="screen__lead">A version is kept each time you publish a change. Restoring brings back the words and blocks; the address, whether it is published and the theme stay as they are.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <section class="panel">
         <h2 class="panel__title">The profile and sections</h2>

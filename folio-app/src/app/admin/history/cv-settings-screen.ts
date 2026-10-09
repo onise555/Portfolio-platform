@@ -8,6 +8,7 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { allWork, problemText } from '../site/site-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Lens = 'Recruiter' | 'Engineer' | 'Client';
 
 const LENSES: readonly { lens: Lens; name: string; who: string }[] = [
@@ -41,7 +42,7 @@ interface Draft {
  */
 @Component({
   selector: 'folio-admin-cv-settings',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -52,6 +53,7 @@ interface Draft {
           <p class="screen__lead">One record, three readers. Each lens has its own headline, its own order of parts and the pieces it puts first. Nothing here invents a line the site does not have.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>

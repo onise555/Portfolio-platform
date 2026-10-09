@@ -1,10 +1,15 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, WritableSignal, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
+import { Icon } from 'design';
+import { API_ORIGIN } from '../core/api/api-origin';
 import { ApiProblem, Block, WorkItem } from '../core/api/models';
+import { AdminConfirm } from './shared/confirm';
+import { AdminCrumb } from './shared/crumb';
+import { AdminNav } from './shared/nav';
 import { AdminApi, Discipline, MediaAsset } from './admin-api';
 import { AdminSession } from './admin-session';
 import { WorkAwards } from './history/awards-screen';
@@ -24,6 +29,7 @@ import { WorkSchedulePanel } from './work/work-schedule-panel';
 import { WorkTagsPanel } from './work/work-tags-panel';
 
 type Phase = 'new' | 'loading' | 'ready' | 'failed';
+type EditorTab = 'content' | 'facets' | 'layout' | 'seo' | 'awards' | 'translations' | 'history';
 type Note = { text: string; bad: boolean };
 
 /**
@@ -46,49 +52,48 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-admin-work-editor',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, MediaPicker, BlockEditor, FacetsEditor, WorkTagsPanel, WorkSchedulePanel, WorkLayoutPanel,
+  imports: [ReactiveFormsModule, RouterLink, Icon, MediaPicker, BlockEditor, FacetsEditor, WorkTagsPanel, WorkSchedulePanel, WorkLayoutPanel,
     WorkAddressPanel, WorkPin, WorkAwards, WorkHistoryPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
     <div class="screen">
-      <header class="screen__head">
-        <div>
-          <h1 class="screen__title">{{ heading() }}</h1>
-          @if (item(); as w) {
-            <p class="screen__lead">
-              <span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span>
-              @if (w.state === 'Published') {
-                @if (w.publishedAt) { published {{ w.publishedAt | date: 'd MMM yyyy' }} · }
-                <a [href]="'/work/' + w.slug" target="_blank" rel="noopener">View it on the site</a>
-              } @else {
-                not on the site ·
-                <button class="button button--quiet" type="button" (click)="preview()" [disabled]="busy()">Preview</button>
-              }
-            </p>
-            <folio-work-pin [workItemId]="w.id" [detail]="true" />
-          }
-        </div>
-        <div class="actions">
-          <a class="button button--quiet" routerLink="/admin/work">All work</a>
-          @if (item(); as w) {
+      @if (item(); as w) {
+        <!-- The editor's bar (the sheet, section 16): the piece, where it stands, the three things done most. -->
+        <header class="ed__bar">
+          <div class="ed__who">
+            <h1 class="ed__title">{{ w.title }}</h1>
+            <span [class]="'state ' + stateClass(w)">{{ stateLabel(w) }}</span>
+            @if (savedAt(); as at) { <span class="meta ed__saved">Saved {{ ago(at) }}</span> }
+            @else if (unsavedCount()) { <span class="meta ed__saved ed__saved--due">{{ unsavedCount() }} unsaved</span> }
+          </div>
+          <div class="ed__acts">
             @if (w.state === 'Published') {
-              <button class="button button--quiet" type="button" (click)="unpublish()" [disabled]="busy()">Take down</button>
-              <button class="button button--quiet" type="button" (click)="archive()" [disabled]="busy()">Archive</button>
+              <a class="button button--quiet" [href]="'/work/' + w.slug" target="_blank" rel="noopener">View <folio-icon name="external" /></a>
+              <button class="button" type="button" (click)="saveAll()" [disabled]="busy() || (!basicsDirty() && !blocksDirty())">Save</button>
             } @else {
+              <button class="button button--quiet" type="button" (click)="preview()" [disabled]="busy()">Preview</button>
+              <button class="button button--quiet" type="button" (click)="saveAll()" [disabled]="busy() || (!basicsDirty() && !blocksDirty())">Save</button>
               <button class="button" type="button" (click)="publish()" [disabled]="busy()">{{ w.state === 'Archived' ? 'Publish again' : 'Publish' }}</button>
             }
+          </div>
+        </header>
+        <nav class="tabs ed__tabs" aria-label="Parts of the piece">
+          @for (t of tabs(); track t.key) {
+            <button type="button" class="tabs__tab" [class.on]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null" (click)="show(t.key)">
+              {{ t.label }}@if (t.badge) { <small>{{ t.badge }}</small> }@if (t.dirty) { <i class="ed__dot" aria-label="unsaved"></i> }
+            </button>
           }
-        </div>
-      </header>
-
-      @if (item(); as w) {
-        @if (w.state === 'Published') {
-          <p class="note">Take down makes it a draft again, to come back to. Archive files it away as finished. Both take it off the site; Publish brings it back.</p>
-        } @else if (w.state === 'Archived') {
-          <p class="note">Archived: finished and off the site, kept as it is. Publish again puts it back.</p>
-        }
+        </nav>
+      } @else {
+        <header class="screen__head">
+          <div>
+            <h1 class="screen__title">{{ heading() }}</h1>
+            <p class="screen__lead">Its title, a line about it and when it was made. The cover, the content and the rest come next.</p>
+          </div>
+        </header>
       }
+
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
       @if (stale()) {
         <div class="actions"><button class="button button--quiet" type="button" (click)="reread()" [disabled]="busy()">Read it again</button><span class="note">Somebody saved this piece after you opened it. Your edit is still in the form; read again, then save it once more.</span></div>
@@ -103,127 +108,212 @@ type Note = { text: string; bad: boolean };
           </div>
         }
         @default {
-          @if (item(); as w) {
-            @if (w.state === 'Draft') { <folio-work-schedule [item]="w" (saved)="refresh()" /> }
-          }
-
-          <!-- The basics -->
-          <form class="panel" [formGroup]="basics" (ngSubmit)="saveBasics()" novalidate>
-            <h2 class="panel__title">The piece</h2>
-            <label class="field">
-              <span class="field__label">Title</span>
-              <input class="input" formControlName="title" required (input)="followTitle()" />
-            </label>
-            <label class="field">
-              <span class="field__label">Summary <em>one or two sentences; it is the card and the index row</em></span>
-              <textarea class="input input--area" formControlName="summary" rows="3" required></textarea>
-            </label>
-            <div class="row row--3">
-              @if (!item()) {
-                <label class="field">
-                  <span class="field__label">Address <em>/work/{{ basics.controls.slug.value || '…' }}</em></span>
-                  <input class="input input--mono" formControlName="slug" required (input)="slugTouched = true" spellcheck="false" />
-                </label>
-              }
-              <label class="field">
-                <span class="field__label">Started</span>
-                <input class="input" type="date" formControlName="start" required />
-              </label>
-              <label class="field">
-                <span class="field__label">Finished <em>empty means ongoing</em></span>
-                <input class="input" type="date" formControlName="end" />
-              </label>
-            </div>
-            @if (disciplines().length) {
-              <fieldset class="field picks">
-                <legend class="field__label">Practices <em>which faces of the portfolio show it</em></legend>
-                <div class="actions">
-                  @for (d of disciplines(); track d.id) {
-                    <label class="check"><input type="checkbox" [checked]="chosen().has(d.id)" (change)="toggleDiscipline(d.id)" /> {{ d.name }}</label>
+          <div class="ed" [class.ed--new]="!item()">
+            <div class="ed__main">
+              <!-- Every part stays on the page, hidden when its tab is not open, so its unsaved work survives a change of tab. -->
+              <div class="ed__part" [hidden]="!!item() && tab() !== 'content'">
+                <form class="panel" [formGroup]="basics" (ngSubmit)="saveBasics()" novalidate>
+                  <div class="panel__h"><h2 class="panel__title">The piece</h2><span class="panel__aside">The card and the index row</span></div>
+                  <label class="field">
+                    <span class="field__label">Title</span>
+                    <input class="input" formControlName="title" required (input)="followTitle()" />
+                  </label>
+                  <label class="field">
+                    <span class="field__label">Summary <em>one or two sentences</em></span>
+                    <textarea class="input input--area" formControlName="summary" rows="3" required></textarea>
+                  </label>
+                  <div class="row" [class.row--3]="!item()" [class.row--2]="!!item()">
+                    @if (!item()) {
+                      <label class="field">
+                        <span class="field__label">Address <em>/work/{{ basics.controls.slug.value || '…' }}</em></span>
+                        <input class="input input--mono" formControlName="slug" required (input)="slugTouched = true" spellcheck="false" />
+                      </label>
+                    }
+                    <label class="field">
+                      <span class="field__label">Started</span>
+                      <input class="input" type="date" formControlName="start" required />
+                    </label>
+                    <label class="field">
+                      <span class="field__label">Finished <em>empty means ongoing</em></span>
+                      <input class="input" type="date" formControlName="end" />
+                    </label>
+                  </div>
+                  @if (disciplines().length) {
+                    <fieldset class="field picks">
+                      <legend class="field__label">Practices <em>which faces of the portfolio show it</em></legend>
+                      <div class="checks">
+                        @for (d of disciplines(); track d.id) {
+                          <label class="check"><input type="checkbox" [checked]="chosen().has(d.id)" (change)="toggleDiscipline(d.id)" /> {{ d.name }}</label>
+                        }
+                      </div>
+                    </fieldset>
                   }
+                  @if (basicsNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                  <div class="actions">
+                    <button class="button" type="submit" [disabled]="basics.invalid || busy() || (!!item() && !basicsDirty())">{{ item() ? 'Save the piece' : 'Create the piece' }}</button>
+                    @if (item() && basicsDirty()) { <span class="note">Unsaved changes.</span> }
+                  </div>
+                </form>
+
+                @if (item(); as w) {
+                  <section class="panel">
+                    <div class="panel__h"><h2 class="panel__title">Cover</h2><span class="panel__aside">Picked from the library</span></div>
+                    @if (cover(); as c) {
+                      <img class="cover" [src]="c.url" [alt]="c.altText" />
+                    } @else {
+                      <p class="note">No cover yet. A piece cannot be published without one.</p>
+                    }
+                    <folio-media-picker [value]="w.coverImageId ?? null" label="Cover" (picked)="useCover($event)" />
+                    @if (coverNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                  </section>
+
+                  <section class="panel">
+                    <div class="panel__h"><h2 class="panel__title">Content</h2><span class="panel__aside">In the order it reads</span></div>
+                    <folio-block-editor [(blocks)]="blocks" [stored]="w.blocks" [disabled]="busy()" emptyText="No content yet. A piece cannot be published without at least one block." />
+                    @if (contentNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                    <div class="actions">
+                      <button class="button" type="button" (click)="saveBlocks()" [disabled]="busy() || !blocksDirty()">Save the content</button>
+                      @if (blocksDirty()) {
+                        <span class="note">Unsaved changes to the content.</span>
+                        <button class="button button--quiet" type="button" (click)="undoBlocks()" [disabled]="busy()">Undo</button>
+                      }
+                    </div>
+                  </section>
+
+                  <folio-work-tags [item]="w" (saved)="refresh()" />
+                }
+              </div>
+
+              @if (item(); as w) {
+                <div class="ed__part" [hidden]="tab() !== 'facets'"><folio-facets-editor [item]="w" (saved)="refresh()" /></div>
+                <div class="ed__part" [hidden]="tab() !== 'layout'"><folio-work-layout [item]="w" (saved)="refresh()" /></div>
+                <div class="ed__part" [hidden]="tab() !== 'seo'"><folio-work-address [item]="w" (saved)="refresh()" /></div>
+                <div class="ed__part" [hidden]="tab() !== 'awards'">
+                  <section class="panel">
+                    <div class="panel__h"><h2 class="panel__title">Awards</h2><span class="panel__aside">Newest first on its page</span></div>
+                    <p class="note">Prizes this piece was given. They show on its page, newest first.</p>
+                    <folio-work-awards [workItemId]="w.id" />
+                  </section>
                 </div>
-              </fieldset>
-            }
-            @if (basicsNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-            <div class="actions">
-              <button class="button" type="submit" [disabled]="basics.invalid || busy() || (!!item() && !basicsDirty())">{{ item() ? 'Save' : 'Create the piece' }}</button>
-              @if (item() && basicsDirty()) { <span class="note">Unsaved changes.</span> }
+                <div class="ed__part" [hidden]="tab() !== 'translations'">
+                  <section class="panel">
+                    <div class="panel__h"><h2 class="panel__title">Translations</h2></div>
+                    @if (translated().length) {
+                      <p class="note">Its title and summary are translated into {{ translated().join(', ') }}.</p>
+                    } @else {
+                      <p class="note">Not translated. Where a translation is missing, visitors read it in {{ language(w.primaryLanguage) }}.</p>
+                    }
+                    <p class="note">A translation covers the title, the summary and the content blocks; what is left untranslated is shown in the original.</p>
+                    <div class="actions"><a class="button button--quiet" routerLink="/admin/translations" [queryParams]="{ work: w.id }">Translate this piece</a></div>
+                  </section>
+                </div>
+                <div class="ed__part" [hidden]="tab() !== 'history'">
+                  <folio-work-history [workItemId]="w.id" [beforeRestore]="beforeRestore" (restored)="afterRestore()" />
+                </div>
+              }
             </div>
-          </form>
 
-          @if (item(); as w) {
-            <!-- The cover -->
-            <section class="panel">
-              <h2 class="panel__title">Cover</h2>
-              @if (cover(); as c) {
-                <img class="cover" [src]="c.url" [alt]="c.altText" />
-              } @else {
-                <p class="note">No cover yet. A piece cannot be published without one.</p>
-              }
-              <folio-media-picker [value]="w.coverImageId ?? null" label="Cover" (picked)="useCover($event)" />
-              @if (coverNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-            </section>
+            @if (item(); as w) {
+              <aside class="ed__rail" aria-label="About this piece">
+                <section class="rail__box">
+                  <div class="rail__h"><h2>Publish</h2><span [class]="'state ' + stateClass(w)">{{ w.state === 'Published' ? 'Live' : stateLabel(w) }}</span></div>
+                  @if (w.state === 'Published') {
+                    <p class="rail__p">{{ publishedLine(w) }}</p>
+                    <button class="button button--quiet button--small" type="button" (click)="unpublish()" [disabled]="busy()">Take down</button>
+                    <button class="button button--quiet button--small" type="button" (click)="archive()" [disabled]="busy()">Archive</button>
+                    <p class="rail__hint">Take down makes it a draft again; Archive files it away as finished. Both take it off the site.</p>
+                  } @else if (w.state === 'Archived') {
+                    <p class="rail__p">Finished and off the site, kept as it is.</p>
+                  } @else {
+                    <p class="rail__p">Not on the site yet. It needs a cover and a block.</p>
+                    <folio-work-schedule [item]="w" (saved)="refresh()" />
+                  }
+                </section>
 
-            <!-- The blocks -->
-            <section class="panel">
-              <h2 class="panel__title">Content <em class="note">in this order</em></h2>
-              <folio-block-editor [(blocks)]="blocks" [stored]="w.blocks" [disabled]="busy()" emptyText="No content yet. A piece cannot be published without at least one block." />
-              @if (contentNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-              <div class="actions">
-                <button class="button" type="button" (click)="saveBlocks()" [disabled]="busy() || !blocksDirty()">Save the content</button>
-                @if (blocksDirty()) {
-                  <span class="note">Unsaved changes to the content.</span>
-                  <button class="button button--quiet" type="button" (click)="undoBlocks()" [disabled]="busy()">Undo</button>
-                }
-              </div>
-            </section>
+                <section class="rail__box">
+                  <div class="rail__h"><h2>Front page</h2></div>
+                  <folio-work-pin [workItemId]="w.id" [detail]="true" />
+                </section>
 
-            <folio-facets-editor [item]="w" (saved)="refresh()" />
-            <folio-work-tags [item]="w" (saved)="refresh()" />
-            <folio-work-layout [item]="w" (saved)="refresh()" />
-            <folio-work-address [item]="w" (saved)="refresh()" />
+                <section class="rail__box">
+                  <div class="rail__h"><h2>Address</h2></div>
+                  <div class="rail__addr">
+                    <code>/work/{{ w.slug }}</code>
+                    <button class="ibtn ibtn--small" type="button" (click)="copyAddress(w.slug)" [attr.aria-label]="copied() ? 'Copied' : 'Copy the address'"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
+                  </div>
+                  <button class="link" type="button" (click)="show('seo')">Change it, and the search text</button>
+                </section>
 
-            <section class="panel">
-              <h2 class="panel__title">Awards</h2>
-              <p class="note">Prizes this piece was given. They show on its page, newest first.</p>
-              <folio-work-awards [workItemId]="w.id" />
-            </section>
-
-            <section class="panel">
-              <h2 class="panel__title">Translations</h2>
-              @if (translated().length) {
-                <p class="note">Its title and summary are translated into {{ translated().join(', ') }}.</p>
-              } @else {
-                <p class="note">Not translated. Where a translation is missing, visitors read it in {{ language(w.primaryLanguage) }}.</p>
-              }
-              <p class="note">A translation covers the title and the summary; the content blocks are shown in the original.</p>
-              <div class="actions"><a class="button button--quiet" routerLink="/admin/translations" [queryParams]="{ work: w.id }">Translate this piece</a></div>
-            </section>
-
-            <folio-work-history [workItemId]="w.id" [beforeRestore]="beforeRestore" (restored)="afterRestore()" />
-
-            <!-- To the bin -->
-            <section class="panel">
-              <h2 class="panel__title">Move to the bin</h2>
-              <p class="note">Takes it off the site and out of the work list. It can be restored from the bin, or deleted there for good.</p>
-              <div class="actions">
-                @if (confirmBin()) {
-                  <button class="button button--danger" type="button" (click)="toBin()" [disabled]="busy()">Yes, move {{ w.title }} to the bin</button>
-                  <button class="button button--quiet" type="button" (click)="confirmBin.set(false)">Keep it</button>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirmBin.set(true)" [disabled]="busy()">Move to the bin</button>
-                }
-              </div>
-            </section>
-          }
+                <section class="rail__box">
+                  <div class="rail__h"><h2>Preview & copies</h2></div>
+                  @if (w.state !== 'Published') {
+                    <button class="button button--quiet button--small" type="button" (click)="preview()" [disabled]="busy()">Preview link · one day</button>
+                  }
+                  <button class="button button--quiet button--small" type="button" (click)="duplicate()" [disabled]="busy()">Duplicate</button>
+                  <button class="button button--danger button--small" type="button" (click)="toBin()" [disabled]="busy()"><folio-icon name="trash" />Move to the bin</button>
+                </section>
+              </aside>
+            }
+          </div>
         }
       }
     </div>
   `,
   styles: `
-    .cover { inline-size: min(100%, 32rem); border-radius: var(--folio-radius-2); border: 1px solid var(--folio-border); }
+    /* The bar: under the top bar, it stays while the piece scrolls. */
+    .ed__bar {
+      position: sticky; inset-block-start: 56px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+      margin-block: -8px -12px; padding-block: 8px 12px;
+      background: color-mix(in oklab, var(--folio-bg) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .ed__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-inline-size: 0; }
+    .ed__title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .ed__saved--due { color: var(--admin-warn); }
+    .ed__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ed__tabs { display: flex; flex-wrap: wrap; gap: 2px; border-block-end: 1px solid var(--folio-border); }
+    .ed__tabs .tabs__tab {
+      position: relative; display: inline-flex; align-items: center; gap: 6px; block-size: 40px; padding: 0 12px;
+      border: 0; background: none; font: inherit; color: var(--folio-text-muted); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .ed__tabs .tabs__tab:first-child { padding-inline-start: 8px; }
+    .ed__tabs .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; color: var(--folio-text-faint); }
+    .ed__tabs .tabs__tab:hover, .ed__tabs .tabs__tab.on { color: var(--folio-text-title); }
+    .ed__tabs .tabs__tab.on::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--folio-text-title); }
+    .ed__tabs .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 6px; }
+    .ed__dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--admin-warn); }
+
+    /* The piece beside its rail: 1fr + 300 when the screen has the room, one column under it. */
+    .ed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    @container admin-screen (min-width: 900px) { .ed:not(.ed--new) { grid-template-columns: minmax(0, 1fr) 300px; } }
+    .ed__main, .ed__part { display: grid; gap: 16px; min-inline-size: 0; }
+    .ed__part[hidden] { display: none; }
+    .panel__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .panel__aside { font-size: 13px; color: var(--folio-text-muted); }
+
+    .ed__rail { display: grid; gap: 12px; min-inline-size: 0; }
+    @container admin-screen (min-width: 900px) { .ed__rail { position: sticky; inset-block-start: 128px; } }
+    .rail__box { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); }
+    .rail__box .button { inline-size: 100%; justify-content: center; }
+    .rail__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rail__h h2 { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--folio-text-title); }
+    .rail__p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
+    .rail__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--folio-text-faint); }
+    .rail__addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--folio-ground); }
+    .rail__addr code { font-family: var(--folio-font-mono); font-size: 13px; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .link { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); cursor: pointer; }
+    .link:hover { color: var(--folio-text-title); }
+    .link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
+
+    .cover { inline-size: min(100%, 32rem); border-radius: 10px; border: 1px solid var(--folio-border); }
     .picks { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
     .picks legend { padding: 0; margin-block-end: var(--folio-space-1); }
+    @container admin-screen (max-width: 600px) {
+      .ed__bar { inset-block-start: 56px; }
+      .ed__acts { inline-size: 100%; }
+      .ed__acts > * { flex: 1 1 0; }
+    }
   `
 })
 export class WorkEditor {
@@ -252,7 +342,34 @@ export class WorkEditor {
   readonly contentNote = signal<{ text: string; bad: boolean } | null>(null);
   /** The basics save lost a race: somebody saved the piece after it was read here. */
   readonly stale = signal(false);
-  readonly confirmBin = signal(false);
+  /** When this session last saved a part of the piece: the bar's "Saved 2 min ago". */
+  readonly savedAt = signal<number | null>(null);
+  readonly copied = signal(false);
+  private readonly now = signal(Date.now());
+  /** The thirty days' most read pages, for the rail's "318 views in 30 days". */
+  private readonly topPages = signal<{ key: string; count: number }[]>([]);
+  private readonly confirm = inject(AdminConfirm);
+  private readonly crumb = inject(AdminCrumb);
+  private readonly nav = inject(AdminNav);
+  private readonly http = inject(HttpClient);
+  private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1`;
+
+  /** The open part of the piece, kept in the address (?tab=facets) so a link can open it. */
+  readonly tab = signal<EditorTab>((this.route.snapshot.queryParamMap.get('tab') as EditorTab) || 'content');
+  readonly tabs = computed(() => {
+    const w = this.item();
+    const langs = (w?.translations ?? []).map(l => l.toUpperCase()).join(' ');
+    return [
+      { key: 'content' as const, label: 'Content', badge: w ? String(w.blocks.length) : '', dirty: this.basicsDirty() || this.blocksDirty() || !!this.tags()?.changed() },
+      { key: 'facets' as const, label: 'Facets', badge: w?.facets.length ? String(w.facets.length) : '', dirty: !!this.facets()?.hasUnsaved() },
+      { key: 'layout' as const, label: 'Layout', badge: '', dirty: false },
+      { key: 'seo' as const, label: 'SEO & address', badge: '', dirty: !!this.address()?.dirty() },
+      { key: 'awards' as const, label: 'Awards', badge: w?.awards.length ? String(w.awards.length) : '', dirty: !!this.awards()?.dirty() },
+      { key: 'translations' as const, label: 'Translations', badge: langs, dirty: false },
+      { key: 'history' as const, label: 'History', badge: '', dirty: false }
+    ];
+  });
+  readonly unsavedCount = computed(() => this.unsavedParts().length);
   /** The owner typed an address of their own; the title stops writing it. */
   slugTouched = false;
 
@@ -300,6 +417,72 @@ export class WorkEditor {
     return practices || v.title !== w.title || v.summary !== w.summary || v.start !== w.start.slice(0, 10) || v.end !== (w.end?.slice(0, 10) ?? '');
   });
 
+  stateLabel(w: WorkItem): string {
+    if (w.state === 'Published') return 'Published';
+    if (w.state === 'Archived') return 'Archived';
+    if (w.scheduledPublishAt) {
+      const d = new Date(w.scheduledPublishAt);
+      return `Scheduled · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+    return 'Draft';
+  }
+
+  stateClass(w: WorkItem): string {
+    if (w.state === 'Published') return 'state--published';
+    if (w.state === 'Archived') return 'state--archived';
+    return w.scheduledPublishAt ? 'state--scheduled' : 'state--draft';
+  }
+
+  /** "Published 8 October · 318 views in 30 days." - the views when the piece is among the most read pages. */
+  publishedLine(w: WorkItem): string {
+    const when = w.publishedAt ? ` ${new Date(w.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '';
+    const read = this.views(w);
+    return `Published${when}${read ? ' · ' + read : ''}.`;
+  }
+
+  /** "318 views in 30 days" when the piece is among the most read pages, else nothing. */
+  views(w: WorkItem): string | null {
+    const hit = this.topPages().find(e => e.key === `/work/${w.slug}`);
+    return hit ? `${hit.count.toLocaleString('en-GB')} ${hit.count === 1 ? 'view' : 'views'} in 30 days` : null;
+  }
+
+  ago(at: number): string {
+    const s = Math.max(0, (this.now() - at) / 1000);
+    if (s < 45) return 'just now';
+    if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+    return `${Math.floor(s / 3600)} h ago`;
+  }
+
+  show(t: EditorTab): void {
+    this.tab.set(t);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: t === 'content' ? null : t }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** The bar's Save: the basics and the content, whichever hold changes; every other part keeps its own. */
+  async saveAll(): Promise<void> {
+    if (this.basicsDirty()) await this.saveBasics();
+    if (this.blocksDirty()) await this.saveBlocks();
+  }
+
+  async copyAddress(slug: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/work/${slug}`);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 1600);
+    } catch { this.note.set({ text: `The address is ${location.origin}/work/${slug}`, bad: false }); }
+  }
+
+  /** A copy to start the next piece from; the editor opens on it. */
+  async duplicate(): Promise<void> {
+    const w = this.item();
+    if (!w) return;
+    await this.run(this.note, async () => {
+      const id = await firstValueFrom(this.work.duplicate(w.id));
+      void this.nav.loadCounts(true);
+      await this.router.navigate(['/admin/work', id], { state: { note: `A copy of ${w.title} is made, as a draft. Its search text, awards and translations stay with the original; change what makes it a different piece.` } });
+    });
+  }
+
   /** What would be lost by leaving now, in words. */
   private readonly unsavedParts = computed(() => {
     const parts: string[] = [];
@@ -326,6 +509,8 @@ export class WorkEditor {
   readonly beforeRestore = () => this.guard.confirmDiscard();
 
   constructor() {
+    const clock = setInterval(() => this.now.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     // A piece just created from a repository arrives with what the import did.
     const arrived = this.router.getCurrentNavigation()?.extras.state?.['note'];
     if (typeof arrived === 'string') this.note.set({ text: arrived, bad: false });
@@ -352,6 +537,7 @@ export class WorkEditor {
       const keepBlocks = !first && keep.blocks && this.blocksDirty();
       const keepBasics = !first && keep.basics && this.basicsDirty();
       this.etag = etag;
+      this.crumb.set(w.title);
       this.item.set(w);
       if (!keepBlocks) this.blocks.set(w.blocks.map(b => ({ ...b })));
       if (!keepBasics) {
@@ -377,9 +563,11 @@ export class WorkEditor {
   }
 
   /** A panel below saved: read the piece again and keep what is being edited elsewhere. */
+  /** A part saved itself (facets, tags, layout, address, schedule): read the piece again and say when. */
   refresh(): void {
     const w = this.item();
     if (w) void this.load(w.id, { basics: true, blocks: true });
+    this.savedAt.set(Date.now());
   }
 
   /** After a lost race: the new version, with the owner's unsaved basics left in the form. */
@@ -399,6 +587,12 @@ export class WorkEditor {
 
   private async loadLists(): Promise<void> {
     try { this.disciplines.set(await firstValueFrom(this.api.disciplines())); } catch { /* the checkboxes stay away */ }
+    const id = this.session.portfolio()?.id;
+    if (!id) return;
+    try {
+      const v = await firstValueFrom(this.http.get<{ topPages: { key: string; count: number }[] }>(`${this.base}/portfolios/${id}/visits/summary`, { params: new HttpParams().set('days', 30) }));
+      this.topPages.set(v.topPages);
+    } catch { /* the rail does not say how often it was read */ }
   }
 
   /** A new piece's address follows its title until the owner writes one of their own. */
@@ -424,6 +618,7 @@ export class WorkEditor {
         const practices = [...this.chosen()];
         if (practices.sort().join() !== [...w.disciplineIds].sort().join()) await firstValueFrom(this.api.setDisciplines(w.id, practices));
         await this.load(w.id, { blocks: true });
+        this.savedAt.set(Date.now());
         this.basicsNote.set({ text: 'Saved.', bad: false });
       } else {
         if (!portfolio) throw { title: 'There is no portfolio to add the piece to yet.' };
@@ -458,6 +653,7 @@ export class WorkEditor {
         n = await firstValueFrom(this.api.replaceBlocks(w.id, list));
       }
       await this.load(w.id, { basics: true });
+      this.savedAt.set(Date.now());
       this.contentNote.set({ text: `Saved, ${count(n, 'block')}.`, bad: false });
     });
   }
@@ -471,6 +667,14 @@ export class WorkEditor {
   async toBin(): Promise<void> {
     const w = this.item();
     if (!w) return;
+    const yes = await this.confirm.ask({
+      title: `Move “${w.title}” to the bin?`,
+      text: w.state === 'Published'
+        ? 'It leaves the site now, and its old address answers that it is gone. It can be restored from the bin for 30 days.'
+        : 'It can be restored from the bin for 30 days, then it is gone for good.',
+      yes: 'Move to bin', danger: true
+    });
+    if (!yes) return;
     await this.run(this.note, async () => {
       await firstValueFrom(this.work.delete(w.id));
       // Nothing is unsaved once the piece is in the bin; leaving must not ask.
@@ -486,6 +690,7 @@ export class WorkEditor {
     await this.run(this.coverNote, async () => {
       await firstValueFrom(this.api.setCover(w.id, m.id));
       await this.load(w.id, { basics: true, blocks: true });
+      this.savedAt.set(Date.now());
       this.coverNote.set({ text: 'The cover is set.', bad: false });
     });
   }
@@ -543,7 +748,7 @@ export class WorkEditor {
   private async run(where: WritableSignal<Note | null>, work: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     for (const n of [this.note, this.basicsNote, this.coverNote, this.contentNote]) n.set(null);
-    try { await work(); } catch (e) { this.fail(where, e); } finally { this.busy.set(false); this.confirmBin.set(false); }
+    try { await work(); } catch (e) { this.fail(where, e); } finally { this.busy.set(false); }
   }
 
   private ok(t: string): void { this.note.set({ text: t, bad: false }); }

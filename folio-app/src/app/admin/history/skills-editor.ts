@@ -10,6 +10,7 @@ import { RowErrors, longest, only } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 import { TechnologyPicker } from './technology-picker';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface SkillRow {
   key: number;
   technologyId: string | null;
@@ -36,7 +37,7 @@ const MAX_EVIDENCE = 5;
  */
 @Component({
   selector: 'folio-admin-skills',
-  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, TechnologyPicker, Brand],
+  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, TechnologyPicker, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -54,6 +55,7 @@ const MAX_EVIDENCE = 5;
           <p class="screen__lead">The technologies the Skills section leads with, in that order. Advanced and Expert need a piece of work behind them.</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

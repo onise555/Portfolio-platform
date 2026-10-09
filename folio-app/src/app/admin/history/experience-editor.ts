@@ -8,6 +8,7 @@ import { DisciplineChecks, HISTORY_STYLES, LoadState, RowTools, SaveBar } from '
 import { RowErrors, date, lines, longest, nullable, only, range, required, webUrl } from './list-editor';
 import { PortfolioListEditor } from './portfolio-list';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface JobRow {
   key: number;
   role: string;
@@ -36,7 +37,7 @@ interface JobRow {
  */
 @Component({
   selector: 'folio-admin-experience',
-  imports: [RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
+  imports: [SectionTabs, RowTools, DisciplineChecks, LoadState, SaveBar, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: HISTORY_STYLES,
@@ -48,6 +49,7 @@ interface JobRow {
           <p class="screen__lead">The jobs, in the order the page shows them; a new job is added at the top. An empty end date reads as "now".</p>
         </div>
       </header>
+      <folio-admin-tabs />
       <folio-load-state [editor]="this" />
 
       @if (phase() === 'ready') {

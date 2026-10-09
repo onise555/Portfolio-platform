@@ -67,19 +67,31 @@ export class ShowcaseStore {
   styleUrl: '../admin.css',
   template: `
     @if (store.ids(); as ids) {
-      <span class="actions">
-        <button class="button button--quiet" type="button" (click)="toggle()" [disabled]="busy()" [attr.aria-pressed]="pinned()">
-          {{ pinned() ? 'Unpin from front' : 'Pin to front' }}
-        </button>
-        @if (detail()) {
+      @if (detail()) {
+        <!-- In the editor's rail: where it stands, then the one button, the width of the card. -->
+        <span class="pin">
           <span class="note">{{ pinned() ? 'On the front page, ' + place() + ' of ' + ids.length + '.' : ids.length + ' of ' + store.max + ' places taken.' }}
             <a routerLink="/admin/site/showcase">Arrange</a></span>
-        }
-        @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-      </span>
+          <button class="button button--quiet button--small pin__b" type="button" (click)="toggle()" [disabled]="busy()" [attr.aria-pressed]="pinned()">
+            {{ pinned() ? 'Unpin from the front page' : 'Pin to the front page' }}
+          </button>
+          @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+        </span>
+      } @else {
+        <span class="actions">
+          <button class="button button--quiet" type="button" (click)="toggle()" [disabled]="busy()" [attr.aria-pressed]="pinned()">
+            {{ pinned() ? 'Unpin from front' : 'Pin to front' }}
+          </button>
+          @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+        </span>
+      }
     } @else if (failed()) {
       <span class="note note--bad">The front page's pieces could not be read. <button class="button button--quiet" type="button" (click)="load()">Try again</button></span>
     }
+  `,
+  styles: `
+    .pin { display: grid; gap: 10px; }
+    .pin__b { inline-size: 100%; }
   `
 })
 export class WorkPin {

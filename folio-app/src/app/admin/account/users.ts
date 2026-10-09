@@ -15,6 +15,7 @@ import { AccountApi, UserRecord } from './account-api';
 import { PASSWORD_MIN_LENGTH } from './password-panel';
 import { ROLES, roleAbout, roleLabel, statusLabel } from './roles';
 
+import { SectionTabs } from '../shared/section-tabs';
 /** User.Register / ChangeDisplayName. */
 const NAME_MAX = 80;
 
@@ -38,7 +39,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
  */
 @Component({
   selector: 'folio-admin-users',
-  imports: [ReactiveFormsModule, DatePipe, RouterLink, PasswordField],
+  imports: [SectionTabs, ReactiveFormsModule, DatePipe, RouterLink, PasswordField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -50,6 +51,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
         </div>
         <a class="button button--quiet" routerLink="/admin/account">Your account</a>
       </header>
+      <folio-admin-tabs />
 
       @switch (state()) {
         @case ('loading') { <p class="empty">Loading…</p> }

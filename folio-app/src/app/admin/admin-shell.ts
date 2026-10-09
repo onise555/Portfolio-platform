@@ -1,21 +1,15 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { filter, firstValueFrom, map, startWith } from 'rxjs';
-import { Icon, IconName } from 'design';
+import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { Icon } from 'design';
 import { AccountAccess } from './account/account-access';
-import { AdminApi, OwnerCounts } from './admin-api';
 import { AdminSession } from './admin-session';
+import { AdminConfirm } from './shared/confirm';
 import { AdminCrumb } from './shared/crumb';
+import { AdminNav } from './shared/nav';
 import { UnsavedPrompt } from './shared/unsaved';
 import { ToastHost } from './shared/ui/toasts';
-
-/** One screen inside a section: a tab under the section's heading. */
-interface Tab { label: string; path: string; exact?: boolean; adminOnly?: boolean; }
-/** One sidebar entry: a section, opened at its first tab. `count` names the number beside it. */
-interface Section { key: string; label: string; icon: IconName; path: string; tabs?: Tab[]; adminOnly?: boolean; count?: keyof OwnerCounts; }
-interface Group { title: string | null; sections: Section[]; }
-interface Crumb { label: string; path: string | null; }
 
 /**
  * The owner's shell, as the design sheet draws it (v13, section 14): a rail, a top bar, the
@@ -35,7 +29,7 @@ interface Crumb { label: string; path: string | null; }
  */
 @Component({
   selector: 'folio-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, ToastHost],
+  imports: [RouterOutlet, RouterLink, Icon, ToastHost],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -46,14 +40,14 @@ interface Crumb { label: string; path: string | null; }
           <span class="mark" aria-hidden="true">F</span><span class="rail__text">Folio</span>
         </a>
         <nav class="nav" aria-label="Admin sections">
-          @for (g of visibleGroups(); track g.title) {
+          @for (g of nav.visibleGroups(); track g.title) {
             <div class="nav__g">
               @if (g.title) { <p class="nav__h">{{ g.title }}</p> }
               @for (s of g.sections; track s.key) {
-                <a class="nav__a" [routerLink]="s.path" [class.on]="section() === s.key" [attr.aria-current]="section() === s.key ? 'page' : null"
+                <a class="nav__a" [routerLink]="s.path" [class.on]="nav.section() === s.key" [attr.aria-current]="nav.section() === s.key ? 'page' : null"
                    (mouseenter)="tipAt($event, s.label)" (mouseleave)="tip.set(null)" (focus)="tipAt($event, s.label)" (blur)="tip.set(null)">
                   <folio-icon [name]="s.icon" /><span class="rail__text">{{ s.label }}</span>
-                  @if (count(s); as n) { <small class="nav__n" [attr.aria-label]="n + ' ' + s.label">{{ n }}</small> }
+                  @if (nav.count(s); as n) { <small class="nav__n" [attr.aria-label]="n + ' ' + s.label">{{ n }}</small> }
                 </a>
               }
             </div>
@@ -80,7 +74,7 @@ interface Crumb { label: string; path: string | null; }
             <folio-icon name="menu" />
           </button>
           <nav class="crumb" aria-label="Where you are">
-            @for (c of crumbs(); track $index; let last = $last) {
+            @for (c of nav.crumbs(); track $index; let last = $last) {
               @if (last) {
                 <b aria-current="page">{{ c.label }}</b>
               } @else {
@@ -105,13 +99,6 @@ interface Crumb { label: string; path: string | null; }
             <p class="first first--bad" role="alert"><span>Your portfolio could not be read just now.</span>
               <button type="button" class="button button--quiet button--small" (click)="session.ensure()">Try again</button></p>
           }
-          @if (tabs(); as t) {
-            <nav class="tabs" [attr.aria-label]="current()?.label">
-              @for (tab of t; track tab.path) {
-                <a class="tabs__tab" [routerLink]="tab.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!tab.exact }" ariaCurrentWhenActive="page">{{ tab.label }}</a>
-              }
-            </nav>
-          }
           <router-outlet />
         </div>
       </div>
@@ -124,13 +111,13 @@ interface Crumb { label: string; path: string | null; }
           <button #menuClose type="button" class="ibtn" aria-label="Close the menu" (click)="open.set(false)"><folio-icon name="close" /></button>
         </div>
         <nav class="nav" aria-label="Admin sections">
-          @for (g of visibleGroups(); track g.title) {
+          @for (g of nav.visibleGroups(); track g.title) {
             <div class="nav__g">
               @if (g.title) { <p class="nav__h">{{ g.title }}</p> }
               @for (s of g.sections; track s.key) {
-                <a class="nav__a" [routerLink]="s.path" [class.on]="section() === s.key" [attr.aria-current]="section() === s.key ? 'page' : null">
+                <a class="nav__a" [routerLink]="s.path" [class.on]="nav.section() === s.key" [attr.aria-current]="nav.section() === s.key ? 'page' : null">
                   <folio-icon [name]="s.icon" /><span>{{ s.label }}</span>
-                  @if (count(s); as n) { <small class="nav__n">{{ n }}</small> }
+                  @if (nav.count(s); as n) { <small class="nav__n">{{ n }}</small> }
                 </a>
               }
             </div>
@@ -176,6 +163,19 @@ interface Crumb { label: string; path: string | null; }
               <li class="jump__none">No screen is called that.</li>
             }
           </ul>
+        </div>
+      </div>
+    }
+
+    @if (confirm.question(); as c) {
+      <div class="dlg" role="presentation" (click)="c.answer(false)">
+        <div class="dlg__c" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" (click)="$event.stopPropagation()" (keydown.escape)="c.answer(false)">
+          <h2 class="dlg__t" id="confirm-title">{{ c.title }}</h2>
+          @if (c.text) { <p class="dlg__p" id="confirm-text">{{ c.text }}</p> }
+          <div class="dlg__a">
+            <button type="button" class="button button--quiet" (click)="c.answer(false)" autofocus>{{ c.no }}</button>
+            <button type="button" class="button" [class.button--danger]="c.danger" (click)="c.answer(true)">{{ c.yes }}</button>
+          </div>
         </div>
       </div>
     }
@@ -297,18 +297,6 @@ interface Crumb { label: string; path: string | null; }
     .first--bad { border-color: color-mix(in oklab, var(--admin-danger) 35%, var(--folio-border)); background: var(--admin-danger-soft); color: var(--admin-danger); }
     @media (max-width: 559.98px) { .first .button { inline-size: 100%; } }
 
-    /* The section's screens: 40 tall, the open one underlined in the ink, a phone wraps them. */
-    .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-block-end: 1px solid var(--folio-border); }
-    .tabs__tab {
-      position: relative; display: inline-flex; align-items: center; block-size: 40px; padding: 0 12px;
-      color: var(--folio-text-muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
-      transition: color var(--folio-duration-small) var(--folio-ease);
-    }
-    .tabs__tab:hover { color: var(--folio-text-title); }
-    .tabs__tab.on { color: var(--folio-text-title); }
-    .tabs__tab.on::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--folio-text-title); }
-    .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 6px; }
-
     /* ---- a tablet: 64px of icons, the names on hover and focus ----------------------------- */
     @media (max-width: 1023.98px) {
       .shell { grid-template-columns: 64px minmax(0, 1fr); }
@@ -385,10 +373,11 @@ export class AdminShell {
   readonly access = inject(AccountAccess);
   /** The unsaved-work question, asked by any editing screen and drawn here once. */
   readonly prompt = inject(UnsavedPrompt);
+  /** A yes-or-no question from any screen ("Move Relay to the bin?"), drawn here once. */
+  readonly confirm = inject(AdminConfirm);
+  readonly nav = inject(AdminNav);
   private readonly crumb = inject(AdminCrumb);
-  private readonly api = inject(AdminApi);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The phone's menu, over the whole screen. */
@@ -398,133 +387,9 @@ export class AdminShell {
   readonly cursor = signal(0);
   /** The compact rail's name for what the pointer or the focus is on. */
   readonly tip = signal<{ text: string; x: number; y: number } | null>(null);
-  readonly counts = signal<OwnerCounts | null>(null);
   private readonly jumpInput = viewChild<ElementRef<HTMLInputElement>>('jumpInput');
   private readonly menuClose = viewChild<ElementRef<HTMLButtonElement>>('menuClose');
   readonly mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-  private countsAsked = 0;
-
-  readonly groups: Group[] = [
-    { title: null, sections: [
-      { key: 'overview', label: 'Overview', icon: 'dashboard', path: '/admin' }
-    ] },
-    { title: 'Content', sections: [
-      { key: 'work', label: 'Work', icon: 'folder', path: '/admin/work', count: 'work', tabs: [
-        { label: 'All work', path: '/admin/work', exact: true },
-        { label: 'From a repository', path: '/admin/work/from-repository' },
-        { label: 'Bin', path: '/admin/work/bin' }
-      ] },
-      { key: 'media', label: 'Media', icon: 'image', path: '/admin/media', count: 'media', tabs: [
-        { label: 'Library', path: '/admin/media', exact: true },
-        { label: 'Collections', path: '/admin/media/collections' }
-      ] },
-      { key: 'profile', label: 'Profile & history', icon: 'user', path: '/admin/profile', tabs: [
-        { label: 'Profile', path: '/admin/profile' },
-        { label: 'Experience', path: '/admin/history/experience' },
-        { label: 'Education', path: '/admin/history/education' },
-        { label: 'Certificates', path: '/admin/history/certificates' },
-        { label: 'Skills', path: '/admin/history/skills' },
-        { label: 'Languages', path: '/admin/history/languages' },
-        { label: 'Awards', path: '/admin/history/awards' },
-        { label: 'CV', path: '/admin/history/cv' },
-        { label: 'Fill from a CV', path: '/admin/studio/cv-import' }
-      ] },
-      { key: 'pages', label: 'Pages', icon: 'page', path: '/admin/pages', count: 'pages', tabs: [
-        { label: 'Pages', path: '/admin/pages', exact: true },
-        { label: 'Throughlines', path: '/admin/threads', exact: true },
-        { label: 'Translations', path: '/admin/translations' }
-      ] },
-      { key: 'taxonomy', label: 'Tags & categories', icon: 'tag', path: '/admin/taxonomy' }
-    ] },
-    { title: 'Audience', sections: [
-      { key: 'inbox', label: 'Inbox', icon: 'inbox', path: '/admin/feedback', count: 'inboxWaiting' },
-      { key: 'visits', label: 'Visits', icon: 'chart', path: '/admin/visits' },
-      { key: 'share', label: 'Share links', icon: 'share', path: '/admin/share-links', count: 'shareLinksActive' },
-      { key: 'assistant', label: 'Conversations', icon: 'message', path: '/admin/studio/assistant' }
-    ] },
-    { title: 'Site', sections: [
-      { key: 'site', label: 'Site settings', icon: 'sliders', path: '/admin/site', tabs: [
-        { label: 'Settings', path: '/admin/site', exact: true },
-        { label: 'Search, piece by piece', path: '/admin/site/work-seo' },
-        { label: 'Redirects', path: '/admin/site/redirects' }
-      ] },
-      { key: 'layout', label: 'Layout', icon: 'layout', path: '/admin/site/sections', tabs: [
-        { label: 'Sections', path: '/admin/site/sections' },
-        { label: 'Pinned work', path: '/admin/site/showcase' },
-        { label: 'Saved styles', path: '/admin/site/presets' }
-      ] },
-      { key: 'look', label: 'Look', icon: 'palette', path: '/admin/studio/themes', tabs: [
-        { label: 'Themes', path: '/admin/studio/themes' },
-        { label: 'Version history', path: '/admin/studio/revisions' }
-      ] }
-    ] },
-    { title: 'You', sections: [
-      { key: 'copilot', label: 'Insights', icon: 'sparkles', path: '/admin/studio/copilot' },
-      { key: 'notifications', label: 'Notifications', icon: 'bell', path: '/admin/notifications', count: 'deliveriesParked' },
-      { key: 'account', label: 'Account & security', icon: 'shield', path: '/admin/account', tabs: [
-        { label: 'Account & security', path: '/admin/account', exact: true },
-        { label: 'Users', path: '/admin/account/users', adminOnly: true }
-      ] },
-      { key: 'advanced', label: 'Advanced', icon: 'server', path: '/admin/system/integrations', tabs: [
-        { label: 'Integrations', path: '/admin/system/integrations' },
-        { label: 'Activity', path: '/admin/system/audit', adminOnly: true },
-        { label: 'Delivery', path: '/admin/system/outbox', adminOnly: true },
-        { label: 'Error codes', path: '/admin/system/errors' },
-        { label: 'Composition schema', path: '/admin/system/schema' },
-        { label: 'Register a stored file', path: '/admin/system/media-register', adminOnly: true },
-        { label: 'Architecture', path: '/admin/system/architecture' }
-      ] }
-    ] }
-  ];
-
-  private readonly url = toSignal(
-    this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(e => (e as NavigationEnd).urlAfterRedirects), startWith(this.router.url)),
-    { initialValue: this.router.url }
-  );
-
-  /** The deepest route: its `data.section` lights the rail, its title names a screen inside a section. */
-  private readonly leaf = computed(() => {
-    this.url();
-    let r = this.route;
-    while (r.firstChild) r = r.firstChild;
-    return r.snapshot;
-  });
-
-  readonly section = computed(() => (this.leaf().data['section'] as string | undefined) ?? null);
-
-  private readonly admin = computed(() => this.access.canManageUsers() === true);
-  private readonly allowed = (x: { adminOnly?: boolean }) => !x.adminOnly || this.admin();
-
-  readonly visibleGroups = computed(() =>
-    this.groups.map(g => ({ ...g, sections: g.sections.filter(this.allowed) })).filter(g => g.sections.length));
-
-  readonly current = computed(() => this.groups.flatMap(g => g.sections).find(s => s.key === this.section()) ?? null);
-
-  /** The open section's tabs - only on its own list screens, not on a detail screen inside it. */
-  readonly tabs = computed(() => {
-    const tabs = this.current()?.tabs?.filter(this.allowed);
-    if (!tabs || tabs.length < 2) return null;
-    const path = this.url().split(/[?#]/)[0];
-    return tabs.some(t => t.path === path) ? tabs : null;
-  });
-
-  /**
-   * "Work / Relay": the section, then the screen inside it when it is not the section's own -
-   * a tab other than the first, or a detail screen by its item's name (AdminCrumb), else by the
-   * route's title. The section's part is a link back to it.
-   */
-  readonly crumbs = computed<Crumb[]>(() => {
-    const s = this.current();
-    const title = (this.leaf().title ?? '').trim();
-    if (!s) return [{ label: title || 'Admin', path: null }];
-    const path = this.url().split(/[?#]/)[0];
-    const tab = s.tabs?.find(t => t.path === path);
-    const own = path === s.path || (!!tab && tab.path === s.tabs?.[0]?.path);
-    const named = this.crumb.label();
-    const inner = named ?? (tab ? tab.label : title);
-    if (own || !inner || inner === s.label) return [{ label: s.label, path: null }];
-    return [{ label: s.label, path: s.path }, { label: inner, path: null }];
-  });
 
   /** The first name and the role, as the rail's foot says it. */
   readonly who = computed(() => {
@@ -534,21 +399,15 @@ export class AdminShell {
   });
 
   /** A delivery stopped and waits for a person: the bell's dot. */
-  readonly stuck = computed(() => (this.counts()?.deliveriesParked ?? 0) > 0);
+  readonly stuck = computed(() => (this.nav.counts()?.deliveriesParked ?? 0) > 0);
   readonly bellLabel = computed(() => {
-    const n = this.counts()?.deliveriesParked ?? 0;
+    const n = this.nav.counts()?.deliveriesParked ?? 0;
     return n > 0 ? `Notifications - ${n} ${n === 1 ? 'delivery waits' : 'deliveries wait'} for you` : 'Notifications';
   });
 
-  /** Every screen a person can open from the rail, by name, with its section for context. */
-  private readonly destinations = computed(() => this.visibleGroups().flatMap(g => g.sections).flatMap(s =>
-    s.tabs?.length
-      ? s.tabs.filter(this.allowed).map(t => ({ label: t.label, path: t.path, icon: s.icon, within: t.label === s.label ? '' : s.label }))
-      : [{ label: s.label, path: s.path, icon: s.icon, within: '' }]));
-
   readonly hits = computed(() => {
     const q = this.query().trim().toLowerCase();
-    const all = this.destinations();
+    const all = this.nav.destinations();
     if (!q) return all.slice(0, 12);
     const starts = all.filter(d => d.label.toLowerCase().startsWith(q));
     const contains = all.filter(d => !starts.includes(d) && (d.label + ' ' + d.within).toLowerCase().includes(q));
@@ -563,11 +422,11 @@ export class AdminShell {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       this.open.set(false);
       this.tip.set(null);
-      void this.loadCounts();
+      void this.nav.loadCounts();
       this.labelTables();
     });
     afterNextRender(() => {
-      void this.loadCounts();
+      void this.nav.loadCounts();
       // Every table on a phone reads as cards; each cell needs its column's name for that.
       let queued = 0;
       const watch = new MutationObserver(() => {
@@ -576,16 +435,10 @@ export class AdminShell {
       });
       watch.observe(this.host.nativeElement, { childList: true, subtree: true });
       destroyed.onDestroy(() => { watch.disconnect(); cancelAnimationFrame(queued); });
-      const refresh = () => { if (document.visibilityState === 'visible') void this.loadCounts(); };
+      const refresh = () => { if (document.visibilityState === 'visible') void this.nav.loadCounts(); };
       document.addEventListener('visibilitychange', refresh);
       destroyed.onDestroy(() => document.removeEventListener('visibilitychange', refresh));
     });
-  }
-
-  /** The number beside a rail entry, or nothing - nought is not worth saying. */
-  count(s: Section): number | null {
-    const n = s.count ? this.counts()?.[s.count] : null;
-    return typeof n === 'number' && n > 0 ? n : null;
   }
 
   /** The compact rail names what is pointed at; the full rail already says it. */
@@ -638,15 +491,6 @@ export class AdminShell {
     this.access.forget();
     await this.session.signOut();
     await this.router.navigate(['/admin/login']);
-  }
-
-  /** One read for the rail's numbers; at most one every two seconds, and a failure keeps the last. */
-  private async loadCounts(): Promise<void> {
-    const id = this.session.portfolio()?.id;
-    const now = Date.now();
-    if (!id || now - this.countsAsked < 2000) return;
-    this.countsAsked = now;
-    try { this.counts.set(await firstValueFrom(this.api.counts(id))); } catch { /* the rail keeps what it had */ }
   }
 
   /** Each table cell gets its column's name, which a phone shows in front of the value. */

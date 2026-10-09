@@ -8,6 +8,7 @@ import { AdminEnums } from './shared/enums';
 import { count } from './shared/plural';
 import { unsavedGuard } from './shared/unsaved';
 
+import { SectionTabs } from './shared/section-tabs';
 /** One file waiting to go up, with the alt text it must carry. */
 interface Pending { key: number; file: File; alt: string; preview: string; video: boolean; status: 'waiting' | 'sending' | 'done' | 'failed'; note: string }
 
@@ -31,7 +32,7 @@ let nextKey = 1;
  */
 @Component({
   selector: 'folio-admin-media',
-  imports: [DecimalPipe, RouterLink],
+  imports: [SectionTabs, DecimalPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -48,6 +49,7 @@ let nextKey = 1;
           </label>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 

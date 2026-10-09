@@ -18,6 +18,7 @@ import {
 } from '../shared/composition/spec-kit';
 import { StyleSpecForm } from '../shared/composition/style-spec-form';
 
+import { SectionTabs } from '../shared/section-tabs';
 const KINDS: readonly SectionKind[] = [
   'About', 'Skills', 'Work', 'Experience', 'Education', 'Testimonials', 'Contact', 'Languages', 'Certificates', 'Awards'
 ];
@@ -81,7 +82,7 @@ let nextUid = 1;
  */
 @Component({
   selector: 'folio-admin-sections',
-  imports: [ChipPicker, CardSpecForm, CompositionPreview, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
+  imports: [SectionTabs, ChipPicker, CardSpecForm, CompositionPreview, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../admin.css', '../shared/composition/composition.css'],
   template: `
@@ -100,6 +101,7 @@ let nextUid = 1;
           </div>
         }
       </header>
+      <folio-admin-tabs />
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>

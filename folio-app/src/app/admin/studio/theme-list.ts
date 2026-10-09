@@ -7,6 +7,7 @@ import { count } from '../shared/plural';
 import { PALETTE_KEYS, PALETTE_LABELS, clonePayload } from './theme-tokens';
 import { StudioApi, Theme, problemText } from './studio-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The portfolio's themes and which one the site uses. A theme is data - colours, typefaces,
  * sizes, motion - so the list shows the colours themselves rather than a name for them, and the
@@ -20,7 +21,7 @@ import { StudioApi, Theme, problemText } from './studio-api';
  */
 @Component({
   selector: 'folio-admin-theme-list',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -42,6 +43,7 @@ import { StudioApi, Theme, problemText } from './studio-api';
           <a class="button" routerLink="/admin/studio/themes/new">New theme</a>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (flash(); as f) { <p class="note" [class.note--bad]="f.bad" [class.note--ok]="!f.bad" role="status">{{ f.text }}</p> }
 

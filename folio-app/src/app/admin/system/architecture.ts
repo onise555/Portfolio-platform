@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { Architecture, SystemApi } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The architecture the running system reports about itself: the layers and what each may depend
  * on, the rules the guardrails enforce and by what, and the last verified run, suite by suite.
@@ -12,7 +13,7 @@ import { Architecture, SystemApi } from './system-api';
  */
 @Component({
   selector: 'folio-admin-architecture',
-  imports: [DatePipe, DecimalPipe],
+  imports: [SectionTabs, DatePipe, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -23,6 +24,7 @@ import { Architecture, SystemApi } from './system-api';
           <p class="screen__lead">What the system says about how it is built, and how it was last proved.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (problem(); as p) {
         <p class="note note--bad" role="alert">{{ p }}</p>

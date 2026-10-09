@@ -8,6 +8,7 @@ import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
 import { LIMITS, Redirect, SiteApi, SystemRedirect, allWork, problemText } from './site-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /** The API's own spelling of a path: leading slash, no trailing slash, lower case. */
 function normalisePath(raw: string): string {
   let p = raw.trim().toLowerCase();
@@ -90,7 +91,7 @@ export class RedirectTarget {
  */
 @Component({
   selector: 'folio-admin-redirects',
-  imports: [DatePipe, RedirectTarget],
+  imports: [SectionTabs, DatePipe, RedirectTarget],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -101,6 +102,7 @@ export class RedirectTarget {
           <p class="screen__lead">Old addresses sent somewhere useful - from a previous site, a business card, a talk slide. Least used first.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <form class="panel" (submit)="$event.preventDefault(); create()" novalidate aria-labelledby="rd-new">
         <h2 class="panel__title" id="rd-new">New redirect</h2>

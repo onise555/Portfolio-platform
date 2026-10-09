@@ -10,6 +10,7 @@ import { AdminSession } from '../admin-session';
 import { COLLECTION_ABOUT, COLLECTION_KINDS, MEDIA_LIMITS, MediaApi, MediaCollection, WorkSummary } from './media-api';
 import { AdminEnums } from '../shared/enums';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Note = { text: string; bad: boolean };
 
 /** What each kind is called here; the domain's names suggest pages the site does not have. */
@@ -31,7 +32,7 @@ const KIND_NAMES: Record<string, string> = { Board: 'Board for a piece', Gallery
  */
 @Component({
   selector: 'folio-admin-media-collections',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -42,6 +43,7 @@ const KIND_NAMES: Record<string, string> = { Board: 'Board for a piece', Gallery
           <p class="screen__lead">Boards, sets, references and folders, made from the library to keep it in order. They are for you: the site does not show them.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 

@@ -8,6 +8,7 @@ import { HistoryApi, type Award } from './history-api';
 import { HISTORY_STYLES, LoadState, RowTools, SaveBar } from './history-parts';
 import { ListEditor, RowErrors, Unsaved, date, nullable, only, problemText, required, webUrl } from './list-editor';
 
+import { SectionTabs } from '../shared/section-tabs';
 interface AwardRow {
   key: number;
   title: string;
@@ -195,7 +196,7 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
  */
 @Component({
   selector: 'folio-admin-awards',
-  imports: [WorkAwards, PortfolioAwards, RouterLink],
+  imports: [SectionTabs, WorkAwards, PortfolioAwards, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   styles: [HISTORY_STYLES, `
@@ -217,6 +218,7 @@ export class PortfolioAwards extends ListEditor<Award, AwardRow> {
           <p class="screen__lead">Prizes belong to the piece they were given for; the ones that name no piece are your own. Each list shows newest first.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (leaving(); as answer) {
         <div class="ask" role="alert">

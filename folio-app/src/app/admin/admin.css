@@ -211,17 +211,35 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 .button--soft:hover:not(:disabled) { color: var(--folio-accent); background: color-mix(in oklab, var(--folio-accent-soft) 82%, var(--folio-accent)); border-color: transparent; }
 .button--ghost { color: var(--folio-text-title); background: transparent; border-color: transparent; box-shadow: none; }
 .button--ghost:hover:not(:disabled) { color: var(--folio-text-title); background: var(--folio-raised); border-color: transparent; }
-/* Destructive: filled red where it is the answer to a question; a quiet red edge inside a row,
-   where a column of filled buttons would shout. */
-.button--danger { color: #FFFFFF; background: var(--admin-danger); border-color: var(--admin-danger); box-shadow: none; }
-.button--danger:hover:not(:disabled) { color: #FFFFFF; background: color-mix(in oklab, var(--admin-danger) 86%, var(--folio-text-title)); border-color: transparent; }
-.table .button--danger, .actions--quiet .button--danger { color: var(--admin-danger); background: var(--folio-surface); border-color: color-mix(in oklab, var(--admin-danger) 45%, var(--folio-surface)); }
-.table .button--danger:hover:not(:disabled), .actions--quiet .button--danger:hover:not(:disabled) { color: var(--admin-danger); background: var(--admin-danger-soft); border-color: var(--admin-danger); }
+/* Destructive, on a page: a quiet button in the red (the sheet's "Move to bin" in the editor's
+   rail). Filled red only where it answers a question - the confirm dialog, a "yes, delete it". */
+.button--danger { color: var(--admin-danger); background: var(--folio-surface); border-color: color-mix(in oklab, var(--admin-danger) 40%, var(--folio-edge)); box-shadow: var(--admin-shadow-button); }
+.button--danger:hover:not(:disabled) { color: var(--admin-danger); background: var(--admin-danger-soft); border-color: var(--admin-danger); }
+.button--danger.button--solid, .dlg .button--danger { color: #FFFFFF; background: var(--admin-danger); border-color: var(--admin-danger); box-shadow: none; }
+.button--danger.button--solid:hover:not(:disabled), .dlg .button--danger:hover:not(:disabled) { color: #FFFFFF; background: color-mix(in oklab, var(--admin-danger) 86%, var(--folio-text-title)); border-color: transparent; }
 
 /* Small: 36 to the eye, 44 to the finger. A button inside a table row is small by default. */
 .button--small, .table .button { min-block-size: var(--admin-control-small); padding: 0 14px; font-size: 14px; border-radius: 9px; }
 .button--small::after, .table .button::after { content: ""; position: absolute; inset: -4px 0; }
 .button--icon { inline-size: var(--admin-control); padding: 0; }
+
+/* An icon button (the sheet's .ibtn): 36 square, no edge of its own, the raised ground under
+   the pointer, a 44 hit area. Move up, move down, remove: the row's verbs without the row's
+   width. Its name is its aria-label. */
+.ibtn {
+  position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px;
+  padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--folio-text-title);
+  font-size: 18px; cursor: pointer; text-decoration: none;
+  transition: background var(--folio-duration-small) var(--folio-ease), transform 120ms var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+}
+.ibtn::after { content: ""; position: absolute; inset: -4px; }
+.ibtn:hover:not(:disabled) { background: var(--folio-raised); }
+.ibtn:active:not(:disabled) { transform: scale(0.94); }
+.ibtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ibtn:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+.ibtn--small { inline-size: 32px; block-size: 32px; border-radius: 9px; font-size: 16px; }
+.ibtn--danger { color: var(--admin-danger); }
+.ibtn--danger:hover:not(:disabled) { background: var(--admin-danger-soft); }
 .button--icon.button--small, .table .button--icon { inline-size: var(--admin-control-small); }
 .button--block { inline-size: 100%; }
 
@@ -238,6 +256,22 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 }
 
 .actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; min-inline-size: 0; }
+
+/* A list's filters (the sheet's .bar): words and choices in one wrapping row, 38 tall - a step
+   under a form's fields, since they narrow what is on the screen rather than change it. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-inline-size: 0; }
+.bar .input { min-block-size: 38px; block-size: 38px; }
+.bar input.input { inline-size: 260px; max-inline-size: 100%; }
+.bar select.input { inline-size: auto; min-inline-size: 150px; }
+.bar .button { min-block-size: 38px; }
+.bar .meta { margin-inline-start: auto; }
+/* A phone: the words across the screen, the choices two to a row under them. */
+@container admin-screen (max-width: 600px) {
+  .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bar > input.input, .bar > .meta { grid-column: 1 / -1; }
+  .bar input.input, .bar select.input { inline-size: 100%; min-inline-size: 0; }
+  .bar .meta { margin-inline-start: 0; }
+}
 .actions--split { justify-content: space-between; }
 
 kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px; border: 1px solid var(--folio-border); border-block-end-width: 2px; border-radius: var(--folio-radius-1, 4px); color: var(--folio-text-muted); background: var(--folio-surface); }

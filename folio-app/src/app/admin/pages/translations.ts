@@ -13,6 +13,7 @@ import { unsavedGuard } from '../shared/unsaved';
 import { allWork } from '../site/site-api';
 import { Block, OwnerPage, PagesApi, Thread } from './pages-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 type Kind = 'profile' | 'page' | 'thread' | 'work' | 'story';
 type Note = { text: string; bad: boolean };
 /** What is known about a translation before the owner opens it. */
@@ -56,7 +57,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
  */
 @Component({
   selector: 'folio-admin-translations',
-  imports: [BlockEditor],
+  imports: [SectionTabs, BlockEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -79,6 +80,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
           </div>
         }
       </header>
+      <folio-admin-tabs />
 
       @if (problem(); as p) {
         <div class="actions" role="alert">

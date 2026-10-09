@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { Integrations, SystemApi, TelegramWebhook, WEBHOOKS, copy } from './system-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /** Each channel in words: what it is for, and - for whoever runs the server - what turns it on. */
 const CHANNELS: Record<string, { name: string; about: string; setup: string }> = {
   Email: {
@@ -44,7 +45,7 @@ const CHANNELS: Record<string, { name: string; about: string; setup: string }> =
  */
 @Component({
   selector: 'folio-admin-integrations',
-  imports: [DatePipe, RouterLink],
+  imports: [SectionTabs, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -55,6 +56,7 @@ const CHANNELS: Record<string, { name: string; about: string; setup: string }> =
           <p class="screen__lead">How the site can reach you, and the services that can reach it. Which notices go where is chosen on <a routerLink="/admin/notifications">Notifications</a>.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       @if (copied(); as c) { <p class="note note--ok" role="status">{{ c }}</p> }
 

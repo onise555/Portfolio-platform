@@ -6,6 +6,7 @@ import { AdminSession } from '../admin-session';
 import { count } from '../shared/plural';
 import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * The standing pages - privacy, imprint, uses, now, and anything else - drafts included, in
  * the owner's order. From the list a page can be opened, published, taken down or deleted;
@@ -18,7 +19,7 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
  */
 @Component({
   selector: 'folio-admin-page-list',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -32,6 +33,7 @@ import { OwnerPage, PAGE_KINDS, PagesApi } from './pages-api';
         </div>
         <a class="button" routerLink="/admin/pages/new">New page</a>
       </header>
+      <folio-admin-tabs />
 
       @if (problem(); as p) {
         <div class="actions" role="alert">

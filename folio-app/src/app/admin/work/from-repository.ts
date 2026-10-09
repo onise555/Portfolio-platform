@@ -8,6 +8,7 @@ import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { Discipline, RepositoryDraft, Technology, WorkApi } from './work-api';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * A piece of software from its repository, in two steps: the address in, a draft out - title,
  * address, summary, start, the stack from its languages, the README as the first block, the
@@ -22,7 +23,7 @@ import { Discipline, RepositoryDraft, Technology, WorkApi } from './work-api';
  */
 @Component({
   selector: 'folio-admin-from-repository',
-  imports: [DatePipe, Brand],
+  imports: [SectionTabs, DatePipe, Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -33,6 +34,7 @@ import { Discipline, RepositoryDraft, Technology, WorkApi } from './work-api';
           <p class="screen__lead">A GitHub address in, a draft of the piece out. Nothing is created until you confirm.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <form class="panel" (submit)="$event.preventDefault(); read()">
         <label class="field"><span class="field__label">Repository</span>

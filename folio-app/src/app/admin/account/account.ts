@@ -9,6 +9,7 @@ import { PreferencesPanel } from './preferences-panel';
 import { SessionsPanel } from './sessions-panel';
 import { TwoFactorPanel } from './two-factor-panel';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * Account and security: who you are here, your own ways in, and how you are addressed.
  *
@@ -21,7 +22,7 @@ import { TwoFactorPanel } from './two-factor-panel';
  */
 @Component({
   selector: 'folio-admin-account',
-  imports: [RouterLink, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
+  imports: [SectionTabs, RouterLink, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -35,6 +36,7 @@ import { TwoFactorPanel } from './two-factor-panel';
           <a class="button button--quiet" routerLink="/admin/account/users">Users</a>
         }
       </header>
+      <folio-admin-tabs />
 
       @switch (access.state()) {
         @case ('error') {

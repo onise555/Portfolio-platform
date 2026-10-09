@@ -5,6 +5,7 @@ import { ApiProblem } from '../../core/api/models';
 import { MEDIA_KINDS, MEDIA_LIMITS, MediaApi } from './media-api';
 import { AdminEnums } from '../shared/enums';
 
+import { SectionTabs } from '../shared/section-tabs';
 /**
  * Registering a file that is already in storage - a film too large for the upload, copied to the
  * server by other means - so the library knows it and pages can use it. Nothing is uploaded here:
@@ -17,7 +18,7 @@ import { AdminEnums } from '../shared/enums';
  */
 @Component({
   selector: 'folio-admin-media-register',
-  imports: [RouterLink],
+  imports: [SectionTabs, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -29,6 +30,7 @@ import { AdminEnums } from '../shared/enums';
         </div>
         <a class="button button--quiet" routerLink="/admin/media">The library</a>
       </header>
+      <folio-admin-tabs />
 
       <form class="panel" (submit)="$event.preventDefault(); register()">
         <label class="field"><span class="field__label">Measure a local copy <em>optional: fills kind, size, length, weight and type from the same file</em></span>

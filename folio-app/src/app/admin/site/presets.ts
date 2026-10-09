@@ -14,6 +14,7 @@ import {
 } from '../shared/composition/spec-kit';
 import { StyleSpecForm } from '../shared/composition/style-spec-form';
 
+import { SectionTabs } from '../shared/section-tabs';
 const KINDS = ['Layout', 'Motion', 'Card', 'Style'] as const;
 
 interface Draft { name: string; kind: string; spec: AnySpec; }
@@ -37,7 +38,7 @@ interface Draft { name: string; kind: string; spec: AnySpec; }
  */
 @Component({
   selector: 'folio-admin-presets',
-  imports: [DatePipe, CardSpecForm, JsonPeek, LayoutSpecForm, MotionSpecForm, StyleSpecForm],
+  imports: [SectionTabs, DatePipe, CardSpecForm, JsonPeek, LayoutSpecForm, MotionSpecForm, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -48,6 +49,7 @@ interface Draft { name: string; kind: string; spec: AnySpec; }
           <p class="screen__lead">Named layouts, motions, cards and styles, kept to reuse on any section.</p>
         </div>
       </header>
+      <folio-admin-tabs />
 
       <form class="panel" (submit)="$event.preventDefault(); create()" novalidate aria-labelledby="ps-new">
         <h2 class="panel__title" id="ps-new">New preset</h2>
