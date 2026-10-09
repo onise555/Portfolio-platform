@@ -91,9 +91,11 @@
   /* ---- elevation: only what floats casts a shadow --------------------------
      A card at rest has none (CardSpec "Elevated" asks for one by name); a menu, a sheet, a toast
      does. Tinted with the title ink, not black, so it sits in the palette whatever it becomes. */
-  --folio-shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 16px 40px -24px rgb(0 0 0 / 0.25);
-  --folio-shadow-float: 0 2px 6px color-mix(in oklab, var(--folio-text-title) 8%, transparent),
-                        0 16px 40px -16px color-mix(in oklab, var(--folio-text-title) 28%, transparent);
+  --folio-shadow-card: 0 1px 2px rgb(11 12 15 / 0.05), 0 16px 40px -24px rgb(11 12 15 / 0.25);
+  --folio-shadow-float: 0 2px 6px rgb(11 12 15 / 0.06), 0 32px 80px -32px rgb(11 12 15 / 0.4);
+  /* The sheet's button: a hairline of shadow under a button; an edge under the primary. */
+  --folio-shadow-button: 0 1px 2px rgb(11 12 15 / 0.05);
+  --folio-button-edge: inset 0 -1px 0 rgb(0 0 0 / 0.14);
 
   /* ---- controls: one height everywhere ------------------------------------- */
   --folio-control-height: 44px;     /* a button, a field, a select, a tab: also the touch target */
@@ -192,7 +194,9 @@
     --folio-error: #FF6B6B;         /* 7.0:1 */
     /* At night edges replace shadows: a card has none, a floating thing a deep, quiet one. */
     --folio-shadow-card: 0 0 0 1px var(--folio-border);
-    --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+    --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 32px 80px -32px rgb(0 0 0 / 0.8);
+    --folio-shadow-button: none;
+    --folio-button-edge: inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
 
 /*
@@ -235,7 +239,9 @@
   --folio-on-accent: #0B0C10;
   --folio-error: #FF6B6B;         /* 7.0:1 */
   --folio-shadow-card: 0 0 0 1px var(--folio-border);
-  --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 32px 80px -32px rgb(0 0 0 / 0.8);
+  --folio-shadow-button: none;
+  --folio-button-edge: inset 0 1px 0 rgb(255 255 255 / 0.08);
   color-scheme: dark;
   background-color: var(--folio-bg);
   color: var(--folio-text);

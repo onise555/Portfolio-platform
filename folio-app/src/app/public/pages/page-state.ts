@@ -73,16 +73,21 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
             </div>
           }
           @case ('profile') {
-            <div class="sk-head"><span class="folio-skeleton sk--title"></span><span class="folio-skeleton sk--button"></span></div>
-            <div class="sk-opening">
-              <span class="folio-skeleton sk--portrait"></span>
-              <div class="sk-stack">
-                <span class="folio-skeleton sk--section-title"></span>
-                <span class="folio-skeleton sk--line sk--w40"></span>
-                @for (n of four; track n) { <span class="folio-skeleton sk--line" [class.sk--w60]="n === 3"></span> }
+            <!-- About's own outline: the side (the portrait, the facts card) beside the main column
+                 (the bio, then section cards), 300 and 48 apart as About is. -->
+            <div class="sk-head"><span class="folio-skeleton sk--title"></span><span class="folio-skeleton sk--button sk--button-small"></span></div>
+            <div class="sk-about">
+              <div class="sk-stack sk-about__side">
+                <span class="folio-skeleton sk--portrait sk--portrait-full"></span>
+                <div class="sk-card">@for (n of four; track n) { <span class="folio-skeleton sk--line" [class.sk--w60]="n % 2 === 1"></span> }</div>
+              </div>
+              <div class="sk-stack sk-about__main">
+                <span class="folio-skeleton sk--lead"></span><span class="folio-skeleton sk--lead"></span><span class="folio-skeleton sk--lead sk--w60"></span>
+                @for (c of two; track c) {
+                  <div class="sk-card"><span class="folio-skeleton sk--section-title"></span><ng-container *ngTemplateOutlet="rows" /></div>
+                }
               </div>
             </div>
-            <ng-container *ngTemplateOutlet="rows" />
           }
           @case ('list') {
             <span class="folio-skeleton sk--title"></span>
@@ -171,6 +176,14 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
     .sk--cover { aspect-ratio: 4 / 3; border-radius: var(--folio-radius-media); }
     .sk--hero { aspect-ratio: 16 / 9; border-radius: var(--folio-radius-media); }
     .sk--portrait { aspect-ratio: 4 / 5; inline-size: min(60%, 240px); border-radius: var(--folio-radius-media); }
+    .sk--portrait-full { inline-size: 100%; border-radius: 16px; }
+    .sk--lead { block-size: 1.3rem; inline-size: 100%; }
+    .sk--button-small { block-size: var(--folio-control-height-small); inline-size: 7rem; border-radius: 9px; }
+    .sk-card { display: grid; gap: 12px; padding: 22px 24px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); }
+    .sk-about { display: grid; gap: 20px; align-items: start; }
+    @media (min-width: 901px) { .sk-about { grid-template-columns: 300px minmax(0, 1fr); gap: 48px; } }
+    @media (min-width: 601px) and (max-width: 900px) { .sk-about__side { grid-template-columns: 176px minmax(0, 1fr); } }
+    @media (max-width: 600px) { .sk-about__side .sk--portrait-full { inline-size: 96px; } }
 
     /* Home's opening in skeleton - the stair, the cards and their padding are Home's own. */
     .skeleton--home { padding-block: 24px 48px; }
@@ -246,6 +259,7 @@ export class PageState {
   readonly retry = input<(() => void) | null>(null);
 
   readonly six = [0, 1, 2, 3, 4, 5];
+  readonly two = [0, 1];
   readonly four = [0, 1, 2, 3];
   readonly three = [0, 1, 2];
 

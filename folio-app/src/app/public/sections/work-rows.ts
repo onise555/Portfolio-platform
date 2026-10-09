@@ -299,7 +299,7 @@ interface Row {
     .row--ghost .row__body, .row--ghost { display: grid; }
     .row--ghost { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .sk { display: block; }
-    .row__cover.folio-skeleton { background-color: var(--folio-raised); background-size: 40% 100%, auto; }
+    .row__cover.folio-skeleton { background-color: var(--folio-raised); }
     .sk--meta { block-size: 1.05rem; inline-size: 9rem; }
     .sk--title { block-size: calc(var(--folio-step-3) * 1.1); inline-size: min(22rem, 70%); }
     .row--lead .sk--title { block-size: calc(var(--folio-step-4) * 1.1); }

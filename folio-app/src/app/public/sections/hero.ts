@@ -284,7 +284,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
     .hero__caption span::before { content: '·'; margin-inline-end: 10px; }
     .hero__play { margin-inline-start: auto; }
     .hero__caption-sk { block-size: 36px; inline-size: 60%; }
-    .hero__frame.folio-skeleton { background-color: var(--folio-raised); background-size: 40% 100%, auto; }
+    .hero__frame.folio-skeleton { background-color: var(--folio-raised); }
 
     /* ---- the outline ------------------------------------------------------------------------ */
     .sk-who { block-size: 1.4em; inline-size: min(22rem, 70%); }
