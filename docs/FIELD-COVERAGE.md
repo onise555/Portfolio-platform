@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**627 fields** on **98 schemas** from **33 public GET routes**: 432 shown, 109 spec, 25 head, 61 mechanics.
+**629 fields** on **98 schemas** from **33 public GET routes**: 434 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -196,6 +196,7 @@ Four destinations:
 | `CaptionRefDto` | `language`, `label`, `url` | `folio-media` — one `<track>`: srclang, the menu label, src |
 | `MediaVariantRefDto` | `format`, `width`, `url` | `folio-media` — one `srcset` candidate |
 | `ArchitectureDto` | `summary`, `layers`, `enforcedRules`, `verification`, `totalChecks`, `lastVerifiedAt` | Colophon › `folio-colophon` — the platform's own architecture, linked from the footer |
+| `ArchitectureDto` | `endpoints`, `errorCodes` | Home › `folio-platform-section` — the sheet's numbers under the layers: tests, guardrail checks, endpoints, error codes |
 | `LayerDto` | `name`, `responsibility`, `dependsOn` | Colophon › `folio-colophon` |
 | `EnforcedRuleDto` | `rule`, `enforcedBy` | Colophon › `folio-colophon` |
 | `SuiteResultDto` | `suite`, `checks` | Colophon › `folio-colophon` |

@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -18,92 +18,68 @@ import { TPipe } from '../copy-pipe';
  */
 @Component({
   selector: 'folio-platform-section',
-  imports: [DecimalPipe, DatePipe, Icon, RouterLink, TPipe],
+  imports: [DecimalPipe, Icon, RouterLink, TPipe],
   host: { role: 'region', 'aria-labelledby': 'section-platform', id: 'platform' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './section.css',
   template: `
     @if (site.architecture(); as a) {
-      <h2 class="section__heading" id="section-platform"><folio-icon class="section__icon" name="check" />{{ 'How this site is built' | t }}</h2>
-
-      <div class="section__body platform">
-        <p class="platform__summary">{{ a.summary }}</p>
-
-        <ol class="platform__layers">
+      <!-- The sheet's .arch (section 05): the heading and its sentence, the four layers on a soft
+           ground, the numbers - every one counted by the API - and the way to the whole of it. -->
+      <div class="arch">
+        <div class="arch__h">
+          <h2 class="h3" id="section-platform">{{ 'How this site is built' | t }}</h2>
+          <p>{{ a.summary | t }}</p>
+        </div>
+        <div class="arch__layers">
           @for (l of a.layers; track l.name) {
-            <li class="platform__layer">
-              <span class="platform__name">{{ short(l.name) }}</span>
-              <span class="platform__what">{{ l.responsibility }}</span>
-            </li>
+            <div><b>{{ short(l.name) }}</b><span>{{ l.responsibility | t }}</span></div>
           }
-        </ol>
-
-        <p class="platform__checks">
-          <b>{{ a.totalChecks | number }}</b> {{ 'checks across {n} suites' | t: { n: a.verification.length } }}@if (a.lastVerifiedAt) {{{ ', last run' | t }} {{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}}.
-          @for (s of a.verification; track s.suite; let last = $last) {
-            <span class="platform__suite">{{ short(s.suite) }} {{ s.checks | number }}</span>{{ last ? '' : ', ' }}
-          }
-        </p>
-
-        <details class="platform__rules">
-          <summary>{{ '{n} rules that a test enforces, not a convention' | t: { n: a.enforcedRules.length } }}</summary>
-          <ul>
-            @for (r of a.enforcedRules; track r.rule) {
-              <li><span>{{ r.rule }}</span><small>{{ r.enforcedBy }}</small></li>
-            }
-          </ul>
-        </details>
-
-        <a class="section__more" routerLink="/architecture" [queryParams]="site.carried()">{{ 'More on how this site is built' | t }}</a>
+        </div>
+        <div class="arch__n">
+          <span><b>{{ a.totalChecks | number }}</b>{{ 'tests' | t }}</span>
+          @if (guardrails(a); as g) { <span><b>{{ g | number }}</b>{{ 'guardrail checks' | t }}</span> }
+          @if (a.endpoints) { <span><b>{{ a.endpoints | number }}</b>{{ 'endpoints' | t }}</span> }
+          @if (a.errorCodes) { <span><b>{{ a.errorCodes | number }}</b>{{ 'error codes' | t }}</span> }
+        </div>
+        <a class="lnk lnk--s" routerLink="/architecture" [queryParams]="site.carried()">{{ 'More on how this site is built' | t }} <folio-icon name="arrow" /></a>
       </div>
     }
   `,
   styles: `
-    .platform { display: grid; gap: var(--folio-space-4); }
-    /* The page's own case study is set apart from the owner's sections: one panel on the
-       surface colour, the rail heading inside it, no hairline above - the panel's edge is the
-       line. 40px inside at the top and bottom, 24px at the sides, the page's radius. */
-    :host {
-      margin-block-start: var(--folio-space-5);
-      padding: var(--folio-space-5) var(--folio-space-4);
-      background: var(--folio-panel);
-      backdrop-filter: var(--folio-panel-blur);
-      -webkit-backdrop-filter: var(--folio-panel-blur);
-      box-shadow: var(--folio-panel-edge);
-      border: 1px solid var(--folio-border);
-      border-block-start: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-2);
+    :host { display: block; padding-block: 0 72px; }
+    .arch { display: grid; gap: 20px; padding: 28px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); }
+    .arch__h { display: grid; gap: 8px; max-inline-size: 60ch; }
+    .h3 { margin: 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .arch__h p { margin: 0; font-size: 0.96875rem; line-height: 1.55; color: var(--folio-text-muted); }
+    .arch__layers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .arch__layers div { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border-radius: 12px; background: var(--folio-raised); }
+    .arch__layers b { font-size: 0.9375rem; font-weight: 700; color: var(--folio-text-title); }
+    .arch__layers span { font-size: 0.84375rem; line-height: 1.45; color: var(--folio-text-muted); }
+    .arch__n { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; font-size: 0.90625rem; color: var(--folio-text-muted); }
+    .arch__n b { margin-inline-end: 6px; font-size: 1.5rem; font-weight: 500; letter-spacing: -0.02em; color: var(--folio-text-title); font-variant-numeric: tabular-nums; }
+    .lnk { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; font-size: 0.875rem; font-weight: 600; color: var(--folio-accent); text-decoration: none; }
+    .lnk folio-icon { inline-size: 16px; block-size: 16px; transition: translate 150ms var(--folio-ease); }
+    .lnk:hover { color: var(--folio-text-title); }
+    .lnk:hover folio-icon { translate: 3px 0; }
+    .lnk:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 6px; }
+    :host-context([lang='ka']) .h3 { letter-spacing: -0.01em; line-height: 1.25; }
+    @media (max-width: 900px) { .h3 { font-size: 1.25rem; } .arch__layers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) {
+      :host { padding-block-end: 48px; }
+      .arch { padding: 20px; border-radius: 14px; }
+      .h3 { font-size: 1.125rem; }
     }
-    @media (min-width: 1024px) { :host { padding-inline: var(--folio-space-5); } }
-    .platform__summary { margin: 0; color: var(--folio-text-muted); max-inline-size: 60ch; }
-
-    /* The layers, in dependency order, as a row of four - or a column on a phone. */
-    .platform__layers {
-      display: grid;
-      gap: var(--folio-space-3);
-      margin: var(--folio-space-2) 0 0;
-      padding: 0;
-      list-style: none;
-    }
-    @media (min-width: 768px) { .platform__layers { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
-    .platform__layer { display: grid; gap: var(--folio-space-1); align-content: start; padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .platform__name { font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-0); }
-    .platform__what { color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
-
-    .platform__checks { margin: 0; max-inline-size: 60ch; color: var(--folio-text-muted); }
-    .platform__checks b { color: var(--folio-text); font-weight: 600; font-size: var(--folio-step-1); }
-    .platform__suite { color: var(--folio-text); font-variant-numeric: tabular-nums; }
-
-    .platform__rules summary { cursor: pointer; font-weight: 500; color: var(--folio-text); }
-    .platform__rules ul { display: grid; gap: var(--folio-space-2); margin: var(--folio-space-3) 0 0; padding: 0; list-style: none; }
-    .platform__rules li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--folio-space-2) var(--folio-space-3); padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); }
-    .platform__rules small { color: var(--folio-text-muted); font-size: inherit; }
   `
 })
 export class PlatformSection {
   readonly site = inject(SiteStore);
 
   /** "Folio.Domain" reads as "Domain" beside three siblings that all start the same way. */
+  /** The guardrail suite's own count, from the same verification the total is. */
+  guardrails(a: { verification: readonly { suite: string; checks: number }[] }): number | null {
+    return a.verification.find(v => /Guardrails/.test(v.suite))?.checks ?? null;
+  }
+
   short(name: string): string {
     return name.replace(/^Folio\./, '').replace(/\.Tests$/, '');
   }

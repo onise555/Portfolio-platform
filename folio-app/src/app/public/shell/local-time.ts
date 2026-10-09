@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { PublicSite } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 
@@ -17,30 +17,25 @@ import { SiteStore } from '../../core/site/site';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (city() || clock()) {
-      <span class="lt">
-        @if (city(); as c) { <span>{{ c }}</span> }
-        @if (clock(); as t) { <time [attr.datetime]="t.iso">{{ t.time }}</time><span>{{ t.offset }}</span> }
-      </span>
+      <span class="lt">@if (city(); as c) {<span>{{ c }}</span>}@if (clock(); as t) {<time [attr.datetime]="t.iso">{{ t.time }}@if (withNow()) { {{ nowWord() }}}</time>@if (offset() && t.offset) {<span>{{ t.offset }}</span>}}</span>
     }
   `,
   styles: `
+    /* The words take the type of where they stand - the mono caption, the footer's meta line, a fact. */
     :host { display: inline-flex; min-inline-size: 0; }
-    .lt {
-      display: inline-flex;
-      gap: 0.5em;
-      font-family: var(--folio-font-mono);
-      font-size: 0.75rem;
-      line-height: 1.2;
-      letter-spacing: 0;
-      color: var(--folio-text-faint);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
+    .lt { display: inline; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lt > * + *::before { content: '·'; margin-inline: 0.5em; }
   `
 })
 export class LocalTime {
   private readonly site = inject(SiteStore);
   private readonly now = signal<Date | null>(null);
+
+  /** "· UTC+4" after the time - the footer and the menu; the portrait's caption goes without. */
+  readonly offset = input(true);
+  /** "now" after the time - Contact's fact reads "Tbilisi · 14:32 now". */
+  readonly withNow = input(false, { alias: 'now' });
+  readonly nowWord = computed(() => (this.site.language() === 'ka' ? 'ახლა' : 'now'));
 
   readonly city = computed(() => (this.site.portfolio()?.location ?? '').split(',')[0].trim() || null);
 
@@ -56,8 +51,8 @@ export class LocalTime {
     const tz = this.zone();
     if (!now || !tz) return null;
     const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(now);
-    const offset = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' })
-      .formatToParts(now).find(p => p.type === 'timeZoneName')?.value ?? '';
+    const offset = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' })
+      .formatToParts(now).find(p => p.type === 'timeZoneName')?.value ?? '').replace(/^GMT/, 'UTC').replace(/^UTC$/, 'UTC+0');
     return { time, offset, iso: now.toISOString() };
   });
 

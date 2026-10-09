@@ -38,6 +38,10 @@ export const KA: Record<string, string> = {
   'Elsewhere': 'სხვაგან',
   'How this site is built': 'როგორ არის აწყობილი ეს საიტი',
   'More on how this site is built': 'მეტი იმაზე, როგორ არის აწყობილი ეს საიტი',
+  'tests': 'ტესტი',
+  'guardrail checks': 'guardrail შემოწმება',
+  'endpoints': 'ენდპოინტი',
+  'error codes': 'შეცდომის კოდი',
   'Skip to content': 'შიგთავსზე გადასვლა',
   'Ask about my work': 'მკითხეთ ჩემს ნამუშევრებზე',
 
@@ -116,6 +120,15 @@ export const KA: Record<string, string> = {
   'Play the film': 'ფილმის დაკვრა',
   'See everything': 'ყველაფრის ნახვა',
   'More about me': 'მეტი ჩემ შესახებ',
+  'Profile': 'პროფილი',
+  'Code': 'კოდი',
+  'All {n} references': 'ყველა რეფერენსი ({n})',
+  'for {title}': '{title}-ისთვის',
+  'about {title}': '{title}-ის შესახებ',
+  'Education, certificates & awards': 'განათლება, სერტიფიკატები და ჯილდოები',
+  'Education & certificates': 'განათლება და სერტიფიკატები',
+  'Education & awards': 'განათლება და ჯილდოები',
+  'Certificates & awards': 'სერტიფიკატები და ჯილდოები',
 
   // ---- work -----------------------------------------------------------------------------------
   'Filters': 'ფილტრები',

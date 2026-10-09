@@ -72,7 +72,7 @@ import { TPipe } from '../copy-pipe';
               }
 
               <dl class="facts">
-                @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd><folio-local-time /></dd></div> }
+                @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd><folio-local-time [offset]="false" [now]="true" /></dd></div> }
                 @if (p.responseTime; as soon) { <div><dt>{{ 'Answers in' | t }}</dt><dd>{{ soon }}</dd></div> }
                 <div>
                   <dt>CV</dt>
@@ -150,7 +150,6 @@ import { TPipe } from '../copy-pipe';
     .facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: baseline; font-size: 0.90625rem; }
     .facts dt { color: var(--folio-text-faint); }
     .facts dd { margin: 0; min-inline-size: 0; color: var(--folio-text-title); font-weight: 500; }
-    .facts folio-local-time { font-size: 0.8125rem; }
     .facts__link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; text-align: start; }
     @media (max-width: 599.98px) {
       .facts { gap: 8px; }

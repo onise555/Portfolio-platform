@@ -99,8 +99,8 @@
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.005em;
+  line-height: 1;
+  letter-spacing: normal;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;

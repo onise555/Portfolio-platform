@@ -154,9 +154,19 @@ public static class SeoEndpoints
         // ARCHITECTURE 13.1. Public and cached: it is a portfolio page, and the thing it
         // describes changes on a deploy rather than on a request.
         app.MapGet("/api/v1/public/architecture", async (
-                IQueryHandler<GetArchitectureQuery, ArchitectureDto> h, HttpContext http,
-                CancellationToken ct) =>
-            CachedResults.Public(http, await h.Handle(new GetArchitectureQuery(), ct)))
+                IQueryHandler<GetArchitectureQuery, ArchitectureDto> h, EndpointDataSource routes,
+                HttpContext http, CancellationToken ct) =>
+            {
+                // The endpoint count is the process's own map, read where the map lives: every
+                // route under /api/ that answers an HTTP method.
+                var report = await h.Handle(new GetArchitectureQuery(), ct);
+                var endpoints = routes.Endpoints.OfType<RouteEndpoint>()
+                    .Count(e => e.Metadata.GetMetadata<HttpMethodMetadata>() is not null
+                                && (e.RoutePattern.RawText ?? string.Empty).StartsWith("/api/", StringComparison.Ordinal));
+                return CachedResults.Public(http, report.IsSuccess
+                    ? Folio.Domain.Common.Result<ArchitectureDto>.Ok(report.Value with { Endpoints = endpoints })
+                    : report);
+            })
             .WithTags("SEO & CV")
             .WithFolioProblems(ownerOnly: false)
             .WithName("GetArchitecture")

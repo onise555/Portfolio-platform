@@ -19,7 +19,7 @@ import { TPipe } from '../copy-pipe';
   selector: 'folio-language-switch',
   imports: [RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.langs--compact]': 'compact()' },
+  host: { '[class.langs--compact]': 'compact()', '[class.langs--small]': 'small()' },
   template: `
     @if (options().length > 1) {
       <nav class="langs" [attr.aria-label]="'Language' | t">
@@ -57,12 +57,16 @@ import { TPipe } from '../copy-pipe';
       font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.04em;
     }
     :host(.langs--compact) .langs__link--on { background: var(--folio-surface); color: var(--folio-text-title); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+    :host(.langs--small) .langs { padding: 2px; }
+    :host(.langs--small) .langs__link { min-block-size: 26px; }
   `
 })
 export class LanguageSwitch {
   private readonly site = inject(SiteStore);
   /** The header's small form: codes, not names. */
   readonly compact = input(false);
+  /** The footer's form: the same two codes, smaller - the sheet's .langs--s. */
+  readonly small = input(false);
 
   readonly options = computed(() => {
     const all = this.site.languages();

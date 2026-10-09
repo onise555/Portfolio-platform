@@ -72,19 +72,15 @@ import { TPipe } from '../copy-pipe';
           @for (page of site.linkedPages(); track page.id) {
             <a [routerLink]="['/', page.slug]" [queryParams]="site.carried()" [attr.lang]="page.language">{{ page.title }}</a>
           }
-          <folio-language-switch />
+          <folio-language-switch class="footer__langs" [compact]="true" [small]="true" />
         </div>
       </div>
     </div>
   `,
   styles: `
-    :host {
-      display: block;
-      margin-block-start: 48px;
-      border-block-start: 1px solid var(--folio-border);
-      padding-block: 40px 24px;
-    }
-    @media (min-width: 960px) { :host { margin-block-start: 64px; padding-block-start: 56px; } }
+    /* The sheet's footer (.ftb / .ft): on the panel ground under a hairline, 48 above and 24
+       below (36 / 76 on a phone, where the assistant's button sits), 32 between its two rows. */
+    :host { display: block; border-block-start: 1px solid var(--folio-border); background: var(--folio-panel); }
 
     .footer__inner {
       display: grid;
@@ -92,102 +88,59 @@ import { TPipe } from '../copy-pipe';
       inline-size: 100%;
       max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
       margin-inline: auto;
-      padding-inline: var(--folio-gutter);
+      padding: 48px var(--folio-gutter) 24px;
     }
 
-    .footer__top { display: grid; gap: 24px; align-items: end; }
-    @media (min-width: 760px) { .footer__top { grid-template-columns: minmax(0, 1fr) auto; gap: 40px; } }
+    .footer__top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: end; }
 
-    /* The closing word, in the owner's words. */
-    .footer__word { display: grid; gap: 16px; justify-items: start; min-inline-size: 0; }
-    .footer__line {
-      margin: 0;
-      max-inline-size: 22ch;
-      font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
-      font-weight: 500;
-      line-height: 1.2;
-      letter-spacing: -0.025em;
-      color: var(--folio-text-title);
-      text-wrap: balance;
-    }
+    /* The closing word, in the owner's words: 26px, 24 characters. */
+    .footer__word { display: grid; justify-items: start; min-inline-size: 0; }
+    .footer__line { margin: 0; max-inline-size: 24ch; font-size: 1.625rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.025em; color: var(--folio-text-title); text-wrap: balance; }
 
-    .footer__mail { display: flex; align-items: center; gap: 6px; min-inline-size: 0; }
-    .footer__email {
-      min-inline-size: 0;
-      color: var(--folio-text-title);
-      font-size: 1.25rem;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
-      text-decoration: none;
-      overflow-wrap: anywhere;
-      transition: color var(--folio-duration-small) var(--folio-ease);
+    /* The email as a control: 44 high, a hairline, the surface, the copy mark inside it. */
+    .footer__mail {
+      display: inline-flex; align-items: center; gap: 2px; margin-block-start: 18px; block-size: 44px; max-inline-size: 100%;
+      padding: 0 4px 0 16px; border: 1px solid var(--folio-border); border-radius: 10px; background: var(--folio-surface);
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
-    .footer__email:hover { color: var(--folio-text-muted); }
-    .footer__email:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: var(--folio-radius-1); }
-    .footer__copy {
-      display: inline-grid; place-items: center;
-      inline-size: 36px; block-size: 36px;
-      padding: 0; border: 0; border-radius: 10px;
-      background: transparent; color: var(--folio-text-muted);
-      cursor: pointer;
-      transition: background-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
-    }
-    .footer__copy folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .footer__mail:hover { border-color: var(--folio-control); }
+    .footer__email { min-inline-size: 0; color: var(--folio-text-title); font-size: 0.96875rem; font-weight: 500; line-height: 1.2; text-decoration: none; overflow-wrap: anywhere; }
+    .footer__email:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 4px; }
+    .footer__copy { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--folio-text-muted); cursor: pointer; transition: background-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
+    .footer__copy folio-icon { inline-size: 16px; block-size: 16px; vertical-align: 0; }
     .footer__copy:hover { background: var(--folio-raised); color: var(--folio-text-title); }
     .footer__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
-    .footer__side { display: grid; gap: 14px; justify-items: start; }
-    @media (min-width: 760px) { .footer__side { justify-items: end; } }
+    .footer__side { display: grid; gap: 14px; justify-items: end; }
     .footer__socials { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .footer__social { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .footer__social { display: block; border-radius: 10px; transition: translate var(--folio-duration-small) var(--folio-ease), scale 120ms var(--folio-ease); }
     .footer__social:hover { translate: 0 var(--folio-hover-lift); }
+    .footer__social:active { scale: 0.94; }
     .footer__social:hover folio-brand, .footer__social:hover .footer__tile { border-color: var(--folio-control); }
     .footer__social:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
-    .footer__tile {
-      display: grid;
-      place-items: center;
-      inline-size: 40px;
-      block-size: 40px;
-      border: 1px solid var(--folio-edge);
-      border-radius: var(--folio-radius-tile);
-      background: var(--folio-surface);
-      color: var(--folio-text-title);
-    }
-    .footer__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
-    .footer__time { font-size: 0.8125rem; }
+    .footer__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
+    .footer__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
+    .footer__time { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
-    /* The one small line. */
-    /* The small line keeps the assistant's corner free: a 48px button on a phone, the pill above 760. */
+    /* The small line: 13.5px in the faint ink; its right end kept clear for the assistant's pill. */
     .footer__small {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 24px;
-      padding-block-start: 20px;
-      padding-inline-end: 64px;
-      border-block-start: 1px solid var(--folio-border);
-      font-size: 0.8125rem;
-      color: var(--folio-text-faint);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+      padding: 20px 184px 0 0; border-block-start: 1px solid var(--folio-border);
+      font-size: 0.84375rem; color: var(--folio-text-faint);
     }
-    .footer__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
-    /* After the base rule, so it wins: above 760 the assistant is a pill, and its corner stays clear. */
-    @media (min-width: 760px) { .footer__small { padding-inline-end: 184px; } }
-    .footer__links a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 44px;
-      color: var(--folio-text-muted);
-      font-size: 0.8125rem;
-      font-weight: 500;
-      text-decoration: none;
-      transition: color var(--folio-duration-small) var(--folio-ease);
-    }
+    .footer__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+    .footer__links a { display: inline-flex; align-items: center; min-block-size: 24px; color: inherit; font-weight: 400; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .footer__links a:hover { color: var(--folio-text-title); }
-    .footer__links a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
-    .footer__links folio-language-switch { font-size: 0.8125rem; }
+    .footer__links a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
+
+    @media (max-width: 600px) {
+      .footer__inner { gap: 24px; padding-block: 36px 76px; }
+      .footer__top { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .footer__line { font-size: 1.3125rem; }
+      .footer__side { justify-items: start; }
+      .footer__small { padding-inline-end: 0; }
+    }
   `
 })
 export class Footer {

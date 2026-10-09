@@ -62,7 +62,7 @@ import { TPipe } from '../copy-pipe';
             @for (f of site.professions(); track f.slug) {
               <a class="faces__link" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
                  [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null" [class.is-on]="site.profession()?.slug === f.slug"
-                 [attr.title]="f.title"><span class="faces__long">{{ f.title }}</span>@if (site.faceLabel(f) !== f.title) {<span class="faces__short">{{ site.faceLabel(f) }}</span>}</a>
+                 [attr.title]="f.title" [attr.aria-label]="f.title"><span class="faces__long">{{ f.title }}</span>@if (site.faceLabel(f) !== f.title) {<span class="faces__short" aria-hidden="true">{{ site.faceLabel(f) }}</span>}</a>
             }
           </nav>
         }
@@ -117,7 +117,7 @@ import { TPipe } from '../copy-pipe';
           @if (site.portfolio()?.contact?.email; as email) {
             <a class="sheet__email" [href]="'mailto:' + email">{{ email }}</a>
           }
-          <folio-local-time />
+          <folio-local-time class="sheet__time" />
         </div>
       </div>
     </dialog>
@@ -246,11 +246,13 @@ import { TPipe } from '../copy-pipe';
        The current face on the surface pill, the others as muted words; a face is an address
        (?as=), so the back button undoes it. Shown from 1024px; on a phone it is in the sheet. */
     .faces { display: none; align-items: center; gap: 2px; padding: 3px; margin-inline-end: 6px; border-radius: 10px; background: var(--folio-raised); }
-    /* A face by its full name from 1200, its short name below - the sheet's .faces__a .l / .sh. */
-    .faces__short { display: none; }
+    /* A face by its short name - the compact header the owner asked for; the full one is its title
+       and what a screen reader hears. A face with no short name keeps its own. */
+    .faces__short { display: inline; }
+    .faces__long:has(+ .faces__short) { display: none; }
     .header__inner--probe .faces__long { display: inline !important; }
     .header__inner--probe .faces__short { display: none !important; }
-    @media (max-width: 1199.98px) { .faces__long:has(+ .faces__short) { display: none; } .faces__short { display: inline; } }
+
     .faces__link {
       display: inline-flex;
       align-items: center;
@@ -398,6 +400,7 @@ import { TPipe } from '../copy-pipe';
     .sheet__face.is-on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }
 
     .sheet__foot { display: grid; gap: 8px; justify-items: start; align-self: end; padding-block-start: 24px; }
+    .sheet__time { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .sheet__email { color: var(--folio-text-title); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
   `
 })

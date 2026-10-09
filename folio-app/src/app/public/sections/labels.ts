@@ -82,7 +82,7 @@ export const SKILL_TIER: Record<string, string> = {
 };
 
 export const FACET: Record<string, string> = {
-  Code: 'Software',
+  Code: 'Code',
   Game: 'Game',
   Film: 'Film',
   Sequence: 'Storyboard',
@@ -187,7 +187,8 @@ export function period(start: string | null | undefined, end: string | null | un
   const from = start ? start.slice(0, 4) : '';
   const to = end ? end.slice(0, 4) : copy('now');
   if (!from) return '';
-  return from === to ? from : `${from} – ${to}`;
+  // The sheet's range: "2023 — now", "2016 — 2020".
+  return from === to ? from : `${from} — ${to}`;
 }
 
 /** Paragraphs from plain text with blank lines between them. */

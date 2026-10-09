@@ -164,20 +164,22 @@ const MAX_TEXT = 2000;
           }
         </section>
       } @else if (!gone()) {
-        <button class="launcher" type="button" (click)="show()" #launcher aria-haspopup="dialog">
-          <span class="launcher__dot" aria-hidden="true"></span>{{ 'Ask about my work' | t }}
+        <button class="launcher" type="button" (click)="show()" #launcher aria-haspopup="dialog" [attr.aria-label]="'Ask about my work' | t">
+          <span class="launcher__dot" aria-hidden="true"></span><folio-icon class="launcher__icon" name="message" /><span class="launcher__word">{{ 'Ask about my work' | t }}</span>
         </button>
       }
     }
   `,
   styles: `
-    :host { position: fixed; z-index: 11; inset-inline-end: var(--folio-gutter); inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px)); }
+    /* The sheet's .assist: 24 from the corner on a desktop, 16 on a phone. */
+    :host { position: fixed; z-index: 11; inset-inline-end: 24px; inset-block-end: calc(24px + env(safe-area-inset-bottom, 0px)); }
+    @media (max-width: 600px) { :host { inset-inline-end: 16px; inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px)); } }
 
     /* The launcher: a pill in the ink, 40px to the eye, 44 to the finger, the green dot that says it is live. */
     .launcher {
       position: relative;
-      display: inline-flex; align-items: center; gap: 8px;
-      min-block-size: 40px; padding: 0 16px 0 12px;
+      display: inline-flex; align-items: center; gap: 9px;
+      min-block-size: 42px; padding: 0 16px 0 13px;
       border: 1px solid transparent;
       border-radius: var(--folio-radius-pill);
       background: var(--folio-text-title);
@@ -191,6 +193,13 @@ const MAX_TEXT = 2000;
     .launcher:active { translate: 0 1px; }
     .launcher:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .launcher__dot, .panel__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--folio-signal); flex-shrink: 0; }
+    /* On a phone the pill is a round 48px button with the speech mark, so it covers nothing. */
+    .launcher__icon { display: none; inline-size: 18px; block-size: 18px; }
+    @media (max-width: 600px) {
+      .launcher { inline-size: 48px; min-block-size: 48px; padding: 0; justify-content: center; }
+      .launcher__dot, .launcher__word { display: none; }
+      .launcher__icon { display: block; }
+    }
 
     /* The panel: a card on the surface, 16px corners, the float shadow; nothing blurs. */
     .panel {

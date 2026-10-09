@@ -4189,6 +4189,10 @@ export interface components {
             totalChecks: number;
             /** Format: date-time */
             lastVerifiedAt?: string | null;
+            /** Format: int32 */
+            endpoints?: number | null;
+            /** Format: int32 */
+            errorCodes?: number | null;
         };
         AspectDto: {
             /** Format: int32 */

@@ -102,7 +102,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
                   <span class="pcard__initials" aria-hidden="true">{{ initials() }}</span>
                 }
               </div>
-              <div class="pcard__cap"><span class="pcard__name">{{ p.fullName }}</span><folio-local-time class="pcard__time" /></div>
+              <div class="pcard__cap"><span class="pcard__name">{{ p.fullName }}</span><folio-local-time class="pcard__time" [offset]="false" /></div>
             </div>
             <!-- On a phone the name and the city stand beside the portrait; the card says them above 600px. -->
             <div class="intro__id">

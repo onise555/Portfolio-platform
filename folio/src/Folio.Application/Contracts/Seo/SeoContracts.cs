@@ -114,7 +114,11 @@ public sealed record ArchitectureDto(
     IReadOnlyList<EnforcedRuleDto> EnforcedRules,
     IReadOnlyList<SuiteResultDto> Verification,
     int TotalChecks,
-    DateTimeOffset? LastVerifiedAt);
+    DateTimeOffset? LastVerifiedAt,
+    // The API's routes as the running process maps them, and the stable error codes it can answer
+    // with - the colophon's numbers, counted rather than typed, like everything above.
+    int? Endpoints = null,
+    int? ErrorCodes = null);
 
 /// <summary>
 /// One candidate with its shared counts, as SQL returns them. Scoring happens above this: the

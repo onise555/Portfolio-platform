@@ -65,7 +65,8 @@ public sealed class AssemblyArchitectureReport : IArchitectureReport
             EnforcedRules(),
             suites,
             total,
-            verifiedAt);
+            verifiedAt,
+            ErrorCodes: Folio.Application.Common.ErrorCatalogue.All.Count);
     }
 
     /// <summary>

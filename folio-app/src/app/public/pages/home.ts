@@ -13,6 +13,7 @@ import { cardCover } from '../media/cover';
 import { AVAILABILITY, FACET, brandKey, label, socialName } from '../sections/labels';
 import { forEngineers } from '../sections/hero';
 import { PlatformSection } from '../sections/platform-section';
+import { ProfileBento } from '../sections/profile-bento';
 import { SectionHost } from '../sections/section-host';
 import { PageState } from './page-state';
 import { LocalTime } from '../shell/local-time';
@@ -43,7 +44,7 @@ function firstSentence(text: string | null | undefined): string | null {
  */
 @Component({
   selector: 'folio-home',
-  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection, LocalTime, TPipe],
+  imports: [RouterLink, Icon, Brand, Ring, Media, PageState, SectionHost, PlatformSection, LocalTime, ProfileBento, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -58,7 +59,7 @@ function firstSentence(text: string | null | undefined): string | null {
                 <span class="pcard__initials" aria-hidden="true">{{ initials() }}</span>
               }
             </div>
-            <div class="pcard__cap"><span class="pcard__name">{{ p.fullName }}</span><folio-local-time class="pcard__time" /></div>
+            <div class="pcard__cap"><span class="pcard__name">{{ p.fullName }}</span><folio-local-time class="pcard__time" [offset]="false" /></div>
           </div>
           <!-- On a phone the name, the face and the availability stand beside the portrait; the card says them above 600px. -->
           <div class="intro__id">
@@ -112,7 +113,7 @@ function firstSentence(text: string | null | undefined): string | null {
         </div>
       </section>
 
-      @for (b of blocks(); track b) {
+      @for (b of homeBlocks(); track b) {
         @switch (b) {
           @case ('Work') {
             <section class="work folio-container" aria-labelledby="work-title">
@@ -165,33 +166,8 @@ function firstSentence(text: string | null | undefined): string | null {
             }
           }
 
-          @case ('Skills') {
-            @if (stack().length) {
-              <section class="stack folio-container" aria-labelledby="stack-title">
-                <header class="head"><h2 class="head__title head__title--small" id="stack-title">{{ 'Works with' | t }}</h2><a class="folio-link" routerLink="/about" [queryParams]="site.carried()" fragment="skills">{{ 'Every skill' | t }} <folio-icon name="arrow" /></a></header>
-                <ul class="stack__list">
-                  @for (s of stack(); track s.id) {
-                    <li><a class="stack__item" routerLink="/about" [queryParams]="site.carried()" fragment="skills"><folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />{{ s.name }}</a></li>
-                  }
-                </ul>
-              </section>
-            }
-          }
-
-          @case ('Testimonials') {
-            @if (reference(); as r) {
-              <section class="quote folio-container" aria-labelledby="quote-title">
-                <h2 class="folio-visually-hidden" id="quote-title">{{ 'A reference' | t }}</h2>
-                <figure class="quote__figure">
-                  <blockquote class="quote__body"><p>{{ r.body }}</p></blockquote>
-                  <figcaption class="quote__who">
-                    <span class="quote__avatar" aria-hidden="true">{{ initialsOf(r.authorName) }}</span>
-                    <span class="quote__name"><b>{{ r.authorName }}</b>@if (r.authorContext) {<span>{{ r.authorContext }}</span>}</span>
-                    <a class="folio-link quote__more" routerLink="/about" [queryParams]="site.carried()" fragment="references">{{ 'All references' | t }} <folio-icon name="arrow" /></a>
-                  </figcaption>
-                </figure>
-              </section>
-            }
+          @case ('Profile') {
+            <folio-profile-bento class="folio-container" [portfolio]="p" [kinds]="profileKinds()" [stack]="profileKinds().includes('Skills') ? stack() : []" />
           }
 
           @default {
@@ -333,30 +309,36 @@ function firstSentence(text: string | null | undefined): string | null {
     @media (max-width: 359px) { .intro__actions { grid-template-columns: minmax(0, 1fr); } }
 
     /* ---- a block's heading, and the way onward at the other end ------------------------- */
-    .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-block-end: 20px; }
-    @media (min-width: 960px) { .head { margin-block-end: 28px; } }
-    .head__title { margin: 0; font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); }
-    .head__title--small { font-size: 1.5rem; }
+    /* The sheet's .sec__h and .h2: 30 / 26 / 22, and 24 to what follows (18 on a phone). */
+    .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-block-end: 24px; }
+    .head__title { margin: 0; font-size: 1.875rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); }
+    :host-context([lang='ka']) .head__title { letter-spacing: -0.01em; line-height: 1.2; }
+    @media (max-width: 900px) { .head__title { font-size: 1.625rem; } }
+    @media (max-width: 600px) { .head { margin-block-end: 18px; } .head__title { font-size: 1.375rem; } }
 
     /* ---- selected work: the ring ---------------------------------------------------------- */
-    .work { padding-block: 0 56px; }
-    @media (min-width: 960px) { .work { padding-block-end: 72px; } }
+    .work { padding-block: 0 72px; }
+    @media (max-width: 600px) { .work { padding-block-end: 48px; } }
     .ring-sk { display: grid; gap: 16px; }
     .ring-sk__cap { display: grid; gap: 10px; }
-    .ring-sk__stage { display: block; block-size: 300px; border-radius: 12px; }
-    @media (min-width: 960px) { .ring-sk { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; } .ring-sk__stage { block-size: 420px; } }
+    .ring-sk__stage { display: block; block-size: 230px; border-radius: 12px; }
+    @media (min-width: 901px) { .ring-sk { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; } .ring-sk__stage { block-size: 300px; } }
     .work__problem { display: grid; gap: 16px; justify-items: start; color: var(--folio-text-muted); }
     .work__problem p, .work__empty { margin: 0; color: var(--folio-text-muted); }
 
     /* ---- the film ------------------------------------------------------------------------- */
-    .film { position: relative; display: grid; aspect-ratio: 21 / 9; min-block-size: 380px; max-block-size: 640px; margin-block: 0 72px; overflow: hidden; background: var(--folio-bg); }
-    @media (max-width: 599px) { .film { aspect-ratio: 4 / 5; min-block-size: 0; } }
+    /* The sheet's film band: 21:9 up to 620 (16:9 under 900, 4:5 on a phone), 72 below it (48). */
+    .film { position: relative; display: grid; aspect-ratio: 21 / 9; max-block-size: 620px; margin-block: 0 72px; overflow: hidden; background: var(--folio-bg); }
+    @media (max-width: 900px) { .film { aspect-ratio: 16 / 9; } }
+    @media (max-width: 600px) { .film { aspect-ratio: 4 / 5; margin-block-end: 48px; } }
     .film__video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
     .film__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.72) 100%); }
-    .film__caption { position: relative; align-self: end; display: grid; gap: 10px; justify-items: start; padding-block: 0 32px; }
-    @media (min-width: 960px) { .film__caption { padding-block-end: 48px; } }
+    .film__caption { position: relative; align-self: end; display: grid; gap: 10px; justify-items: start; padding-block: 0 44px; }
+    @media (max-width: 600px) { .film__caption { padding-block-end: 24px; } }
     .film__kind { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: rgb(255 255 255 / 0.72); }
-    .film__title { margin: 0; font-size: clamp(2rem, 1.3rem + 2.4vw, 3.25rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: #FFFFFF; }
+    .film__title { margin: 0; font-size: 2.75rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: #FFFFFF; }
+    @media (max-width: 900px) { .film__title { font-size: 2.125rem; } }
+    @media (max-width: 600px) { .film__title { font-size: 1.75rem; } }
     .film__actions { display: flex; gap: 10px; align-items: center; margin-block-start: 6px; }
     .film__watch { background: #FFFFFF; border-color: #FFFFFF; color: #0A0A0A; }
     .film__watch:hover { background: #E4E4E4 !important; border-color: #E4E4E4 !important; color: #0A0A0A !important; }
@@ -374,54 +356,6 @@ function firstSentence(text: string | null | undefined): string | null {
     .film__toggle:hover { background: rgb(255 255 255 / 0.2); }
     .film__toggle:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
-    /* ---- works with: one row of marks ---------------------------------------------------- */
-    .stack { padding-block: 0 56px; }
-    .stack .head { margin-block-end: 20px; }
-    .stack__list { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; --brand-size: 32px; --brand-radius: 8px; }
-    .stack__item {
-      display: inline-flex; align-items: center; gap: 10px;
-      block-size: 44px; padding: 0 14px 0 6px;
-      border: 1px solid var(--folio-border); border-radius: 12px;
-      background: var(--folio-surface); color: var(--folio-text-title);
-      font-size: 0.9375rem; font-weight: 500; text-decoration: none;
-      transition: border-color var(--folio-duration-small) var(--folio-ease);
-    }
-    .stack__item folio-brand { border: 0; background: var(--folio-raised); }
-    .stack__item:hover { border-color: var(--folio-control); }
-    .stack__item:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
-
-    /* ---- one reference -------------------------------------------------------------------- */
-    .quote { padding-block: 0 56px; }
-    .quote__figure { margin: 0; display: grid; gap: 20px; max-inline-size: 50rem; padding-block: 32px; border-block: 1px solid var(--folio-border); }
-    .quote__body { margin: 0; }
-    .quote__body p {
-      margin: 0;
-      max-inline-size: none;
-      font-size: clamp(1.375rem, 1.05rem + 1.1vw, 1.875rem);
-      font-weight: 500;
-      line-height: 1.3;
-      letter-spacing: -0.025em;
-      color: var(--folio-text-title);
-      text-wrap: pretty;
-    }
-    .quote__body p::before { content: '“'; }
-    .quote__body p::after { content: '”'; }
-    .quote__who { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-    .quote__name b { display: block; color: var(--folio-text-title); font-weight: 600; font-size: 0.9375rem; }
-    .quote__name span { display: block; color: var(--folio-text-muted); font-size: 0.875rem; }
-    .quote__avatar {
-      display: inline-grid; place-items: center;
-      inline-size: 40px; block-size: 40px;
-      border-radius: 50%;
-      background: var(--folio-raised);
-      color: var(--folio-text-title);
-      font-weight: 600;
-      font-size: 0.8125rem;
-    }
-    .quote__more { margin-inline-start: auto; }
-
-    /* The owner's other sections, as teasers, each on the rhythm of the page. */
-    folio-section-host { display: block; padding-block-end: 56px; }
   `
 })
 export class Home {
@@ -505,6 +439,21 @@ export class Home {
       list.splice(at + 1, 0, kind);
     }
     return list.filter(k => k !== 'Contact' && k !== 'About').filter(k => this.hasContent(k));
+  });
+
+  /** The parts the sheet draws as Home's profile bento, in the owner's order among the blocks. */
+  private static readonly PROFILE: readonly SectionKind[] = ['Experience', 'Education', 'Certificates', 'Awards', 'Skills', 'Languages', 'Testimonials'];
+
+  readonly profileKinds = computed(() => this.blocks().filter(k => Home.PROFILE.includes(k)));
+
+  /** The blocks as Home draws them: the profile parts folded into one bento where the first of them stands. */
+  readonly homeBlocks = computed<(SectionKind | 'Profile')[]>(() => {
+    const out: (SectionKind | 'Profile')[] = [];
+    for (const k of this.blocks()) {
+      if (!Home.PROFILE.includes(k)) out.push(k);
+      else if (!out.includes('Profile')) out.push('Profile');
+    }
+    return out;
   });
 
   /** Whether a kind has anything for this reader, after the face's filter - an empty block is not drawn. */
