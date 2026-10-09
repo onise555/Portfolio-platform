@@ -39,6 +39,10 @@ export class AdminNav {
   readonly counts = signal<OwnerCounts | null>(null);
   private countsAsked = 0;
 
+  /** A screen asking the shell to open its jump box - the count moves, the shell opens it. */
+  readonly jumpAsked = signal(0);
+  askJump(): void { this.jumpAsked.update(n => n + 1); }
+
   readonly groups: NavGroup[] = [
     { title: null, sections: [
       { key: 'overview', label: 'Overview', icon: 'dashboard', path: '/admin', helpers: true }

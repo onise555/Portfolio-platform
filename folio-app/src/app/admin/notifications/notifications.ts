@@ -93,6 +93,11 @@ const POLL_MS = 3000;
  * unticking the last channel turns the kind off, so that one asks first. Quiet hours are judged
  * in the site's time zone, which is shown, and only save once both ends are given.
  *
+ * Above that table, beside the channels, the sheet's simple form of it (section 18, "What you get
+ * told about"): one switch per notice. On sends it by the connected Telegram and email - or the
+ * one channel that is connected - and off turns it off; the table, folded under them, is where a
+ * notice is sent by a particular channel or held back for quiet hours.
+ *
  * The list of addresses the site no longer emails belongs to the whole installation, not to
  * this portfolio; it is kept at the foot of the page, folded, until it moves to System › Delivery.
  */
@@ -114,6 +119,7 @@ const POLL_MS = 3000;
         <p class="note note--bad" role="alert">{{ n.text }} <button class="button button--quiet" type="button" (click)="reload()">Try again</button></p>
       }
 
+      <div class="n-top">
       <!-- The channels at a glance: where it reaches you, and a test on each --------------- -->
       <section class="panel" aria-labelledby="n-test">
         <div class="ch__h"><h2 class="panel__title" id="n-test">Channels</h2><span class="ch__aside">A test is a short notice, sent now</span></div>
@@ -135,9 +141,34 @@ const POLL_MS = 3000;
         </div>
       </section>
 
-      <!-- Kinds ---------------------------------------------------------------------------- -->
-      <section class="panel" aria-labelledby="n-kinds">
-        <h2 class="panel__title" id="n-kinds">What to tell me about</h2>
+      <!-- What you get told about: a switch a notice ---------------------------------------- -->
+      <section class="panel" aria-labelledby="n-told">
+        <h2 class="panel__title" id="n-told">What you get told about</h2>
+        @if (settings()) {
+          <div class="sws">
+            @for (r of rows(); track r.kind) {
+              <div class="sws__row">
+                <label class="sw">
+                  <input type="checkbox" role="switch" [checked]="r.draft.channels.length > 0" (change)="flip(r.kind, $event)"
+                         [disabled]="busy() === 'kind:' + r.kind" />
+                  <i aria-hidden="true"></i><span>{{ r.label }}</span>
+                </label>
+                @if (r.silenced) {
+                  <button class="lnk lnk--bad" type="button" (click)="unmute(r.kind)" [disabled]="busy() === 'kind:' + r.kind">An older setting mutes it - turn it back on</button>
+                }
+                @if (note('kind:' + r.kind); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+              </div>
+            }
+          </div>
+        } @else if (!note('load')) {
+          <span class="skeleton ch__skel"></span>
+        }
+      </section>
+      </div>
+
+      <!-- Each notice by channel, and quiet hours ------------------------------------------ -->
+      <details class="panel n-more" aria-labelledby="n-kinds">
+        <summary class="panel__title" id="n-kinds">Each notice, channel by channel, and quiet hours</summary>
         <p class="field__help">
           Tick where each kind of notice should reach you; a kind with nothing ticked is not sent. During <strong>quiet hours</strong> a kind is held back,
           except a failed build. Quiet hours are in the site’s time zone,
@@ -204,7 +235,7 @@ const POLL_MS = 3000;
         } @else if (!note('load')) {
           <p class="empty">Loading…</p>
         }
-      </section>
+      </details>
 
       <!-- Suppressions --------------------------------------------------------------------- -->
       @if (admin()) {
@@ -219,7 +250,7 @@ const POLL_MS = 3000;
                   @for (m of list; track m.messageId) {
                     <tr>
                       <td class="num">{{ m.occurredAt | date: 'd MMM, HH:mm' }}</td>
-                      <td>{{ eventName(m.type) }}@if (m.lastError) { <br /><small class="note">{{ m.lastError }}</small> }</td>
+                      <td>{{ eventName(m.type) }}@if (m.lastError) { <br /><small class="note">{{ errorWords(m.lastError) }}</small> }</td>
                       <td><span [class]="'state ' + deliveryClass(m)">{{ deliveryLabel(m) }}</span></td>
                       <td>@if (m.parkedAt) { <button class="button button--quiet button--small" type="button" (click)="retryDelivery(m.messageId)" [disabled]="busy() === 'retry:' + m.messageId"><folio-icon name="refresh" />Retry</button> }</td>
                     </tr>
@@ -229,6 +260,7 @@ const POLL_MS = 3000;
             } @else {
               <p class="note">Nothing has been sent yet.</p>
             }
+            <p class="field__help">A stopped notice waits for its Retry.@if (suppressions(); as x) { Addresses the site no longer emails: {{ x.length }} · <a class="lnk" href="#n-supp" (click)="openSupp($event)">manage</a> }</p>
           } @else {
             <span class="skeleton ch__skel"></span>
           }
@@ -505,6 +537,23 @@ const POLL_MS = 3000;
     </div>
   `,
   styles: `
+    /* The channels and the switches side by side (the sheet, section 18), stacked when narrow. */
+    .n-top { display: grid; gap: 16px; align-items: start; }
+    @container admin-screen (min-width: 900px) { .n-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .sws { display: grid; gap: 14px; }
+    .sws__row { display: grid; gap: 2px; justify-items: start; }
+    .sw { position: relative; display: inline-flex; align-items: center; gap: 10px; min-block-size: 22px; font-size: 14.5px; color: var(--folio-text-title); cursor: pointer; }
+    .sw input { position: absolute; inset: 0; inline-size: 36px; block-size: 22px; margin: 0; opacity: 0; cursor: pointer; }
+    .sw i { position: relative; flex: none; inline-size: 36px; block-size: 22px; border-radius: 999px; background: var(--folio-control); transition: background var(--folio-duration-small) var(--folio-ease); }
+    .sw i::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: inset-inline-start var(--folio-duration-small) var(--folio-ease); }
+    .sw input:checked + i { background: var(--folio-signal); }
+    .sw input:checked + i::after { inset-inline-start: 17px; }
+    .sw input:focus-visible + i { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .sw input:disabled + i { opacity: 0.5; }
+    .sw input:disabled { cursor: progress; }
+    .lnk--bad { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--admin-danger); cursor: pointer; }
+    .n-more > summary { cursor: pointer; }
+
     /* The channels at a glance (the sheet, section 18). */
     .ch__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
     .ch__aside { font-size: 13px; color: var(--folio-text-muted); }
@@ -601,6 +650,19 @@ export class NotificationsScreen {
 
   setUp(channel: string): void {
     document.getElementById(channel === 'Telegram' ? 'setup-telegram' : 'setup-channels')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** What went wrong, in the owner's words where the server's are a library's. */
+  errorWords(e: string): string {
+    if (/circuit is now open/i.test(e)) return 'Sending paused for a while: the channel had failed several times in a row.';
+    return e;
+  }
+
+  /** The folded list of addresses at the foot of the page, opened and brought into view. */
+  openSupp(e: Event): void {
+    e.preventDefault();
+    const d = document.getElementById('n-supp')?.closest('details');
+    if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
 
   deliveryLabel(m: OutboxMessage): string {
@@ -1079,6 +1141,29 @@ export class NotificationsScreen {
       return;
     }
     this.setDraft(kind, { ...d, channels: order(channels) });
+    void this.saveKind(kind);
+  }
+
+  /**
+   * A switch: on sends the notice by the connected Telegram and email (or the one channel that is
+   * connected); off turns it off. Nothing connected yet says so and leaves it off.
+   */
+  flip(kind: string, event: Event): void {
+    const box = event.target as HTMLInputElement;
+    if (!box.checked) {
+      if (this.hasRule(kind)) void this.turnOff(kind);
+      else this.setDraft(kind, { ...this.draft(kind), channels: [] });
+      return;
+    }
+    const carrying = this.channels.map(c => c.key as string).filter(c => this.carries(c));
+    const usual = carrying.filter(c => c === 'Telegram' || c === 'Email');
+    const use = usual.length ? usual : carrying.slice(0, 1);
+    if (!use.length) {
+      box.checked = false;
+      this.setNote(`kind:${kind}`, { text: 'No channel can carry it yet - set one up under Channels.', bad: true });
+      return;
+    }
+    this.setDraft(kind, { ...this.draft(kind), channels: order(use) });
     void this.saveKind(kind);
   }
 

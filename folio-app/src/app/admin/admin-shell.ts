@@ -437,6 +437,12 @@ export class AdminShell {
 
   constructor() {
     void this.access.check();
+    // A screen's own "Jump to a screen" (the not-found one) opens the same box Ctrl K does.
+    let jumps = this.nav.jumpAsked();
+    effect(() => {
+      const n = this.nav.jumpAsked();
+      if (n !== jumps) { jumps = n; this.openJump(); }
+    });
     effect(() => {
       if (!this.confirm.question() && !this.prompt.question()) return;
       setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus());

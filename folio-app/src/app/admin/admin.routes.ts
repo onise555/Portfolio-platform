@@ -72,7 +72,17 @@ export const routes: Routes = [
       { path: 'system/outbox', loadComponent: () => import('./system/outbox').then(m => m.Outbox), canDeactivate: [leaveUnsaved], title: 'Delivery', data: { section: 'advanced' } },
       { path: 'system/errors', loadComponent: () => import('./system/error-catalogue').then(m => m.ErrorCatalogue), canDeactivate: [leaveUnsaved], title: 'Error codes', data: { section: 'advanced' } },
       { path: 'system/schema', loadComponent: () => import('./system/composition-schema').then(m => m.CompositionSchema), canDeactivate: [leaveUnsaved], title: 'Composition schema', data: { section: 'advanced' } },
-      { path: 'system/architecture', loadComponent: () => import('./system/architecture').then(m => m.ArchitectureScreen), canDeactivate: [leaveUnsaved], title: 'Architecture', data: { section: 'advanced' } }
+      { path: 'system/architecture', loadComponent: () => import('./system/architecture').then(m => m.ArchitectureScreen), canDeactivate: [leaveUnsaved], title: 'Architecture', data: { section: 'advanced' } },
+      // The rail's own words, typed as an address, lead to their screens.
+      { path: 'layout', pathMatch: 'full', redirectTo: 'site/sections' },
+      { path: 'inbox', pathMatch: 'full', redirectTo: 'feedback' },
+      { path: 'look', pathMatch: 'full', redirectTo: 'studio/themes' },
+      { path: 'insights', pathMatch: 'full', redirectTo: 'studio/copilot' },
+      { path: 'conversations', pathMatch: 'full', redirectTo: 'studio/assistant' },
+      { path: 'advanced', pathMatch: 'full', redirectTo: 'system/integrations' },
+      { path: 'settings', pathMatch: 'full', redirectTo: 'site' },
+      // Anything else is answered inside the admin, not by the public site's 404.
+      { path: '**', loadComponent: () => import('./not-found').then(m => m.AdminNotFound), title: 'Not found' }
     ]
   }
 ];

@@ -186,9 +186,12 @@ request, no button without a listener):
    + arrows; also Inbox, audit, outbox); Media - `GET /media/summary` (chip counts, unused, bytes,
    limit), `Media:LibraryLimitMegabytes` enforced on every way in (`media.library_full`), uploads
    keep their file name (`MediaAsset.RecordFileName`, never a path), "uploaded 28 Sep" from the
-   row's CreatedAt; one global `.meta` (12.5/11.5) instead of seven local copies. STILL TO DO:
-   Layout's Home bands editor (per face), Account's per-device sessions (needs backend),
-   Notifications' simple toggles over the per-channel matrix.
+   row's CreatedAt; one global `.meta` (12.5/11.5) instead of seven local copies. Notifications -
+   the sheet's switches beside Channels (on = connected Telegram + email), the per-channel matrix
+   folded under them. Unknown `/admin/...` addresses get an admin not-found inside the shell, and
+   the rail's words (`/admin/layout`, `/inbox`, `/look`, `/insights`, ...) redirect. STILL TO DO:
+   Layout's Home bands per face (`PortfolioSection.Faces`), Account's per-device sessions + the
+   sheet's "Sign-ins from a new device" notice (needs a server-side session store).
 3. **Skills editor autofill - DONE (2026-10-09).** `GET /portfolios/{id}/skills/suggestion?technologyId=`
    (SuggestSkillHandler, owner only): the pieces that use the technology - code stack, a game's
    engine by name ("Unity 6"), a film's or design's tools by name - published first, as evidence;
