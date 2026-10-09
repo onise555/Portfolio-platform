@@ -247,7 +247,7 @@ interface Stage { id: string; title: string; detail: string | null }
     } @else if (missing()) {
       <folio-not-found />
     } @else if (problem()) {
-      <div class="folio-container"><folio-page-state [problem]="problem()" [retry]="again" shape="study" /></div>
+      <div class="folio-container"><folio-page-state [problem]="problem()" [retry]="again" loading="Loading the piece" unreadable="The piece could not be read just now." shape="study" /></div>
     } @else {
       <!-- The page's own outline while the piece is on its way: the same band, the same frame, the same columns. -->
       <div class="study study--loading" aria-busy="true">

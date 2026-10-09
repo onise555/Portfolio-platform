@@ -189,7 +189,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
         </footer>
       </article>
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV" shape="sheet" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV" unreadable="The CV could not be read just now." shape="sheet" />
     }
   `,
   styles: `

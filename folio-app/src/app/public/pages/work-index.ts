@@ -134,7 +134,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         </div>
       }
     } @else if (problem()) {
-      <folio-page-state [problem]="problem()" [retry]="again" shape="grid" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the work" unreadable="The work could not be read just now." shape="grid" />
     } @else {
       <p class="folio-visually-hidden" role="status">{{ 'Loading the work' | t }}</p>
       <folio-work-rows class="index__rows" [skeleton]="6" [view]="view()" [level]="2" />

@@ -174,7 +174,7 @@ export class ThreadView {
         <div class="page__empty"><p>{{ 'No throughlines are written yet.' | t }}</p><a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'See the work' | t }} <folio-icon name="arrow" /></a></div>
       }
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines" shape="list" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughlines" unreadable="The throughlines could not be read just now." shape="list" />
     }
   `,
   styles: `
@@ -251,7 +251,7 @@ export class ThreadsPage {
     } @else if (missing()) {
       <folio-not-found />
     } @else {
-      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughline" shape="grid" />
+      <folio-page-state [problem]="problem()" [retry]="again" loading="Loading the throughline" unreadable="The throughline could not be read just now." shape="grid" />
     }
   `,
   styles: `

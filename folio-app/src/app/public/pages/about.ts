@@ -203,7 +203,7 @@ function month(iso: string | null | undefined): string {
         </div>
       </div>
     } @else {
-      <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the profile…" shape="profile" /></div>
+      <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the profile…" unreadable="The profile could not be read just now." shape="profile" /></div>
     }
   `,
   styles: `

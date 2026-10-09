@@ -1,10 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
 import { ApiProblem } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 /** The shape a page's content will take, drawn as quiet blocks while it is on its way. */
 export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 'profile' | 'contact';
@@ -18,42 +17,40 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
  * what it stands for, so nothing jumps when the words arrive. No "Loading…" on the screen; a
  * screen reader hears one line saying what is coming.
  *
- * A problem says what went wrong in a sentence (the API's, or the one `PortfolioApi` wrote for a
- * status that had none), offers to try again, and gives three ways onward so a reader is never
- * left at a dead end. Too many requests says to wait a minute rather than to try again now.
+ * A problem is the sheet's "could not read" frame (section 11): what could not be read, in this
+ * page's own words, the one sentence after it - nothing is lost - and "Try again". A refusal the
+ * API worded keeps its words; the header's links are the way onward, as on every page. Too many
+ * requests says to wait a minute rather than to try again now. Every word in the reader's
+ * language.
  */
 @Component({
   selector: 'folio-page-state',
-  imports: [RouterLink, Icon, NgTemplateOutlet, TPipe],
+  imports: [NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (problem(); as p) {
       <section class="state" role="alert" aria-labelledby="state-title">
         <h1 class="state__title" id="state-title">{{ headline(p) }}</h1>
         <p class="state__detail">{{ detail(p) }}</p>
-        <div class="state__actions">
-          <button type="button" class="folio-button folio-button--primary" (click)="again()"><folio-icon name="refresh" />{{ 'Try again' | t }}</button>
-        </div>
-        <nav class="state__onward" [attr.aria-label]="'Onward' | t">
-          <a class="folio-link" routerLink="/" [queryParams]="site.carried()">Home <folio-icon name="arrow" /></a>
-          <a class="folio-link" routerLink="/work" [queryParams]="site.carried()">{{ 'The work' | t }} <folio-icon name="arrow" /></a>
-          <a class="folio-link" routerLink="/contact" [queryParams]="site.carried()">Contact <folio-icon name="arrow" /></a>
-        </nav>
+        <button type="button" class="folio-button folio-button--secondary" (click)="again()">{{ 'Try again' | t }}</button>
       </section>
     } @else {
       <div [class]="'skeleton skeleton--' + shape()" aria-busy="true">
-        <p class="folio-visually-hidden" role="status">{{ loading() }}</p>
+        <p class="folio-visually-hidden" role="status">{{ loading() | t }}</p>
         @switch (shape()) {
           @case ('home') {
-            <div class="sk-stack">
-              <span class="folio-skeleton sk--display"></span>
-              <span class="folio-skeleton sk--display sk--w60"></span>
-              <span class="folio-skeleton sk--line sk--w60"></span>
-              <span class="folio-skeleton sk--line sk--w40"></span>
-              <div class="sk-row"><span class="folio-skeleton sk--button"></span><span class="folio-skeleton sk--button"></span></div>
-            </div>
-            <div class="sk-grid sk-grid--lead">
-              @for (n of three; track n) { <div class="sk-card"><span class="folio-skeleton sk--cover"></span><span class="folio-skeleton sk--line sk--w40"></span><span class="folio-skeleton sk--card-title"></span></div> }
+            <!-- The sheet's "loading · Home": Home's two cards on their stair, the portrait and the words. -->
+            <div class="sk-intro">
+              <div class="sk-intro__left"><div class="sk-pcard"><span class="folio-skeleton sk-pcard__img"></span></div></div>
+              <div class="sk-intro__right">
+                <div class="sk-tcard">
+                  <span class="folio-skeleton sk-t sk-t--meta"></span>
+                  <span class="folio-skeleton sk-t sk-t--line"></span>
+                  <span class="folio-skeleton sk-t sk-t--line sk--w70"></span>
+                  <span class="folio-skeleton sk-t sk-t--lede"></span>
+                  <div class="sk-row"><span class="folio-skeleton sk-t sk-t--btn"></span><span class="folio-skeleton sk-t sk-t--btn sk-t--btn2"></span></div>
+                </div>
+              </div>
             </div>
           }
           @case ('grid') {
@@ -136,13 +133,15 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
     </ng-template>
   `,
   styles: `
-    /* ---- a problem ---- */
-    .state { display: grid; gap: var(--folio-space-3); justify-items: start; padding-block: var(--folio-space-7); max-inline-size: 52ch; }
-    .state__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; }
-    .state__detail { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step-1); line-height: 1.5; text-wrap: pretty; }
-    .state__actions { margin-block-start: var(--folio-space-2); }
-    .state__onward { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-4); margin-block-start: var(--folio-space-3); }
-    .state__onward a { min-block-size: 44px; }
+    /* ---- a problem: the sheet's .state - 18 apart, 80 above and below (48 on a phone), 46ch ---- */
+    .state { display: grid; gap: 18px; justify-items: start; padding-block: 80px; max-inline-size: 46ch; font-size: 1.0625rem; }
+    .state__title { margin: 0; font-size: 2.5rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; }
+    .state__detail { margin: 0; color: var(--folio-text-muted); line-height: 1.55; text-wrap: pretty; }
+    :host-context([lang='ka']) .state__title { letter-spacing: -0.02em; line-height: 1.12; }
+    @media (max-width: 599.98px) {
+      .state { padding-block: 48px; }
+      .state__title { font-size: 1.875rem; }
+    }
 
     /* ---- loading: the page's own outline ---- */
     .skeleton { display: grid; gap: var(--folio-space-4); padding-block: var(--folio-space-5) var(--folio-section); }
@@ -172,6 +171,36 @@ export type PageShape = 'home' | 'grid' | 'study' | 'list' | 'text' | 'sheet' | 
     .sk--cover { aspect-ratio: 4 / 3; border-radius: var(--folio-radius-media); }
     .sk--hero { aspect-ratio: 16 / 9; border-radius: var(--folio-radius-media); }
     .sk--portrait { aspect-ratio: 4 / 5; inline-size: min(60%, 240px); border-radius: var(--folio-radius-media); }
+
+    /* Home's opening in skeleton - the stair, the cards and their padding are Home's own. */
+    .skeleton--home { padding-block: 24px 48px; }
+    .sk-intro { display: grid; gap: 16px; align-items: start; }
+    .sk-intro__left { display: grid; }
+    .sk-pcard { inline-size: 100%; padding: 8px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); box-shadow: var(--folio-shadow-card); }
+    .sk-pcard__img { aspect-ratio: 4 / 5; border-radius: 8px; }
+    .sk-tcard { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); background: var(--folio-surface); }
+    .sk-t--meta { block-size: 12px; inline-size: 40%; }
+    .sk-t--line { block-size: 46px; inline-size: 100%; }
+    .sk-t--lede { block-size: 44px; inline-size: 80%; }
+    .sk-t--btn { block-size: 44px; inline-size: 140px; border-radius: 10px; }
+    .sk-t--btn2 { inline-size: 120px; }
+    .sk--w70 { inline-size: 70%; }
+    @media (min-width: 600px) { .sk-tcard { padding: 24px; gap: 18px; } }
+    @media (min-width: 760px) {
+      .sk-intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 32px; }
+      .sk-intro__left { margin-block-start: 24px; }
+      .sk-intro__right { margin-block-start: 64px; }
+    }
+    @media (min-width: 960px) {
+      .sk-intro { column-gap: 56px; }
+      .sk-intro__left { margin-block-start: 32px; }
+      .sk-intro__right { margin-block-start: 96px; }
+    }
+    @media (max-width: 599.98px) {
+      .sk-pcard { inline-size: 96px; padding: 4px; border-radius: 12px; }
+      .sk-tcard { padding: 0; border: 0; background: transparent; gap: 14px; }
+      .sk-t--line { block-size: 34px; }
+    }
 
     .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); margin-block-start: var(--folio-space-3); }
     .sk-card { display: grid; gap: var(--folio-space-2); align-content: start; }
@@ -210,6 +239,8 @@ export class PageState {
   readonly problem = input<ApiProblem | null>(null);
   /** The one line a screen reader hears while the page is on its way. */
   readonly loading = input('Loading');
+  /** What this page could not read, as the sheet says it: "The work could not be read just now." */
+  readonly unreadable = input('This page could not be read just now.');
   readonly shape = input<PageShape>('text');
   /** What "Try again" does on this page; without one it asks the site's shared reads again. */
   readonly retry = input<(() => void) | null>(null);
@@ -219,7 +250,21 @@ export class PageState {
   readonly three = [0, 1, 2];
 
   headline(p: ApiProblem): string {
+    return this.say(this.headlineKey(p));
+  }
+
+  /** The sentence under the headline; never the headline twice. */
+  detail(p: ApiProblem): string {
+    if (p.status === 429) return this.say('Too many requests reached the site at once. Wait a minute, then try again.');
+    // The server did not answer, or failed: what was being read, and that nothing is lost.
+    if (p.status === 0) return this.say('The server did not answer. Nothing is lost.');
+    if (p.status >= 500) return this.say('Something went wrong on the server. Nothing is lost.');
+    return this.say(p.detail && p.detail !== p.title ? p.detail : 'Try again in a moment.');
+  }
+
+  private headlineKey(p: ApiProblem): string {
     if (p.status === 429) return 'A moment, please.';
+    if (p.status === 0 || p.status >= 500) return this.unreadable();
     switch (p.code) {
       case 'portfolio.not_found': return 'Nothing here yet.';
       case 'work.not_found': return 'No such piece of work.';
@@ -229,10 +274,9 @@ export class PageState {
     }
   }
 
-  /** The sentence under the headline; never the headline twice. */
-  detail(p: ApiProblem): string {
-    if (p.status === 429) return 'Too many requests reached the site at once. Wait a minute, then try again.';
-    return p.detail && p.detail !== p.title ? p.detail : 'Try again in a moment.';
+  /** In the reader's language; a sentence the API wrote and the dictionary does not know stays as written. */
+  private say(text: string): string {
+    return copy(text, this.site.language() ?? 'en');
   }
 
   again(): void {

@@ -202,17 +202,20 @@ function firstSentence(text: string | null | undefined): string | null {
         <div class="folio-container"><folio-platform-section /></div>
       }
     } @else if (site.problem()) {
-      <div class="folio-container"><folio-page-state [problem]="site.problem()" shape="home" /></div>
+      <div class="folio-container"><folio-page-state [problem]="site.problem()" unreadable="The portfolio could not be read just now." shape="home" /></div>
     } @else {
       <p class="folio-visually-hidden" role="status">{{ 'Loading the portfolio' | t }}</p>
       <div class="intro folio-container" aria-hidden="true">
         <div class="intro__left"><div class="pcard"><span class="pcard__img folio-skeleton"></span></div></div>
         <div class="intro__right"><div class="tcard tcard--sk">
           <span class="folio-skeleton" style="block-size: 12px; inline-size: 40%"></span>
-          <span class="folio-skeleton" style="block-size: 52px; inline-size: 100%"></span>
-          <span class="folio-skeleton" style="block-size: 52px; inline-size: 70%"></span>
-          <span class="folio-skeleton" style="block-size: 48px; inline-size: 80%"></span>
-          <span class="folio-skeleton" style="block-size: 44px; inline-size: 240px; border-radius: 10px"></span>
+          <span class="folio-skeleton" style="block-size: 46px; inline-size: 100%"></span>
+          <span class="folio-skeleton" style="block-size: 46px; inline-size: 70%"></span>
+          <span class="folio-skeleton" style="block-size: 44px; inline-size: 80%"></span>
+          <span class="intro__actions">
+            <span class="folio-skeleton" style="block-size: 44px; inline-size: 140px; border-radius: 10px"></span>
+            <span class="folio-skeleton" style="block-size: 44px; inline-size: 120px; border-radius: 10px"></span>
+          </span>
         </div></div>
       </div>
     }

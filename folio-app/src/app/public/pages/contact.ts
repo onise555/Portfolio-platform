@@ -72,7 +72,7 @@ import { TPipe } from '../copy-pipe';
         }
       </div>
     } @else {
-      <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the contact details" shape="contact" /></div>
+      <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the contact details" unreadable="The contact details could not be read just now." shape="contact" /></div>
     }
   `,
   styles: `

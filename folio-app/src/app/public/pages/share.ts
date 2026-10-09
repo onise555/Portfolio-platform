@@ -209,7 +209,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
           </section>
         }
         @default {
-          <folio-page-state [problem]="pr" [retry]="again" />
+          <folio-page-state [problem]="pr" [retry]="again" unreadable="The link could not be opened just now." />
         }
       }
     } @else {

@@ -21,7 +21,7 @@ import { TPipe } from '../copy-pipe';
     @if (site.architecture(); as a) {
       <header class="col__head">
         <h1 class="col__title">{{ 'How this site is built' | t }}</h1>
-        <p class="col__summary">{{ a.summary }}</p>
+        <p class="col__summary">{{ a.summary | t }}</p>
       </header>
 
       <section class="col__part" aria-labelledby="layers-title">
@@ -30,7 +30,7 @@ import { TPipe } from '../copy-pipe';
           @for (l of a.layers; track l.name) {
             <li class="layer">
               <b>{{ l.name }}</b>
-              <span>{{ l.responsibility }}</span>
+              <span>{{ l.responsibility | t }}</span>
               <span class="small">@if (l.dependsOn.length) {{{ 'Depends on {list}' | t: { list: l.dependsOn.join(', ') } }}} @else {{{ 'Depends on nothing' | t }}}</span>
             </li>
           }
@@ -41,7 +41,7 @@ import { TPipe } from '../copy-pipe';
         <h2 id="rules-title">{{ 'Rules the build enforces' | t }}</h2>
         <dl class="rules">
           @for (r of a.enforcedRules; track r.rule) {
-            <div class="rule"><dt>{{ r.rule }}</dt><dd>{{ r.enforcedBy }}</dd></div>
+            <div class="rule"><dt>{{ r.rule | t }}</dt><dd>{{ r.enforcedBy }}</dd></div>
           }
         </dl>
       </section>
