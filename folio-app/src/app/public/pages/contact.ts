@@ -151,7 +151,7 @@ import { TPipe } from '../copy-pipe';
     .facts dt { color: var(--folio-text-faint); }
     .facts dd { margin: 0; min-inline-size: 0; color: var(--folio-text-title); font-weight: 500; }
     .facts folio-local-time { font-size: 0.8125rem; }
-    .facts__link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; text-align: start; }
+    .facts__link { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; text-align: start; }
     @media (max-width: 599.98px) {
       .facts { gap: 8px; }
       .facts div { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 0.875rem; }
