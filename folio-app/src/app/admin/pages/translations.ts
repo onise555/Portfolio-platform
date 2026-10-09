@@ -22,7 +22,7 @@ type Known = 'reading' | 'exists' | 'none' | 'unknown';
 type Meta = { known: Known; busy: boolean; confirming: boolean; note: Note | null };
 
 type FaceDraft = { headline: string; bio: string };
-type ProfileDraft = { headline: string; bio: string; availabilityNote: string; sectionTitles: Partial<Record<string, string>>; faces: Partial<Record<string, FaceDraft>> };
+type ProfileDraft = { headline: string; bio: string; availabilityNote: string; responseTime: string; sectionTitles: Partial<Record<string, string>>; faces: Partial<Record<string, FaceDraft>> };
 type PageDraft = { title: string; blocks: Block[] };
 type ThreadDraft = { title: string; claim: string };
 /** `blocks` null: the story shows in the original; `stored`: translated blocks are on the server. */
@@ -37,7 +37,7 @@ interface Content {
 }
 
 // The domain's limits on a translation (ProfileTranslation, Page, Thread, Translation).
-const LIMITS = { headline: 120, bio: 2000, availabilityNote: 140, sectionTitle: 80, faceHeadline: 160, faceBio: 2000, pageTitle: 120, pageBlocks: 60, threadTitle: 80, threadClaim: 300, workTitle: 120, workSummary: 400 };
+const LIMITS = { headline: 120, bio: 2000, availabilityNote: 140, responseTime: 80, sectionTitle: 80, faceHeadline: 160, faceBio: 2000, pageTitle: 120, pageBlocks: 60, threadTitle: 80, threadClaim: 300, workTitle: 120, workSummary: 400 };
 
 const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: false, note: null });
 
@@ -122,6 +122,11 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="original"><span class="field__label">Availability note</span><p>{{ c.profile.availabilityNote || '—' }}</p></div>
                     <label class="field"><span class="field__label">Availability note <em>{{ d.availabilityNote.length }} of {{ limits.availabilityNote }}</em></span>
                       <input class="input" [value]="d.availabilityNote" (input)="setProfile('availabilityNote', text($event))" [attr.maxlength]="limits.availabilityNote" /></label>
+                  </div>
+                  <div class="pair">
+                    <div class="original"><span class="field__label">How soon you answer</span><p>{{ c.profile.responseTime || '—' }}</p></div>
+                    <label class="field"><span class="field__label">How soon you answer <em>{{ d.responseTime.length }} of {{ limits.responseTime }}</em></span>
+                      <input class="input" [value]="d.responseTime" (input)="setProfile('responseTime', text($event))" [attr.maxlength]="limits.responseTime" /></label>
                   </div>
                   @for (s of c.profile.sections; track s.key) {
                     <div class="pair">
@@ -477,7 +482,7 @@ export class Translations {
   threadDraft(id: string): ThreadDraft | null { return this.threads()[this.draftKey(id)] ?? null; }
   workDraft(id: string): WorkDraft | null { return this.works()[this.draftKey(id)] ?? null; }
 
-  setProfile(key: 'headline' | 'bio' | 'availabilityNote', value: string): void {
+  setProfile(key: 'headline' | 'bio' | 'availabilityNote' | 'responseTime', value: string): void {
     const id = this.content()?.profile.id;
     if (!id) return;
     const k = this.draftKey(id);
@@ -544,12 +549,13 @@ export class Translations {
     try {
       if (kind === 'profile') {
         if (this.profiles()[k]) return;
-        this.profiles.update(d => ({ ...d, [k]: { headline: '', bio: '', availabilityNote: '', sectionTitles: {}, faces: {} } }));
+        this.profiles.update(d => ({ ...d, [k]: { headline: '', bio: '', availabilityNote: '', responseTime: '', sectionTitles: {}, faces: {} } }));
         this.patchMeta('profile', id, { known: 'reading' }, lang);
         const found = (await firstValueFrom(this.api.profileTranslations(id))).find(t => t.language === lang);
         if (found) {
           this.profiles.update(d => ({ ...d, [k]: {
             headline: found.headline ?? '', bio: found.bio ?? '', availabilityNote: found.availabilityNote ?? '',
+            responseTime: found.responseTime ?? '',
             sectionTitles: { ...found.sectionTitles },
             faces: Object.fromEntries(Object.entries(found.faces ?? {}).map(([slug, w]) => [slug, { headline: w.headline ?? '', bio: w.bio ?? '' }]))
           } }));
@@ -611,16 +617,17 @@ export class Translations {
       if (headline || bio) faces[slug] = { headline, bio };
     }
     const problem =
-      !d.headline.trim() && !d.bio.trim() && !d.availabilityNote.trim() && !Object.keys(sectionTitles).length && !Object.keys(faces).length
+      !d.headline.trim() && !d.bio.trim() && !d.availabilityNote.trim() && !d.responseTime.trim() && !Object.keys(sectionTitles).length && !Object.keys(faces).length
         ? 'A translation has to say something: a headline, a bio, a note, a section title or a face’s words.'
         : d.headline.length > LIMITS.headline ? `The headline is at most ${LIMITS.headline} characters.`
         : d.bio.length > LIMITS.bio ? `The bio is at most ${LIMITS.bio} characters.`
         : d.availabilityNote.length > LIMITS.availabilityNote ? `The availability note is at most ${LIMITS.availabilityNote} characters.`
+        : d.responseTime.trim().length > LIMITS.responseTime ? `How soon you answer is at most ${LIMITS.responseTime} characters.`
         : null;
     await this.write('profile', id, problem, async lang => {
       await firstValueFrom(this.api.setProfileTranslation(id, lang, {
         headline: d.headline.trim() || null, bio: d.bio.trim() || null,
-        availabilityNote: d.availabilityNote.trim() || null, sectionTitles, faces
+        availabilityNote: d.availabilityNote.trim() || null, responseTime: d.responseTime.trim() || null, sectionTitles, faces
       }));
       this.content.update(x => x && ({ ...x, profile: { ...x.profile, translations: add(x.profile.translations, lang) } }));
     });
@@ -646,7 +653,7 @@ export class Translations {
     await this.erase('profile', id, async lang => {
       await firstValueFrom(this.api.removeProfileTranslation(id, lang));
       this.content.update(x => x && ({ ...x, profile: { ...x.profile, translations: drop(x.profile.translations, lang) } }));
-      this.profiles.update(d => ({ ...d, [`${id}|${lang}`]: { headline: '', bio: '', availabilityNote: '', sectionTitles: {}, faces: {} } }));
+      this.profiles.update(d => ({ ...d, [`${id}|${lang}`]: { headline: '', bio: '', availabilityNote: '', responseTime: '', sectionTitles: {}, faces: {} } }));
     });
   }
 

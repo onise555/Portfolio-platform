@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
 import { PortfolioApi, problemText } from '../../core/api/portfolio-api';
@@ -46,12 +47,12 @@ export type NoteMode = 'note' | 'reference';
  */
 @Component({
   selector: 'folio-contact-forms',
-  imports: [ReactiveFormsModule, Icon, Turnstile, RouterLink, TPipe],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, Icon, Turnstile, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (part() !== 'cv' && policy().acceptsFeedback) {
-      <section class="block" aria-labelledby="note-title">
-        <h2 class="block__title" [class.block__title--card]="simple()" id="note-title">{{ simple() ? (mode() === 'reference' ? ('A reference' | t) : ('Write to me' | t)) : 'Write to me' }}</h2>
+      <section class="block" [class.block--plain]="plain()" aria-labelledby="note-title">
+        <h2 class="block__title" [class.block__title--card]="simple()" [class.folio-visually-hidden]="plain()" id="note-title">{{ simple() ? (mode() === 'reference' ? ('A reference' | t) : ('Write to me' | t)) : 'Write to me' }}</h2>
 
         @if (noteState() === 'sent') {
           <div class="done" role="status" tabindex="-1" #noteDone>
@@ -86,38 +87,62 @@ export type NoteMode = 'note' | 'reference';
 
             <div class="pair">
               <div class="folio-field">
-                <label class="folio-field__label" for="note-name">{{ 'Your name' | t }} @if (policy().allowsAnonymous) { <span class="opt">{{ 'optional' | t }}</span> }</label>
+                <label class="folio-field__label" for="note-name">{{ (plain() ? 'Name' : 'Your name') | t }} @if (policy().allowsAnonymous) { <span class="opt">{{ 'optional' | t }}</span> }</label>
                 <input id="note-name" class="folio-input" type="text" formControlName="authorName" autocomplete="name" [attr.maxlength]="80"
+                       [placeholder]="plain() ? ('Your name' | t) : ''"
                        [attr.aria-invalid]="bad(note.controls.authorName) || null" [attr.aria-describedby]="bad(note.controls.authorName) ? 'note-name-error' : null" />
                 @if (bad(note.controls.authorName)) { <p class="folio-field__error" id="note-name-error">{{ 'Your name, please - this site does not take anonymous notes.' | t }}</p> }
               </div>
-              <div class="folio-field">
-                <label class="folio-field__label" for="note-context">{{ 'Your role, company' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
-                <input id="note-context" class="folio-input" type="text" formControlName="authorContext" autocomplete="organization-title" [attr.maxlength]="120"
-                       [placeholder]="'Producer, Harbour Films' | t" />
-              </div>
-            </div>
-
-            <div class="folio-field">
-              <label class="folio-field__label" for="note-email">{{ 'Email' | t }} @if (emailOptional()) { <span class="opt">{{ 'optional' | t }}</span> }</label>
-              <input id="note-email" class="folio-input" type="email" formControlName="authorEmail" autocomplete="email" [attr.maxlength]="254"
-                     [attr.aria-invalid]="bad(note.controls.authorEmail) || null"
-                     [attr.aria-describedby]="bad(note.controls.authorEmail) ? 'note-email-error' : 'note-email-help'" />
-              @if (bad(note.controls.authorEmail)) {
-                <p class="folio-field__error" id="note-email-error">{{ (note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.') | t }}</p>
+              @if (plain()) {
+                <ng-container *ngTemplateOutlet="emailField" />
               } @else {
-                <p class="folio-field__help" id="note-email-help">{{ 'So the answer has somewhere to go.' | t }}</p>
+                <div class="folio-field">
+                  <label class="folio-field__label" for="note-context">{{ 'Your role, company' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
+                  <input id="note-context" class="folio-input" type="text" formControlName="authorContext" autocomplete="organization-title" [attr.maxlength]="120"
+                         [placeholder]="'Producer, Harbour Films' | t" />
+                </div>
               }
             </div>
 
+            @if (!plain()) { <ng-container *ngTemplateOutlet="emailField" /> }
+
+            <ng-template #emailField>
+              <div class="folio-field">
+                <label class="folio-field__label" for="note-email">{{ 'Email' | t }} @if (emailOptional()) { <span class="opt">{{ 'optional' | t }}</span> }</label>
+                <input id="note-email" class="folio-input" type="email" formControlName="authorEmail" autocomplete="email" [attr.maxlength]="254"
+                       [placeholder]="plain() ? 'you@company.com' : ''"
+                       [attr.aria-invalid]="bad(note.controls.authorEmail) || null"
+                       [attr.aria-describedby]="bad(note.controls.authorEmail) ? 'note-email-error' : (plain() ? null : 'note-email-help')" />
+                @if (bad(note.controls.authorEmail)) {
+                  <p class="folio-field__error" id="note-email-error">{{ (note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.') | t }}</p>
+                } @else if (!plain()) {
+                  <p class="folio-field__help" id="note-email-help">{{ 'So the answer has somewhere to go.' | t }}</p>
+                }
+              </div>
+            </ng-template>
+
+            <!-- The sheet's "What is it about?": which of the owner's faces, or something else. -->
+            @if (plain() && faces().length > 1) {
+              <div class="folio-field">
+                <label class="folio-field__label" for="note-face">{{ 'What is it about?' | t }}</label>
+                <span class="folio-select-wrap">
+                  <select id="note-face" class="folio-select" formControlName="face">
+                    @for (f of faces(); track f.slug) { <option [value]="f.slug">{{ f.title }}</option> }
+                    <option value="">{{ 'Something else' | t }}</option>
+                  </select>
+                </span>
+              </div>
+            }
+
             <div class="folio-field">
-              <label class="folio-field__label" for="note-body">{{ (mode() === 'reference' ? 'Your reference' : 'Message') | t }}</label>
+              <label class="folio-field__label" [class.label--split]="plain()" for="note-body">{{ (mode() === 'reference' ? 'Your reference' : 'Message') | t }}@if (plain()) { <span class="opt">{{ 'a few lines are enough' | t }}</span> }</label>
               <textarea id="note-body" class="folio-textarea" formControlName="body" rows="6" [attr.maxlength]="2000"
+                        [placeholder]="plain() ? ('What are you building, and when?' | t) : ''"
                         [attr.aria-invalid]="bad(note.controls.body) || null"
-                        [attr.aria-describedby]="bad(note.controls.body) ? 'note-body-error' : 'note-body-help'"></textarea>
+                        [attr.aria-describedby]="bad(note.controls.body) ? 'note-body-error' : (plain() ? null : 'note-body-help')"></textarea>
               @if (bad(note.controls.body)) {
                 <p class="folio-field__error" id="note-body-error">{{ (note.controls.body.hasError('required') ? 'Write a few words first.' : 'A little more, please - ten characters at least.') | t }}</p>
-              } @else {
+              } @else if (!plain()) {
                 <p class="folio-field__help" id="note-body-help">{{ 'Ten characters at least, two thousand at most.' | t }}</p>
               }
             </div>
@@ -164,11 +189,17 @@ export type NoteMode = 'note' | 'reference';
               <p class="folio-field__error form__problem" role="alert"><folio-icon name="alert" />{{ noteProblemText() }}</p>
             }
 
-            <div class="form__actions">
+            <div class="form__actions" [class.form__actions--full]="plain()">
               <button class="folio-button folio-button--primary" type="submit" [disabled]="noteState() === 'sending'" [attr.aria-busy]="noteState() === 'sending' || null">
-                @if (noteState() !== 'sending') { <folio-icon name="send" /> }
-                {{ noteState() === 'sending' ? 'Sending' : mode() === 'reference' ? ('Send the reference' | t) : ('Send the note' | t) }}
+                @if (plain()) {
+                  {{ noteState() === 'sending' ? ('Sending' | t) : ('Send message' | t) }}
+                  @if (noteState() !== 'sending') { <folio-icon name="arrow" /> }
+                } @else {
+                  @if (noteState() !== 'sending') { <folio-icon name="send" /> }
+                  {{ noteState() === 'sending' ? ('Sending' | t) : mode() === 'reference' ? ('Send the reference' | t) : ('Send the note' | t) }}
+                }
               </button>
+              @if (plain()) { <p class="form__hint">{{ 'No account needed. Kept: the message, how to answer it, and the country it came from.' | t }}</p> }
             </div>
           </form>
         }
@@ -318,6 +349,13 @@ export type NoteMode = 'note' | 'reference';
     .check folio-icon, .form__problem folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
     .form__problem { display: flex; gap: 6px; align-items: flex-start; font-size: var(--folio-step--1); }
     .form__actions { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    /* The Contact page's note, as the sheet sets it: 18 apart, the button the card's width. */
+    .block--plain .form { gap: 18px; }
+    .form__actions--full { display: grid; gap: 10px; }
+    .form__actions--full .folio-button { inline-size: 100%; }
+    .form__hint { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--folio-text-faint); }
+    .label--split { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .label--split .opt { margin-inline-start: 0; }
 
     /* The honeypot: out of sight and out of the tab order, but in the DOM a script reads. */
     .trap { position: absolute; inset-inline-start: -10000px; inline-size: 1px; block-size: 1px; overflow: hidden; }
@@ -360,6 +398,7 @@ export class ContactForms {
     body: ['', [Validators.required, Validators.minLength(10)]],
     rating: [null as number | null],
     consentsToPublication: [false],
+    face: [''],
     website: ['']
   });
 
@@ -396,6 +435,12 @@ export class ContactForms {
   readonly emailOptional = computed(() => this.policy().allowsAnonymous);
   readonly hasEmail = computed(() => !!this.portfolio().contact.email);
 
+  /** The Contact page's plain note - the sheet's form - rather than a reference or the full form. */
+  readonly plain = computed(() => this.simple() && this.mode() === 'note');
+
+  /** The owner's faces, in their order and the reader's language, for "What is it about?". */
+  readonly faces = computed(() => this.site.professions().map(f => ({ slug: f.slug, title: f.title })));
+
   /** Chosen by the reader; a link from a case study opens on a reference. */
   private readonly chosen = signal<NoteMode | null>(null);
   readonly mode = computed<NoteMode>(() => this.chosen() ?? (this.about() ? 'reference' : 'note'));
@@ -429,6 +474,12 @@ export class ContactForms {
       c.consentsToPublication.setValidators(reference ? [Validators.requiredTrue] : []);
       for (const ctl of [c.authorName, c.authorEmail, c.rating, c.consentsToPublication]) ctl.updateValueAndValidity({ emitEvent: false });
     });
+    // "What is it about?" opens on the face the reader is looking at, until they choose.
+    effect(() => {
+      const face = this.site.profession()?.slug;
+      const c = this.note.controls.face;
+      if (face && c.pristine && !c.value) c.setValue(face, { emitEvent: false });
+    });
     // Sent: focus moves to the confirmation, so a screen reader hears it and the keyboard is not lost.
     effect(() => { if (this.noteState() === 'sent') setTimeout(() => this.noteDoneEl()?.nativeElement.focus()); });
     effect(() => { if (this.cvState() === 'sent') setTimeout(() => this.cvDoneEl()?.nativeElement.focus()); });
@@ -442,12 +493,13 @@ export class ContactForms {
   /** Bumped on every change to the note, so what is computed from its fields follows them. */
   private readonly formValue = signal(0);
 
-  /** "You may quote this on the site, with my name." - the name only when there is one to quote. */
+  /** "You may quote this on the site, with my name." - the name only when there is one to quote; in the reader's language. */
   readonly consentLabel = computed(() => {
     this.formValue();
+    this.site.language();
     const named = !!this.note.controls.authorName.value.trim();
     const where = this.mode() === 'reference' ? 'You may show this on the site' : 'You may quote this on the site';
-    return named ? `${where}, with my name.` : `${where}.`;
+    return copy(named ? `${where}, with my name.` : `${where}.`, this.site.language() ?? 'en');
   });
 
   /** A field says what is wrong once it has been left, or once a send was tried. */
@@ -509,6 +561,8 @@ export class ContactForms {
       body: v.body,
       rating: reference ? v.rating ?? null : null,
       consentsToPublication: v.consentsToPublication,
+      // Which face it is about - only the plain note asks, and only an owner with more than one.
+      face: this.plain() && this.faces().length > 1 ? v.face || null : null,
       website: v.website || null,
       formOpenedAt: this.openedAt,
       turnstileToken: this.noteToken()

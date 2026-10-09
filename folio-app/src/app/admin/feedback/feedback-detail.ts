@@ -184,7 +184,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
                 <dt>Author</dt><dd>{{ f.content.authorName }}</dd>
                 <dt>Email</dt><dd>{{ f.authorEmail || 'Not given' }}</dd>
                 @if (f.content.authorContext) { <dt>Role</dt><dd>{{ f.content.authorContext }}</dd> }
-                <dt>About</dt><dd>@if (f.content.workItemId) { <a [routerLink]="['/admin/work', f.content.workItemId]">{{ f.workTitle || 'a piece of work' }}</a> } @else { the portfolio }</dd>
+                <dt>About</dt><dd>@if (f.content.workItemId) { <a [routerLink]="['/admin/work', f.content.workItemId]">{{ f.workTitle || 'a piece of work' }}</a> } @else if (f.faceTitle) { {{ f.faceTitle }} } @else { the portfolio }</dd>
                 <dt>Arrived by</dt><dd>{{ source(f.source) }}</dd>
                 @if (f.conversationId) { <dt>Conversation</dt><dd><a [routerLink]="['/admin/studio/assistant']" [queryParams]="{ conversation: f.conversationId }">Read it</a></dd> }
                 <dt>Country</dt><dd>{{ f.country || '—' }}</dd>

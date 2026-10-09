@@ -20,7 +20,7 @@ type Note = { text: string; bad: boolean } | null;
 /** A face as the form edits it: `slugTouched` stops its link name following the title once edited by hand. */
 interface FaceDraft extends Profession { slugTouched: boolean; }
 
-const PROFILE_DEFAULTS = { fullName: '', headline: '', bio: '', location: '', availability: 'OpenToBoth', availabilityNote: '' };
+const PROFILE_DEFAULTS = { fullName: '', headline: '', bio: '', location: '', availability: 'OpenToBoth', availabilityNote: '', responseTime: '' };
 const MAX_FACES = 8;
 const MAX_FACE_PRACTICES = 8;
 
@@ -81,6 +81,8 @@ const MAX_FACE_PRACTICES = 8;
             </select></label>
           <label class="field"><span class="field__label">Availability note <em>"From October 2026"</em></span><input class="input" formControlName="availabilityNote" /></label>
         </div>
+        <label class="field"><span class="field__label">How soon you answer <em>"Two days, usually sooner" - Contact lists it under Answers in; empty says nothing</em></span>
+          <input class="input" formControlName="responseTime" maxlength="80" /></label>
         <div class="actions">
           <button class="button" type="submit" [disabled]="profile.invalid || !profileDirty() || busy() === 'profile'">Save the profile</button>
           @if (profileDirty()) { <button class="button button--quiet" type="button" (click)="discardProfile()" [disabled]="busy() === 'profile'">Discard changes</button> }
@@ -216,7 +218,8 @@ export class ProfileEditor {
     bio: [''],
     location: [''],
     availability: ['OpenToBoth'],
-    availabilityNote: ['']
+    availabilityNote: [''],
+    responseTime: ['', Validators.maxLength(80)]
   });
   private readonly profileValue = toSignal(this.profile.valueChanges, { initialValue: this.profile.getRawValue() });
   private readonly savedProfile = signal({ ...PROFILE_DEFAULTS, avatarId: null as string | null });
@@ -291,7 +294,8 @@ export class ProfileEditor {
       this.disciplines.set([...disciplines].sort((a, b) => a.order - b.order));
       const saved = {
         fullName: c.fullName, headline: c.headline ?? '', bio: c.bio ?? '', location: c.location ?? '',
-        availability: c.availability, availabilityNote: c.availabilityNote ?? '', avatarId: c.avatarId ?? null
+        availability: c.availability, availabilityNote: c.availabilityNote ?? '', responseTime: c.responseTime ?? '',
+        avatarId: c.avatarId ?? null
       };
       this.savedProfile.set(saved);
       this.discardProfile();
@@ -329,7 +333,8 @@ export class ProfileEditor {
     await this.run('profile', async () => {
       await firstValueFrom(this.api.updateProfile(id, {
         fullName: v.fullName, headline: v.headline || null, bio: v.bio || null, location: v.location || null,
-        availability: v.availability, availabilityNote: v.availabilityNote || null, avatarId
+        availability: v.availability, availabilityNote: v.availabilityNote || null,
+        responseTime: v.responseTime.trim() || null, avatarId
       }));
       this.savedProfile.set({ ...v, avatarId });
       return 'Saved.';

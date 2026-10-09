@@ -4799,6 +4799,8 @@ export interface components {
             answer?: string | null;
             /** Format: date-time */
             answeredAt?: string | null;
+            face?: string | null;
+            faceTitle?: string | null;
         };
         FeedbackAdminDtoPage: {
             items: components["schemas"]["FeedbackAdminDto"][];
@@ -5573,6 +5575,7 @@ export interface components {
             feedbackPolicy?: components["schemas"]["FeedbackPolicyDto"] | null;
             language?: string | null;
             translations?: string[] | null;
+            responseTime?: string | null;
         };
         PortfolioSeoRequest: {
             metaTitle?: string | null;
@@ -5628,6 +5631,7 @@ export interface components {
             faces?: {
                 [key: string]: components["schemas"]["FaceTranslationDto"];
             } | null;
+            responseTime?: string | null;
         };
         ProfileTranslationRequest: {
             headline?: string | null;
@@ -5639,6 +5643,7 @@ export interface components {
             faces?: {
                 [key: string]: components["schemas"]["FaceTranslationDto"];
             } | null;
+            responseTime?: string | null;
         };
         ProvenanceFacetDto: {
             steps: components["schemas"]["GenerationStepDto"][];
@@ -6116,6 +6121,7 @@ export interface components {
             /** Format: date-time */
             formOpenedAt?: string | null;
             turnstileToken?: string | null;
+            face?: string | null;
         };
         SuiteResultDto: {
             suite: string;
@@ -6371,6 +6377,7 @@ export interface components {
             location?: string | null;
             availability: string;
             availabilityNote?: string | null;
+            responseTime?: string | null;
         };
         UpdateShareLinkRequest: {
             label: string;

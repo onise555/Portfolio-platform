@@ -420,6 +420,8 @@ export class FeedbackInbox {
   /** What it is about: a piece by its title, else where it came from. */
   about(f: FeedbackAdmin): string {
     if (f.workTitle) return `About ${f.workTitle}`;
+    // A note from the Contact form names the face it is about.
+    if (f.faceTitle) return `About ${f.faceTitle}`;
     return f.source !== 'Visitor' ? sourceLabel(f.source) : '';
   }
 
