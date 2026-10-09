@@ -18549,7 +18549,9 @@ export interface operations {
     };
     PreviewWork: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -18571,7 +18573,9 @@ export interface operations {
     };
     PreviewProfile: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -18593,7 +18597,9 @@ export interface operations {
     };
     PreviewWorkItem: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -18638,7 +18644,9 @@ export interface operations {
     };
     PreviewWorkApi: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -18660,7 +18668,9 @@ export interface operations {
     };
     PreviewProfileApi: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;
@@ -18682,7 +18692,9 @@ export interface operations {
     };
     PreviewWorkItemApi: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 token: string;

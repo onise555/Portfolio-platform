@@ -17,7 +17,9 @@ export function copy(
   params?: Readonly<Record<string, string | number | null | undefined>>
 ): string {
   if (!key) return '';
-  const text = language === 'ka' ? KA[key] ?? key : key;
+  // The keys keep a plain spaced hyphen for a pause in a sentence; the reader is shown the dash
+  // the sheet sets, as the Georgian values already write it.
+  const text = language === 'ka' ? KA[key] ?? key : key.replace(/ - /g, ' — ');
   // "{name}" in either language takes the value given; Georgian may put it somewhere else.
   return params ? text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? '')) : text;
 }
@@ -374,17 +376,17 @@ export const KA: Record<string, string> = {
   'For a client': 'კლიენტისთვის',
   'For you': 'თქვენთვის',
   'Draft preview': 'მონახაზის გადახედვა',
-  'This is how the piece reads before it is published - only this link opens it.': 'ასე იკითხება ნამუშევარი გამოქვეყნებამდე - მას მხოლოდ ეს ბმული ხსნის.',
+  'This is how the piece reads before it is published - only this link opens it.': 'ასე იკითხება ნამუშევარი გამოქვეყნებამდე — მას მხოლოდ ეს ბმული ხსნის.',
   'Open the piece': 'ნამუშევრის გახსნა',
   'A draft preview, made from the editor. It is not listed anywhere': 'მონახაზის გადახედვა, რედაქტორიდან შექმნილი. ის არსად არ ჩანს',
   'About this link': 'ამ ბმულის შესახებ',
   'Open the highlighted': 'მონიშნულის გახსნა',
   'See the highlighted': 'მონიშნულის ნახვა',
-  'One piece is highlighted for you - start there.': 'თქვენთვის ერთი ნამუშევარია მონიშნული - დაიწყეთ მისით.',
-  '{n} pieces are highlighted for you - start there.': 'თქვენთვის {n} ნამუშევარია მონიშნული - დაიწყეთ მათით.',
+  'One piece is highlighted for you - start there.': 'თქვენთვის ერთი ნამუშევარია მონიშნული — დაიწყეთ მისით.',
+  '{n} pieces are highlighted for you - start there.': 'თქვენთვის {n} ნამუშევარია მონიშნული — დაიწყეთ მათით.',
   'The link works for one more day.': 'ბმული კიდევ ერთი დღე იმუშავებს.',
   'The link works for {n} more days.': 'ბმული კიდევ {n} დღე იმუშავებს.',
-  'Each opening is counted - when, from which country, and which pieces were read. No cookies, and nothing that names you.': 'ყოველი გახსნა ითვლება - როდის, რომელი ქვეყნიდან და რომელი ნამუშევრები წაიკითხეს. ქუქიების გარეშე და ისე, რომ თქვენი ვინაობა არ ჩანს.',
+  'Each opening is counted - when, from which country, and which pieces were read. No cookies, and nothing that names you.': 'ყოველი გახსნა ითვლება — როდის, რომელი ქვეყნიდან და რომელი ნამუშევრები წაიკითხეს. ქუქიების გარეშე და ისე, რომ თქვენი ვინაობა არ ჩანს.',
   'Sent by {name}': 'გამომგზავნი: {name}',
   'Sent by {name}. This page was made for you and is not listed anywhere': 'გამომგზავნი: {name}. ეს გვერდი თქვენთვის შეიქმნა და არსად არ ჩანს',
   '; it stays open until {date}': '; ღიად დარჩება {date}-მდე',

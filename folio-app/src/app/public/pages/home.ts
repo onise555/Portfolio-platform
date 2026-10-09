@@ -62,8 +62,10 @@ function firstSentence(text: string | null | undefined): string | null {
           </div>
           <!-- On a phone the name, the face and the availability stand beside the portrait; the card says them above 600px. -->
           <div class="intro__id">
-            <p class="intro__who"><b>{{ p.fullName }}</b>@if (site.profession(); as f) { <span>{{ f.title }}</span> }</p>
-            @if (p.location) { <p class="intro__city">{{ p.location }}</p> }
+            <p class="intro__who"><b>{{ p.fullName }}</b></p>
+            @if (site.profession() || p.location) {
+              <p class="intro__city">@if (site.profession(); as f) {<span>{{ f.title }}</span>}@if (p.location) {<span>{{ p.location }}</span>}</p>
+            }
             <p class="intro__free intro__free--short" [class.intro__free--closed]="!open()"><i class="intro__dot" aria-hidden="true"></i>{{ open() ? ('Open to work' | t) : ('Not available' | t) }}</p>
           </div>
           @if (socials().length) {
@@ -294,7 +296,9 @@ function firstSentence(text: string | null | undefined): string | null {
     .intro__free--closed .intro__dot { background: var(--folio-text-faint); box-shadow: none; }
     .intro__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .intro__faces-label { margin-inline-end: 4px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    /* The sheet's phone line under the name: the face, then the city - "Fullstack · Tbilisi, Georgia". */
     .intro__city { margin: 0; font-size: 0.9375rem; color: var(--folio-text-muted); }
+    .intro__city > * + *::before { content: '·'; margin-inline: 6px; }
 
     /* ---- the phone: one screen -------------------------------------------------------------
        The portrait is a 96px tile beside the name, the face and the availability; the thesis sits

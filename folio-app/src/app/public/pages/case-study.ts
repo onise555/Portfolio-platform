@@ -461,7 +461,7 @@ export class CaseStudy {
     combineLatest([toObservable(this.request), toObservable(this.attempt)]).pipe(
       switchMap(([{ slug, token, lang }]) =>
         slug
-          ? (token ? this.api.shareWorkItem(token, slug) : this.api.workItem(this.site.slug, slug, lang)).pipe(
+          ? (token ? this.api.shareWorkItem(token, slug, lang) : this.api.workItem(this.site.slug, slug, lang)).pipe(
               map(item => ({ item: item as WorkItem | null, problem: null as ApiProblem | null })),
               catchError((problem: ApiProblem) => of({ item: null as WorkItem | null, problem })),
               startWith({ item: null as WorkItem | null, problem: null as ApiProblem | null })
@@ -667,7 +667,7 @@ export class CaseStudy {
   private readonly index = toSignal(
     toObservable(computed(() => ({ token: this.token(), lang: this.site.language() }))).pipe(
       switchMap(({ token, lang }) =>
-        (token ? this.api.shareWork(token) : this.api.work(this.site.slug, {}, 1, 100, lang).pipe(map(p => p.items))).pipe(
+        (token ? this.api.shareWork(token, lang) : this.api.work(this.site.slug, {}, 1, 100, lang).pipe(map(p => p.items))).pipe(
           catchError(() => of([] as WorkItemSummary[]))
         )
       )

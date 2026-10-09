@@ -62,18 +62,22 @@ export class PortfolioApi {
     return this.get<ShareLinkOpened>(`${this.share}/${token}`);
   }
 
-  /** The same DTO as Home, with the link's lens and filter applied and its own headline and bio. */
-  sharePortfolio(token: string): Observable<PublicPortfolio> {
-    return this.get<PublicPortfolio>(`${this.share}/${token}/portfolio`);
+  /**
+   * The same DTO as Home, with the link's lens and filter applied and its own headline and bio.
+   * `language` is the translation asked for, as on the public reads; the three share reads take
+   * it, and opening the link does not - a change of language is not another view.
+   */
+  sharePortfolio(token: string, language?: string | null): Observable<PublicPortfolio> {
+    return this.get<PublicPortfolio>(`${this.share}/${token}/portfolio`, lang(language));
   }
 
   /** What this link may reach - drafts included only when it says so. */
-  shareWork(token: string): Observable<WorkItemSummary[]> {
-    return this.get<WorkItemSummary[]>(`${this.share}/${token}/work`);
+  shareWork(token: string, language?: string | null): Observable<WorkItemSummary[]> {
+    return this.get<WorkItemSummary[]>(`${this.share}/${token}/work`, lang(language));
   }
 
-  shareWorkItem(token: string, workSlug: string): Observable<WorkItem> {
-    return this.get<WorkItem>(`${this.share}/${token}/work/${workSlug}`);
+  shareWorkItem(token: string, workSlug: string, language?: string | null): Observable<WorkItem> {
+    return this.get<WorkItem>(`${this.share}/${token}/work/${workSlug}`, lang(language));
   }
 
   /**
