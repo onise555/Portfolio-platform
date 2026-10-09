@@ -277,7 +277,7 @@ export interface OrbitItem {
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       color: var(--folio-text-title);
-      font-size: 0.78125rem;
+      font-size: var(--folio-text-meta);
       font-weight: 500;
     }
     .orbit__label {

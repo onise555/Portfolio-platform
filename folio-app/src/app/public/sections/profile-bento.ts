@@ -118,7 +118,7 @@ interface Row { key: string; title: string; line: string; date: string; mark: Me
     .lnk:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 6px; }
     .lnk--s { font-size: 0.875rem; }
     .lnk--s folio-icon { inline-size: 16px; block-size: 16px; }
-    .meta { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .meta { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
     /* ---- the bento: twelve columns, every part a card ----------------------------------------- */
     .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }

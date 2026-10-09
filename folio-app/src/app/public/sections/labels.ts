@@ -162,7 +162,7 @@ export function workKind(facets: readonly string[]): string | null {
 
 /** A length among a piece's facts - "11 min", "2 min", "15 minutes", "1:30", "48 h" - or null. */
 export function workLength(facts: readonly string[] | null | undefined): string | null {
-  return (facts ?? []).find(f => /^\d+(?:[.,]\d+)?\s?(?:s|sec|min|mins|minutes?|h|hrs?|hours?)/i.test(f.trim()) || /^\d{1,2}:\d{2}(?::\d{2})?$/.test(f.trim()))?.trim() ?? null;
+  return (facts ?? []).find(f => /^\d+(?:[.,]\d+)?\s?(?:s|sec|min|mins|minutes?|h|hrs?|hours?)\b/i.test(f.trim()) || /^\d{1,2}:\d{2}(?::\d{2})?$/.test(f.trim()))?.trim() ?? null;
 }
 
 /**

@@ -400,7 +400,7 @@ import { TPipe } from '../copy-pipe';
     .sheet__face.is-on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }
 
     .sheet__foot { display: grid; gap: 8px; justify-items: start; align-self: end; padding-block-start: 24px; }
-    .sheet__time { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .sheet__time { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .sheet__email { color: var(--folio-text-title); font-weight: 500; overflow-wrap: anywhere; text-decoration: none; }
   `
 })

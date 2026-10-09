@@ -81,7 +81,7 @@ export class CoverFrame {
     .piece__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; }
     .piece__cover { margin-block-end: var(--folio-space-2); }
     .piece__link:hover .piece__cover ::ng-deep img { scale: var(--folio-hover-scale); }
-    .piece__meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
+    .piece__meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
     .piece__meta span + span::before { content: '·'; margin-inline-end: 8px; }
     .piece__cross { color: var(--folio-text-muted); font-weight: 500; }
     .piece__title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }

@@ -42,6 +42,9 @@
 .vt-in-place::view-transition-old(root) { animation: folio-page-out 180ms var(--folio-ease) both; }
 .vt-in-place::view-transition-new(root) { animation: folio-fade-in 180ms var(--folio-ease) both; }
 @keyframes folio-fade-in { from { opacity: 0; } }
+/* ...and the browser does not shift the scroll to hold some other element still while the card eases
+   to its new height: the page stays exactly where the reader had it. */
+.vt-in-place, .vt-in-place body { overflow-anchor: none; }
 
 /*
  * Light or dark: the sheet's dusk and dawn. The new theme rises from the bottom with a slanted

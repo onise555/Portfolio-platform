@@ -122,6 +122,36 @@
 }
 
 @media (min-width: 601px) { :root { --folio-gutter: 32px; --folio-header-height: 64px; } }
+
+/*
+ * The v13 sheet's type, step by step (.display .h1 .h2 .h3 .lead, the body and the mono meta):
+ * one size above 900px, one to 900, one to 600 - never a size in between. A page sets its titles
+ * and its reading text with these, so a heading is the same size on every page at one width.
+ *
+ *               desktop  tablet  phone
+ *   display       56       40     30
+ *   h1            44       34     28
+ *   h2            30       26     22
+ *   h3            22       20     18
+ *   lead          19      17.5    16
+ *   body          17       17    15.5
+ *   meta         12.5     12.5   11.5
+ */
+:root {
+  --folio-type-display: 3.5rem;
+  --folio-type-h1: 2.75rem;
+  --folio-type-h2: 1.875rem;
+  --folio-type-h3: 1.375rem;
+  --folio-type-lead: 1.1875rem;
+  --folio-type-body: 1.0625rem;
+  --folio-text-meta: 0.78125rem;
+}
+@media (max-width: 900px) {
+  :root { --folio-type-display: 2.5rem; --folio-type-h1: 2.125rem; --folio-type-h2: 1.625rem; --folio-type-h3: 1.25rem; --folio-type-lead: 1.09375rem; }
+}
+@media (max-width: 600px) {
+  :root { --folio-type-display: 1.875rem; --folio-type-h1: 1.75rem; --folio-type-h2: 1.375rem; --folio-type-h3: 1.125rem; --folio-type-lead: 1rem; --folio-type-body: 0.96875rem; --folio-text-meta: 0.71875rem; }
+}
 @media (min-width: 960px) {
   :root { --folio-section: 80px; --folio-section-lead: 96px; }
 }

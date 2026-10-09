@@ -77,7 +77,7 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
     .boards { display: grid; gap: 20px; scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
     .boards__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); }
     .boards__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; color: var(--folio-text-title); }
-    .boards__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .boards__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .boards__tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .boards__count { font-family: var(--folio-font-mono); font-size: 0.6875rem; opacity: 0.7; }
     .boards__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }

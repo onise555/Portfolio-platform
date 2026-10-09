@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
-  ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, viewChild
+  ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand, Icon, Ring, RingItem } from 'design';
@@ -83,30 +83,20 @@ function firstSentence(text: string | null | undefined): string | null {
         </div>
 
         <div class="intro__right">
-          <div class="tcard">
+          <!-- A change of face: the card keeps its top, its height eases from the old words to the
+               new (resizeOnFace), and the words fade in where they stand. -->
+          <div class="tcard" #tcard [class.tcard--swap]="faceSwapped()">
             <!-- The sheet's line over the words: the face, the role its headline opens with, the city.
                  The name is the portrait's caption already. -->
-            <!-- Each line stands over every face's version of itself, unseen, so the card is as tall as
-                 its longest face on all of them: a change of face swaps the words in place, and the
-                 card, the chips under it and the page below do not move. -->
-            <div class="intro__steady intro__steady--who">
-              <p class="intro__who">
-                <b>{{ site.profession()?.title || p.fullName }}</b>
-                @if (role(); as r) { <span>{{ r }}</span> }
-                @if (p.location) { <span class="intro__city-on-card">{{ p.location }}</span> }
-              </p>
-              @for (v of variants(); track $index) {
-                <p class="intro__who intro__ghost" aria-hidden="true"><b>{{ v.title }}</b>@if (v.role) { <span>{{ v.role }}</span> }@if (p.location) { <span class="intro__city-on-card">{{ p.location }}</span> }</p>
-              }
-            </div>
-            <div class="intro__steady">
-              <h1 class="intro__thesis" id="intro-title" [style.view-transition-name]="'profession-headline'">{{ thesis() }}</h1>
-              @for (v of variants(); track $index) { <p class="intro__thesis intro__ghost" aria-hidden="true">{{ v.thesis }}</p> }
-            </div>
-            @if (lede() || hasLede()) {
-              <div class="intro__steady">
+            @for (face of [site.profession()?.slug ?? '']; track face) {
+              <div class="intro__words">
+                <p class="intro__who">
+                  <b>{{ site.profession()?.title || p.fullName }}</b>
+                  @if (role(); as r) { <span>{{ r }}</span> }
+                  @if (p.location) { <span class="intro__city-on-card">{{ p.location }}</span> }
+                </p>
+                <h1 class="intro__thesis" id="intro-title">{{ thesis() }}</h1>
                 @if (lede(); as l) { <p class="intro__lede">{{ l }}</p> }
-                @for (v of variants(); track $index) { @if (v.lede) { <p class="intro__lede intro__ghost" aria-hidden="true">{{ v.lede }}</p> } }
               </div>
             }
             <div class="intro__actions">
@@ -236,7 +226,7 @@ function firstSentence(text: string | null | undefined): string | null {
     /* A hairline inside the picture, so a light photograph does not melt into the card. */
     .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(11 12 15 / 0.08); pointer-events: none; }
     :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
-    .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .pcard__name { color: var(--folio-text-title); font-weight: 500; min-inline-size: 0; overflow-wrap: anywhere; }
     .pcard__time { flex: none; font-size: inherit; }
     .pcard__img folio-media { inline-size: 100%; block-size: 100%; }
@@ -263,11 +253,13 @@ function firstSentence(text: string | null | undefined): string | null {
       background: var(--folio-surface);
     }
     .tcard--sk { gap: 16px; }
-    /* One cell, every face's version in it; only the one shown is seen. */
-    .intro__steady { display: grid; inline-size: 100%; min-inline-size: 0; }
-    .intro__steady > * { grid-area: 1 / 1; }
-    .intro__ghost { visibility: hidden; pointer-events: none; user-select: none; }
-    .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    /* The words of one face: the line, the headline, the first sentence - they fade in on a change. */
+    .intro__words { display: grid; gap: inherit; justify-items: start; min-inline-size: 0; }
+    .tcard--sizing { overflow: clip; }
+    .tcard--swap .intro__words { animation: intro-words-in 360ms var(--folio-ease) both; }
+    @keyframes intro-words-in { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .tcard--swap .intro__words { animation: none; } }
+    .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .intro__who b { color: var(--folio-text-title); font-weight: 500; }
     .intro__who > * + *::before { content: '·'; margin-inline: 8px; }
     .intro__thesis {
@@ -286,7 +278,7 @@ function firstSentence(text: string | null | undefined): string | null {
     .intro__dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 6px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
     .intro__free--closed .intro__dot { background: var(--folio-text-faint); box-shadow: none; }
     .intro__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .intro__faces-label { margin-inline-end: 4px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .intro__faces-label { margin-inline-end: 4px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .intro__city { margin: 0; font-size: 0.9375rem; color: var(--folio-text-muted); }
     /* The sheet's phone line under the name: the face, then the city - "Fullstack · Tbilisi, Georgia". */
     .intro__city > * + *::before { content: '·'; margin-inline: 6px; }
@@ -319,7 +311,7 @@ function firstSentence(text: string | null | undefined): string | null {
       .intro__links { grid-column: 1 / -1; }
       .intro__right { margin-block-start: 0; gap: 16px; }
       .tcard { padding: 0; border: 0; background: transparent; gap: 12px; }
-      .tcard > .intro__steady--who, .tcard > .intro__free { display: none; }
+      .tcard .intro__words > .intro__who, .tcard > .intro__free { display: none; }
       .intro__thesis { font-size: 1.875rem; max-inline-size: none; }
       .intro__lede { font-size: 1rem; max-inline-size: none; }
       .intro__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; gap: 10px; }
@@ -356,7 +348,7 @@ function firstSentence(text: string | null | undefined): string | null {
     .film__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.72) 100%); }
     .film__caption { position: relative; align-self: end; display: grid; gap: 10px; justify-items: start; padding-block: 0 44px; }
     @media (max-width: 600px) { .film__caption { padding-block-end: 24px; } }
-    .film__kind { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: rgb(255 255 255 / 0.72); }
+    .film__kind { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: rgb(255 255 255 / 0.72); }
     .film__title { margin: 0; font-size: 2.75rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: #FFFFFF; }
     @media (max-width: 900px) { .film__title { font-size: 2.125rem; } }
     @media (max-width: 600px) { .film__title { font-size: 1.75rem; } }
@@ -408,23 +400,6 @@ export class Home {
     return s && s !== this.thesis() ? s : null;
   });
 
-  /**
-   * What the opening says on every face - its line, its headline, its first sentence - drawn
-   * unseen under the one shown, so the card keeps the height of the longest. The same rules as
-   * thesis(), role() and lede(), face by face; one face or none, nothing to hold.
-   */
-  readonly variants = computed(() => {
-    const p = this.site.portfolio();
-    const faces = this.site.professions();
-    if (!p || faces.length < 2) return [];
-    return faces.map(f => {
-      const thesis = f.headline || p.headline || p.fullName || '';
-      const role = /^([^.!?]{2,40})[.!?]\s+\S/.exec(thesis.trim())?.[1].trim() ?? null;
-      const s = firstSentence(f.bio?.trim() || p.bio);
-      return { title: f.title, role, thesis, lede: s && s !== thesis ? s : null };
-    });
-  });
-  readonly hasLede = computed(() => this.variants().some(v => !!v.lede));
 
   readonly portrait = computed<MediaRef | null>(() => {
     const p = this.site.portfolio();
@@ -558,6 +533,12 @@ export class Home {
   readonly playing = signal(true);
   private readonly filmEl = viewChild<ElementRef<HTMLVideoElement>>('filmEl');
 
+  // ---- a change of face in the opening ----------------------------------------------------
+
+  private readonly tcard = viewChild<ElementRef<HTMLElement>>('tcard');
+  /** On after the first change of face: from then on the new words fade in. Never on the first paint. */
+  readonly faceSwapped = signal(false);
+
   /**
    * The first film piece whose summary carries its clip (`leadMedia`), for the band after the
    * work - only in the browser, only when the reader allows motion and data, so the server
@@ -577,6 +558,39 @@ export class Home {
     effect(() => {
       const p = this.site.portfolio();
       if (p) this.seo.write(p.seo, { title: p.fullName, description: p.headline, home: true }, this.site.media());
+    });
+
+    // The card's height eases from the old face's words to the new one's: its top stays, and the
+    // chips under it travel 320ms rather than jump. A resize of the window is not a change of face.
+    let lastFace: string | null | undefined;
+    let faceAt = 0;
+    effect(() => {
+      const slug = this.site.profession()?.slug ?? null;
+      if (lastFace !== undefined && slug !== lastFace) {
+        faceAt = performance.now();
+        untracked(() => this.faceSwapped.set(true));
+      }
+      lastFace = slug;
+    });
+    effect(onCleanup => {
+      const el = this.tcard()?.nativeElement;
+      if (!el || !this.inBrowser || typeof ResizeObserver === 'undefined') return;
+      let last = el.offsetHeight;
+      const ro = new ResizeObserver(() => {
+        const now = el.offsetHeight;
+        const byFace = performance.now() - faceAt < 800;
+        const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (byFace && !still && Math.abs(now - last) > 1) {
+          faceAt = 0;
+          el.getAnimations().forEach(a => a.cancel());
+          el.classList.add('tcard--sizing');
+          const grow = el.animate([{ blockSize: `${last}px` }, { blockSize: `${now}px` }], { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+          grow.finished.catch(() => undefined).finally(() => el.classList.remove('tcard--sizing'));
+        }
+        last = now;
+      });
+      ro.observe(el);
+      onCleanup(() => ro.disconnect());
     });
 
     afterNextRender(() => {

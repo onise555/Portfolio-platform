@@ -257,7 +257,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
     .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
     .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
     :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
-    .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .pcard__name { color: var(--folio-text-title); font-weight: 500; min-inline-size: 0; overflow-wrap: anywhere; }
     .pcard__time { flex: none; font-size: inherit; }
     @media (max-width: 959.98px) { .pcard__time { display: none; } }
@@ -277,7 +277,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
     @media (min-width: 960px) { .intro__right { margin-block-start: 96px; } }
     .tcard { display: grid; gap: 16px; justify-items: start; inline-size: 100%; padding: 18px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); background: var(--folio-surface); }
     @media (min-width: 600px) { .tcard { padding: 24px; gap: 18px; } }
-    .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .intro__who b { color: var(--folio-text-title); font-weight: 500; }
     .intro__who > * + *::before { content: '·'; margin-inline: 8px; }
     .intro__thesis { margin: 0; font-size: clamp(1.875rem, 1.1rem + 2.4vw, 3rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 15ch; }

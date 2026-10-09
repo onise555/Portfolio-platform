@@ -46,7 +46,7 @@ export interface RingItem {
   selector: 'folio-ring',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[style.--n]': 'items().length' },
+  host: { '[style.--n]': 'items().length', '[class.ring--few]': 'items().length < 3' },
   template: `
     <div
       class="ring"
@@ -145,22 +145,27 @@ export interface RingItem {
   styles: `
     /* The v13 sheet's .orb. Above 900px: the caption on the left (5 of 12), the stage on the right,
        32 apart and centred on each other. To 900px: one column, the stage then the caption, 8 apart. */
-    :host { display: block; }
+    /* To 900px the covers grow with the width they have - the sheet's 210 on a 390 phone, up to
+       the desktop's 320 on a tablet - so a wide stage is never a few small cards in a lot of air.
+       One or two pieces stand larger: there are no neighbours to fill the stage. */
+    :host { display: block; container-type: inline-size; }
     .ring {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
       padding-block: 8px 0;
       outline: none;
-      --ring-w: 210px;
-      --ring-h: 140px;
-      --ring-r: 280px;
-      --ring-stage: 230px;
+      --ring-w: clamp(210px, 38cqi, 320px);
+      --ring-h: calc(var(--ring-w) * 2 / 3);
+      --ring-r: calc(var(--ring-w) * 4 / 3);
+      --ring-stage: calc(var(--ring-h) + 90px);
       --ring-depth: 900px;
     }
+    :host(.ring--few) .ring { --ring-w: clamp(240px, 62cqi, 400px); }
     .ring > * { min-inline-size: 0; }
     @media (min-width: 901px) {
       .ring { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: center; --ring-w: 320px; --ring-h: 213px; --ring-r: 400px; --ring-stage: 300px; --ring-depth: 1200px; }
+      :host(.ring--few) .ring { --ring-w: 390px; --ring-h: 260px; --ring-r: 520px; --ring-stage: 330px; }
       .ring__cap { order: -1; }
     }
     .ring:focus-visible .ring__stage { outline: 2px solid var(--folio-focus); outline-offset: 4px; border-radius: 12px; }
@@ -237,14 +242,14 @@ export interface RingItem {
     /* A turn: the new words come up out of nothing where the old ones stood. */
     .ring__live .ring__say { animation: ring-say-in 320ms var(--folio-ease) both; }
     @keyframes ring-say-in { from { opacity: 0; } }
-    .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .ring__title { margin: 0; font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
     .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
     @media (max-width: 900px) { .ring__title { font-size: 1.5625rem; } }
     :host-context([lang='ka']) .ring__title { letter-spacing: -0.01em; line-height: 1.2; }
     .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-block-start: 10px; }
     .ring__arrows { display: inline-flex; gap: 6px; }
-    .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+    .ring__count { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
 
     @media (prefers-reduced-motion: reduce) { .ring__wheel, .ring__card, .ring__card::after { transition: none; } .ring__live .ring__say { animation: none; } }
   `

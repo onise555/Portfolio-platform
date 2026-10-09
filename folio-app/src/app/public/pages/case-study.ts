@@ -292,7 +292,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .study__open { display: grid; gap: 28px; }
     @media (min-width: 960px) { .study__open { gap: 32px; } }
     .study__head { display: grid; gap: 16px; max-inline-size: 52rem; }
-    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
+    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
     .study__meta > span { display: inline-flex; align-items: center; gap: 6px; }
     .study__meta > span + span::before { content: '·'; margin-inline: 8px; }
     .study__kind { color: var(--folio-text-title); font-weight: 500; }
@@ -311,7 +311,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .stage__bar {
       position: absolute; inset-inline: 0; inset-block-end: 0;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta);
+      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta);
       color: rgb(255 255 255 / 0.92); background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
       font-variant-numeric: tabular-nums;
     }

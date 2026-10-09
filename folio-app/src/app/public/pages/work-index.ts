@@ -194,7 +194,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     .filters--wide { display: grid; gap: 6px; }
     .filters__group { display: grid; gap: 4px; align-items: center; }
     @media (min-width: 600px) { .filters__group { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; } }
-    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .filters__pills, .sheet__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
     .filters__clear { justify-self: end; }
 

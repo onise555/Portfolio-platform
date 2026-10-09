@@ -121,7 +121,7 @@ import { TPipe } from '../copy-pipe';
     .footer__social folio-brand, .footer__tile { transition: border-color var(--folio-duration-small) var(--folio-ease); }
     .footer__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
     .footer__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
-    .footer__time { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .footer__time { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
     /* The small line: 13.5px in the faint ink; its right end kept clear for the assistant's pill. */
     .footer__small {

@@ -493,7 +493,7 @@ export class Systems {
     .stage__bar {
       position: absolute; inset-inline: 0; inset-block-end: 0;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta);
+      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta);
       color: rgb(255 255 255 / 0.92); background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
       font-variant-numeric: tabular-nums;
     }
