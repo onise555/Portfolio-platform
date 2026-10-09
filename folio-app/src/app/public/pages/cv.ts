@@ -44,7 +44,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
       <div class="toolbar__choices">
         <nav class="toolbar__group" [attr.aria-label]="'Who the CV is for' | t">
           @for (l of lenses; track l.lens) {
-            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ lens: l.lens }" queryParamsHandling="merge" [attr.aria-current]="lens() === l.lens ? 'true' : null">{{ l.name }}</a>
+            <a class="folio-chip" [routerLink]="[]" [queryParams]="{ lens: l.lens }" queryParamsHandling="merge" [attr.aria-current]="lens() === l.lens ? 'true' : null">{{ l.name | t }}</a>
           }
         </nav>
         @if (disciplines().length > 1) {
@@ -64,15 +64,17 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     @if (cv(); as c) {
       <article class="sheet" [attr.lang]="c.language">
         <header class="sheet__head">
-          <h1 class="sheet__name">{{ c.fullName }}</h1>
-          @if (c.headline) { <p class="sheet__headline">{{ c.headline }}</p> }
+          <div class="sheet__who">
+            <h1 class="sheet__name">{{ c.fullName }}</h1>
+            @if (c.headline) { <p class="sheet__headline">{{ c.headline }}</p> }
+            <p class="sheet__availability">{{ availability(c.availability) }}</p>
+          </div>
           <p class="sheet__contact">
-            @if (c.location) { <span>{{ c.location }}</span> }
             <a [href]="'mailto:' + c.email">{{ c.email }}</a>
             @if (c.phone) { <a [href]="'tel:' + c.phone">{{ c.phone }}</a> }
-            @for (l of c.links; track l.url) { <a [href]="l.url" rel="noopener">{{ l.label || social(l.kind) }}</a> }
+            @if (c.location) { <span>{{ c.location }}</span> }
+            @for (l of c.links; track l.url) { <a [href]="l.url" rel="noopener">{{ l.label || hostOf(l.url) }}</a> }
           </p>
-          <p class="sheet__availability">{{ availability(c.availability) }}</p>
         </header>
 
         <!-- The parts in the order the owner prints them for this lens; a part switched off is not sent. -->
@@ -95,12 +97,14 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                   <h2 class="part__title" id="cv-work">{{ 'Selected work' | t }}</h2>
                   @for (p of c.projects; track p.title) {
                     <div class="entry">
-                      <p class="entry__line"><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b><span class="entry__when">{{ p.period }}</span></p>
-                      @if (p.client || p.disciplines?.length) {
-                        <p class="entry__sub">@if (p.client) {{{ p.client }}}@if (p.client && p.disciplines?.length) { · }@if (p.disciplines?.length) {{{ p.disciplines!.join(', ') }}}</p>
-                      }
-                      <p class="entry__text">{{ p.summary }}</p>
-                      @if (p.technologies.length) { <p class="entry__sub">{{ p.technologies.join(', ') }}</p> }
+                      <span class="entry__when">{{ span(p.period) }}</span>
+                      <div class="entry__body">
+                        <p><b>@if (p.link) { <a [href]="p.link">{{ p.title }}</a> } @else { {{ p.title }} }</b> — {{ p.summary }}</p>
+                        @if (p.client || p.disciplines?.length) {
+                          <p class="entry__sub">@if (p.client) {{{ p.client }}}@if (p.client && p.disciplines?.length) { · }@if (p.disciplines?.length) {{{ p.disciplines!.join(', ') }}}</p>
+                        }
+                        @if (p.technologies.length) { <p class="entry__sub">{{ p.technologies.join(', ') }}</p> }
+                      </div>
                     </div>
                   }
                 </section>
@@ -112,10 +116,12 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                   <h2 class="part__title" id="cv-experience">{{ 'Experience' | t }}</h2>
                   @for (e of c.experience; track e.role + e.company) {
                     <div class="entry">
-                      <p class="entry__line"><b>{{ e.role }}, @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
-                      @if (employment(e.type); as t) { <p class="entry__sub">{{ t }}</p> }
-                      @if (e.summary) { <p class="entry__text">{{ e.summary }}</p> }
-                      @if (e.highlights.length) { <ul class="entry__list">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
+                      <span class="entry__when">{{ years(e.start, e.end) }}</span>
+                      <div class="entry__body">
+                        <p><b>{{ e.role }} · @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b>@if (employment(e.type); as t) { <span class="entry__kind">{{ t }}</span> }</p>
+                        @if (e.summary) { <p class="entry__text">{{ e.summary }}</p> }
+                        @if (e.highlights.length) { <ul class="entry__list">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
+                      </div>
                     </div>
                   }
                 </section>
@@ -127,8 +133,11 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                   <h2 class="part__title" id="cv-education">{{ 'Education' | t }}</h2>
                   @for (e of c.education; track e.institution + e.program) {
                     <div class="entry">
-                      <p class="entry__line"><b>{{ e.program }}, {{ e.institution }}</b><span class="entry__when">{{ years(e.start, e.end) }}</span></p>
-                      @if (e.description) { <p class="entry__text">{{ e.description }}</p> }
+                      <span class="entry__when">{{ years(e.start, e.end) }}</span>
+                      <div class="entry__body">
+                        <p><b>{{ e.program }}</b> — {{ e.institution }}</p>
+                        @if (e.description) { <p class="entry__text">{{ e.description }}</p> }
+                      </div>
                     </div>
                   }
                 </section>
@@ -139,7 +148,10 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                 <section class="part" aria-labelledby="cv-certificates">
                   <h2 class="part__title" id="cv-certificates">{{ 'Certificates' | t }}</h2>
                   @for (x of c.certificates; track x.title) {
-                    <p class="entry__line entry__line--single"><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b><span class="entry__when">{{ x.issuer }}, {{ x.issuedOn | date: 'yyyy' }}</span></p>
+                    <div class="entry">
+                      <span class="entry__when">{{ x.issuedOn | date: 'yyyy' }}</span>
+                      <div class="entry__body"><p><b>@if (x.credentialUrl) { <a [href]="x.credentialUrl">{{ x.title }}</a> } @else { {{ x.title }} }</b> — {{ x.issuer }}</p></div>
+                    </div>
                   }
                 </section>
               }
@@ -148,7 +160,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
               @if (c.languages.length) {
                 <section class="part" aria-labelledby="cv-languages">
                   <h2 class="part__title" id="cv-languages">{{ 'Languages' | t }}</h2>
-                  <p class="part__text">@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ', ' }}}</p>
+                  <p class="part__text">@for (l of c.languages; track l.name; let last = $last) {{{ l.name }} ({{ proficiency(l.proficiency) }}){{ last ? '' : ' · ' }}}</p>
                 </section>
               }
             }
@@ -158,8 +170,11 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                   <h2 class="part__title" id="cv-awards">{{ 'Awards' | t }}</h2>
                   @for (a of c.awards; track a.title + a.receivedOn) {
                     <div class="entry">
-                      <p class="entry__line"><b>{{ a.title }}</b><span class="entry__when">{{ a.issuer }}, {{ a.receivedOn | date: 'yyyy' }}</span></p>
-                      @if (a.workTitle) { <p class="entry__sub">{{ a.workTitle }}</p> }
+                      <span class="entry__when">{{ a.receivedOn | date: 'yyyy' }}</span>
+                      <div class="entry__body">
+                        <p><b>{{ a.title }}</b> — {{ a.issuer }}</p>
+                        @if (a.workTitle) { <p class="entry__sub">{{ a.workTitle }}</p> }
+                      </div>
                     </div>
                   }
                 </section>
@@ -168,19 +183,24 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
           }
         }
 
-        <p class="sheet__lens">{{ 'Ordered for {lens}.' | t: { lens: lensName(c.lens) } }}</p>
+        <footer class="sheet__foot">
+          <span>@if (host(); as h) {{{ h }} · }{{ today | date: 'd MMM yyyy' }}</span>
+          <span>{{ lensTitle(c.lens) | t }}</span>
+        </footer>
       </article>
     } @else {
       <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV" shape="sheet" />
     }
   `,
   styles: `
+    /* The print view of the sheet (section 13): A4 paper, 760 wide, on the site's ground; on a
+       phone the paper is the page, 20 from its edges. */
     :host {
       display: block;
-      max-inline-size: calc(210mm + 2 * var(--folio-gutter));
-      margin-inline: auto;
       padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section);
+      background: var(--folio-ground);
     }
+    .toolbar, .sheet { max-inline-size: 760px; margin-inline: auto; }
 
     /* On screen: the choices and the one action, above the sheet; gone on paper. */
     .toolbar {
@@ -195,64 +215,70 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     .toolbar__group { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
     .toolbar__actions { display: flex; gap: var(--folio-space-2); }
 
-    /* The sheet: A4's proportions on screen - 210 wide, at least 297 tall - so what prints is
-       what was seen. A hairline edge, the smallest corner, no shadow. */
     .sheet {
       display: grid;
-      gap: var(--folio-space-4);
+      gap: 22px;
       align-content: start;
-      inline-size: 100%;
-      aspect-ratio: 210 / 297;
-      padding: clamp(var(--folio-space-4), 7vw, 18mm);
-      background: var(--folio-surface);
-      color: var(--folio-text);
-      border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-1);
-      font-size: 0.9375rem;
+      min-block-size: calc(760px * 297 / 210);
+      padding: 44px;
+      background: #FFFFFF;
+      color: #23252B;
+      border-radius: 4px;
+      box-shadow: 0 1px 2px rgb(11 12 15 / 0.06), 0 20px 48px -16px rgb(11 12 15 / 0.18);
+      font-size: 14px;
       line-height: 1.5;
     }
     .sheet p { margin: 0; }
     .sheet a { color: inherit; text-decoration: none; }
-    .sheet__head { display: grid; gap: var(--folio-space-1); padding-block-end: var(--folio-space-2); }
-    .sheet__name { margin: 0; font-size: var(--folio-step-4); line-height: 1.05; letter-spacing: -0.02em; color: var(--folio-text-title); }
-    .sheet__headline { font-size: var(--folio-step-1); color: var(--folio-text-muted); line-height: 1.4; }
-    .sheet__contact { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); margin-block-start: var(--folio-space-2) !important; font-size: var(--folio-step--1); color: var(--folio-text); }
-    .sheet__contact a { font-weight: 600; }
-    .sheet__contact a:hover { color: var(--folio-accent); }
-    .sheet__availability { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
-    .sheet__summary { line-height: 1.6; max-inline-size: 70ch; }
+    .sheet a:hover { color: var(--folio-accent); }
 
-    .part { display: grid; gap: var(--folio-space-2); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); break-inside: avoid-page; }
-    .part__title { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--folio-text-title); }
+    .sheet__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; align-items: start; padding-block-end: 20px; border-block-end: 1px solid #E2E4E9; }
+    .sheet__who { display: grid; gap: 4px; min-inline-size: 0; }
+    .sheet__name { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.05; letter-spacing: -0.025em; color: #0B0C0F; overflow-wrap: anywhere; }
+    .sheet__headline { font-size: 14.5px; color: #575C68; }
+    .sheet__availability { font-size: 12.5px; color: #80858F; }
+    .sheet__contact { display: grid; justify-items: end; gap: 2px; font-size: 12.5px; color: #575C68; text-align: end; overflow-wrap: anywhere; }
+    .sheet__summary { line-height: 1.6; }
+
+    .part { display: grid; gap: 10px; break-inside: avoid-page; }
+    .part__title { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F; }
+    /* Georgian has no capitals and no mono face: the labels read in the text face, a size up. */
+    .sheet:lang(ka) .part__title, .sheet:lang(ka) .sheet__foot { font-family: var(--folio-font-text); font-size: 12.5px; }
     .part__text { line-height: 1.55; }
 
-    .entry { display: grid; gap: 2px; margin-block-end: var(--folio-space-2); break-inside: avoid; }
-    .entry__line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--folio-space-3); }
-    .entry__line b { font-weight: 600; color: var(--folio-text-title); }
-    .entry__line a:hover { color: var(--folio-accent); }
-    .entry__line--single { margin-block-end: var(--folio-space-1) !important; }
-    .entry__when { flex-shrink: 0; color: var(--folio-text-faint); font-size: var(--folio-step--1); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .entry__sub { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .entry__text { max-inline-size: 72ch; }
-    .entry__list { margin: var(--folio-space-1) 0 0; padding-inline-start: 1.1em; color: var(--folio-text); }
-    .sheet__lens { margin-block-start: var(--folio-space-2) !important; font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .entry { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: 2px 16px; break-inside: avoid; }
+    .entry__when { padding-block-start: 1px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F; font-variant-numeric: tabular-nums; }
+    .entry__body { display: grid; gap: 2px; min-inline-size: 0; }
+    .entry__body b { font-weight: 600; color: #0B0C0F; }
+    .entry__kind { margin-inline-start: 8px; font-size: 12.5px; color: #80858F; }
+    .entry__sub { font-size: 12.5px; color: #575C68; }
+    .entry__text { color: #23252B; }
+    .entry__list { margin: 2px 0 0; padding-inline-start: 1.1em; }
+
+    .sheet__foot {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
+      margin-block-start: auto; padding-block-start: 16px; border-block-start: 1px solid #E2E4E9;
+      font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F;
+    }
 
     @media (max-width: 599px) {
-      .sheet { aspect-ratio: auto; }
-      .entry__line { flex-direction: column; gap: 0; }
+      :host { padding-inline: 0; background: #FFFFFF; }
+      .toolbar { padding-inline: 20px; }
+      .sheet { min-block-size: 0; padding: 20px; border-radius: 0; box-shadow: none; }
+      .sheet__head { grid-template-columns: minmax(0, 1fr); }
+      .sheet__contact { justify-items: start; text-align: start; }
+      .entry { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* On paper: the sheet alone, black on white, at the paper's own margins. */
     @page { size: A4; margin: 16mm 16mm 18mm; }
     @media print {
-      :host { max-inline-size: none; padding: 0; }
+      :host { padding: 0; background: none; }
       .no-print { display: none !important; }
-      .sheet { aspect-ratio: auto; border: 0; border-radius: 0; padding: 0; background: none; color: #000; gap: 10pt; font-size: 10pt; }
+      .sheet { max-inline-size: none; min-block-size: 0; box-shadow: none; border-radius: 0; padding: 0; color: #000; gap: 10pt; font-size: 10pt; }
       .sheet__name { font-size: 22pt; color: #000; }
-      .sheet__headline { font-size: 12pt; }
-      .entry__line b, .part__title { color: #000; }
-      .part { border-color: #bbb; }
-      .entry__when, .entry__sub, .sheet__availability, .sheet__lens { color: #444; }
+      .entry__body b, .part__title { color: #000; }
+      .entry__when, .entry__sub, .sheet__availability, .sheet__foot { color: #444; }
     }
   `
 })
@@ -327,10 +353,40 @@ export class CvPage {
     this.document.defaultView?.print();
   }
 
+  /** Today, for the sheet's foot: the day it was printed or read. */
+  readonly today = new Date();
+
+  /** Where the sheet came from, as its foot names it: the site's own address. */
+  readonly host = signal(this.document.location?.host ?? '');
+
+  /** A link by its host when the owner gave it no label: "github.com/onise" rather than the kind. */
+  hostOf(url: string): string {
+    try {
+      const u = new URL(url);
+      return (u.host.replace(/^www\./, '') + u.pathname).replace(/\/$/, '');
+    } catch {
+      return url;
+    }
+  }
+
+  /** A piece's period as the sheet's date column says it: "2023 – 2024", "2026 – now", "2026". */
+  span(period: string | null | undefined): string {
+    const years = (period ?? '').match(/\d{4}/g) ?? [];
+    const open = /present|now/i.test(period ?? '');
+    const first = years[0];
+    const last = years[years.length - 1];
+    if (!first) return '';
+    if (open) return `${first} – now`;
+    return first === last ? first : `${first} – ${last}`;
+  }
+
   availability(a: string): string { return label(AVAILABILITY, a); }
   employment(t: string): string { return label(EMPLOYMENT, t); }
   proficiency(p: string): string { return label(PROFICIENCY, p); }
   social(k: string): string { return label(SOCIAL, k); }
   years(start: string | null | undefined, end: string | null | undefined): string { return period(start, end); }
+  /** The lens as its chip names it ("For a recruiter"), for the sheet's foot. */
+  lensTitle(l: string): string { return LENSES.find(x => x.lens === l)?.name ?? l; }
+
   lensName(l: string): string { return LENSES.find(x => x.lens === l)?.name.replace('For ', '').toLowerCase() ?? l; }
 }

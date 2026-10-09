@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Icon, WorkCard } from 'design';
+import { Icon } from 'design';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, Thread, ThreadEvidence, WorkItemSummary } from '../../core/api/models';
@@ -36,12 +36,13 @@ function followable(t: Thread): boolean {
  */
 @Component({
   selector: 'folio-thread',
-  imports: [RouterLink, WorkCard, Icon, TPipe],
+  imports: [RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let t = thread();
     <article class="thread" [attr.lang]="t.language">
       @if (full()) {
+        @if (place(); as at) { <p class="thread__kicker" [attr.lang]="site.language()">{{ 'Throughline' | t }} · {{ at.index }} / {{ at.total }}</p> }
         <h1 class="thread__title">{{ t.title }}</h1>
       } @else {
         <h2 class="thread__title"><a [routerLink]="['/threads', t.slug]" queryParamsHandling="preserve">{{ t.title }}</a></h2>
@@ -52,31 +53,29 @@ function followable(t: Thread): boolean {
         @for (e of evidence(); track e.workItemId + e.disciplineId) {
           @let w = e.work!;
           <li class="evidence">
-            <p class="evidence__lens">{{ site.discipline(e.disciplineId) ?? 'Evidence' }}</p>
             @if (full()) {
+              <!-- The sheet's proof card (section 13): the piece's picture, the practice it is cited
+                   under and its kind, its title, and the owner's sentence on what it proves. The
+                   whole card opens the case study - at the block the sentence is about, if any. -->
               @let c = cover(w);
-              <folio-work-card
-                [title]="w.title"
-                [summary]="w.summary"
-                [kind]="kindOf(w.facets)"
-                [kinds]="facetKinds(w.facets)"
-                [facts]="w.facts ?? []"
-                [href]="link(e)"
-                [coverUrl]="c?.url ?? null"
-                [coverAlt]="c?.alt ?? ''"
-                [coverWidth]="c?.width ?? null"
-                [coverHeight]="c?.height ?? null"
-                [coverSources]="c?.sources ?? []"
-                [coverColor]="c?.color ?? null"
-                [coverBlur]="c?.blur ?? null"
-                [publishedAt]="w.publishedAt ?? null"
-                [language]="w.primaryLanguage" />
+              <a class="proof" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">
+                <span class="proof__pic" [style.background-color]="c?.color ?? null">
+                  @if (c?.url) {
+                    <picture>
+                      @for (src of c!.sources; track src.type) { <source [attr.type]="src.type" [attr.srcset]="src.srcset" sizes="(min-width: 900px) 33vw, 100vw" /> }
+                      <img [src]="c!.url" [attr.width]="c!.width" [attr.height]="c!.height" alt="" loading="lazy" decoding="async" />
+                    </picture>
+                  }
+                </span>
+                <span class="proof__meta" [attr.lang]="site.language()">{{ site.discipline(e.disciplineId) ?? ('Evidence' | t) }} · {{ kindOf(w.facets) }}</span>
+                <b class="proof__title">{{ w.title }}</b>
+                <span class="proof__note">{{ e.note }}</span>
+                @if (e.anchorBlockId) { <span class="proof__more">{{ 'The part that shows it' | t }} <folio-icon name="arrow" /></span> }
+              </a>
             } @else {
+              <p class="evidence__lens">{{ site.discipline(e.disciplineId) ?? 'Evidence' }}</p>
               <a class="evidence__piece" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">{{ w.title }}</a>
-            }
-            <p class="evidence__note">{{ e.note }}</p>
-            @if (e.anchorBlockId && full()) {
-              <a class="folio-link evidence__anchor" [routerLink]="path(e)" [fragment]="fragment(e)" queryParamsHandling="preserve">{{ 'The part that shows it' | t }} <folio-icon name="arrow" /></a>
+              <p class="evidence__note">{{ e.note }}</p>
             }
           </li>
         }
@@ -89,6 +88,7 @@ function followable(t: Thread): boolean {
     :host(.thread--full) .thread__title { font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; }
     .thread__title a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .thread__title a:hover { color: var(--folio-accent); }
+    .thread__kicker { margin: 0; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .thread__claim { margin: 0; font-size: var(--folio-step-1); color: var(--folio-text-muted); max-inline-size: 60ch; line-height: 1.45; text-wrap: pretty; }
     /* The index: the evidence as rows on one ruled list; the throughline's page: as cards. */
     .thread__evidence { list-style: none; margin: var(--folio-space-3) 0 0; padding: 0; display: grid; border-block-start: 1px solid var(--folio-border); }
@@ -104,7 +104,21 @@ function followable(t: Thread): boolean {
     :host(.thread--full) .evidence__note, :host(.thread--full) .evidence__piece { grid-column: auto; }
     @media (max-width: 599px) { .evidence__piece, .evidence__note { grid-column: auto; } }
     .evidence__gone { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .evidence__anchor { min-block-size: 44px; font-size: var(--folio-step--1); }
+    /* The proof card: a picture with the site's small corner, a meta line, the title, the sentence. */
+    .proof { display: grid; gap: 8px; align-content: start; color: inherit; text-decoration: none; }
+    .proof__pic { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--folio-radius-card); background: var(--folio-raised); box-shadow: inset 0 0 0 1px var(--folio-edge, rgb(0 0 0 / 0.06)); }
+    .proof__pic picture { display: contents; }
+    .proof__pic img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; transition: scale var(--folio-duration-medium) var(--folio-ease); }
+    .proof:hover .proof__pic img { scale: 1.02; }
+    .proof__meta { margin-block-start: 6px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    /* Georgian has no capitals and no mono face: its meta reads in the text face, a size up. */
+    .proof__meta:lang(ka), .thread__kicker:lang(ka) { font-family: var(--folio-font-text); font-size: 12.5px; }
+    .proof__title { font-size: var(--folio-step-1); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
+    .proof:hover .proof__title { color: var(--folio-accent); }
+    .proof__note { font-size: var(--folio-step--1); line-height: 1.55; color: var(--folio-text-muted); }
+    .proof__more { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
+    .proof__more folio-icon { inline-size: 16px; block-size: 16px; }
+    .proof:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; border-radius: var(--folio-radius-card); }
   `,
   host: { '[class.thread--full]': 'full()' }
 })
@@ -113,6 +127,8 @@ export class ThreadView {
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly thread = input.required<Thread>();
   readonly full = input(false);
+  /** Where this throughline stands among the followable ones, on its own page: "2 / 3". */
+  readonly place = input<{ index: number; total: number } | null>(null);
 
   /** Only the evidence a reader can open: a piece not published yet is not evidence to them. */
   readonly evidence = computed(() => published(this.thread()));
@@ -214,7 +230,23 @@ export class ThreadsPage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (thread(); as t) {
-      <folio-thread [thread]="t" [full]="true" />
+      <folio-thread [thread]="t" [full]="true" [place]="place()" />
+      @if (neighbours(); as n) {
+        <nav class="pager" [attr.aria-label]="'Every throughline' | t">
+          @if (n.prev; as p) {
+            <a class="pager__a" [routerLink]="['/threads', p.slug]" [queryParams]="site.carried()">
+              @if (thumb(p); as src) { <img class="pager__pic" [src]="src" alt="" loading="lazy" /> }
+              <span class="pager__words"><small [attr.lang]="site.language()">{{ 'Previous' | t }}</small><b>{{ p.title }}</b></span>
+            </a>
+          } @else { <span></span> }
+          @if (n.next; as x) {
+            <a class="pager__a pager__a--next" [routerLink]="['/threads', x.slug]" [queryParams]="site.carried()">
+              <span class="pager__words"><small [attr.lang]="site.language()">{{ 'Next' | t }}</small><b>{{ x.title }}</b></span>
+              @if (thumb(x); as src) { <img class="pager__pic" [src]="src" alt="" loading="lazy" /> }
+            </a>
+          }
+        </nav>
+      }
       <p class="page__back"><a class="folio-link" routerLink="/threads" [queryParams]="site.carried()">{{ 'Every throughline' | t }} <folio-icon name="arrow" /></a></p>
     } @else if (missing()) {
       <folio-not-found />
@@ -224,8 +256,23 @@ export class ThreadsPage {
   `,
   styles: `
     :host { display: block; max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter)); margin-inline: auto; padding: var(--folio-space-5) var(--folio-gutter) var(--folio-section); }
-    .page__back { margin: var(--folio-section) 0 0; padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
+    .page__back { margin: var(--folio-space-5) 0 0; padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
     .page__back a { min-block-size: 44px; }
+    /* The neighbours, as the sheet sets them: the previous on the left, the next on the right. */
+    .pager { display: grid; gap: 12px; margin-block-start: var(--folio-section); }
+    @media (min-width: 640px) { .pager { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .pager__a {
+      display: flex; align-items: center; gap: 14px; min-block-size: 72px; padding: 10px 14px 10px 10px;
+      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); color: inherit; text-decoration: none;
+      transition: border-color var(--folio-duration-small) var(--folio-ease);
+    }
+    .pager__a:hover { border-color: var(--folio-control); }
+    .pager__a--next { justify-content: flex-end; padding: 10px 10px 10px 14px; text-align: end; }
+    .pager__pic { inline-size: 76px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; flex: none; }
+    .pager__words { display: grid; gap: 2px; min-inline-size: 0; }
+    .pager__words small { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .pager__words small:lang(ka) { font-family: var(--folio-font-text); font-size: 12.5px; }
+    .pager__words b { font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
   `
 })
 export class ThreadPage {
@@ -259,6 +306,32 @@ export class ThreadPage {
     return t && followable(t) ? t : null;
   });
   readonly problem = computed(() => this.loaded().problem);
+
+  /** Every followable throughline, in the owner's order: for "2 / 3" and the neighbours. */
+  private readonly all = toSignal(
+    toObservable(computed(() => this.site.language())).pipe(
+      switchMap(lang => this.api.threads(this.site.slug, lang).pipe(catchError(() => of([] as Thread[]))))
+    ),
+    { initialValue: [] as Thread[] }
+  );
+  private readonly followableList = computed(() => this.all().filter(followable));
+  readonly place = computed(() => {
+    const list = this.followableList();
+    const i = list.findIndex(t => t.slug === this.slug());
+    return i >= 0 && list.length > 1 ? { index: i + 1, total: list.length } : null;
+  });
+  readonly neighbours = computed(() => {
+    const list = this.followableList();
+    const i = list.findIndex(t => t.slug === this.slug());
+    if (i < 0 || list.length < 2) return null;
+    return { prev: list[i - 1] ?? null, next: list[i + 1] ?? null };
+  });
+
+  /** A neighbour's picture: the first published piece it cites. */
+  thumb(t: Thread): string | null {
+    const w = published(t)[0]?.work;
+    return w?.coverImage ? cardCover(w.coverImage, true)?.url ?? null : null;
+  }
 
   /**
    * No throughline answers to this address - or one does but has too little published to follow:
