@@ -163,6 +163,18 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
                match.AvailabilityNote ?? Profile.AvailabilityNote, match.Language);
     }
 
+    /// <summary>
+    /// A face's headline and bio in a language, falling back field by field to the face's own
+    /// words and then to the profile's: a face without a bio of its own says the profile's.
+    /// </summary>
+    public (string? Headline, string? Bio) FaceIn(Profession face, string? language)
+    {
+        var match = TranslationFor(language);
+        var words = match is not null && match.Faces.TryGetValue(face.Slug.Value, out var w) ? w : null;
+        var profile = ProfileIn(language);
+        return (words?.Headline ?? face.Headline, words?.Bio ?? face.Bio ?? profile.Bio);
+    }
+
     /// <summary>A section's title in a language, or the owner's own custom title, or null for the kind's default.</summary>
     public string? SectionTitleIn(PortfolioSection section, string? language)
     {

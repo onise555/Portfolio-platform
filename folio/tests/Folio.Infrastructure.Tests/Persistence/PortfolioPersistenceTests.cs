@@ -73,6 +73,15 @@ public static class PortfolioPersistenceTests
             portfolio.UpdateCvSettings(CvLens.Engineer,
                 CvLensSettings.Create("Backend engineer", projects: new[] { WorkItemId.New() },
                     attachPdfToFirstAnswer: true).Value, clock);
+            // A face with its own bio, and the face's words in Georgian: both kept inside JSON
+            // columns that existed before them, so this is also the read of an older row's shape.
+            portfolio.ReplaceProfessions(new[]
+            {
+                Profession.Create(Slug.Create("backend").Value, "Backend engineer", "Systems that stay up",
+                    new[] { DisciplineId.New() }, true, bio: "I build the parts nobody sees.").Value,
+            }, clock);
+            portfolio.SetProfileTranslation(ProfileTranslation.Create("ka", "ბექენდ ინჟინერი", null, null, null,
+                new Dictionary<string, FaceTranslation> { ["backend"] = new("სისტემები, რომლებიც არ ჩერდება", "ვაშენებ იმას, რაც არ ჩანს.") }).Value, clock);
             portfolio.Publish(clock);
 
             db.Portfolios.Add(portfolio);
@@ -104,6 +113,12 @@ public static class PortfolioPersistenceTests
 
             Check.True(loaded.Awards.Count == 1 && loaded.Awards[0].Issuer == "Tbilisi Film Week",
                 "the owner's own awards restored");
+
+            Check.True(loaded.Professions.Count == 1 && loaded.Professions[0].Bio == "I build the parts nobody sees.",
+                "a face's own bio restored");
+            var ka = loaded.ProfileTranslations.Single(t => t.Language == "ka");
+            Check.True(ka.Faces.TryGetValue("backend", out var words) && words is { Headline: "სისტემები, რომლებიც არ ჩერდება", Bio: "ვაშენებ იმას, რაც არ ჩანს." },
+                "and its words in Georgian restored with the translation");
 
             var engineer = loaded.CvSettings.For(CvLens.Engineer);
             Check.True(engineer.Headline == "Backend engineer" && engineer.Projects.Count == 1

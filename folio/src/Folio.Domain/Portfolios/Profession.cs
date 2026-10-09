@@ -24,6 +24,7 @@ public sealed record Profession
     public const int MaxHeadline = 160;
     public const int MaxDisciplines = 8;
     public const int MaxShortLabel = 16;
+    public const int MaxBio = 2000;
 
     private Profession(Slug slug, string title, string? headline, IReadOnlyList<DisciplineId> disciplines, bool isDefault)
     {
@@ -67,10 +68,19 @@ public sealed record Profession
     /// </summary>
     public AudienceLens? Lens { get; private init; }
 
+    /// <summary>
+    /// What About says when this face is chosen - the bio in this profession's words. Null keeps
+    /// the profile's bio, so a face nobody wrote for still has the page it always had.
+    /// </summary>
+    public string? Bio { get; private init; }
+
     public static Result<Profession> Create(
         Slug slug, string title, string? headline, IReadOnlyList<DisciplineId> disciplines, bool isDefault,
-        string? shortLabel = null, AudienceLens? lens = null)
+        string? shortLabel = null, AudienceLens? lens = null, string? bio = null)
     {
+        if (bio is not null && bio.Trim().Length > MaxBio)
+            return Result<Profession>.Fail(new Error("profession.bio", $"A face's bio is at most {MaxBio} characters."));
+
         var label = string.IsNullOrWhiteSpace(shortLabel) ? null : shortLabel.Trim();
         if (label is { Length: > MaxShortLabel })
             return Result<Profession>.Fail(new Error("profession.short_label",
@@ -97,6 +107,7 @@ public sealed record Profession
         {
             ShortLabel = label,
             Lens = lens is AudienceLens.None ? null : lens,
+            Bio = string.IsNullOrWhiteSpace(bio) ? null : bio.Trim(),
         });
     }
 

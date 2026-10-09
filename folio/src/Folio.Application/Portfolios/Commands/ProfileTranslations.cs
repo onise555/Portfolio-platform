@@ -1,5 +1,6 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Common;
+using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
 
@@ -13,7 +14,8 @@ namespace Folio.Application.Portfolios;
 public sealed record SetProfileTranslationCommand(
     Guid ActorId, Guid PortfolioId, string Language,
     string? Headline, string? Bio, string? AvailabilityNote,
-    IReadOnlyDictionary<string, string>? SectionTitles) : ICommand<bool>;
+    IReadOnlyDictionary<string, string>? SectionTitles,
+    IReadOnlyDictionary<string, FaceTranslationDto>? Faces = null) : ICommand<bool>;
 
 public sealed record RemoveProfileTranslationCommand(Guid ActorId, Guid PortfolioId, string Language) : ICommand<bool>;
 
@@ -32,7 +34,8 @@ public sealed class SetProfileTranslationHandler : PortfolioCommandHandler<SetPr
     protected override Result Apply(Portfolio portfolio, SetProfileTranslationCommand c)
     {
         var translation = ProfileTranslation.Create(
-            c.Language, c.Headline, c.Bio, c.AvailabilityNote, c.SectionTitles);
+            c.Language, c.Headline, c.Bio, c.AvailabilityNote, c.SectionTitles,
+            c.Faces?.ToDictionary(kv => kv.Key, kv => new FaceTranslation(kv.Value.Headline, kv.Value.Bio), StringComparer.Ordinal));
         if (translation.IsFailure) return translation;
         return portfolio.SetProfileTranslation(translation.Value, _clock);
     }

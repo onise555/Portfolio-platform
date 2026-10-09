@@ -126,7 +126,8 @@ export class AboutSection {
   /** "About" on Home, where it opens the person; on the About page the page already says so. */
   readonly title = computed(() => this.teaser() ? SECTION_TITLES.About : 'Who I am');
   readonly teaser = computed(() => this.density() === 'teaser');
-  readonly all = computed(() => paragraphs(this.portfolio().bio));
+  /** The face's own About when it has one, else the profile's. */
+  readonly all = computed(() => paragraphs(this.site.faceBio() ?? this.portfolio().bio));
   readonly shown = computed(() => (this.teaser() ? this.all().slice(0, 1) : this.all()));
 
   readonly avatar = computed(() => {

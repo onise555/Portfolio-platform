@@ -52,7 +52,7 @@ public sealed class ReplacePortfolioProfessionsHandler : PortfolioCommandHandler
 
             return Profession.Create(slug.Value, dto.Title, dto.Headline,
                 (dto.DisciplineIds ?? Array.Empty<Guid>()).Select(d => new DisciplineId(d)).ToList(), dto.IsDefault,
-                dto.ShortLabel, lens.Value);
+                dto.ShortLabel, lens.Value, dto.Bio);
         });
         if (entries.IsFailure) return entries;
 

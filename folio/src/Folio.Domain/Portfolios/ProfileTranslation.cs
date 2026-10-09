@@ -18,10 +18,19 @@ public sealed record ProfileTranslation(
 {
     public const int MaxSectionTitle = 80;
     public const int MaxSectionTitles = 20;
+    public const int MaxFaces = 12;
+
+    /// <summary>
+    /// Each face's headline and bio in this language, keyed by the face's slug. A face missing
+    /// here, or a field left empty, reads in the language it was written in.
+    /// </summary>
+    public IReadOnlyDictionary<string, FaceTranslation> Faces { get; init; } =
+        new Dictionary<string, FaceTranslation>(StringComparer.Ordinal);
 
     public static Result<ProfileTranslation> Create(
         string? language, string? headline, string? bio, string? availabilityNote,
-        IReadOnlyDictionary<string, string>? sectionTitles = null)
+        IReadOnlyDictionary<string, string>? sectionTitles = null,
+        IReadOnlyDictionary<string, FaceTranslation>? faces = null)
     {
         var code = Translation.Normalise(language);
         if (!Translation.IsSupported(code))
@@ -51,15 +60,34 @@ public sealed record ProfileTranslation(
             return Result<ProfileTranslation>.Fail(new Error("translation.section_titles",
                 $"At most {MaxSectionTitles} section titles."));
 
+        // A face's words: as long as the face's own may be; a face with nothing in it is dropped.
+        var faceWords = new Dictionary<string, FaceTranslation>(StringComparer.Ordinal);
+        foreach (var (slug, words) in faces ?? new Dictionary<string, FaceTranslation>())
+        {
+            if (string.IsNullOrWhiteSpace(slug) || words is null) continue;
+            var faceHeadline = Trimmed(words.Headline);
+            var faceBio = Trimmed(words.Bio);
+            if (faceHeadline is { Length: > Profession.MaxHeadline } || faceBio is { Length: > Profession.MaxBio })
+                return Result<ProfileTranslation>.Fail(new Error("translation.face",
+                    $"A face's headline is at most {Profession.MaxHeadline} characters and its bio at most {Profession.MaxBio}."));
+            if (faceHeadline is null && faceBio is null) continue;
+            faceWords[slug.Trim()] = new FaceTranslation(faceHeadline, faceBio);
+        }
+        if (faceWords.Count > MaxFaces)
+            return Result<ProfileTranslation>.Fail(new Error("translation.faces", $"At most {MaxFaces} faces."));
+
         var empty = string.IsNullOrWhiteSpace(headline) && string.IsNullOrWhiteSpace(bio)
-                    && string.IsNullOrWhiteSpace(availabilityNote) && titles.Count == 0;
+                    && string.IsNullOrWhiteSpace(availabilityNote) && titles.Count == 0 && faceWords.Count == 0;
         if (empty)
             return Result<ProfileTranslation>.Fail(new Error("translation.empty",
-                "A translation has to say something: a headline, a bio, a note or a section title."));
+                "A translation has to say something: a headline, a bio, a note, a section title or a face's words."));
 
         return Result<ProfileTranslation>.Ok(new ProfileTranslation(
-            code, Trimmed(headline), Trimmed(bio), Trimmed(availabilityNote), titles));
+            code, Trimmed(headline), Trimmed(bio), Trimmed(availabilityNote), titles) { Faces = faceWords });
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
+
+/// <summary>A face's headline and bio in another language; either may be left to the original.</summary>
+public sealed record FaceTranslation(string? Headline, string? Bio);

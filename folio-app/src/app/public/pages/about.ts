@@ -330,7 +330,8 @@ export class About {
     return id ? this.site.media().get(id) ?? p?.media.find(m => m.id === id) ?? null : null;
   });
 
-  readonly bio = computed(() => paragraphs(this.site.portfolio()?.bio));
+  /** The face's own About when it has one, else the profile's. */
+  readonly bio = computed(() => paragraphs(this.site.bio()));
 
   readonly since = computed(() => {
     const starts = (this.site.portfolio()?.experience ?? []).map(e => e.start).filter(Boolean).sort();

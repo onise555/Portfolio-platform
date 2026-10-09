@@ -235,7 +235,7 @@ export class SectionHost {
   private hasContent(kind: string): boolean {
     const p = this.portfolio();
     switch (kind as SectionKind) {
-      case 'About': return !!p.bio?.trim() || !!p.avatarId;
+      case 'About': return !!(this.site.faceBio() ?? p.bio)?.trim() || !!p.avatarId;
       case 'Experience': return p.experience.some(e => this.site.shows(e.disciplineIds));
       case 'Education': return p.education.some(e => this.site.shows(e.disciplineIds));
       case 'Certificates': return p.certificates.some(c => this.site.shows(c.disciplineIds));

@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**626 fields** on **98 schemas** from **33 public GET routes**: 431 shown, 109 spec, 25 head, 61 mechanics.
+**627 fields** on **98 schemas** from **33 public GET routes**: 432 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -40,6 +40,7 @@ Four destinations:
 | `ProfessionDto` | `isDefault` | `folio-site` — the face Home shows to a visitor who chose nothing |
 | `ProfessionDto` | `shortLabel` | the header's face switch, once it reads it — what it says when the title does not fit |
 | `ProfessionDto` | `lens` | spec — the audience the face speaks to, which the site applies as its lens instead of guessing from the title |
+| `ProfessionDto` | `bio` | About › `folio-about-section`, `folio-site` — the face's own About, in the language served; where a face has none, the profile's bio stands |
 | `PortfolioPublicDto` | `seo` | head — `<title>`, description, og:image on every page |
 | `PortfolioPublicDto` | `defaultLocale` | head — `<html lang>` |
 | `PortfolioPublicDto` | `media` | `folio-media` — the resolved assets behind `avatarId`, the certificates' `imageId` and `seo.ogImageId`; a renderer builds a map by id |

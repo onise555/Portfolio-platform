@@ -205,7 +205,8 @@ public sealed record TranslationRequest(string Title, string Summary);
 
 /// <summary>SPEC 19. Every field optional but one has to be given; section titles are keyed by section key.</summary>
 public sealed record ProfileTranslationRequest(
-    string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles);
+    string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles,
+    Dictionary<string, Folio.Application.Contracts.FaceTranslationDto>? Faces = null);
 
 public sealed record PageTranslationRequest(string Title, IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 

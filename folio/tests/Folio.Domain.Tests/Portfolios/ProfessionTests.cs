@@ -15,6 +15,56 @@ public static class ProfessionTests
         Check.Section("Portfolio / professions - the faces of one portfolio");
         Rules();
         OneDefault();
+        FaceWords();
+    }
+
+    /// <summary>
+    /// Each face says its own About, in each language, and a face nobody wrote for keeps the page
+    /// it had: the face's own words, then the profile's.
+    /// </summary>
+    private static void FaceWords()
+    {
+        var clock = new FixedClock();
+        var portfolio = PortfolioTests.BuildDraft();
+        var backend = DisciplineId.New();
+        var film = DisciplineId.New();
+        var slug = Slug.Create("backend").Value;
+
+        Check.Fails(Profession.Create(slug, "Backend engineer", null, new[] { backend }, true, bio: new string('b', Profession.MaxBio + 1)),
+            "profession.bio", "a face's bio is as long as the profile's may be, and no longer");
+
+        var engineer = Profession.Create(slug, "Backend engineer", "Systems that stay up", new[] { backend }, true,
+            bio: "  I build the parts nobody sees until they break.  ").Value;
+        var filmmaker = Profession.Create(Slug.Create("film").Value, "Filmmaker", null, new[] { film }, false).Value;
+        Check.True(engineer.Bio == "I build the parts nobody sees until they break." && filmmaker.Bio is null,
+            "a face's bio is trimmed, and a face without one has none of its own");
+        Check.Ok(portfolio.ReplaceProfessions(new[] { engineer, filmmaker }, clock), "both faces are kept");
+
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null, null,
+                new Dictionary<string, FaceTranslation> { ["backend"] = new(new string('h', Profession.MaxHeadline + 1), null) }),
+            "translation.face", "a face's translated headline is no longer than the face's own may be");
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null, null,
+                Enumerable.Range(0, ProfileTranslation.MaxFaces + 1).ToDictionary(i => $"face-{i}", _ => new FaceTranslation("სათაური", null))),
+            "translation.faces", "and a translation names at most as many faces as a portfolio may have");
+
+        var ka = ProfileTranslation.Create("ka", null, null, null, null, new Dictionary<string, FaceTranslation>
+        {
+            ["backend"] = new("სისტემები, რომლებიც არ ჩერდება", "ვაშენებ იმას, რაც არავის ჩანს, სანამ არ გაფუჭდება."),
+            ["film"] = new(null, null),
+        });
+        Check.Ok(ka, "a translation can say a face's words alone - nothing else of the profile");
+        Check.True(ka.Value.Faces.Count == 1, "a face with nothing in it is left out");
+        Check.Ok(portfolio.SetProfileTranslation(ka.Value, clock), "and is attached");
+
+        var inGeorgian = portfolio.FaceIn(engineer, "ka");
+        Check.True(inGeorgian is { Headline: "სისტემები, რომლებიც არ ჩერდება", Bio: "ვაშენებ იმას, რაც არავის ჩანს, სანამ არ გაფუჭდება." },
+            "asked in Georgian, a face speaks Georgian");
+        var inEnglish = portfolio.FaceIn(engineer, "en");
+        Check.True(inEnglish is { Headline: "Systems that stay up", Bio: "I build the parts nobody sees until they break." },
+            "asked in its own language, a face says its own words");
+        var unwritten = portfolio.FaceIn(filmmaker, "ka");
+        Check.True(unwritten.Headline is null && unwritten.Bio == portfolio.ProfileIn("ka").Bio,
+            "and a face nobody wrote for says the profile's bio, so its About is never empty");
     }
 
     private static void Rules()

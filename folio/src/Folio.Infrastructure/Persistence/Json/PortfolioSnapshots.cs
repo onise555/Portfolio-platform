@@ -36,7 +36,7 @@ public sealed record CertificateSnap(string Title, string Issuer, DateOnly Issue
     Guid? Image, IReadOnlyList<Guid>? Disciplines = null);
 public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
 public sealed record ProfessionSnap(string Slug, string Title, string? Headline, List<Guid> Disciplines, bool IsDefault,
-    string? ShortLabel = null, string? Lens = null);
+    string? ShortLabel = null, string? Lens = null, string? Bio = null);
 public sealed record ThreadEvidenceSnap(Guid Work, Guid Discipline, string Note, Guid? Anchor);
 
 /// <summary>
@@ -173,11 +173,11 @@ public static class PortfolioMap
 
     public static ProfessionSnap From(Profession p) =>
         new(p.Slug.Value, p.Title, p.Headline, p.Disciplines.Select(d => d.Value).ToList(), p.IsDefault,
-            p.ShortLabel, p.Lens?.ToString());
+            p.ShortLabel, p.Lens?.ToString(), p.Bio);
     public static Profession To(ProfessionSnap s) =>
         Profession.Create(Slug.Create(s.Slug).Value, s.Title, s.Headline,
             s.Disciplines.Select(d => new DisciplineId(d)).ToList(), s.IsDefault, s.ShortLabel,
-            Enum.TryParse<Folio.Domain.Sharing.AudienceLens>(s.Lens, out var lens) ? lens : null).Value;
+            Enum.TryParse<Folio.Domain.Sharing.AudienceLens>(s.Lens, out var lens) ? lens : null, s.Bio).Value;
 
     public static AwardSnap From(AwardEntry a) =>
         new(a.Title, a.Issuer, a.ReceivedOn, a.Note, a.Url?.Value);

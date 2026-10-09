@@ -116,6 +116,17 @@ const MAX_FACE_PRACTICES = 8;
             }
             <label class="field"><span class="field__label">Headline <em>under your name when this face is shown</em></span>
               <input class="input" [value]="f.headline ?? ''" (input)="setHeadline(i, val($event))" maxlength="160" /></label>
+            <div class="row row--2">
+              <label class="field"><span class="field__label">Short name <em>in the face switch when the title does not fit, up to 16</em></span>
+                <input class="input" [value]="f.shortLabel ?? ''" (input)="setShortLabel(i, val($event))" maxlength="16" [placeholder]="f.title ? f.title.split(' ')[0] : 'Backend'" /></label>
+              <label class="field"><span class="field__label">Speaks to <em>orders the CV and the work for this reader</em></span>
+                <select class="input" (change)="setLens(i, val($event))">
+                  @for (l of lenses; track l.value) { <option [value]="l.value" [selected]="(f.lens ?? '') === l.value">{{ l.label }}</option> }
+                </select></label>
+            </div>
+            <label class="field"><span class="field__label">About, for this face <em>what About says when this face is shown; empty keeps your profile's bio</em></span>
+              <textarea class="input input--area" rows="4" [value]="f.bio ?? ''" (input)="setBio(i, val($event))" maxlength="2000"></textarea>
+              @if (f.bio) { <span class="field__help">{{ f.bio.length }} of 2000 characters.</span> }</label>
 
             <div class="field">
               <span class="field__label">Practices <em>the work this face shows, the first leading</em></span>
@@ -223,7 +234,8 @@ export class ProfileEditor {
     const s = this.savedProfile();
     return this.avatarId() !== s.avatarId || (Object.keys(PROFILE_DEFAULTS) as (keyof typeof PROFILE_DEFAULTS)[]).some(k => (v[k] ?? '') !== s[k]);
   });
-  readonly facesDirty = computed(() => JSON.stringify(this.faces().map(toProfession)) !== JSON.stringify(this.savedFaces()));
+  // Both sides through toProfession, so a field the API answers with and the draft never set is not "a change".
+  readonly facesDirty = computed(() => JSON.stringify(this.faces().map(toProfession)) !== JSON.stringify(this.savedFaces().map(toProfession)));
   readonly hasDefault = computed(() => this.faces().some(f => f.isDefault));
   readonly savedSlugs = computed(() => this.savedFaces().map(f => f.slug));
   readonly facesInvalid = computed(() => this.faces().some((_, i) => this.faceProblem(i) !== null) || this.faces().some(f => !f.disciplineIds.length));
@@ -334,7 +346,7 @@ export class ProfileEditor {
   }
 
   addFace(): void {
-    this.faces.update(f => [...f, { slug: '', title: '', headline: null, disciplineIds: [], isDefault: f.length === 0, slugTouched: false }]);
+    this.faces.update(f => [...f, { slug: '', title: '', headline: null, disciplineIds: [], isDefault: f.length === 0, slugTouched: false, shortLabel: null, lens: null, bio: null }]);
   }
 
   removeFace(i: number): void {
@@ -362,6 +374,15 @@ export class ProfileEditor {
   }
 
   setHeadline(i: number, value: string): void { this.patchFace(i, f => ({ ...f, headline: value || null })); }
+  setShortLabel(i: number, value: string): void { this.patchFace(i, f => ({ ...f, shortLabel: value || null })); }
+  setLens(i: number, value: string): void { this.patchFace(i, f => ({ ...f, lens: value || null })); }
+  setBio(i: number, value: string): void { this.patchFace(i, f => ({ ...f, bio: value || null })); }
+
+  /** Who a face speaks to; "Everyone" is no lens. */
+  readonly lenses = [
+    { value: '', label: 'Everyone' }, { value: 'Recruiter', label: 'A recruiter' },
+    { value: 'Engineer', label: 'An engineer' }, { value: 'Client', label: 'A client' }
+  ] as const;
 
   togglePractice(i: number, id: string): void {
     this.patchFace(i, f => ({
@@ -395,8 +416,16 @@ export class ProfileEditor {
   }
 }
 
+/**
+ * A face as the API takes it: every field it has. Built field by field so the draft's own flag
+ * (slugTouched) stays behind, and so a field this form does not show could never be dropped -
+ * it once rebuilt a face from five fields and every save wiped the short label and the audience.
+ */
 function toProfession(f: FaceDraft | Profession): Profession {
-  return { slug: f.slug, title: f.title.trim(), headline: f.headline?.trim() || null, disciplineIds: [...f.disciplineIds], isDefault: f.isDefault };
+  return {
+    slug: f.slug, title: f.title.trim(), headline: f.headline?.trim() || null, disciplineIds: [...f.disciplineIds],
+    isDefault: f.isDefault, shortLabel: f.shortLabel?.trim() || null, lens: f.lens || null, bio: f.bio?.trim() || null
+  };
 }
 
 function swap<T>(list: readonly T[], i: number, j: number): T[] {

@@ -74,9 +74,16 @@ public static class PortfolioProjection
                 .Select(e => new EducationDto(e.Institution, e.Program, e.Period.Start, e.Period.End,
                     e.Description, e.Disciplines.Select(d => d.Value).ToList(), e.Logo?.Value))
                 .ToList(),
-            p.Professions.Select(pr => new ProfessionDto(
-                    pr.Slug.Value, pr.Title, pr.Headline, pr.Disciplines.Select(d => d.Value).ToList(), pr.IsDefault,
-                    pr.ShortLabel, pr.Lens?.ToString()))
+            // In the language served: each face's headline and bio from the translation, falling
+            // back to the face's own words and then to the profile's bio. The owner's read (no
+            // language) gets the face's own words, bio null where the face has none, to edit.
+            p.Professions.Select(pr =>
+                {
+                    var (headline, bio) = language is null ? (pr.Headline, pr.Bio) : p.FaceIn(pr, language);
+                    return new ProfessionDto(
+                        pr.Slug.Value, pr.Title, headline, pr.Disciplines.Select(d => d.Value).ToList(), pr.IsDefault,
+                        pr.ShortLabel, pr.Lens?.ToString(), bio);
+                })
                 .ToList(),
             new SeoDto(p.Seo.MetaTitle, p.Seo.MetaDescription, p.Seo.OgImage?.Value),
             media ?? [],

@@ -4668,6 +4668,10 @@ export interface components {
         ExperienceRequest: {
             entries: components["schemas"]["ExperienceDto"][];
         };
+        FaceTranslationDto: {
+            headline?: string | null;
+            bio?: string | null;
+        };
         FacetDto: {
             type: string;
             code?: components["schemas"]["CodeFacetDto"] | null;
@@ -5505,6 +5509,7 @@ export interface components {
             isDefault: boolean;
             shortLabel?: string | null;
             lens?: string | null;
+            bio?: string | null;
         };
         ProfessionsRequest: {
             entries: components["schemas"]["ProfessionDto"][];
@@ -5517,6 +5522,9 @@ export interface components {
             sectionTitles: {
                 [key: string]: string;
             };
+            faces?: {
+                [key: string]: components["schemas"]["FaceTranslationDto"];
+            } | null;
         };
         ProfileTranslationRequest: {
             headline?: string | null;
@@ -5524,6 +5532,9 @@ export interface components {
             availabilityNote?: string | null;
             sectionTitles?: {
                 [key: string]: string;
+            } | null;
+            faces?: {
+                [key: string]: components["schemas"]["FaceTranslationDto"];
             } | null;
         };
         ProvenanceFacetDto: {
@@ -6805,7 +6816,9 @@ export interface operations {
     };
     AssistantSuggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -11441,7 +11454,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/octet-stream": string;
+                "*/*"?: never;
             };
         };
         responses: {

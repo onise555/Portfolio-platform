@@ -286,6 +286,16 @@ export class SiteStore {
    */
   readonly unfaced = signal(false);
 
+  /**
+   * What About says for the face being shown: the face's own bio, in the language served (the API
+   * resolves the translation), or null when the face has none of its own or no face is chosen -
+   * a share link's page, `?as=all` - and the profile's bio stands.
+   */
+  readonly faceBio = computed<string | null>(() => (this.unfaced() ? null : this.profession()?.bio?.trim() || null));
+
+  /** The bio this reader sees: the face's when it has one, else the profile's. */
+  readonly bio = computed<string | null>(() => this.faceBio() ?? this.portfolio()?.bio ?? null);
+
   /** The disciplines the face shows, the leading one first. Null means no filter. */
   readonly disciplineIds = computed<readonly string[] | null>(() =>
     this.unfaced() ? null : this.profession()?.disciplineIds ?? null

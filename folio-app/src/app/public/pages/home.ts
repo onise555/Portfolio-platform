@@ -424,7 +424,7 @@ export class Home {
 
   /** The bio's first sentence, unless it is the thesis already. */
   readonly lede = computed(() => {
-    const s = firstSentence(this.site.portfolio()?.bio);
+    const s = firstSentence(this.site.bio());
     return s && s !== this.thesis() ? s : null;
   });
 

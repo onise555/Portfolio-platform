@@ -227,7 +227,7 @@ public static class PortfolioEndpoints
         group.MapPut("/{id:guid}/translations/{language}", (Guid id, string language, ProfileTranslationRequest r,
                 ICurrentUser user, ICommandHandler<SetProfileTranslationCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new SetProfileTranslationCommand(
-                actor, id, language, r.Headline, r.Bio, r.AvailabilityNote, r.SectionTitles), ct)))
+                actor, id, language, r.Headline, r.Bio, r.AvailabilityNote, r.SectionTitles, r.Faces), ct)))
             .WithName("SetProfileTranslation")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Upsert: translating again replaces the previous version. The portfolio's own language is refused.");

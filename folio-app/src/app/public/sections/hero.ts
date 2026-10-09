@@ -325,7 +325,7 @@ export class Hero {
   readonly lede = computed(() => {
     const p = this.portfolio();
     if (!p) return null;
-    return teaser(p.bio) ?? (p.headline && p.headline !== this.thesis() ? p.headline : null);
+    return teaser(this.site.faceBio() ?? p.bio) ?? (p.headline && p.headline !== this.thesis() ? p.headline : null);
   });
 
   /** The owner's picture, resolved through the response's own media list; the lead piece stands in without one. */

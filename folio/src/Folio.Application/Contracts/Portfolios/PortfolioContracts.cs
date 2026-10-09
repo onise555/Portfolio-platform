@@ -82,7 +82,10 @@ public sealed record ProfessionDto(
     // What the header's face switch shows when the title does not fit (at most 16 characters).
     string? ShortLabel = null,
     // The audience the face speaks to - Recruiter, Engineer or Client - or null for everybody.
-    string? Lens = null);
+    string? Lens = null,
+    // What About says for this face; on the public read, in the language served, falling back to
+    // the profile's bio. Null on the owner's read means the face keeps the profile's.
+    string? Bio = null);
 
 /// <summary>
 /// <c>DisciplineIds</c> on these three is what lets a private link narrow the history the way it
