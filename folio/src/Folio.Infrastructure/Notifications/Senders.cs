@@ -185,7 +185,6 @@ public sealed class SmsOptions
 /// </summary>
 public sealed class SmsSender : INotificationSender, IOptionalSender
 {
-    private const int SingleMessageLength = 160;
 
     private readonly HttpClient _http;
     private readonly IOptions<SmsOptions> _options;
@@ -215,8 +214,7 @@ public sealed class SmsSender : INotificationSender, IOptionalSender
         if (string.IsNullOrWhiteSpace(address))
             return Result.Fail(new Error("sms.no_number", "No phone number to send to."));
 
-        var text = string.IsNullOrWhiteSpace(subject) ? body : $"{subject}: {body}";
-        if (text.Length > SingleMessageLength) text = text[..(SingleMessageLength - 1)] + "…";
+        var text = SmsText.Compose(subject, body);
 
         var url = $"{options.ApiBase.TrimEnd('/')}/2010-04-01/Accounts/{options.AccountSid}/Messages.json";
 

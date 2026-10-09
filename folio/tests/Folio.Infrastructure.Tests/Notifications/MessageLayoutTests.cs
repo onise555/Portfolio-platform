@@ -45,6 +45,23 @@ public static class MessageLayoutTests
                    && !hostile.Contains("<i>Brand", StringComparison.Ordinal) && !hostile.Contains("\"onmouseover", StringComparison.Ordinal),
             "nothing a message carries can become markup: the subject, the brand, the words and the addresses are all escaped");
 
+        Check.Section("Notifications / an SMS that fits, with its link whole");
+
+        var englishSms = SmsText.Compose("New feedback",
+            "Tamar B. (Art director) · private note\nContact: tamar.b@example.com\n\nLoved the storyboard for Signal Loss. Could we talk about a series of three for spring?\n\nOpen it in the admin: https://onise.dev/admin/feedback/65b5400d-75a7-4234-8da1-ed68dc36a246");
+        Check.True(englishSms.EndsWith(" https://onise.dev/admin/feedback/65b5400d-75a7-4234-8da1-ed68dc36a246", StringComparison.Ordinal)
+                   && englishSms.StartsWith("New feedback: Tamar B.", StringComparison.Ordinal) && !englishSms.Contains('\n', StringComparison.Ordinal),
+            "the subject leads, the words are one line, and the link ends it whole");
+        Check.True(englishSms.Length <= 160, $"and an English notice is one GSM-7 message, its middle dots said as dashes ({englishSms.Length} characters)");
+
+        var georgianSms = SmsText.Compose("ახალი გამოხმაურება", "თამარ ბ. · პირადი შენიშვნა\n\nმომეწონა სცენარის დაფა. ვისაუბროთ სერიაზე?\n\nადმინში გახსნა: https://onise.dev/admin/feedback/1");
+        Check.True(georgianSms.Length <= 134 && georgianSms.EndsWith("https://onise.dev/admin/feedback/1", StringComparison.Ordinal),
+            $"a Georgian SMS counts in UCS-2 and still keeps its link ({georgianSms.Length} characters)");
+
+        var shortSms = SmsText.Compose("Somebody opened your link", "\"For Lumen Studio\" was opened again.");
+        Check.True(string.Equals(shortSms, "Somebody opened your link: \"For Lumen Studio\" was opened again.", StringComparison.Ordinal),
+            "and a notice without a link is its subject and words, uncut");
+
         Check.Section("Notifications / Telegram's button to act on a notice");
 
         var (body, open) = TelegramText.SplitOpenLink("New feedback from Nino.\n\nOpen it in the admin: https://folio.example/admin/feedback/1");
