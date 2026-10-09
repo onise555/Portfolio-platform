@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -34,7 +33,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
  */
 @Component({
   selector: 'folio-work-index',
-  imports: [WorkRows, RouterLink, PageState, Icon, NgTemplateOutlet, TPipe],
+  imports: [WorkRows, RouterLink, PageState, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'folio-container' },
   template: `
@@ -48,35 +47,35 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         }
       </div>
       <nav class="index__views" [attr.aria-label]="'Show the work as' | t">
-        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null"><folio-icon name="layout" />{{ 'Grid' | t }}</a>
-        <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null"><folio-icon name="menu" />{{ 'List' | t }}</a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null" [attr.aria-label]="'Grid' | t"><folio-icon name="layout" /><span class="index__view-word">{{ 'Grid' | t }}</span></a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null" [attr.aria-label]="'List' | t"><folio-icon name="menu" /><span class="index__view-word">{{ 'List' | t }}</span></a>
       </nav>
     </header>
 
-    <ng-template #pillsOf let-group>
-      @for (pill of group.pills; track pill.label) {
-        <a class="folio-chip" routerLink="/work" [queryParams]="pill.params" queryParamsHandling="merge"
-           [attr.aria-current]="pill.on ? 'true' : null">{{ pill.label }}</a>
-      }
-    </ng-template>
-
-    @if (groups().length) {
-      <div class="index__bar">
-        <!-- A labelled row for each kind of filter; the chips wrap, at every width. -->
-        <nav class="filters filters--wide" [attr.aria-label]="'Narrow the work' | t">
-          @for (g of groups(); track g.key) {
-            <div class="filters__group" role="group" [attr.aria-label]="g.label">
-              <span class="filters__label" aria-hidden="true">{{ g.label }}</span>
-              <div class="filters__pills"><ng-container *ngTemplateOutlet="pillsOf; context: { $implicit: g }" /></div>
-            </div>
-          }
-          @if (filtered()) {
-            <a class="folio-button folio-button--ghost folio-button--small filters__clear" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear filters' | t }}</a>
-          }
-        </nav>
-
-      </div>
-
+    <!-- The sheet's .filters: one panel, the kinds with their counts on the left, the practices and
+         the tags on the right; everything wraps, nothing scrolls sideways. -->
+    @if (kindPills().length > 1 || sidePills().length) {
+      <nav class="index__bar" [attr.aria-label]="'Narrow the work' | t">
+        @if (kindPills().length > 1) {
+          <div class="index__set" role="group" [attr.aria-label]="'Type' | t">
+            @for (pill of kindPills(); track pill.label) {
+              <a class="folio-chip" routerLink="/work" [queryParams]="pill.params" queryParamsHandling="merge"
+                 [attr.aria-current]="pill.on ? 'true' : null">{{ pill.label }}@if (pill.count !== null) {<small>{{ pill.count }}</small>}</a>
+            }
+          </div>
+        }
+        @if (sidePills().length || filtered()) {
+          <div class="index__set index__set--side" [class.index__set--on]="sideOn()" role="group" [attr.aria-label]="'Tag' | t">
+            @for (pill of sidePills(); track pill.key) {
+              <a class="folio-chip" routerLink="/work" [queryParams]="pill.params" queryParamsHandling="merge"
+                 [attr.aria-current]="pill.on ? 'true' : null">{{ pill.label }}</a>
+            }
+            @if (filtered()) {
+              <a class="folio-button folio-button--ghost folio-button--small index__clear" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge"><folio-icon name="close" />{{ 'Clear filters' | t }}</a>
+            }
+          </div>
+        }
+      </nav>
     }
 
     @if (unknown(); as u) {
@@ -87,7 +86,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
       </div>
     } @else if (page(); as p) {
       @if (p.items.length) {
-        <folio-work-rows class="index__rows" [items]="p.items" [view]="view()" [level]="2" [eager]="p.pageNumber === 1" />
+        <folio-work-rows class="index__rows" [items]="p.items" [view]="view()" [level]="2" [eager]="p.pageNumber === 1" [lead]="leadFirst()" />
 
         @if (pages().length) {
           <nav class="pager" [attr.aria-label]="'Pages of work' | t">
@@ -141,29 +140,34 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     }
   `,
   styles: `
-    :host { display: block; padding-block-end: var(--folio-section); }
+    /* The sheet's Work page: .pg (32 above, 24 to the bar), the bar 36 above the grid (28 on a
+       phone), the grid 72 above the footer (56). */
+    :host { display: block; padding-block-end: 72px; }
+    @media (max-width: 600px) { :host { padding-block-end: 56px; } }
 
-    /* ---- the head: the title, the count, the view -------------------------------------------- */
+    /* ---- the head: the title at the sheet's h1, the count in mono beside it, the view -------- */
     .index__head {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 16px 24px;
-      padding-block: 40px 24px;
+      gap: 16px 20px;
+      padding-block: 32px 24px;
     }
-    @media (min-width: 960px) { .index__head { padding-block: 64px 32px; } }
-    .index__titles { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-    .index__title { margin: 0; font-size: var(--folio-step-4); letter-spacing: -0.025em; color: var(--folio-text-title); }
+    @media (max-width: 600px) { .index__head { padding-block: 16px 18px; } }
+    .index__titles { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-inline-size: 0; }
+    .index__title { margin: 0; font-size: var(--folio-type-h1); font-weight: 600; line-height: 1.05; letter-spacing: -0.035em; color: var(--folio-text-title); }
     .index__count {
       margin: 0;
       font-family: var(--folio-font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--folio-text-meta);
+      letter-spacing: var(--folio-tracking-meta);
+      text-transform: var(--folio-caps);
       color: var(--folio-text-faint);
       font-variant-numeric: tabular-nums;
     }
     .index__count--sk { display: inline-block; block-size: 1.1em; inline-size: 5rem; }
-    /* The view: a segmented control, the chosen one on the surface pill. */
+    /* The view: a segmented control, the chosen one on the surface pill; icons only on a phone. */
     .index__views { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--folio-raised); }
     .index__view {
       display: inline-flex; align-items: center; gap: 6px;
@@ -177,76 +181,29 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
     .index__view:hover { color: var(--folio-text-title); }
     .index__view[aria-current] { background: var(--folio-surface); color: var(--folio-text-title); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
     .index__view:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    @media (max-width: 600px) { .index__view-word { display: none; } .index__view { padding: 0 10px; } }
 
-    /* ---- the bar: the filters between two hairlines, on the paper ----------------------------- */
-    /* The bar: a panel with a hairline and the control radius; chips on the surface, the chosen one ink. */
+    /* ---- the bar: the sheet's .filters - a panel under a hairline, chips on the surface -------- */
     .index__bar {
-      margin-block-end: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      margin-block: 12px 36px;
       padding: 12px 14px;
       border: 1px solid var(--folio-border);
       border-radius: 14px;
-      background: var(--folio-raised);
+      background: var(--folio-ground);
     }
-    @media (min-width: 960px) { .index__bar { margin-block-end: 32px; padding: 12px 16px; } }
+    @media (max-width: 600px) { .index__bar { gap: 8px; margin-block: 10px 28px; padding: 10px 12px; } }
+    .index__set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-inline-size: 0; }
+    .index__set--side { justify-content: flex-end; }
+    /* A phone: the kinds only, as the sheet - the tags come back while one of them is chosen, so it can be let go. */
+    @media (max-width: 600px) { .index__set--side { justify-content: flex-start; } .index__set--side:not(.index__set--on) { display: none; } .index__set small { display: none; } }
     .index__bar .folio-chip { background: var(--folio-surface); }
     .index__bar .folio-chip[aria-current] { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
-
-    .filters--wide { display: grid; gap: 6px; }
-    .filters__group { display: grid; gap: 4px; align-items: center; }
-    @media (min-width: 600px) { .filters__group { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; } }
-    .filters__label { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
-    .filters__pills, .sheet__pills { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
-    .filters__clear { justify-self: end; }
-
-    .filters__scroll {
-      display: flex;
-      gap: 8px;
-      min-inline-size: 0;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      padding-block: 4px;
-    }
-    .filters__scroll::-webkit-scrollbar { display: none; }
-    .filters__open { flex-shrink: 0; }
-    .filters__n {
-      display: inline-grid;
-      place-items: center;
-      min-inline-size: 20px;
-      block-size: 20px;
-      padding-inline: 6px;
-      border-radius: var(--folio-radius-pill);
-      background: var(--folio-text-title);
-      color: var(--folio-bg);
-      font-size: 0.75rem;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ---- the sheet: the whole set of filters, from the bottom edge ---------------------------- */
-    .sheet {
-      position: fixed;
-      inset: auto 0 0 0;
-      margin: 0;
-      inline-size: 100%;
-      max-inline-size: none;
-      max-block-size: 85dvh;
-      padding: 0;
-      border: 0;
-      border-start-start-radius: var(--folio-radius-control);
-      border-start-end-radius: var(--folio-radius-control);
-      background: var(--folio-surface);
-      color: var(--folio-text);
-      box-shadow: var(--folio-shadow-float);
-    }
-    .sheet[open] { animation: sheet-rise var(--folio-duration-medium) var(--folio-ease); }
-    @keyframes sheet-rise { from { translate: 0 24px; opacity: 0.4; } }
-    .sheet::backdrop { background: color-mix(in oklab, var(--folio-text-title) 45%, transparent); }
-    .sheet__inner { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-block-size: 85dvh; }
-    .sheet__head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px var(--folio-gutter); border-block-end: 1px solid var(--folio-border); }
-    .sheet__title { margin: 0; font-size: var(--folio-step-1); }
-    .sheet__body { display: grid; gap: 24px; padding: 24px var(--folio-gutter); overflow-y: auto; }
-    .sheet__group { display: grid; gap: 8px; }
-    .sheet__foot { display: flex; justify-content: flex-end; gap: 12px; padding: 12px var(--folio-gutter); border-block-start: 1px solid var(--folio-border); }
+    .index__clear folio-icon { inline-size: 14px; block-size: 14px; }
 
     /* ---- empty: one line that says what happened, one that says why, one way on --------------- */
     .index__empty { display: grid; gap: 12px; justify-items: start; padding-block: 48px 64px; }
@@ -283,7 +240,8 @@ export class WorkIndex {
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
 
-  private static readonly KINDS = ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance'];
+  /** The kinds a reader narrows by, in the sheet's order; provenance and boards are evidence, not kinds. */
+  private static readonly KINDS = ['Code', 'Film', 'Game', 'Design', 'Sequence', 'Gallery'];
 
   /** The query that clears every filter (and the page), leaving the face, the language and the view. */
   readonly cleared = { facet: null, discipline: null, tag: null, page: null };
@@ -381,8 +339,42 @@ export class WorkIndex {
     return groups;
   });
 
-  /** On a phone the kinds stay in the row; the practice and the tag live in the sheet. */
-  readonly typeGroup = computed(() => this.groups().find(g => g.key === 'facet') ?? null);
+  /**
+   * The kinds as the sheet's chips: "All 7", "Code 4", "Film 2" - counted over this face's pieces,
+   * the count of what a press would show.
+   */
+  readonly kindPills = computed(() => {
+    const items = this.everything()?.items ?? null;
+    const count = (f: string | null) => (items ? (f ? items.filter(i => i.facets.includes(f)).length : this.everything()!.totalCount) : null);
+    const facet = this.facet();
+    return [
+      { label: copy('All'), on: !facet, params: { facet: null, page: null }, count: count(null) },
+      ...this.facets().map(f => ({ label: this.facetLabel(f), on: facet === f, params: { facet: f, page: null }, count: count(f) }))
+    ];
+  });
+
+  /**
+   * The first piece leads, across the grid, when the rest then fill whole rows of three - seven
+   * pieces read as one and two rows, never two rows and one left alone.
+   */
+  readonly leadFirst = computed(() => {
+    const n = this.page()?.items.length ?? 0;
+    return this.view() === 'grid' && n > 3 && n % 3 === 1;
+  });
+
+  readonly sideOn = computed(() => this.sidePills().some(p => p.on) || this.filtered());
+
+  /** The practices (when the face has more than one) and the tags: a press chooses, a second press lets go. */
+  readonly sidePills = computed(() => {
+    const discipline = this.discipline();
+    const tag = this.tag();
+    // The practices only inside a face that has several: with no face, the faces themselves are the practices.
+    const practices = this.site.profession() && this.practices().length > 1
+      ? this.practices().map(d => ({ key: 'd:' + d.slug, label: d.name, on: discipline === d.slug, params: { discipline: discipline === d.slug ? null : d.slug, page: null } }))
+      : [];
+    const tags = this.tags().map(t => ({ key: 't:' + t.slug, label: t.name, on: tag === t.slug, params: { tag: tag === t.slug ? null : t.slug, page: null } }));
+    return [...practices, ...tags];
+  });
 
   /** A practice or a tag chosen in the sheet, shown in the phone's row so it can be taken off. */
   readonly chosen = computed<Pill[]>(() =>

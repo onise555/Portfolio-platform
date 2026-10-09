@@ -5,8 +5,10 @@ import { Icon } from 'design';
 import { MotionSpec, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { FolioMotion } from '../composition/motion';
+import { FolioTilt } from '../composition/tilt';
 import { CardCover, cardCover } from '../media/cover';
-import { FACET, label } from './labels';
+import { workMeta } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /** One piece as a row needs it: the words already composed for this reader, the cover resolved. */
 interface Row {
@@ -36,7 +38,7 @@ interface Row {
  */
 @Component({
   selector: 'folio-work-rows',
-  imports: [RouterLink, Icon, FolioMotion],
+  imports: [RouterLink, Icon, FolioMotion, FolioTilt, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (skeleton() > 0) {
@@ -55,20 +57,21 @@ interface Row {
     } @else {
       <ol class="rows spec-items" [class.rows--grid]="view() === 'grid'" [class.rows--list]="view() !== 'grid'" [class.rows--still]="!!motion()">
         @for (r of rows(); track r.item.id; let i = $index; let first = $first) {
-          <li class="row" [class.row--lead]="first && lead()" [class.row--echo]="first && echoLead()" [class.row--bare]="!r.cover" [style.--i]="i < 6 ? i : 5" [folioMotion]="motion()">
+          <li class="row" [class.row--lead]="first && lead()" [class.row--echo]="first && echoLead()" [class.row--bare]="!r.cover" [style.--i]="i < 6 ? i : 5" [folioMotion]="motion()"
+              folioTilt tiltPart=".row__cover">
             <article class="row__body" [attr.lang]="r.item.primaryLanguage || null">
               @if (r.cover; as c) {
-                <div class="row__cover" [style.background-color]="c.color" [style.background-image]="c.blur ? 'url(&quot;' + c.blur + '&quot;)' : null" [style.view-transition-name]="'work-' + r.item.id">
+                <div class="row__cover" [class.folio-tilt__part]="view() === 'grid'" [style.background-color]="c.color" [style.background-image]="c.blur ? 'url(&quot;' + c.blur + '&quot;)' : null" [style.view-transition-name]="'work-' + r.item.id">
                   <picture>
                     @for (s of c.sources; track s.type) {
-                      <source [type]="s.type" [srcset]="s.srcset" [attr.sizes]="sizes()" />
+                      <source [type]="s.type" [srcset]="s.srcset" [attr.sizes]="first && lead() ? leadSizes : sizes()" />
                     }
                     <img
                       [src]="c.url"
                       [alt]="c.alt"
                       [attr.width]="c.width"
                       [attr.height]="c.height"
-                      [attr.sizes]="c.sources.length ? sizes() : null"
+                      [attr.sizes]="c.sources.length ? (first && lead() ? leadSizes : sizes()) : null"
                       [attr.loading]="first && eager() ? 'eager' : 'lazy'"
                       [attr.fetchpriority]="first && eager() ? 'high' : null"
                       decoding="async" />
@@ -87,6 +90,7 @@ interface Row {
                   <h3 class="row__title"><a class="row__link" [routerLink]="['/work', r.item.slug]" [queryParams]="site.carried()">{{ r.item.title }}</a></h3>
                 }
                 @if (r.item.summary) { <p class="row__summary">{{ r.item.summary }}</p> }
+                @if (first && lead() && view() === 'grid') { <span class="row__more" aria-hidden="true">{{ 'Read the case study' | t }} <folio-icon name="arrow" /></span> }
                 @if (r.item.facts?.length) {
                   <p class="row__facts">
                     @for (f of r.item.facts; track f) { <span>{{ f }}</span> }
@@ -241,10 +245,11 @@ interface Row {
       .rows--list .row:hover .row__cover img { scale: var(--folio-hover-scale); }
     }
 
-    /* ---- the grid: covers, no boxes --------------------------------------------------------- */
+    /* ---- the grid: the sheet's .grid3 and .card - three to a row above 900, two to 600, one on a
+       phone; 36 between rows and 24 between columns (28 on a phone); covers, no boxes --------- */
     .rows--grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
-    @media (min-width: 600px) { .rows--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; } }
-    @media (min-width: 960px) { .rows--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; } }
+    @media (min-width: 601px) { .rows--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; } }
+    @media (min-width: 901px) { .rows--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .rows--grid .row { position: relative; }
     .rows--grid .row__body { align-items: start; gap: 14px; }
     .rows--grid .row__cover { position: relative; aspect-ratio: 3 / 2; border-radius: 12px; }
@@ -255,9 +260,32 @@ interface Row {
     .rows--grid .row__text { gap: 6px; }
     .rows--grid .row__meta { font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); }
     .rows--grid .row__title, .rows--grid .row--lead .row__title { font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
-    .rows--grid .row:hover .row__link { color: var(--folio-text-muted); }
+    :host-context([lang='ka']) .rows--grid .row__title { letter-spacing: -0.01em; line-height: 1.3; }
+    .rows--grid .row:hover .row__link { color: var(--folio-accent); }
+    .rows--grid .row__cover img { transition: scale 600ms var(--folio-ease); }
     .rows--grid .row__summary { font-size: 0.9375rem; }
     .rows--grid .row__facts { display: none; }
+    .row__more { display: none; }
+
+    /* The sheet's .card--lead: the first piece across the grid, when the rest then fill whole
+       rows - its cover 21:9, its words in two columns (the title on the left at 30, the line on
+       the right at 17), and the way in under the title. 4:3 and one column on a phone. */
+    .rows--grid .row--lead { grid-column: 1 / -1; }
+    .rows--grid .row--lead .row__cover { aspect-ratio: 21 / 9; border-radius: 14px; }
+    .rows--grid .row--lead .row__text { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 8px 48px; align-items: start; margin-block-start: 6px; }
+    .rows--grid .row--lead .row__meta { grid-column: 1; grid-row: 1; }
+    .rows--grid .row--lead .row__title { grid-column: 1; grid-row: 2; font-size: 1.875rem; letter-spacing: -0.03em; line-height: 1.15; }
+    .rows--grid .row--lead .row__summary { grid-column: 2; grid-row: 1 / span 3; max-inline-size: 46ch; font-size: 1.0625rem; }
+    .rows--grid .row--lead .row__more { display: inline-flex; align-items: center; gap: 6px; grid-column: 1; grid-row: 3; margin-block-start: 6px; color: var(--folio-accent); font-size: 0.9375rem; font-weight: 600; }
+    .rows--grid .row--lead .row__more folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .rows--grid .row--lead:hover .row__more folio-icon { translate: 3px 0; }
+    @media (max-width: 600px) {
+      .rows--grid .row--lead .row__cover { aspect-ratio: 4 / 3; }
+      .rows--grid .row--lead .row__text { grid-template-columns: minmax(0, 1fr); }
+      .rows--grid .row--lead .row__meta, .rows--grid .row--lead .row__title, .rows--grid .row--lead .row__summary, .rows--grid .row--lead .row__more { grid-column: 1; grid-row: auto; }
+      .rows--grid .row--lead .row__title { font-size: 1.5rem; }
+      .rows--grid .row--lead .row__summary { font-size: 0.9375rem; }
+    }
     .rows--grid .row__arrow { display: none; }
 
     /* ---- arrival: 8px up and into colour, 40ms apart, six at most -------------------------- */
@@ -308,6 +336,9 @@ export class WorkRows {
 
   readonly ghosts = computed(() => Array.from({ length: this.skeleton() }, (_, i) => i));
 
+  /** The lead cover is the page's width. */
+  readonly leadSizes = '(min-width: 1200px) 1136px, 100vw';
+
   readonly sizes = computed(() =>
     this.view() === 'grid'
       ? '(min-width: 1200px) 384px, (min-width: 960px) 30vw, (min-width: 600px) 45vw, 100vw'
@@ -315,13 +346,11 @@ export class WorkRows {
   );
 
   readonly rows = computed<Row[]>(() => {
-    const engineer = this.site.lens() === 'Engineer';
+    const grid = this.view() === 'grid';
     return this.items().map(item => {
-      const kind = item.facets.map(f => label(FACET, f)).join(', ');
-      const year = item.publishedAt ? item.publishedAt.slice(0, 4) : '';
-      const practice = this.site.disciplineNames(item.disciplineIds).join(', ');
-      // §7: an engineer reads the practice first.
-      const meta = (engineer ? [practice, kind, year] : [kind, year, practice]).filter(Boolean);
+      // The sheet's line: "Code · 2026", "Film · 11 min"; a row in the list also names the practice.
+      const practice = grid ? null : this.site.disciplineNames(item.disciplineIds)[0] ?? null;
+      const meta = workMeta(item, practice).split(' · ').filter(Boolean);
       return { item, meta, cover: cardCover(item.coverImage, this.inBrowser) };
     });
   });

@@ -80,7 +80,7 @@ import { TPipe } from '../copy-pipe';
   styles: `
     /* The sheet's footer (.ftb / .ft): on the panel ground under a hairline, 48 above and 24
        below (36 / 76 on a phone, where the assistant's button sits), 32 between its two rows. */
-    :host { display: block; border-block-start: 1px solid var(--folio-border); background: var(--folio-panel); }
+    :host { display: block; border-block-start: 1px solid var(--folio-border); background: var(--folio-ground); }
 
     .footer__inner {
       display: grid;

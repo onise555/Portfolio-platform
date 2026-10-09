@@ -47,7 +47,7 @@ import { TPipe } from '../copy-pipe';
         }
       </a>
 
-      <nav #island class="island" [attr.aria-label]="'Site' | t" [class.island--measured]="measured()" [style.--x.px]="pill().x" [style.--w.px]="pill().w">
+      <nav #island class="island" [attr.aria-label]="'Site' | t" [class.island--measured]="measured()" [class.island--glide]="glide()" [style.--x.px]="pill().x" [style.--w.px]="pill().w">
         <a class="island__link" routerLink="/work" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Work</a>
         <a class="island__link" routerLink="/about" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">About</a>
         <a class="island__link" routerLink="/contact" [queryParams]="site.carried()" routerLinkActive="is-active" ariaCurrentWhenActive="page">Contact</a>
@@ -191,22 +191,24 @@ import { TPipe } from '../copy-pipe';
       box-shadow: var(--folio-shadow-card);
       isolation: isolate;
     }
+    /* The pill appears where it belongs (a fade, on the first page or from Home) and glides
+       from one link to the next after that - it never grows out of the island's left end. */
     .island::before {
       content: '';
       position: absolute;
       inset-block: 4px;
       inset-inline-start: 0;
-      inline-size: 0;
+      inline-size: var(--w, 0);
       border-radius: 999px;
       background: var(--folio-raised);
       opacity: 0;
       translate: var(--x, 0) 0;
       z-index: -1;
+      transition: opacity var(--folio-duration-small) var(--folio-ease);
     }
-    .island--measured::before {
-      inline-size: var(--w, 0);
-      opacity: 1;
-      transition: translate var(--folio-duration-medium) var(--folio-ease), inline-size var(--folio-duration-medium) var(--folio-ease);
+    .island--measured::before { opacity: 1; }
+    .island--glide::before {
+      transition: opacity var(--folio-duration-small) var(--folio-ease), translate var(--folio-duration-medium) var(--folio-ease), inline-size var(--folio-duration-medium) var(--folio-ease);
     }
     .island__link {
       position: relative;
@@ -423,6 +425,8 @@ export class Header {
   /** Where the island's pill sits: the current link's offset and width, measured in the browser. */
   readonly pill = signal({ x: 0, w: 0 });
   readonly measured = signal(false);
+  /** The pill was in place before this move: it glides. From nowhere, it only fades in. */
+  readonly glide = signal(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -488,7 +492,8 @@ export class Header {
   private placePill(): void {
     const nav = this.island()?.nativeElement;
     const link = nav?.querySelector<HTMLElement>('.island__link.is-active');
-    if (!nav || !link) { this.measured.set(false); return; }
+    if (!nav || !link) { this.measured.set(false); this.glide.set(false); return; }
+    this.glide.set(this.measured());
     this.pill.set({ x: link.offsetLeft, w: link.offsetWidth });
     this.measured.set(true);
   }
