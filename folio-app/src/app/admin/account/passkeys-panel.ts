@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -55,10 +56,6 @@ const NAME_MAX = 60;
                       @if (renaming() === p.credentialId) {
                         <button class="button" type="button" (click)="rename(p)" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
                         <button class="button button--quiet" type="button" (click)="renaming.set(null)" [disabled]="busy()">Cancel</button>
-                      } @else if (confirming() === p.credentialId) {
-                        <span class="note">Every other session will be signed out.</span>
-                        <button class="button button--danger" type="button" (click)="remove(p)" [disabled]="busy()">Yes, remove</button>
-                        <button class="button button--quiet" type="button" (click)="confirming.set(null)" [disabled]="busy()">Keep</button>
                       } @else {
                         <button class="button button--quiet" type="button" (click)="startRename(p)" [disabled]="busy()">Rename</button>
                         <button class="button button--quiet" type="button" (click)="askRemove(p)" [disabled]="busy()">Remove</button>
@@ -101,6 +98,9 @@ const NAME_MAX = 60;
   `
 })
 export class PasskeysPanel {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(AccountApi);
   private readonly access = inject(AccountAccess);
 
@@ -112,7 +112,6 @@ export class PasskeysPanel {
   readonly name = signal(deviceName());
   readonly busy = signal(false);
   readonly adding = signal(false);
-  readonly confirming = signal<string | null>(null);
   readonly renaming = signal<string | null>(null);
   readonly newName = signal('');
   readonly problem = signal<string | null>(null);
@@ -138,15 +137,19 @@ export class PasskeysPanel {
 
   startRename(p: PasskeyItem): void {
     this.clearMessages();
-    this.confirming.set(null);
     this.newName.set(p.name);
     this.renaming.set(p.credentialId);
   }
 
-  askRemove(p: PasskeyItem): void {
+    async askRemove(p: PasskeyItem): Promise<void> {
     this.clearMessages();
     this.renaming.set(null);
-    this.confirming.set(p.credentialId);
+    const yes = await this.dialog.ask({
+      title: `Remove “${p.name}”?`,
+      text: 'It no longer signs you in, and every other session of this account is signed out.',
+      yes: 'Remove', danger: true
+    });
+    if (yes) await this.remove(p);
   }
 
   async rename(p: PasskeyItem): Promise<void> {
@@ -213,7 +216,6 @@ export class PasskeysPanel {
     this.clearMessages();
     try {
       await firstValueFrom(this.api.removePasskey(p.credentialId));
-      this.confirming.set(null);
       this.done.set(`"${p.name}" removed. Every other session is signed out.`);
       await this.load();
     } catch (e) {

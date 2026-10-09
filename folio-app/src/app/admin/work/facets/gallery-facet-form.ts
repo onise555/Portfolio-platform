@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { MediaAsset } from '../../admin-api';
 import { MediaPicker } from '../../shared/media-picker';
@@ -12,7 +13,7 @@ import { FACET_LIMITS, FACET_VOCAB, GalleryFacet, GalleryItemDto, moved, textOf,
  */
 @Component({
   selector: 'folio-gallery-facet-form',
-  imports: [MediaPicker],
+  imports: [MediaPicker, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: FACET_STYLES,
@@ -30,9 +31,9 @@ import { FACET_LIMITS, FACET_VOCAB, GalleryFacet, GalleryItemDto, moved, textOf,
           <div class="rowcard__bar">
             <p class="rowcard__n">{{ i + 1 }}.</p>
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="i === 0">Up</button>
-              <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="i === items().length - 1">Down</button>
-              <button class="button button--danger" type="button" (click)="remove(i)">Remove</button>
+              <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="i === 0" aria-label="Move up"><folio-icon name="chevron-up" /></button>
+              <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="i === items().length - 1" aria-label="Move down"><folio-icon name="chevron-down" /></button>
+              <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="remove(i)" aria-label="Remove"><folio-icon name="trash" /></button>
             </span>
           </div>
           <div class="row row--2">

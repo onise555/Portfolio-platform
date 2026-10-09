@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -104,13 +105,8 @@ interface Draft { name: string; kind: string; spec: AnySpec; }
                   <p class="note">Saved {{ p.createdAt | date: 'd MMM yyyy' }}</p>
                 </div>
                 <div class="actions">
-                  @if (deleting() === p.id) {
-                    <button class="button button--danger" type="button" (click)="remove(p)" [disabled]="busy() === p.id">Yes, delete</button>
-                    <button class="button button--quiet" type="button" (click)="deleting.set(null)">Keep</button>
-                  } @else {
-                    <button class="button button--quiet" type="button" (click)="startEdit(p)">Edit</button>
-                    <button class="button button--danger" type="button" (click)="deleting.set(p.id)">Delete</button>
-                  }
+                  <button class="button button--quiet button--small" type="button" (click)="startEdit(p)">Edit</button>
+                    <button class="button button--danger button--small" type="button" (click)="askRemove(p)" [disabled]="busy() === p.id">Delete</button>
                 </div>
               </div>
               <folio-json-peek [value]="stored(p)" />
@@ -125,6 +121,9 @@ interface Draft { name: string; kind: string; spec: AnySpec; }
   `
 })
 export class PresetsScreen {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(SiteApi);
   private readonly session = inject(AdminSession);
@@ -219,6 +218,15 @@ export class PresetsScreen {
       this.editing.set(null);
       await this.load(id);
     });
+  }
+
+  async askRemove(p: SpecPreset): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${p.name}”?`,
+      text: 'Sections that used it keep what they have; it is no longer offered to pick.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(p);
   }
 
   async remove(p: SpecPreset): Promise<void> {

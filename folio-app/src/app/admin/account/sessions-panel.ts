@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -21,24 +22,30 @@ import { AccountApi } from './account-api';
       <p class="field__help">Lost a laptop, or signed in on a computer that is not yours? End every session of this account at once. This browser signs out too, and the next sign-in starts fresh.</p>
       @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
       <div class="actions">
-        @if (confirming()) {
-          <button class="button button--danger" type="button" (click)="go()" [disabled]="busy()">{{ busy() ? 'Signing out…' : 'Yes, sign out everywhere' }}</button>
-          <button class="button button--quiet" type="button" (click)="confirming.set(false)" [disabled]="busy()">Cancel</button>
-        } @else {
-          <button class="button button--quiet" type="button" (click)="confirming.set(true)">Sign out everywhere</button>
-        }
+        <button class="button button--quiet" type="button" (click)="ask()" [disabled]="busy()">{{ busy() ? 'Signing out…' : 'Sign out everywhere' }}</button>
       </div>
     </section>
   `
 })
 export class SessionsPanel {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(AccountApi);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
 
-  readonly confirming = signal(false);
   readonly busy = signal(false);
   readonly problem = signal<string | null>(null);
+
+  async ask(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Sign out everywhere?',
+      text: 'Every browser signed in to this account is signed out, this one too; the next sign-in starts fresh.',
+      yes: 'Sign out everywhere', danger: true
+    });
+    if (yes) await this.go();
+  }
 
   async go(): Promise<void> {
     if (this.busy()) return;

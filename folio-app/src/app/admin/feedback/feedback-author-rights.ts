@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -61,12 +62,7 @@ import { FeedbackApi, FeedbackAuthor, FeedbackAuthorExport, kindLabel } from './
         </ul>
         <div class="actions">
           <button class="button button--quiet" type="button" (click)="save(h)" [disabled]="busy()">Save the copy as a file</button>
-          @if (confirming()) {
-            <button class="button button--danger" type="button" (click)="erase()" [disabled]="busy()">Yes, erase {{ records(h.count) }}</button>
-            <button class="button button--quiet" type="button" (click)="confirming.set(false)">Keep them</button>
-          } @else {
-            <button class="button button--danger" type="button" (click)="confirming.set(true)" [disabled]="busy()">Erase {{ records(h.count) }}</button>
-          }
+          <button class="button button--danger" type="button" (click)="askErase(h.count)" [disabled]="busy()">Erase {{ records(h.count) }}</button>
         </div>
       } @else {
         <p class="note">Nothing is held for this address. Saved as a file, that is a complete answer.</p>
@@ -83,6 +79,9 @@ import { FeedbackApi, FeedbackAuthor, FeedbackAuthorExport, kindLabel } from './
   `
 })
 export class FeedbackAuthorRights {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(FeedbackApi);
   private readonly session = inject(AdminSession);
 
@@ -98,7 +97,6 @@ export class FeedbackAuthorRights {
   /** The people who left an address, for the inbox's picker; read once, empty on an item's page. */
   readonly people = signal<FeedbackAuthor[]>([]);
   readonly busy = signal(false);
-  readonly confirming = signal(false);
   readonly held = signal<FeedbackAuthorExport | null>(null);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
 
@@ -108,7 +106,6 @@ export class FeedbackAuthorRights {
     effect(() => {
       this.email.set(this.author() ?? '');
       this.held.set(null);
-      this.confirming.set(false);
     });
     effect(() => {
       const id = this.session.portfolio()?.id;
@@ -124,7 +121,6 @@ export class FeedbackAuthorRights {
     const value = (e.target as HTMLSelectElement).value;
     this.email.set(value);
     this.held.set(null);
-    this.confirming.set(false);
     this.note.set(null);
     if (value) void this.lookUp();
   }
@@ -138,7 +134,6 @@ export class FeedbackAuthorRights {
   setEmail(e: Event): void {
     this.email.set((e.target as HTMLInputElement).value);
     this.held.set(null);
-    this.confirming.set(false);
     this.note.set(null);
   }
 
@@ -148,7 +143,6 @@ export class FeedbackAuthorRights {
     if (!id || !this.valid()) return;
     await this.run(async () => {
       this.held.set(await firstValueFrom(this.api.exportAuthor(id, email)));
-      this.confirming.set(false);
     });
   }
 
@@ -163,13 +157,21 @@ export class FeedbackAuthorRights {
     this.note.set({ text: data.count ? `${count(data.count, 'record')} saved as a file.` : 'Saved as a file.', bad: false });
   }
 
+  async askErase(n: number): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Erase ${this.records(n)}?`,
+      text: 'The words, the name and the address go for good, from the inbox and from the site. Save the copy first if they asked for one.',
+      yes: 'Erase', danger: true
+    });
+    if (yes) await this.erase();
+  }
+
   async erase(): Promise<void> {
     const id = this.session.portfolio()?.id;
     const email = this.email().trim();
     if (!id || !this.valid()) return;
     await this.run(async () => {
       const n = await firstValueFrom(this.api.eraseAuthor(id, email));
-      this.confirming.set(false);
       this.held.set(null);
       this.note.set({ text: n ? `${count(n, 'record')} erased.` : 'Nothing was held for this address.', bad: false });
       this.erased.emit(n);

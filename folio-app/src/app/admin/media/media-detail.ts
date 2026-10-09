@@ -1,5 +1,8 @@
+import { AdminConfirm } from '../shared/confirm';
+import { Icon } from 'design';
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -35,7 +38,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
  */
 @Component({
   selector: 'folio-admin-media-detail',
-  imports: [RouterLink, DecimalPipe, MediaPicker],
+  imports: [RouterLink, DecimalPipe, MediaPicker, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -72,7 +75,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
                   @for (c of m.captions; track c.language) {
                     <li><span>{{ c.label }} <small class="note">{{ c.language }}</small></span>
                       <a [href]="fileUrl(c.url)" target="_blank" rel="noopener">Open</a>
-                      <button class="button button--quiet" type="button" (click)="removeCaptions(m, c.language)" [disabled]="busy()">Remove</button></li>
+                      <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeCaptions(m, c.language)" [disabled]="busy()" aria-label="Remove"><folio-icon name="trash" /></button></li>
                   }
                 </ul>
               }
@@ -193,12 +196,7 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
           <h2 class="panel__title">Delete</h2>
           <p class="note">{{ m.usages ? 'Used in ' + places(m.usages) + '. It cannot be deleted until nothing uses it.' : 'Nothing uses it. Deleting removes the file and every size made from it, for good.' }}</p>
           <div class="actions">
-            @if (confirmDelete()) {
-              <button class="button button--danger" type="button" (click)="remove(m)" [disabled]="busy()">Yes, delete it</button>
-              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
-            }
+            <button class="button button--danger" type="button" (click)="askRemove(m)" [disabled]="busy() || !!m.usages">Delete</button>
           </div>
           @if (notes()['delete']; as n) { <p class="note note--bad" role="status">{{ n.text }}</p> }
         </section>
@@ -231,6 +229,9 @@ type Filing = { title: string; originalFileName: string; checksum: string; licen
   `
 })
 export class MediaDetail {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(MediaApi);
   private readonly admin = inject(AdminApi);
   private readonly route = inject(ActivatedRoute);
@@ -243,7 +244,6 @@ export class MediaDetail {
   readonly loadError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly notes = signal<Partial<Record<Section, Note>>>({});
-  readonly confirmDelete = signal(false);
   /** Where the file is used; null until read. */
   readonly usages = signal<UsageRef[] | null>(null);
   readonly usageCount = computed(() => count(this.usages()?.length ?? 0, 'place'));
@@ -264,7 +264,11 @@ export class MediaDetail {
   private readonly guard = unsavedGuard(() => this.altChanged() || this.filingChanged(), 'the unsaved alt text and record of this file');
   askLeave() { return this.guard.ask(); }
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.asset()?.title || this.asset()?.altText || null));
     effect(() => { const id = this.id(); if (id) untracked(() => void this.load(id)); });
   }
 
@@ -379,13 +383,21 @@ export class MediaDetail {
     })), 'The record is saved.');
   }
 
+  async askRemove(m: MediaAsset): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Delete this file?',
+      text: 'The file and every size made from it go for good.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(m);
+  }
+
   async remove(m: MediaAsset): Promise<void> {
     await this.run('delete', async () => {
       await firstValueFrom(this.admin.deleteMedia(m.id));
       this.asset.set(null);
       await this.router.navigate(['/admin/media']);
     });
-    this.confirmDelete.set(false);
   }
 
   url(key: string): string { return this.admin.mediaUrl(key); }

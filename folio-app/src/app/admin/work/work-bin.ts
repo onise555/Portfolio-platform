@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -52,13 +53,7 @@ type Note = { text: string; bad: boolean };
                   <td>
                     <div class="actions">
                       <button class="button button--quiet" type="button" (click)="restore(w)" [disabled]="busy()">Restore</button>
-                      @if (confirming() === w.id) {
-                        <span class="note note--bad">This cannot be undone.</span>
-                        <button class="button button--danger" type="button" (click)="destroy(w)" [disabled]="busy()">Yes, delete {{ w.title }} for good</button>
-                        <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirming.set(w.id)" [disabled]="busy()">Delete for good</button>
-                      }
+                      <button class="button button--danger button--small" type="button" (click)="askDestroy(w)" [disabled]="busy()">Delete for good</button>
                     </div>
                   </td>
                 </tr>
@@ -82,6 +77,9 @@ type Note = { text: string; bad: boolean };
   `
 })
 export class WorkBin {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(WorkApi);
   private readonly session = inject(AdminSession);
   private readonly admin = inject(AdminApi);
@@ -89,7 +87,6 @@ export class WorkBin {
   readonly items = signal<WorkSummary[] | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly busy = signal(false);
-  readonly confirming = signal<string | null>(null);
   readonly note = signal<Note | null>(null);
 
   constructor() { void this.load(); }
@@ -108,9 +105,17 @@ export class WorkBin {
     await this.act(() => this.api.restore(w.id), `${w.title} is back in the work list${w.state === 'Published' ? ', and on the site' : ''}.`);
   }
 
+  async askDestroy(w: WorkSummary): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${w.title}” for good?`,
+      text: 'It cannot be restored afterwards: the piece, its story and its history go.',
+      yes: 'Delete for good', danger: true
+    });
+    if (yes) await this.destroy(w);
+  }
+
   async destroy(w: WorkSummary): Promise<void> {
     await this.act(() => this.api.delete(w.id), `${w.title} is deleted for good.`);
-    this.confirming.set(null);
   }
 
   url(key: string): string { return this.admin.mediaUrl(key); }

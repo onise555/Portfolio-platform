@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -101,14 +102,7 @@ type Tab = 'visitors' | 'copilot' | 'waiting';
                 · {{ expired() ? 'ended' : 'deleted automatically' }} {{ c.expiresAt | date: 'd MMM, HH:mm' }}
               </p>
               @if (live()) {
-                @if (confirmEnd()) {
-                  <span class="actions">
-                    <button class="button button--danger" type="button" (click)="end()" [disabled]="busy()">Yes, delete it</button>
-                    <button class="button button--quiet" type="button" (click)="confirmEnd.set(false)">Keep it</button>
-                  </span>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirmEnd.set(true)">Delete conversation</button>
-                }
+                <button class="button button--danger button--small" type="button" (click)="askEnd()" [disabled]="busy()">Delete conversation</button>
               }
             </div>
 
@@ -217,6 +211,9 @@ type Tab = 'visitors' | 'copilot' | 'waiting';
   `
 })
 export class Assistant {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(StudioApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -273,7 +270,6 @@ export class Assistant {
   readonly outcome = signal<ToolOutcome | null>(null);
   readonly sendError = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
-  readonly confirmEnd = signal(false);
 
   /** Titles by slug, so a proposal names a piece the way the owner does. */
   private readonly titles = signal<ReadonlyMap<string, string>>(new Map());
@@ -390,7 +386,6 @@ export class Assistant {
     this.outcome.set(null);
     this.sendError.set(null);
     this.actionError.set(null);
-    this.confirmEnd.set(false);
     this.text.set('');
     await this.reload();
   }
@@ -494,6 +489,15 @@ export class Assistant {
     });
   }
 
+  async askEnd(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Delete this conversation?',
+      text: 'Every message in it goes for good.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.end();
+  }
+
   async end(): Promise<void> {
     const id = this.selectedId();
     const key = id ? this.keys()[id] : undefined;
@@ -507,7 +511,6 @@ export class Assistant {
       this.text.set('');
       await this.loadList(portfolioId);
     });
-    this.confirmEnd.set(false);
   }
 
   // --- words ----------------------------------------------------------------------------------

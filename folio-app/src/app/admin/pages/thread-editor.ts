@@ -1,4 +1,7 @@
+import { AdminConfirm } from '../shared/confirm';
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -40,7 +43,7 @@ const MAX_EVIDENCE = 12;
  */
 @Component({
   selector: 'folio-admin-thread-editor',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -53,12 +56,7 @@ const MAX_EVIDENCE = 12;
         <div class="actions">
           <a class="button button--quiet" routerLink="/admin/threads">All throughlines</a>
           @if (thread()) {
-            @if (confirmDelete()) {
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete it for good</button>
-              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
-            }
+            <button class="button button--danger" type="button" (click)="askRemove()" [disabled]="busy()">Delete</button>
           }
         </div>
       </header>
@@ -113,7 +111,7 @@ const MAX_EVIDENCE = 12;
                     <option value="" [selected]="!e.anchorBlockId">The top of the case study</option>
                     @for (b of anchorsFor(e.workItemId); track b.id) { <option [value]="b.id" [selected]="b.id === e.anchorBlockId">{{ b.label }}</option> }
                   </select></label>
-                <button class="button button--danger" type="button" (click)="removeProof(i)">Remove</button>
+                <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeProof(i)" aria-label="Remove"><folio-icon name="trash" /></button>
               </div>
             </div>
           } @empty {
@@ -149,6 +147,9 @@ const MAX_EVIDENCE = 12;
   `
 })
 export class ThreadEditor {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(PagesApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -175,7 +176,6 @@ export class ThreadEditor {
   readonly missing = signal(false);
   readonly loadProblem = signal<string | null>(null);
   readonly busy = signal(false);
-  readonly confirmDelete = signal(false);
   readonly note = signal<Note | null>(null);
   readonly headNote = signal<string | null>(null);
 
@@ -215,7 +215,11 @@ export class ThreadEditor {
     return out;
   });
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.isNew() ? null : this.thread()?.title));
     effect(() => {
       const id = this.id();
       const portfolio = this.session.portfolio()?.id;
@@ -332,6 +336,15 @@ export class ThreadEditor {
     });
   }
 
+  async askRemove(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${this.thread()?.title}”?`,
+      text: 'The claim and its proofs go for good; the pieces it pointed at are not touched.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove();
+  }
+
   async remove(): Promise<void> {
     const t = this.thread();
     if (!t) return;
@@ -346,7 +359,6 @@ export class ThreadEditor {
       this.headNote.set(p.detail || p.title || 'The throughline was not deleted.');
     } finally {
       this.busy.set(false);
-      this.confirmDelete.set(false);
     }
   }
 
@@ -360,7 +372,6 @@ export class ThreadEditor {
       this.note.set({ text: p.detail || p.title || 'That did not go through.', bad: true });
     } finally {
       this.busy.set(false);
-      this.confirmDelete.set(false);
     }
   }
 }

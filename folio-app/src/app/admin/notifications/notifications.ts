@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { Icon, IconName } from 'design';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
@@ -182,15 +183,11 @@ const POLL_MS = 3000;
                       </div>
                     </td>
                   </tr>
-                  @if (confirming() === 'off:' + r.kind || note('kind:' + r.kind) || r.silenced) {
+                  @if (note('kind:' + r.kind) || r.silenced) {
                     <tr class="grid__more">
                       <td [attr.colspan]="channels.length + 2">
                         <div class="actions">
-                          @if (confirming() === 'off:' + r.kind) {
-                            <span class="note">Unticking the last channel turns this notice off, with its quiet hours.</span>
-                            <button class="button button--danger" type="button" (click)="turnOff(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Yes, turn it off</button>
-                            <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                          }
+                          
                           @if (r.silenced) {
                             <span class="note note--bad">An older setting mutes this notice even though channels are ticked.</span>
                             <button class="button button--quiet" type="button" (click)="unmute(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Turn it back on</button>
@@ -343,12 +340,7 @@ const POLL_MS = 3000;
                     <button class="button" [class.button--quiet]="!!s.telegramChatId" type="button" (click)="startLink()" [disabled]="busy() === 'telegram'">{{ s.telegramChatId ? 'Connect another chat' : 'Connect Telegram' }}</button>
                   }
                   @if (s.telegramChatId) {
-                    @if (confirming() === 'telegram') {
-                      <button class="button button--danger" type="button" (click)="disconnectTelegram()" [disabled]="busy() === 'telegram'">Yes, disconnect</button>
-                      <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                    } @else {
-                      <button class="button button--danger" type="button" (click)="confirming.set('telegram')">Disconnect</button>
-                    }
+                    <button class="button button--danger" type="button" (click)="askDisconnect()" [disabled]="busy() === 'telegram'">Disconnect</button>
                   }
                   @if (note('telegram'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
                 </div>
@@ -405,12 +397,7 @@ const POLL_MS = 3000;
             <div class="actions">
               <button class="button" type="button" (click)="savePhone()" [disabled]="busy() === 'phone' || !phone().trim() || compactPhone() === (s.phoneNumber ?? '')">Save the number</button>
               @if (s.phoneNumber) {
-                @if (confirming() === 'phone') {
-                  <button class="button button--danger" type="button" (click)="clearPhone()" [disabled]="busy() === 'phone'">Yes, remove</button>
-                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirming.set('phone')">Remove the number</button>
-                }
+                <button class="button button--danger" type="button" (click)="askClearPhone()" [disabled]="busy() === 'phone'">Remove the number</button>
               }
               @if (note('phone'); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
             </div>
@@ -430,12 +417,7 @@ const POLL_MS = 3000;
                       <td>{{ browserOf(p) }} @if (p.endpoint === currentEndpoint()) { <span class="state state--published">This browser</span> }</td>
                       <td>{{ p.addedAt | date: 'd MMM yyyy, HH:mm' }}</td>
                       <td class="actions">
-                        @if (confirming() === 'push:' + p.id) {
-                          <button class="button button--danger" type="button" (click)="removePush(p)" [disabled]="busy() === 'push:' + p.id">Yes, remove</button>
-                          <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirming.set('push:' + p.id)">Remove</button>
-                        }
+                        <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="askRemovePush(p)" [disabled]="busy() === 'push:' + p.id" [attr.aria-label]="'Stop notices in ' + browserOf(p)"><folio-icon name="trash" /></button>
                         @if (note('push:' + p.id); as n) { <span class="note note--bad">{{ n.text }}</span> }
                       </td>
                     </tr>
@@ -507,12 +489,7 @@ const POLL_MS = 3000;
                     <td><span class="state" [class.state--published]="x.isActive">{{ x.isActive ? 'In force' : 'Expired' }}</span></td>
                     <td class="actions">
                       @if (x.isActive && x.reason !== 'Complaint') {
-                        @if (confirming() === 'lift:' + x.address) {
-                          <button class="button button--danger" type="button" (click)="lift(x)" [disabled]="busy() === 'lift:' + x.address">Yes, email it again</button>
-                          <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirming.set('lift:' + x.address)">Lift</button>
-                        }
+                        <button class="button button--quiet button--small" type="button" (click)="askLift(x)" [disabled]="busy() === 'lift:' + x.address">Lift</button>
                       } @else if (x.reason === 'Complaint') {
                         <small class="note">Cannot be lifted</small>
                       }
@@ -587,6 +564,9 @@ const POLL_MS = 3000;
 `
 })
 export class NotificationsScreen {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(NotificationsApi);
   private readonly site = inject(SiteApi);
@@ -653,7 +633,6 @@ export class NotificationsScreen {
 
   readonly notes = signal<Record<string, Note | null>>({});
   readonly busy = signal<string | null>(null);
-  readonly confirming = signal<string | null>(null);
 
   readonly phone = signal('');
   readonly pushSupport = signal<'checking' | 'unsupported' | 'no-key' | 'ready'>('checking');
@@ -919,6 +898,51 @@ export class NotificationsScreen {
     });
   }
 
+  private async askOff(kind: string): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Turn this notice off?',
+      text: 'Unticking its last channel turns it off, with its quiet hours. Tick a channel again to turn it back on.',
+      yes: 'Turn it off', danger: true
+    });
+    if (yes) await this.turnOff(kind);
+  }
+
+  async askDisconnect(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Disconnect Telegram?',
+      text: 'Notices stop going to this chat. Connecting again takes a new link from this screen.',
+      yes: 'Disconnect', danger: true
+    });
+    if (yes) await this.disconnectTelegram();
+  }
+
+  async askClearPhone(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Remove the number?',
+      text: 'Text messages stop until a number is saved again.',
+      yes: 'Remove', danger: true
+    });
+    if (yes) await this.clearPhone();
+  }
+
+  async askRemovePush(p: PushSubscriptionRow): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Stop notices in ${this.browserOf(p)}?`,
+      text: 'That browser stops receiving them; allowing notices there again adds it back.',
+      yes: 'Stop them', danger: true
+    });
+    if (yes) await this.removePush(p);
+  }
+
+  async askLift(x: Suppression): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Email ${x.address} again?`,
+      text: 'The block is lifted: answers and notices can go to this address again.',
+      yes: 'Email it again'
+    });
+    if (yes) await this.lift(x);
+  }
+
   async disconnectTelegram(): Promise<void> {
     await this.act('telegram', async id => {
       await firstValueFrom(this.api.disconnectTelegram(id));
@@ -1040,7 +1064,7 @@ export class NotificationsScreen {
         // The box stays ticked until the owner says yes; the draft is not changed, so the
         // binding would not put the tick back on its own.
         (event.target as HTMLInputElement).checked = true;
-        this.confirming.set(`off:${kind}`);
+        void this.askOff(kind);
       } else {
         this.setDraft(kind, { ...d, channels });
       }
@@ -1185,7 +1209,6 @@ export class NotificationsScreen {
     try {
       const done = await work(id);
       this.setNote(key, done ? { text: done, bad: false } : null);
-      this.confirming.set(null);
     } catch (e) {
       onFail?.();
       this.setNote(key, bad(e));

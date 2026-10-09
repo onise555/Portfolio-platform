@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MediaPicker } from '../../shared/media-picker';
 import { CODE_LANGUAGES } from '../../shared/content/block-words';
@@ -18,7 +19,7 @@ type Store = NonNullable<GameFacet['stores']>[number];
  */
 @Component({
   selector: 'folio-game-facet-form',
-  imports: [MediaPicker],
+  imports: [MediaPicker, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: FACET_STYLES,
@@ -88,7 +89,7 @@ type Store = NonNullable<GameFacet['stores']>[number];
             @for (f of vocab.storefronts; track f) { <option [value]="f" [selected]="f === s.store" [disabled]="f !== s.store && usedStores().includes(f)">{{ words(f) }}</option> }
           </select>
           <input class="input" type="url" [value]="s.url" (change)="setStore(i, { url: raw($event).trim() })" [attr.aria-label]="'Store address ' + (i + 1)" placeholder="https://…" />
-          <button class="button button--quiet" type="button" (click)="removeStore(i)">Remove</button>
+          <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeStore(i)" aria-label="Remove"><folio-icon name="trash" /></button>
         </div>
       }
       <div class="actions"><button class="button button--quiet" type="button" (click)="addStore()" [disabled]="stores().length >= vocab.storefronts.length">Add a store page</button></div>
@@ -114,9 +115,9 @@ type Store = NonNullable<GameFacet['stores']>[number];
           <div class="rowcard__bar">
             <p class="rowcard__n">{{ i + 1 }}. {{ n.name || 'Unnamed system' }}</p>
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="moveSystem(i, -1)" [disabled]="i === 0">Up</button>
-              <button class="button button--quiet" type="button" (click)="moveSystem(i, 1)" [disabled]="i === systems().length - 1">Down</button>
-              <button class="button button--danger" type="button" (click)="removeSystem(i)">Remove</button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveSystem(i, -1)" [disabled]="i === 0" aria-label="Move up"><folio-icon name="chevron-up" /></button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveSystem(i, 1)" [disabled]="i === systems().length - 1" aria-label="Move down"><folio-icon name="chevron-down" /></button>
+              <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeSystem(i)" aria-label="Remove"><folio-icon name="trash" /></button>
             </span>
           </div>
           <label class="field"><span class="field__label">Name <em>required</em></span>

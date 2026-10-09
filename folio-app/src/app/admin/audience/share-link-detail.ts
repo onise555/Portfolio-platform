@@ -1,8 +1,10 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, map, startWith } from 'rxjs';
 import { WorkItemSummary } from '../../core/api/models';
 import { AdminApi, Discipline } from '../admin-api';
@@ -33,12 +35,11 @@ import { AdminEnums } from '../shared/enums';
  */
 @Component({
   selector: 'folio-admin-share-link',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, SharePreview],
+  imports: [ReactiveFormsModule, DatePipe, SharePreview],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <div class="screen">
-      <a class="note" routerLink="/admin/share-links">← Share links</a>
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="retry()">Try again</button></p>
@@ -164,23 +165,11 @@ import { AdminEnums } from '../shared/enums';
           @if (dangerError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
           @if (!l.revokedAt) {
             <div class="actions">
-              @if (confirming() === 'revoke') {
-                <span class="note">The address stops working; the history stays.</span>
-                <button class="button button--danger" type="button" (click)="revoke()" [disabled]="busy()">Yes, revoke</button>
-                <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-              } @else {
-                <button class="button button--danger" type="button" (click)="confirming.set('revoke')">Revoke</button>
-              }
+              <button class="button button--danger" type="button" (click)="askRevoke()" [disabled]="busy()">Revoke</button>
             </div>
           }
           <div class="actions">
-            @if (confirming() === 'delete') {
-              <span class="note">The link and every entry in its log are removed for good.</span>
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete</button>
-              <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="confirming.set('delete')">Delete</button>
-            }
+            <button class="button button--danger" type="button" (click)="askDelete()" [disabled]="busy()">Delete</button>
           </div>
         </section>
       } @else {
@@ -208,6 +197,9 @@ import { AdminEnums } from '../shared/enums';
   `
 })
 export class ShareLinkDetail {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(AudienceApi);
   private readonly admin = inject(AdminApi);
@@ -238,7 +230,6 @@ export class ShareLinkDetail {
 
   readonly busy = signal(false);
   readonly saveNote = signal<{ text: string; bad: boolean } | null>(null);
-  readonly confirming = signal<'revoke' | 'delete' | null>(null);
   readonly dangerError = signal<string | null>(null);
 
   readonly openings = computed(() => (this.views() ?? []).filter(v => !v.workSlug).length);
@@ -283,7 +274,11 @@ export class ShareLinkDetail {
     'the changes to this link');
   askLeave() { return this.guard.ask(); }
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.link()?.label));
     void this.people.load();
     effect(() => {
       const id = this.id();
@@ -304,7 +299,6 @@ export class ShareLinkDetail {
     this.loadError.set(null);
     this.link.set(null);
     this.views.set(null);
-    this.confirming.set(null);
     try {
       this.fill(await firstValueFrom(this.api.shareLink(id)));
     } catch (e) {
@@ -403,6 +397,24 @@ export class ShareLinkDetail {
     }
   }
 
+  async askRevoke(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Revoke “${this.link()?.label}”?`,
+      text: 'The address stops working at once. Who opened it, and when, stays in the log.',
+      yes: 'Revoke', danger: true
+    });
+    if (yes) await this.revoke();
+  }
+
+  async askDelete(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${this.link()?.label}”?`,
+      text: 'The link and every entry in its log go for good. Revoking it instead keeps the log.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove();
+  }
+
   async revoke(): Promise<void> {
     const id = this.id();
     if (!id) return;
@@ -410,7 +422,6 @@ export class ShareLinkDetail {
     this.dangerError.set(null);
     try {
       await firstValueFrom(this.api.revokeShareLink(id));
-      this.confirming.set(null);
       this.fill(await firstValueFrom(this.api.shareLink(id)));
     } catch (e) {
       this.dangerError.set(problemText(e));

@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { AdminSession } from '../admin-session';
@@ -49,12 +50,8 @@ import { STUDIO_LIMITS, Snapshot } from './studio-api';
               <td class="actions">
                 @if (first) {
                   <span class="note">Current version</span>
-                } @else if (confirming() === s.id) {
-                  <span class="note">{{ restoreNote() }}</span>
-                  <button class="button button--danger" type="button" (click)="restore.emit(s); confirming.set(null)" [disabled]="busy() === s.id">Yes, restore #{{ s.revision }}</button>
-                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Cancel</button>
                 } @else {
-                  <button class="button button--quiet" type="button" (click)="confirming.set(s.id)" [disabled]="busy() !== null">Restore</button>
+                  <button class="button button--quiet button--small" type="button" (click)="askRestore(s)" [disabled]="busy() !== null">Restore</button>
                 }
                 @if (errors()[s.id]; as e) { <span class="note note--bad" role="alert">{{ e }}</span> }
               </td>
@@ -68,6 +65,9 @@ import { STUDIO_LIMITS, Snapshot } from './studio-api';
   `
 })
 export class RevisionTable {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly session = inject(AdminSession);
 
   readonly snapshots = input.required<Snapshot[]>();
@@ -79,11 +79,19 @@ export class RevisionTable {
   /** Names by user id, when the host has them; without them only "you" is named. */
   readonly authors = input<Record<string, string>>({});
 
+  async askRestore(s: Snapshot): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Restore version #${s.revision}?`,
+      text: this.restoreNote(),
+      yes: `Restore #${s.revision}`, danger: true
+    });
+    if (yes) this.restore.emit(s);
+  }
+
   readonly restore = output<Snapshot>();
   readonly label = output<{ snapshot: Snapshot; label: string | null }>();
 
   readonly limit = STUDIO_LIMITS.snapshotLabel;
-  readonly confirming = signal<string | null>(null);
   readonly editing = signal<string | null>(null);
   readonly draft = signal('');
 

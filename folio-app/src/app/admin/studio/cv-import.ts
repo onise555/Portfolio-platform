@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -184,25 +185,11 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
           <div class="actions"><button class="button button--quiet" type="button" (click)="addSkill()">Add a skill</button></div>
         </section>
 
-        @if (confirming()) {
-          <div class="panel confirm" role="alertdialog" aria-label="Replace these lists?">
-            <p>{{ replacing() }}</p>
-            <div class="actions">
-              <button class="button button--danger" type="button" (click)="confirm()" [disabled]="busy()">{{ busy() ? 'Writing…' : 'Yes, replace them' }}</button>
-              <button class="button button--quiet" type="button" (click)="confirming.set(false)" [disabled]="busy()">Not yet</button>
-            </div>
-          </div>
-        } @else {
+        
           <div class="actions">
             <button class="button" type="button" (click)="write()" [disabled]="busy() || !anything()">Write the ticked parts</button>
-            @if (confirmDiscard()) {
-              <button class="button button--danger" type="button" (click)="discard()">Yes, throw the draft away</button>
-              <button class="button button--quiet" type="button" (click)="confirmDiscard.set(false)">Keep it</button>
-            } @else {
-              <button class="button button--quiet" type="button" (click)="confirmDiscard.set(true)" [disabled]="busy()">Discard the draft</button>
-            }
+            <button class="button button--quiet" type="button" (click)="askDiscard()" [disabled]="busy()">Discard the draft</button>
           </div>
-        }
         @if (confirmError(); as e) { <p class="note note--bad" role="alert">{{ e }}</p> }
       }
 
@@ -227,6 +214,9 @@ type Section = 'profile' | 'experience' | 'education' | 'skills';
   `
 })
 export class CvImport {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(StudioApi);
   private readonly admin = inject(AdminApi);
@@ -252,7 +242,6 @@ export class CvImport {
   readonly readError = signal<string | null>(null);
   readonly confirmError = signal<string | null>(null);
   readonly result = signal<CvResult | null>(null);
-  readonly confirming = signal(false);
   readonly confirmDiscard = signal(false);
 
   readonly employment = (t: string) => EMPLOYMENT[t] ?? t;
@@ -303,9 +292,22 @@ export class CvImport {
   }
 
   /** Asks first when a ticked list would replace entries the profile has now. */
-  write(): void {
-    if (this.replacing()) this.confirming.set(true);
-    else void this.confirm();
+    async write(): Promise<void> {
+    const replacing = this.replacing();
+    if (replacing) {
+      const yes = await this.dialog.ask({ title: 'Replace these lists?', text: replacing, yes: 'Replace them', danger: true });
+      if (!yes) return;
+    }
+    await this.confirm();
+  }
+
+  async askDiscard(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Throw the draft away?',
+      text: 'Nothing was written to your profile; the PDF can be read again.',
+      yes: 'Throw it away', danger: true
+    });
+    if (yes) this.discard();
   }
 
   private async loadCurrent(id: string): Promise<void> {
@@ -322,7 +324,6 @@ export class CvImport {
   choose(input: HTMLInputElement): void {
     this.file.set(input.files?.[0] ?? null);
     this.readError.set(null);
-    this.confirming.set(false);
   }
 
   async read(): Promise<void> {
@@ -361,10 +362,8 @@ export class CvImport {
       }));
       this.result.set(r);
       this.draft.set(null);
-      this.confirming.set(false);
       await this.loadCurrent(id);
     } catch (e) {
-      this.confirming.set(false);
       this.confirmError.set(problemText(e));
     } finally {
       this.busy.set(false);
@@ -375,7 +374,6 @@ export class CvImport {
     this.draft.set(null);
     this.confirmError.set(null);
     this.confirmDiscard.set(false);
-    this.confirming.set(false);
   }
 
   current(key: ProfileKey): string { return this.now()?.[key] ?? ''; }
@@ -386,7 +384,6 @@ export class CvImport {
 
   setPick(section: Section, on: boolean): void {
     this.pick.update(p => ({ ...p, [section]: on }));
-    this.confirming.set(false);
   }
 
   setProfile(key: ProfileKey, value: string): void {

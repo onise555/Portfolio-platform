@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { MediaAsset } from '../../admin-api';
 import { ChipOption, ChipPicker } from '../../shared/chip-picker';
@@ -20,7 +21,7 @@ import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, te
  */
 @Component({
   selector: 'folio-film-facet-form',
-  imports: [MediaPicker, ChipPicker, AspectField],
+  imports: [MediaPicker, ChipPicker, AspectField, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: FACET_STYLES,
@@ -76,9 +77,9 @@ import { Credit, FACET_LIMITS, FACET_VOCAB, FilmFacet, Tool, moved, numberOf, te
           <div class="rowcard__bar">
             <p class="rowcard__n">{{ words(c.role) }} · {{ c.name || 'Unnamed' }}</p>
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="moveCredit(i, -1)" [disabled]="i === 0">Up</button>
-              <button class="button button--quiet" type="button" (click)="moveCredit(i, 1)" [disabled]="i === credits().length - 1">Down</button>
-              <button class="button button--danger" type="button" (click)="removeCredit(i)">Remove</button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveCredit(i, -1)" [disabled]="i === 0" aria-label="Move up"><folio-icon name="chevron-up" /></button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveCredit(i, 1)" [disabled]="i === credits().length - 1" aria-label="Move down"><folio-icon name="chevron-down" /></button>
+              <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeCredit(i)" aria-label="Remove"><folio-icon name="trash" /></button>
             </span>
           </div>
           <div class="row row--2">

@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -70,20 +71,12 @@ import { SectionTabs } from '../shared/section-tabs';
                 <small class="note">{{ t.heading.name === t.body.name ? t.heading.name : t.heading.name + ' and ' + t.body.name }}</small>
               </div>
               <div class="actions">
-                @if (confirming() === t.id) {
-                  <span class="note">
-                    Delete {{ t.name }}? This cannot be undone.
-                    @if (t.id === appliedId()) { It is on the site now: the site goes back to the built-in look. }
-                  </span>
-                  <button class="button button--danger" type="button" (click)="remove(t)" [disabled]="busy() === t.id">Yes, delete</button>
-                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                } @else {
+                
                   @if (t.id !== appliedId()) {
                     <button class="button button--quiet" type="button" (click)="apply(t.id)" [disabled]="busy() !== null">Apply to the site</button>
                   }
                   <button class="button button--quiet" type="button" (click)="duplicate(t)" [disabled]="busy() !== null">Duplicate</button>
-                  <button class="button button--danger" type="button" (click)="confirming.set(t.id)">Delete…</button>
-                }
+                  <button class="button button--danger" type="button" (click)="askRemove(t)" [disabled]="busy() !== null">Delete…</button>
                 @if (notes()[t.id]; as n) { <span class="note note--bad" role="alert">{{ n }}</span> }
               </div>
             </li>
@@ -105,6 +98,9 @@ import { SectionTabs } from '../shared/section-tabs';
   `
 })
 export class ThemeList {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(StudioApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -118,7 +114,6 @@ export class ThemeList {
   readonly loadError = signal<string | null>(null);
   readonly flash = signal<{ text: string; bad: boolean } | null>(null);
   readonly busy = signal<string | null>(null);
-  readonly confirming = signal<string | null>(null);
   readonly notes = signal<Record<string, string>>({});
 
   private readonly portfolioId = computed(() => this.session.portfolio()?.id ?? null);
@@ -173,13 +168,21 @@ export class ThemeList {
     });
   }
 
+  async askRemove(t: Theme): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${t.name}”?`,
+      text: 'It cannot be undone.' + (t.id === this.appliedId() ? ' It is on the site now: the site goes back to the built-in look.' : ''),
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(t);
+  }
+
   async remove(t: Theme): Promise<void> {
     const id = this.portfolioId();
     if (!id) return;
     const wasApplied = t.id === this.appliedId();
     await this.act(t.id, async () => {
       await firstValueFrom(this.api.deleteTheme(t.id));
-      this.confirming.set(null);
       await this.load(id);
       return wasApplied ? `Deleted ${t.name}. The site is back on the built-in look.` : `Deleted ${t.name}.`;
     });

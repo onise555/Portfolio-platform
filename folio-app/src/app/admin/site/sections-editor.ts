@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SectionKind } from '../../core/api/models';
@@ -234,12 +235,7 @@ let nextUid = 1;
             @if (r.error) { <p class="note note--bad" role="alert">{{ r.error }}</p> }
 
             <div class="actions">
-              @if (removing() === r.uid) {
-                <button class="button button--danger" type="button" (click)="remove(i)">Yes, remove {{ r.title || r.kind }}</button>
-                <button class="button button--quiet" type="button" (click)="removing.set(null)">Keep it</button>
-              } @else {
-                <button class="button button--danger" type="button" (click)="removing.set(r.uid)">Remove</button>
-              }
+              <button class="button button--danger" type="button" (click)="askRemove(i, r.title || r.kind)">Remove</button>
             </div>
             </section>
           }
@@ -288,6 +284,9 @@ let nextUid = 1;
   `
 })
 export class SectionsEditor {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly adminApi = inject(AdminApi);
   private readonly api = inject(SiteApi);
@@ -432,6 +431,15 @@ export class SectionsEditor {
       [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
+  }
+
+  async askRemove(i: number, name: string): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Remove “${name}”?`,
+      text: 'The section leaves the page when the layout is saved; what it showed stays where it is kept.',
+      yes: 'Remove', danger: true
+    });
+    if (yes) this.remove(i);
   }
 
   remove(i: number): void {

@@ -1,4 +1,6 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -54,13 +56,7 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
             } @else {
               <button class="button" type="button" (click)="publish()" [disabled]="busy()">Publish</button>
             }
-            @if (confirmDelete()) {
-              <span class="note note--bad">This cannot be undone.</span>
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this page</button>
-              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
-            }
+            <button class="button button--danger" type="button" (click)="askRemove()" [disabled]="busy()">Delete</button>
           }
         </div>
       </header>
@@ -147,6 +143,9 @@ const SLUG = [Validators.required, Validators.minLength(3), Validators.maxLength
   `
 })
 export class PageEditor {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(PagesApi);
   private readonly session = inject(AdminSession);
@@ -168,7 +167,6 @@ export class PageEditor {
   readonly loadProblem = signal<string | null>(null);
   readonly busy = signal(false);
   readonly stale = signal(false);
-  readonly confirmDelete = signal(false);
   readonly notes = signal<Partial<Record<Panel, Note>>>({});
   /** The page's social image, kept apart from the form because the picker is not a form control. */
   readonly ogImage = signal<string | null>(null);
@@ -212,7 +210,11 @@ export class PageEditor {
   /** The version the page was read at; a save names it, so a newer save elsewhere is not overwritten. */
   private etag: string | null = null;
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.isNew() ? null : this.page()?.title));
     effect(() => {
       const id = this.id();
       const portfolio = this.session.portfolio()?.id;
@@ -331,6 +333,16 @@ export class PageEditor {
     if (p) await this.run('head', async () => { await firstValueFrom(this.api.unpublishPage(p.id)); await this.load(p.id, { basics: true, blocks: true }); this.ok('head', 'Taken down. It is a draft again.'); });
   }
 
+  async askRemove(): Promise<void> {
+    const p = this.page();
+    const yes = await this.dialog.ask({
+      title: `Delete “${p?.title}”?`,
+      text: `The page and its translations go for good, and /${p?.slug} answers “not found”. Taking it down instead keeps it to put back.`,
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove();
+  }
+
   async remove(): Promise<void> {
     const p = this.page();
     if (!p) return;
@@ -346,7 +358,7 @@ export class PageEditor {
   private async run(panel: Panel, work: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.notes.set({});
-    try { await work(); } catch (e) { this.say(panel, e); } finally { this.busy.set(false); this.confirmDelete.set(false); }
+    try { await work(); } catch (e) { this.say(panel, e); } finally { this.busy.set(false); }
   }
 
   private ok(panel: Panel, t: string): void { this.notes.update(n => ({ ...n, [panel]: { text: t, bad: false } })); }

@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { SpecFormBase } from './form-base';
 import { JsonPeek } from './json-peek';
@@ -20,7 +21,7 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
  */
 @Component({
   selector: 'folio-layout-spec-form',
-  imports: [JsonPeek],
+  imports: [JsonPeek, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../../admin.css', './composition.css'],
   template: `
@@ -74,9 +75,9 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
                         }
                       </div>
                       <div class="actions">
-                        <button class="button button--quiet" type="button" (click)="moveSpan(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move the rule for item ' + (r.index + 1) + ' up'">Up</button>
-                        <button class="button button--quiet" type="button" (click)="moveSpan(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move the rule for item ' + (r.index + 1) + ' down'">Down</button>
-                        <button class="button button--quiet" type="button" (click)="removeSpan(i)" [disabled]="disabled()" [attr.aria-label]="'Remove the rule for item ' + (r.index + 1)">Remove</button>
+                        <button class="ibtn ibtn--small" type="button" (click)="moveSpan(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move the rule for item ' + (r.index + 1) + ' up'"><folio-icon name="chevron-up" /></button>
+                        <button class="ibtn ibtn--small" type="button" (click)="moveSpan(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move the rule for item ' + (r.index + 1) + ' down'"><folio-icon name="chevron-down" /></button>
+                        <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeSpan(i)" [disabled]="disabled()" [attr.aria-label]="'Remove the rule for item ' + (r.index + 1)"><folio-icon name="trash" /></button>
                       </div>
                     </li>
                   }
@@ -183,9 +184,9 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
                       }
                     </div>
                     <div class="actions">
-                      <button class="button button--quiet" type="button" (click)="moveLight(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move light ' + (i + 1) + ' up'">Up</button>
-                      <button class="button button--quiet" type="button" (click)="moveLight(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move light ' + (i + 1) + ' down'">Down</button>
-                      <button class="button button--quiet" type="button" (click)="removeLight(i)" [disabled]="disabled()" [attr.aria-label]="'Remove light ' + (i + 1)">Remove</button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveLight(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move light ' + (i + 1) + ' up'"><folio-icon name="chevron-up" /></button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveLight(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move light ' + (i + 1) + ' down'"><folio-icon name="chevron-down" /></button>
+                      <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeLight(i)" [disabled]="disabled()" [attr.aria-label]="'Remove light ' + (i + 1)"><folio-icon name="trash" /></button>
                     </div>
                   </li>
                 }
@@ -220,9 +221,9 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
                         }
                       </select></label>
                     <span class="actions">
-                      <button class="button button--quiet" type="button" (click)="moveOverride(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move the ' + o.breakpoint + ' change up'">Up</button>
-                      <button class="button button--quiet" type="button" (click)="moveOverride(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move the ' + o.breakpoint + ' change down'">Down</button>
-                      <button class="button button--quiet" type="button" (click)="removeOverride(i)" [disabled]="disabled()" [attr.aria-label]="'Remove the ' + o.breakpoint + ' change'">Remove</button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveOverride(i, -1)" [disabled]="disabled() || first" [attr.aria-label]="'Move the ' + o.breakpoint + ' change up'"><folio-icon name="chevron-up" /></button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveOverride(i, 1)" [disabled]="disabled() || last" [attr.aria-label]="'Move the ' + o.breakpoint + ' change down'"><folio-icon name="chevron-down" /></button>
+                      <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeOverride(i)" [disabled]="disabled()" [attr.aria-label]="'Remove the ' + o.breakpoint + ' change'"><folio-icon name="trash" /></button>
                     </span>
                   </div>
                   <div class="spec__nested">

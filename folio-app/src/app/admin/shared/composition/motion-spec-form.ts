@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
 import { SpecFormBase } from './form-base';
 import { JsonPeek } from './json-peek';
@@ -26,7 +27,7 @@ const CUSTOM = 'custom';
  */
 @Component({
   selector: 'folio-motion-spec-form',
-  imports: [JsonPeek],
+  imports: [JsonPeek, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../../admin.css', './composition.css'],
   template: `
@@ -77,9 +78,9 @@ const CUSTOM = 'custom';
                         }
                       </select></label>
                     <span class="actions">
-                      <button class="button button--quiet" type="button" (click)="moveTrack(ti, -1)" [disabled]="disabled() || firstT" [attr.aria-label]="'Move the ' + label('AnimatableProperty', t.property) + ' track up'">Up</button>
-                      <button class="button button--quiet" type="button" (click)="moveTrack(ti, 1)" [disabled]="disabled() || lastT" [attr.aria-label]="'Move the ' + label('AnimatableProperty', t.property) + ' track down'">Down</button>
-                      <button class="button button--quiet" type="button" (click)="removeTrack(ti)" [disabled]="disabled() || s.tracks.length < 2" [attr.aria-label]="'Remove the ' + label('AnimatableProperty', t.property) + ' track'">Remove</button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveTrack(ti, -1)" [disabled]="disabled() || firstT" [attr.aria-label]="'Move the ' + label('AnimatableProperty', t.property) + ' track up'"><folio-icon name="chevron-up" /></button>
+                      <button class="ibtn ibtn--small" type="button" (click)="moveTrack(ti, 1)" [disabled]="disabled() || lastT" [attr.aria-label]="'Move the ' + label('AnimatableProperty', t.property) + ' track down'"><folio-icon name="chevron-down" /></button>
+                      <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeTrack(ti)" [disabled]="disabled() || s.tracks.length < 2" [attr.aria-label]="'Remove the ' + label('AnimatableProperty', t.property) + ' track'"><folio-icon name="trash" /></button>
                     </span>
                   </div>
                   <div class="spec__nums">
@@ -107,7 +108,7 @@ const CUSTOM = 'custom';
                             </select></label>
                         }
                         @if (!firstK && !lastK) {
-                          <button class="button button--quiet" type="button" (click)="removeKeyframe(ti, ki)" [disabled]="disabled()" [attr.aria-label]="'Remove the keyframe at ' + k.at">Remove</button>
+                          <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeKeyframe(ti, ki)" [disabled]="disabled()" [attr.aria-label]="'Remove the keyframe at ' + k.at"><folio-icon name="trash" /></button>
                         }
                         @if (k.easing?.kind === 'Custom' && !lastK) {
                           @for (n of [0, 1, 2, 3]; track n) {

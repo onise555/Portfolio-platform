@@ -1,5 +1,6 @@
+import { AdminConfirm } from '../../shared/confirm';
 import { Icon } from 'design';
-import { ChangeDetectionStrategy, Component, computed, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, signal, inject } from '@angular/core';
 import type { components } from '../../../core/api/schema';
 import { MediaAsset } from '../../admin-api';
 import { count } from '../plural';
@@ -43,15 +44,10 @@ type Block = components['schemas']['BlockDto'];
               @if (mark(b); as m) { <span class="note">{{ m }}</span> }
             </span>
             <span class="actions">
-              @if (confirming() === i) {
-                <span class="note note--bad">Remove this block?</span>
-                <button class="button button--danger button--solid button--small" type="button" (click)="remove(i)">Yes, remove</button>
-                <button class="button button--quiet button--small" type="button" (click)="confirming.set(null)">Keep</button>
-              } @else {
+              
                 <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="i === 0 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' up'" title="Move up"><folio-icon name="chevron-up" /></button>
                 <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="i === blocks().length - 1 || disabled()" [attr.aria-label]="'Move block ' + (i + 1) + ' down'" title="Move down"><folio-icon name="chevron-down" /></button>
-                <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="confirming.set(i)" [disabled]="disabled()" [attr.aria-label]="'Remove block ' + (i + 1)" title="Remove"><folio-icon name="trash" /></button>
-              }
+                <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="askRemove(i)" [disabled]="disabled()" [attr.aria-label]="'Remove block ' + (i + 1)" title="Remove"><folio-icon name="trash" /></button>
             </span>
           </div>
           @switch (kind(b.type)) {
@@ -91,7 +87,7 @@ type Block = components['schemas']['BlockDto'];
                   <label class="field"><span class="field__label">Label</span><input class="input" [value]="m.label" (input)="setMetric(i, j, 'label', text($event))" /></label>
                   <label class="field"><span class="field__label">Value</span><input class="input" [value]="m.value" (input)="setMetric(i, j, 'value', text($event))" /></label>
                   <label class="field"><span class="field__label">Unit <em>optional</em></span><input class="input" [value]="m.unit ?? ''" (input)="setMetric(i, j, 'unit', text($event))" /></label>
-                  <button class="button button--quiet" type="button" (click)="removeMetric(i, j)" [attr.aria-label]="'Remove number ' + (j + 1)">Remove</button>
+                  <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeMetric(i, j)" [attr.aria-label]="'Remove number ' + (j + 1)"><folio-icon name="trash" /></button>
                 </div>
               } @empty {
                 <p class="note">No numbers yet.</p>
@@ -157,6 +153,9 @@ type Block = components['schemas']['BlockDto'];
   `
 })
 export class BlockEditor {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   /** The body, in order. Two-way: `[(blocks)]`. */
   readonly blocks = model.required<Block[]>();
   /** The list as the API holds it; when given, each block says whether it is new or changed. */
@@ -171,7 +170,6 @@ export class BlockEditor {
   readonly modes = [{ value: 'Slider', name: 'A slider across both' }, { value: 'SideBySide', name: 'Side by side' }, { value: 'Toggle', name: 'A button that switches' }];
 
   readonly newKind = signal('RichText');
-  readonly confirming = signal<number | null>(null);
 
   readonly countText = computed(() => count(this.blocks().length, 'block'));
   private readonly storedById = computed(() => new Map((this.stored() ?? []).filter(b => b.id).map(b => [b.id as string, JSON.stringify(b)])));
@@ -193,13 +191,20 @@ export class BlockEditor {
     this.blocks.update(b => [...b, empty]);
   }
 
+  async askRemove(i: number): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Remove this ${this.name(this.blocks()[i]?.type ?? '').toLowerCase() || 'block'}?`,
+      text: 'Its words and pictures leave the page with it.',
+      yes: 'Remove', danger: true
+    });
+    if (yes) this.remove(i);
+  }
+
   remove(i: number): void {
-    this.confirming.set(null);
     this.blocks.update(b => b.filter((_, j) => j !== i));
   }
 
   move(i: number, by: number): void {
-    this.confirming.set(null);
     this.blocks.update(b => {
       const j = i + by;
       if (j < 0 || j >= b.length) return b;

@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Icon, IconName } from 'design';
@@ -75,12 +76,7 @@ type Note = { text: string; bad: boolean };
           <div class="actions">
             <button class="button" type="button" (click)="save(k)" [disabled]="busy() || stateOf(k) === 'Saved'">Save {{ names[k].toLowerCase() }}</button>
             @if (isDirty(k) && isStored(k)) { <button class="button button--quiet" type="button" (click)="discard(k)" [disabled]="busy()">Discard changes</button> }
-            @if (confirming() === k) {
-              <button class="button button--danger" type="button" (click)="remove(k)" [disabled]="busy()">Yes, remove {{ names[k].toLowerCase() }}</button>
-              <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-            } @else {
-              <button class="button button--danger" type="button" (click)="askRemove(k)" [disabled]="busy()">Remove</button>
-            }
+            <button class="button button--danger" type="button" (click)="askRemove(k)" [disabled]="busy()">Remove</button>
           </div>
         </section>
       } @empty {
@@ -106,6 +102,9 @@ type Note = { text: string; bad: boolean };
   `
 })
 export class FacetsEditor {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(FacetsApi);
 
   readonly item = input.required<WorkItemDto>();
@@ -124,7 +123,6 @@ export class FacetsEditor {
   private readonly dirty = signal(new Set<FacetKind>());
   readonly notes = signal<Partial<Record<FacetKind, Note>>>({});
   readonly busy = signal(false);
-  readonly confirming = signal<FacetKind | null>(null);
   readonly adding = signal<string>('');
 
   /** The kinds the server holds for this piece. */
@@ -192,9 +190,14 @@ export class FacetsEditor {
     this.notes.update(n => ({ ...n, [k]: undefined }));
   }
 
-  askRemove(k: FacetKind): void {
+    async askRemove(k: FacetKind): Promise<void> {
     if (!this.isStored(k)) { this.drop(k); return; }
-    this.confirming.set(k);
+    const yes = await this.dialog.ask({
+      title: `Remove ${this.names[k].toLowerCase()} from this piece?`,
+      text: 'Its fields go; the piece keeps its other kinds, its story and its pictures.',
+      yes: 'Remove', danger: true
+    });
+    if (yes) await this.remove(k);
   }
 
   async save(k: FacetKind): Promise<void> {
@@ -213,7 +216,6 @@ export class FacetsEditor {
   async remove(k: FacetKind): Promise<void> {
     await this.run(k, async () => {
       await firstValueFrom(this.api.remove(this.item().id, k));
-      this.confirming.set(null);
       this.drop(k);
       this.saved.emit();
     });

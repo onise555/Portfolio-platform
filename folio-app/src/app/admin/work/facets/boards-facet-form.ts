@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { MediaAsset } from '../../admin-api';
 import { MediaPicker } from '../../shared/media-picker';
@@ -13,7 +14,7 @@ import { BoardDraft, BoardItemDraft, BoardsFacet, FACET_LIMITS, moved, textOf } 
  */
 @Component({
   selector: 'folio-boards-facet-form',
-  imports: [MediaPicker],
+  imports: [MediaPicker, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../../admin.css',
   styles: [FACET_STYLES, `
@@ -61,8 +62,8 @@ import { BoardDraft, BoardItemDraft, BoardsFacet, FACET_LIMITS, moved, textOf } 
               <input class="input" [attr.maxlength]="limits.title" [value]="b.title" (change)="set({ title: text($event) ?? '' })" /></label>
             <label class="check"><input type="checkbox" [checked]="b.isPublic !== false" (change)="set({ isPublic: checked($event) })" /> Shown on the public page</label>
             <span class="actions">
-              <button class="button button--quiet" type="button" (click)="moveBoard(-1)" [disabled]="selected() === 0">Up</button>
-              <button class="button button--quiet" type="button" (click)="moveBoard(1)" [disabled]="selected() === boards().length - 1">Down</button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveBoard(-1)" [disabled]="selected() === 0" aria-label="Move up"><folio-icon name="chevron-up" /></button>
+              <button class="ibtn ibtn--small" type="button" (click)="moveBoard(1)" [disabled]="selected() === boards().length - 1" aria-label="Move down"><folio-icon name="chevron-down" /></button>
               <button class="button button--danger" type="button" (click)="removeBoard()">Remove board</button>
             </span>
           </div>

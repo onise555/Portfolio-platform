@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -79,14 +80,7 @@ interface Search {
           </p>
           @if (published()) {
             <p class="field__help">Taking the site down makes every public address answer "not found" until it is published again.</p>
-            @if (confirmUnpublish()) {
-              <div class="actions">
-                <button class="button button--danger" type="button" (click)="unpublish()" [disabled]="busy() === 'pub'">Yes, take the site down</button>
-                <button class="button button--quiet" type="button" (click)="confirmUnpublish.set(false)">Keep it up</button>
-              </div>
-            } @else {
-              <div class="actions"><button class="button button--quiet" type="button" (click)="confirmUnpublish.set(true)">Take the site down…</button></div>
-            }
+            <div class="actions"><button class="button button--quiet" type="button" (click)="askUnpublish()" [disabled]="busy() === 'pub'">Take the site down…</button></div>
           } @else {
             <p class="field__help">Publishing needs a headline on the <a routerLink="/admin/profile">profile</a> and at least one visible section.</p>
             <div class="actions"><button class="button" type="button" (click)="publish()" [disabled]="busy() === 'pub'">Publish the site</button></div>
@@ -244,6 +238,9 @@ interface Search {
   `
 })
 export class SiteSettingsScreen {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly adminApi = inject(AdminApi);
   private readonly api = inject(SiteApi);
   private readonly media = inject(MediaApi);
@@ -256,7 +253,6 @@ export class SiteSettingsScreen {
   readonly loadError = signal<string | null>(null);
   readonly busy = signal<Key | null>(null);
   readonly notes = signal<Record<string, Note>>({});
-  readonly confirmUnpublish = signal(false);
 
   /** The settings row as last read or saved: what each panel's save fills the other panel's fields from. */
   private readonly savedRow = signal<SiteSettings | null>(null);
@@ -422,12 +418,20 @@ export class SiteSettingsScreen {
     });
   }
 
+  async askUnpublish(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Take the site down?',
+      text: 'Every public address answers “not found” until it is published again. Nothing is deleted.',
+      yes: 'Take it down', danger: true
+    });
+    if (yes) await this.unpublish();
+  }
+
   async unpublish(): Promise<void> {
     const id = this.portfolioId();
     if (!id) return;
     await this.run('pub', async () => {
       await firstValueFrom(this.api.unpublish(id));
-      this.confirmUnpublish.set(false);
       this.applyAdminKeepingEdits(await firstValueFrom(this.adminApi.portfolio(id)));
       return 'The site is taken down. It is a draft again.';
     });

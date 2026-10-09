@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -147,12 +148,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="actions">
                       <button class="button" type="button" (click)="saveProfile()" [disabled]="metaOf('profile', c.profile.id).busy">Save the translation</button>
                       @if (has(c.profile.translations, l)) {
-                        @if (metaOf('profile', c.profile.id).confirming) {
-                          <button class="button button--danger" type="button" (click)="removeProfile()">Yes, remove it</button>
-                          <button class="button button--quiet" type="button" (click)="confirm('profile', c.profile.id, false)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirm('profile', c.profile.id, true)" [disabled]="metaOf('profile', c.profile.id).busy">Remove the translation</button>
-                        }
+                        <button class="button button--danger" type="button" (click)="askRemoveProfile()" [disabled]="metaOf('profile', c.profile.id).busy">Remove the translation</button>
                       }
                     </div>
                   </div>
@@ -196,12 +192,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="actions">
                       <button class="button" type="button" (click)="savePage(p)" [disabled]="metaOf('page', p.id).busy">Save the translation</button>
                       @if (has(p.translations, l)) {
-                        @if (metaOf('page', p.id).confirming) {
-                          <button class="button button--danger" type="button" (click)="removePage(p)">Yes, remove it</button>
-                          <button class="button button--quiet" type="button" (click)="confirm('page', p.id, false)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirm('page', p.id, true)" [disabled]="metaOf('page', p.id).busy">Remove the translation</button>
-                        }
+                        <button class="button button--danger" type="button" (click)="askRemovePage(p)" [disabled]="metaOf('page', p.id).busy">Remove the translation</button>
                       }
                     </div>
                   </div>
@@ -239,12 +230,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="actions">
                       <button class="button" type="button" (click)="saveThread(t)" [disabled]="metaOf('thread', t.id).busy">Save the translation</button>
                       @if (has(t.translations, l)) {
-                        @if (metaOf('thread', t.id).confirming) {
-                          <button class="button button--danger" type="button" (click)="removeThread(t)">Yes, remove it</button>
-                          <button class="button button--quiet" type="button" (click)="confirm('thread', t.id, false)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirm('thread', t.id, true)" [disabled]="metaOf('thread', t.id).busy">Remove the translation</button>
-                        }
+                        <button class="button button--danger" type="button" (click)="askRemoveThread(t)" [disabled]="metaOf('thread', t.id).busy">Remove the translation</button>
                       }
                     </div>
                   </div>
@@ -301,12 +287,7 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
                     <div class="actions">
                       <button class="button" type="button" (click)="saveWork(w)" [disabled]="metaOf('work', w.id).busy">Save the translation</button>
                       @if (workHas(w.id, l)) {
-                        @if (metaOf('work', w.id).confirming) {
-                          <button class="button button--danger" type="button" (click)="removeWork(w)">Yes, remove it</button>
-                          <button class="button button--quiet" type="button" (click)="confirm('work', w.id, false)">Keep</button>
-                        } @else {
-                          <button class="button button--danger" type="button" (click)="confirm('work', w.id, true)" [disabled]="metaOf('work', w.id).busy">Remove the translation</button>
-                        }
+                        <button class="button button--danger" type="button" (click)="askRemoveWork(w)" [disabled]="metaOf('work', w.id).busy">Remove the translation</button>
                       }
                     </div>
                   </div>
@@ -344,6 +325,9 @@ const blankMeta = (): Meta => ({ known: 'unknown', busy: false, confirming: fals
   `
 })
 export class Translations {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(PagesApi);
   private readonly admin = inject(AdminApi);
   private readonly session = inject(AdminSession);
@@ -641,6 +625,20 @@ export class Translations {
       this.content.update(x => x && ({ ...x, profile: { ...x.profile, translations: add(x.profile.translations, lang) } }));
     });
   }
+
+  /** Before a translation goes: the original shows in its place until it is translated again. */
+  private askRemoving(what: string): Promise<boolean> {
+    return this.dialog.ask({
+      title: `Remove the translation of ${what}?`,
+      text: 'Readers in that language see the original in its place until it is translated again.',
+      yes: 'Remove', danger: true
+    });
+  }
+
+  async askRemoveProfile(): Promise<void> { if (await this.askRemoving('your profile')) await this.removeProfile(); }
+  async askRemovePage(p: OwnerPage): Promise<void> { if (await this.askRemoving(`“${p.title}”`)) await this.removePage(p); }
+  async askRemoveThread(t: Thread): Promise<void> { if (await this.askRemoving(`“${t.title}”`)) await this.removeThread(t); }
+  async askRemoveWork(w: WorkItemSummary): Promise<void> { if (await this.askRemoving(`“${w.title}”`)) await this.removeWork(w); }
 
   async removeProfile(): Promise<void> {
     const id = this.content()?.profile.id;

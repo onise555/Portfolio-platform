@@ -1,5 +1,7 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom, map } from 'rxjs';
@@ -169,12 +171,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
               <h2 class="panel__title">Delete</h2>
               <p class="note">Removes this record for good.@if (f.status === 'Published') { To take it off the site and keep it, withdraw it instead. }</p>
               <div class="actions">
-                @if (confirmDelete()) {
-                  <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete it</button>
-                  <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
-                }
+                <button class="button button--danger" type="button" (click)="askDelete()" [disabled]="busy()">Delete</button>
               </div>
               @if (notes()['delete']; as n) { <p class="note note--bad" role="status">{{ n.text }}</p> }
             </section>
@@ -205,12 +202,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
                 } @else {
                   <p class="note">Not given. Record it when the author’s yes arrives by reply. It is recorded once, dated now, and cannot be moved.</p>
                   <div class="actions">
-                    @if (confirmConsent()) {
-                      <button class="button" type="button" (click)="recordConsent()" [disabled]="busy()">Yes, they agreed</button>
-                      <button class="button button--quiet" type="button" (click)="confirmConsent.set(false)">Not yet</button>
-                    } @else {
-                      <button class="button button--quiet" type="button" (click)="confirmConsent.set(true)" [disabled]="busy()">Record consent</button>
-                    }
+                    <button class="button button--quiet" type="button" (click)="askConsent()" [disabled]="busy()">Record consent</button>
                   </div>
                 }
                 @if (notes()['consent']; as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
@@ -257,6 +249,9 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
   `
 })
 export class FeedbackDetail {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(FeedbackApi);
   private readonly session = inject(AdminSession);
   private readonly route = inject(ActivatedRoute);
@@ -285,8 +280,6 @@ export class FeedbackDetail {
   readonly mailDraftedBy = signal<string | null>(null);
   /** The answer has gone to the mail app since it was last edited. */
   readonly mailHanded = signal(false);
-  readonly confirmDelete = signal(false);
-  readonly confirmConsent = signal(false);
 
   readonly needsConsent = computed(() => {
     const f = this.item();
@@ -301,7 +294,11 @@ export class FeedbackDetail {
   }, 'what you have written here');
   askLeave() { return this.guard.ask(); }
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.item() ? 'From ' + this.item()!.content.authorName : null));
     void this.people.load();
     firstValueFrom(this.system.integrations()).then(
       i => this.emailReady.set(i.channels.find(c => c.channel === 'Email')?.configured ?? false),
@@ -325,8 +322,6 @@ export class FeedbackDetail {
     this.mailText.set('');
     this.mailDraftedBy.set(null);
     this.mailHanded.set(false);
-    this.confirmDelete.set(false);
-    this.confirmConsent.set(false);
     try {
       const f = await firstValueFrom(this.api.get(id));
       this.item.set(f);
@@ -361,9 +356,27 @@ export class FeedbackDetail {
     }
   }
 
+  async askConsent(): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: 'Record their consent?',
+      text: 'Only once their yes has arrived by reply. It is recorded once, dated now, and cannot be moved.',
+      yes: 'They agreed'
+    });
+    if (yes) await this.recordConsent();
+  }
+
+  async askDelete(): Promise<void> {
+    const published = this.item()?.status === 'Published';
+    const yes = await this.dialog.ask({
+      title: 'Delete this feedback?',
+      text: 'The record goes for good.' + (published ? ' To take it off the site and keep it, withdraw it instead.' : ''),
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove();
+  }
+
   async recordConsent(): Promise<void> {
     await this.act('consent', () => this.api.recordConsent(this.idOf()), 'Consent is recorded.');
-    this.confirmConsent.set(false);
   }
 
   async screen(): Promise<void> {

@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { AdminCrumb } from '../shared/crumb';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, firstValueFrom, map } from 'rxjs';
@@ -464,7 +465,11 @@ export class ThemeEditor {
   private readonly guard = unsavedGuard(() => this.dirty(), 'the unsaved changes to this theme');
   askLeave() { return this.guard.ask(); }
 
+  /** The top bar names this item, not the route's generic title. */
+  private readonly crumbs = inject(AdminCrumb);
+
   constructor() {
+    effect(() => this.crumbs.set(this.isNew() ? null : this.name()));
     effect(() => {
       const id = this.id();
       const p = this.session.portfolio();

@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AdminEnums } from '../shared/enums';
@@ -14,6 +15,7 @@ import { MEDIA_LIMITS, MediaApi, MediaAsset, MediaVariant, VARIANT_FORMATS } fro
  */
 @Component({
   selector: 'folio-media-rendition-record',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -37,7 +39,7 @@ import { MEDIA_LIMITS, MediaApi, MediaAsset, MediaVariant, VARIANT_FORMATS } fro
           <input class="input" type="number" min="1" [attr.max]="limits.variantWidthMax" [value]="v.width" (input)="setVariant(i, { width: num(val($event)) ?? 0 })" [attr.aria-label]="'Width of variant ' + (i + 1)" placeholder="width" />
           <input class="input input--mono" [value]="v.storageKey" (input)="setVariant(i, { storageKey: val($event) })" [attr.aria-label]="'Storage key of variant ' + (i + 1)" />
           <input class="input" type="number" min="1" [value]="v.bytes" (input)="setVariant(i, { bytes: num(val($event)) ?? 0 })" [attr.aria-label]="'Bytes of variant ' + (i + 1)" placeholder="bytes" />
-          <button class="button button--quiet" type="button" (click)="removeVariant(i)">Remove</button>
+          <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="removeVariant(i)" aria-label="Remove"><folio-icon name="trash" /></button>
         </div>
       }
       <div class="actions"><button class="button button--quiet" type="button" (click)="addVariant()" [disabled]="variants().length >= limits.variants">Add a variant</button></div>

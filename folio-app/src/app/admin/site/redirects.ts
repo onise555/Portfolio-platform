@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -151,13 +152,9 @@ export class RedirectTarget {
                 @if (editing() === r.id) {
                   <button class="button" type="button" (click)="update(r)" [disabled]="busy() === r.id || !editDirty(r)">Save</button>
                   <button class="button button--quiet" type="button" (click)="editing.set(null)">Cancel</button>
-                } @else if (deleting() === r.id) {
-                  <span class="note">Delete the redirect from {{ r.fromPath }}? Visitors to it will see "not found".</span>
-                  <button class="button button--danger" type="button" (click)="remove(r)" [disabled]="busy() === r.id">Yes, delete</button>
-                  <button class="button button--quiet" type="button" (click)="deleting.set(null)">Keep</button>
                 } @else {
                   <button class="button button--quiet" type="button" (click)="edit(r)">Edit</button>
-                  <button class="button button--danger" type="button" (click)="deleting.set(r.id); editing.set(null)">Delete</button>
+                  <button class="button button--danger" type="button" (click)="editing.set(null); askRemove(r)" [disabled]="busy() === r.id">Delete</button>
                 }
                 @if (rowNotes()[r.id]; as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
               </div>
@@ -205,6 +202,9 @@ export class RedirectTarget {
   `
 })
 export class RedirectsScreen {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly api = inject(SiteApi);
   private readonly adminApi = inject(AdminApi);
   private readonly pagesApi = inject(PagesApi);
@@ -229,7 +229,6 @@ export class RedirectsScreen {
   readonly editing = signal<string | null>(null);
   readonly editTo = signal('');
   readonly editPermanent = signal(true);
-  readonly deleting = signal<string | null>(null);
   readonly rowNotes = signal<Record<string, { text: string; bad: boolean }>>({});
 
   /** The places a redirect can land, read once; the fixed pages alone until the rest arrive. */
@@ -332,7 +331,6 @@ export class RedirectsScreen {
   }
 
   edit(r: Redirect): void {
-    this.deleting.set(null);
     this.editing.set(r.id);
     this.editTo.set(r.toPath);
     this.editPermanent.set(r.statusCode === 301);
@@ -354,12 +352,20 @@ export class RedirectsScreen {
     });
   }
 
+  async askRemove(r: Redirect): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete the redirect from ${r.fromPath}?`,
+      text: 'Anyone who follows the old address sees “not found” instead of the page it pointed at.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(r);
+  }
+
   async remove(r: Redirect): Promise<void> {
     const id = this.portfolioId();
     if (!id) return;
     await this.act(r, async () => {
       await firstValueFrom(this.api.deleteRedirect(r.id));
-      this.deleting.set(null);
       await this.load(id);
       this.deletedNote.set(`Deleted the redirect from ${r.fromPath}.`);
     });

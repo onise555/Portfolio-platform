@@ -1,3 +1,4 @@
+import { AdminConfirm } from '../shared/confirm';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { count } from '../shared/plural';
 import { unsavedGuard } from '../shared/unsaved';
@@ -132,13 +133,7 @@ const KIND_NAMES: Record<string, string> = { Board: 'Board for a piece', Gallery
               </div>
 
               <div class="actions">
-                @if (confirming()) {
-                  <button class="button button--danger" type="button" (click)="remove(c)" [disabled]="busy()">Yes, delete {{ c.name }}</button>
-                  <button class="button button--quiet" type="button" (click)="confirming.set(false)">Keep it</button>
-                  <span class="note">The pictures stay in the library.</span>
-                } @else {
-                  <button class="button button--danger" type="button" (click)="confirming.set(true)" [disabled]="busy()">Delete the collection</button>
-                }
+                <button class="button button--danger" type="button" (click)="askRemove(c)" [disabled]="busy()">Delete the collection</button>
               </div>
             </section>
           }
@@ -180,6 +175,9 @@ const KIND_NAMES: Record<string, string> = { Board: 'Board for a piece', Gallery
   `
 })
 export class MediaCollections {
+  /** Questions before a click that cannot be taken back, asked in the shell's dialog. */
+  private readonly dialog = inject(AdminConfirm);
+
   private readonly enums = inject(AdminEnums);
   private readonly api = inject(MediaApi);
   private readonly admin = inject(AdminApi);
@@ -204,7 +202,6 @@ export class MediaCollections {
   readonly openId = signal<string | null>(null);
   readonly name = signal('');
   readonly items = signal<string[]>([]);
-  readonly confirming = signal(false);
 
   readonly opened = computed(() => this.collections()?.find(c => c.id === this.openId()) ?? null);
   readonly itemsChanged = computed(() => (this.opened()?.mediaIds ?? []).join() !== this.items().join());
@@ -257,7 +254,6 @@ export class MediaCollections {
     this.openId.set(c.id);
     this.name.set(c.name);
     this.items.set([...c.mediaIds]);
-    this.confirming.set(false);
   }
 
   async create(): Promise<void> {
@@ -302,6 +298,15 @@ export class MediaCollections {
       await this.load();
       this.ok(`Saved, ${count} in it.`);
     });
+  }
+
+  async askRemove(c: MediaCollection): Promise<void> {
+    const yes = await this.dialog.ask({
+      title: `Delete “${c.name}”?`,
+      text: 'The collection goes; every picture in it stays in the library.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(c);
   }
 
   async remove(c: MediaCollection): Promise<void> {
