@@ -173,7 +173,7 @@ const MAX_TEXT = 2000;
         </section>
       } @else if (!gone()) {
         <button class="launcher" type="button" (click)="show()" #launcher aria-haspopup="dialog" [attr.aria-label]="'Ask about my work' | t">
-          <span class="launcher__dot" aria-hidden="true"></span><folio-icon class="launcher__icon" name="message" /><span class="launcher__word">{{ 'Ask about my work' | t }}</span>
+          <span class="launcher__dot" aria-hidden="true"></span><folio-icon class="launcher__icon" name="chat" /><span class="launcher__word">{{ 'Ask about my work' | t }}</span>
         </button>
       }
     }

@@ -70,7 +70,12 @@ interface Stage { id: string; title: string; detail: string | null }
               <p class="study__meta">
                 <a class="study__crumb" routerLink="/work" [queryParams]="site.carried()">Work</a><span class="study__slash" aria-hidden="true">/</span>
                 <a class="study__kind" routerLink="/work" [queryParams]="withCarried({ facet: leadKind() ?? '' })">{{ kindWord(w) }}</a>
-                <span class="study__dot">{{ years(w) }}</span>
+                <!-- The sheet: code says when it was published, a film or a game the year it was made. -->
+                @if (leadKind() === 'Code' && w.publishedAt) {
+                  <span class="study__dot">{{ 'Published' | t }} <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span>
+                } @else {
+                  <span class="study__dot">{{ years(w) }}</span>
+                }
               </p>
               <h1 class="study__title">{{ w.title }}</h1>
               <p class="study__lead">{{ w.summary }}</p>
@@ -243,7 +248,7 @@ interface Stage { id: string; title: string; detail: string | null }
               }
               @if (canSay()) {
                 <p class="refs__say">
-                  <a class="folio-button" routerLink="/contact" [queryParams]="sayParams()">{{ 'Say something about this piece' | t }} <folio-icon name="message" /></a>
+                  <a class="folio-button" routerLink="/contact" [queryParams]="sayParams()">{{ 'Say something about this piece' | t }} <folio-icon name="chat" /></a>
                 </p>
               }
             </section>

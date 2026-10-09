@@ -47,7 +47,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
         }
       </div>
       <nav class="index__views" [attr.aria-label]="'Show the work as' | t">
-        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null" [attr.aria-label]="'Grid' | t"><folio-icon name="layout" /><span class="index__view-word">{{ 'Grid' | t }}</span></a>
+        <a class="index__view" routerLink="/work" [queryParams]="{ view: null }" queryParamsHandling="merge" [attr.aria-current]="view() === 'grid' ? 'true' : null" [attr.aria-label]="'Grid' | t"><folio-icon name="grid" /><span class="index__view-word">{{ 'Grid' | t }}</span></a>
         <a class="index__view" routerLink="/work" [queryParams]="{ view: 'list' }" queryParamsHandling="merge" [attr.aria-current]="view() === 'list' ? 'true' : null" [attr.aria-label]="'List' | t"><folio-icon name="menu" /><span class="index__view-word">{{ 'List' | t }}</span></a>
       </nav>
     </header>
