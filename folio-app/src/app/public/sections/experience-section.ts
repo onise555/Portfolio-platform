@@ -5,6 +5,7 @@ import { Media } from '../media/media';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Experience` - the timeline, as rows on one list. Every field of `ExperienceDto`:
@@ -15,7 +16,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
  */
 @Component({
   selector: 'folio-experience-section',
-  imports: [RouterLink, Icon, Media, Brand],
+  imports: [RouterLink, Icon, Media, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -61,7 +62,7 @@ import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
       </ol>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          {{ ordered().length - shown().length }} earlier <folio-icon name="arrow" />
+          {{ '{n} earlier' | t: { n: ordered().length - shown().length } }} <folio-icon name="arrow" />
         </a>
       }
     </div>

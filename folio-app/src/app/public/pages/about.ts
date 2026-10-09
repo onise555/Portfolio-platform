@@ -136,7 +136,7 @@ function month(iso: string | null | undefined): string {
                         <span class="tile tile--icon" aria-hidden="true"><folio-icon name="award" /></span>
                         <div class="tl__body">
                           <b>@if (a.url) { <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ a.title }} }</b>
-                          <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>for <a [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }}</a></span> }</span>
+                          <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>{{ 'for' | t }} <a [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }}</a></span> }</span>
                           @if (a.note) { <p>{{ a.note }}</p> }
                         </div>
                       </li>
@@ -175,7 +175,7 @@ function month(iso: string | null | undefined): string {
                         <blockquote><p>{{ r.body }}</p></blockquote>
                         <figcaption class="who">
                           <span class="who__avatar" aria-hidden="true">{{ initials(r.authorName) }}</span>
-                          <span class="who__name"><b>{{ r.authorName }}</b><span>{{ r.authorContext }}@if (about(r.workItemId); as w) { · about <a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a> }</span></span>
+                          <span class="who__name"><b>{{ r.authorName }}</b><span>{{ r.authorContext }}@if (about(r.workItemId); as w) { · {{ 'about' | t }} <a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a> }</span></span>
                         </figcaption>
                       </figure>
                     }

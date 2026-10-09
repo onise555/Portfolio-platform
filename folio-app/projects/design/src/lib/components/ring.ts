@@ -101,8 +101,8 @@ export interface RingItem {
           <div class="ring__nav">
             <a class="folio-button folio-button--small" [attr.href]="it.href">{{ open() }} <folio-icon name="arrow" /></a>
             <span class="ring__arrows">
-              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(-1)" aria-label="Previous piece"><folio-icon name="chevron-left" /></button>
-              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(1)" aria-label="Next piece"><folio-icon name="chevron-right" /></button>
+              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(-1)" [attr.aria-label]="previous()"><folio-icon name="chevron-left" /></button>
+              <button type="button" class="folio-button folio-button--small folio-button--icon" (click)="step(1)" [attr.aria-label]="next()"><folio-icon name="chevron-right" /></button>
             </span>
             <span class="ring__count" aria-hidden="true">{{ active() + 1 }} / {{ items().length }}</span>
           </div>
@@ -200,6 +200,9 @@ export class Ring {
   readonly every = input(4);
   /** The word on the way in. */
   readonly open = input('Open');
+  /** The arrows' names, for a screen reader; the host passes them in the reader's language. */
+  readonly previous = input('Previous piece');
+  readonly next = input('Next piece');
 
   /** Degrees the ring has turned; negative brings the next cover to the front. */
   readonly rot = signal(0);

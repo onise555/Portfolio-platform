@@ -6,7 +6,7 @@ which is the point. A number nobody types is a number that cannot drift.
 | Suite | Checks |
 |---|---|
 | `Folio.Domain.Tests` | 1511 |
-| `Folio.Application.Tests` | 960 |
+| `Folio.Application.Tests` | 961 |
 | `Folio.Infrastructure.Tests` | 879 |
 | `Folio.Guardrails.Tests` | 1228 |
-| **Total** | **4578** |
+| **Total** | **4579** |

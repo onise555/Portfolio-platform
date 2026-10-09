@@ -17,7 +17,8 @@ export class TPipe implements PipeTransform {
     effect(() => { this.site.language(); this.view.markForCheck(); });
   }
 
-  transform(key: string | null | undefined): string {
-    return copy(key, this.site.language() ?? 'en');
+  /** `{{ 'Sent by {name}' | t: { name: p.fullName } }}` fills the placeholders after translating. */
+  transform(key: string | null | undefined, params?: Readonly<Record<string, string | number | null | undefined>>): string {
+    return copy(key, this.site.language() ?? 'en', params);
   }
 }

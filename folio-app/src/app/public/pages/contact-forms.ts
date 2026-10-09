@@ -58,12 +58,12 @@ export type NoteMode = 'note' | 'reference';
             <folio-icon class="done__mark" name="check-circle" />
             <p class="done__title">{{ noteConfirm().title }}</p>
             <p class="done__text">{{ noteConfirm().text }}</p>
-            <button type="button" class="folio-button" (click)="writeAnother()"><folio-icon name="pencil" />Write another</button>
+            <button type="button" class="folio-button" (click)="writeAnother()"><folio-icon name="pencil" />{{ 'Write another' | t }}</button>
           </div>
         } @else {
           <form #noteForm class="form" [formGroup]="note" (ngSubmit)="sendNote()" (focusin)="started('note')" novalidate>
             <fieldset class="modes" [class.modes--hidden]="simple() && !about()">
-              <legend class="folio-field__label">What are you writing?</legend>
+              <legend class="folio-field__label">{{ 'What are you writing?' | t }}</legend>
               <div class="segments">
                 <label class="segment" [class.segment--on]="mode() === 'note'">
                   <input type="radio" name="mode" value="note" [checked]="mode() === 'note'" (change)="setMode('note')" />
@@ -94,7 +94,7 @@ export type NoteMode = 'note' | 'reference';
               <div class="folio-field">
                 <label class="folio-field__label" for="note-context">{{ 'Your role, company' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
                 <input id="note-context" class="folio-input" type="text" formControlName="authorContext" autocomplete="organization-title" [attr.maxlength]="120"
-                       placeholder="Producer, Harbour Films" />
+                       [placeholder]="'Producer, Harbour Films' | t" />
               </div>
             </div>
 
@@ -104,19 +104,19 @@ export type NoteMode = 'note' | 'reference';
                      [attr.aria-invalid]="bad(note.controls.authorEmail) || null"
                      [attr.aria-describedby]="bad(note.controls.authorEmail) ? 'note-email-error' : 'note-email-help'" />
               @if (bad(note.controls.authorEmail)) {
-                <p class="folio-field__error" id="note-email-error">{{ note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.' }}</p>
+                <p class="folio-field__error" id="note-email-error">{{ (note.controls.authorEmail.hasError('required') ? 'An email address, please - this site does not take anonymous notes.' : 'That does not look like an email address.') | t }}</p>
               } @else {
                 <p class="folio-field__help" id="note-email-help">{{ 'So the answer has somewhere to go.' | t }}</p>
               }
             </div>
 
             <div class="folio-field">
-              <label class="folio-field__label" for="note-body">{{ mode() === 'reference' ? 'Your reference' : 'Message' }}</label>
+              <label class="folio-field__label" for="note-body">{{ (mode() === 'reference' ? 'Your reference' : 'Message') | t }}</label>
               <textarea id="note-body" class="folio-textarea" formControlName="body" rows="6" [attr.maxlength]="2000"
                         [attr.aria-invalid]="bad(note.controls.body) || null"
                         [attr.aria-describedby]="bad(note.controls.body) ? 'note-body-error' : 'note-body-help'"></textarea>
               @if (bad(note.controls.body)) {
-                <p class="folio-field__error" id="note-body-error">{{ note.controls.body.hasError('required') ? 'Write a few words first.' : 'A little more, please - ten characters at least.' }}</p>
+                <p class="folio-field__error" id="note-body-error">{{ (note.controls.body.hasError('required') ? 'Write a few words first.' : 'A little more, please - ten characters at least.') | t }}</p>
               } @else {
                 <p class="folio-field__help" id="note-body-help">{{ 'Ten characters at least, two thousand at most.' | t }}</p>
               }
@@ -124,7 +124,7 @@ export type NoteMode = 'note' | 'reference';
 
             @if (mode() === 'reference') {
               <div class="folio-field" role="radiogroup" aria-labelledby="note-rating-label" [attr.aria-describedby]="bad(note.controls.rating) ? 'note-rating-error' : null">
-                <span class="folio-field__label" id="note-rating-label">How was it, one to five @if (!policy().requiresRating) { <span class="opt">{{ 'optional' | t }}</span> }</span>
+                <span class="folio-field__label" id="note-rating-label">{{ 'How was it, one to five' | t }} @if (!policy().requiresRating) { <span class="opt">{{ 'optional' | t }}</span> }</span>
                 <div class="rating">
                   @for (n of [1, 2, 3, 4, 5]; track n) {
                     <label class="rating__mark" [class.rating__mark--on]="(note.controls.rating.value ?? 0) >= n">
@@ -137,10 +137,10 @@ export type NoteMode = 'note' | 'reference';
               </div>
               <div class="folio-field">
                 <label class="folio-check"><input type="checkbox" formControlName="consentsToPublication" [attr.aria-invalid]="bad(note.controls.consentsToPublication) || null" />{{ consentLabel() }}</label>
-                @if (bad(note.controls.consentsToPublication)) { <p class="folio-field__error">A reference is shown on the site, so it needs your yes. For a private word, choose "A note to me".</p> }
+                @if (bad(note.controls.consentsToPublication)) { <p class="folio-field__error">{{ 'A reference is shown on the site, so it needs your yes. For a private word, choose A note to me.' | t }}</p> }
               </div>
             } @else {
-              <label class="folio-check"><input type="checkbox" formControlName="consentsToPublication" />{{ consentLabel() }} I will ask before I do.</label>
+              <label class="folio-check"><input type="checkbox" formControlName="consentsToPublication" />{{ consentLabel() }} {{ 'I will ask before I do.' | t }}</label>
             }
 
             <div class="trap" aria-hidden="true">
@@ -187,7 +187,7 @@ export type NoteMode = 'note' | 'reference';
             <button type="button" class="folio-button folio-button--small" (click)="cvState.set('idle'); cvToken.set(null)">{{ 'Send to another address' | t }}</button>
           </div>
         } @else {
-          <p class="block__lead">{{ 'A private link to my CV and work, sent to your inbox. Or' | t }} <a routerLink="/cv" [queryParams]="site.carried()">open the CV</a> and print it.</p>
+          <p class="block__lead">{{ 'A private link to my CV and work, sent to your inbox. Or' | t }} <a routerLink="/cv" [queryParams]="site.carried()">{{ 'open the CV' | t }}</a> {{ 'and print it.' | t }}</p>
           <form #cvForm class="form" [formGroup]="cv" (ngSubmit)="sendCv()" (focusin)="started('cv')" novalidate>
             <div class="folio-field">
               <label class="folio-field__label" for="cv-email">{{ 'Email' | t }}</label>
@@ -212,7 +212,7 @@ export type NoteMode = 'note' | 'reference';
               <div class="check">
                 <folio-turnstile #cvCheck [siteKey]="key" (token)="cvToken.set($event)" (failed)="checkFailed.set(true)" />
                 @if (checkFailed()) {
-                  <p class="folio-field__error" role="alert">{{ 'The human check did not load. Reload the page, or' | t }} <a routerLink="/cv" [queryParams]="site.carried()">open the CV</a> instead.</p>
+                  <p class="folio-field__error" role="alert">{{ 'The human check did not load. Reload the page, or' | t }} <a routerLink="/cv" [queryParams]="site.carried()">{{ 'open the CV' | t }}</a> {{ 'instead.' | t }}</p>
                 } @else if (cvNeedsCheck()) {
                   <p class="folio-field__error" role="alert">{{ 'One moment - the human check has not finished yet.' | t }}</p>
                 }
@@ -223,7 +223,7 @@ export type NoteMode = 'note' | 'reference';
               <p class="folio-field__error form__problem" role="alert">
                 <folio-icon name="alert" />
                 @if (cvProblem()?.code === 'cv.no_email_channel') {
-                  <span>This site cannot send email just now. <a routerLink="/cv" [queryParams]="site.carried()">{{ 'The CV is here' | t }}</a>{{ ', ready to print.' | t }}</span>
+                  <span>{{ 'This site cannot send email just now.' | t }} <a routerLink="/cv" [queryParams]="site.carried()">{{ 'The CV is here' | t }}</a>{{ ', ready to print.' | t }}</span>
                 } @else {
                   <span>{{ cvProblemText() }}</span>
                 }

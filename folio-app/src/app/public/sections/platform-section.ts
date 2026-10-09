@@ -39,14 +39,14 @@ import { TPipe } from '../copy-pipe';
         </ol>
 
         <p class="platform__checks">
-          <b>{{ a.totalChecks | number }}</b> checks across {{ a.verification.length }} suites@if (a.lastVerifiedAt) {, last run {{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}}.
+          <b>{{ a.totalChecks | number }}</b> {{ 'checks across {n} suites' | t: { n: a.verification.length } }}@if (a.lastVerifiedAt) {{{ ', last run' | t }} {{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}}.
           @for (s of a.verification; track s.suite; let last = $last) {
             <span class="platform__suite">{{ short(s.suite) }} {{ s.checks | number }}</span>{{ last ? '' : ', ' }}
           }
         </p>
 
         <details class="platform__rules">
-          <summary>{{ a.enforcedRules.length }} rules that a test enforces, not a convention</summary>
+          <summary>{{ '{n} rules that a test enforces, not a convention' | t: { n: a.enforcedRules.length } }}</summary>
           <ul>
             @for (r of a.enforcedRules; track r.rule) {
               <li><span>{{ r.rule }}</span><small>{{ r.enforcedBy }}</small></li>

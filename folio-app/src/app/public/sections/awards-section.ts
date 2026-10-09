@@ -37,7 +37,7 @@ import { TPipe } from '../copy-pipe';
             </h3>
             <p class="row__meta">
               @if (a.issuer) { <span>{{ a.issuer }}</span> }
-              @if (a.workSlug) { <span>for <a [routerLink]="['/work', a.workSlug]" queryParamsHandling="preserve">{{ a.workTitle }}</a></span> }
+              @if (a.workSlug) { <span>{{ 'for' | t }} <a [routerLink]="['/work', a.workSlug]" queryParamsHandling="preserve">{{ a.workTitle }}</a></span> }
             </p>
             <p class="row__date"><time [attr.datetime]="a.receivedOn">{{ a.receivedOn | date: 'MMM yyyy' }}</time></p>
             @if (!teaser() && a.note) {

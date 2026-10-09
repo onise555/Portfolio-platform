@@ -5,6 +5,7 @@ import { Media } from '../media/media';
 import { EducationEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SECTION_TITLES, period } from './labels';
+import { TPipe } from '../copy-pipe';
 
 /**
  * `SectionKind.Education`, as rows on one list: the program as the title, the institution and
@@ -13,7 +14,7 @@ import { SECTION_TITLES, period } from './labels';
  */
 @Component({
   selector: 'folio-education-section',
-  imports: [RouterLink, Icon, Media, Brand],
+  imports: [RouterLink, Icon, Media, Brand, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': "'section-' + section().key", '[class.section--teaser]': 'teaser()', '[class.section--empty]': 'ordered().length === 0 && !!site.profession()' },
   styleUrl: './section.css',
@@ -44,7 +45,7 @@ import { SECTION_TITLES, period } from './labels';
         }
       </ol>
       @if (teaser() && ordered().length > shown().length) {
-        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">All education <folio-icon name="arrow" /></a>
+        <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">{{ 'All education' | t }} <folio-icon name="arrow" /></a>
       }
     </div>
   `

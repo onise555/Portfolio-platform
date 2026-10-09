@@ -220,7 +220,7 @@ export function codeStack(all: readonly Technology[], c: CodeFacet): TaxonomyChi
     @if (p.platforms.length) { <p><span class="k">{{ 'Platforms' | t }}</span>{{ platforms(p.platforms) }}</p> }
     @if (p.inputs.length) { <p><span class="k">{{ 'Controls' | t }}</span>{{ inputs(p.inputs) }}</p> }
     @if (p.playtime || p.buildSizeMb) {
-      <p class="small">@if (p.playtime) {{{ p.playtime }}}@if (p.playtime && p.buildSizeMb) {, }@if (p.buildSizeMb) {{{ p.buildSizeMb }} MB to download}</p>
+      <p class="small">@if (p.playtime) {{{ p.playtime }}}@if (p.playtime && p.buildSizeMb) {, }@if (p.buildSizeMb) {{{ '{n} MB to download' | t: { n: p.buildSizeMb } }}}</p>
     }
     @if (p.playableUrl && !strip()) { <a class="folio-button folio-button--primary button" [href]="p.playableUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Play in the browser' | t }}</a> }
     @if (p.stores.length) {
@@ -310,7 +310,7 @@ export class FacetGame {
       <section class="stage" id="systems" aria-labelledby="systems-title">
         <header class="stage__head">
           <h2 class="stage__title" id="systems-title">{{ 'Systems' | t }}</h2>
-          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? ('system' | t) : ('systems' | t) }}, each with the problem, the approach and the code</p>
+          <p class="stage__meta">{{ ordered().length }} {{ ordered().length === 1 ? ('system' | t) : ('systems' | t) }}{{ ', each with the problem, the approach and the code' | t }}</p>
         </header>
         <ol class="systems">
           @for (s of ordered(); track s.order; let i = $index) {
@@ -442,7 +442,7 @@ export class Systems {
       <p><span class="k">{{ 'Format' | t }}</span>{{ format(m.format) }}@if (m.aspect) {, {{ m.aspect.width }}:{{ m.aspect.height }}}@if (m.durationSeconds) {, {{ minutes(m.durationSeconds) }}}</p>
       @if (!strip()) { <p><span class="k">{{ 'Role' | t }}</span>{{ role(m.role) }}</p> }
       @if (m.client) { <p><span class="k">{{ 'Client' | t }}</span>{{ m.client }}</p> }
-      @if (m.spokenLanguage) { <p><span class="k">{{ 'Language' | t }}</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {, subtitles in {{ languages(m.subtitles!) }}}</p> }
+      @if (m.spokenLanguage) { <p><span class="k">{{ 'Language' | t }}</span>{{ language(m.spokenLanguage) }}@if (m.subtitles?.length) {{{ ', subtitles in {list}' | t: { list: languages(m.subtitles!) } }}}</p> }
       @if (tools().length && !strip()) { <div><span class="k">{{ 'Made with' | t }}</span><folio-taxonomy-chips [items]="tools()" /></div> }
       <!-- Once on the page: the stage carries the button when it shows the poster alone, the strip otherwise. -->
       @if (m.externalUrl && !watchOnStage() && !strip()) { <a class="folio-button folio-button--primary button" [href]="m.externalUrl" rel="noopener" target="_blank"><folio-icon name="play" />{{ 'Watch the film' | t }}</a> }
@@ -545,7 +545,7 @@ export class FacetFilm {
     <section class="stage" id="storyboard" aria-labelledby="storyboard-title">
       <header class="stage__head">
         <h2 class="stage__title" id="storyboard-title">{{ 'Storyboard' | t }}</h2>
-        <p class="stage__meta">{{ s.panelCount ?? panels().length }} panels, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
+        <p class="stage__meta">{{ '{n} panels' | t: { n: s.panelCount ?? panels().length } }}, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
         @if (s.boardNote) { <p class="board__note">{{ s.boardNote }}</p> }
       </header>
 
@@ -565,7 +565,7 @@ export class FacetFilm {
                 @if (p.cameraNote) { <span>{{ p.cameraNote }}</span> }
                 @if (p.lensMm) { <span>{{ p.lensMm }} mm</span> }
                 @if (p.durationMs) { <span>{{ seconds(p.durationMs) }}</span> }
-                @if (p.out) { <span>{{ transition(p.out) }} out</span> }
+                @if (p.out) { <span>{{ '{transition} out' | t: { transition: transition(p.out) } }}</span> }
               </p>
             }
             @if (delivered(p)) {
@@ -691,7 +691,7 @@ export class Storyboard {
         @if (current(); as p) {
           <div class="viewer__frame">
             <header class="viewer__head">
-              <h2 class="viewer__title" id="viewer-title">{{ 'Picture' | t }} {{ at() + 1 }} of {{ pictures().length }}</h2>
+              <h2 class="viewer__title" id="viewer-title">{{ 'Picture {n} of {total}' | t: { n: at() + 1, total: pictures().length } }}</h2>
               <button type="button" class="viewer__icon" (click)="close()" [attr.aria-label]="'Close' | t"><folio-icon name="close" /></button>
             </header>
             <folio-media class="viewer__picture" [ref]="p.ref" sizes="100vw" />
@@ -853,8 +853,8 @@ export class FacetDesign {
           <li class="step">
             <span class="step__node" aria-hidden="true">{{ s.order }}</span>
             <div class="step__body">
-              <h3 class="step__head"><span class="sr">Step {{ s.order }}: </span>{{ kind(s.kind) }}</h3>
-              <p class="step__model">{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {, {{ s.iterations }} iterations}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</p>
+              <h3 class="step__head"><span class="sr">{{ 'Step {n}:' | t: { n: s.order } }} </span>{{ kind(s.kind) }}</h3>
+              <p class="step__model">{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {{{ ', {n} iterations' | t: { n: s.iterations } }}}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</p>
               @if (s.isPublic) {
                 @if (s.prompt) { <div class="step__prompt"><p class="step__k">{{ 'Prompt' | t }}</p><p class="step__text">{{ s.prompt }}</p></div> }
                 @if (s.negativePrompt) { <div class="step__prompt"><p class="step__k">{{ 'Negative prompt' | t }}</p><p class="step__text">{{ s.negativePrompt }}</p></div> }
@@ -946,7 +946,7 @@ export class FacetProvenance {
           @case ('Design') { @if (f.design; as d) { <folio-facet-design [facet]="d" [strip]="strip()" /> } }
           @case ('Sequence') {
             @if (f.sequence; as s) {
-              <p><a [routerLink]="[]" fragment="storyboard" queryParamsHandling="preserve">{{ s.panelCount ?? s.panels.length }} panels</a>, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
+              <p><a [routerLink]="[]" fragment="storyboard" queryParamsHandling="preserve">{{ '{n} panels' | t: { n: s.panelCount ?? s.panels.length } }}</a>, {{ s.aspect.width }}:{{ s.aspect.height }}@if (s.frameRate) {, {{ s.frameRate }} fps}</p>
             }
           }
           @case ('Gallery') {
@@ -955,7 +955,7 @@ export class FacetProvenance {
             }
           }
           @case ('Provenance') {
-            @if (f.provenance; as p) { <p><a [routerLink]="[]" fragment="provenance" queryParamsHandling="preserve">{{ p.steps.length }} steps</a>, from {{ firstModel(p) }}</p> }
+            @if (f.provenance; as p) { <p><a [routerLink]="[]" fragment="provenance" queryParamsHandling="preserve">{{ '{n} steps' | t: { n: p.steps.length } }}</a>{{ ', from {model}' | t: { model: firstModel(p) } }}</p> }
           }
         }
       </section>

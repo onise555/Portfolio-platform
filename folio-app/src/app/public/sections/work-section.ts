@@ -97,7 +97,7 @@ interface OwnRead { state: LoadState; items: WorkItemSummary[]; total: number }
             </a>
           } @else {
             @if (site.profession() && !narrowed()) {
-              <p class="section__empty">Nothing is published as {{ site.profession()!.title }} yet.</p>
+              <p class="section__empty">{{ 'Nothing is published as {face} yet.' | t: { face: site.profession()!.title } }}</p>
               <a class="section__more" routerLink="/work" [queryParams]="everything()">{{ 'See everything' | t }}<folio-icon name="arrow" /></a>
             } @else {
               <p class="section__empty">{{ 'Nothing is published here yet.' | t }}</p>

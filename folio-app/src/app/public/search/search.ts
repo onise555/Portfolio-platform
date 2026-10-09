@@ -56,9 +56,9 @@ const PAGE_SIZE = 10;
             <p class="search__note search__note--bad" role="alert"><folio-icon name="alert" />{{ problemText(p) }}</p>
           } @else if (result(); as r) {
             @if (r.totalCount === 0) {
-              <p class="search__note">Nothing published mentions “{{ query() }}”. Try a technology, a tool, a discipline or a tag.</p>
+              <p class="search__note">{{ 'Nothing published mentions “{q}”. Try a technology, a tool, a discipline or a tag.' | t: { q: query() } }}</p>
             } @else {
-              <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? ('result' | t) : ('results' | t) }}@if (r.totalPages > 1) {, page {{ r.pageNumber }} of {{ r.totalPages }}}</p>
+              <p class="search__count">{{ r.totalCount }} {{ r.totalCount === 1 ? ('result' | t) : ('results' | t) }}@if (r.totalPages > 1) {{{ ', page {n} of {total}' | t: { n: r.pageNumber, total: r.totalPages } }}}</p>
               @for (g of groups(); track g.kind) {
                 <h2 class="search__kind">{{ g.label }}</h2>
                 <ul class="search__list">
@@ -75,7 +75,7 @@ const PAGE_SIZE = 10;
               @if (r.hasPrevious || r.hasNext) {
                 <nav class="search__pager" [attr.aria-label]="'Results pages' | t">
                   <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasPrevious" (click)="page.set(r.pageNumber - 1)"><folio-icon name="chevron-left" />{{ 'Previous' | t }}</button>
-                  <span>{{ r.items.length }} of {{ r.totalCount }}, {{ r.pageSize }} a page</span>
+                  <span>{{ '{n} of {total}, {size} a page' | t: { n: r.items.length, total: r.totalCount, size: r.pageSize } }}</span>
                   <button type="button" class="folio-button folio-button--small" [disabled]="!r.hasNext" (click)="page.set(r.pageNumber + 1)">{{ 'Next' | t }}<folio-icon name="chevron-right" /></button>
                 </nav>
               }

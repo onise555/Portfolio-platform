@@ -67,7 +67,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
           <div class="letter__inner">
             <div class="letter__from">
               @if (portrait(); as a) { <folio-media class="letter__portrait" [ref]="a" sizes="48px" crop="1 / 1" [priority]="true" /> }
-              <h1 class="letter__title" id="share-title">Sent by {{ p.fullName }}</h1>
+              <h1 class="letter__title" id="share-title">{{ 'Sent by {name}' | t: { name: p.fullName } }}</h1>
             </div>
             @if (opened()?.headline || p.headline; as line) { <p class="letter__headline">{{ line }}</p> }
             @if (opened()?.introMessage; as letter) {
@@ -131,7 +131,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
         <footer class="share__foot">
           <folio-icon name="clock" />
           <p>
-            Sent by {{ p.fullName }}. This page was made for you and is not listed anywhere@if (opened()?.expiresAt; as until) {; it stays open until {{ until | date: 'd MMMM yyyy' }}}.
+            {{ 'Sent by {name}. This page was made for you and is not listed anywhere' | t: { name: p.fullName } }}@if (opened()?.expiresAt; as until) {{{ '; it stays open until {date}' | t: { date: (until | date: 'd MMMM yyyy') } }}}.
           </p>
         </footer>
       </article>

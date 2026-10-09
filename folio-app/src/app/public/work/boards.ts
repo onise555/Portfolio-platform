@@ -28,7 +28,7 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
       <section class="boards" id="boards" aria-labelledby="boards-title">
         <header class="boards__head">
           <h2 class="boards__title" id="boards-title">{{ 'Boards' | t }}</h2>
-          <p class="boards__meta">{{ total() }} {{ total() === 1 ? ('picture' | t) : ('pictures' | t) }} on {{ boards().length }} {{ boards().length === 1 ? ('board' | t) : ('boards' | t) }}</p>
+          <p class="boards__meta">{{ total() }} {{ total() === 1 ? ('picture' | t) : ('pictures' | t) }} · {{ boards().length }} {{ boards().length === 1 ? ('board' | t) : ('boards' | t) }}</p>
         </header>
 
         @if (boards().length > 1) {

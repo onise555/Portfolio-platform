@@ -96,7 +96,7 @@ const MAX_TEXT = 2000;
                     @if (t.decided === null) {
                       <div class="actions">
                         <button class="folio-button folio-button--primary folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, true)"><folio-icon name="check" />{{ 'Yes, do it' | t }}</button>
-                        <button class="folio-button folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, false)">No</button>
+                        <button class="folio-button folio-button--small" type="button" [disabled]="deciding()" (click)="decide($index, false)">{{ 'No' | t }}</button>
                       </div>
                     } @else if (t.decided === 'declined') {
                       <p class="proposal__done">{{ 'Left as it is.' | t }}</p>
@@ -124,18 +124,18 @@ const MAX_TEXT = 2000;
               </button>
             </form>
             <div class="foot">
-              <button class="folio-button folio-button--ghost folio-button--small foot__handoff" type="button" (click)="handoff.set('open')" [disabled]="gone()"><folio-icon name="mail" />Pass a message on to {{ firstName() }}</button>
+              <button class="folio-button folio-button--ghost folio-button--small foot__handoff" type="button" (click)="handoff.set('open')" [disabled]="gone()"><folio-icon name="mail" />{{ 'Pass a message on to {name}' | t: { name: firstName() } }}</button>
               <p class="foot__note">{{ 'The owner can read what is asked here, never who asked.' | t }}</p>
             </div>
           } @else if (handoff() === 'sent') {
             <div class="done" role="status">
               <folio-icon class="done__mark" name="check-circle" />
-              <p class="done__text">Passed on, with the last few turns of this conversation. {{ firstName() }} reads every message; with an email, the answer comes there.</p>
+              <p class="done__text">{{ 'Passed on, with the last few turns of this conversation. {name} reads every message; with an email, the answer comes there.' | t: { name: firstName() } }}</p>
               <button class="folio-button folio-button--small" type="button" (click)="handoff.set('closed')">{{ 'Back to the questions' | t }}</button>
             </div>
           } @else {
             <form class="handoff" (submit)="$event.preventDefault(); passOn()">
-              <p class="hint">A message for {{ firstName() }}, with this conversation's last few turns attached so it reads in context.</p>
+              <p class="hint">{{ "A message for {name}, with this conversation's last few turns attached so it reads in context." | t: { name: firstName() } }}</p>
               <div class="folio-field">
                 <label class="folio-field__label" for="handoff-name">{{ 'Your name' | t }} <span class="opt">{{ 'optional' | t }}</span></label>
                 <input id="handoff-name" class="folio-input" type="text" autocomplete="name" [attr.maxlength]="80" #name [value]="who()" (input)="who.set(name.value)" />
@@ -285,7 +285,8 @@ export class AssistantLauncher {
   readonly maxText = MAX_TEXT;
   /** The openers for this portfolio, read once when the panel first opens. */
   readonly openers = signal<string[]>([]);
-  private openersAsked = false;
+  /** The language the openers were read in; asked again when the reader switches. */
+  private openersLanguage: string | null = null;
 
   readonly open = signal(false);
   readonly turns = signal<Turn[]>([]);
@@ -328,9 +329,10 @@ export class AssistantLauncher {
     this.open.set(true);
     this.problem.set(null);
     if (!this.restored) void this.restore();
-    if (!this.openersAsked && this.site.slug) {
-      this.openersAsked = true;
-      firstValueFrom(this.client.suggestions(this.site.slug)).then(
+    const language = this.site.language() ?? 'en';
+    if (this.openersLanguage !== language && this.site.slug) {
+      this.openersLanguage = language;
+      firstValueFrom(this.client.suggestions(this.site.slug, language)).then(
         s => this.openers.set((s.questions ?? []).filter(q => q.trim()).slice(0, 4)),
         () => { /* the hint stands alone */ });
     }

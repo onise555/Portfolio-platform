@@ -39,7 +39,7 @@ import { TPipe } from '../copy-pipe';
             <div class="ways__mail">
               <a class="ways__email" [href]="'mailto:' + email">{{ email }}</a>
               <button type="button" class="ways__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Email copied' | t) : ('Copy email' | t)"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
-              <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? 'Email copied' : '' }}</span>
+              <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? ('Email copied' | t) : '' }}</span>
             </div>
           }
           @if (p.contact?.phone; as phone) { <a class="ways__line" [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a> }

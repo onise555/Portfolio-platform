@@ -31,7 +31,7 @@ import { TPipe } from '../copy-pipe';
             <li class="layer">
               <b>{{ l.name }}</b>
               <span>{{ l.responsibility }}</span>
-              <span class="small">@if (l.dependsOn.length) {Depends on {{ l.dependsOn.join(', ') }}} @else {Depends on nothing}</span>
+              <span class="small">@if (l.dependsOn.length) {{{ 'Depends on {list}' | t: { list: l.dependsOn.join(', ') } }}} @else {{{ 'Depends on nothing' | t }}}</span>
             </li>
           }
         </ol>
@@ -49,7 +49,7 @@ import { TPipe } from '../copy-pipe';
       <section class="col__part" aria-labelledby="checks-title">
         <h2 id="checks-title">{{ 'Verification' | t }}</h2>
         <p class="col__total">
-          {{ a.totalChecks }} checks@if (a.lastVerifiedAt) {, last run <time [attr.datetime]="a.lastVerifiedAt">{{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}</time>}.
+          {{ '{n} checks' | t: { n: a.totalChecks } }}@if (a.lastVerifiedAt) {{{ ', last run' | t }} <time [attr.datetime]="a.lastVerifiedAt">{{ a.lastVerifiedAt | date: 'd MMMM yyyy' }}</time>}.
         </p>
         <ul class="suites">
           @for (s of a.verification; track s.suite) { <li><span>{{ s.suite }}</span><b>{{ s.checks }}</b></li> }

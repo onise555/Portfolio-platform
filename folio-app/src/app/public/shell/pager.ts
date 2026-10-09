@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from 'design';
+import { TPipe } from '../copy-pipe';
 
 /** The server's paged shape, whatever the row. */
 export interface Paged {
@@ -27,7 +28,7 @@ export interface Paged {
  */
 @Component({
   selector: 'folio-pager',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let p = page();
@@ -40,7 +41,7 @@ export interface Paged {
           <button type="button" class="folio-button pager__step" [disabled]="!p.hasPrevious" (click)="go.emit(p.pageNumber - 1)"><folio-icon name="chevron-left" />{{ previous() }}</button>
         }
 
-        <span class="pager__where" aria-live="polite">{{ range() }} of {{ p.totalCount }}</span>
+        <span class="pager__where" aria-live="polite">{{ '{range} of {total}' | t: { range: range(), total: p.totalCount } }}</span>
 
         @if (link()) {
           @if (p.hasNext) { <a class="folio-button pager__step" [routerLink]="[]" [queryParams]="{ page: p.pageNumber + 1 }" queryParamsHandling="merge" rel="next">{{ next() }}<folio-icon name="chevron-right" /></a> }

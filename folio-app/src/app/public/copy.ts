@@ -11,9 +11,15 @@
  */
 export const copyLanguage = { current: 'en' };
 
-export function copy(key: string | null | undefined, language: string | null | undefined = copyLanguage.current): string {
+export function copy(
+  key: string | null | undefined,
+  language: string | null | undefined = copyLanguage.current,
+  params?: Readonly<Record<string, string | number | null | undefined>>
+): string {
   if (!key) return '';
-  return language === 'ka' ? KA[key] ?? key : key;
+  const text = language === 'ka' ? KA[key] ?? key : key;
+  // "{name}" in either language takes the value given; Georgian may put it somewhere else.
+  return params ? text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? '')) : text;
 }
 
 export const KA: Record<string, string> = {
@@ -328,4 +334,67 @@ export const KA: Record<string, string> = {
   'What did you build in Unity?': 'რა ააშენე Unity-ში?',
   'Yes, do it': 'კი, გააკეთე',
   'Your question': 'თქვენი კითხვა',
+
+  // ---- the Georgian pass: sentences with {placeholders}, and the words left over -------------
+  'No': 'არა',
+  'Pass a message on to {name}': 'შეტყობინების გადაცემა — {name}',
+  'Passed on, with the last few turns of this conversation. {name} reads every message; with an email, the answer comes there.': 'გადაეცა, ამ საუბრის ბოლო რეპლიკებთან ერთად. {name} ყველა შეტყობინებას კითხულობს; თუ ელფოსტა დატოვეთ, პასუხი იქ მოვა.',
+  "A message for {name}, with this conversation's last few turns attached so it reads in context.": 'შეტყობინება — {name}, ამ საუბრის ბოლო რეპლიკებით, რომ კონტექსტში წაიკითხოს.',
+  'for': 'ნამუშევარი:',
+  'about': 'ნამუშევარზე:',
+  'on this piece': 'ამ ნამუშევარზე',
+  '{name} replies,': '{name} პასუხობს,',
+  'Depends on {list}': 'დამოკიდებულია: {list}',
+  'Depends on nothing': 'არაფერზეა დამოკიდებული',
+  '{n} checks': '{n} შემოწმება',
+  ', last run': ', ბოლო გაშვება',
+  'Write another': 'ახლის დაწერა',
+  'What are you writing?': 'რას წერთ?',
+  'How was it, one to five': 'როგორი იყო, ერთიდან ხუთამდე',
+  'A reference is shown on the site, so it needs your yes. For a private word, choose A note to me.': 'რეფერენსი საიტზე ჩანს, ამიტომ თქვენი თანხმობა სჭირდება. პირადი სიტყვისთვის აირჩიეთ „შენიშვნა ჩემთვის“.',
+  'I will ask before I do.': 'სანამ გამოვაქვეყნებ, გკითხავთ.',
+  'open the CV': 'გახსენით CV',
+  'and print it.': 'და დაბეჭდეთ.',
+  'instead.': 'ამის ნაცვლად.',
+  'This site cannot send email just now.': 'ეს საიტი ახლა ელფოსტას ვერ აგზავნის.',
+  'Producer, Harbour Films': 'პროდიუსერი, Harbour Films',
+  'An email address, please - this site does not take anonymous notes.': 'ელფოსტის მისამართი, გთხოვთ — ეს საიტი ანონიმურ შენიშვნებს არ იღებს.',
+  'Your reference': 'თქვენი რეფერენსი',
+  'Write a few words first.': 'ჯერ რამდენიმე სიტყვა დაწერეთ.',
+  'Email address copied.': 'ელფოსტის მისამართი დაკოპირდა.',
+  'Ordered for {lens}.': 'დალაგებულია: {lens}.',
+  'Sent by {name}': 'გამომგზავნი: {name}',
+  'Sent by {name}. This page was made for you and is not listed anywhere': 'გამომგზავნი: {name}. ეს გვერდი თქვენთვის შეიქმნა და არსად არ ჩანს',
+  '; it stays open until {date}': '; ღიად დარჩება {date}-მდე',
+  'There is no {what} called “{slug}” here.': 'აქ არ არის {what} სახელით „{slug}“.',
+  '{range} of {total}': '{range}, სულ {total}',
+  'Nothing under {filters} yet.': 'ჯერ არაფერია: {filters}.',
+  'Nothing is published as {face} yet.': '{face} — ჯერ არაფერია გამოქვეყნებული.',
+  'Nothing published mentions “{q}”. Try a technology, a tool, a discipline or a tag.': 'გამოქვეყნებულში „{q}“ არსად ჩანს. სცადეთ ტექნოლოგია, ინსტრუმენტი, მიმართულება ან ტეგი.',
+  ', page {n} of {total}': ', გვერდი {n} / {total}',
+  '{n} of {total}, {size} a page': '{n} / {total}, {size} გვერდზე',
+  'certificates': 'სერტიფიკატი',
+  'All education': 'მთელი განათლება',
+  '{n} earlier': '{n} ადრინდელი',
+  'This page runs on its own platform: {layers} layers, {checks} checks.': 'ეს გვერდი საკუთარ პლატფორმაზე მუშაობს: {layers} ფენა, {checks} შემოწმება.',
+  'checks across {n} suites': 'შემოწმება {n} ნაკრებში',
+  '{n} rules that a test enforces, not a convention': '{n} წესი, რომელსაც ტესტი იცავს და არა შეთანხმება',
+  '{n} more': 'კიდევ {n}',
+  'Copied to the clipboard': 'დაკოპირდა',
+  'Open on {provider}': '{provider}-ზე გახსნა',
+  '{n} MB to download': 'ჩამოსატვირთად {n} MB',
+  ', each with the problem, the approach and the code': ', თითოეულში — პრობლემა, მიდგომა და კოდი',
+  ', subtitles in {list}': ', სუბტიტრები: {list}',
+  '{n} panels': '{n} კადრი',
+  '{transition} out': 'გასვლა: {transition}',
+  'Picture {n} of {total}': 'სურათი {n} / {total}',
+  'Step {n}:': 'ნაბიჯი {n}:',
+  ', {n} iterations': ', {n} იტერაცია',
+  '{n} steps': '{n} ნაბიჯი',
+  ', from {model}': ', მოდელი: {model}',
+  'tag': 'ტეგი',
+  'practice': 'მიმართულება',
+  'face': 'სახე',
+  'Previous piece': 'წინა ნამუშევარი',
+  'Next piece': 'შემდეგი ნამუშევარი',
 };

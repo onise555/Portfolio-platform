@@ -49,9 +49,9 @@ export class AssistantClient {
    * latest role, the latest piece, the availability, a second face). No model, cached like any
    * public read.
    */
-  suggestions(portfolioSlug: string): Observable<{ questions: string[] }> {
+  suggestions(portfolioSlug: string, language = 'en'): Observable<{ questions: string[] }> {
     const origin = this.base.replace(/\/api\/v1\/assistant\/conversations$/, '');
-    return this.http.get<{ questions: string[] }>(`${origin}/api/v1/public/portfolios/${encodeURIComponent(portfolioSlug)}/assistant/suggestions`)
+    return this.http.get<{ questions: string[] }>(`${origin}/api/v1/public/portfolios/${encodeURIComponent(portfolioSlug)}/assistant/suggestions`, { params: new HttpParams().set('lang', language) })
       .pipe(catchError(problem));
   }
 

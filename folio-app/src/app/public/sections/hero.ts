@@ -105,7 +105,7 @@ function teaser(text: string | null | undefined, max = 220): string | null {
 
         @if (engineer() && site.architecture(); as a) {
           <p class="hero__proof">
-            <span>This page runs on its own platform: {{ a.layers.length }} layers, {{ a.totalChecks | number }} checks.</span>
+            <span>{{ 'This page runs on its own platform: {layers} layers, {checks} checks.' | t: { layers: a.layers.length, checks: (a.totalChecks | number) } }}</span>
             <a class="folio-link" routerLink="/architecture" [queryParams]="site.carried()">{{ 'How this site is built' | t }} <folio-icon name="arrow" /></a>
           </p>
         }

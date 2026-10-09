@@ -206,7 +206,7 @@ interface Stage { id: string; title: string; detail: string | null }
               @if (references().length) {
                 <header class="refs__head">
                   <h2 class="refs__title" id="refs-title">{{ 'References' | t }}</h2>
-                  <p class="refs__meta">{{ references().length }} {{ references().length === 1 ? ('person' | t) : ('people' | t) }} on this piece</p>
+                  <p class="refs__meta">{{ references().length }} {{ references().length === 1 ? ('person' | t) : ('people' | t) }} {{ 'on this piece' | t }}</p>
                 </header>
                 <div class="refs__list" [class.refs__list--many]="references().length > 1">
                   @for (r of references(); track r.id; let first = $first) {
@@ -220,7 +220,7 @@ interface Stage { id: string; title: string; detail: string | null }
                       </figcaption>
                       @if (r.reply; as reply) {
                         <div class="ref__reply">
-                          <p class="ref__reply-by">{{ ownerFirstName() }}'s reply, <time [attr.datetime]="reply.at">{{ reply.at | date: 'MMMM yyyy' }}</time></p>
+                          <p class="ref__reply-by">{{ '{name} replies,' | t: { name: ownerFirstName() } }} <time [attr.datetime]="reply.at">{{ reply.at | date: 'MMMM yyyy' }}</time></p>
                           <p>{{ reply.text }}</p>
                         </div>
                       }

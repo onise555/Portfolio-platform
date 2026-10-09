@@ -51,7 +51,7 @@ import { TPipe } from '../copy-pipe';
       </ul>
       @if (teaser() && ordered().length > shown().length) {
         <a class="section__more" routerLink="/about" fragment="section-{{ section().key }}" queryParamsHandling="preserve">
-          {{ 'All' | t }} {{ ordered().length }} certificates <folio-icon name="arrow" />
+          {{ 'All' | t }} {{ ordered().length }} {{ 'certificates' | t }} <folio-icon name="arrow" />
         </a>
       }
     </div>

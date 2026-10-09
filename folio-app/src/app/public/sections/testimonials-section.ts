@@ -47,7 +47,7 @@ import { TPipe } from '../copy-pipe';
                 @if (kindLabel(f.kind); as k) { <span>{{ k }}</span> }
                 <span><time [attr.datetime]="f.submittedAt">{{ f.submittedAt | date: 'MMM yyyy' }}</time></span>
                 @if (workFor(f); as w) {
-                  <span>about <a [routerLink]="['/work', w.slug]" queryParamsHandling="preserve">{{ w.title }}</a></span>
+                  <span>{{ 'about' | t }} <a [routerLink]="['/work', w.slug]" queryParamsHandling="preserve">{{ w.title }}</a></span>
                 }
               </p>
               @if (f.reply; as r) {
@@ -70,7 +70,7 @@ import { TPipe } from '../copy-pipe';
       }
       @if (teaser() && total() > shown().length) {
         <a class="section__more" routerLink="/about" queryParamsHandling="preserve" fragment="section-{{ section().key }}">
-          {{ total() - shown().length }} more {{ total() - shown().length === 1 ? ('reference' | t) : ('references' | t) }} <folio-icon name="arrow" />
+          {{ '{n} more' | t: { n: total() - shown().length } }} {{ total() - shown().length === 1 ? ('reference' | t) : ('references' | t) }} <folio-icon name="arrow" />
         </a>
       }
       <!-- In full, past the first page: the rest a page at a time, from the paged route. -->

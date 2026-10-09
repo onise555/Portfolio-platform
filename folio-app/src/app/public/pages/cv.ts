@@ -168,7 +168,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
           }
         }
 
-        <p class="sheet__lens">Ordered for {{ lensName(c.lens) }}.</p>
+        <p class="sheet__lens">{{ 'Ordered for {lens}.' | t: { lens: lensName(c.lens) } }}</p>
       </article>
     } @else {
       <folio-page-state [problem]="problem()" [retry]="again" loading="Composing the CV" shape="sheet" />

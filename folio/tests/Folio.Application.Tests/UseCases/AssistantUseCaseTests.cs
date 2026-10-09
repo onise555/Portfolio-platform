@@ -137,6 +137,10 @@ public static class AssistantUseCaseTests
             "a published portfolio offers up to four openers, one of them about availability");
         Check.True(openers.IsSuccess && openers.Value.Questions.Distinct(StringComparer.Ordinal).Count() == openers.Value.Questions.Count,
             "and none of them twice");
+        var georgian = await suggest.Handle(new GetAssistantSuggestionsQuery(slug, "ka"), default);
+        Check.True(georgian.IsSuccess && georgian.Value.Questions.Count == openers.Value.Questions.Count
+                   && georgian.Value.Questions.Any(q => q.Contains("მუშაობთ", StringComparison.Ordinal) || q.Contains("ღია ხართ", StringComparison.Ordinal)),
+            "and asked in Georgian, the same openers come in Georgian");
         Check.Fails(await suggest.Handle(new GetAssistantSuggestionsQuery("no-such-portfolio"), default),
             "portfolio.not_found", "a portfolio that is not there offers none");
     }

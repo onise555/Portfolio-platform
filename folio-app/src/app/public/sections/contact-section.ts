@@ -32,7 +32,7 @@ import { TPipe } from '../copy-pipe';
           <button type="button" class="folio-button folio-button--small contact__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Copied' | t) : ('Copy the email address' | t)">
             <folio-icon [name]="copied() ? 'check' : 'copy'" />{{ copied() ? ('Copied' | t) : ('Copy' | t) }}
           </button>
-          <span class="sr" role="status">{{ copied() ? 'Email address copied.' : '' }}</span>
+          <span class="sr" role="status">{{ copied() ? ('Email address copied.' | t) : '' }}</span>
         </div>
       }
 

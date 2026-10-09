@@ -169,7 +169,7 @@ export class BlockMedia {
         <button type="button" class="code__copy" (click)="copy()" [attr.aria-label]="copied() ? ('Copied' | t) : ('Copy the code' | t)">
           <folio-icon [name]="copied() ? 'check' : 'copy'" /><span aria-hidden="true">{{ copied() ? ('Copied' | t) : ('Copy' | t) }}</span>
         </button>
-        <span class="sr" role="status">{{ copied() ? 'Copied to the clipboard' : '' }}</span>
+        <span class="sr" role="status">{{ copied() ? ('Copied to the clipboard' | t) : '' }}</span>
       </figcaption>
       <pre tabindex="0" [attr.aria-label]="(block().language || 'Code') + ', ' + lines().length + ' lines'"><code>@for (line of lines(); track $index; let i = $index) {<span class="code__line" [class.code__line--hit]="line.hit" [style.--i]="i">{{ line.text || ' ' }}</span>}</code></pre>
       @if (block().caption) { <p class="code__caption">{{ block().caption }}</p> }
@@ -690,7 +690,7 @@ export function playableVideo(url: string | null | undefined): PlayableVideo | n
             }
             <p class="embed__bar">
               <span class="embed__provider">{{ provider() }}</span>
-              <a class="embed__out" [href]="b.url" rel="noopener" target="_blank">Open on {{ provider() }}<folio-icon name="external" /></a>
+              <a class="embed__out" [href]="b.url" rel="noopener" target="_blank">{{ 'Open on {provider}' | t: { provider: provider() } }}<folio-icon name="external" /></a>
             </p>
           </div>
         }

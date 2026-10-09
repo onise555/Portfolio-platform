@@ -81,7 +81,7 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
 
     @if (unknown(); as u) {
       <div class="index__empty">
-        <p class="index__empty-line">There is no {{ u.what }} called “{{ u.slug }}” here.</p>
+        <p class="index__empty-line">{{ 'There is no {what} called “{slug}” here.' | t: { what: (u.what | t), slug: u.slug } }}</p>
         <p class="index__empty-note">{{ 'It may have been renamed since the link was made.' | t }}</p>
         <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Show every piece' | t }}</a>
       </div>
@@ -113,17 +113,17 @@ interface FilterGroup { key: 'facet' | 'discipline' | 'tag'; label: string; pill
             } @else {
               <span class="folio-button folio-button--secondary folio-button--small folio-button--icon" aria-disabled="true" aria-hidden="true"><folio-icon name="chevron-right" /></span>
             }
-            <p class="pager__where" aria-live="polite">{{ range() }} of {{ p.totalCount }}</p>
+            <p class="pager__where" aria-live="polite">{{ '{range} of {total}' | t: { range: range(), total: p.totalCount } }}</p>
           </nav>
         }
       } @else {
         <div class="index__empty">
           @if (filtered()) {
-            <p class="index__empty-line">Nothing under {{ filterWords() }} yet.</p>
+            <p class="index__empty-line">{{ 'Nothing under {filters} yet.' | t: { filters: filterWords() } }}</p>
             <p class="index__empty-note">{{ 'The filters are narrower than the work. Clear them to see every piece.' | t }}</p>
             <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="cleared" queryParamsHandling="merge">{{ 'Clear the filters' | t }}</a>
           } @else if (site.profession(); as face) {
-            <p class="index__empty-line">Nothing is published as {{ face.title }} yet.</p>
+            <p class="index__empty-line">{{ 'Nothing is published as {face} yet.' | t: { face: face.title } }}</p>
             <p class="index__empty-note">{{ 'The other sides of the portfolio have work up.' | t }}</p>
             <a class="folio-button folio-button--secondary" routerLink="/work" [queryParams]="everyFace()">{{ 'See every piece' | t }}</a>
           } @else {

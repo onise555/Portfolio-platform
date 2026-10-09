@@ -134,7 +134,7 @@ function firstSentence(text: string | null | undefined): string | null {
                 }
                 @default {
                   @if (ringItems().length) {
-                    <folio-ring [items]="ringItems()" [label]="'Selected work' | t" [open]="'Read the case study' | t" />
+                    <folio-ring [items]="ringItems()" [label]="'Selected work' | t" [open]="'Read the case study' | t" [previous]="'Previous piece' | t" [next]="'Next piece' | t" />
                   } @else {
                     <p class="work__empty">{{ 'Nothing is published here yet.' | t }}</p>
                   }
@@ -148,7 +148,7 @@ function firstSentence(text: string | null | undefined): string | null {
                        [attr.aria-label]="f.video.altText ?? f.title" (loadedmetadata)="startFilm()"></video>
                 <div class="film__shade" aria-hidden="true"></div>
                 <div class="film__caption folio-container">
-                  <p class="film__kind">Film@if (f.length) { · {{ f.length }}}</p>
+                  <p class="film__kind">{{ 'Film' | t }}@if (f.length) { · {{ f.length }}}</p>
                   <p class="film__title">{{ f.title }}</p>
                   <div class="film__actions">
                     <a class="folio-button folio-button--primary film__watch" [routerLink]="['/work', f.slug]" [queryParams]="site.carried()">{{ 'Watch the case study' | t }} <folio-icon name="arrow" /></a>
