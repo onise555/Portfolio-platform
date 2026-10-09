@@ -55,6 +55,19 @@ type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
         <p class="note note--bad" role="alert">Part of this page could not be read. <button class="button button--quiet button--small" type="button" (click)="refresh()">Try again</button></p>
       }
 
+      @if (session.portfolioMissing()) {
+        <!-- Nothing to count before there is a portfolio: the first steps, in order. -->
+        <section class="panel first" aria-labelledby="first-title">
+          <h2 class="panel__title" id="first-title">Your first steps</h2>
+          <ol class="first__steps">
+            <li><b>Create your portfolio</b><span>Its address and your name. Everything else hangs on it.</span>
+              <a class="button button--small" routerLink="/admin/portfolio/new">Create it</a></li>
+            <li><b>Say who you are</b><span>A headline, your About, a portrait, and the faces you show: "Backend engineer", "Filmmaker".</span></li>
+            <li><b>Add your first piece of work</b><span>A title, a cover and its story; publish it when it reads well.</span></li>
+            <li><b>Choose who hears about visits</b><span>Email, Telegram, SMS or this browser, for feedback, CV requests and the rest.</span></li>
+          </ol>
+        </section>
+      } @else {
       <div class="tiles">
         <a class="tile" routerLink="/admin/visits">
           <span class="tile__label">Visits</span>
@@ -200,6 +213,7 @@ type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
           }
         </div>
       </section>
+      }
     </div>
 
     <ng-template #lineSkeleton>
@@ -209,6 +223,14 @@ type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
     </ng-template>
   `,
   styles: `
+    .first__steps { list-style: none; margin: 0; padding: 0; display: grid; counter-reset: step; }
+    .first__steps li { counter-increment: step; display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding-block: 14px; border-block-end: 1px solid var(--folio-border); }
+    .first__steps li:last-child { border-block-end: 0; }
+    .first__steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 999px; border: 1px solid var(--folio-edge); font-size: 0.8125rem; color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
+    .first__steps b { color: var(--folio-text-title); font-weight: 600; }
+    .first__steps span { grid-column: 2; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
+    .first__steps .button { grid-column: 3; grid-row: 1 / span 2; }
+    @container admin-screen (max-width: 520px) { .first__steps li { grid-template-columns: 2rem minmax(0, 1fr); } .first__steps .button { grid-column: 2; grid-row: auto; justify-self: start; } }
     .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
     /* Five numbers, each a door to the screen that acts on it. */

@@ -93,7 +93,8 @@ interface Group { title: string | null; sections: Section[]; }
       <!-- Not <main>: the app shell already has one, and a page has one main landmark. -->
       <div class="shell__main">
         @if (session.portfolioMissing()) {
-          <p class="shell__first">This account has no portfolio yet. <a routerLink="/admin/portfolio/new">Create it</a>; the other screens fill it in.</p>
+          <p class="shell__first"><span>This account has no portfolio yet. Make it first; every other screen fills it in.</span>
+            <a class="button button--small" routerLink="/admin/portfolio/new">Create your portfolio</a></p>
         } @else if (session.portfolioState() === 'error') {
           <p class="shell__first" role="alert">Your portfolio could not be read just now. <button type="button" class="button button--quiet" (click)="session.ensure()">Try again</button></p>
         }
@@ -262,7 +263,7 @@ interface Group { title: string | null; sections: Section[]; }
     @media (min-width: 600px) { .shell__main { padding-inline: var(--folio-space-4); } }
     @media (min-width: 960px) { .shell__main { padding: var(--folio-space-5) var(--folio-space-6) var(--folio-space-6); } }
     .shell__first {
-      display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2) var(--folio-space-3);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--folio-space-2) var(--folio-space-3);
       max-inline-size: 72rem; margin: 0 0 var(--folio-space-4); padding: 12px 16px;
       border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
       background: var(--folio-surface); font-size: 0.9375rem;
