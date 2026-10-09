@@ -86,7 +86,7 @@ export class CoverFrame {
     .piece__cross { color: var(--folio-text-muted); font-weight: 500; }
     .piece__title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
     .piece__link:hover .piece__title { color: var(--folio-text-muted); }
-    .piece__summary { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .piece__summary { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-muted); overflow-wrap: anywhere; }
     .piece__more { display: inline-flex; align-items: center; gap: 6px; margin-block-start: var(--folio-space-1); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
     .piece__more folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
     .piece__link:hover .piece__more folio-icon, .piece__link:focus-visible .piece__more folio-icon { translate: var(--folio-hover-shift) 0; }

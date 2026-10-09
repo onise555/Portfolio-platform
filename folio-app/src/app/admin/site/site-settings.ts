@@ -238,7 +238,7 @@ interface Search {
     .card__body { display: grid; gap: 2px; padding: var(--folio-space-2) var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
     .card__site { font-size: 0.75rem; color: var(--folio-text-muted); text-transform: var(--folio-caps); letter-spacing: 0.03em; }
     .card__title { font-weight: 600; font-size: var(--folio-step-0); }
-    .card__desc { font-size: var(--folio-step--1); color: var(--folio-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card__desc { font-size: var(--folio-step--1); color: var(--folio-text-muted); overflow-wrap: anywhere; }
     .advanced summary { cursor: pointer; font-size: var(--folio-step--1); font-weight: 500; min-block-size: 32px; display: flex; align-items: center; }
     .advanced__body { display: grid; gap: var(--folio-space-3); padding-block-start: var(--folio-space-2); }
   `

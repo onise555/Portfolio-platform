@@ -45,7 +45,7 @@ type Tab = 'visitors' | 'copilot' | 'waiting';
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Assistant</h1>
+          <h1 class="screen__title">Conversations</h1>
           <p class="screen__lead">Your copilot to ask, and what visitors asked the assistant on your site. Nothing outward-facing happens until you confirm it.</p>
         </div>
         <button class="button" type="button" (click)="start()" [disabled]="busy()">Ask your copilot</button>
@@ -199,7 +199,7 @@ type Tab = 'visitors' | 'copilot' | 'waiting';
     .chat__item { display: grid; gap: 2px; text-align: start; font: inherit; color: var(--folio-text); background: none; border: 1px solid transparent; border-radius: var(--folio-radius-2); padding: var(--folio-space-2) var(--folio-space-3); cursor: pointer; }
     .chat__item:hover { border-color: var(--folio-border); }
     .chat__item.on { background: color-mix(in oklab, var(--folio-text) 8%, transparent); }
-    .chat__first { font-size: var(--folio-step--1); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat__first { font-size: var(--folio-step--1); font-weight: 500;  overflow-wrap: anywhere; }
     .turns { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-3); }
     .turn { display: grid; gap: 2px; max-inline-size: 46rem; }
     .turn--mine { justify-self: end; text-align: end; }

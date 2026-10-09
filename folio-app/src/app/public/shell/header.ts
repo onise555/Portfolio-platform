@@ -161,9 +161,8 @@ import { TPipe } from '../copy-pipe';
       font-weight: 600;
       letter-spacing: -0.01em;
       text-decoration: none;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
     }
     .header__word--short { display: none; }
     @media (max-width: 379px) { .header__word--full { display: none; } .header__word--short { display: inline; } }

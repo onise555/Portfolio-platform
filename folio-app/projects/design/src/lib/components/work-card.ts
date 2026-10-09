@@ -29,8 +29,9 @@ let nextId = 0;
  */
 const GEOMETRY = `
   :host { display: block; min-inline-size: 0; max-inline-size: var(--card-max, none); }
-  /* Only where the grid has the tracks: on one column a span of two made an empty track. */
-  @media (min-width: 768px) { :host(.lead) { grid-column: span 2; } }
+  /* How wide the lead card is belongs to the grid it sits in (the share page sets it per width):
+     a rule here answered to the window, and a narrow grid in a wide window - the admin's phone
+     preview - got a span of two and an empty column the other cards collapsed into. */
 
   .card {
     --card-ratio: 4 / 3;
@@ -83,7 +84,8 @@ const GEOMETRY = `
     color: var(--folio-text-title);
   }
   /* Two lines and no more, whatever the slot's display says: the clamp is on the words inside. */
-  .card__clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* The summary is shown whole: a card never cuts a sentence off with an ellipsis. */
+  .card__clamp { overflow-wrap: anywhere; }
   .card--wide .card__title { font-size: var(--card-title-size, var(--folio-step-2)); }
 
   .card__summary {

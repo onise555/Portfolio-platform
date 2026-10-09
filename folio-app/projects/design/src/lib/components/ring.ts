@@ -185,7 +185,7 @@ export interface RingItem {
     .ring__cap { display: grid; gap: 10px; justify-items: start; min-inline-size: 0; }
     .ring__meta { margin: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .ring__title { margin: 0; font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
-    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .ring__summary { margin: 0; max-inline-size: 40ch; color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.55; overflow-wrap: anywhere; }
     .ring__nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block-start: 6px; }
     .ring__arrows { display: inline-flex; gap: 6px; }
     .ring__count { font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: 0.06em; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }

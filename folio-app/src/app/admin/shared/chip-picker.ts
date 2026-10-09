@@ -88,7 +88,7 @@ export interface ChipOption {
     .chips__item { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--folio-space-2); inline-size: 100%; min-block-size: 40px; padding: var(--folio-space-1) var(--folio-space-2); font: inherit; font-size: var(--folio-step--1); color: var(--folio-text); text-align: start; background: var(--folio-surface); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); cursor: pointer; --brand-size: 22px; }
     .chips__item:not(:has(folio-brand)) { grid-template-columns: 1fr; }
     .chips__item small { grid-column: -2; color: var(--folio-text-muted); font-size: 12px; }
-    .chips__item span, .chips__item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chips__item span, .chips__item small { overflow-wrap: anywhere; }
     .chips__item:hover:not(:disabled) { border-color: var(--folio-text); }
     .chips__item:disabled { opacity: 0.45; cursor: not-allowed; }
     .chips__item--on { outline: 2px solid var(--folio-accent); outline-offset: 1px; }

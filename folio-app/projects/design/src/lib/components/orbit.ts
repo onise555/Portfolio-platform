@@ -297,9 +297,8 @@ export interface OrbitItem {
       font-size: var(--folio-step-1);
       font-weight: 600;
       line-height: 1.15;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
       text-shadow: 0 2px 16px rgb(0 0 0 / 0.5);
     }
 

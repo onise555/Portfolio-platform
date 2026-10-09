@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -25,14 +25,14 @@ import { CopilotInsights, InterviewPrep, STUDIO_LIMITS, StudioApi, problemText }
  */
 @Component({
   selector: 'folio-admin-copilot',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Copilot</h1>
+          <h1 class="screen__title">Insights</h1>
           <p class="screen__lead">How the site is doing, what deserves a look, and a head start on an interview.</p>
         </div>
         <a class="button button--quiet" routerLink="/admin/studio/assistant" [queryParams]="{ show: 'copilot' }">Ask your copilot</a>
@@ -48,7 +48,7 @@ import { CopilotInsights, InterviewPrep, STUDIO_LIMITS, StudioApi, problemText }
           <p class="note">{{ i.digest.weekStart | date: 'd MMM' }} – {{ i.digest.weekEnd | date: 'd MMM yyyy' }}</p>
           <p>{{ i.digest.sentence }}</p>
           <dl class="figures">
-            <div><dt>Visits</dt><dd>{{ i.digest.visits }} <small class="note">against {{ i.digest.visitsBefore }} the week before@if (i.digest.changePercent !== null && i.digest.changePercent !== undefined) {, {{ i.digest.changePercent > 0 ? '+' : '' }}{{ i.digest.changePercent }}% }</small></dd></div>
+            <div><dt>Visits</dt><dd>{{ i.digest.visits | number }} <small class="note">against {{ i.digest.visitsBefore | number }} the week before@if (i.digest.changePercent !== null && i.digest.changePercent !== undefined) {, {{ i.digest.changePercent > 0 ? '+' : '' }}{{ i.digest.changePercent }}% }</small></dd></div>
             <div><dt>Most came from</dt><dd>{{ i.digest.topReferrer || '—' }}</dd></div>
             <div><dt>Most read</dt><dd>{{ i.digest.topPage || '—' }}</dd></div>
             <div><dt>CV downloads</dt><dd>{{ i.digest.cvDownloads }}</dd></div>

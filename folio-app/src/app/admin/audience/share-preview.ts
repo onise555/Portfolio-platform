@@ -173,6 +173,7 @@ const WIDTHS = { phone: 375, desktop: 1280 } as const;
     .share__work { padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }
     .share__title { font-size: var(--folio-step-2); margin-block-end: var(--folio-space-4); }
     .share__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-5) var(--folio-space-4); }
+    .share__grid > .lead { grid-column: auto; }
     @container share-preview (min-width: 768px) {
       .share__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
       .share__grid > .lead { grid-column: span 2; grid-row: span 2; }

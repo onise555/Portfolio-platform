@@ -72,7 +72,7 @@ import type { Technology } from './history-api';
     .tech__item:hover:not(:disabled) { border-color: var(--folio-text); }
     .tech__item:disabled { opacity: 0.45; cursor: not-allowed; }
     .tech__item--on { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
-    .tech__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tech__item span { overflow-wrap: anywhere; }
     .tech__cat { inline-size: auto; }
   `
 })

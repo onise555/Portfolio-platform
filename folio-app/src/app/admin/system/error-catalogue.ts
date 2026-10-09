@@ -46,7 +46,7 @@ import { SectionTabs } from '../shared/section-tabs';
           <thead><tr><th>Code</th><th>Reason</th><th>Status</th><th>Meaning</th></tr></thead>
           <tbody>
             @for (e of shown(); track e.code) {
-              <tr><td class="code">{{ e.code }}</td><td>{{ reason(e.reason) }}</td><td><span class="state">{{ e.status }}</span> {{ e.title }}</td><td>{{ e.message }}</td></tr>
+              <tr><td class="code">{{ e.code }}</td><td>{{ reason(e.reason) }}</td><td class="status"><span class="state">{{ e.status }}</span><small>{{ e.title }}</small></td><td class="meaning">{{ e.message }}</td></tr>
             } @empty {
               <tr><td colspan="4" class="empty">Nothing matches. Clear the search or choose every module.</td></tr>
             }
@@ -57,7 +57,12 @@ import { SectionTabs } from '../shared/section-tabs';
       }
     </div>
   `,
-  styles: `.code { font-family: var(--folio-font-mono); white-space: nowrap; }`
+  styles: `
+    .code { font-family: var(--folio-font-mono); white-space: nowrap; }
+    .status { white-space: nowrap; }
+    .status small { display: block; margin-block-start: 4px; font-size: 12.5px; color: var(--folio-text-muted); }
+    .table td.meaning { color: var(--folio-text); }
+  `
 })
 export class ErrorCatalogue {
   private readonly api = inject(SystemApi);
