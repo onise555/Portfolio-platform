@@ -10,51 +10,54 @@
  * why the admin-only tokens sit on :host rather than :root.
  */
 /*
- * Black, bone and brass: brass is the site's one hue, so a status needs its own and they stay
- * here. Each sits on a soft ground of its own hue; the pairs are measured on that ground, on the
- * white panel and on the bone page. Orange, not amber, for "waiting" - amber would read as brass.
+ * Status on the palette's own marks (the sheet, v13): published and done are the signal green,
+ * failed and destructive the error red, each on a soft ground of itself. "Waiting" is the one hue
+ * the palette lacks, so it stays here: orange, a step from the cobalt and from the red.
  */
 :host {
-  /* published, done, connected - 5.4:1 on its ground, 6.4 on a panel, 5.7 on the page */
-  --admin-ok: #2E6B45;
-  --admin-ok-soft: #E6F0E6;
-  /* waiting, needs a look - 5.4 / 6.5 / 5.8 */
+  --admin-ok: var(--folio-signal);
+  --admin-ok-soft: color-mix(in oklab, var(--folio-signal) 14%, var(--folio-surface));
+  /* waiting, needs a look - 5.4:1 on its ground, 6.5 on a panel */
   --admin-warn: #9A4512;
   --admin-warn-soft: #F8E8DC;
-  /* destructive, failed - 5.8 / 7.0 / 6.3 */
-  --admin-danger: #A8281E;
-  --admin-danger-soft: #F8E5E1;
+  --admin-danger: var(--folio-error);
+  --admin-danger-soft: color-mix(in oklab, var(--folio-error) 10%, var(--folio-surface));
 
-  --admin-radius-panel: 10px;
-  --admin-radius-control: var(--folio-radius-control, 8px);
+  --admin-radius-panel: 14px;
+  --admin-radius-control: var(--folio-radius-control, 10px);
   --admin-control: var(--folio-control-height, 44px);
   --admin-control-small: var(--folio-control-height-small, 36px);
-  --admin-halo: 0 0 0 3px color-mix(in oklab, var(--folio-accent) 22%, transparent);
+  --admin-halo: 0 0 0 3px var(--folio-accent-soft);
   --admin-float: var(--folio-shadow-float, 0 16px 40px -16px color-mix(in oklab, var(--folio-text-title) 28%, transparent));
+  /* a button sits on the page by a hairline shadow; the filled one has an edge under it */
+  --admin-shadow-button: 0 1px 2px rgb(11 12 15 / 0.05);
+  --admin-button-edge: inset 0 -1px 0 rgb(0 0 0 / 0.14);
 }
 :host-context([data-theme='dark']) {
-    /* on the warm black: 8.3 / 9.4 / 10.0 */
-    --admin-ok: #86C79A;
-    --admin-ok-soft: #16231A;
-    /* 7.4 / 8.4 / 8.9 */
+    /* 7.4 / 8.4 on the cool black */
     --admin-warn: #EE9A62;
     --admin-warn-soft: #2A1C12;
-    /* 6.9 / 7.7 / 8.1 */
-    --admin-danger: #F08A7E;
-    --admin-danger-soft: #2E1715;
+    --admin-shadow-button: none;
+    --admin-button-edge: inset 0 1px 0 rgb(255 255 255 / 0.08);
   }
 
 /* ---- the screen ------------------------------------------------------------------------- */
 /* The screen is a container: a two-column row collapses by the width the content actually has
    (the rail takes 240px of a tablet), not by the window's. */
-.screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--folio-space-5); max-inline-size: 72rem; min-inline-size: 0; container: admin-screen / inline-size; }
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-inline-size: 0; container: admin-screen / inline-size; }
 .screen > * { min-inline-size: 0; }
-.screen__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--folio-space-3) var(--folio-space-4); }
-.screen__head > div:first-child { display: grid; gap: var(--folio-space-2); min-inline-size: 0; flex: 1 1 22rem; }
-.screen__title { font-size: var(--folio-step-3); line-height: 1.1; color: var(--folio-text-title); }
-@media (min-width: 960px) { .screen__title { font-size: var(--folio-step-4); } }
-.screen__lead { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step-0); line-height: 1.5; max-inline-size: var(--folio-measure); }
-.screen__head > .actions { margin-inline-start: auto; }
+.screen__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.screen__head > div:first-child { display: grid; gap: 4px; min-inline-size: 0; flex: 1 1 22rem; }
+.screen__title { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); text-wrap: balance; }
+@container admin-screen (max-width: 900px) { .screen__title { font-size: 26px; } }
+@container admin-screen (max-width: 600px) { .screen__title { font-size: 24px; } }
+.screen__lead { margin: 0; color: var(--folio-text-muted); font-size: 14.5px; line-height: 1.5; max-inline-size: 60ch; }
+.screen__head > .actions { margin-inline-start: auto; gap: 8px; }
+/* A phone: the head's buttons share the row under the title, each its half (the sheet's .ph__a). */
+@container admin-screen (max-width: 600px) {
+  .screen__head > .actions { inline-size: 100%; margin-inline-start: 0; }
+  .screen__head > .actions > :is(.button, a.button) { flex: 1 1 0; min-inline-size: max-content; }
+}
 
 /* Running-text links: weight, not underline; the accent on hover. */
 a:not([class]) { color: var(--folio-text-title); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
@@ -63,16 +66,16 @@ a:not([class]):focus-visible { outline: 2px solid var(--folio-accent); outline-o
 
 /* ---- panels ----------------------------------------------------------------------------- */
 .panel {
-  display: grid; gap: var(--folio-space-3); min-inline-size: 0;
-  padding: var(--folio-space-3);
+  display: grid; gap: 14px; min-inline-size: 0; align-content: start;
+  padding: 20px;
   border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
   background: var(--folio-surface);
 }
-@media (min-width: 600px) { .panel { padding: var(--folio-space-4); } }
-.panel__title { font-size: var(--folio-step-1); line-height: 1.25; color: var(--folio-text-title); }
+@container admin-screen (max-width: 600px) { .panel { padding: 16px; } }
+.panel__title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--folio-text-title); }
 
 /* ---- fields ----------------------------------------------------------------------------- */
-.field { display: grid; gap: 6px; align-content: start; min-inline-size: 0; }
+.field { display: grid; gap: 7px; align-content: start; min-inline-size: 0; }
 .field__label { margin: 0; font-size: 0.875rem; font-weight: 500; line-height: 1.35; color: var(--folio-text-title); }
 .field__label em { font-style: normal; font-weight: 400; color: var(--folio-text-faint); margin-inline-start: 0.35em; }
 .field__help { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--folio-text-faint); }
@@ -83,22 +86,22 @@ a:not([class]):focus-visible { outline: 2px solid var(--folio-accent); outline-o
   min-block-size: var(--admin-control);
   padding: 0 14px;
   font: inherit; font-size: 0.9375rem; line-height: 1.4;
-  color: var(--folio-text);
-  background-color: var(--folio-surface);
-  border: 1px solid var(--folio-control);
+  color: var(--folio-text-title);
+  background-color: var(--folio-bg);
+  border: 1px solid var(--folio-edge);
   border-radius: var(--admin-radius-control);
   transition: border-color var(--folio-duration-small) var(--folio-ease), box-shadow var(--folio-duration-small) var(--folio-ease);
 }
 .input::placeholder { color: var(--folio-text-faint); opacity: 1; }
-.input:hover:not(:disabled):not(:focus) { border-color: var(--folio-text-muted); }
+.input:hover:not(:disabled):not(:focus) { border-color: var(--folio-control); }
 /* The halo is the indicator; the transparent outline is what forced-colors mode draws. */
 .input:focus, .input:focus-visible { outline: 2px solid transparent; border-color: var(--folio-accent); box-shadow: var(--admin-halo); }
-.input:disabled { background-color: var(--folio-raised); color: var(--folio-text-faint); border-color: var(--folio-border); cursor: not-allowed; }
+.input:disabled { opacity: 0.45; cursor: not-allowed; }
 .input[readonly] { background-color: var(--folio-raised); }
 .input[aria-invalid="true"], .input.ng-invalid.ng-touched { border-color: var(--admin-danger); }
-.input[aria-invalid="true"]:focus, .input.ng-invalid.ng-touched:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--admin-danger) 20%, transparent); }
+.input[aria-invalid="true"]:focus, .input.ng-invalid.ng-touched:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--admin-danger) 16%, transparent); }
 
-textarea.input, .input--area { min-block-size: 6.5rem; padding-block: 10px; line-height: 1.55; resize: vertical; }
+textarea.input, .input--area { min-block-size: 128px; padding-block: 12px; line-height: 1.55; resize: vertical; }
 .input--mono { font-family: var(--folio-font-mono); font-size: 0.875rem; }
 .input--auto { inline-size: auto; }
 .input[type="number"], .input[type="date"], .input[type="datetime-local"], .input[type="time"] { font-variant-numeric: tabular-nums; }
@@ -122,7 +125,7 @@ select.input option { color: var(--folio-text); background: var(--folio-surface)
 /* A file input is a drop area: a dashed frame, the picker button inside it. */
 input[type="file"].input {
   min-block-size: 88px; padding: var(--folio-space-3);
-  border-style: dashed; background-color: var(--folio-bg);
+  border-style: dashed; border-color: var(--folio-control); background-color: var(--folio-bg);
   color: var(--folio-text-muted); font-size: 0.875rem; cursor: pointer;
 }
 input[type="file"].input:hover:not(:disabled) { border-color: var(--folio-accent); background-color: var(--folio-accent-soft); }
@@ -130,7 +133,7 @@ input[type="file"]::file-selector-button {
   margin-inline-end: var(--folio-space-3);
   min-block-size: var(--admin-control-small); padding: 0 14px;
   font: inherit; font-weight: 500; color: var(--folio-text);
-  background: var(--folio-surface); border: 1px solid var(--folio-control); border-radius: var(--admin-radius-control);
+  background: var(--folio-surface); border: 1px solid var(--folio-edge); border-radius: var(--admin-radius-control);
   cursor: pointer;
 }
 input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
@@ -150,7 +153,7 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 :where(input[type="checkbox"], input[type="radio"]) {
   -webkit-appearance: none; appearance: none;
   position: relative; flex-shrink: 0; margin: 0;
-  inline-size: 20px; block-size: 20px;
+  inline-size: 18px; block-size: 18px;
   display: inline-grid; place-items: center;
   border: 1px solid var(--folio-control); border-radius: 5px;
   background: var(--folio-surface);
@@ -172,45 +175,51 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 :where(input[type="radio"]):checked { border-color: var(--folio-text-title); background: var(--folio-text-title); box-shadow: inset 0 0 0 4px var(--folio-surface); }
 
 /* A setting that is on or off: the same checkbox, drawn as a 36x20 switch. */
-.check--switch input[type="checkbox"] { inline-size: 36px; block-size: 20px; border-radius: var(--folio-radius-pill, 999px); background: var(--folio-raised); place-items: center start; }
+.check--switch input[type="checkbox"] { inline-size: 36px; block-size: 22px; border: 0; border-radius: var(--folio-radius-pill, 999px); background: var(--folio-control); place-items: center start; }
 .check--switch input[type="checkbox"]::before {
-  inline-size: 14px; block-size: 14px; margin: 0 0 0 2px; border: 0; border-radius: 50%;
-  background: var(--folio-control); transform: none;
+  inline-size: 16px; block-size: 16px; margin: 0 0 0 3px; border: 0; border-radius: 50%;
+  background: #FFFFFF; transform: none;
   transition: translate var(--folio-duration-small) var(--folio-ease), background var(--folio-duration-small) var(--folio-ease);
 }
-.check--switch input[type="checkbox"]:checked { background: var(--folio-text-title); border-color: var(--folio-text-title); }
-.check--switch input[type="checkbox"]:checked::before { background: var(--folio-surface); translate: 16px 0; transform: none; }
+.check--switch input[type="checkbox"]:checked { background: var(--folio-signal); }
+.check--switch input[type="checkbox"]:checked::before { background: #FFFFFF; translate: 14px 0; transform: none; }
 
 /* ---- buttons ---------------------------------------------------------------------------- */
 .button {
   position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-block-size: var(--admin-control); padding: 0 18px;
-  font: inherit; font-size: 0.9375rem; font-weight: 500; line-height: 1.2; white-space: nowrap;
+  font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; white-space: nowrap;
   color: var(--folio-bg);
   background: var(--folio-text-title);
   border: 1px solid var(--folio-text-title);
   border-radius: var(--admin-radius-control);
+  box-shadow: var(--admin-button-edge);
   text-decoration: none; cursor: pointer;
-  transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease), transform 100ms var(--folio-ease);
+  transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease), transform 100ms var(--folio-ease), box-shadow var(--folio-duration-small) var(--folio-ease);
 }
 .button folio-icon { font-size: 18px; }
-.button:hover:not(:disabled) { background: var(--folio-accent-solid); border-color: var(--folio-accent-solid); color: var(--folio-on-accent, #fff); }
-.button:active:not(:disabled) { transform: translateY(1px); }
+.button:hover:not(:disabled) { background: color-mix(in oklab, var(--folio-text-title) 84%, var(--folio-bg)); border-color: transparent; }
+.button:active:not(:disabled) { transform: translateY(1px); background: color-mix(in oklab, var(--folio-text-title) 90%, var(--folio-bg)); }
 .button:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
 .button:disabled, .button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-.button--quiet { color: var(--folio-text); background: var(--folio-surface); border-color: var(--folio-control); }
-.button--quiet:hover:not(:disabled) { color: var(--folio-text-title); background: var(--folio-raised); border-color: var(--folio-text-title); }
-.button--soft { color: var(--folio-accent); background: var(--folio-accent-soft); border-color: transparent; }
+.button--quiet { color: var(--folio-text-title); background: var(--folio-surface); border-color: var(--folio-edge); box-shadow: var(--admin-shadow-button); }
+.button--quiet:hover:not(:disabled) { color: var(--folio-text-title); background: var(--folio-raised); border-color: var(--folio-control); }
+.button--quiet:active:not(:disabled) { background: var(--folio-raised); border-color: var(--folio-control); box-shadow: none; }
+.button--soft { color: var(--folio-accent); background: var(--folio-accent-soft); border-color: transparent; box-shadow: none; }
 .button--soft:hover:not(:disabled) { color: var(--folio-accent); background: color-mix(in oklab, var(--folio-accent-soft) 82%, var(--folio-accent)); border-color: transparent; }
-.button--ghost { color: var(--folio-text); background: transparent; border-color: transparent; }
+.button--ghost { color: var(--folio-text-title); background: transparent; border-color: transparent; box-shadow: none; }
 .button--ghost:hover:not(:disabled) { color: var(--folio-text-title); background: var(--folio-raised); border-color: transparent; }
-.button--danger { color: var(--admin-danger); background: transparent; border-color: color-mix(in oklab, var(--admin-danger) 45%, transparent); }
-.button--danger:hover:not(:disabled) { color: var(--admin-danger); background: color-mix(in oklab, var(--admin-danger) 8%, transparent); border-color: var(--admin-danger); }
+/* Destructive: filled red where it is the answer to a question; a quiet red edge inside a row,
+   where a column of filled buttons would shout. */
+.button--danger { color: #FFFFFF; background: var(--admin-danger); border-color: var(--admin-danger); box-shadow: none; }
+.button--danger:hover:not(:disabled) { color: #FFFFFF; background: color-mix(in oklab, var(--admin-danger) 86%, var(--folio-text-title)); border-color: transparent; }
+.table .button--danger, .actions--quiet .button--danger { color: var(--admin-danger); background: var(--folio-surface); border-color: color-mix(in oklab, var(--admin-danger) 45%, var(--folio-surface)); }
+.table .button--danger:hover:not(:disabled), .actions--quiet .button--danger:hover:not(:disabled) { color: var(--admin-danger); background: var(--admin-danger-soft); border-color: var(--admin-danger); }
 
 /* Small: 36 to the eye, 44 to the finger. A button inside a table row is small by default. */
-.button--small, .table .button { min-block-size: var(--admin-control-small); padding: 0 14px; font-size: 0.875rem; }
+.button--small, .table .button { min-block-size: var(--admin-control-small); padding: 0 14px; font-size: 14px; border-radius: 9px; }
 .button--small::after, .table .button::after { content: ""; position: absolute; inset: -4px 0; }
 .button--icon { inline-size: var(--admin-control); padding: 0; }
 .button--icon.button--small, .table .button--icon { inline-size: var(--admin-control-small); }
@@ -234,51 +243,73 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px; border: 1px solid var(--folio-border); border-block-end-width: 2px; border-radius: var(--folio-radius-1, 4px); color: var(--folio-text-muted); background: var(--folio-surface); }
 
 /* ---- tables ----------------------------------------------------------------------------- */
+/* The sheet's table: a framed list, its rules inset by the frame's padding (a table in the
+   separated-borders model takes padding), mono column labels with no ground, the last column
+   to the right. */
 .table {
   inline-size: 100%;
   border-collapse: separate; border-spacing: 0;
-  font-size: 0.875rem; font-variant-numeric: tabular-nums;
+  padding: 6px 16px;
+  font-size: 14px;
   background: var(--folio-surface);
   border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
 }
 .table th {
   text-align: start; vertical-align: bottom; white-space: nowrap;
   padding: 10px 12px;
-  font-size: 0.8125rem; font-weight: 500; color: var(--folio-text-muted);
-  background: var(--folio-raised);
+  font-family: var(--folio-font-mono); font-size: 11.5px; font-weight: 500;
+  letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps);
+  color: var(--folio-text-faint);
   border-block-end: 1px solid var(--folio-border);
 }
-.table thead tr:first-child th:first-child { border-start-start-radius: calc(var(--admin-radius-panel) - 1px); }
-.table thead tr:first-child th:last-child { border-start-end-radius: calc(var(--admin-radius-panel) - 1px); }
-.table td { padding: 12px; vertical-align: middle; color: var(--folio-text); border-block-start: 1px solid var(--folio-border); }
+.table td { padding: 10px 12px; vertical-align: middle; color: var(--folio-text); border-block-start: 1px solid var(--folio-border); }
 .table tbody tr:first-child td { border-block-start: 0; }
-.table tbody tr { transition: background var(--folio-duration-small) var(--folio-ease); }
-.table tbody tr:hover { background: color-mix(in oklab, var(--folio-raised) 55%, transparent); }
-.table a:not([class]) { font-weight: 500; }
-.table .num, .table [data-num] { text-align: end; font-variant-numeric: tabular-nums; }
+.table :is(th, td):first-child { padding-inline-start: 0; }
+.table :is(th, td):last-child { padding-inline-end: 0; text-align: end; }
+.table a:not([class]) { font-weight: 600; }
+.table .num, .table [data-num] { text-align: end; font-family: var(--folio-font-mono); font-size: 12.5px; color: var(--folio-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table td > small.note { display: inline-block; margin-block-start: 2px; font-size: 0.8125rem; }
-.table .actions { gap: 6px; }
-/* A phone scrolls a wide table inside its own frame, never the page. */
-@media (max-width: 719.98px) {
-  .table { display: block; overflow-x: auto; max-inline-size: 100%; scrollbar-width: thin; }
+.table .actions { gap: 6px; justify-content: flex-end; }
+/*
+ * A phone reads a table as cards (the sheet's tbl--cards), never sideways: the head goes, each
+ * row is a card - its first cell the title, its last (the actions) top right - and every other
+ * cell carries its column's name in front of it (data-label, written by the shell from the head).
+ */
+@container admin-screen (max-width: 600px) {
+  .table { display: block; padding: 4px 14px; }
+  .table thead { display: none; }
+  .table tbody { display: block; }
+  .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding-block: 12px; border-block-start: 1px solid var(--folio-border); }
+  .table tbody tr:first-child { border-block-start: 0; }
+  .table td { display: block; grid-column: 1 / -1; min-inline-size: 0; padding: 0 !important; border: 0; text-align: start !important; overflow-wrap: anywhere; }
+  .table td:first-child { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--folio-text-title); }
+  .table td:last-child:not(:first-child) { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+  .table td:last-child:not(:first-child):not(:has(button, .button, a.button)) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+  .table td[data-label]:not(:first-child):not(:has(button, .button))::before {
+    content: attr(data-label); margin-inline-end: 8px;
+    font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps);
+    color: var(--folio-text-faint);
+  }
+  .table td:empty { display: none; }
+  .table .num, .table [data-num] { text-align: start; }
+  .table .actions { justify-content: flex-start; }
 }
 
 /* ---- status pills ----------------------------------------------------------------------- */
 .state {
   display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
-  min-block-size: 24px; padding: 0 10px;
+  min-block-size: 24px; padding: 0 9px;
   border-radius: var(--folio-radius-pill, 999px);
   background: var(--folio-raised); color: var(--folio-text-muted);
-  font-size: 0.8125rem; font-weight: 500; line-height: 1.2; white-space: nowrap;
+  font-size: 12.5px; font-weight: 500; line-height: 1.2; white-space: nowrap;
 }
-.state::before { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--folio-text-faint); flex-shrink: 0; }
+.state::before { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; opacity: 0.75; flex-shrink: 0; }
 .state--published, .state--ok { background: var(--admin-ok-soft); color: var(--admin-ok); }
 .state--published::before, .state--ok::before { background: var(--admin-ok); }
 .state--draft { background: var(--folio-raised); color: var(--folio-text-muted); }
 .state--scheduled { background: var(--folio-accent-soft); color: var(--folio-accent); }
 .state--scheduled::before { background: var(--folio-accent); }
-.state--archived { background: transparent; color: var(--folio-text-faint); box-shadow: inset 0 0 0 1px var(--folio-border); }
-.state--archived::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--folio-text-faint); }
+.state--archived { opacity: 0.7; }
 .state--warn { background: var(--admin-warn-soft); color: var(--admin-warn); }
 .state--warn::before { background: var(--admin-warn); }
 .state--bad { background: var(--admin-danger-soft); color: var(--admin-danger); }
@@ -304,18 +335,12 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
 .empty { margin: 0; font-size: 0.9375rem; line-height: 1.5; color: var(--folio-text-muted); }
 /* A whole screen with nothing in it: a quiet frame with a mark, the sentence, its button. */
 .screen > .empty {
-  display: grid; justify-items: start; gap: var(--folio-space-3);
-  padding: var(--folio-space-5) var(--folio-space-4);
-  border: 1px dashed var(--folio-border); border-radius: var(--admin-radius-panel);
-  max-inline-size: none;
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 40px 20px;
+  border: 1px dashed var(--folio-control); border-radius: var(--admin-radius-panel);
+  font-size: 14.5px; max-inline-size: none;
 }
-.screen > .empty::before {
-  content: ""; inline-size: 40px; block-size: 40px; border-radius: var(--admin-radius-control);
-  background:
-    linear-gradient(var(--folio-text-faint), var(--folio-text-faint)) 50% 42% / 16px 2px no-repeat,
-    linear-gradient(var(--folio-text-faint), var(--folio-text-faint)) 50% 58% / 10px 2px no-repeat,
-    var(--folio-raised);
-}
+.screen > .empty b, .screen > .empty strong { color: var(--folio-text-title); font-size: 16px; }
 /*
  * Loading is the shape of what is coming, not a sentence. An `.empty` that announces itself
  * (role="status") while a read is on its way draws three rows; the words stay for a screen reader.
@@ -331,12 +356,14 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
     linear-gradient(var(--folio-raised), var(--folio-raised)) 0 0 / 100% 36px no-repeat,
     linear-gradient(var(--folio-raised), var(--folio-raised)) 0 48px / 86% 36px no-repeat,
     linear-gradient(var(--folio-raised), var(--folio-raised)) 0 96px / 64% 36px no-repeat;
-  border-radius: var(--folio-radius-1, 4px);
+  border-radius: 8px;
   animation: admin-breathe 1.4s var(--folio-ease) infinite alternate;
 }
-.skeleton { display: block; border-radius: var(--folio-radius-1, 4px); background: var(--folio-raised); animation: admin-breathe 1.4s var(--folio-ease) infinite alternate; }
+/* The sheet's skeleton: the raised ground with a sunk band passing through it. */
+.skeleton { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--folio-raised) 25%, var(--folio-sunk) 50%, var(--folio-raised) 75%); background-size: 200% 100%; animation: admin-shimmer 1.4s linear infinite; }
+@keyframes admin-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes admin-breathe { from { opacity: 1; } to { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .empty[role="status"]::after, .skeleton { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .empty[role="status"]::after, .skeleton { animation: none; background: var(--folio-raised); } }
 
 details > summary { cursor: pointer; border-radius: var(--folio-radius-1, 4px); }
 details > summary:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }

@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '
 import { Icon } from 'design';
 
 /**
- * A password input with a Show button beside it.
+ * A password input with the eye inside it (the sheet's .inp--wrap): a 36px button at the field's
+ * right edge that shows the password and hides it again.
  *
  * The input is the page's own, projected in, so it keeps its form binding, its autocomplete and
- * its validation; this only flips its `type` between password and text. Twelve characters typed
- * blind on a phone keyboard is how a password gets mistyped twice and the account locked, and
- * the confirmation field elsewhere catches a typo only after the fact.
+ * its validation; this only flips its `type` between password and text and keeps room for the
+ * button at its end. Twelve characters typed blind on a phone keyboard is how a password gets
+ * mistyped twice and the account locked, and the confirmation field elsewhere catches a typo
+ * only after the fact.
  *
  * ```html
  * <folio-password-field><input class="input" type="password" formControlName="password" /></folio-password-field>
@@ -20,13 +22,21 @@ import { Icon } from 'design';
   styleUrl: '../admin.css',
   template: `
     <ng-content />
-    <button class="button button--quiet reveal" type="button" (click)="toggle()" [attr.aria-pressed]="shown()"
-            [attr.aria-label]="shown() ? 'Hide the password' : 'Show the password'"><folio-icon [name]="shown() ? 'eye-off' : 'eye'" />{{ shown() ? 'Hide' : 'Show' }}</button>
+    <button class="reveal" type="button" (click)="toggle()" [attr.aria-pressed]="shown()"
+            [attr.aria-label]="shown() ? 'Hide the password' : 'Show the password'"><folio-icon [name]="shown() ? 'eye-off' : 'eye'" /></button>
   `,
   styles: `
-    :host { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: center; }
-    /* Wide enough for either word, so the field does not shift when it flips. */
-    .reveal { min-inline-size: 6.25rem; padding-inline: 14px; }
+    :host { position: relative; display: block; min-inline-size: 0; }
+    :host ::ng-deep input { padding-inline-end: 48px; }
+    .reveal {
+      position: absolute; inset-block-start: 4px; inset-inline-end: 4px;
+      display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px;
+      padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--folio-text-muted);
+      font-size: 18px; cursor: pointer;
+      transition: background var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
+    .reveal:hover { background: var(--folio-raised); color: var(--folio-text-title); }
+    .reveal:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 0; }
   `
 })
 export class PasswordField {

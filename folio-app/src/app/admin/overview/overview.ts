@@ -1,52 +1,87 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { Icon } from 'design';
+import { Icon, IconName } from 'design';
 import { Observable, firstValueFrom } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import type { components } from '../../core/api/schema';
-import { Page, WorkItemSummary } from '../../core/api/models';
+import { AccountAccess } from '../account/account-access';
 import { AdminApi } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { whileWatched } from '../audience/live';
 import { kindLabel } from '../feedback/feedback-api';
 import { count } from '../shared/plural';
-import { insightLink } from '../studio/insights';
-import { ConversationSummary, CopilotInsights, StudioApi } from '../studio/studio-api';
+import { ConversationSummary, StudioApi } from '../studio/studio-api';
+import { SystemApi, eventName } from '../system/system-api';
 
 type Schemas = components['schemas'];
 type VisitSummary = Schemas['VisitSummaryDto'];
 type ShareLink = Schemas['ShareLinkDto'];
 type Feedback = Schemas['FeedbackAdminDto'];
-type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
+type Piece = Schemas['OwnerWorkItemSummaryDto'];
+type Pieces = Schemas['OwnerWorkItemSummaryDtoPage'];
+type Parked = Schemas['OutboxMessageDto'];
+type AuditEntry = Schemas['AuditEntryDto'];
+type Profession = Schemas['ProfessionDto'];
+type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'delivery' | 'activity';
+
+/** One row of "Needs you": what waits, the mark for its kind, and the one thing to do about it. */
+interface Need { key: string; icon: IconName; title: string; sub: string; action?: { label: string; link?: unknown[]; query?: Record<string, string>; run?: () => void }; meta?: string; }
+/** One row of "Recent activity": what changed, how, and how long ago. */
+interface Done { key: string; icon: IconName; title: string; sub: string; at: string; link?: unknown[]; }
+
+const ACTIVITY_ICON: Record<string, IconName> = {
+  WorkItem: 'folder', MediaAsset: 'image', MediaCollection: 'image', ShareLink: 'share', Page: 'page', Thread: 'route',
+  PresentationProfile: 'palette', Portfolio: 'user', SiteSettings: 'sliders', Feedback: 'inbox', Redirect: 'redirect',
+  Tag: 'tag', Discipline: 'tag', Technology: 'tag', Tool: 'tag', NotificationSettings: 'bell', SpecPreset: 'layout'
+};
+const ACTIVITY_NAME: Record<string, string> = {
+  WorkItem: 'A piece', MediaAsset: 'A file', MediaCollection: 'A collection', ShareLink: 'A share link', Page: 'A page',
+  Thread: 'A throughline', PresentationProfile: 'A theme', Portfolio: 'Your profile', SiteSettings: 'Site settings',
+  Feedback: 'Feedback', Redirect: 'A redirect', Tag: 'A tag', Discipline: 'A discipline', Technology: 'A technology',
+  Tool: 'A tool', NotificationSettings: 'Notifications', SpecPreset: 'A saved style'
+};
+/** Rows the audit trail keeps that are not the owner's work: sign-ins, visits, uploads in flight. */
+const NOT_ACTIVITY = new Set(['User', 'VisitSession', 'VisitDailyRollup', 'MediaUpload', 'Conversation', 'PasskeyCredential']);
+/**
+ * Columns that move without the owner meaning anything by it: every write's stamps, a link's
+ * view counter (a visitor opened it), a settings row's stored blob (named nowhere a person reads).
+ */
+const QUIET_COLUMNS = new Set(['UpdatedAtUtc', 'CreatedAtUtc', 'ConcurrencyStamp', 'Version', 'LastViewedAt', 'ViewCount', 'Stored', 'LastSignInAt']);
+/** An id as the audit trail writes it (32 hex digits) and as the API sends it (with hyphens), made one. */
+const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
 
 /**
- * Where the owner lands: what needs them, and what happened since they last looked.
+ * Where the owner lands, as the sheet draws it (v13, section 15): a greeting that says where the
+ * site stands in one sentence, four numbers, what needs the owner beside what they did lately,
+ * and every piece's publish state.
  *
- * Each answer is from the API and a link to the screen that acts on it: the visits of the last
- * thirty days with their shape by day, the messages and testimonials waiting for a decision,
- * the assistant conversations waiting for the owner's yes or no, the links that were opened and
- * when, the pieces still in draft, and what the copilot thinks is worth a look. Nothing here is
- * edited - it is a front page for the workroom, not a second copy of its screens. A part whose
- * call fails says so and the rest still stand; the page reads itself again every minute while
- * it is in view and when the owner comes back to the tab.
+ * The numbers are doors: the views of the last thirty days against the thirty before, with
+ * their shape; the feedback that waits for a decision; the share links that are live and how
+ * often they were opened; and the deliveries that stopped (an administrator's - anybody else
+ * sees the conversations waiting for their yes or no). "Needs you" is each of those with its one
+ * action - decide, answer, try again - and the pieces scheduled to publish; "Recent activity" is
+ * the owner's own trail from the audit log, named from what this page already read. A part
+ * whose call fails says so and the rest still stand; the page reads itself again every minute
+ * while it is in view and when the owner comes back to the tab.
  */
 @Component({
   selector: 'folio-admin-overview',
-  imports: [RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, Icon],
+  imports: [RouterLink, DatePipe, DecimalPipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Overview</h1>
-          <p class="screen__lead">What needs you, and what happened in the last thirty days.</p>
+          <h1 class="screen__title">{{ greeting() }}</h1>
+          @if (!session.portfolioMissing()) { <p class="screen__lead">{{ standing() }}</p> }
         </div>
-        @if (session.portfolio(); as p) {
+        @if (session.portfolio()) {
           <div class="actions">
-            <a class="button button--quiet" [href]="'/'" target="_blank" rel="noopener">Open the site <folio-icon name="external" /></a>
+            <a class="button" routerLink="/admin/work/new"><folio-icon name="plus" />New piece</a>
+            <a class="button button--quiet" href="/" target="_blank" rel="noopener">View the site <folio-icon name="external" /></a>
           </div>
         }
       </header>
@@ -68,282 +103,532 @@ type Part = 'visits' | 'feedback' | 'links' | 'work' | 'chats' | 'insights';
           </ol>
         </section>
       } @else {
-      <div class="tiles">
-        <a class="tile" routerLink="/admin/visits">
-          <span class="tile__label">Visits</span>
-          @if (visits(); as v) { <span class="tile__value">{{ v.visits | number }}</span> } @else if (failed().visits) { <span class="tile__value">–</span> } @else { <span class="skeleton tile__skel"></span> }
-          <span class="tile__note">@if (visits(); as v) { {{ sessions(v.uniqueSessions) }} · {{ dwell() }} } @else if (failed().visits) { could not be read } @else { &nbsp; }</span>
-          <folio-icon class="tile__go" name="arrow" />
-        </a>
-        <a class="tile" routerLink="/admin/feedback" [queryParams]="{ status: 'Pending' }">
-          <span class="tile__label">Waiting for you</span>
-          @if (pending() || failed().feedback) {
-            <span class="tile__value" [class.tile__value--hot]="(pending()?.totalCount ?? 0) > 0">{{ pending()?.totalCount ?? '–' }}</span>
-          } @else { <span class="skeleton tile__skel"></span> }
-          <span class="tile__note">{{ failed().feedback ? 'could not be read' : 'messages and testimonials waiting' }}</span>
-          <folio-icon class="tile__go" name="arrow" />
-        </a>
-        <a class="tile" routerLink="/admin/studio/assistant" [queryParams]="{ show: 'waiting' }">
-          <span class="tile__label">Conversations waiting</span>
-          @if (chats() || failed().chats) {
-            <span class="tile__value" [class.tile__value--hot]="waitingChats() > 0">{{ chats() ? waitingChats() : '–' }}</span>
-          } @else { <span class="skeleton tile__skel"></span> }
-          <span class="tile__note">{{ failed().chats ? 'could not be read' : 'your copilot asks for a yes or no' }}</span>
-          <folio-icon class="tile__go" name="arrow" />
-        </a>
-        <a class="tile" routerLink="/admin/share-links">
-          <span class="tile__label">Share links opened</span>
-          @if (links()) { <span class="tile__value">{{ opened() | number }}</span> } @else if (failed().links) { <span class="tile__value">–</span> } @else { <span class="skeleton tile__skel"></span> }
-          <span class="tile__note">{{ failed().links ? 'could not be read' : activeLinks() + ' active of ' + (links()?.length ?? 0) }}</span>
-          <folio-icon class="tile__go" name="arrow" />
-        </a>
-        <a class="tile" routerLink="/admin/work" [queryParams]="{ state: 'Draft' }">
-          <span class="tile__label">Drafts</span>
-          @if (drafts() || failed().work) {
-            <span class="tile__value">{{ drafts()?.totalCount ?? '–' }}</span>
-          } @else { <span class="skeleton tile__skel"></span> }
-          <span class="tile__note">{{ failed().work ? 'could not be read' : 'of ' + pieces(work()?.totalCount) }}</span>
-          <folio-icon class="tile__go" name="arrow" />
-        </a>
-      </div>
-
-      @if (visits(); as v) {
-        <section class="panel">
-          <div class="chart__head">
-            <h2 class="panel__title">The last {{ v.days }} days</h2>
-            <p class="note">{{ v.visits | number }} visits · peak {{ peak() | number }} a day@if (v.cvDownloads) { · {{ v.cvDownloads }} CV {{ v.cvDownloads === 1 ? 'download' : 'downloads' }}}</p>
-          </div>
-          <!-- One bar per calendar day, zeros included: the API sends only the days that had a
-               visit, and drawn as they came a single busy day filled the whole width. -->
-          <div class="chart">
-            <span class="chart__peak" aria-hidden="true">{{ peak() | number }}</span>
-            <div class="chart__bars" role="img" [attr.aria-label]="v.visits + ' visits over ' + v.days + ' days'">
-              @for (d of calendar(); track d.date) {
-                <span class="chart__day" [class.chart__day--zero]="!d.visits" [style.--h]="share(d.visits)"
-                      [attr.title]="(d.date | date: 'd MMM') + ': ' + d.visits + (d.visits === 1 ? ' visit' : ' visits')"></span>
+        <div class="kpis">
+          <a class="kpi" routerLink="/admin/visits">
+            <span class="kpi__l">Views · 30 days</span>
+            @if (visits(); as v) {
+              <b class="kpi__n">{{ v.visits | number }}</b>
+              <span class="kpi__d">@if (trend(); as t) { <i [class.bad]="t.down">{{ t.down ? '▼' : '▲' }} {{ t.pct }}%</i> vs the month before } @else { {{ sessions(v.uniqueSessions) }} }</span>
+              @if (spark(); as sp) {
+                <svg class="kpi__sp" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="kpi__area" [attr.d]="sp.area" /><path class="kpi__line" [attr.d]="sp.line" /></svg>
               }
-            </div>
-          </div>
-          <div class="chart__axis" aria-hidden="true">
-            <span>{{ v.from | date: 'd MMM' }}</span>
-            @if (middle(); as m) { <span>{{ m | date: 'd MMM' }}</span> }
-            <span>{{ v.to | date: 'd MMM' }}</span>
-          </div>
-          @if (!v.visits) { <p class="empty">No visits in this window yet.</p> }
-          <div class="row row--3 split">
-            <div class="split__part">
-              <h3 class="split__title">Pages</h3>
-              <ul class="counts">@for (e of v.topPages.slice(0, 5); track e.key) { <li><span class="counts__key">{{ e.key }}</span><span class="counts__n">{{ e.count | number }}</span></li> } @empty { <li class="empty">None yet.</li> }</ul>
-            </div>
-            <div class="split__part">
-              <h3 class="split__title">From</h3>
-              <ul class="counts">@for (e of v.topReferrers.slice(0, 5); track e.key) { <li><span class="counts__key">{{ e.key }}</span><span class="counts__n">{{ e.count | number }}</span></li> } @empty { <li class="empty">None yet.</li> }</ul>
-            </div>
-            <div class="split__part">
-              <h3 class="split__title">Countries</h3>
-              <ul class="counts">@for (e of v.countries.slice(0, 5); track e.key) { <li><span class="counts__key">{{ e.key }}</span><span class="counts__n">{{ e.count | number }}</span></li> } @empty { <li class="empty">None yet.</li> }</ul>
-            </div>
-          </div>
-        </section>
-      } @else if (failed().visits) {
-        <p class="note note--bad">The visits could not be read.</p>
-      } @else {
-        <section class="panel chart-skel" aria-busy="true">
-          <span class="skeleton chart-skel__title"></span>
-          <span class="skeleton chart-skel__bars"></span>
-          <span class="sr-only" role="status">Reading the visits</span>
-        </section>
-      }
-
-      <div class="row row--2">
-        <section class="panel">
-          <h2 class="panel__title">Waiting for a decision</h2>
-          <div class="lines">
-            @for (f of (pending()?.items ?? []).slice(0, 5); track f.content.id) {
-              <a class="line" [routerLink]="['/admin/feedback', f.content.id]">
-                <span class="line__main">{{ f.content.authorName || 'Someone' }}<span class="line__muted"> · {{ kind(f.content.kind) }}</span></span>
-                <span class="line__muted">{{ f.content.submittedAt | date: 'd MMM' }}</span>
-              </a>
-            } @empty {
-              @if (failed().feedback) { <p class="empty">The inbox could not be read.</p> }
-              @else if (pending()) { <p class="empty">Nothing waiting.</p> }
-              @else { <ng-container *ngTemplateOutlet="lineSkeleton" /> }
-            }
-          </div>
-        </section>
-
-        <section class="panel">
-          <h2 class="panel__title">Links lately opened</h2>
-          <div class="lines">
-            @for (l of recentLinks(); track l.id) {
-              <a class="line" [routerLink]="['/admin/share-links', l.id]">
-                <span class="line__main">{{ l.label }}<span class="line__muted"> · {{ l.viewCount }} {{ l.viewCount === 1 ? 'view' : 'views' }}</span></span>
-                <span class="line__muted">{{ l.lastViewedAt | date: 'd MMM, HH:mm' }}</span>
-              </a>
-            } @empty {
-              @if (failed().links) { <p class="empty">The links could not be read.</p> }
-              @else if (links()) { <p class="empty">No link has been opened yet.</p> }
-              @else { <ng-container *ngTemplateOutlet="lineSkeleton" /> }
-            }
-          </div>
-        </section>
-      </div>
-
-      <section class="panel">
-        <h2 class="panel__title">Worth a look</h2>
-        <div class="lines">
-          @for (x of insights()?.insights ?? []; track $index) {
-            @if (link(x.path); as l) {
-              @if (l.inApp) {
-                <a class="line" [routerLink]="l.path" [queryParams]="l.query">
-                  <span class="line__main line__main--wrap">{{ x.text }}</span><span class="line__go">{{ l.label }} <folio-icon name="arrow" /></span>
-                </a>
-              } @else {
-                <a class="line" [href]="l.path" target="_blank" rel="noopener">
-                  <span class="line__main line__main--wrap">{{ x.text }}</span><span class="line__go">{{ l.label }} <folio-icon name="external" /></span>
-                </a>
-              }
-            } @else {
-              <p class="line"><span class="line__main line__main--wrap">{{ x.text }}</span></p>
-            }
-          } @empty {
-            @if (failed().insights) { <p class="empty">The copilot could not be asked.</p> }
-            @else if (insights()) { <p class="empty">Nothing stands out in the last two weeks.</p> }
-            @else { <ng-container *ngTemplateOutlet="lineSkeleton" /> }
+            } @else if (failed().visits) { <b class="kpi__n">–</b><span class="kpi__d">could not be read</span> }
+            @else { <span class="skeleton kpi__skel"></span><span class="skeleton kpi__skel kpi__skel--d"></span> }
+          </a>
+          <a class="kpi" routerLink="/admin/feedback" [queryParams]="{ status: 'Pending' }">
+            <span class="kpi__l">Feedback</span>
+            @if (pending(); as p) {
+              <b class="kpi__n">{{ p.totalCount ? (p.totalCount | number) + ' waiting' : 'All decided' }}</b>
+              <span class="kpi__d">{{ p.totalCount ? waitingKinds() : 'nothing waits for a decision' }}</span>
+            } @else if (failed().feedback) { <b class="kpi__n">–</b><span class="kpi__d">could not be read</span> }
+            @else { <span class="skeleton kpi__skel"></span><span class="skeleton kpi__skel kpi__skel--d"></span> }
+          </a>
+          <a class="kpi" routerLink="/admin/share-links">
+            <span class="kpi__l">Share links</span>
+            @if (links()) {
+              <b class="kpi__n">{{ activeLinks() | number }} active</b>
+              <span class="kpi__d">{{ opens(opened()) }}@if (expiring()) { · {{ expiring() }} {{ expiring() === 1 ? 'expires' : 'expire' }} this week }</span>
+            } @else if (failed().links) { <b class="kpi__n">–</b><span class="kpi__d">could not be read</span> }
+            @else { <span class="skeleton kpi__skel"></span><span class="skeleton kpi__skel kpi__skel--d"></span> }
+          </a>
+          @if (admin()) {
+            <a class="kpi" routerLink="/admin/system/outbox" [queryParams]="{ view: 'parked' }">
+              <span class="kpi__l">Delivery</span>
+              @if (parked(); as pk) {
+                <b class="kpi__n">{{ pk.totalCount ? (pk.totalCount | number) + ' parked' : 'All sent' }}</b>
+                <span class="kpi__d">@if (pk.items[0]; as m) { <i class="bad">{{ event(m.type) }}</i> · stopped after {{ tries(m.attempts) }} } @else { every message went out }</span>
+              } @else if (failed().delivery) { <b class="kpi__n">–</b><span class="kpi__d">could not be read</span> }
+              @else { <span class="skeleton kpi__skel"></span><span class="skeleton kpi__skel kpi__skel--d"></span> }
+            </a>
+          } @else {
+            <a class="kpi" routerLink="/admin/studio/assistant" [queryParams]="{ show: 'waiting' }">
+              <span class="kpi__l">Conversations</span>
+              @if (chats()) {
+                <b class="kpi__n">{{ waitingChats() ? waitingChats() + ' waiting' : 'None waiting' }}</b>
+                <span class="kpi__d">your copilot asks for a yes or no</span>
+              } @else if (failed().chats) { <b class="kpi__n">–</b><span class="kpi__d">could not be read</span> }
+              @else { <span class="skeleton kpi__skel"></span><span class="skeleton kpi__skel kpi__skel--d"></span> }
+            </a>
           }
         </div>
-      </section>
+
+        <div class="two">
+          <section class="panel" aria-labelledby="needs-title">
+            <div class="box__h"><h2 class="panel__title" id="needs-title">Needs you</h2><a class="lnk" routerLink="/admin/feedback">Inbox <folio-icon name="arrow" /></a></div>
+            <div class="act">
+              @for (n of needs(); track n.key) {
+                <div class="act__r">
+                  <span class="act__t" aria-hidden="true"><folio-icon [name]="n.icon" /></span>
+                  <div class="act__w"><b>{{ n.title }}</b><span>{{ n.sub }}</span></div>
+                  @if (n.action; as a) {
+                    @if (a.run) {
+                      <button type="button" class="button button--quiet button--small" (click)="a.run()" [disabled]="retrying()">{{ a.label }}</button>
+                    } @else {
+                      <a class="button button--quiet button--small" [routerLink]="a.link" [queryParams]="a.query">{{ a.label }}</a>
+                    }
+                  } @else if (n.meta) { <span class="act__m">{{ n.meta }}</span> }
+                </div>
+              } @empty {
+                @if (loadingNeeds()) { <div class="act__skel" role="status" aria-label="Reading"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div> }
+                @else { <p class="act__none">Nothing waits for you. New feedback, a question from your copilot or a delivery that stops will be here.</p> }
+              }
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="done-title">
+            @if (admin()) {
+              <div class="box__h"><h2 class="panel__title" id="done-title">Recent activity</h2><a class="lnk" routerLink="/admin/system/audit">All <folio-icon name="arrow" /></a></div>
+            } @else {
+              <div class="box__h"><h2 class="panel__title" id="done-title">Links lately opened</h2><a class="lnk" routerLink="/admin/share-links">All <folio-icon name="arrow" /></a></div>
+            }
+            <div class="act">
+              @for (d of done(); track d.key) {
+                <div class="act__r">
+                  <span class="act__t" aria-hidden="true"><folio-icon [name]="d.icon" /></span>
+                  <div class="act__w">
+                    @if (d.link) { <a class="act__a" [routerLink]="d.link"><b>{{ d.title }}</b></a> } @else { <b>{{ d.title }}</b> }
+                    <span>{{ d.sub }}</span>
+                  </div>
+                  <time class="act__m" [attr.datetime]="d.at" [attr.title]="d.at | date: 'd MMM y, HH:mm'">{{ ago(d.at) }}</time>
+                </div>
+              } @empty {
+                @if (loadingDone()) { <div class="act__skel" role="status" aria-label="Reading"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div> }
+                @else if (failed().activity || (!admin() && failed().links)) { <p class="act__none">This could not be read just now.</p> }
+                @else { <p class="act__none">{{ admin() ? 'Nothing changed yet. Your edits, publishes and settings will be listed here.' : 'No link has been opened yet.' }}</p> }
+              }
+            </div>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="state-title">
+          <div class="box__h"><h2 class="panel__title" id="state-title">Publish state</h2><span class="meta">By piece</span></div>
+          @if (work(); as w) {
+            @if (recent().length) {
+              <table class="table table--bare">
+                <thead><tr><th>Piece</th><th>Face</th><th>State</th><th class="num">Updated</th><th class="num">Views · 30 d</th><th><span class="sr">Open</span></th></tr></thead>
+                <tbody>
+                  @for (p of recent(); track p.id) {
+                    <tr>
+                      <td>
+                        <div class="piece">
+                          @if (p.coverImage; as c) { <img [src]="thumb(c.storageKey)" [alt]="''" width="56" height="37" loading="lazy" /> } @else { <span class="piece__none" aria-hidden="true"><folio-icon name="image" /></span> }
+                          <div><a [routerLink]="['/admin/work', p.id]"><b>{{ p.title }}</b></a><span>/work/{{ p.slug }}</span></div>
+                        </div>
+                      </td>
+                      <td>{{ face(p) }}</td>
+                      <td><span class="state" [class]="'state ' + stateClass(p)">{{ stateLabel(p) }}</span></td>
+                      <td class="num">{{ updated(p) }}</td>
+                      <td class="num">{{ views(p) }}</td>
+                      <td><a class="ibtn" [routerLink]="['/admin/work', p.id]" [attr.aria-label]="'Edit ' + p.title"><folio-icon name="chevron-right" /></a></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              @if (w.totalCount > recent().length) { <a class="lnk" routerLink="/admin/work">All {{ w.totalCount }} pieces <folio-icon name="arrow" /></a> }
+            } @else {
+              <p class="act__none">No piece yet. <a routerLink="/admin/work/new">Add the first one</a> - a title, a cover and its story.</p>
+            }
+          } @else if (failed().work) {
+            <p class="act__none">The pieces could not be read.</p>
+          } @else {
+            <div class="act__skel" role="status" aria-label="Reading"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
+          }
+        </section>
       }
     </div>
-
-    <ng-template #lineSkeleton>
-      <div class="lines__skel" role="status" aria-label="Reading">
-        <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
-      </div>
-    </ng-template>
   `,
   styles: `
-    .first__steps { list-style: none; margin: 0; padding: 0; display: grid; counter-reset: step; }
-    .first__steps li { counter-increment: step; display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding-block: 14px; border-block-end: 1px solid var(--folio-border); }
-    .first__steps li:last-child { border-block-end: 0; }
-    .first__steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 999px; border: 1px solid var(--folio-edge); font-size: 0.8125rem; color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
-    .first__steps b { color: var(--folio-text-title); font-weight: 600; }
-    .first__steps span { grid-column: 2; color: var(--folio-text-muted); font-size: var(--folio-step--1); }
-    .first__steps .button { grid-column: 3; grid-row: 1 / span 2; }
-    @container admin-screen (max-width: 520px) { .first__steps li { grid-template-columns: 2rem minmax(0, 1fr); } .first__steps .button { grid-column: 2; grid-row: auto; justify-self: start; } }
-    .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-    /* Five numbers, each a door to the screen that acts on it. */
-    .tiles { display: grid; gap: var(--folio-space-3); grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100%), 1fr)); }
-    @media (max-width: 599.98px) { .tiles { grid-template-columns: 1fr 1fr; gap: var(--folio-space-2); } }
-    .tile {
-      position: relative; display: grid; align-content: start; gap: 4px; min-inline-size: 0;
-      padding: var(--folio-space-3) var(--folio-space-3) 14px;
-      border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
-      background: var(--folio-surface); color: var(--folio-text); text-decoration: none;
+    /* The first steps: numbered rows, a rule between them, the button beside the first. */
+    .first__steps { list-style: none; margin: 0; padding: 0; display: grid; counter-reset: step; }
+    .first__steps li { counter-increment: step; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding-block: 14px; border-block-end: 1px solid var(--folio-border); }
+    .first__steps li:last-child { border-block-end: 0; padding-block-end: 0; }
+    .first__steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 999px; border: 1px solid var(--folio-edge); font-family: var(--folio-font-mono); font-size: 12.5px; color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
+    .first__steps b { color: var(--folio-text-title); font-size: 15px; font-weight: 600; }
+    .first__steps span { grid-column: 2; color: var(--folio-text-muted); font-size: 13.5px; }
+    .first__steps .button { grid-column: 3; grid-row: 1 / span 2; }
+    @container admin-screen (max-width: 560px) { .first__steps li { grid-template-columns: 28px minmax(0, 1fr); } .first__steps .button { grid-column: 2; grid-row: auto; justify-self: start; margin-block-start: 8px; } }
+
+    /* Four numbers, each a door to the screen that acts on it. */
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @container admin-screen (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      display: grid; gap: 6px; align-content: start; min-inline-size: 0; padding: 18px 20px;
+      border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface);
+      color: var(--folio-text); text-decoration: none;
       transition: border-color var(--folio-duration-small) var(--folio-ease);
     }
-    .tile:hover { border-color: var(--folio-control); }
-    .tile:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .tile__label { padding-inline-end: 24px; font-size: 0.875rem; font-weight: 500; color: var(--folio-text-muted); }
-    .tile__value { font-family: var(--folio-font-display); font-size: var(--folio-step-4); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); font-variant-numeric: tabular-nums; }
-    .tile__value--hot { color: var(--folio-accent); }
-    .tile__skel { inline-size: 4.5rem; block-size: 2.5rem; margin-block: 2px; }
-    .tile__note { font-size: 0.8125rem; line-height: 1.4; color: var(--folio-text-faint); }
-    .tile__go { position: absolute; inset-block-start: var(--folio-space-3); inset-inline-end: var(--folio-space-3); font-size: 16px; color: var(--folio-text-faint); transition: translate var(--folio-duration-medium) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
-    .tile:hover .tile__go, .tile:focus-visible .tile__go { color: var(--folio-accent); translate: var(--folio-hover-shift) 0; }
-    @media (max-width: 599.98px) {
-      .tile { padding: 14px; }
-      .tile__value { font-size: var(--folio-step-3); }
-      .tile__skel { block-size: 2.125rem; }
-      .tile__note { display: none; }
+    .kpi:hover { border-color: var(--folio-control); }
+    .kpi:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .kpi__l { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .kpi__n { font-size: 30px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; color: var(--folio-text-title); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .kpi__d { font-size: 13px; line-height: 1.45; color: var(--folio-text-muted); }
+    .kpi__d i { font-style: normal; font-weight: 500; color: var(--folio-signal); }
+    .kpi__d i.bad { color: var(--folio-error); }
+    .kpi__sp { inline-size: 100%; block-size: 28px; margin-block-start: 2px; overflow: visible; }
+    .kpi__line { fill: none; stroke: var(--folio-accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .kpi__area { fill: var(--folio-accent-soft); stroke: none; }
+    .kpi__skel { inline-size: 6rem; block-size: 30px; }
+    .kpi__skel--d { inline-size: 9rem; block-size: 14px; }
+    @container admin-screen (max-width: 600px) {
+      .kpis { gap: 10px; }
+      .kpi { padding: 14px; }
+      .kpi__n { font-size: 24px; }
     }
 
-    /* The thirty days: one bar a day, rounded at the top, the accent under the pointer. */
-    .chart__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--folio-space-2); }
-    .chart { position: relative; padding-block-start: 20px; }
-    .chart__peak { position: absolute; inset-block-start: 0; inset-inline-end: 0; font-size: 0.75rem; line-height: 1; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
-    .chart::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 20px; border-block-start: 1px dashed var(--folio-border); }
-    .chart__bars { position: relative; display: flex; align-items: flex-end; gap: 3px; block-size: 128px; border-block-end: 1px solid var(--folio-control); }
-    .chart__day {
-      flex: 1 1 0; min-inline-size: 2px;
-      block-size: calc(var(--h) * 100%);
-      min-block-size: 3px;
-      border-radius: 3px 3px 0 0;
-      background: var(--folio-text-muted);
-      transition: background var(--folio-duration-small) var(--folio-ease);
-    }
-    .chart__day:hover { background: var(--folio-accent); }
-    .chart__day--zero { background: var(--folio-raised); }
-    .chart__axis { display: flex; justify-content: space-between; margin-block-start: calc(-1 * var(--folio-space-2)); font-size: 0.75rem; color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
-    .chart-skel__title { inline-size: 12rem; block-size: 24px; }
-    .chart-skel__bars { block-size: 156px; }
+    /* What needs you beside what you did: 7/5, one column below 900. */
+    .two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; }
+    @container admin-screen (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+    .box__h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .lnk { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; font-size: 14px; font-weight: 600; color: var(--folio-accent); text-decoration: none; }
+    .lnk folio-icon { font-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
+    .lnk:hover { color: var(--folio-text-title); }
+    .lnk:hover folio-icon { translate: var(--folio-hover-shift) 0; }
+    .lnk:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
+    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
-    .split { padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); gap: var(--folio-space-4); }
-    .split__part { display: grid; gap: var(--folio-space-2); align-content: start; min-inline-size: 0; }
-    .split__title { font-family: var(--folio-font-text); font-size: 0.875rem; font-weight: 500; letter-spacing: 0; color: var(--folio-text-title); }
-    .counts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 0.875rem; }
-    .counts li { display: flex; justify-content: space-between; gap: var(--folio-space-3); padding-block: 4px; }
-    .counts__key { min-inline-size: 0; overflow-wrap: anywhere; color: var(--folio-text); }
-    .counts__n { color: var(--folio-text-muted); font-variant-numeric: tabular-nums; }
-    .counts .empty { font-size: 0.875rem; }
-
-    /* Things to open: rows on the panel that warm on hover; the ink shifts, nothing underlines. */
-    .lines { display: grid; margin-inline: -10px; }
-    .line {
-      display: flex; justify-content: space-between; align-items: baseline; gap: var(--folio-space-3);
-      min-block-size: 44px; padding: 10px; margin: 0;
-      border-radius: var(--folio-radius-control, 8px);
-      text-decoration: none; color: var(--folio-text); font-size: 0.9375rem;
-      transition: background var(--folio-duration-small) var(--folio-ease);
+    .act { display: grid; }
+    .act__r { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); font-size: 14px; }
+    .act__r:first-child { border-block-start: 0; padding-block-start: 0; }
+    .act__r:last-child { padding-block-end: 0; }
+    .act__t { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid var(--folio-edge); border-radius: 8px; background: var(--folio-surface); color: var(--folio-text-title); font-size: 16px; }
+    .act__w { display: grid; min-inline-size: 0; }
+    .act__w b { color: var(--folio-text-title); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+    .act__w span { color: var(--folio-text-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+    .act__a { color: inherit; text-decoration: none; border-radius: 4px; }
+    .act__a:hover b { color: var(--folio-accent); }
+    .act__a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .act__m { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); white-space: nowrap; }
+    .act__none { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
+    .act__skel { display: grid; gap: 10px; }
+    .act__skel .skeleton { block-size: 44px; }
+    .act__skel .skeleton:nth-child(2) { inline-size: 86%; }
+    .act__skel .skeleton:nth-child(3) { inline-size: 70%; }
+    @container admin-screen (max-width: 600px) {
+      .act__r { grid-template-columns: 32px minmax(0, 1fr); align-items: start; }
+      .act__r > .button, .act__r > .act__m { grid-column: 2; justify-self: start; }
     }
-    .line + .line { box-shadow: 0 -1px 0 var(--folio-border); }
-    a.line:hover, a.line:hover + .line { box-shadow: none; }
-    a.line:hover { background: var(--folio-raised); }
-    a.line:hover .line__main { color: var(--folio-text-title); }
-    a.line:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
-    .line__main { font-weight: 500; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .line__main--wrap { white-space: normal; font-weight: 400; }
-    .line__muted { color: var(--folio-text-faint); font-weight: 400; white-space: nowrap; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-    .line__go { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--folio-accent); font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
-    .line__go folio-icon { font-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-    a.line:hover .line__go folio-icon { translate: var(--folio-hover-shift) 0; }
-    .lines > .empty { padding: 10px; }
-    .lines__skel { display: grid; gap: 14px; padding: 12px 10px; }
-    .lines__skel .skeleton { block-size: 18px; }
-    .lines__skel .skeleton:nth-child(2) { inline-size: 82%; }
-    .lines__skel .skeleton:nth-child(3) { inline-size: 64%; }
+
+    /* Publish state: the table without its own frame - the panel is the frame. */
+    .table--bare { padding: 0; border: 0; border-radius: 0; }
+    .piece { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+    .piece img, .piece__none { flex: none; inline-size: 56px; aspect-ratio: 3 / 2; block-size: auto; object-fit: cover; border-radius: 6px; background: var(--folio-raised); }
+    .piece__none { display: inline-grid; place-items: center; color: var(--folio-text-faint); font-size: 16px; }
+    .piece > div { display: grid; min-inline-size: 0; }
+    .piece a { color: var(--folio-text-title); text-decoration: none; }
+    .piece a:hover { color: var(--folio-accent); }
+    .piece b { font-weight: 600; overflow-wrap: anywhere; }
+    .piece span { font-size: 12.5px; color: var(--folio-text-faint); overflow-wrap: anywhere; }
+    .ibtn { position: relative; display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 9px; color: var(--folio-text-muted); font-size: 18px; text-decoration: none; transition: background var(--folio-duration-small) var(--folio-ease); }
+    .ibtn::after { content: ""; position: absolute; inset: -6px; }
+    .ibtn:hover { background: var(--folio-raised); color: var(--folio-text-title); }
+    .ibtn:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    @container admin-screen (max-width: 600px) { .table--bare { padding: 0; } }
   `
 })
 export class AdminOverview {
   readonly session = inject(AdminSession);
+  private readonly access = inject(AccountAccess);
   private readonly api = inject(AdminApi);
   private readonly studio = inject(StudioApi);
+  private readonly system = inject(SystemApi);
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1`;
 
-  readonly kind = kindLabel;
-  readonly link = insightLink;
+  readonly event = eventName;
 
   readonly visits = signal<VisitSummary | null>(null);
-  readonly pending = signal<Page<Feedback> | null>(null);
+  /** Sixty days, for the trend against the thirty before and the sparkline's shape. */
+  readonly window = signal<VisitSummary | null>(null);
+  readonly pending = signal<{ items: Feedback[]; totalCount: number } | null>(null);
   readonly links = signal<ShareLink[] | null>(null);
-  readonly work = signal<Page<WorkItemSummary> | null>(null);
-  readonly drafts = signal<Page<WorkItemSummary> | null>(null);
+  readonly work = signal<Pieces | null>(null);
+  readonly drafts = signal<number | null>(null);
+  readonly published = signal<number | null>(null);
   readonly chats = signal<ConversationSummary[] | null>(null);
-  readonly insights = signal<CopilotInsights | null>(null);
-  readonly failed = signal<Record<Part, boolean>>({ visits: false, feedback: false, links: false, work: false, chats: false, insights: false });
+  readonly parked = signal<{ items: Parked[]; totalCount: number } | null>(null);
+  readonly audit = signal<AuditEntry[] | null>(null);
+  readonly professions = signal<Profession[]>([]);
+  readonly admin = signal(false);
+  readonly retrying = signal(false);
+  readonly failed = signal<Record<Part, boolean>>({ visits: false, feedback: false, links: false, work: false, chats: false, delivery: false, activity: false });
 
   readonly anyFailed = computed(() => Object.values(this.failed()).some(Boolean));
-  /** Only the copilot's questions wait on the owner; a visitor's proposal waits on the visitor. */
+
+  /** "Good afternoon, Onise" - the hour where the owner is, the first name they gave. */
+  readonly greeting = computed(() => {
+    const h = new Date().getHours();
+    const part = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const u = this.session.user();
+    const first = (u?.displayName || '').trim().split(/\s+/)[0];
+    return first ? `${part}, ${first}` : part;
+  });
+
+  /** Where the site stands, in one sentence: what is live, in draft, scheduled, and when it last changed. */
+  readonly standing = computed(() => {
+    const w = this.work();
+    if (!w) return 'Reading where the site stands…';
+    const bits: string[] = [];
+    bits.push(`${count(this.published() ?? 0, 'piece')} published`);
+    const d = this.drafts() ?? 0;
+    if (d) bits.push(count(d, 'draft'));
+    const next = this.scheduled()[0];
+    if (next?.scheduledPublishAt) {
+      const more = this.scheduled().length - 1;
+      bits.push(`${more ? this.scheduled().length + ' scheduled, the first' : '1 scheduled'} for ${this.when(next.scheduledPublishAt)}`);
+    }
+    const last = this.lastChange();
+    if (last) bits.push(`the site was last changed ${this.agoWords(last)}`);
+    return bits.join(' · ') + '.';
+  });
+
+  readonly scheduled = computed(() => (this.work()?.items ?? [])
+    .filter(p => p.scheduledPublishAt && p.state !== 'Published')
+    .sort((a, b) => (a.scheduledPublishAt ?? '').localeCompare(b.scheduledPublishAt ?? '')));
+
+  /** The newest change the page knows of: an edit to a piece, or the owner's last audited write. */
+  private readonly lastChange = computed(() => {
+    const times = (this.work()?.items ?? []).map(p => p.updatedAt ?? '').filter(Boolean);
+    const a = this.mine()[0]?.at;
+    if (a) times.push(a);
+    return times.sort().pop() ?? null;
+  });
+
+  /** The last thirty days against the thirty before; nothing when there is no month before to compare. */
+  readonly trend = computed(() => {
+    const series = this.days(this.window());
+    if (series.length < 60) return null;
+    const before = series.slice(0, 30).reduce((n, d) => n + d.visits, 0);
+    const now = series.slice(30).reduce((n, d) => n + d.visits, 0);
+    if (!before) return null;
+    const change = Math.round(((now - before) / before) * 100);
+    return { pct: Math.abs(change), down: change < 0 };
+  });
+
+  /** The thirty days as a line and the ground under it, in a 200 x 28 box. */
+  readonly spark = computed(() => {
+    const series = this.days(this.window()).slice(-30);
+    if (series.length < 2) return null;
+    const peak = Math.max(1, ...series.map(d => d.visits));
+    const step = 200 / (series.length - 1);
+    const pts = series.map((d, i) => `${(i * step).toFixed(1)} ${(26 - (d.visits / peak) * 24).toFixed(1)}`);
+    const line = 'M' + pts.join(' L');
+    return { line, area: `${line} L200 28 L0 28 Z` };
+  });
+
   readonly waitingChats = computed(() => (this.chats() ?? []).filter(c => c.hasPending && c.face === 'Owner').length);
   readonly opened = computed(() => (this.links() ?? []).reduce((n, l) => n + l.viewCount, 0));
   readonly activeLinks = computed(() => (this.links() ?? []).filter(l => l.isActive).length);
-  readonly recentLinks = computed(() =>
-    (this.links() ?? []).filter(l => l.lastViewedAt).sort((a, b) => (b.lastViewedAt ?? '').localeCompare(a.lastViewedAt ?? '')).slice(0, 5));
-  /** Every day of the window, oldest first, a day without a row counted as nought. */
-  readonly calendar = computed(() => {
-    const v = this.visits();
+  readonly expiring = computed(() => {
+    const week = Date.now() + 7 * 864e5;
+    return (this.links() ?? []).filter(l => l.isActive && l.expiresAt && Date.parse(l.expiresAt) <= week).length;
+  });
+  readonly waitingKinds = computed(() => {
+    const items = this.pending()?.items ?? [];
+    const by = new Map<string, number>();
+    for (const f of items) by.set(f.content.kind, (by.get(f.content.kind) ?? 0) + 1);
+    const words: Record<string, [string, string]> = { Testimonial: ['testimonial', 'testimonials'], PrivateNote: ['note', 'notes'], Question: ['question', 'questions'] };
+    return [...by.entries()].map(([k, n]) => `${n} ${(words[k] ?? [k.toLowerCase(), k.toLowerCase() + 's'])[n === 1 ? 0 : 1]}`).join(' · ') || 'awaiting a decision';
+  });
+
+  readonly loadingNeeds = computed(() => !this.pending() && !this.failed().feedback);
+  readonly loadingDone = computed(() => this.admin() ? !this.audit() && !this.failed().activity : !this.links() && !this.failed().links);
+
+  /** Each thing waiting on the owner, with its one action; the scheduled pieces last, with their date. */
+  readonly needs = computed<Need[]>(() => {
+    const out: Need[] = [];
+    for (const f of (this.pending()?.items ?? []).slice(0, 3)) {
+      const kind = kindLabel(f.content.kind).toLowerCase();
+      out.push({
+        key: 'f' + f.content.id, icon: 'inbox',
+        title: `${kind === 'testimonial' ? 'A testimonial' : kind === 'question' ? 'A question' : 'A note'} from ${f.content.authorName || 'someone'}`,
+        sub: `Waiting for your decision · ${this.agoWords(f.content.submittedAt)}`,
+        action: { label: 'Decide', link: ['/admin/feedback', f.content.id] }
+      });
+    }
+    for (const c of (this.chats() ?? []).filter(x => x.hasPending && x.face === 'Owner').slice(0, 2)) {
+      out.push({
+        key: 'c' + c.id, icon: 'message', title: 'Your copilot asks for a yes or no',
+        sub: c.firstQuestion ? `About “${c.firstQuestion}”` : `Since ${this.agoWords(c.lastActivityAt)}`,
+        action: { label: 'Answer', link: ['/admin/studio/assistant'], query: { conversation: c.id } }
+      });
+    }
+    for (const m of (this.parked()?.items ?? []).slice(0, 2)) {
+      out.push({
+        key: 'm' + m.messageId, icon: 'bell', title: `${eventName(m.type)} did not go out`,
+        sub: m.lastError ? `${this.firstLine(m.lastError)} · ${this.tries(m.attempts)}` : `It stopped after ${this.tries(m.attempts)}`,
+        action: { label: 'Retry', run: () => void this.retry(m) }
+      });
+    }
+    for (const p of this.scheduled().slice(0, 2)) {
+      out.push({
+        key: 's' + p.id, icon: 'folder', title: `${p.title} is scheduled`,
+        sub: `Publishes ${this.when(p.scheduledPublishAt!)}`, meta: this.shortWhen(p.scheduledPublishAt!)
+      });
+    }
+    return out;
+  });
+
+  /** The owner's own writes, newest first: not visitors' sessions, not sign-ins, not uploads in flight. */
+  private readonly mine = computed(() => {
+    const me = this.session.user()?.userId;
+    return (this.audit() ?? []).filter(e => (!me || e.actorId === me) && !NOT_ACTIVITY.has(e.entityType) && this.meant(e));
+  });
+
+  readonly done = computed<Done[]>(() => {
+    if (!this.admin()) {
+      return (this.links() ?? []).filter(l => l.lastViewedAt)
+        .sort((a, b) => (b.lastViewedAt ?? '').localeCompare(a.lastViewedAt ?? ''))
+        .slice(0, 5)
+        .map(l => ({ key: l.id, icon: 'share' as IconName, title: l.label, sub: `Opened ${count(l.viewCount, 'time')}`, at: l.lastViewedAt!, link: ['/admin/share-links', l.id] }));
+    }
+    const pieces = new Map((this.work()?.items ?? []).map(p => [sameId(p.id), p]));
+    const links = new Map((this.links() ?? []).map(l => [sameId(l.id), l]));
+    const notes = new Map((this.pending()?.items ?? []).map(f => [sameId(f.content.id), f]));
+    const seen = new Set<string>();
+    const out: Done[] = [];
+    for (const e of this.mine()) {
+      // One row per thing: five saves of the same piece in a minute are one change to it.
+      const key = e.entityType + ':' + e.entityId;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const id = sameId(e.entityId);
+      const piece = e.entityType === 'WorkItem' ? pieces.get(id) : undefined;
+      const link = e.entityType === 'ShareLink' ? links.get(id) : undefined;
+      const note = e.entityType === 'Feedback' ? notes.get(id) : undefined;
+      out.push({
+        key: String(e.sequence),
+        icon: ACTIVITY_ICON[e.entityType] ?? 'pencil',
+        title: piece?.title ?? link?.label ?? (note ? `Feedback from ${note.content.authorName || 'someone'}` : null) ?? ACTIVITY_NAME[e.entityType] ?? this.words(e.entityType),
+        sub: this.what(e),
+        at: e.at,
+        link: piece && e.action !== 'Deleted' ? ['/admin/work', piece.id] : link ? ['/admin/share-links', link.id] : note ? ['/admin/feedback', note.content.id] : undefined
+      });
+      if (out.length === 5) break;
+    }
+    return out;
+  });
+
+  /** The pieces by their last change, newest first: the six the owner most likely means. */
+  readonly recent = computed(() => [...(this.work()?.items ?? [])]
+    .sort((a, b) => (b.updatedAt ?? b.publishedAt ?? '').localeCompare(a.updatedAt ?? a.publishedAt ?? ''))
+    .slice(0, 6));
+
+  constructor() {
+    void this.load();
+    whileWatched(() => void this.load());
+  }
+
+  refresh(): void { void this.load(); }
+
+  thumb(key: string): string { return this.api.mediaUrl(key); }
+  sessions(n: number): string { return count(n, 'session'); }
+  opens(n: number): string { return count(n, 'open'); }
+  tries(n: number): string { return count(n, 'try', 'tries'); }
+
+  /** The face a piece belongs to: the profession whose disciplines it shares, by its short name. */
+  face(p: Piece): string {
+    const own = new Set(p.disciplineIds);
+    const f = this.professions().find(x => x.disciplineIds.some(d => own.has(d)));
+    return f ? (f.shortLabel || f.title) : '—';
+  }
+
+  stateLabel(p: Piece): string {
+    if (p.state === 'Published') return 'Published';
+    if (p.state === 'Archived') return 'Archived';
+    if (p.scheduledPublishAt) return `Scheduled · ${this.shortWhen(p.scheduledPublishAt)}`;
+    return 'Draft';
+  }
+
+  stateClass(p: Piece): string {
+    if (p.state === 'Published') return 'state--published';
+    if (p.state === 'Archived') return 'state--archived';
+    return p.scheduledPublishAt ? 'state--scheduled' : 'state--draft';
+  }
+
+  updated(p: Piece): string {
+    const at = p.updatedAt ?? p.publishedAt;
+    if (!at) return '—';
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diff = Math.round((day(new Date()) - day(new Date(at))) / 864e5);
+    if (diff === 0) return 'today';
+    if (diff === 1) return 'yesterday';
+    return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+
+  /** The piece's own page among the thirty days' most visited, else a dash: fewer than the tenth. */
+  views(p: Piece): string {
+    if (p.state !== 'Published') return '—';
+    const hit = this.visits()?.topPages.find(e => e.key === `/work/${p.slug}`);
+    return hit ? hit.count.toLocaleString('en-GB') : '—';
+  }
+
+  /** "2 h", "3 d", "now" - the age of a row, short enough for its column. */
+  ago(at: string): string {
+    const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
+    if (s < 60) return 'now';
+    if (s < 3600) return `${Math.floor(s / 60)} min`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h`;
+    if (s < 86400 * 30) return `${Math.floor(s / 86400)} d`;
+    return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+
+  private agoWords(at: string): string {
+    const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${count(Math.floor(s / 60), 'minute')} ago`;
+    if (s < 86400) return `${count(Math.floor(s / 3600), 'hour')} ago`;
+    if (s < 86400 * 2) return 'yesterday';
+    if (s < 86400 * 30) return `${Math.floor(s / 86400)} days ago`;
+    return `on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+  }
+
+  /** "Friday 10:00" within the week, else "12 October 10:00". */
+  private when(at: string): string {
+    const d = new Date(at);
+    const soon = d.getTime() - Date.now() < 6 * 864e5;
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return soon ? `${d.toLocaleDateString('en-GB', { weekday: 'long' })} ${time}`
+      : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} ${time}`;
+  }
+
+  private shortWhen(at: string): string {
+    const d = new Date(at);
+    const soon = d.getTime() - Date.now() < 6 * 864e5;
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return soon ? `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`
+      : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`;
+  }
+
+  /** A write the owner meant: anything but a change to bookkeeping columns alone. */
+  private meant(e: AuditEntry): boolean {
+    if (e.action !== 'Modified') return true;
+    return (e.changedProperties ?? '').split(',').map(c => c.trim()).some(c => c && !QUIET_COLUMNS.has(c));
+  }
+
+  /** "Changed: title, summary" - the columns that moved, in words, the bookkeeping ones left out. */
+  private what(e: AuditEntry): string {
+    if (e.action === 'Added') return 'Created';
+    if (e.action === 'Deleted') return 'Deleted';
+    const cols = (e.changedProperties ?? '').split(',').map(c => c.trim()).filter(c => c && !QUIET_COLUMNS.has(c)).map(c => this.words(c.replace(/^_+/, '')).toLowerCase());
+    const unique = [...new Set(cols)];
+    if (!unique.length) return 'Changed';
+    return 'Changed: ' + (unique.length > 4 ? unique.slice(0, 4).join(', ') + ` and ${unique.length - 4} more` : unique.join(', '));
+  }
+
+  private words(name: string): string {
+    const spaced = name.replace(/Json$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
+    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+  }
+
+  /** The error's first line, whole - the row wraps it rather than cutting it. */
+  private firstLine(text: string): string {
+    return text.split('\n')[0].trim();
+  }
+
+  /** Every calendar day of a summary's window, oldest first, a day with no row counted as nought. */
+  private days(v: VisitSummary | null): { date: string; visits: number }[] {
     if (!v) return [];
     const byDate = new Map(v.series.map(d => [d.date, d.visits]));
     const out: { date: string; visits: number }[] = [];
@@ -355,30 +640,15 @@ export class AdminOverview {
       day.setUTCDate(day.getUTCDate() + 1);
     }
     return out;
-  });
-  readonly peak = computed(() => Math.max(0, ...this.calendar().map(d => d.visits)));
-  /** The day in the middle of the window, for the axis's third label. */
-  readonly middle = computed(() => {
-    const days = this.calendar();
-    return days.length > 2 ? days[Math.floor(days.length / 2)].date : null;
-  });
-  readonly dwell = computed(() => {
-    const ms = this.visits()?.avgDwellMs ?? 0;
-    return ms ? `${Math.round(ms / 1000)} s on average` : 'no time recorded yet';
-  });
-
-  constructor() {
-    void this.load();
-    whileWatched(() => void this.load());
   }
 
-  refresh(): void { void this.load(); }
-
-  /** A day's height as a share of the busiest day's. */
-  share(visits: number): number { return this.peak() ? visits / this.peak() : 0; }
-
-  sessions(n: number): string { return count(n, 'session'); }
-  pieces(n: number | undefined): string { return count(n, 'piece'); }
+  private async retry(m: Parked): Promise<void> {
+    if (this.retrying()) return;
+    this.retrying.set(true);
+    try { await firstValueFrom(this.system.retryOutbox(m.messageId)); } catch { /* the row stays; the delivery screen says why */ }
+    finally { this.retrying.set(false); }
+    await this.load();
+  }
 
   /**
    * Every part at once. Each keeps what it last showed until its new answer arrives, so a
@@ -387,19 +657,34 @@ export class AdminOverview {
   private async load(): Promise<void> {
     const id = this.session.portfolio()?.id;
     if (!id) return;
+    const admin = await this.access.check().catch(() => false);
+    this.admin.set(admin);
     const part = <T>(k: Part, call: Observable<T>, into: (v: T) => void) =>
       firstValueFrom(call).then(
         v => { into(v); this.failed.update(f => ({ ...f, [k]: false })); },
         () => this.failed.update(f => ({ ...f, [k]: true })));
-    await Promise.all([
-      part('visits', this.http.get<VisitSummary>(`${this.base}/portfolios/${id}/visits/summary`, { params: new HttpParams().set('days', 30) }), v => this.visits.set(v)),
-      part('feedback', this.http.get<Page<Feedback>>(`${this.base}/portfolios/${id}/feedback`, { params: new HttpParams().set('status', 'Pending').set('size', 5) }), v => this.pending.set(v)),
+    const visits = (days: number) => this.http.get<VisitSummary>(`${this.base}/portfolios/${id}/visits/summary`, { params: new HttpParams().set('days', days) });
+    const pieces = (state: string | null, size: number) => {
+      let params = new HttpParams().set('page', 1).set('size', size);
+      if (state) params = params.set('state', state);
+      return this.http.get<Pieces>(`${this.base}/portfolios/${id}/work`, { params });
+    };
+    const calls: Promise<void>[] = [
+      part('visits', visits(30), v => this.visits.set(v)),
+      part('visits', visits(60), v => this.window.set(v)),
+      part('feedback', this.http.get<{ items: Feedback[]; totalCount: number }>(`${this.base}/portfolios/${id}/feedback`, { params: new HttpParams().set('status', 'Pending').set('size', 20) }), v => this.pending.set(v)),
       part('links', this.http.get<ShareLink[]>(`${this.base}/portfolios/${id}/share-links`), v => this.links.set(v)),
-      part('work', this.api.work(id, 1, 1), v => this.work.set(v)),
+      part('work', pieces(null, 50), v => this.work.set(v)),
       // Counted on the server by state, so archived pieces are not drafts and no page limit hides one.
-      part('work', this.api.work(id, 1, 1, { state: 'Draft' }), v => this.drafts.set(v)),
+      part('work', pieces('Draft', 1), v => this.drafts.set(v.totalCount)),
+      part('work', pieces('Published', 1), v => this.published.set(v.totalCount)),
       part('chats', this.studio.conversations(id, 200), v => this.chats.set(v)),
-      part('insights', this.studio.insights(id, null), v => this.insights.set(v))
-    ]);
+      firstValueFrom(this.api.portfolio(id)).then(p => this.professions.set(p.content.professions ?? []), () => { /* the face column says a dash */ })
+    ];
+    if (admin) {
+      calls.push(part('delivery', this.system.outbox('parked', 1, 5), v => this.parked.set(v)));
+      calls.push(part('activity', this.system.audit({}, 1, 100), v => this.audit.set(v.items)));
+    }
+    await Promise.all(calls);
   }
 }

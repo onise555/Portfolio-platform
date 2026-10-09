@@ -151,23 +151,27 @@ used from `--step-3` up and the text cut below.
 
 ## 6. Colour
 
-White paper, ink, and one cobalt. The accent is the only colour in the system that is not a
-neutral, and it is scarce on purpose: a link, the current page's dot in the island, the focus
-ring, a filled control under white text. These are the values the browser renders:
+White paper, cool ink, and one cobalt. The greys carry a trace of the cobalt, so they read as
+chosen rather than default; the accent is still the only colour that is not a neutral, and it
+is scarce on purpose: a link, the current page's dot in the island, the focus ring, a filled
+control under white text. These are the values the browser renders (the design sheet's v12
+palette, "ink"):
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--folio-bg` | `#FFFFFF` white | `#0A0A0A` | The page |
-| `--folio-surface` | `#FFFFFF` | `#111111` | Cards, the island header over content |
-| `--folio-raised` | `#F4F4F4` | `#1A1A1A` | Hover, chips, skeletons, the ground a cover arrives on |
-| `--folio-text-title` | `#0A0A0A` | `#F5F5F5` | Headings, names. 19.8:1 light, 18.2:1 dark |
-| `--folio-text` | `#262626` | `#D6D6D6` | Ink. 15.1:1 light, 13.6:1 dark |
-| `--folio-text-muted` | `#5F5F5F` | `#A3A3A3` | Metadata. 6.4:1 light, 7.8:1 dark |
-| `--folio-accent` | `#1A4FD6` cobalt | `#7FA6FF` | 6.7:1 light, 8.3:1 dark |
-| `--folio-signal` | `#1B9C5B` | `#3FD58A` | The dot that says "available": a mark, never text |
-| `--folio-error` | `#C62828` | `#FF6B6B` | A field's error edge and message. 5.6:1 light, 7.1:1 dark |
-| `--folio-border` | `#E4E4E4` | `#242424` | Hairlines only |
-| `--folio-edge` | `#CFCFCF` | `#363636` | The edge of a control - button, field, chip, brand tile - a step darker than a hairline, so it reads as pressable before the pointer reaches it |
+| `--folio-bg` | `#FFFFFF` white | `#0B0C10` | The page |
+| `--folio-ground` | `#F5F6F8` | `#0F1116` | A solid panel ground: the admin rail, a soft panel, a band of facts |
+| `--folio-surface` | `#FFFFFF` | `#15171E` | Cards, the island header over content |
+| `--folio-raised` | `#EEF0F3` | `#1E2129` | Hover, chips, skeletons, the ground a cover arrives on |
+| `--folio-text-title` | `#0B0C0F` | `#F4F5F8` | Headings, names. 19.6:1 light, 17.9:1 dark |
+| `--folio-text` | `#23252B` | `#D2D5DC` | Ink. 15.3:1 light, 13.3:1 dark |
+| `--folio-text-muted` | `#575C68` | `#A0A5B1` | Metadata. 6.7:1 light, 7.9:1 dark |
+| `--folio-text-faint` | `#646974` | `#878D9A` | Meta, dates, captions. 5.5:1 light, 5.9:1 dark; 4.8:1 on raised |
+| `--folio-accent` | `#1D4ED8` cobalt | `#8AB0FF` | 6.7:1 light, 9.1:1 dark |
+| `--folio-signal` | `#15803D` | `#3DD68C` | The dot that says "available": a mark, never text |
+| `--folio-error` | `#C62828` | `#FF6B6B` | A field's error edge and message. 5.6:1 light, 7.0:1 dark |
+| `--folio-border` | `#E2E4E9` | `#272A33` | Hairlines only |
+| `--folio-edge` | `#CDD1D9` | `#363A46` | The edge of a control - button, field, chip, brand tile - a step darker than a hairline, so it reads as pressable before the pointer reaches it |
 
 The accent appears where a reader needs it and nowhere else: a link, the current page's dot,
 the focus ring, and a filled control (`--folio-accent-solid` under `--folio-on-accent`). In a
@@ -177,7 +181,7 @@ band that wants weight goes dark instead.
 Every text token clears WCAG AA on both grounds - the ratios above are computed from these
 values, not asserted - and a guardrail reads this table against `tokens.css` so the two cannot
 disagree again. The two marks that are not text, the availability dot and a field's edge under
-the pointer (`--folio-control`, 3.5:1 light, 3.9:1 dark), clear the 3:1 the standard asks of a
+the pointer (`--folio-control`, 3.5:1 light, 3.8:1 dark), clear the 3:1 the standard asks of a
 component. The domain refuses to persist a `ThemePalette` that fails contrast, so a runtime theme
 that broke this could not be saved.
 

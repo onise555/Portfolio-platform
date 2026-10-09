@@ -1,8 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
+import { passkeysSupported } from '../account/webauthn';
 import { AuthApi, TOO_MANY } from './auth-api';
 import { AuthFrame, GATE_STYLES } from './auth-frame';
 
@@ -13,8 +15,8 @@ import { AuthFrame, GATE_STYLES } from './auth-frame';
  * The link works once and expires; it opens the reset screen at `/reset-password`.
  *
  * The API cannot tell a signed-out visitor whether this server can send email at all, so the
- * sent message says what to do when nothing arrives: a passkey still works, and an administrator
- * can set a password. The address typed on the sign-in page comes along in `?email=`.
+ * form says up front what still works when nothing arrives: a passkey, or a recovery code. The
+ * address typed on the sign-in page comes along in `?email=`.
  *
  * Two homes: its own route, in the frame; and `embedded` on the back of the sign-in card, where
  * "Back to sign in" turns the card back round (`backToSignIn`) and `prefill` brings the address
@@ -22,39 +24,46 @@ import { AuthFrame, GATE_STYLES } from './auth-frame';
  */
 @Component({
   selector: 'folio-admin-forgot',
-  imports: [RouterLink, AuthFrame, NgTemplateOutlet],
+  imports: [RouterLink, AuthFrame, NgTemplateOutlet, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <ng-template #gate>
-      <form class="gate__form panel" (submit)="$event.preventDefault(); send()" novalidate>
+      <form class="gate__form" (submit)="$event.preventDefault(); send()" novalidate>
         <header class="gate__head">
           <h1 class="gate__title">Forgot your password?</h1>
-          @if (!sent()) { <p class="screen__lead">The address you sign in with. A link to set a new password goes there.</p> }
+          @if (!sent()) { <p class="gate__lead">Enter the email you sign in with. If it is an owner here, a link arrives within a minute and works for one hour.</p> }
         </header>
         @if (sent()) {
-          <p class="note note--ok gate__done" role="status">If {{ email() }} has an account, a link to set a new password is on its way. It works once and expires within the hour.</p>
-          <p class="field__help">Nothing after a few minutes? Look in the spam folder. If this site has no email set up, no message will come: sign in with a passkey instead, or ask an administrator to set a new password for you.</p>
+          <p class="gate__done" role="status"><folio-icon name="check" /><span>If {{ email() }} has an account, a link to set a new password is on its way. It works once and expires within the hour.</span></p>
+          <p class="gate__hint">Nothing after a few minutes? Look in the spam folder. If this site has no email set up, no message will come: sign in with a passkey or a recovery code instead, or ask an administrator to set a new password for you.</p>
           @if (embedded()) {
             <button class="button gate__submit" type="button" (click)="backToSignIn.emit()">Back to sign in</button>
           } @else {
             <a class="button gate__submit" routerLink="/admin/login">Back to sign in</a>
           }
-          <div class="gate__ways">
-            <button class="gate__link gate__link--button" type="button" (click)="sent.set(false)">Use another address</button>
+          <div class="gate__links">
+            <button class="gate__link" type="button" (click)="sent.set(false)">Use another address</button>
           </div>
         } @else {
-          <label class="field"><span class="field__label">Email</span>
-            <input class="input" type="email" required autocomplete="username" [attr.autofocus]="embedded() ? null : ''" [value]="email()" (input)="email.set(asInput($event).value)" /></label>
-          @if (problem(); as p) { <p class="note note--bad gate__problem" role="alert">{{ p }}</p> }
-          <button class="button gate__submit" type="submit" [disabled]="busy() || !email().includes('@')" [attr.aria-busy]="busy() || null">{{ busy() ? 'Sending…' : 'Send the link' }}</button>
-          <div class="gate__ways">
+          <div class="field">
+            <label class="field__label" for="forgot-email">Email</label>
+            <input id="forgot-email" class="input" type="email" required autocomplete="username" [attr.autofocus]="embedded() ? null : ''"
+                   [value]="email()" (input)="email.set(asInput($event).value)" [attr.aria-describedby]="problem() ? 'forgot-problem' : null" />
+            @if (problem(); as p) { <p class="gate__err" id="forgot-problem" role="alert">{{ p }}</p> }
+          </div>
+          <button class="button gate__submit" type="submit" [disabled]="busy() || !email().includes('@')" [attr.aria-busy]="busy() || null">
+            {{ busy() ? 'Sending…' : 'Send the link' }}@if (!busy()) { <folio-icon name="arrow" /> }
+          </button>
+          <div class="gate__links">
             @if (embedded()) {
-              <button class="gate__link gate__link--button" type="button" (click)="backToSignIn.emit()">Back to sign in</button>
+              <button class="gate__link" type="button" (click)="backToSignIn.emit()">← Back to sign in</button>
+              @if (passkeys) { <button class="gate__link" type="button" (click)="backToSignIn.emit()">Use a passkey instead</button> }
             } @else {
-              <a class="gate__link" routerLink="/admin/login">Back to sign in</a>
+              <a class="gate__link" routerLink="/admin/login">← Back to sign in</a>
             }
           </div>
+          <p class="gate__hint">No email set up on this site? A passkey or a recovery code still gets you in.</p>
         }
       </form>
     </ng-template>
@@ -65,7 +74,7 @@ import { AuthFrame, GATE_STYLES } from './auth-frame';
       <folio-auth-frame><ng-container *ngTemplateOutlet="gate" /></folio-auth-frame>
     }
   `,
-  styles: [GATE_STYLES]
+  styles: [GATE_STYLES, `.gate__done folio-icon { flex: none; margin-block-start: 2px; color: var(--admin-ok); font-size: 16px; }`]
 })
 export class ForgotPassword {
   private readonly api = inject(AuthApi);
@@ -76,6 +85,8 @@ export class ForgotPassword {
   readonly prefill = input<string | null>(null);
   readonly backToSignIn = output<void>();
 
+  /** On the card's back, the passkey is one turn away: the front has its button. */
+  readonly passkeys = passkeysSupported();
   readonly email = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('email') ?? '');
   readonly busy = signal(false);
   readonly sent = signal(false);

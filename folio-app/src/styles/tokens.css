@@ -14,30 +14,32 @@
   /* Light unless the document asks for the night: native controls follow the same choice. */
   color-scheme: light;
   /* ---- colour: ink on paper, one accent ---------------------------------------------------
-     Black is the identity - the name, the headings, the one filled button, the night - and the
-     greys between are neutral with no hue, so no tint competes with a photograph. One accent,
+     Ink is the identity - the name, the headings, the one filled button, the night - and the
+     greys between carry a trace of the cobalt (cool ink), so they read as chosen rather than
+     default and still give a photograph the colour. One accent,
      cobalt, only where something answers: a link, the current page's dot, focus. One signal, the
      green of "available". Text is four inks, title to faint; every pair measured (WCAG AA) on
      white and on raised. */
   --folio-bg: #FFFFFF;
+  --folio-ground: #F5F6F8;          /* a solid panel ground: the admin rail, a soft panel, the facts band */
   --folio-surface: #FFFFFF;
-  --folio-raised: #F4F4F4;          /* hover, chips, skeletons, the ground of a cover arriving */
-  --folio-sunk: #EBEBEB;
-  --folio-border: #E4E4E4;          /* hairlines between things (decorative) */
-  --folio-edge: #CFCFCF;            /* the edge of a thing you can press: button, field, chip, brand tile */
-  --folio-control: #8A8A8A;         /* the edge of a field under the pointer: 3.4:1 */
-  --folio-text-title: #0A0A0A;      /* headings, names */
-  --folio-text: #262626;            /* reading text */
-  --folio-text-muted: #5F5F5F;      /* secondary lines */
-  --folio-text-faint: #6E6E6E;      /* meta, dates, captions */
-  --folio-accent: #1A4FD6;          /* cobalt - the one accent: a link, the current page's dot, focus: 6.7:1 */
-  --folio-accent-solid: #1A4FD6;    /* the same as a filled control under white text */
-  --folio-accent-soft: #EAF0FF;     /* the focus halo, a quiet accent ground */
-  --folio-accent-2: #5F5F5F;
-  --folio-horizon: #1A4FD6;
-  --folio-horizon-glow: #1B9C5B;    /* the dot that says "available" */
-  --folio-signal: #1B9C5B;
-  --folio-focus: #1A4FD6;
+  --folio-raised: #EEF0F3;          /* hover, chips, skeletons, the ground of a cover arriving */
+  --folio-sunk: #E4E7EB;
+  --folio-border: #E2E4E9;          /* hairlines between things (decorative) */
+  --folio-edge: #CDD1D9;            /* the edge of a thing you can press: button, field, chip, brand tile */
+  --folio-control: #858A95;         /* the edge of a field under the pointer: 3.5:1 */
+  --folio-text-title: #0B0C0F;      /* headings, names */
+  --folio-text: #23252B;            /* reading text */
+  --folio-text-muted: #575C68;      /* secondary lines */
+  --folio-text-faint: #646974;      /* meta, dates, captions */
+  --folio-accent: #1D4ED8;          /* cobalt - the one accent: a link, the current page's dot, focus: 6.7:1 */
+  --folio-accent-solid: #1D4ED8;    /* the same as a filled control under white text */
+  --folio-accent-soft: #E8EEFF;     /* the focus halo, a quiet accent ground */
+  --folio-accent-2: #575C68;
+  --folio-horizon: #1D4ED8;
+  --folio-horizon-glow: #15803D;    /* the dot that says "available" */
+  --folio-signal: #15803D;
+  --folio-focus: #1D4ED8;
 
   /* ---- type: a major third (1.25), so five steps stay within reading distance -----
      Body 16-17px, headings from 20 to 48. Nothing on a page is larger than the name. */
@@ -126,33 +128,35 @@
 /*
  * Dark is not a toggle. The system preference picks it; a theme from the API that defines its own
  * dark palette overrides these through the same properties. Every pair here clears WCAG AA on
- * both grounds - text 16.9:1, muted 6.7:1, accent 5.8:1 on the page - measured, not assumed,
+ * both grounds - text 13.3:1, muted 7.9:1, accent 9.1:1 on the page - measured, not assumed,
  * because the domain refuses to store a theme that fails and the built-in default should not be
- * the one exception. Neutral black and white, no hue: the pictures carry the colour.
+ * the one exception. Four surfaces (bg, ground, surface, raised) a step apart, so a panel, a card
+ * and a hover can be told apart at night as they are by day.
  */
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --folio-bg: #0A0A0A;
-    --folio-surface: #111111;
-    --folio-raised: #1A1A1A;
-    --folio-sunk: #000000;
-    --folio-border: #242424;
-    --folio-edge: #363636;          /* a control lifts off the surface before the pointer reaches it */
-    --folio-control: #6E6E6E;       /* 3.7:1 on surface */
-    --folio-text-title: #F5F5F5;    /* 18.2:1 */
-    --folio-text: #D6D6D6;          /* 13.6:1 */
-    --folio-text-muted: #A3A3A3;    /* 7.9:1 */
-    --folio-text-faint: #8A8A8A;    /* 5.7:1 */
-    --folio-accent: #7FA6FF;        /* cobalt at night: 8.3:1 */
-    --folio-accent-solid: #7FA6FF;
-    --folio-accent-soft: #15233F;
-    --folio-accent-2: #A3A3A3;
-    --folio-horizon: #7FA6FF;
-    --folio-horizon-glow: #3FD58A;
-    --folio-signal: #3FD58A;
-    --folio-focus: #7FA6FF;
-    --folio-on-accent: #0A0A0A;
-    --folio-error: #FF6B6B;         /* 7.1:1 */
+    --folio-bg: #0B0C10;
+    --folio-ground: #0F1116;
+    --folio-surface: #15171E;
+    --folio-raised: #1E2129;
+    --folio-sunk: #06070A;
+    --folio-border: #272A33;
+    --folio-edge: #363A46;          /* a control lifts off the surface before the pointer reaches it */
+    --folio-control: #6F7482;       /* 3.8:1 on the page */
+    --folio-text-title: #F4F5F8;    /* 17.9:1 */
+    --folio-text: #D2D5DC;          /* 13.3:1 */
+    --folio-text-muted: #A0A5B1;    /* 7.9:1 */
+    --folio-text-faint: #878D9A;    /* 5.9:1 */
+    --folio-accent: #8AB0FF;        /* cobalt at night: 9.1:1 */
+    --folio-accent-solid: #8AB0FF;
+    --folio-accent-soft: #172644;
+    --folio-accent-2: #A0A5B1;
+    --folio-horizon: #8AB0FF;
+    --folio-horizon-glow: #3DD68C;
+    --folio-signal: #3DD68C;
+    --folio-focus: #8AB0FF;
+    --folio-on-accent: #0B0C10;
+    --folio-error: #FF6B6B;         /* 7.0:1 */
     /* At night edges replace shadows: a card has none, a floating thing a deep, quiet one. */
     --folio-shadow-card: 0 0 0 1px var(--folio-border);
     --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
@@ -175,27 +179,28 @@
  * once (the glass panel) are re-declared for the band in styles.css.
  */
 .folio-band-dark, [data-band='dark'] {
-  --folio-bg: #0A0A0A;
-  --folio-surface: #111111;
-  --folio-raised: #1A1A1A;
-  --folio-sunk: #000000;
-  --folio-border: #242424;
-  --folio-edge: #363636;
-  --folio-control: #6E6E6E;       /* 3.7:1 on surface */
-  --folio-text-title: #F5F5F5;    /* 18.2:1 */
-  --folio-text: #D6D6D6;          /* 13.6:1 */
-  --folio-text-muted: #A3A3A3;    /* 7.9:1 */
-  --folio-text-faint: #8A8A8A;    /* 5.7:1 */
-  --folio-accent: #7FA6FF;
-  --folio-accent-solid: #7FA6FF;
-  --folio-accent-soft: #15233F;
-  --folio-accent-2: #A3A3A3;
-  --folio-horizon: #7FA6FF;
-  --folio-horizon-glow: #3FD58A;
-  --folio-signal: #3FD58A;
-  --folio-focus: #7FA6FF;
-  --folio-on-accent: #0A0A0A;
-  --folio-error: #FF6B6B;         /* 7.1:1 */
+  --folio-bg: #0B0C10;
+  --folio-ground: #0F1116;
+  --folio-surface: #15171E;
+  --folio-raised: #1E2129;
+  --folio-sunk: #06070A;
+  --folio-border: #272A33;
+  --folio-edge: #363A46;
+  --folio-control: #6F7482;       /* 3.8:1 on the page */
+  --folio-text-title: #F4F5F8;    /* 17.9:1 */
+  --folio-text: #D2D5DC;          /* 13.3:1 */
+  --folio-text-muted: #A0A5B1;    /* 7.9:1 */
+  --folio-text-faint: #878D9A;    /* 5.9:1 */
+  --folio-accent: #8AB0FF;
+  --folio-accent-solid: #8AB0FF;
+  --folio-accent-soft: #172644;
+  --folio-accent-2: #A0A5B1;
+  --folio-horizon: #8AB0FF;
+  --folio-horizon-glow: #3DD68C;
+  --folio-signal: #3DD68C;
+  --folio-focus: #8AB0FF;
+  --folio-on-accent: #0B0C10;
+  --folio-error: #FF6B6B;         /* 7.0:1 */
   --folio-shadow-card: 0 0 0 1px var(--folio-border);
   --folio-shadow-float: 0 0 0 1px var(--folio-border), 0 16px 40px -16px rgb(0 0 0 / 0.6);
   color-scheme: dark;

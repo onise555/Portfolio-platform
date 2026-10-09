@@ -13,14 +13,14 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 240 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 241 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
 - **Domain**: 209 types, 72 enums. Twenty-three aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 282 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Application**: 283 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 302 Minimal API endpoints, 594 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 303 Minimal API endpoints, 594 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -82,30 +82,32 @@ The frontend surfaces these, it never duplicates the check.
 
 ## Design decisions already made
 
-- One family, Bricolage Grotesque, in every role — its optical-size axis makes it a text cut
-  at 16px and a display cut at 48px — with Noto Sans Georgian by `unicode-range` so an English
-  headline and a Georgian one sit on the same line at the same size. JetBrains Mono inside code
-  blocks only, never as a label. See `folio-app/src/styles/typography.css`. The earlier
-  display-serif-over-sans pairing on warm paper was the generic default of generated tooling
-  and was replaced for that reason.
-- Grey paper `#F4F4F2`, ink `#161616`, hairlines `#DDDDD8`, one accent `#C8102E` — the beacon
-  red from the Signal Loss cover (5.3:1). These are read from `folio-app/src/styles/tokens.css`,
-  which is the only place they are decided. Dark mode: `#111111` / `#ECECE8` / `#FF4D57`.
-- Type is a major third: body 16–17px, section headings 23–25px, page titles 34–40px, the name
-  42–52px. Nothing on a page is larger than the name. No tracked capitals, no monospace labels,
-  no arrows on links: those are template chrome, not design.
-- Reading column 62ch. Spacing on an 8px rhythm, nothing between steps.
-- Index rows instead of card grids on the public site. Hover: underline sweeps left to right,
-  siblings drop to 44% opacity.
-- One motion idea: content rises 14px over 700ms, 60ms stagger. Transform and opacity only.
-- No breadcrumbs (three levels total), no skill percentage bars (the API returns a level),
-  no carousels on the home page, no cookie banner (nothing to consent to).
+- The design sheet is the reference for every screen: `docs/design/template.html`, built by
+  `docs/design/v13.py` over v12 and published as the Folio design artifact. Its measurements
+  (sizes, gaps, radii, breakpoints) are the ones the app uses; nothing older is.
+- Geist in every role, Geist Mono for meta labels and code, Noto Sans Georgian by
+  `unicode-range` for Georgian. A meta label is mono, 11.5-12.5px, tracked capitals in Latin and
+  none in Georgian (Georgian has no case). See `folio-app/src/styles/typography.css`.
+- Cool ink on white paper and one cobalt: page `#FFFFFF`, ground `#F5F6F8`, ink `#0B0C0F`, text
+  `#23252B`, hairline `#E2E4E9`, control edge `#CDD1D9`, accent `#1D4ED8`, signal `#15803D`.
+  Dark: page `#0B0C10`, surface `#15171E`, ink `#F4F5F8`, accent `#8AB0FF`. Decided in
+  `folio-app/src/styles/tokens.css` and tabulated in FRONTEND-DESIGN section 6; a guardrail holds
+  the two together.
+- Navigation words stay English on the Georgian site (Work, About, Contact, Menu, EN/KA,
+  Throughlines). Numbers, dates and units stay Latin.
+- Nothing scrolls sideways (a phone reads a table as cards) and nothing is cut with an ellipsis.
+  A control is 44px; a small one is 36 with a 44px hit area.
+- The admin: a 240px rail on the ground colour (64px of icons on a tablet, a full-screen menu on
+  a phone), a 56px top bar with the path, Jump to and the bell, the screen at most 1120 wide.
+- Every screen is checked at phone, tablet and laptop widths, light and dark, English and
+  Georgian, before it is called done.
+- No skill percentage bars (the API returns a level), no carousels on the home page, no cookie
+  banner (nothing to consent to).
 
 ## Naming
 
-`/work` not `/projects`. `/method` not `/about`. "References" not "Testimonials".
-"Cost" not "Trade-offs". Contact is not in the nav; the email is the footer at display size.
-No exclamation marks. Errors name the cause and the remedy in one sentence.
+`/work` not `/projects`. "References" not "Testimonials" on the public site. "Cost" not
+"Trade-offs". No exclamation marks. Errors name the cause and the remedy in one sentence.
 
 ## Which plan to follow
 

@@ -8,7 +8,9 @@ import { AccountApi, CeremonyStart } from './account-api';
 import { assertionJson, ceremonyMessage, passkeysSupported, toRequestOptions } from './webauthn';
 
 /**
- * "Sign in with a passkey" - one button, for the sign-in page to host.
+ * "Use a passkey" - one button (or, on a phone, one link in the row under the form), for the
+ * sign-in page to host. Its problem goes to the page through `failed`, which says it under the
+ * form where every other refusal is said.
  *
  * The begin call names no account (the authenticator says who it is, so nobody can probe which
  * addresses exist), the device signs the challenge, and complete sets the same cookie the
@@ -28,17 +30,25 @@ import { assertionJson, ceremonyMessage, passkeysSupported, toRequestOptions } f
   styleUrl: '../admin.css',
   template: `
     @if (supported) {
-      <div class="pk">
+      @if (look() === 'link') {
+        <button class="pk__link" type="button" (click)="signIn()" [disabled]="busy()">{{ busy() ? 'Waiting…' : 'Passkey' }}</button>
+      } @else {
         <button class="button button--quiet pk__button" type="button" (click)="signIn()" [disabled]="busy()">
-          {{ busy() ? 'Waiting for the device…' : 'Sign in with a passkey' }}
+          {{ busy() ? 'Waiting for the device…' : 'Use a passkey' }}
         </button>
-        @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
-      </div>
+      }
     }
   `,
   styles: `
-    .pk { display: grid; gap: var(--folio-space-2); }
+    :host { display: contents; }
     .pk__button { justify-content: center; inline-size: 100%; }
+    .pk__link {
+      display: inline-flex; align-items: center; min-block-size: 24px; padding: 0; border: 0; background: none;
+      font: inherit; font-size: 14px; font-weight: 500; color: var(--folio-text-title); cursor: pointer;
+      transition: color var(--folio-duration-small) var(--folio-ease);
+    }
+    .pk__link:hover { color: var(--folio-accent); }
+    .pk__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
   `
 })
 export class PasskeySignIn {
@@ -47,7 +57,11 @@ export class PasskeySignIn {
 
   /** Offer passkeys in the email field's autofill as well as on the button. */
   readonly conditional = input(false);
+  /** A full-width button, or a word in a row of links. */
+  readonly look = input<'button' | 'link'>('button');
   readonly signedIn = output<CurrentUser>();
+  /** What went wrong, for the page to say; null when a new attempt starts. */
+  readonly failed = output<string | null>();
 
   readonly supported = passkeysSupported();
   readonly busy = signal(false);
@@ -65,20 +79,20 @@ export class PasskeySignIn {
     this.quiet?.abort();
     this.quiet = null;
     this.busy.set(true);
-    this.problem.set(null);
+    this.report(null);
     try {
       const start = await firstValueFrom(this.account.beginPasskeySignIn());
       let credential: PublicKeyCredential | null;
       try {
         credential = (await navigator.credentials.get({ publicKey: toRequestOptions(start.optionsJson) })) as PublicKeyCredential | null;
       } catch (ceremony) {
-        this.problem.set(ceremonyMessage(ceremony));
+        this.report(ceremonyMessage(ceremony));
         return;
       }
-      if (!credential) { this.problem.set('No passkey was chosen.'); return; }
+      if (!credential) { this.report('No passkey was chosen.'); return; }
       await this.complete(start, credential);
     } catch (e) {
-      this.problem.set(this.say(e as ApiProblem));
+      this.report(this.say(e as ApiProblem));
     } finally {
       this.busy.set(false);
     }
@@ -107,11 +121,11 @@ export class PasskeySignIn {
     if (!credential || quiet.signal.aborted) return;
 
     this.busy.set(true);
-    this.problem.set(null);
+    this.report(null);
     try {
       await this.complete(start, credential);
     } catch (e) {
-      this.problem.set(this.say(e as ApiProblem));
+      this.report(this.say(e as ApiProblem));
     } finally {
       this.busy.set(false);
     }
@@ -124,6 +138,12 @@ export class PasskeySignIn {
     }));
     await this.session.begin(me);
     this.signedIn.emit(me);
+  }
+
+  /** Keeps the problem and hands it to the page. */
+  private report(text: string | null): void {
+    this.problem.set(text);
+    this.failed.emit(text);
   }
 
   private say(p: ApiProblem): string {

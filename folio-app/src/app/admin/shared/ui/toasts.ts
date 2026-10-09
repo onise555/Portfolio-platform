@@ -60,7 +60,7 @@ export class Toasts {
       @for (t of toasts.list(); track t.id) {
         <li class="toast" [class.toast--bad]="t.tone === 'bad'" (mouseenter)="toasts.hold(t.id)" (mouseleave)="toasts.release(t.id)"
             (focusin)="toasts.hold(t.id)" (focusout)="toasts.release(t.id)">
-          <span class="toast__dot" aria-hidden="true"></span>
+          <folio-icon class="toast__i" [name]="t.tone === 'bad' ? 'alert' : 'check'" />
           <span class="toast__text">{{ t.text }}</span>
           @if (t.action; as a) {
             <button class="toast__act" type="button" (click)="a.run(); toasts.dismiss(t.id)">{{ a.label }}</button>
@@ -77,29 +77,29 @@ export class Toasts {
       margin: 0; padding: 0; list-style: none; pointer-events: none;
     }
     @media (min-width: 600px) { .toasts { inset-inline-start: auto; inset-inline-end: var(--folio-space-4); inset-block-end: var(--folio-space-4); } }
+    /* The sheet's toast: the ink, the paper's colour for the words, a mark for what happened. */
     .toast {
       pointer-events: auto;
       display: flex; align-items: center; gap: 10px;
-      inline-size: min(26rem, 100%); min-block-size: 48px; padding: 6px 6px 6px 14px;
-      border: 1px solid var(--folio-border); border-radius: 10px;
-      background: var(--folio-surface); color: var(--folio-text-title);
+      inline-size: min(26rem, 100%); min-block-size: 44px; padding: 4px 4px 4px 12px;
+      border: 0; border-radius: 10px;
+      background: var(--folio-text-title); color: var(--folio-bg);
       box-shadow: var(--folio-shadow-float);
-      font-size: 0.9375rem; line-height: 1.4;
+      font-size: 14px; font-weight: 500; line-height: 1.4;
       animation: toast-in var(--folio-duration-medium) var(--folio-ease) both;
     }
     @keyframes toast-in { from { translate: 0 8px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
-    .toast__dot { inline-size: 8px; block-size: 8px; border-radius: 50%; flex-shrink: 0; background: var(--admin-ok, var(--folio-accent)); }
-    .toast--bad .toast__dot { background: var(--admin-danger, var(--folio-error)); }
+    .toast__i { flex-shrink: 0; font-size: 16px; }
     .toast__text { flex: 1; min-inline-size: 0; padding-block: 6px; }
     .toast__act, .toast__close {
       display: inline-grid; place-items: center; min-block-size: 36px; padding: 0 12px; flex-shrink: 0;
       border: 0; border-radius: var(--folio-radius-control, 8px); background: none; cursor: pointer;
-      font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--folio-accent);
+      font: inherit; font-size: 14px; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px;
       transition: background var(--folio-duration-small) var(--folio-ease);
     }
-    .toast__close { inline-size: 36px; padding: 0; color: var(--folio-text-faint); font-size: 16px; }
-    .toast__act:hover, .toast__close:hover { background: var(--folio-raised); }
-    .toast__act:focus-visible, .toast__close:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 1px; }
+    .toast__close { inline-size: 36px; padding: 0; color: inherit; opacity: 0.7; font-size: 16px; text-decoration: none; }
+    .toast__act:hover, .toast__close:hover { background: color-mix(in oklab, var(--folio-bg) 14%, transparent); opacity: 1; }
+    .toast__act:focus-visible, .toast__close:focus-visible { outline: 2px solid var(--folio-bg); outline-offset: -2px; }
     @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
   `
 })

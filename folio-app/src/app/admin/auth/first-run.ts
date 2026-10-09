@@ -21,23 +21,31 @@ import { PasswordField } from './password-field';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
-    <form class="gate__form panel" (submit)="$event.preventDefault(); create()" novalidate>
+    <form class="gate__form" (submit)="$event.preventDefault(); create()" novalidate>
       <header class="gate__head">
         <h1 class="gate__title">Set up this site</h1>
-        <p class="screen__lead">There is no account yet. The first one runs the site.</p>
+        <p class="gate__lead">There is no account yet. The first one runs the site.</p>
       </header>
-      <label class="field"><span class="field__label">Your name <em>as the admin addresses you</em></span>
-        <input class="input" type="text" required autocomplete="name" maxlength="80" autofocus [value]="name()" (input)="name.set(asInput($event).value)" /></label>
-      <label class="field"><span class="field__label">Email <em>you sign in with it</em></span>
-        <input class="input" type="email" required autocomplete="username" [value]="email()" (input)="email.set(asInput($event).value)" /></label>
-      <label class="field"><span class="field__label">Password <em>at least {{ min }} characters</em></span>
-        <folio-password-field><input class="input" type="password" required autocomplete="new-password" [attr.minlength]="min" [value]="password()" (input)="password.set(asInput($event).value)" /></folio-password-field>
-        @if (password() && password().length < min) { <span class="field__help">{{ password().length }} of {{ min }} characters.</span> }</label>
-      <label class="field"><span class="field__label">Password, again</span>
-        <folio-password-field><input class="input" type="password" required autocomplete="new-password" [value]="again()" (input)="again.set(asInput($event).value)"
-               [attr.aria-invalid]="again() && again() !== password() ? true : null" /></folio-password-field>
-        @if (again() && again() !== password()) { <span class="note note--bad">The two passwords differ.</span> }</label>
-      @if (problem(); as p) { <p class="note note--bad gate__problem" role="alert">{{ p }}</p> }
+      <div class="field">
+        <label class="field__label" for="setup-name">Your name <em>as the admin addresses you</em></label>
+        <input id="setup-name" class="input" type="text" required autocomplete="name" maxlength="80" autofocus [value]="name()" (input)="name.set(asInput($event).value)" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="setup-email">Email <em>you sign in with it</em></label>
+        <input id="setup-email" class="input" type="email" required autocomplete="username" [value]="email()" (input)="email.set(asInput($event).value)" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="setup-password">Password <em>at least {{ min }} characters</em></label>
+        <folio-password-field><input id="setup-password" class="input" type="password" required autocomplete="new-password" [attr.minlength]="min" [value]="password()" (input)="password.set(asInput($event).value)" /></folio-password-field>
+        @if (password() && password().length < min) { <p class="gate__hint">{{ password().length }} of {{ min }} characters.</p> }
+      </div>
+      <div class="field">
+        <label class="field__label" for="setup-again">Password, again</label>
+        <input id="setup-again" class="input" type="password" required autocomplete="new-password" [value]="again()" (input)="again.set(asInput($event).value)"
+               [attr.aria-invalid]="again() && again() !== password() ? true : null" />
+        @if (again() && again() !== password()) { <p class="gate__err">The two passwords differ.</p> }
+      </div>
+      @if (problem(); as p) { <p class="gate__err" role="alert">{{ p }}</p> }
       <button class="button gate__submit" type="submit" [disabled]="!ready() || busy()" [attr.aria-busy]="busy() || null">{{ busy() ? 'Setting up…' : 'Create the account' }}</button>
     </form>
   `,

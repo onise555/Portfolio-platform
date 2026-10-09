@@ -22,6 +22,7 @@ export type WorkBasics = Schemas['UpdateWorkBasicsRequest'];
 export type MediaAsset = Schemas['MediaAssetDto'];
 export type UpdateProfile = Schemas['UpdateProfileRequest'];
 export type Discipline = Schemas['DisciplineDto'];
+export type OwnerCounts = Schemas['OwnerCountsDto'];
 
 /**
  * The owner's side of the API - the routes behind the cookie.
@@ -83,6 +84,11 @@ export class AdminApi {
 
   disciplines(): Observable<Discipline[]> {
     return this.http.get<Discipline[]>(`${this.base}/disciplines`).pipe(catchError(toProblem));
+  }
+
+  /** The numbers beside the sidebar's entries, in one read: pieces, files, pages, waiting feedback, live links, parked deliveries (null unless an administrator asks). */
+  counts(portfolioId: string): Observable<OwnerCounts> {
+    return this.http.get<OwnerCounts>(`${this.base}/portfolios/${portfolioId}/counts`).pipe(catchError(toProblem));
   }
 
   // --- the work -------------------------------------------------------------------------------
