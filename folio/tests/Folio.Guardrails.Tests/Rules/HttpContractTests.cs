@@ -1573,7 +1573,7 @@ public static class HttpContractTests
             floodResponses.Add((int)flood.StatusCode);
         }
 
-        Check.True(floodResponses.Any(c => c == 429),
+        Check.True(floodResponses.Contains(429),
             $"a flood is eventually refused with 429 (saw {string.Join(", ", floodResponses)})");
 
         // And the ones that got through told the owner. SPEC 20 describes send_cv as two things
@@ -3945,10 +3945,18 @@ public static class HttpContractTests
 
         var notice = app.Telegram.Sent.Skip(noticesBefore).LastOrDefault();
 
-        Check.True(notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3,
-            notice.ChatId == "424242" && notice.Markup?.Buttons?.Count == 3
+        // Three answers under it - approve, reject, reply - and, on a row of its own when the site's
+        // address is known, the link that opens this feedback in the admin.
+        var answers = notice.Markup?.Buttons?.Where(x => x.Url is null).ToList() ?? new();
+        Check.True(notice.ChatId == "424242" && answers.Count == 3,
+            notice.ChatId == "424242" && answers.Count == 3
                 ? "the notice reaches the owner's chat with three buttons under it"
-                : $"the notice went to '{notice.ChatId}' with {notice.Markup?.Buttons?.Count ?? 0} button(s)");
+                : $"the notice went to '{notice.ChatId}' with {answers.Count} answer button(s)");
+
+        var opens = notice.Markup?.Buttons?.Where(x => x.Url is not null).ToList() ?? new();
+        Check.True(opens.Count == 0 || (opens.Count == 1 && opens[0].Url!.EndsWith($"/admin/feedback/{toApprove}", StringComparison.OrdinalIgnoreCase)),
+            opens.Count == 0 ? "and no link button where the site's address is not one Telegram opens"
+                : $"and the link under them opens this feedback in the admin ({opens[0].Url})");
 
         Check.True(notice.Markup?.Buttons?.Any(b => b.CallbackData == $"fb:approve:{toApprove:N}") == true,
             "one of which approves exactly this feedback");

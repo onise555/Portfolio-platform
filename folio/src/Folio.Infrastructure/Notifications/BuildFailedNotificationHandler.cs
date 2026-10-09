@@ -24,8 +24,9 @@ public sealed class BuildFailedNotificationHandler : NotificationHandler
     public BuildFailedNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<BuildFailedNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<BuildFailedNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(BuildFailed);
 
@@ -42,6 +43,8 @@ public sealed class BuildFailedNotificationHandler : NotificationHandler
             new Text("A build failed", "აწყობა ჩავარდა"),
             new Text(
                 $"The \"{payload.Workflow}\" workflow failed.\n{payload.RunUrl}",
-                $"„{payload.Workflow}“ სამუშაო ნაკადი ჩავარდა.\n{payload.RunUrl}")));
+                $"„{payload.Workflow}“ სამუშაო ნაკადი ჩავარდა.\n{payload.RunUrl}"),
+            Open: "/admin/system/outbox",
+            OpenLabel: new Text("Open the delivery log", "მიწოდების ჟურნალის გახსნა")));
     }
 }

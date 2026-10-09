@@ -43,7 +43,8 @@ public sealed class TelegramOptions
 public sealed record TelegramWebhookInfo(string? Url, int PendingUpdateCount, string? LastErrorMessage, DateTimeOffset? LastErrorDate);
 
 /// <summary>One button under a message. <see cref="CallbackData"/> comes back verbatim when it is pressed.</summary>
-public sealed record TelegramButton(string Text, string CallbackData);
+/// <summary>A button: it either answers back with <paramref name="CallbackData"/> or opens <paramref name="Url"/>.</summary>
+public sealed record TelegramButton(string Text, string CallbackData, string? Url = null);
 
 /// <summary>
 /// What a message asks the reader to do next: buttons under it, or a reply to it.
@@ -105,6 +106,29 @@ public static class TelegramText
         text.Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The body without its closing "Label: https://..." line, and that line as a button - when the
+    /// address is https on a host Telegram will open (not localhost, not an IP on the machine).
+    /// </summary>
+    public static (string Body, (string Label, string Url)? Open) SplitOpenLink(string body)
+    {
+        // Only a closing paragraph of one line: a sentence that ends in an address stays a sentence.
+        var text = (body ?? string.Empty).TrimEnd();
+        var cut = text.LastIndexOf("\n\n", StringComparison.Ordinal);
+        if (cut < 0) return (body ?? string.Empty, null);
+        var last = text[(cut + 2)..];
+        var colon = last.IndexOf(": https://", StringComparison.Ordinal);
+        if (colon <= 0 || colon > 48 || last.Contains('\n', StringComparison.Ordinal)) return (body ?? string.Empty, null);
+
+        var url = last[(colon + 2)..].Trim();
+        if (url.Contains(' ', StringComparison.Ordinal)
+            || !Uri.TryCreate(url, UriKind.Absolute, out var u)
+            || u.IsLoopback || u.HostNameType != UriHostNameType.Dns || !u.Host.Contains('.', StringComparison.Ordinal))
+            return (body ?? string.Empty, null);
+
+        return (text[..cut].TrimEnd(), (last[..colon].Trim(), url));
+    }
 
     /// <summary>A bold subject over a plain body, or the body alone when there is no subject.</summary>
     public static string Compose(string subject, string body) =>
@@ -215,12 +239,14 @@ public sealed class TelegramClient : ITelegramClient
     {
         null => null,
         { ForceReply: true } => new { force_reply = true, input_field_placeholder = markup.Placeholder },
+        // The answers in one row, a link out on its own row under them: the two do different things.
         { Buttons: { Count: > 0 } buttons } => new
         {
             inline_keyboard = new[]
             {
-                buttons.Select(b => new { text = b.Text, callback_data = b.CallbackData }).ToArray(),
-            },
+                buttons.Where(b => b.Url is null).Select(b => (object)new { text = b.Text, callback_data = b.CallbackData }).ToArray(),
+                buttons.Where(b => b.Url is not null).Select(b => (object)new { text = b.Text, url = b.Url }).ToArray(),
+            }.Where(row => row.Length > 0).ToArray(),
         },
         _ => null,
     };
@@ -319,10 +345,15 @@ public sealed class TelegramSender : IActionableNotificationSender, IOptionalSen
             return Task.FromResult(Result.Fail(
                 new Error("telegram.no_chat", "No Telegram chat id for this portfolio.")));
 
-        var markup = actions.Count == 0
-            ? null
-            : TelegramReplyMarkup.Inline(actions.Select(a => new TelegramButton(a.Label, a.Data)));
+        // A closing "Label: https://..." line is where to act on the notice: a button under it
+        // rather than an address in it. Telegram refuses a button to a local address, so one that
+        // is not https on a public host stays in the text, where it is still a working link.
+        var (text, open) = TelegramText.SplitOpenLink(body);
+        var buttons = actions.Select(a => new TelegramButton(a.Label, a.Data)).ToList();
+        if (open is { } o) buttons.Add(new TelegramButton(o.Label, string.Empty, o.Url));
 
-        return _client.SendMessage(address, TelegramText.Compose(subject, body), markup, ct);
+        var markup = buttons.Count == 0 ? null : TelegramReplyMarkup.Inline(buttons);
+
+        return _client.SendMessage(address, TelegramText.Compose(subject, text), markup, ct);
     }
 }

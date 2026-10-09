@@ -130,7 +130,7 @@ public static class MetadataStripperTests
     {
         var jpeg = new List<byte> { 0xFF, 0xD8 };
 
-        jpeg.AddRange(Segment(0xE0, Encoding.ASCII.GetBytes("JFIF\0\0\0\0\0\0")));
+        jpeg.AddRange(Segment(0xE0, Encoding.ASCII.GetBytes("JFIF\0\u0001\u0002\0\0\u0001\0\u0001\0\0")));
         jpeg.AddRange(Segment(0xE1, Encoding.ASCII.GetBytes("Exif\0\0GPSLatitude 41.7151 GPSLongitude 44.8271")));
         jpeg.AddRange(Segment(0xE2, Encoding.ASCII.GetBytes("ICC_PROFILE\0 colour data")));
         jpeg.AddRange(Segment(0xED, Encoding.ASCII.GetBytes("Photoshop 3.0 IPTC author")));

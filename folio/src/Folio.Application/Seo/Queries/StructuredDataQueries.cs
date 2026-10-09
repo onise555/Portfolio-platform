@@ -36,8 +36,10 @@ public sealed class GetStructuredDataHandler : IQueryHandler<GetStructuredDataQu
         // Cached because it walks every published work item and its facets to build one document,
         // and because a crawler asks for it far more often than the content changes. Keyed by
         // origin as well as slug: the same graph served under two hosts carries different URLs.
-        var cached = await _cache.GetOrCreate(
-            $"jsonld:{q.PortfolioSlug}:{q.Origin}", token => Build(q, token), ct);
+        // Build answers null for an unpublished portfolio, and the cache keeps no null - so a
+        // portfolio published a minute later is found then, not an hour later.
+        var cached = await _cache.GetOrCreate<StructuredDataDto>(
+            $"jsonld:{q.PortfolioSlug}:{q.Origin}", token => Build(q, token)!, ct);
 
         return cached is null
             ? Result<StructuredDataDto>.Fail(ApplicationErrors.PortfolioNotFound)

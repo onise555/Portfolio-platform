@@ -85,7 +85,7 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
                 "That address cannot receive mail - check the domain."));
 
         var issuedToday = await _links.CountCreatedSince(
-            portfolio.Id, _clock.UtcNow.Date, ct);
+            portfolio.Id, new DateTimeOffset(_clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero), ct);
 
         if (issuedToday >= DailyCap)
             return Result<bool>.Fail(new Error("cv.daily_cap",
@@ -146,7 +146,7 @@ public sealed class RequestCvHandler : ICommandHandler<RequestCvCommand, bool>
 
         var body =
             $"{portfolio.Profile.FullName} shared their CV with you.\n\n"
-            + $"{origin}/s/{link.Value.Plaintext}\n\n"
+            + $"Read the CV: {origin}/s/{link.Value.Plaintext}\n\n"
             + string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"The link works for {LinkLifetime.TotalDays:0} days.");
 

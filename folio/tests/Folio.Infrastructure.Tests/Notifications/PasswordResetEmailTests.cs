@@ -32,7 +32,7 @@ public static class PasswordResetEmailTests
         Check.Section("Password reset / the email that made the button real");
 
         var user = User.Register(
-            EmailAddress.Create("owner@example.com").Value, "Owner", UserRole.Owner, clock).Value;
+            EmailAddress.Create("reset.owner@example.com").Value, "Owner", UserRole.Owner, clock).Value;
 
         var started = user.BeginPasswordReset(clock, TimeSpan.FromHours(1));
 
@@ -40,12 +40,17 @@ public static class PasswordResetEmailTests
 
         var raised = user.DomainEvents.OfType<PasswordResetRequested>().Single();
 
-        Check.True(raised.Token.Length > 0 && raised.Email == "owner@example.com",
+        Check.True(raised.Token.Length > 0 && raised.Email == "reset.owner@example.com",
             "and the event carries the token and the address it has to reach");
 
         var recorder = new Recorder();
 
         await using var db = harness.NewContext();
+
+        // The account is stored, as it is when somebody asks for a reset: the handler writes only
+        // to an account that still exists and has not been erased.
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
 
         var handler = new PasswordResetEmailHandler(
             db, new INotificationSender[] { recorder }, clock,
@@ -66,7 +71,7 @@ public static class PasswordResetEmailTests
                 : "nothing was sent - which is what 'forgot password' did before this handler: "
                   + "a row in the outbox and a person waiting for a message that was never coming");
 
-        Check.True(recorder.Sent?.Address == "owner@example.com",
+        Check.True(recorder.Sent?.Address == "reset.owner@example.com",
             $"addressed to the account holder ({recorder.Sent?.Address})");
 
         Check.True(recorder.Sent?.Body.Contains(raised.Token, StringComparison.Ordinal) == true,
@@ -122,6 +127,23 @@ public static class PasswordResetEmailTests
             second.Sent is null
                 ? "a reset that expired before it could be sent is dropped rather than delivered dead"
                 : "an expired reset link was emailed anyway");
+
+        // Erased between the request and the delivery: the account can no longer be signed into,
+        // so its former owner is not sent a link to it.
+        user.Erase();
+        await db.SaveChangesAsync();
+
+        var third = new Recorder();
+        await lateHandler.Handle(new OutboxMessage
+        {
+            MessageId = Guid.NewGuid(),
+            Type = nameof(PasswordResetRequested),
+            Payload = JsonStore.WriteObject(new PasswordResetRequested(
+                user.Id, "reset.owner@example.com", "a-token", clock.UtcNow.AddHours(1), clock.UtcNow)),
+        }, CancellationToken.None);
+
+        Check.True(third.Sent is null && second.Sent is null,
+            "and a reset for an account erased before it was delivered is not sent");
     }
 
     private sealed class Recorder : INotificationSender

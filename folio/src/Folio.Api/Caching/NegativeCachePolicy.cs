@@ -61,8 +61,7 @@ public sealed class NegativeCachePolicy : IOutputCachePolicy
         if (StringValues.IsNullOrEmpty(context.CacheVaryByRules.QueryKeys))
             context.CacheVaryByRules.QueryKeys = "*";
 
-        if (!context.Tags.Contains(PublishedContentCacheEviction.PublicContentTag))
-            context.Tags.Add(PublishedContentCacheEviction.PublicContentTag);
+        context.Tags.Add(PublishedContentCacheEviction.PublicContentTag);
 
         return ValueTask.CompletedTask;
     }

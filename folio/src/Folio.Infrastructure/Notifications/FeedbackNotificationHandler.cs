@@ -26,8 +26,9 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
     public FeedbackNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<FeedbackNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<FeedbackNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(FeedbackSubmitted);
 
@@ -65,7 +66,8 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
             Urgency.Normal,
             new Text("New feedback", "ახალი გამოხმაურება"),
             body,
-            Actions(feedback));
+            Actions(feedback),
+            Open: $"/admin/feedback/{payload.FeedbackId.Value}");
     }
 
     internal static string English(Feedback f, string? piece)

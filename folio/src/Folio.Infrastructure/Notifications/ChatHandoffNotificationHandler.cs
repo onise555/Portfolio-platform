@@ -27,8 +27,9 @@ public sealed class ChatHandoffNotificationHandler : NotificationHandler
     public ChatHandoffNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<ChatHandoffNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<ChatHandoffNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(ConversationHandedOff);
 
@@ -58,6 +59,8 @@ public sealed class ChatHandoffNotificationHandler : NotificationHandler
             NotificationKind.ChatHandoff,
             Urgency.Normal,
             new Text("Somebody wants to reach you", "ვიღაცას თქვენთან დაკავშირება სურს"),
-            body);
+            body,
+            Open: $"/admin/feedback/{payload.FeedbackId.Value}",
+            OpenLabel: new Text("Read it and answer", "წაკითხვა და პასუხი"));
     }
 }

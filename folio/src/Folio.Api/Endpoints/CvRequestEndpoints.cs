@@ -23,8 +23,13 @@ public static class CvRequestEndpoints
             string slug, CvRequestRequest r, HttpContext http,
             ICommandHandler<RequestCvCommand, bool> h, CancellationToken ct) =>
         {
+            // Where the reader will open the link, when Site settings names no canonical host: the
+            // frontend's configured origin (server configuration, checked at startup), and only
+            // then the host this request came in on - behind a proxy that rewrites Host, that is
+            // the API's own address and not one a reader can open.
+            var configured = http.RequestServices.GetService<Folio.Infrastructure.Notifications.PublicOrigin>()?.Configured;
             var result = await h.Handle(new RequestCvCommand(
-                slug, r.Email, r.Name, r.Context, http.Request.Host.HasValue ? http.Request.Host.Value : null), ct);
+                slug, r.Email, r.Name, r.Context, configured ?? (http.Request.Host.HasValue ? http.Request.Host.Value : null)), ct);
 
             // Answered the same whether or not the address was already on the suppression list,
             // so the form cannot be used to discover who has unsubscribed.

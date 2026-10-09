@@ -30,7 +30,7 @@ public sealed class SuiteTests
     [InlineData("Folio.Application.Tests")]
     [InlineData("Folio.Infrastructure.Tests")]
     [InlineData("Folio.Guardrails.Tests")]
-    public void Suite_passes(string suite)
+    public void SuitePasses(string suite)
     {
         // Each suite runs from its own build output, not from this project's. A project
         // reference copies the executable here but not its runtime configuration, so running the
@@ -46,6 +46,7 @@ public sealed class SuiteTests
 
         var process = Process.Start(new ProcessStartInfo(executable!)
         {
+            UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(executable)!

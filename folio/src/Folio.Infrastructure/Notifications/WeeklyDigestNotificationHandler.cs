@@ -20,8 +20,10 @@ public sealed class WeeklyDigestNotificationHandler : NotificationHandler
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
     private static readonly CultureInfo Georgian = CultureInfo.GetCultureInfo("ka-GE");
 
-    public WeeklyDigestNotificationHandler(FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger<WeeklyDigestNotificationHandler> logger)
-        : base(db, senders, logger) { }
+    public WeeklyDigestNotificationHandler(
+        FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger<WeeklyDigestNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(WeeklyDigestDue);
 
@@ -52,6 +54,8 @@ public sealed class WeeklyDigestNotificationHandler : NotificationHandler
             new Text(
                 string.Create(English, $"Your week, {weekStart:d MMM} to {weekStart.AddDays(6):d MMM}"),
                 string.Create(Georgian, $"თქვენი კვირა, {weekStart:d MMM} – {weekStart.AddDays(6):d MMM}")),
-            new Text(digest.Sentence, Digests.Georgian(digest)));
+            new Text(digest.Sentence, Digests.Georgian(digest)),
+            Open: "/admin/visits",
+            OpenLabel: new Text("See the week", "კვირის ნახვა"));
     }
 }

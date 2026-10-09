@@ -73,6 +73,25 @@ public static class WelcomeEmailTests
         Check.True(gone.Sent is null && !threw,
             "an account that is gone before the message arrives is skipped, not thrown on");
 
+        // Erased rather than gone: the row stays, with a placeholder address nobody reads. Writing
+        // to it is a bounce against the sender's reputation.
+        var erasedUser = User.Register(
+            EmailAddress.Create("short.stay@example.com").Value, "Levan", UserRole.Owner, clock).Value;
+        var erasedEvent = erasedUser.DomainEvents.OfType<UserRegistered>().Single();
+        erasedUser.Erase();
+        await using (var db = harness.NewContext())
+        {
+            db.Users.Add(erasedUser);
+            await db.SaveChangesAsync();
+        }
+
+        var erased = new Recorder();
+        await Deliver(harness, erasedEvent, erased);
+        Check.True(erased.Sent is null,
+            erased.Sent is null
+                ? "and an account erased before the message arrives is not written to"
+                : $"the welcome went to the erased placeholder ({erased.Sent?.Address})");
+
         // The mail server refuses. There is no secret in a welcome note, so this one is retried
         // like everything else rather than dropped like the reset mail.
         var refused = false;

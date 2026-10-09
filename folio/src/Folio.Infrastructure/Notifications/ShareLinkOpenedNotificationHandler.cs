@@ -30,8 +30,9 @@ public sealed class ShareLinkOpenedNotificationHandler : NotificationHandler
     public ShareLinkOpenedNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<ShareLinkOpenedNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<ShareLinkOpenedNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(ShareLinkOpened);
 
@@ -77,6 +78,8 @@ public sealed class ShareLinkOpenedNotificationHandler : NotificationHandler
             NotificationKind.ShareLinkOpened,
             Urgency.Low,
             new Text("Somebody opened your link", "ვიღაცამ თქვენი ბმული გახსნა"),
-            body);
+            body,
+            Open: $"/admin/share-links/{link.Id.Value}",
+            OpenLabel: new Text("See who opened it", "ნახეთ ვინ გახსნა"));
     }
 }

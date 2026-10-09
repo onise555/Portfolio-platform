@@ -31,15 +31,18 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
     private readonly FolioDbContext _db;
     private readonly IEnumerable<INotificationSender> _senders;
     private readonly ILogger<WelcomeEmailHandler> _logger;
+    private readonly PublicOrigin _origin;
 
     public WelcomeEmailHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<WelcomeEmailHandler> logger)
+        ILogger<WelcomeEmailHandler> logger,
+        PublicOrigin? origin = null)
     {
         _db = db;
         _senders = senders;
         _logger = logger;
+        _origin = origin ?? new PublicOrigin();
     }
 
     public string EventType => nameof(UserRegistered);
@@ -48,8 +51,11 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
     {
         var payload = JsonStore.Read<UserRegistered>(message.Payload);
 
+        // An erased account keeps its row with a placeholder address (deleted-...@deleted.invalid),
+        // so "gone" is the status as well as a missing row: writing to the placeholder is a bounce
+        // against the sender's reputation, and there is nobody there to welcome.
         var user = await _db.Users.AsNoTracking()
-            .Where(u => u.Id == payload.UserId)
+            .Where(u => u.Id == payload.UserId && u.Status != Domain.Users.UserStatus.Deleted)
             .Select(u => new { Email = u.Email.Value, u.DisplayName })
             .FirstOrDefaultAsync(ct);
 
@@ -70,24 +76,23 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
             return;
         }
 
-        var host = await _db.SiteSettings.AsNoTracking()
-            .Select(s => s.CanonicalHost)
-            .FirstOrDefaultAsync(ct);
+        // The canonical host, else the frontend's configured origin, for the same reason the reset
+        // link uses them: a link to the wrong domain is a link that does not work. Relative only
+        // when the instance knows neither.
+        var admin = $"{await _origin.Resolve(_db, null, ct)}/admin";
 
-        // A relative path rather than a guessed host, for the same reason the reset link is: a
-        // link to the wrong domain is a link that does not work.
-        var admin = string.IsNullOrWhiteSpace(host)
-            ? "/admin"
-            : $"https://{host.Trim().TrimEnd('/')}/admin";
-
+        // The way in on its own "Label: address" line: plain text reads it as it is, and the HTML
+        // half draws it as a button.
         var body =
             $"Welcome to Folio, {user.DisplayName}.\n\n"
-            + $"Your account is ready. Sign in at {admin} to set up your portfolio: your profile, "
+            + "Your account is ready. Sign in to set up your portfolio: your profile, "
             + "your work, and who gets told when somebody reads it.\n\n"
+            + $"Open the admin: {admin}\n\n"
             + "---\n\n"
             + $"კეთილი იყოს თქვენი მობრძანება Folio-ში, {user.DisplayName}.\n\n"
-            + $"თქვენი ანგარიში მზადაა. შედით {admin}-ზე და მოაწყვეთ პორტფოლიო: პროფილი, "
-            + "ნამუშევრები და ვის ეცნობოს, როცა ვინმე მათ კითხულობს.";
+            + "თქვენი ანგარიში მზადაა. შედით და მოაწყვეთ პორტფოლიო: პროფილი, "
+            + "ნამუშევრები და ვის ეცნობოს, როცა ვინმე მათ კითხულობს.\n\n"
+            + $"ადმინის გახსნა: {admin}";
 
         var sent = await email.Send(user.Email, "Welcome to Folio", body, ct);
 

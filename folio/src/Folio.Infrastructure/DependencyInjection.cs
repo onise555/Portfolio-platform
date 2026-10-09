@@ -82,6 +82,8 @@ public static class DependencyInjection
         // Not routed through the notification preferences like the two above: a password reset is
         // addressed to the account holder, and nobody opts out of being able to get back into
         // their own account.
+        // The site's address for links in messages: the canonical host, else the configured frontend origin.
+        services.AddSingleton(sp => new Notifications.PublicOrigin(sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>()));
         services.AddScoped<IOutboxMessageHandler, Notifications.PasswordResetEmailHandler>();
 
         // The last event that was raised with nothing listening. A welcome note, sent through the

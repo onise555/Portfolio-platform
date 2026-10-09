@@ -84,9 +84,9 @@ public sealed class ReceiveMediaUploadPartHandler : ICommandHandler<ReceiveMedia
         long total = 0;
         while (total <= expected.Value)
         {
-            var read = await c.Content.ReadAsync(window, 0, (int)Math.Min(window.Length, expected.Value + 1 - total), ct);
+            var read = await c.Content.ReadAsync(window.AsMemory(0, (int)Math.Min(window.Length, expected.Value + 1 - total)), ct);
             if (read <= 0) break;
-            buffer.Write(window, 0, read);
+            await buffer.WriteAsync(window.AsMemory(0, read), ct);
             total += read;
         }
 

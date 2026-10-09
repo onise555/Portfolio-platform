@@ -28,8 +28,9 @@ public sealed class HighIntentVisitorNotificationHandler : NotificationHandler
     public HighIntentVisitorNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<HighIntentVisitorNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<HighIntentVisitorNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(HighIntentVisitor);
 
@@ -44,7 +45,9 @@ public sealed class HighIntentVisitorNotificationHandler : NotificationHandler
             NotificationKind.HighIntentVisitor,
             Urgency.Normal,
             new Text("A visitor is showing high interest", "ვიზიტორი მაღალ ინტერესს იჩენს"),
-            new Text(English(payload), Georgian(payload))));
+            new Text(English(payload), Georgian(payload)),
+            Open: "/admin/visits",
+            OpenLabel: new Text("See today's visits", "დღევანდელი ვიზიტების ნახვა")));
     }
 
     /// <summary>SPEC 4.2's sentence, with the parts that do not apply left out rather than written as "none".</summary>

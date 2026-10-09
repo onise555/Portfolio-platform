@@ -37,17 +37,20 @@ public sealed class PasswordResetEmailHandler : IOutboxMessageHandler, IRedactAf
     private readonly IEnumerable<INotificationSender> _senders;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<PasswordResetEmailHandler> _logger;
+    private readonly PublicOrigin _origin;
 
     public PasswordResetEmailHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
         IDateTimeProvider clock,
-        ILogger<PasswordResetEmailHandler> logger)
+        ILogger<PasswordResetEmailHandler> logger,
+        PublicOrigin? origin = null)
     {
         _db = db;
         _senders = senders;
         _clock = clock;
         _logger = logger;
+        _origin = origin ?? new PublicOrigin();
     }
 
     public string EventType => nameof(PasswordResetRequested);
@@ -67,6 +70,17 @@ public sealed class PasswordResetEmailHandler : IOutboxMessageHandler, IRedactAf
             return;
         }
 
+        // Erased between the request and the delivery: the account cannot be signed into any more,
+        // so a reset link for it would only tell its former owner something that is no longer true.
+        var active = await _db.Users.AsNoTracking()
+            .AnyAsync(u => u.Id == payload.UserId && u.Status != Domain.Users.UserStatus.Deleted, ct);
+
+        if (!active)
+        {
+            _logger.LogInformation("User {UserId} was erased; the password reset was not sent.", payload.UserId.Value);
+            return;
+        }
+
         var email = _senders.FirstOrDefault(s => s.Channel == Channel.Email);
 
         if (email is null)
@@ -75,22 +89,18 @@ public sealed class PasswordResetEmailHandler : IOutboxMessageHandler, IRedactAf
             return;
         }
 
-        var host = await _db.SiteSettings.AsNoTracking()
-            .Select(s => s.CanonicalHost)
-            .FirstOrDefaultAsync(ct);
-
-        // The address the person will actually be at. Falling back to a relative path rather than
-        // guessing a host: a reset link pointing at the wrong domain is a link that cannot work,
-        // and one pointing at an attacker-supplied host is worse than one that is merely awkward.
-        var link = string.IsNullOrWhiteSpace(host)
-            ? $"/reset-password?token={Uri.EscapeDataString(payload.Token)}"
-            : $"https://{host.Trim().TrimEnd('/')}/reset-password?token={Uri.EscapeDataString(payload.Token)}";
+        // The address the person will actually be at: the canonical host, else the frontend's
+        // configured origin (PublicOrigin). Never the request's Host header - a reset link built
+        // from it is how a credential is sent to an attacker's domain. A relative path is the last
+        // resort, and only on an instance that knows neither.
+        var origin = await _origin.Resolve(_db, null, ct);
+        var link = $"{origin}/reset-password?token={Uri.EscapeDataString(payload.Token)}";
 
         var minutes = (int)Math.Max(1, Math.Round((payload.ExpiresAt - _clock.UtcNow).TotalMinutes));
 
         var body =
             $"Somebody asked to reset the password for this account.\n\n{link}\n\n"
-            + $"The link works once and expires in about {minutes} minute(s). "
+            + $"The link works once and expires in about {minutes} {(minutes == 1 ? "minute" : "minutes")}. "
             + "If this was not you, nothing has changed and you can ignore this message.\n\n"
             + "---\n\n"
             + $"ვიღაცამ მოითხოვა ამ ანგარიშის პაროლის აღდგენა.\n\n{link}\n\n"

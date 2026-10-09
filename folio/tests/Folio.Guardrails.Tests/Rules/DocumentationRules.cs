@@ -171,7 +171,7 @@ public static class DocumentationRules
         CompareAll(map, @"(\d+)\s+use cases", useCases, "use cases", "BACKEND-MAP");
         CompareAll(claude, @"(\d+)\s+use cases", useCases, "use cases", "CLAUDE.md");
 
-        var planTasks = Regex.Matches(ReadOrEmpty(Path.Combine(root, "docs", "BUILD-PLAN.html")), @"^\s*\[""[A-Z]\d+"",", RegexOptions.Multiline).Count;
+        var planTasks = Regex.Count(ReadOrEmpty(Path.Combine(root, "docs", "BUILD-PLAN.html")), @"^\s*\[""[A-Z]\d+"",", RegexOptions.Multiline);
         Check.True(planTasks > 80, $"BUILD-PLAN.html was read ({planTasks} tasks)");
         Compare(claude, @"BUILD-PLAN\.html`\s*\((\d+)\s+tasks", planTasks, "plan tasks", "CLAUDE.md");
 

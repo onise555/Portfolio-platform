@@ -68,8 +68,11 @@ public static class WeeklyDigestTests
         }
         System.Globalization.CultureInfo.CurrentCulture = culture;
         Check.True(recorder.Sent?.Subject == "Your week, 20 Jul to 26 Jul", $"the subject names the week ({recorder.Sent?.Subject})");
-        Check.True(recorder.Sent?.Body == "340 visits, +40% on the week before; top source www.linkedin.com; top page /work/subtitle-translator; 3 CV downloads.",
+        Check.True(HighIntentVisitorNotificationTests.Sentence(recorder.Sent?.Body) == "340 visits, +40% on the week before; top source www.linkedin.com; top page /work/subtitle-translator; 3 CV downloads.",
             $"and the body is SPEC 16.3's sentence from the rollups ({recorder.Sent?.Body})");
+        var weekLink = HighIntentVisitorNotificationTests.OpenLine(recorder.Sent?.Body);
+        Check.True(weekLink is null || weekLink.EndsWith("/admin/visits", StringComparison.Ordinal),
+            weekLink is null ? "and no link where the site's address is not known" : $"and the link under it opens the week ({weekLink})");
 
         Check.Section("Copilot / the owner's commands, in words");
 

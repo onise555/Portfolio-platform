@@ -11,6 +11,7 @@ public static class PersistenceTests
         var clock = new FixedClock();
 
         FacetRoundTripTests.Run();
+        MessageLayoutTests.Run();
         await SchemaTests.Run(harness);
 
         var portfolioId = await PortfolioPersistenceTests.Run(harness, clock);

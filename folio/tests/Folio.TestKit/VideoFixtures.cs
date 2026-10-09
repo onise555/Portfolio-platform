@@ -93,12 +93,7 @@ public static class VideoFixtures
         return bytes;
     }
 
-    private static byte[] U64(ulong value)
-    {
-        var bytes = new byte[8];
-        BinaryPrimitives.WriteUInt64BigEndian(bytes, value);
-        return bytes;
-    }
+    private static byte[] U64(ulong value) => UIntBytes(value);
 
     private static byte[] Ascii(string text) => Encoding.ASCII.GetBytes(text);
 

@@ -25,12 +25,15 @@ namespace Folio.Infrastructure.Notifications;
 public abstract class NotificationHandler : IOutboxMessageHandler
 {
     protected NotificationHandler(
-        FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger logger)
+        FolioDbContext db, IEnumerable<INotificationSender> senders, ILogger logger, PublicOrigin? origin = null)
     {
         Db = db;
         Senders = senders;
         Logger = logger;
+        Origin = origin ?? new PublicOrigin();
     }
+
+    private PublicOrigin Origin { get; }
 
     protected FolioDbContext Db { get; }
     private IEnumerable<INotificationSender> Senders { get; }
@@ -91,6 +94,12 @@ public abstract class NotificationHandler : IOutboxMessageHandler
             .Select(a => new NotificationAction(a.Label.For(recipient.Locale), a.Data))
             .ToList();
 
+        // Where to act on it, as a line the reader's channel can use: a button in an email and in
+        // Telegram, a plain address in an SMS. Web push already opens the admin when clicked, and
+        // an address in its two lines of text would only crowd them.
+        var open = await OpenLink(notice, recipient.Locale, ct);
+        var linked = open is null ? body : $"{body}\n\n{open}";
+
         // SPEC 9's degradation row for Telegram reads "switch to mail", and until this it read
         // "retry five times and park": a Telegram outage threw on the first channel, the outbox
         // backed off for half an hour, and the owner - whose email address was known the whole
@@ -132,7 +141,7 @@ public abstract class NotificationHandler : IOutboxMessageHandler
 
             foreach (var address in addresses)
             {
-                var sent = await Deliver(sender, address, subject, body, actions, ct);
+                var sent = await Deliver(sender, address, subject, channel == Channel.WebPush ? body : linked, actions, ct);
 
                 if (sent.IsSuccess)
                 {
@@ -172,7 +181,26 @@ public abstract class NotificationHandler : IOutboxMessageHandler
             return;
         }
 
-        await FallBackToEmail(recipient.Email, subject, body, telegramFailure, ct);
+        await FallBackToEmail(recipient.Email, subject, linked, telegramFailure, ct);
+    }
+
+    /// <summary>
+    /// "Open it in the admin: https://.../admin/feedback/..." in the reader's language, or the
+    /// notice's own outside address. Null when the notice names nowhere, or the site's address is
+    /// not known yet - a relative path in a message opens nothing.
+    /// </summary>
+    private async Task<string?> OpenLink(Notice notice, string locale, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(notice.Open)) return null;
+
+        var label = (notice.OpenLabel ?? new Text("Open it in the admin", "ადმინში გახსნა")).For(locale);
+
+        if (notice.Open.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || notice.Open.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return $"{label}: {notice.Open}";
+
+        var origin = await Origin.Resolve(Db, notice.PortfolioId, ct);
+        return origin is null ? null : $"{label}: {origin}{notice.Open}";
     }
 
     /// <summary>
@@ -305,8 +333,12 @@ public abstract class NotificationHandler : IOutboxMessageHandler
         var owner = await Db.Portfolios.AsNoTracking()
             .Where(p => p.Id == portfolioId)
             .Join(Db.Users.AsNoTracking(), p => p.OwnerId, u => u.Id,
-                (p, u) => new { u.Email, u.Locale })
+                (p, u) => new { u.Email, u.Locale, u.Status })
             .FirstOrDefaultAsync(ct);
+
+        // An erased owner's address is a placeholder; email skips it rather than bouncing off it.
+        if (owner?.Status == Domain.Users.UserStatus.Deleted)
+            return (string.Empty, Translation.Default);
 
         var locale = Translation.IsSupported(owner?.Locale)
             ? Translation.Normalise(owner!.Locale)
@@ -325,7 +357,10 @@ public abstract class NotificationHandler : IOutboxMessageHandler
     /// One thing worth telling somebody, who it concerns, and - when there is something to be
     /// done about it from where it is read - what.
     /// </summary>
+    /// <param name="Open">Where to act on it: an admin path ("/admin/feedback/{id}"), made absolute
+    /// with the site's address, or an outside address used as it is.</param>
+    /// <param name="OpenLabel">What the link says; "Open it in the admin" when not given.</param>
     protected sealed record Notice(
         PortfolioId PortfolioId, NotificationKind Kind, Urgency Urgency, Text Subject, Text Body,
-        IReadOnlyList<NoticeAction>? Actions = null);
+        IReadOnlyList<NoticeAction>? Actions = null, string? Open = null, Text? OpenLabel = null);
 }

@@ -33,8 +33,9 @@ public sealed class CvRequestedNotificationHandler : NotificationHandler, IRedac
     public CvRequestedNotificationHandler(
         FolioDbContext db,
         IEnumerable<INotificationSender> senders,
-        ILogger<CvRequestedNotificationHandler> logger)
-        : base(db, senders, logger) { }
+        ILogger<CvRequestedNotificationHandler> logger,
+        PublicOrigin? origin = null)
+        : base(db, senders, logger, origin) { }
 
     public override string EventType => nameof(CvRequested);
 
@@ -63,7 +64,9 @@ public sealed class CvRequestedNotificationHandler : NotificationHandler, IRedac
             new Text("Somebody asked for your CV", "ვიღაცამ თქვენი CV მოითხოვა"),
             new Text(
                 $"{who} requested your CV and has been sent a link to it.{because.For("en")}",
-                $"{who}-მ თქვენი CV მოითხოვა და ბმული გაეგზავნა.{because.For("ka")}"));
+                $"{who}-მ თქვენი CV მოითხოვა და ბმული გაეგზავნა.{because.For("ka")}"),
+            Open: "/admin/share-links",
+            OpenLabel: new Text("See the link it was sent", "გაგზავნილი ბმულის ნახვა"));
 
         return Task.FromResult<Notice?>(notice);
     }

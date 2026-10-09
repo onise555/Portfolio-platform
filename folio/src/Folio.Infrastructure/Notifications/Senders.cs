@@ -103,13 +103,22 @@ public sealed class EmailSender : INotificationSender, IOptionalSender
                     : new NetworkCredential(options.User, options.Password),
             };
 
+            // Two versions of one message: the plain text every handler wrote, and the same words
+            // laid out as the site's own page (MailLayout). A client shows the one it can; neither
+            // says anything the other does not.
             using var message = new MailMessage
             {
                 From = new MailAddress(options.From, options.FromName),
                 Subject = subject,
+                SubjectEncoding = System.Text.Encoding.UTF8,
                 Body = body,
+                BodyEncoding = System.Text.Encoding.UTF8,
                 IsBodyHtml = false,
             };
+
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                MailLayout.Html(subject, body, options.FromName, normalised),
+                System.Text.Encoding.UTF8, System.Net.Mime.MediaTypeNames.Text.Html));
 
             message.To.Add(normalised);
 

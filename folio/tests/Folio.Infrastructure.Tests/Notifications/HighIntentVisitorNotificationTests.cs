@@ -31,9 +31,15 @@ public static class HighIntentVisitorNotificationTests
 
         Check.True(sent is not null, "the owner is told");
 
+        // The sentence is the first paragraph; under it, when the site's address is known, the line
+        // that says where to look ("See today's visits: https://.../admin/visits").
         const string expected = "High interest — DE, from www.linkedin.com, 8 min, 3 case studies, CV downloaded, now on /work/subtitle-translator";
-        Check.True(sent?.Body == expected,
-            sent?.Body == expected ? "with SPEC 4.2's sentence, word for word" : $"the sentence drifted: {sent?.Body}");
+        var sentence = Sentence(sent?.Body);
+        Check.True(sentence == expected,
+            sentence == expected ? "with SPEC 4.2's sentence, word for word" : $"the sentence drifted: {sent?.Body}");
+        var open = OpenLine(sent?.Body);
+        Check.True(open is null || open.EndsWith("/admin/visits", StringComparison.Ordinal),
+            open is null ? "and no link where the site's address is not known" : $"and the link under it opens the visits ({open})");
 
         Check.True(sent?.Subject.Contains("high interest", StringComparison.OrdinalIgnoreCase) == true,
             "under a subject that says what it is");
@@ -41,8 +47,8 @@ public static class HighIntentVisitorNotificationTests
         var sparse = await Deliver(harness, new HighIntentVisitor(
             portfolioId, "tab-2", null, null, 2, 1, false, null, clock.UtcNow));
 
-        Check.True(sparse?.Body == "High interest — unknown country, 2 min, 1 case study",
-            sparse?.Body == "High interest — unknown country, 2 min, 1 case study"
+        Check.True(Sentence(sparse?.Body) == "High interest — unknown country, 2 min, 1 case study",
+            Sentence(sparse?.Body) == "High interest — unknown country, 2 min, 1 case study"
                 ? "no referrer, no CV and no page are left out, and one case study is singular"
                 : $"the sparse sentence is wrong: {sparse?.Body}");
 
@@ -51,6 +57,16 @@ public static class HighIntentVisitorNotificationTests
             unrouted, "tab-3", "GE", null, 9, 4, true, "/", clock.UtcNow));
 
         Check.True(silence is null, "and an owner who has not routed this kind hears nothing");
+    }
+
+    /// <summary>The notice's own words: everything before the closing "Label: address" line.</summary>
+    internal static string? Sentence(string? body) => body?.Split("\n\n")[0];
+
+    /// <summary>The closing "Label: https://..." line, or null when the notice carries none.</summary>
+    internal static string? OpenLine(string? body)
+    {
+        var parts = body?.Split("\n\n");
+        return parts is { Length: > 1 } && parts[^1].Contains(": http", StringComparison.Ordinal) ? parts[^1] : null;
     }
 
     private static async Task<PortfolioId> Seed(SqliteHarness harness, FixedClock clock, string slug, bool route)
