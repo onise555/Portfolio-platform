@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, firstValueFrom, map } from 'rxjs';
 import { API_ORIGIN } from '../../core/api/api-origin';
 import { ApiProblem } from '../../core/api/models';
@@ -10,6 +10,7 @@ import { AdminApi, toProblem } from '../admin-api';
 import { AdminSession } from '../admin-session';
 import { AdminEnums } from '../shared/enums';
 import { unsavedGuard } from '../shared/unsaved';
+import { AdminConfirm } from '../shared/confirm';
 import { RevisionTable } from './revision-table';
 import {
   EASINGS, INTENSITIES, MotionTokens, STUDIO_LIMITS, Snapshot, StudioApi, ThemeFont, ThemePalette, ThemePayload, problemText
@@ -109,32 +110,44 @@ export class ScaleEditor {
  */
 @Component({
   selector: 'folio-admin-theme-editor',
-  imports: [RouterLink, RevisionTable, DecimalPipe, ScaleEditor],
+  imports: [RevisionTable, DecimalPipe, ScaleEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
     <div class="screen">
-      <header class="screen__head">
-        <div>
-          <h1 class="screen__title">{{ isNew() ? 'New theme' : (name() || 'Theme') }}</h1>
-          <p class="screen__lead">
-            @if (isNew()) { Starts from the built-in look. Change what you like; nothing is on the site until you apply it. }
-            @else if (applied()) { This theme is on the site. }
-            @else { Not on the site. <a routerLink="/admin/studio/themes">All themes</a> }
-          </p>
+      <!-- The editor's bar (the sheet, section 18b): the theme, where it stands, and what is done with it. -->
+      <header class="ed__bar">
+        <div class="ed__who">
+          <h1 class="ed__title">{{ isNew() ? 'New theme' : (name() || 'Theme') }}</h1>
+          @if (isNew()) { <span class="state state--draft">New</span> }
+          @else if (applied()) { <span class="state state--published">Live theme</span> }
+          @else if (loaded()) { <span class="state state--draft">Not on the site</span> }
+          @if (revisions().length) { <span class="meta">Revision {{ revisions().length }}</span> }
+          @if (dirty() && !isNew()) { <span class="meta ed__due">Unsaved</span> }
         </div>
-        @if (!isNew() && loaded()) {
-          <div class="actions">
-            @if (applied()) {
-              <button class="button button--quiet" type="button" (click)="apply(false)" [disabled]="busy()">Take it off the site</button>
-            } @else {
-              <button class="button button--quiet" type="button" (click)="apply(true)" [disabled]="busy() || dirty()"
-                      [attr.title]="dirty() ? 'Save first: applying puts the saved theme on the site' : null">Apply to the site</button>
+        @if (loaded()) {
+          <div class="ed__acts">
+            @if (dirty() && !isNew()) { <button class="button button--ghost" type="button" (click)="discard()" [disabled]="busy()">Discard</button> }
+            @if (!isNew()) {
+              @if (applied()) {
+                <button class="button button--quiet" type="button" (click)="apply(false)" [disabled]="busy()">Take it off the site</button>
+              } @else {
+                <button class="button button--quiet" type="button" (click)="apply(true)" [disabled]="busy() || dirty()"
+                        [attr.title]="dirty() ? 'Save first: applying puts the saved theme on the site' : null">Apply to the site</button>
+              }
             }
-            @if (!confirmDelete()) { <button class="button button--danger" type="button" (click)="confirmDelete.set(true)">Delete…</button> }
+            <button class="button" type="button" (click)="save()" [disabled]="busy() || problems().length > 0 || (!dirty() && !isNew())">{{ isNew() ? 'Create the theme' : 'Save a revision' }}</button>
           </div>
         }
       </header>
+      @if (isNew()) { <p class="screen__lead">Starts from the built-in look. Change what you like; nothing is on the site until you apply it.</p> }
+      @if (loaded()) {
+        <nav class="tabs ed__tabs" aria-label="Parts of the theme">
+          @for (t of tabs(); track t.key) {
+            <button type="button" class="tabs__tab" [class.on]="tab() === t.key" [attr.aria-current]="tab() === t.key ? 'page' : null" (click)="tab.set(t.key)">{{ t.label }}@if (t.badge) { <small>{{ t.badge }}</small> }</button>
+          }
+        </nav>
+      }
 
       @if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>
@@ -142,23 +155,14 @@ export class ScaleEditor {
       } @else if (!loaded()) {
         <p class="empty">Loading…</p>
       } @else {
-        @if (confirmDelete()) {
-          <section class="panel" role="alertdialog" aria-label="Delete this theme">
-            <p class="note">
-              Delete “{{ savedName() }}”? This cannot be undone.
-              @if (applied()) { It is on the site now: deleting it puts the site back on the built-in look. }
-            </p>
-            <div class="actions">
-              <button class="button button--danger" type="button" (click)="remove()" [disabled]="busy()">Yes, delete this theme</button>
-              <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
-            </div>
-          </section>
-        }
         @if (dirty() && !applied() && !isNew()) { <p class="note">Save first: applying puts the saved version of the theme on the site.</p> }
         @if (dirty() && applied()) { <p class="note">The site shows the saved version until you save.</p> }
+        @if (problems().length) { <ul class="checks">@for (p of problems(); track p) { <li class="bad">{{ p }}</li> }</ul> }
+        @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 
         <div class="layout">
           <div class="form">
+            <div class="part" [hidden]="tab() !== 'colours'">
             <section class="panel">
               <label class="field"><span class="field__label">Name <em>up to {{ limits.themeName }} characters</em></span>
                 <input class="input" [value]="name()" (input)="name.set(val($event))" [attr.maxlength]="limits.themeName" required /></label>
@@ -198,7 +202,9 @@ export class ScaleEditor {
               <div class="actions"><button class="button button--quiet" type="button" (click)="addDark()">Add colours for dark mode</button>
                 <span class="note">Without them, readers in dark mode see these colours too.</span></div>
             }
+            </div>
 
+            <div class="part" [hidden]="tab() !== 'type'">
             <section class="panel">
               <h2 class="panel__title">Type</h2>
               @for (f of fonts; track f.key) {
@@ -220,13 +226,17 @@ export class ScaleEditor {
                                   (changed)="typeScale.set($event)" />
               <p class="field__help">The first size is body text; the larger ones are headings, in order.</p>
             </section>
+            </div>
 
+            <div class="part" [hidden]="tab() !== 'shape'">
             <section class="panel">
               <h2 class="panel__title">Space and shape</h2>
               <folio-scale-editor label="Spacing" kind="space" [rule]="limits.spacing" [values]="spacing()" (changed)="spacing.set($event)" />
               <folio-scale-editor label="Corner radius" kind="radius" [rule]="limits.radius" [values]="radius()" (changed)="radius.set($event)" />
             </section>
+            </div>
 
+            <div class="part" [hidden]="tab() !== 'motion'">
             <section class="panel">
               <h2 class="panel__title">Motion</h2>
               <div class="row row--3">
@@ -249,16 +259,31 @@ export class ScaleEditor {
               </div>
               <p class="field__help">Readers who ask their device for less motion get none, whatever is set here.</p>
             </section>
-
-            @if (problems().length) {
-              <ul class="checks">@for (p of problems(); track p) { <li class="bad">{{ p }}</li> }</ul>
-            }
-            <div class="actions">
-              <button class="button" type="button" (click)="save()" [disabled]="busy() || problems().length > 0 || (!dirty() && !isNew())">{{ isNew() ? 'Create the theme' : 'Save the theme' }}</button>
-              @if (dirty() && !isNew()) { <button class="button button--quiet" type="button" (click)="discard()" [disabled]="busy()">Discard changes</button> }
-              @if (note(); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-              @if (problems().length) { <span class="note">Fix the points above to save.</span> }
             </div>
+
+            @if (!isNew()) {
+              <div class="part" [hidden]="tab() !== 'history'">
+                <section class="panel">
+                  <h2 class="panel__title">Version history</h2>
+                  <p class="field__help">A version is kept each time the theme is saved; the last twenty are kept, and any you name are kept for good.
+                    Restoring cannot bring back colours that fail the contrast checks.</p>
+                  @if (revisionsError(); as e) {
+                    <p class="note note--bad" role="alert">{{ e }}</p>
+                    <div class="actions"><button class="button button--quiet" type="button" (click)="loadRevisions(id()!)">Try again</button></div>
+                  }
+                  @if (revisionNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
+                  <folio-revision-table [snapshots]="revisions()" [labelled]="true" [busy]="revisionBusy()" [errors]="revisionErrors()"
+                    restoreNote="Puts these colours, typefaces and sizes back over the current ones."
+                    emptyText="No earlier versions of this theme yet. One is kept each time it is saved."
+                    (restore)="restore($event)" (label)="label($event.snapshot, $event.label)" />
+                </section>
+                <section class="panel">
+                  <h2 class="panel__title">Delete this theme</h2>
+                  <p class="note">It cannot be undone.@if (applied()) { It is on the site now: deleting it puts the site back on the built-in look. }</p>
+                  <div class="actions"><button class="button button--danger button--small" type="button" (click)="askDelete()" [disabled]="busy()">Delete…</button></div>
+                </section>
+              </div>
+            }
           </div>
 
           <aside class="previews" aria-label="Preview">
@@ -285,26 +310,34 @@ export class ScaleEditor {
           </aside>
         </div>
 
-        @if (!isNew()) {
-          <section class="panel">
-            <h2 class="panel__title">History</h2>
-            <p class="field__help">A version is kept each time the theme is saved; the last twenty are kept, and any you name are kept for good.
-              Restoring cannot bring back colours that fail the contrast checks.</p>
-            @if (revisionsError(); as e) {
-              <p class="note note--bad" role="alert">{{ e }}</p>
-              <div class="actions"><button class="button button--quiet" type="button" (click)="loadRevisions(id()!)">Try again</button></div>
-            }
-            @if (revisionNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
-            <folio-revision-table [snapshots]="revisions()" [labelled]="true" [busy]="revisionBusy()" [errors]="revisionErrors()"
-              restoreNote="Puts these colours, typefaces and sizes back over the current ones."
-              emptyText="No earlier versions of this theme yet. One is kept each time it is saved."
-              (restore)="restore($event)" (label)="label($event.snapshot, $event.label)" />
-          </section>
-        }
       }
     </div>
   `,
   styles: `
+    .ed__bar {
+      position: sticky; inset-block-start: 56px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+      margin-block: -8px -12px; padding-block: 8px 12px;
+      background: color-mix(in oklab, var(--folio-bg) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .ed__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-inline-size: 0; }
+    .ed__title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .ed__due { color: var(--admin-warn); }
+    .ed__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ed__tabs { display: flex; flex-wrap: wrap; gap: 2px; border-block-end: 1px solid var(--folio-border); }
+    .ed__tabs .tabs__tab {
+      position: relative; display: inline-flex; align-items: center; gap: 6px; block-size: 40px; padding: 0 12px;
+      border: 0; background: none; font: inherit; color: var(--folio-text-muted); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .ed__tabs .tabs__tab:first-child { padding-inline-start: 8px; }
+    .ed__tabs .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; color: var(--folio-text-faint); }
+    .ed__tabs .tabs__tab:hover, .ed__tabs .tabs__tab.on { color: var(--folio-text-title); }
+    .ed__tabs .tabs__tab.on::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--folio-text-title); }
+    .ed__tabs .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 6px; }
+    .part { display: grid; gap: 16px; min-inline-size: 0; }
+    .part[hidden] { display: none; }
+    @container admin-screen (max-width: 600px) { .ed__acts { inline-size: 100%; } .ed__acts > * { flex: 1 1 auto; } }
     .layout { display: grid; gap: var(--folio-space-4); }
     @media (min-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } .previews { position: sticky; inset-block-start: var(--folio-space-4); } }
     .form { display: grid; gap: var(--folio-space-4); }
@@ -373,6 +406,28 @@ export class ThemeEditor {
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
   readonly confirmDelete = signal(false);
+  private readonly confirm = inject(AdminConfirm);
+  /** The open part of the theme; every part stays on the page so nothing unsaved is lost. */
+  readonly tab = signal<'colours' | 'type' | 'shape' | 'motion' | 'history'>('colours');
+  readonly tabs = computed(() => {
+    const t: { key: 'colours' | 'type' | 'shape' | 'motion' | 'history'; label: string; badge: string }[] = [
+      { key: 'colours', label: 'Colours', badge: this.dark() ? 'light · dark' : '' },
+      { key: 'type', label: 'Type', badge: '' },
+      { key: 'shape', label: 'Shape & space', badge: '' },
+      { key: 'motion', label: 'Motion', badge: '' }
+    ];
+    if (!this.isNew()) t.push({ key: 'history', label: 'Version history', badge: this.revisions().length ? String(this.revisions().length) : '' });
+    return t;
+  });
+
+  async askDelete(): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Delete “${this.savedName()}”?`,
+      text: this.applied() ? 'It is on the site now: deleting it puts the site back on the built-in look. It cannot be undone.' : 'It cannot be undone.',
+      yes: 'Delete the theme', danger: true
+    });
+    if (yes) await this.remove();
+  }
   readonly applied = signal(false);
   readonly moved = signal(false);
 

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
+import { TaxonomyApi } from './taxonomy-api';
 import { TaxonomyTable } from './taxonomy-table';
 import { KIND_KEYS, KindKey } from './taxonomy-kinds';
 import { unsavedGuard } from '../shared/unsaved';
@@ -30,28 +31,29 @@ const TAB_LABELS: Record<KindKey, string> = {
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Tags &amp; categories</h1>
-          <p class="screen__lead">One vocabulary for the whole site. Renaming an entry renames it on every piece that uses it.</p>
+          <p class="screen__lead">The words everything else points at, one vocabulary for the whole site. Renaming an entry renames it everywhere; nothing is deleted while it is used, so merge it into another instead.</p>
         </div>
       </header>
 
       <nav class="tabs" aria-label="Vocabularies">
         @for (k of kinds; track k) {
           <a class="tabs__tab" routerLink="." [queryParams]="{ tab: k }" [class.tabs__tab--on]="k === tab()"
-             [attr.aria-current]="k === tab() ? 'page' : null" (click)="go($event, k)">{{ labels[k] }}</a>
+             [attr.aria-current]="k === tab() ? 'page' : null" (click)="go($event, k)">{{ labels[k] }}@if (sizes()[k] !== undefined) { <small>{{ sizes()[k] }}</small> }</a>
         }
       </nav>
 
       @switch (tab()) {
-        @case ('technologies') { <folio-taxonomy-table kind="technologies" /> }
-        @case ('tools') { <folio-taxonomy-table kind="tools" /> }
-        @case ('tags') { <folio-taxonomy-table kind="tags" /> }
-        @case ('disciplines') { <folio-taxonomy-table kind="disciplines" /> }
+        @case ('technologies') { <folio-taxonomy-table kind="technologies" (sized)="size('technologies', $event)" /> }
+        @case ('tools') { <folio-taxonomy-table kind="tools" (sized)="size('tools', $event)" /> }
+        @case ('tags') { <folio-taxonomy-table kind="tags" (sized)="size('tags', $event)" /> }
+        @case ('disciplines') { <folio-taxonomy-table kind="disciplines" (sized)="size('disciplines', $event)" /> }
       }
     </div>
   `,
   styles: `
     .tabs { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-1); border-block-end: 1px solid var(--folio-border); }
     .tabs__tab {
+      display: inline-flex; align-items: center; gap: 6px;
       padding: var(--folio-space-2) var(--folio-space-3);
       margin-block-end: -1px;
       border-block-end: 2px solid transparent;
@@ -61,6 +63,7 @@ const TAB_LABELS: Record<KindKey, string> = {
       font-weight: 500;
       white-space: nowrap;
     }
+    .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--folio-text-faint); }
     .tabs__tab:hover { color: var(--folio-text); }
     .tabs__tab--on { color: var(--folio-text); border-block-end-color: var(--folio-text); }
     .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
@@ -73,6 +76,26 @@ export class Taxonomy {
 
   readonly kinds = KIND_KEYS;
   readonly labels = TAB_LABELS;
+
+  /** How many entries each vocabulary holds, for its tab; the open tab's table keeps its own number fresh. */
+  readonly sizes = signal<Partial<Record<KindKey, number>>>({});
+  private readonly api = inject(TaxonomyApi);
+
+  constructor() {
+    const lists: Record<KindKey, () => Promise<unknown[]>> = {
+      technologies: () => firstValueFrom(this.api.technologies()),
+      tools: () => firstValueFrom(this.api.tools()),
+      tags: () => firstValueFrom(this.api.tags()),
+      disciplines: () => firstValueFrom(this.api.disciplines())
+    };
+    for (const k of KIND_KEYS) {
+      lists[k]().then(list => this.size(k, list.length), () => { /* the tab stays without a number */ });
+    }
+  }
+
+  size(k: KindKey, n: number): void {
+    this.sizes.update(s => ({ ...s, [k]: n }));
+  }
 
   private readonly param = toSignal(this.route.queryParamMap.pipe(map(p => p.get('tab'))), { initialValue: null });
   readonly tab = computed<KindKey>(() => {

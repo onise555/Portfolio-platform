@@ -327,7 +327,11 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
   .table :is(td, tbody th):first-child { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--folio-text-title); }
   .table td:last-child:not(:first-child) { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
   .table td:last-child:not(:first-child):not(:has(button, .button, a.button)) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
-  .table td[data-label]:not(:first-child):not(:has(button, .button))::before {
+  /* A row whose heading is not its first cell - a number comes first - names it: the lead cell
+     heads the card, and a cell that only makes sense in columns (cell--desk) stays on the desk. */
+  .table td.cell--desk { display: none; }
+  .table td.cell--lead { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--folio-text-title); }
+  .table td[data-label]:not(:first-child):not(.cell--lead):not(:has(button, .button))::before {
     content: attr(data-label); margin-inline-end: 8px;
     font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps);
     color: var(--folio-text-faint);

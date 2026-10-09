@@ -49,17 +49,17 @@ const KIND_ICONS: Record<string, IconName> = {
             </select>
             <input class="input" type="url" [value]="s.url" (input)="set(i, { url: asInput($event).value })" [attr.aria-label]="'Address of link ' + (i + 1)" placeholder="https://…" />
             <input class="input" [attr.maxlength]="limits.socialLabel" [value]="s.label ?? ''" (input)="set(i, { label: asInput($event).value || null })" [attr.aria-label]="'Label of link ' + (i + 1)" [placeholder]="s.kind" />
-            <span class="actions">
-              <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move link ' + (i + 1) + ' up'">Up</button>
-              <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move link ' + (i + 1) + ' down'">Down</button>
-              <button class="button button--quiet" type="button" (click)="remove(i)">Remove</button>
+            <span class="actions social__acts">
+              <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move link ' + (i + 1) + ' up'"><folio-icon name="chevron-up" /></button>
+              <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move link ' + (i + 1) + ' down'"><folio-icon name="chevron-down" /></button>
+              <button class="ibtn ibtn--small ibtn--danger" type="button" (click)="remove(i)" [attr.aria-label]="'Remove link ' + (i + 1)"><folio-icon name="trash" /></button>
             </span>
             @if (duplicateAt() === i) { <span class="note note--bad social__error">The same address is already listed above.</span> }
           </div>
         } @empty {
           <p class="empty">No links yet. Add your GitHub, LinkedIn or anywhere else people can find your work.</p>
         }
-        <div class="actions"><button class="button button--quiet" type="button" (click)="add()">Add a link</button></div>
+        <div class="actions"><button class="button button--quiet button--small" type="button" (click)="add()"><folio-icon name="plus" />Add a link</button></div>
       </div>
 
       <div class="actions">
@@ -70,10 +70,22 @@ const KIND_ICONS: Record<string, IconName> = {
     </section>
   `,
   styles: `
-    .social { display: grid; gap: var(--folio-space-2); align-items: center; grid-template-columns: auto minmax(0, 1fr); }
-    @media (min-width: 900px) { .social { grid-template-columns: auto 9rem minmax(0, 2fr) minmax(0, 1fr) auto; } }
+    /* Narrow: the kind, the arrows and the bin on one line, the address and its label under it at full width.
+       Wide enough, one line each, the way the sheet sets a list of links. */
+    .social { display: grid; gap: var(--folio-space-2); align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; }
+    .social > folio-icon { grid-column: 1; grid-row: 1; }
+    .social > select { grid-column: 2; grid-row: 1; }
+    .social > .social__acts { grid-column: 3; grid-row: 1; }
+    .social > input { grid-column: 1 / -1; }
+    .social + .social { padding-block-start: var(--folio-space-2); border-block-start: 1px solid var(--folio-border); }
+    @container admin-screen (min-width: 760px) {
+      .social { grid-template-columns: auto 9rem minmax(0, 2fr) minmax(0, 1fr) auto; }
+      .social > folio-icon, .social > select, .social > input, .social > .social__acts { grid-column: auto; grid-row: auto; }
+      .social + .social { padding-block-start: 0; border-block-start: 0; }
+    }
     .social folio-icon { font-size: 18px; color: var(--folio-text-muted); }
     .social__error { grid-column: 1 / -1; }
+    .social__acts { gap: 2px; flex-wrap: nowrap; justify-content: flex-end; }
   `
 })
 export class ContactPanel {

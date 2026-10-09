@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -169,11 +169,11 @@ import { ToastHost } from './shared/ui/toasts';
 
     @if (confirm.question(); as c) {
       <div class="dlg" role="presentation" (click)="c.answer(false)">
-        <div class="dlg__c" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" (click)="$event.stopPropagation()" (keydown.escape)="c.answer(false)">
+        <div class="dlg__c" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" (click)="$event.stopPropagation()" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
           <h2 class="dlg__t" id="confirm-title">{{ c.title }}</h2>
           @if (c.text) { <p class="dlg__p" id="confirm-text">{{ c.text }}</p> }
           <div class="dlg__a">
-            <button type="button" class="button button--quiet" (click)="c.answer(false)" autofocus>{{ c.no }}</button>
+            <button type="button" class="button button--quiet dlg__safe" (click)="c.answer(false)">{{ c.no }}</button>
             <button type="button" class="button" [class.button--danger]="c.danger" (click)="c.answer(true)">{{ c.yes }}</button>
           </div>
         </div>
@@ -182,11 +182,11 @@ import { ToastHost } from './shared/ui/toasts';
 
     @if (prompt.question(); as q) {
       <div class="dlg" role="presentation" (click)="q.answer(false)">
-        <div class="dlg__c" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text" (click)="$event.stopPropagation()" (keydown.escape)="q.answer(false)">
+        <div class="dlg__c" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text" (click)="$event.stopPropagation()" (keydown.tab)="trap($event)" (keydown.shift.tab)="trap($event)">
           <h2 class="dlg__t" id="leave-title">Leave without saving?</h2>
           <p class="dlg__p" id="leave-text">You have {{ q.what }} that are not saved yet. Leaving now loses them.</p>
           <div class="dlg__a">
-            <button type="button" class="button button--quiet" (click)="q.answer(false)" autofocus>Stay and save</button>
+            <button type="button" class="button button--quiet dlg__safe" (click)="q.answer(false)">Stay and save</button>
             <button type="button" class="button button--danger" (click)="q.answer(true)">Leave without saving</button>
           </div>
         </div>
@@ -416,6 +416,10 @@ export class AdminShell {
 
   constructor() {
     void this.access.check();
+    effect(() => {
+      if (!this.confirm.question() && !this.prompt.question()) return;
+      setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus());
+    });
     const destroyed = inject(DestroyRef);
     // A name belongs to the screen that set it; the phone's menu closes after its choice.
     this.router.events.pipe(filter(e => e instanceof NavigationStart), takeUntilDestroyed()).subscribe(() => this.crumb.set(null));
@@ -467,6 +471,11 @@ export class AdminShell {
   }
 
   shortcut(e: KeyboardEvent): void {
+    const asked = this.confirm.question() ?? this.prompt.question();
+    if (asked) {
+      if (e.key === 'Escape') { e.preventDefault(); asked.answer(false); }
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       if (this.jumping()) this.jumping.set(false); else this.openJump();
@@ -475,6 +484,18 @@ export class AdminShell {
     } else if (e.key === 'Escape' && this.open()) {
       this.open.set(false);
     }
+  }
+
+  /** Tab inside an open question goes round its two answers and never behind the dialog. */
+  trap(e: Event): void {
+    const ke = e as KeyboardEvent;
+    const box = (ke.currentTarget as HTMLElement | null);
+    const buttons = Array.from(box?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = ke.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at === buttons.length - 1 ? 0 : at + 1);
+    ke.preventDefault();
+    buttons[next].focus();
   }
 
   jumpKey(e: KeyboardEvent): void {

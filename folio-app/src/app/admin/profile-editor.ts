@@ -12,6 +12,9 @@ import { unsavedGuard } from './shared/unsaved';
 import { normaliseSlug } from './site/site-api';
 
 import { SectionTabs } from './shared/section-tabs';
+import { Icon } from 'design';
+import { AdminConfirm } from './shared/confirm';
+import { RowMenu, RowMenuItem } from './shared/ui/row-menu';
 type Note = { text: string; bad: boolean } | null;
 
 /** A face as the form edits it: `slugTouched` stops its link name following the title once edited by hand. */
@@ -34,7 +37,7 @@ const MAX_FACE_PRACTICES = 8;
  */
 @Component({
   selector: 'folio-admin-profile',
-  imports: [SectionTabs, ReactiveFormsModule, RouterLink, MediaPicker, ContactPanel],
+  imports: [SectionTabs, ReactiveFormsModule, RouterLink, MediaPicker, ContactPanel, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -100,9 +103,10 @@ const MAX_FACE_PRACTICES = 8;
             <div class="face__head">
               <strong>{{ f.title || 'New face' }}</strong>
               @if (f.isDefault) { <span class="state state--published">Home opens on this</span> }
-              <span class="actions">
-                <button class="button button--quiet" type="button" (click)="moveFace(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (f.title || 'this face') + ' up'">Up</button>
-                <button class="button button--quiet" type="button" (click)="moveFace(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (f.title || 'this face') + ' down'">Down</button>
+              <span class="actions face__acts">
+                <button class="ibtn ibtn--small" type="button" (click)="moveFace(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (f.title || 'this face') + ' up'"><folio-icon name="chevron-up" /></button>
+                <button class="ibtn ibtn--small" type="button" (click)="moveFace(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (f.title || 'this face') + ' down'"><folio-icon name="chevron-down" /></button>
+                <folio-row-menu [label]="'Actions for ' + (f.title || 'this face')" [items]="faceMenu(i)" />
               </span>
             </div>
             <div class="row row--2">
@@ -135,12 +139,13 @@ const MAX_FACE_PRACTICES = 8;
               @if (f.disciplineIds.length) {
                 <ol class="practices">
                   @for (d of f.disciplineIds; track d; let j = $index, pFirst = $first, pLast = $last) {
-                    <li>
-                      <span>{{ practiceName(d) }}</span>
-                      <span class="actions">
-                        <button class="button button--quiet" type="button" (click)="movePractice(i, j, -1)" [disabled]="pFirst" [attr.aria-label]="'Move ' + practiceName(d) + ' up'">Up</button>
-                        <button class="button button--quiet" type="button" (click)="movePractice(i, j, 1)" [disabled]="pLast" [attr.aria-label]="'Move ' + practiceName(d) + ' down'">Down</button>
-                        <button class="button button--quiet" type="button" (click)="togglePractice(i, d)">Take out</button>
+                    <li class="practice">
+                      <span class="practice__n">{{ j + 1 }}</span>
+                      <span class="practice__name">{{ practiceName(d) }}@if (pFirst) { <small>leads</small> }</span>
+                      <span class="practice__acts">
+                        <button class="ibtn ibtn--small" type="button" (click)="movePractice(i, j, -1)" [disabled]="pFirst" [attr.aria-label]="'Move ' + practiceName(d) + ' up'"><folio-icon name="chevron-up" /></button>
+                        <button class="ibtn ibtn--small" type="button" (click)="movePractice(i, j, 1)" [disabled]="pLast" [attr.aria-label]="'Move ' + practiceName(d) + ' down'"><folio-icon name="chevron-down" /></button>
+                        <button class="ibtn ibtn--small" type="button" (click)="togglePractice(i, d)" [attr.aria-label]="'Take ' + practiceName(d) + ' out of this face'"><folio-icon name="close" /></button>
                       </span>
                     </li>
                   }
@@ -149,31 +154,15 @@ const MAX_FACE_PRACTICES = 8;
                 <p class="note note--bad">A face shows at least one practice.</p>
               }
               @if (unused(f).length && f.disciplineIds.length < maxPractices) {
-                <div class="actions">
+                <div class="chips" role="group" [attr.aria-label]="'Practices to add to ' + (f.title || 'this face')">
                   @for (d of unused(f); track d.id) {
-                    <button class="button button--quiet" type="button" (click)="togglePractice(i, d.id)">+ {{ d.name }}</button>
+                    <button class="chip" type="button" (click)="togglePractice(i, d.id)"><folio-icon name="plus" />{{ d.name }}</button>
                   }
                 </div>
               }
               @if (!disciplines().length) { <p class="note">No practices yet. Add them under <a routerLink="/admin/taxonomy" [queryParams]="{ tab: 'disciplines' }">Tags &amp; categories</a>.</p> }
             </div>
 
-            <div class="actions">
-              @if (!f.isDefault) {
-                <button class="button button--quiet" type="button" (click)="makeDefault(i)">Open Home on this face</button>
-              }
-              @if (removing() === i) {
-                <span class="note">
-                  Remove {{ f.title || 'this face' }}?
-                  @if (f.isDefault && faces().length > 1) { Home will open on {{ nextDefaultTitle(i) }} instead. }
-                  @if (f.slug && savedSlugs().includes(f.slug)) { Links to /?as={{ f.slug }} will show the default face. }
-                </span>
-                <button class="button button--danger" type="button" (click)="removeFace(i)">Yes, remove</button>
-                <button class="button button--quiet" type="button" (click)="removing.set(null)">Keep</button>
-              } @else {
-                <button class="button button--danger" type="button" (click)="removing.set(i)">Remove…</button>
-              }
-            </div>
           </div>
         } @empty {
           <p class="empty">No faces: the site shows all your work as one. Add a face to present one practice at a time.</p>
@@ -194,8 +183,23 @@ const MAX_FACE_PRACTICES = 8;
     .face { display: grid; gap: var(--folio-space-3); padding: var(--folio-space-3); border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2); }
     .face__head { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; }
     .face__head .actions { margin-inline-start: auto; }
-    .practices { margin: 0; padding-inline-start: 1.5em; display: grid; gap: var(--folio-space-1); }
-    .practices li { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); align-items: center; justify-content: space-between; }
+    .face__acts { gap: 4px; }
+    .practices { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--folio-border); border-radius: 10px; }
+    .practice { display: grid; grid-template-columns: 1.5ch minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 6px 6px 12px; }
+    .practice + .practice { border-block-start: 1px solid var(--folio-border); }
+    .practice__n { font-family: var(--folio-font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--folio-text-faint); }
+    .practice__name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-inline-size: 0; font-size: 14.5px; font-weight: 500; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .practice__name small { font-family: var(--folio-font-mono); font-size: 10.5px; font-weight: 400; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .practice__acts { display: flex; gap: 2px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; padding: 4px 12px 4px 10px;
+      border: 1px dashed var(--folio-control); border-radius: 999px; background: none;
+      font: inherit; font-size: 13.5px; font-weight: 500; color: var(--folio-text-muted); cursor: pointer;
+    }
+    .chip folio-icon { font-size: 14px; }
+    .chip:hover { border-style: solid; color: var(--folio-text-title); }
+    .chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
   `
 })
 export class ProfileEditor {
@@ -222,6 +226,27 @@ export class ProfileEditor {
   private readonly savedFaces = signal<Profession[]>([]);
   readonly disciplines = signal<Discipline[]>([]);
   readonly removing = signal<number | null>(null);
+  private readonly confirm = inject(AdminConfirm);
+
+  /** A face's "⋯": open Home on it, or remove it - the second after a question that says what follows. */
+  faceMenu(i: number): RowMenuItem[] {
+    const f = this.faces()[i];
+    return [
+      { label: f.isDefault ? 'Home opens on this face' : 'Open Home on this face', disabled: f.isDefault, run: () => this.makeDefault(i) },
+      { label: 'Remove this face…', danger: true, divider: true, run: () => void this.askRemoveFace(i) }
+    ];
+  }
+
+  private async askRemoveFace(i: number): Promise<void> {
+    const f = this.faces()[i];
+    const after = [
+      f.isDefault && this.faces().length > 1 ? `Home will open on ${this.nextDefaultTitle(i)} instead.` : '',
+      f.slug && this.savedSlugs().includes(f.slug) ? `Links to /?as=${f.slug} will show the default face.` : '',
+      'Nothing changes on the site until the faces are saved.'
+    ].filter(Boolean).join(' ');
+    const yes = await this.confirm.ask({ title: `Remove ${f.title || 'this face'}?`, text: after, yes: 'Remove', danger: true });
+    if (yes) this.removeFace(i);
+  }
 
   readonly busy = signal<'profile' | 'faces' | null>(null);
   readonly notes = signal<Record<string, Note>>({});

@@ -50,7 +50,7 @@ export const routes: Routes = [
       { path: 'history/languages', loadComponent: () => import('./history/languages-editor').then(m => m.LanguagesEditor), canDeactivate: [leaveHistory], title: 'Languages', data: { section: 'profile' } },
       { path: 'history/skills', loadComponent: () => import('./history/skills-editor').then(m => m.SkillsEditor), canDeactivate: [leaveHistory], title: 'Skills', data: { section: 'profile' } },
       { path: 'history/awards', loadComponent: () => import('./history/awards-screen').then(m => m.AwardsScreen), canDeactivate: [leaveHistory], title: 'Awards', data: { section: 'profile' } },
-      { path: 'history/cv', loadComponent: () => import('./history/cv-settings-screen').then(m => m.CvSettingsScreen), canDeactivate: [leaveUnsaved], title: 'The CV, per reader', data: { section: 'profile' } },
+      { path: 'history/cv', loadComponent: () => import('./history/cv-settings-screen').then(m => m.CvSettingsScreen), canDeactivate: [leaveUnsaved], title: 'CV', data: { section: 'profile' } },
       { path: 'pages', loadComponent: () => import('./pages/page-list').then(m => m.PageList), canDeactivate: [leaveUnsaved], title: 'Pages', data: { section: 'pages' } },
       { path: 'pages/:id', loadComponent: () => import('./pages/page-editor').then(m => m.PageEditor), canDeactivate: [leaveUnsaved], title: 'Edit page', data: { section: 'pages' } },
       { path: 'threads', loadComponent: () => import('./pages/thread-list').then(m => m.ThreadList), canDeactivate: [leaveUnsaved], title: 'Throughlines', data: { section: 'pages' } },

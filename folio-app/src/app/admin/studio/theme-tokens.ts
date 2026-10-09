@@ -103,14 +103,15 @@ export interface FontChoice { name: string; fallback: 'Sans' | 'Serif' | 'Mono';
 
 /**
  * The typefaces a theme can name and be sure of. The first three are the ones the site loads
- * (index.html and typography.css); the rest are installed on nearly every computer and phone,
+ * (index.html and typography.css: Geist, Noto Sans Georgian, Geist Mono); the rest are installed
+ * on nearly every computer and phone,
  * so they need no download. A family outside this list would silently fall back to its generic
  * family for most readers, which is why the editor offers a list rather than a text field.
  */
 export const FONT_CHOICES: readonly FontChoice[] = [
-  { name: 'Bricolage Grotesque', fallback: 'Sans', shipped: true },
+  { name: 'Geist', fallback: 'Sans', shipped: true },
   { name: 'Noto Sans Georgian', fallback: 'Sans', shipped: true },
-  { name: 'JetBrains Mono', fallback: 'Mono', shipped: true },
+  { name: 'Geist Mono', fallback: 'Mono', shipped: true },
   { name: 'Arial', fallback: 'Sans', shipped: false },
   { name: 'Helvetica', fallback: 'Sans', shipped: false },
   { name: 'Verdana', fallback: 'Sans', shipped: false },
@@ -127,19 +128,19 @@ export const FONT_CHOICES: readonly FontChoice[] = [
  * The fluid type steps are taken at their largest size.
  */
 const BUILT_IN: ThemePayload = {
-  light: { background: '#F4F2EE', surface: '#FFFFFF', text: '#2A2926', mutedText: '#5C5852', accent: '#7A5A22', border: '#DAD6CE' },
+  light: { background: '#FFFFFF', surface: '#FFFFFF', text: '#23252B', mutedText: '#575C68', accent: '#1D4ED8', border: '#E2E4E9' },
   dark: null,
-  heading: { name: 'Bricolage Grotesque', fallback: 'Sans' },
-  body: { name: 'Bricolage Grotesque', fallback: 'Sans' },
+  heading: { name: 'Geist', fallback: 'Sans' },
+  body: { name: 'Geist', fallback: 'Sans' },
   typeScale: [17, 20, 25, 32, 40, 52],
   spacing: [4, 8, 16, 24, 40, 64, 104],
-  radius: [0, 2, 6],
+  radius: [0, 4, 10],
   motion: { smallMs: 150, mediumMs: 300, largeMs: 500, easing: 'Standard', intensity: 'Standard' }
 };
 
 /** The built-in dark palette, as tokens.css declares it, for a theme that adds one. */
 export const BUILT_IN_DARK: ThemePalette = {
-  background: '#0B0B0A', surface: '#131311', text: '#D9D4CA', mutedText: '#A9A399', accent: '#C9A46A', border: '#2A2926'
+  background: '#0B0C10', surface: '#15171E', text: '#D2D5DC', mutedText: '#A0A5B1', accent: '#8AB0FF', border: '#272A33'
 };
 
 /** Where a new theme starts: a copy of the built-in default. */

@@ -1,5 +1,5 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, DatePipe, isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from 'design';
@@ -262,6 +262,7 @@ export class CvPage {
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
   private readonly document = inject(DOCUMENT);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly lenses = LENSES;
 
@@ -308,6 +309,17 @@ export class CvPage {
     effect(() => {
       const c = this.cv();
       if (c) this.seo.write(null, { title: `CV – ${c.fullName}`, description: c.headline }, this.site.media());
+    });
+
+    // `?print=1` - the admin's "Save as PDF" - opens the browser's own print dialog once the CV is
+    // on the page and its fonts are in, so the PDF is the sheet and never the loading state. Once
+    // per visit: reading another lens on the same page does not ask again.
+    let printed = false;
+    effect(() => {
+      if (printed || !this.browser || !this.cv() || this.query().get('print') !== '1') return;
+      printed = true;
+      const view = this.document.defaultView;
+      void this.document.fonts.ready.then(() => view?.requestAnimationFrame(() => view.print()));
     });
   }
 

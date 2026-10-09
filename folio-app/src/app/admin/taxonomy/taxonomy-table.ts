@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Icon } from 'design';
+import { AdminConfirm } from '../shared/confirm';
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
@@ -34,7 +37,7 @@ type Usages = Usage[] | 'reading' | { error: string; missing: boolean };
  */
 @Component({
   selector: 'folio-taxonomy-table',
-  imports: [TaxonomyForm, Brand, RouterLink],
+  imports: [TaxonomyForm, Brand, RouterLink, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -74,6 +77,7 @@ type Usages = Usage[] | 'reading' | { error: string; missing: boolean };
           <p class="note">
             @if (shown().length === list.length) { {{ count(list.length, spec().singular, spec().label.toLowerCase()) }} }
             @else { {{ shown().length }} of {{ count(list.length, spec().singular, spec().label.toLowerCase()) }} }
+            @if (unused(); as n) { · {{ n }} unused }
             @if (spec().hasOrder && filtering()) { · clear the search to reorder }
           </p>
 
@@ -83,10 +87,9 @@ type Usages = Usage[] | 'reading' | { error: string; missing: boolean };
                 <thead>
                   <tr>
                     @if (spec().hasOrder) { <th class="tx__num">#</th> }
-                    @if (spec().hasPresentation) { <th class="tx__mark"><span class="tx__hidden">Icon</span></th> }
                     <th>Name</th>
-                    <th>Address</th>
                     @if (spec().categories) { <th>Category</th> }
+                    @if (places()) { <th class="tx__used">Used in</th> }
                     <th><span class="tx__hidden">Actions</span></th>
                   </tr>
                 </thead>
@@ -101,32 +104,34 @@ type Usages = Usage[] | 'reading' | { error: string; missing: boolean };
                       </tr>
                     } @else {
                       <tr>
-                        @if (spec().hasOrder) { <td class="tx__num">{{ i + 1 }}</td> }
-                        @if (spec().hasPresentation) { <td class="tx__mark"><folio-brand [icon]="r.icon" [name]="r.name" /></td> }
-                        <td>
-                          {{ r.name }}
-                          @if (r.websiteUrl) { <br /><a class="note" [href]="r.websiteUrl" target="_blank" rel="noopener noreferrer">{{ host(r.websiteUrl) }}</a> }
+                        @if (spec().hasOrder) { <td class="tx__num cell--desk">{{ i + 1 }}</td> }
+                        <td class="cell--lead">
+                          <span class="tx__who" [class.tx__who--mark]="spec().hasPresentation">
+                            @if (spec().hasPresentation) { <span class="tx__mark"><folio-brand [icon]="r.icon" [name]="r.name" /></span> }
+                            <span class="tx__words">
+                              <b class="tx__name">{{ r.name }}</b>
+                              <span class="tx__meta"><span class="tx__mono">{{ r.slug }}</span>@if (r.websiteUrl) { · <a class="tx__site" [href]="r.websiteUrl" target="_blank" rel="noopener noreferrer">{{ host(r.websiteUrl) }}</a> }</span>
+                            </span>
+                          </span>
                         </td>
-                        <td class="tx__mono">{{ r.slug }}</td>
                         @if (spec().categories) { <td>{{ label(r.category) }}</td> }
+                        @if (places(); as p) {
+                          <td class="tx__used">
+                            <span class="tx__lbl" aria-hidden="true">Used in</span>
+                            <button class="tx__count" type="button" (click)="togglePanel(r, 'usages')" [attr.aria-expanded]="isOpen(r, 'usages')"
+                                    [attr.aria-label]="'Where ' + r.name + ' is used'">
+                              @if (p[r.id]; as n) { {{ count(n, 'place') }} } @else { <span class="tx__unused">Unused</span> }
+                            </button>
+                          </td>
+                        }
                         <td>
                           <div class="actions tx__actions">
-                            @if (confirmId() === r.id) {
-                              <span class="note">Delete “{{ r.name }}”? This cannot be undone.</span>
-                              <button class="button button--danger" type="button" (click)="remove(r)" [disabled]="busy()">Yes, delete</button>
-                              <button class="button button--quiet" type="button" (click)="confirmId.set(null)" [disabled]="busy()">Keep</button>
-                            } @else {
-                              @if (spec().hasOrder && !filtering()) {
-                                <button class="button button--quiet" type="button" (click)="move(r, -1)" [disabled]="first || busy()" [attr.aria-label]="'Move ' + r.name + ' up'">Up</button>
-                                <button class="button button--quiet" type="button" (click)="move(r, 1)" [disabled]="last || busy()" [attr.aria-label]="'Move ' + r.name + ' down'">Down</button>
-                              }
-                              <button class="button button--quiet" type="button" (click)="openEdit(r)" [disabled]="busy() || openingId() !== null">
-                                {{ openingId() === r.id ? 'Opening…' : 'Edit' }}
-                              </button>
-                              <button class="button button--quiet" type="button" (click)="togglePanel(r, 'usages')" [attr.aria-expanded]="isOpen(r, 'usages')">Used in…</button>
-                              <button class="button button--quiet" type="button" (click)="togglePanel(r, 'merge')" [attr.aria-expanded]="isOpen(r, 'merge')" [disabled]="list.length < 2">Merge…</button>
-                              <button class="button button--danger" type="button" (click)="askDelete(r)" [disabled]="busy()">Delete</button>
+                            @if (spec().hasOrder && !filtering()) {
+                              <button class="ibtn ibtn--small" type="button" (click)="move(r, -1)" [disabled]="first || busy()" [attr.aria-label]="'Move ' + r.name + ' up'"><folio-icon name="chevron-up" /></button>
+                              <button class="ibtn ibtn--small" type="button" (click)="move(r, 1)" [disabled]="last || busy()" [attr.aria-label]="'Move ' + r.name + ' down'"><folio-icon name="chevron-down" /></button>
                             }
+                            <button class="button button--quiet button--small tx__usedbtn" type="button" (click)="togglePanel(r, 'usages')" [attr.aria-expanded]="isOpen(r, 'usages')">Used in…</button>
+                            <folio-row-menu [label]="'Actions for ' + r.name" [items]="menuOf(r, list.length)" />
                           </div>
                           @if (inUse()[r.id]; as n) {
                             <p class="note note--bad" role="alert">
@@ -210,9 +215,32 @@ type Usages = Usage[] | 'reading' | { error: string; missing: boolean };
     .tx__filters .input { inline-size: auto; flex: 1 1 14rem; }
     .tx__filters select.input { flex: 0 1 14rem; }
     .tx__scroll { overflow-x: auto; }
-    .tx__mark { inline-size: 1%; }
+    .tx__who.tx__who--mark { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+    .tx__words { display: grid; gap: 2px; min-inline-size: 0; }
+    .tx__mark { display: inline-flex; }
     .tx__num { inline-size: 1%; font-variant-numeric: tabular-nums; color: var(--folio-text-muted); }
-    .tx__mono { font-family: var(--folio-font-mono); }
+    .tx__mono { font-family: var(--folio-font-mono); font-size: 12.5px; }
+    .tx__who { display: grid; gap: 2px; min-inline-size: 0; }
+    .tx__name { font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .tx__meta { font-size: 13px; color: var(--folio-text-muted); overflow-wrap: anywhere; }
+    .tx__site { color: inherit; text-decoration: none; }
+    .tx__site:hover { color: var(--folio-accent); }
+    .tx__used { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tx__lbl { display: none; }
+    .tx__count { padding: 0; border: 0; background: none; font: inherit; color: var(--folio-text); cursor: pointer; text-align: start; }
+    .tx__count:hover { color: var(--folio-accent); }
+    .tx__count:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
+    .tx__unused { color: var(--folio-text-faint); }
+    /* The phone's card: the name heads it with the arrows and the menu beside it; the count below
+       opens the places, so the separate "Used in…" button stays on the desk. */
+    @container admin-screen (max-width: 600px) {
+      .tx__lbl {
+        display: inline; margin-inline-end: 8px;
+        font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint);
+      }
+      .tx__usedbtn { display: none; }
+      .tx__actions { gap: 4px; }
+    }
     .tx__actions { justify-content: flex-end; }
     .tx__editing > td, .tx__panel > td { padding: var(--folio-space-3); background: var(--folio-bg); }
     .tx__panel > td { display: table-cell; }
@@ -234,6 +262,16 @@ export class TaxonomyTable implements OnInit {
 
   readonly rows = signal<Row[] | null>(null);
   readonly loadError = signal<string | null>(null);
+  /** How many places hold each entry, by id; null while unread, or when the server could not say. */
+  readonly places = signal<Record<string, number> | null>(null);
+  /** Entries nothing uses - the ones a delete is allowed for; null when the counts are not known. */
+  readonly unused = computed(() => {
+    const p = this.places();
+    const list = this.rows();
+    return p && list ? list.filter(r => !p[r.id]).length || null : null;
+  });
+  /** The list's length each time it is read, for the count on this kind's tab. */
+  readonly sized = output<number>();
   readonly busy = signal(false);
   readonly flash = signal<string | null>(null);
 
@@ -259,7 +297,6 @@ export class TaxonomyTable implements OnInit {
   /** The entry as stored when the editor opened: what a save is compared against. */
   private editOriginal: Row | null = null;
 
-  readonly confirmId = signal<string | null>(null);
   readonly rowNotes = signal<Record<string, string>>({});
   /** Entries a delete was refused for, with the count the API gave. */
   readonly inUse = signal<Record<string, number>>({});
@@ -274,7 +311,7 @@ export class TaxonomyTable implements OnInit {
 
   readonly columns = computed(() => {
     const s = this.spec();
-    return 3 + (s.hasPresentation ? 1 : 0) + (s.hasOrder ? 1 : 0) + (s.categories ? 1 : 0);
+    return 2 + (s.hasOrder ? 1 : 0) + (s.categories ? 1 : 0) + (this.places() ? 1 : 0);
   });
 
   ngOnInit(): void { void this.load(); }
@@ -282,10 +319,23 @@ export class TaxonomyTable implements OnInit {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      this.rows.set(await firstValueFrom(this.spec().list()));
+      const list = await firstValueFrom(this.spec().list());
+      this.rows.set(list);
+      this.sized.emit(list.length);
+      void this.readPlaces();
     } catch (e) {
       this.rows.set(null);
       this.loadError.set(problemText(e));
+    }
+  }
+
+  /** The number beside every row, read again with the list so a merge or a delete shows at once. */
+  private async readPlaces(): Promise<void> {
+    try {
+      const counts = await firstValueFrom(this.api.usageCounts(this.kind()));
+      this.places.set(Object.fromEntries(counts.map(c => [c.id, c.places])));
+    } catch {
+      this.places.set(null);
     }
   }
 
@@ -367,7 +417,6 @@ export class TaxonomyTable implements OnInit {
   async openEdit(r: Row): Promise<void> {
     if (!(await this.discardOpen())) return;
     this.cancelAdd();
-    this.confirmId.set(null);
     this.closePanel();
     this.flash.set(null);
     this.clearNote(r.id);
@@ -475,7 +524,6 @@ export class TaxonomyTable implements OnInit {
 
   togglePanel(r: Row, mode: 'usages' | 'merge'): void {
     if (this.isOpen(r, mode)) { this.closePanel(); return; }
-    this.confirmId.set(null);
     this.mergeInto.set('');
     this.mergeNote.set(null);
     this.panel.set({ id: r.id, mode });
@@ -539,22 +587,44 @@ export class TaxonomyTable implements OnInit {
 
   // --- delete ---------------------------------------------------------------------------------
 
-  askDelete(r: Row): void {
+  /** The row's "⋯": edit it, merge it into another, delete it - the last after a question. */
+  menuOf(r: Row, total: number): RowMenuItem[] {
+    return [
+      { label: this.openingId() === r.id ? 'Opening…' : 'Edit', run: () => void this.openEdit(r), disabled: this.busy() || this.openingId() !== null },
+      { label: 'Merge into another…', run: () => this.togglePanel(r, 'merge'), disabled: total < 2 },
+      this.deleteItem(r)
+    ];
+  }
+
+  /** Delete, held back while something still uses the entry: the menu says where to go instead. */
+  private deleteItem(r: Row): RowMenuItem {
+    const n = this.places()?.[r.id] ?? 0;
+    return n > 0
+      ? { label: `Delete: used in ${count(n, 'place')}`, danger: true, divider: true, disabled: true }
+      : { label: 'Delete', danger: true, divider: true, disabled: this.busy(), run: () => void this.confirmDelete(r) };
+  }
+
+  private readonly confirm = inject(AdminConfirm);
+
+  private async confirmDelete(r: Row): Promise<void> {
     this.flash.set(null);
     this.clearNote(r.id);
     this.closePanel();
-    this.confirmId.set(r.id);
+    const yes = await this.confirm.ask({
+      title: `Delete “${r.name}”?`,
+      text: 'Nothing on the site uses it, so nothing else changes. This cannot be undone.',
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(r);
   }
 
   async remove(r: Row): Promise<void> {
     this.busy.set(true);
     try {
       await firstValueFrom(this.spec().remove(r.id));
-      this.confirmId.set(null);
       this.flash.set(`Deleted “${r.name}”.`);
       await this.load();
     } catch (e) {
-      this.confirmId.set(null);
       const n = inUseCount(e);
       if (n !== null) this.inUse.update(m => ({ ...m, [r.id]: n }));
       else this.setNote(r.id, problemText(e));
