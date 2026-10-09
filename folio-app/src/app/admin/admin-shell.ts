@@ -214,6 +214,26 @@ import { ToastHost } from './shared/ui/toasts';
     }
     .nav { display: grid; align-content: start; gap: 12px; min-block-size: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
     .nav::-webkit-scrollbar { display: none; }
+    /* With the scrollbar hidden, a fade at the edge that has more says so: the two "local" layers
+       cover the shadows while the list sits at that end, and slide away as it scrolls. */
+    .nav {
+      background:
+        linear-gradient(var(--folio-ground) 30%, transparent) center top / 100% 28px no-repeat local,
+        linear-gradient(transparent, var(--folio-ground) 70%) center bottom / 100% 28px no-repeat local,
+        radial-gradient(farthest-side at 50% 0, rgb(11 12 15 / 0.12), transparent) center top / 100% 10px no-repeat scroll,
+        radial-gradient(farthest-side at 50% 100%, rgb(11 12 15 / 0.12), transparent) center bottom / 100% 10px no-repeat scroll;
+    }
+    /* The sheet's rail is measured for a tall window; on a laptop's 900 the last group fell below
+       the fold. Under 960 it tightens - 34 a row, 8 between groups - so the whole list fits. */
+    @media (max-height: 960px) {
+      .rail .nav { gap: 8px; }
+      .rail .nav__a { block-size: 32px; }
+      .rail .nav__h { padding-block: 4px 2px; }
+      .rail { gap: 6px; padding-block: 10px; }
+      .rail .foot { padding-block-start: 6px; gap: 0; }
+      .rail .foot__site { block-size: 32px; }
+      .rail .who { padding-block-start: 2px; }
+    }
     .nav__g { display: grid; gap: 2px; }
     .nav__h {
       margin: 0; padding: 6px 10px 4px;

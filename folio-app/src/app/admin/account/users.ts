@@ -199,12 +199,8 @@ type Confirm = { id: string; action: 'suspend' | 'password' | 'delete' };
     .users__edit, .users__confirm { display: grid; gap: var(--folio-space-2); }
     .users__confirm { min-inline-size: 14rem; }
     .you { margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; background: var(--folio-raised); font-size: 11.5px; vertical-align: 1px; }
-    .table td:last-child { min-inline-size: 12rem; }
-    @media (max-width: 719px) {
-      .table thead { display: none; }
-      .table tr { display: grid; padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); }
-      .table td { border: 0; padding-block: var(--folio-space-1); }
-    }
+    /* A narrow screen reads the table as cards (admin.css); between, the columns share the width. */
+    .table td:last-child:has(.users__confirm) { min-inline-size: 14rem; }
   `
 })
 export class UsersScreen {

@@ -58,8 +58,10 @@ import { SectionTabs } from '../shared/section-tabs';
     </div>
   `,
   styles: `
-    .code { font-family: var(--folio-font-mono); white-space: nowrap; }
+    /* A code is one long word; on a narrow screen it breaks where it must rather than push the page sideways. */
+    .code { font-family: var(--folio-font-mono); overflow-wrap: anywhere; min-inline-size: 12ch; }
     .status { white-space: nowrap; }
+    .status small { white-space: normal; }
     .status small { display: block; margin-block-start: 4px; font-size: 12.5px; color: var(--folio-text-muted); }
     .table td.meaning { color: var(--folio-text); }
   `

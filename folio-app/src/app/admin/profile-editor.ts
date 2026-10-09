@@ -189,7 +189,7 @@ const MAX_FACE_PRACTICES = 8;
     .practice + .practice { border-block-start: 1px solid var(--folio-border); }
     .practice__n { font-family: var(--folio-font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--folio-text-faint); }
     .practice__name { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-inline-size: 0; font-size: 14.5px; font-weight: 500; color: var(--folio-text-title); overflow-wrap: anywhere; }
-    .practice__name small { font-family: var(--folio-font-mono); font-size: 10.5px; font-weight: 400; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .practice__name small { font-family: var(--folio-font-mono); font-size: 11px; font-weight: 400; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .practice__acts { display: flex; gap: 2px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {

@@ -354,11 +354,11 @@ interface Draft {
       border: 1px solid var(--folio-border); border-radius: 6px; background: #FFFFFF; color: #23252B;
       box-shadow: 0 1px 2px rgb(11 12 15 / 0.06);
     }
-    .paper__name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: #0B0C0F; overflow-wrap: anywhere; }
-    .paper__head { font-size: 11px; line-height: 1.4; color: #575C68; overflow-wrap: anywhere; }
+    .paper__name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: #0B0C0F; overflow-wrap: anywhere; }
+    .paper__head { font-size: 12px; line-height: 1.4; color: #575C68; overflow-wrap: anywhere; }
     .paper__rule { block-size: 1px; margin-block: 8px 4px; background: #E2E4E9; }
-    .paper__part { margin-block-start: 6px; font-family: var(--folio-font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #575C68; }
-    .paper__line { font-size: 10.5px; line-height: 1.4; color: #23252B; overflow-wrap: anywhere; }
+    .paper__part { margin-block-start: 6px; font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #575C68; }
+    .paper__line { font-size: 11.5px; line-height: 1.4; color: #23252B; overflow-wrap: anywhere; }
 
     @container admin-screen (max-width: 600px) {
       .cv__acts { inline-size: 100%; }
