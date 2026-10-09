@@ -145,8 +145,12 @@ public static class ThreadUseCaseTests
         Check.True(inGeorgian.IsSuccess && inGeorgian.Value.Title == "იტერაცია" && inGeorgian.Value.Language == "ka",
             "asked for in Georgian, the throughline answers in Georgian and says so");
         Check.True(fetched.Value.Language == "en", "unasked, it is in the portfolio's own language");
-        var listed = await new ListThreadsHandler(w.Threads, w.Portfolios).Handle(new ListThreadsQuery(portfolioSlug, "ka"), default);
+        var listed = await new ListThreadsHandler(w.Threads, w.Portfolios, w.Work, w.Media).Handle(new ListThreadsQuery(portfolioSlug, "ka"), default);
         Check.True(listed.Value.Any(t => t.Title == "იტერაცია"), "the list answers in the same language");
+        var inList = listed.Value.Single(t => t.Slug == "iteration");
+        Check.True(inList.Evidence.Count(e => e.Work is not null) == fetched.Value.Evidence.Count(e => e.Work is not null)
+                   && inList.Evidence.Where(e => e.Work is not null).All(e => e.Work!.Id == e.WorkItemId),
+            "and each throughline in it carries its published pieces, as its own page does - the index judges which can be followed by them");
         Check.Ok(await new RemoveThreadTranslationHandler(w.Threads, w.Portfolios, w.Uow)
             .Handle(new RemoveThreadTranslationCommand(owner, second.Value, "ka"), default), "the translation can be removed");
 
