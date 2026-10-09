@@ -29,6 +29,8 @@ export interface WorkFilter {
   facets?: readonly string[] | null;
   tags?: readonly string[] | null;
   disciplines?: readonly string[] | null;
+  /** `updated`: the most recently changed first (the sheet's order); left out, by publication. */
+  sort?: 'updated' | null;
 }
 
 /** A piece as read, with the version the next conditional write has to name. */
@@ -60,6 +62,7 @@ export class WorkApi {
     if (filter.facets?.length) params = params.set('facets', filter.facets.join(','));
     if (filter.tags?.length) params = params.set('tags', filter.tags.join(','));
     if (filter.disciplines?.length) params = params.set('disciplines', filter.disciplines.join(','));
+    if (filter.sort) params = params.set('sort', filter.sort);
     return this.http.get<Page<WorkSummary>>(`${this.base}/portfolios/${portfolioId}/work`, { params }).pipe(catchError(toProblem));
   }
 

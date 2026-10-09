@@ -866,6 +866,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The library at a glance: files, images, videos, models, unused, bytes, and the limit the site sets (null when none). A collaborator reads the owner's library. */
+        get: operations["GetMediaSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/{mediaId}/usages": {
         parameters: {
             query?: never;
@@ -3661,7 +3678,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered. */
+        /** Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered. ?sort=updated lists the most recently changed first; the default is by publication. */
         get: operations["ListWorkItems"];
         put?: never;
         /** Creates the item; facets are attached afterwards, one call each. */
@@ -5190,6 +5207,8 @@ export interface components {
             /** Format: uuid */
             posterId?: string | null;
             captions?: components["schemas"]["CaptionTrackDto"][] | null;
+            /** Format: date-time */
+            uploadedAt?: string | null;
         };
         MediaAssetDtoPage: {
             items: components["schemas"]["MediaAssetDto"][];
@@ -5265,6 +5284,22 @@ export interface components {
             /** Format: int32 */
             durationMs?: number | null;
             variants?: components["schemas"]["MediaVariantDto"][] | null;
+        };
+        MediaSummaryDto: {
+            /** Format: int32 */
+            files: number;
+            /** Format: int32 */
+            images: number;
+            /** Format: int32 */
+            videos: number;
+            /** Format: int32 */
+            models: number;
+            /** Format: int32 */
+            unused: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            limitBytes?: number | null;
         };
         MediaUploadDto: {
             /** Format: uuid */
@@ -10362,6 +10397,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMediaSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSummaryDto"];
                 };
             };
             /** @description Bad Request */
@@ -25915,6 +26024,7 @@ export interface operations {
                 size?: number;
                 state?: string;
                 q?: string;
+                sort?: string;
             };
             header?: never;
             path: {

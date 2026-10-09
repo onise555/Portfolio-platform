@@ -52,6 +52,7 @@ GET /api/v1/integrations -> 200,400,401,403,404,409,500
 GET /api/v1/integrations/telegram/webhook -> 200,400,401,403,404,409,500
 GET /api/v1/media -> 200,400,401,403,404,409,500
 GET /api/v1/media/collections -> 200,400,401,403,404,409,500
+GET /api/v1/media/summary -> 200,400,401,403,404,409,500
 GET /api/v1/media/uploads/{uploadId} -> 200,400,401,403,404,409,500
 GET /api/v1/media/{mediaId} -> 200,400,401,403,404,409,500
 GET /api/v1/media/{mediaId}/alt-text/suggestion -> 200,400,401,403,404,409,500

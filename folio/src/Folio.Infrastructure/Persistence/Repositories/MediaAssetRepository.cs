@@ -44,6 +44,25 @@ public sealed class MediaAssetRepository : IMediaAssetRepository
         return new Page<MediaAsset>(items, total, page.Number, page.Size);
     }
 
+    public async Task<IReadOnlyList<MediaWeight>> Weigh(UserId ownerId, CancellationToken ct) =>
+        (await _db.MediaAssets.AsNoTracking()
+            .Where(m => m.OwnerId == ownerId)
+            .Select(m => new { m.Id, m.Kind, m.Bytes })
+            .ToListAsync(ct))
+        .Select(m => new MediaWeight(m.Id, m.Kind, m.Bytes ?? 0))
+        .ToList();
+
+    public async Task<IReadOnlyDictionary<MediaId, DateTimeOffset>> UploadedAt(IReadOnlyCollection<MediaId> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return new Dictionary<MediaId, DateTimeOffset>();
+        var wanted = ids.ToList();
+        return (await _db.MediaAssets.AsNoTracking()
+                .Where(m => wanted.Contains(m.Id))
+                .Select(m => new { m.Id, At = EF.Property<DateTimeOffset>(m, TimestampInterceptor.CreatedAt) })
+                .ToListAsync(ct))
+            .ToDictionary(m => m.Id, m => m.At);
+    }
+
     public void Add(MediaAsset asset) => _db.MediaAssets.Add(asset);
     public void Remove(MediaAsset asset) => _db.MediaAssets.Remove(asset);
 }

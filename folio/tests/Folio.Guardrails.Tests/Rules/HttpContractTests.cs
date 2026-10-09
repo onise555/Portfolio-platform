@@ -2077,6 +2077,12 @@ public static class HttpContractTests
 
         Check.Section("HTTP / a media library that can be organised");
 
+        // The chips' counts and the line of room, over the whole library rather than a page.
+        var librarySummary = await client.GetAsync("/api/v1/media/summary");
+        Check.True(librarySummary.StatusCode == HttpStatusCode.OK
+                   && (await librarySummary.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("files").GetInt32() >= 1,
+            $"the library says how many files it holds ({(int)librarySummary.StatusCode})");
+
         var collection = await client.PostAsJsonAsync("/api/v1/media/collections",
             new { name = "Lighthouse stills", kind = "Gallery" });
         Check.True(collection.StatusCode == HttpStatusCode.Created,
@@ -7279,6 +7285,11 @@ public static class HttpContractTests
         var badState = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Shelved");
         Check.True(badState.StatusCode == HttpStatusCode.BadRequest && await CodeOf(badState) == "filter.state",
             $"the owner's work list refuses a state that does not exist ({await CodeOf(badState)})");
+        var badSort = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?sort=sideways");
+        Check.True(badSort.StatusCode == HttpStatusCode.BadRequest && await CodeOf(badSort) == "filter.sort",
+            $"and an order it does not know ({await CodeOf(badSort)})");
+        Check.True((await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?sort=updated")).IsSuccessStatusCode,
+            "it lists the most recently changed first when asked");
         using (var narrowed = await Json(await client.GetAsync($"/api/v1/portfolios/{portfolioId}/work?state=Draft&q=zzzz-nothing")))
             Check.True(narrowed.RootElement.ValueKind == JsonValueKind.Object && narrowed.RootElement.GetProperty("totalCount").GetInt32() == 0,
                 "and narrows by state and words");

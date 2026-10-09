@@ -1,3 +1,4 @@
+import { AdminPager } from '../shared/ui/pager';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -21,7 +22,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-audit-log',
-  imports: [SectionTabs, DatePipe, RouterLink],
+  imports: [SectionTabs, DatePipe, RouterLink, AdminPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -66,11 +67,8 @@ import { SectionTabs } from '../shared/section-tabs';
               }
             </tbody>
           </table>
-          <div class="actions">
-            <button class="button button--quiet" type="button" (click)="go(pageNo() - 1)" [disabled]="loading() || pageNo() <= 1">Newer</button>
-            <span class="note">Page {{ pageNo() }} of {{ pages() }} · {{ pg.totalCount }} entries</span>
-            <button class="button button--quiet" type="button" (click)="go(pageNo() + 1)" [disabled]="loading() || pageNo() >= pages()">Older</button>
-          </div>
+          <folio-admin-pager [page]="pageNo()" [size]="50" [total]="pg.totalCount" noun="the record" back="Newer" on="Older"
+                             [busy]="loading()" (go)="go($event)" />
         } @else {
           <p class="empty">Nothing recorded{{ entityType() ? ' for ' + name(entityType()!).toLowerCase() : '' }} yet. Changes appear here as they are saved.</p>
         }

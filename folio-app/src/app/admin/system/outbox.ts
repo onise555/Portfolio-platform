@@ -1,3 +1,4 @@
+import { AdminPager } from '../shared/ui/pager';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -26,7 +27,7 @@ type Message = OutboxMessage & { parkedAt?: string | null };
  */
 @Component({
   selector: 'folio-admin-outbox',
-  imports: [SectionTabs, DatePipe],
+  imports: [SectionTabs, DatePipe, AdminPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -83,11 +84,8 @@ type Message = OutboxMessage & { parkedAt?: string | null };
           <p class="empty">{{ view() === 'parked' ? 'Nothing has given up. Everything that failed is still being retried, or got through.' : view() === 'pending' ? 'Nothing is waiting: everything promised has been delivered.' : 'Nothing has been sent yet. Notices appear here as the site raises them.' }}</p>
         }
         @if (pg.totalCount > 50) {
-          <div class="actions">
-            <button class="button button--quiet" type="button" (click)="go(pageNo() - 1)" [disabled]="loading() || pageNo() <= 1">Newer</button>
-            <span class="note">Page {{ pageNo() }} of {{ pages() }}</span>
-            <button class="button button--quiet" type="button" (click)="go(pageNo() + 1)" [disabled]="loading() || pageNo() >= pages()">Older</button>
-          </div>
+          <folio-admin-pager [page]="pageNo()" [size]="50" [total]="pg.totalCount" noun="the outbox" back="Newer" on="Older"
+                             [busy]="loading()" (go)="go($event)" />
         }
       } @else {
         <p class="empty">Loading…</p>

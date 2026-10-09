@@ -34,16 +34,18 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
     private readonly IUnitOfWork _uow;
 
     private readonly IPortfolioRepository? _portfolios;
+    private readonly MediaLibraryLimit? _limit;
 
     public UploadMediaAssetHandler(
         IMediaStorage storage, IMediaAssetRepository media, IUserRepository users, IUnitOfWork uow,
-        IPortfolioRepository? portfolios = null)
+        IPortfolioRepository? portfolios = null, MediaLibraryLimit? limit = null)
     {
         _storage = storage;
         _media = media;
         _users = users;
         _uow = uow;
         _portfolios = portfolios;
+        _limit = limit;
     }
 
     public async Task<Result<MediaAssetDto>> Handle(UploadMediaAssetCommand c, CancellationToken ct)
@@ -67,7 +69,16 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
         }
 
         // Into the library the uploader works in: a collaborator's picture is the owner's (docs/ROLES.md).
+        // Its size is known once it is stored, so a file the library has no room for is weighed
+        // there and removed again.
         var library = await MediaAccess.LibraryOf(_portfolios, c.ActorId, ct);
+        var room = await MediaRoom.Fits(_media, _limit, library, file.Length, 0, ct);
+        if (room.IsFailure)
+        {
+            await _storage.Delete(file.StorageKey, ct);
+            return Result<MediaAssetDto>.Fail(room.Error);
+        }
+
         var asset = MediaAsset.Create(library, kind, file.StorageKey, c.AltText, file.Width, file.Height,
             durationMs: file.DurationMs, bytes: file.Length, contentType: file.ContentType);
         if (asset.IsFailure)
@@ -77,6 +88,7 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
             return Result<MediaAssetDto>.Fail(asset.Error);
         }
 
+        asset.Value.RecordFileName(c.FileName);
         _media.Add(asset.Value);
         await _uow.SaveChangesAsync(ct);
 
@@ -104,12 +116,15 @@ public sealed class ReplaceMediaFileHandler
     private readonly IMediaStorage _storage;
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
+    private readonly MediaLibraryLimit? _limit;
 
-    public ReplaceMediaFileHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow)
+    public ReplaceMediaFileHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow,
+        MediaLibraryLimit? limit = null)
     {
         _storage = storage;
         _media = media;
         _uow = uow;
+        _limit = limit;
     }
 
     public async Task<Result<MediaAssetDto>> Handle(ReplaceMediaFileCommand c, CancellationToken ct)
@@ -129,6 +144,14 @@ public sealed class ReplaceMediaFileHandler
             return Result<MediaAssetDto>.Fail(UploadMediaAssetHandler.VideoUnreadable);
         }
 
+        // The old file leaves as the new one arrives: only the difference needs the room.
+        var room = await MediaRoom.Fits(_media, _limit, asset.Value.OwnerId, file.Length, asset.Value.Bytes ?? 0, ct);
+        if (room.IsFailure)
+        {
+            await _storage.Delete(file.StorageKey, ct);
+            return Result<MediaAssetDto>.Fail(room.Error);
+        }
+
         var previous = asset.Value.Variants.Select(v => v.StorageKey).Prepend(asset.Value.StorageKey).ToList();
 
         var replaced = asset.Value.ReplaceFile(kind, file.StorageKey, file.Width, file.Height,
@@ -139,6 +162,7 @@ public sealed class ReplaceMediaFileHandler
             return Result<MediaAssetDto>.Fail(replaced.Error);
         }
 
+        asset.Value.RecordFileName(c.FileName);
         await _uow.SaveChangesAsync(ct);
 
         foreach (var key in previous.Where(k => !string.Equals(k, file.StorageKey, StringComparison.Ordinal)))

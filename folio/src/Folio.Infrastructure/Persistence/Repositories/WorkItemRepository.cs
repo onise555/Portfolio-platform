@@ -59,9 +59,14 @@ public sealed class WorkItemRepository : IWorkItemRepository
         // Never-published pieces share a null PublishedAt, so they are ordered by when they were
         // made, newest first, then by title and id - otherwise two drafts swap places between
         // two reads of the same page and a paged list repeats one and skips another.
-        var rows = await query
-            .OrderByDescending(w => w.PublishedAt)
-            .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
+        // By the last change when the owner asks for it: what was worked on most recently first,
+        // with the same tie-breaks so a page never repeats or skips a row.
+        var ordered = narrowing?.Order == WorkListOrder.Updated
+            ? query.OrderByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.UpdatedAt))
+                .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt))
+            : query.OrderByDescending(w => w.PublishedAt)
+                .ThenByDescending(w => EF.Property<DateTimeOffset>(w, TimestampInterceptor.CreatedAt));
+        var rows = await ordered
             .ThenBy(w => w.Title)
             .ThenBy(w => w.Id)
             .Skip(page.Skip)

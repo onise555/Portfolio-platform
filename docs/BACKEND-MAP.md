@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 210 domain types, 72 enums, 312 endpoints,
-289 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 210 domain types, 72 enums, 313 endpoints,
+290 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -157,7 +157,7 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-289 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+290 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
@@ -197,11 +197,11 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-312 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+313 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|
-| Errors | 610 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 612 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |

@@ -17,6 +17,9 @@ public sealed class SqliteHarness : IDisposable
 {
     private readonly SqliteConnection _connection;
 
+    /// <summary>The clock the timestamps are stamped by; a test advances it to order its changes.</summary>
+    public FixedClock Clock { get; } = new();
+
     public SqliteHarness()
     {
         _connection = new SqliteConnection("Filename=:memory:");
@@ -34,7 +37,7 @@ public sealed class SqliteHarness : IDisposable
                 new ConcurrencyStampInterceptor(),
                 new OutboxSaveChangesInterceptor(),
                 new ProjectionSyncInterceptor(),
-                new TimestampInterceptor(new FixedClock()),
+                new TimestampInterceptor(Clock),
 
                 // For the same reason the counter is here, and it was missing for longer: the
                 // audit log is registered in DI and was exercised by nothing. Every write in this

@@ -14,6 +14,12 @@ public sealed class MediaStorageOptions
     /// </summary>
     public long MaxBytes { get; set; } = 200L * 1024 * 1024;
 
+    /// <summary>
+    /// What one library may hold, in megabytes; unset, a library is limited by the disk alone.
+    /// The library's summary shows it and every upload is held to it.
+    /// </summary>
+    public long? LibraryLimitMegabytes { get; set; }
+
     /// <summary>How long an unfinished chunked upload keeps its parts before the sweeper discards them.</summary>
     public TimeSpan UploadRetention { get; set; } = TimeSpan.FromHours(24);
 

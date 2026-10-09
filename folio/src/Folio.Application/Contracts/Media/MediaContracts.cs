@@ -3,6 +3,13 @@ namespace Folio.Application.Contracts;
 public sealed record MediaVariantDto(string Format, int Width, string StorageKey, long Bytes);
 
 /// <summary>
+/// The library at a glance - the counts on its filter chips and its line of room: every file,
+/// each kind, the ones nothing uses, what they weigh in bytes, and what the library may hold
+/// (null when whoever runs the site set no limit).
+/// </summary>
+public sealed record MediaSummaryDto(int Files, int Images, int Videos, int Models, int Unused, long Bytes, long? LimitBytes);
+
+/// <summary>
 /// Everything a renderer needs to place one image well. The focal point and the placeholder are
 /// not decoration: without the first, a portrait is centre-cropped and loses its subject in the
 /// og:image; without the second, the page reflows when the bytes arrive.
@@ -37,7 +44,10 @@ public sealed record MediaAssetDto(
     int? Usages = null,
 
     /// <summary>A video's still and its subtitle tracks; null on anything that is not a video.</summary>
-    Guid? PosterId = null, IReadOnlyList<CaptionTrackDto>? Captions = null);
+    Guid? PosterId = null, IReadOnlyList<CaptionTrackDto>? Captions = null,
+
+    /// <summary>When it came into the library, on the library's reads - "uploaded 28 Sep" on its facts line.</summary>
+    DateTimeOffset? UploadedAt = null);
 
 /// <summary>One subtitle track on a video, with the address a player loads it from.</summary>
 public sealed record CaptionTrackDto(string Language, string Label, string Url);

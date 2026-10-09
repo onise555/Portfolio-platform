@@ -365,6 +365,17 @@ public sealed class FakeMediaAssetRepository : IMediaAssetRepository
             all.Skip(page.Skip).Take(page.Size).ToList(), all.Count, page.Number, page.Size));
     }
 
+    public Task<IReadOnlyList<MediaWeight>> Weigh(UserId ownerId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MediaWeight>>(Items.Values.Where(m => m.OwnerId == ownerId)
+            .Select(m => new MediaWeight(m.Id, m.Kind, m.Bytes ?? 0)).ToList());
+
+    /// <summary>A test world has no columns, so a test says when a file came in.</summary>
+    public readonly Dictionary<MediaId, DateTimeOffset> Uploaded = new();
+
+    public Task<IReadOnlyDictionary<MediaId, DateTimeOffset>> UploadedAt(IReadOnlyCollection<MediaId> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<MediaId, DateTimeOffset>>(
+            ids.Where(Uploaded.ContainsKey).ToDictionary(id => id, id => Uploaded[id]));
+
     public void Add(MediaAsset asset) => Items[asset.Id] = asset;
     public void Remove(MediaAsset asset) => Items.Remove(asset.Id);
 }

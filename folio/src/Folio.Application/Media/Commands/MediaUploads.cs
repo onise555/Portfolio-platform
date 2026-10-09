@@ -15,13 +15,20 @@ public sealed class BeginMediaUploadHandler : ICommandHandler<BeginMediaUploadCo
     private readonly IUserRepository _users;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
+    private readonly IMediaAssetRepository? _media;
+    private readonly IPortfolioRepository? _portfolios;
+    private readonly MediaLibraryLimit? _limit;
 
-    public BeginMediaUploadHandler(IMediaUploadRepository uploads, IUserRepository users, IUnitOfWork uow, IDateTimeProvider clock)
+    public BeginMediaUploadHandler(IMediaUploadRepository uploads, IUserRepository users, IUnitOfWork uow, IDateTimeProvider clock,
+        IMediaAssetRepository? media = null, IPortfolioRepository? portfolios = null, MediaLibraryLimit? limit = null)
     {
         _uploads = uploads;
         _users = users;
         _uow = uow;
         _clock = clock;
+        _media = media;
+        _portfolios = portfolios;
+        _limit = limit;
     }
 
     public async Task<Result<MediaUploadDto>> Handle(BeginMediaUploadCommand c, CancellationToken ct)
@@ -31,6 +38,15 @@ public sealed class BeginMediaUploadHandler : ICommandHandler<BeginMediaUploadCo
 
         var upload = MediaUpload.Begin(actor.Value.Id, c.FileName, c.TotalBytes, c.PartBytes, _clock.UtcNow);
         if (upload.IsFailure) return Result<MediaUploadDto>.Fail(upload.Error);
+
+        // The size is said up front, so a file the library has no room for is refused before a
+        // single part is sent, not after two hundred megabytes of them.
+        if (_media is not null)
+        {
+            var library = await MediaAccess.LibraryOf(_portfolios, c.ActorId, ct);
+            var room = await MediaRoom.Fits(_media, _limit, library, c.TotalBytes, 0, ct);
+            if (room.IsFailure) return Result<MediaUploadDto>.Fail(room.Error);
+        }
 
         _uploads.Add(upload.Value);
         await _uow.SaveChangesAsync(ct);

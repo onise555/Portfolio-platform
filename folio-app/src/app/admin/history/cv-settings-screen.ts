@@ -344,7 +344,6 @@ interface Draft {
     .rail__box > .button { inline-size: 100%; justify-content: center; }
     .rail__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .rail__h h2 { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--folio-text-title); }
-    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .rail__p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
     .rail__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--admin-warn); }
 

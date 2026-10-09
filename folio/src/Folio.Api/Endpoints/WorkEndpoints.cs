@@ -123,13 +123,14 @@ public static class WorkEndpoints
                          + "nobody can find the id for.");
 
         scoped.MapGet("/", (Guid portfolioId, string? facets, string? disciplines, string? tags,
-                int? page, int? size, string? state, string? q, ICurrentUser user,
+                int? page, int? size, string? state, string? q, string? sort, ICurrentUser user,
                 IQueryHandler<ListWorkItemsQuery, Page<OwnerWorkItemSummaryDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(
-                new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size, state, q), ct)))
+                new ListWorkItemsQuery(actor, portfolioId, facets, disciplines, tags, page, size, state, q, sort), ct)))
             .WithName("ListWorkItems")
             .Produces<Page<OwnerWorkItemSummaryDto>>(StatusCodes.Status200OK)
-            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered.");
+            .WithSummary("Filter with ?facets=game,sequence&disciplines=<id>&tags=<id>; omitted means unfiltered. "
+                         + "?sort=updated lists the most recently changed first; the default is by publication.");
 
         scoped.MapPost("/", async (Guid portfolioId, CreateWorkItemRequest r, ICurrentUser user,
             ICommandHandler<CreateWorkItemCommand, Guid> h, CancellationToken ct) =>

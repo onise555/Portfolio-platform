@@ -357,7 +357,10 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
     {
         if (title is not null && title.Trim().Length > 120)
             return Result.Fail(new Error("media.title", "A title is at most 120 chars."));
-        if (originalFileName is not null && originalFileName.Trim().Length > 260)
+        // A name, not a path: where the file sat on somebody's disk is neither the library's
+        // business nor something to show on a tile.
+        var fileName = FileNameOf(originalFileName);
+        if (fileName is { Length: > 260 })
             return Result.Fail(new Error("media.file_name", "A file name is at most 260 chars."));
         if (license is not null && license.Trim().Length > 120)
             return Result.Fail(new Error("media.license", "A licence is at most 120 chars."));
@@ -371,11 +374,31 @@ public sealed class MediaAsset : AggregateRoot<MediaId>
             return Result.Fail(new Error("media.checksum", "A checksum is 64 hexadecimal characters."));
 
         Title = Clean(title);
-        OriginalFileName = Clean(originalFileName);
+        OriginalFileName = fileName;
         Checksum = digest;
         License = Clean(license);
         Attribution = Clean(attribution);
         return Result.Ok();
+    }
+
+    /// <summary>
+    /// The name the file had on the owner's computer, as the upload carried it - what the library
+    /// calls a tile ("signal-loss-poster.jpg") until it is given a title. Only the last part of a
+    /// path is kept (a browser may send "C:\fakepath\…"), and a name longer than the column holds
+    /// keeps its end, where the extension is. A blank name records nothing.
+    /// </summary>
+    public void RecordFileName(string? fileName)
+    {
+        var name = FileNameOf(fileName);
+        if (name is null) return;
+        OriginalFileName = name.Length > 260 ? name[^260..] : name;
+    }
+
+    /// <summary>The last part of a path, trimmed; null when nothing is left.</summary>
+    private static string? FileNameOf(string? value)
+    {
+        var name = value?.Replace('\\', '/').Split('/').LastOrDefault()?.Trim();
+        return string.IsNullOrEmpty(name) ? null : name;
     }
 
     public Result SetPlaceholder(string? placeholder)

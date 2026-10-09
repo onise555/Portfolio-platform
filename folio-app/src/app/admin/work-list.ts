@@ -15,6 +15,7 @@ import { AdminEnums } from './shared/enums';
 import { AdminNav } from './shared/nav';
 import { count } from './shared/plural';
 import { SectionTabs } from './shared/section-tabs';
+import { AdminPager } from './shared/ui/pager';
 import { RowMenu, RowMenuItem } from './shared/ui/row-menu';
 import { FACET_NAMES, FacetKind } from './work/facets/facets-api';
 import { Tag, WorkApi } from './work/work-api';
@@ -26,6 +27,8 @@ type Piece = WorkItemSummary & { updatedAt?: string | null; readyAt?: string | n
 type Profession = Schemas['ProfessionDto'];
 type VisitSummary = Schemas['VisitSummaryDto'];
 type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loading: boolean };
+/** Rows a page of the list holds. */
+const SIZE = 50;
 
 /**
  * Every piece, published or not, as the sheet lists them (v13, section 16): its cover and
@@ -36,18 +39,20 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
  * Publishing needs a cover and a block; the API says so when it refuses, and the refusal is
  * shown on the row it belongs to.
  *
- * Narrowed on the server: by words in the title or summary, state, kind of work, tag and practice
- * - "the drafts that mention Unity" is one request - and paged. A read that fails says so with a
+ * Narrowed on the server: by words in the title or summary, face, state, kind of work, tag and
+ * practice - "the drafts that mention Unity" is one request - and paged, the piece worked on most
+ * recently first ("9 pieces · sorted by updated", as the sheet's bar says). A face narrows to the
+ * practices it is made of, and the practice list to that face's. A read that fails says so with a
  * way to try again, rather than "Loading…" for ever.
  *
- * The filters live in the address (`?state=Draft&kind=Film&tag=…&practice=…&q=…&page=2`), read
+ * The filters live in the address (`?face=…&state=Draft&kind=Film&tag=…&practice=…&q=…&page=2`), read
  * when the screen opens and written back as they change, so a filtered list can be linked to - the
  * Overview's doors do - and the back button returns to it as it was. On a phone each row is a
  * card: the cover and the title, the state and the views, the "⋯".
  */
 @Component({
   selector: 'folio-admin-work-list',
-  imports: [SectionTabs, RouterLink, Icon, RowMenu],
+  imports: [SectionTabs, RouterLink, Icon, RowMenu, AdminPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -55,7 +60,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Work</h1>
-          <p class="screen__lead">{{ lead() }} A piece is on the site once it has a cover, some content and is published.</p>
+          <p class="screen__lead">A piece is on the site once it has a cover, some content and is published.</p>
         </div>
         <div class="actions">
           <a class="button button--quiet" routerLink="/admin/work/from-repository">From a repository</a>
@@ -67,6 +72,12 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
       <div class="bar" role="search">
         <input class="input" type="search" placeholder="Words in the title or summary" aria-label="Words in the title or summary"
                [value]="words()" (input)="words.set(text($event)); pageNumber.set(1)" maxlength="100" />
+        @if (professions().length) {
+          <select class="input" aria-label="Face" (change)="chooseFace(text($event))">
+            <option value="" [selected]="!face()">Every face</option>
+            @for (f of professions(); track f.slug) { <option [value]="f.slug" [selected]="f.slug === face()">{{ f.title }}</option> }
+          </select>
+        }
         <select class="input" aria-label="State" (change)="state.set(text($event)); pageNumber.set(1)">
           <option value="" [selected]="!state()">Any state</option>
           @for (s of states; track s) { <option [value]="s" [selected]="s === state()">{{ s }}</option> }
@@ -75,10 +86,10 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
           <option value="" [selected]="!facet()">Any kind</option>
           @for (f of facets; track f) { <option [value]="f" [selected]="f === facet()">{{ facetName(f) }}</option> }
         </select>
-        @if (disciplines().length) {
+        @if (practices().length) {
           <select class="input" aria-label="Practice" (change)="practice.set(text($event)); pageNumber.set(1)">
             <option value="" [selected]="!practice()">Any practice</option>
-            @for (d of disciplines(); track d.id) { <option [value]="d.id" [selected]="d.id === practice()">{{ d.name }}</option> }
+            @for (d of practices(); track d.id) { <option [value]="d.id" [selected]="d.id === practice()">{{ d.name }}</option> }
           </select>
         }
         @if (tags().length) {
@@ -88,6 +99,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
           </select>
         }
         @if (narrowed()) { <button class="button button--ghost button--small" type="button" (click)="clear()">Clear</button> }
+        @if (countLine(); as c) { <span class="meta" role="status">{{ c }}</span> }
       </div>
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
@@ -131,7 +143,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
                     </div>
                   </div>
                 </td>
-                <td class="wl__face">{{ face(w) }}</td>
+                <td class="wl__face">{{ faceOf(w) }}</td>
                 <td class="wl__state"><span [class]="'state ' + stateClass(w)">{{ stateLabel(w) }}</span></td>
                 <td class="num wl__upd">{{ updated(w) }}</td>
                 <td class="num wl__views">{{ views(w) }}</td>
@@ -141,13 +153,7 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
           </tbody>
         </table>
         @if (read().page; as p) {
-          @if (p.totalPages > 1) {
-            <div class="actions wl__pager">
-              <button class="button button--quiet button--small" type="button" [disabled]="!p.hasPrevious" (click)="pageNumber.set(p.pageNumber - 1)">Previous</button>
-              <span class="note">Page {{ p.pageNumber }} of {{ p.totalPages }}</span>
-              <button class="button button--quiet button--small" type="button" [disabled]="!p.hasNext" (click)="pageNumber.set(p.pageNumber + 1)">Next</button>
-            </div>
-          }
+          <folio-admin-pager [page]="p.pageNumber" [size]="size" [total]="p.totalCount" noun="pieces" [busy]="read().loading" (go)="pageNumber.set($event)" />
         }
       } @else if (read().loading) {
         <p class="empty" role="status">Reading the work…</p>
@@ -183,7 +189,6 @@ type Read = { page: Page<WorkItemSummary> | null; problem: string | null; loadin
     .piece span { font-size: 12.5px; color: var(--folio-text-faint); overflow-wrap: anywhere; }
     .piece .wl__err { color: var(--admin-danger); font-size: 13px; }
     .wl__face { color: var(--folio-text); }
-    .wl__pager { justify-content: center; }
 
     /* A phone: each row a card - the cover and the title with the "⋯", the state and the views
        under them; the face and the date wait for a wider screen. */
@@ -211,18 +216,32 @@ export class WorkList {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(API_ORIGIN).replace(/\/$/, '')}/api/v1`;
 
+  readonly size = SIZE;
   readonly words = signal('');
+  /** The face narrowed to, by its slug: its practices, any of them. */
+  readonly face = signal('');
   readonly state = signal('');
   readonly facet = signal('');
   readonly practice = signal('');
   readonly tag = signal('');
   readonly pageNumber = signal(1);
-  readonly narrowed = computed(() => !!(this.words().trim() || this.state() || this.facet() || this.practice() || this.tag()));
+  readonly narrowed = computed(() => !!(this.words().trim() || this.face() || this.state() || this.facet() || this.practice() || this.tag()));
 
   readonly tags = signal<Tag[]>([]);
   readonly disciplines = signal<Discipline[]>([]);
   readonly professions = signal<Profession[]>([]);
   readonly visits = signal<VisitSummary | null>(null);
+  /** The practices the chosen face is made of; every practice when no face is chosen. */
+  readonly practices = computed(() => {
+    const f = this.professions().find(p => p.slug === this.face());
+    return f ? this.disciplines().filter(d => f.disciplineIds.includes(d.id)) : this.disciplines();
+  });
+  /** What the request narrows the practices to: the one chosen, else the face's, else none. */
+  private readonly askedPractices = computed(() => {
+    if (this.practice()) return [this.practice()];
+    const f = this.professions().find(p => p.slug === this.face());
+    return f ? [...f.disciplineIds] : null;
+  });
 
   get states() { return this.enums.values('PublicationState', ['Draft', 'Published', 'Archived']); }
   get facets() { return this.enums.values('FacetKind', ['Code', 'Game', 'Film', 'Sequence', 'Gallery', 'Design', 'Provenance']); }
@@ -231,14 +250,14 @@ export class WorkList {
   readonly read = toSignal(
     toObservable(computed(() => ({
       id: this.session.portfolio()?.id, n: this.reload(), q: this.words().trim(), state: this.state(), facet: this.facet(),
-      practice: this.practice(), tag: this.tag(), page: this.pageNumber()
+      practices: this.askedPractices(), tag: this.tag(), page: this.pageNumber()
     }))).pipe(
       // Words are typed a letter at a time; the request waits for a pause.
       debounceTime(200),
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-      switchMap(({ id, q, state, facet, practice, tag, page }) => !id
+      switchMap(({ id, q, state, facet, practices, tag, page }) => !id
         ? of<Read>({ page: null, problem: null, loading: true })
-        : this.work.list(id, page, 50, { q, state, facets: facet ? [facet] : null, disciplines: practice ? [practice] : null, tags: tag ? [tag] : null }).pipe(
+        : this.work.list(id, page, SIZE, { q, state, facets: facet ? [facet] : null, disciplines: practices, tags: tag ? [tag] : null, sort: 'updated' }).pipe(
           map(p => ({ page: p, problem: null, loading: false } as Read)),
           catchError((e: ApiProblem) => of<Read>({ page: null, problem: e.detail || e.title || 'the server did not answer', loading: false })),
           startWith<Read>({ page: null, problem: null, loading: true })
@@ -252,10 +271,11 @@ export class WorkList {
     source: () => this.read(),
     computation: (r, prev) => (r.page?.items as Piece[] | undefined) ?? (r.loading && prev ? prev.value : [])
   });
-  readonly lead = computed(() => {
+  /** The sheet's line at the end of the bar: "9 pieces · sorted by updated". */
+  readonly countLine = computed(() => {
     const p = this.read().page;
     if (!p) return '';
-    return this.narrowed() ? `${count(p.totalCount, 'piece')} match.` : `${count(p.totalCount, 'piece')}.`;
+    return `${count(p.totalCount, 'piece')}${this.narrowed() ? ' match' : ''} · sorted by updated`;
   });
 
   readonly busy = signal<string | null>(null);
@@ -270,6 +290,7 @@ export class WorkList {
     // The address sets the filters: on arrival, and whenever a link changes it under the screen.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(q => {
       this.words.set(q.get('q') ?? '');
+      this.face.set(q.get('face') ?? '');
       this.state.set(q.get('state') ?? '');
       this.facet.set(q.get('kind') ?? '');
       this.tag.set(q.get('tag') ?? '');
@@ -279,7 +300,7 @@ export class WorkList {
     // ...and the filters write the address back, replacing the entry so typing is not a history.
     effect(() => {
       const params = {
-        q: this.words().trim() || null, state: this.state() || null, kind: this.facet() || null,
+        q: this.words().trim() || null, face: this.face() || null, state: this.state() || null, kind: this.facet() || null,
         tag: this.tag() || null, practice: this.practice() || null, page: this.pageNumber() > 1 ? this.pageNumber() : null
       };
       untracked(() => {
@@ -308,8 +329,16 @@ export class WorkList {
     }
   }
 
+  /** A face chosen: a practice that is not one of its own is let go. */
+  chooseFace(slug: string): void {
+    this.face.set(slug);
+    if (this.practice() && !this.practices().some(d => d.id === this.practice())) this.practice.set('');
+    this.pageNumber.set(1);
+  }
+
   clear(): void {
     this.words.set('');
+    this.face.set('');
     this.state.set('');
     this.facet.set('');
     this.practice.set('');
@@ -456,7 +485,7 @@ export class WorkList {
   }
 
   /** The face a piece belongs to: the profession whose disciplines it shares, by its short name. */
-  face(w: Piece): string {
+  faceOf(w: Piece): string {
     const own = new Set(w.disciplineIds);
     const f = this.professions().find(x => x.disciplineIds.some(d => own.has(d)));
     return f ? (f.shortLabel || f.title) : '—';

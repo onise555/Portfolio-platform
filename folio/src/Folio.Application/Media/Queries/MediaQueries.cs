@@ -48,7 +48,11 @@ public sealed class GetMediaAssetHandler : IQueryHandler<GetMediaAssetQuery, Med
         // The same count a delete is refused with, so the detail can say "used in 3 places"
         // before the owner tries.
         var usages = await _references.CountUsages(ReferencedResource.Media, q.MediaId, ct);
-        return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset, usages));
+        var uploaded = await _media.UploadedAt(new[] { asset.Id }, ct);
+        return Result<MediaAssetDto>.Ok(EngagementProjection.ToDto(asset, usages) with
+        {
+            UploadedAt = uploaded.TryGetValue(asset.Id, out var at) ? at : null
+        });
     }
 }
 
@@ -88,6 +92,10 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
         // How many places use each asset, for the whole page in one read: the library shows which
         // files are safe to delete without opening them one by one.
         var usages = await _guard.CountMediaUsages(page.Items.Select(m => m.Id.Value).ToList(), ct);
-        return Result<Page<MediaAssetDto>>.Ok(page.Map(m => EngagementProjection.ToDto(m, usages.GetValueOrDefault(m.Id.Value))));
+        var uploaded = await _media.UploadedAt(page.Items.Select(m => m.Id).ToList(), ct);
+        return Result<Page<MediaAssetDto>>.Ok(page.Map(m => EngagementProjection.ToDto(m, usages.GetValueOrDefault(m.Id.Value)) with
+        {
+            UploadedAt = uploaded.TryGetValue(m.Id, out var at) ? at : null
+        }));
     }
 }

@@ -16,12 +16,15 @@ public sealed class CreateMediaAssetHandler : ICommandHandler<CreateMediaAssetCo
     private readonly IMediaAssetRepository _media;
     private readonly IUserRepository _users;
     private readonly IUnitOfWork _uow;
+    private readonly MediaLibraryLimit? _limit;
 
-    public CreateMediaAssetHandler(IMediaAssetRepository media, IUserRepository users, IUnitOfWork uow)
+    public CreateMediaAssetHandler(IMediaAssetRepository media, IUserRepository users, IUnitOfWork uow,
+        MediaLibraryLimit? limit = null)
     {
         _media = media;
         _users = users;
         _uow = uow;
+        _limit = limit;
     }
 
     public async Task<Result<Guid>> Handle(CreateMediaAssetCommand c, CancellationToken ct)
@@ -35,6 +38,9 @@ public sealed class CreateMediaAssetHandler : ICommandHandler<CreateMediaAssetCo
         var asset = MediaAsset.Create(actor.Value.Id, kind.Value, c.StorageKey, c.AltText, c.Width, c.Height,
             c.FocalX, c.FocalY, c.DurationMs, c.Placeholder, c.Bytes, c.ContentType);
         if (asset.IsFailure) return Result<Guid>.Fail(asset.Error);
+
+        var room = await MediaRoom.Fits(_media, _limit, actor.Value.Id, c.Bytes ?? 0, 0, ct);
+        if (room.IsFailure) return Result<Guid>.Fail(room.Error);
 
         _media.Add(asset.Value);
         await _uow.SaveChangesAsync(ct);

@@ -282,6 +282,8 @@ input[type="color"].input { inline-size: 64px; padding: 4px; cursor: pointer; }
 .bar select.input { inline-size: auto; min-inline-size: 150px; }
 .bar .button { min-block-size: 38px; }
 .bar .meta { margin-inline-start: auto; }
+/* The sheet's meta face: a count, a size, a date - mono, spaced capitals, faint. */
+.meta { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
 /* A phone: the words across the screen, the choices two to a row under them. */
 @container admin-screen (max-width: 600px) {
   .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

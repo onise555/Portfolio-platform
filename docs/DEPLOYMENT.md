@@ -121,6 +121,9 @@ Both are visible well before they arrive, and `Database:Provider` is one line.
 a service. Per ADR-9 the large things are not here at all: playable builds live on itch.io and
 film lives on YouTube or Vimeo, reached through `GameFacet.PlayableUrl` and `FilmFacet.ExternalUrl`.
 What is local is images and short clips, which is what `Media:MaxBytes` is sized for.
+`Media:LibraryLimitMegabytes` (unset by default) caps what one library may hold: the admin's
+Media screen shows it as "2.1 GB of 10 GB", and an upload, a large upload's start, a replaced
+file or a registered one past it is refused with `media.library_full`.
 
 The media volume and the database volume are the entire persistent state. Everything else in the
 container is disposable.
@@ -136,6 +139,7 @@ that differ per environment:
 | `Cors:Origins` | the real front-end origin, not localhost:4200 |
 | `ForwardedHeaders:KnownProxies` | the proxy's address; empty means forwarded headers are ignored |
 | `Media:Root` | the mounted volume |
+| `Media:LibraryLimitMegabytes` | what one library may hold on this host's disk; unset, the disk is the only limit |
 | `DataProtection:KeysPath` | a directory on the data volume for the keys that sign the sign-in cookie; unset, they live in the container and every redeploy signs everybody out |
 | `Serilog:WriteTo` | file sink path on the volume, or stdout only if the platform collects it |
 | `Turnstile:SecretKey`, `Turnstile:SiteKey` | the human check on the two public forms; both or neither - a secret without the site key refuses every form, and the preflight will not start |

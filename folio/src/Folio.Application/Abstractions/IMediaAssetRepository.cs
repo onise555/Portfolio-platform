@@ -19,6 +19,21 @@ public interface IMediaAssetRepository
     /// </summary>
     Task<Page<MediaAsset>> List(UserId ownerId, MediaKind? kind, PageRequest page, CancellationToken ct, string? text = null);
 
+    /// <summary>
+    /// What the owner's library weighs: each asset's id, kind and size and nothing else - the
+    /// library's counts and the room left in it, without reading a single row whole.
+    /// </summary>
+    Task<IReadOnlyList<MediaWeight>> Weigh(UserId ownerId, CancellationToken ct);
+
+    /// <summary>
+    /// When each asset came into the library - the row's own creation stamp, which the library's
+    /// facts line reads ("uploaded 28 Sep"). An id without one is left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<MediaId, DateTimeOffset>> UploadedAt(IReadOnlyCollection<MediaId> ids, CancellationToken ct);
+
     void Add(MediaAsset asset);
     void Remove(MediaAsset asset);
 }
+
+/// <param name="Bytes">The stored file's size; 0 for an asset registered without one.</param>
+public sealed record MediaWeight(MediaId Id, MediaKind Kind, long Bytes);

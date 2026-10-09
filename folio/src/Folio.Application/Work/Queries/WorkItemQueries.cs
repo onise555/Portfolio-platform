@@ -126,7 +126,7 @@ public sealed class GetPublishedWorkItemHandler : IQueryHandler<GetPublishedWork
 
 public sealed record ListWorkItemsQuery(
     Guid ActorId, Guid PortfolioId, string? Facets, string? DisciplineIds, string? TagIds,
-    int? Page, int? Size, string? State = null, string? Text = null)
+    int? Page, int? Size, string? State = null, string? Text = null, string? Sort = null)
     : IQuery<Page<OwnerWorkItemSummaryDto>>;
 
 public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Page<OwnerWorkItemSummaryDto>>
@@ -163,9 +163,15 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
         var text = q.Text?.Trim();
         if (text is { Length: > WorkListNarrowing.MaxText }) text = text[..WorkListNarrowing.MaxText];
 
+        var order = WorkListOrder.Published;
+        if (!string.IsNullOrWhiteSpace(q.Sort)
+            && (!Enum.TryParse(q.Sort.Trim(), ignoreCase: true, out order) || !Enum.IsDefined(order)))
+            return Result<Page<OwnerWorkItemSummaryDto>>.Fail(new Error("filter.sort",
+                "A list is sorted by published or updated; leave it out for published."));
+
         var page = await _work.ListByPortfolio(
             portfolio.Value.Id, filter.Value, publishedOnly: false, PageRequest.Of(q.Page, q.Size), ct,
-            new WorkListNarrowing(state, text));
+            new WorkListNarrowing(state, text, order));
 
         // The card, and the SEO record the owner's per-piece SEO screen reads beside it.
         return Result<Page<OwnerWorkItemSummaryDto>>.Ok(page.Map(row => new OwnerWorkItemSummaryDto(

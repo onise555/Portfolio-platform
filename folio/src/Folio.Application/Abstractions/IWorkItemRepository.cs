@@ -124,7 +124,15 @@ public sealed record WorkItemListRow(
 /// The owner's narrowing of their own list: one state, and words the title or summary contains.
 /// A hundred pieces is a list nobody scrolls; "the drafts that mention Unity" is the question.
 /// </summary>
-public sealed record WorkListNarrowing(PublicationState? State = null, string? Text = null)
+public sealed record WorkListNarrowing(PublicationState? State = null, string? Text = null,
+    WorkListOrder Order = WorkListOrder.Published)
 {
     public const int MaxText = 100;
 }
+
+/// <summary>
+/// How the owner's list is ordered: by publication, newest first and the never-published after
+/// them, or by the last change, the piece worked on most recently first - the order the sheet's
+/// list reads in ("sorted by updated").
+/// </summary>
+public enum WorkListOrder { Published, Updated }

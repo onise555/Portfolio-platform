@@ -1,3 +1,4 @@
+import { AdminPager } from '../shared/ui/pager';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -38,7 +39,7 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-admin-feedback-inbox',
-  imports: [RouterLink, DatePipe, FeedbackAuthorRights, Icon],
+  imports: [RouterLink, DatePipe, FeedbackAuthorRights, Icon, AdminPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -100,11 +101,8 @@ type Note = { text: string; bad: boolean };
                 </div>
               }
               @if (r.page && (r.page.hasPrevious || r.page.hasNext)) {
-                <div class="actions ib__pager">
-                  <button class="button button--quiet button--small" type="button" [disabled]="!r.page.hasPrevious" (click)="page.set(page() - 1)">Newer</button>
-                  <span class="note">Page {{ r.page.pageNumber }} of {{ r.page.totalPages }}</span>
-                  <button class="button button--quiet button--small" type="button" [disabled]="!r.page.hasNext" (click)="page.set(page() + 1)">Older</button>
-                </div>
+                <folio-admin-pager class="ib__pager" [page]="r.page.pageNumber" [size]="20" [total]="r.page.totalCount" noun="the inbox"
+                                   back="Newer" on="Older" (go)="page.set($event)" />
               }
             </div>
 
@@ -224,7 +222,6 @@ type Note = { text: string; bad: boolean };
     .ib__tabs .tabs__tab:hover, .ib__tabs .tabs__tab.on { color: var(--folio-text-title); }
     .ib__tabs .tabs__tab.on::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--folio-text-title); }
     .ib__tabs .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 6px; }
-    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
     /* The list beside the chosen item: 7/12 and 5/12 when there is room. */
     .ib { display: grid; gap: 16px; align-items: start; }

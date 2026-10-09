@@ -15,6 +15,7 @@ export type Rendition = Schemas['MediaRenditionRequest'];
 export type MediaCollection = Schemas['MediaCollectionDto'];
 export type CollectionBody = Schemas['MediaCollectionRequest'];
 export type WorkSummary = Schemas['WorkItemSummaryDto'];
+export type MediaSummary = Schemas['MediaSummaryDto'];
 
 /** The domain's vocabularies and limits for the media forms. */
 export const MEDIA_KINDS = ['Image', 'Video', 'Model'] as const;
@@ -47,6 +48,11 @@ export class MediaApi {
   private readonly http = inject(HttpClient);
   private readonly origin = inject(API_ORIGIN).replace(/\/$/, '');
   private readonly base = `${this.origin}/api/v1`;
+
+  /** The library at a glance: the chips' counts, the files nothing uses, the room used and allowed. */
+  summary(): Observable<MediaSummary> {
+    return this.http.get<MediaSummary>(`${this.base}/media/summary`).pipe(catchError(toProblem));
+  }
 
   get(id: string): Observable<MediaAsset> {
     return this.http.get<MediaAsset>(`${this.base}/media/${id}`).pipe(catchError(toProblem));

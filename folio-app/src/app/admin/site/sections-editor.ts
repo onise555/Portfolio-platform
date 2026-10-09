@@ -258,7 +258,6 @@ let nextUid = 1;
     @container admin-screen (min-width: 900px) { .lay--open { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
     .lay__list { gap: 0; }
     .lay__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
-    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .lay__row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
     .lay__row--on { box-shadow: inset 3px 0 0 var(--folio-accent); padding-inline-start: 8px; }
     .lay__row--off .lay__w b { color: var(--folio-text-muted); }

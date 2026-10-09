@@ -66,9 +66,11 @@ uses.
 | `MarkWorkItemReadyHandler` | "Ready for the owner" | the piece is a draft |
 | `ClearWorkItemReadyHandler` | The hand-over taken back - by the owner ("send it back") or by whoever marked it | the piece is a draft |
 | `ListMediaAssetsHandler` | The owner's library | a collaborator on one of the owner's portfolios |
+| `GetMediaSummaryHandler` | The library's counts and its room | the same |
 | `GetMediaAssetHandler` | One file | the same |
 | `ListMediaUsagesHandler` | Where a file is used | the same |
 | `UploadMediaAssetHandler` | A new file, owned by the portfolio's owner - a large one sent in parts lands here too when its parts are complete | the same |
+| `BeginMediaUploadHandler` | A large file begun in parts, weighed against the owner's library before the first part | the same |
 | `UpdateMediaAssetHandler` | Alt text and title | the same |
 | `AddMediaCaptionsHandler` | Captions on a video | the same |
 | `RemoveMediaCaptionsHandler` | Those captions removed | the same |

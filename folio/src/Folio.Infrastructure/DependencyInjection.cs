@@ -252,6 +252,10 @@ public static class DependencyInjection
         services.AddScoped<IOutboxRetry, OutboxRetry>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+        services.AddSingleton(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MediaStorageOptions>>().Value.LibraryLimitMegabytes is { } mb and > 0
+                ? new Folio.Application.Media.MediaLibraryLimit(mb * 1024 * 1024)
+                : Folio.Application.Media.MediaLibraryLimit.None);
         services.AddSingleton<IUploadStaging, LocalUploadStaging>();
 
         // The first real outbox subscribers: slug changes become permanent redirects.

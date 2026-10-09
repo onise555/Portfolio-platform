@@ -302,7 +302,6 @@ type Note = { text: string; bad: boolean };
     }
     .ed__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-inline-size: 0; }
     .ed__title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); overflow-wrap: anywhere; }
-    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .ed__saved--due { color: var(--admin-warn); }
     .ed__acts { display: flex; flex-wrap: wrap; gap: 8px; }
     .ed__tabs { display: flex; flex-wrap: wrap; gap: 2px; border-block-end: 1px solid var(--folio-border); }

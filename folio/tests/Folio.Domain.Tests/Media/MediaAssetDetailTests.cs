@@ -34,6 +34,32 @@ public static class MediaAssetDetailTests
 
         Check.Section("Media assets / where the pipeline is with it");
         StatusRules();
+
+        Check.Section("Media assets / the name it was uploaded with");
+        FileNameRules();
+    }
+
+    /// <summary>
+    /// What the library calls a tile until it has a title: the file's own name, never the path a
+    /// browser puts in front of it, and a name too long for the column keeps its extension.
+    /// </summary>
+    private static void FileNameRules()
+    {
+        var asset = MediaAsset.Create(UserId.New(), MediaKind.Image, "covers/a.png", "A radio mast at dusk", 1200, 630).Value;
+        asset.RecordFileName(@"C:\fakepath\signal-loss-poster.jpg");
+        Check.True(asset.OriginalFileName == "signal-loss-poster.jpg", "only the last part of a Windows path is kept");
+        asset.RecordFileName("stills/harbour-cover.jpg");
+        Check.True(asset.OriginalFileName == "harbour-cover.jpg", "and of a forward-slashed one");
+        asset.RecordFileName("   ");
+        Check.True(asset.OriginalFileName == "harbour-cover.jpg", "a blank name records nothing");
+        asset.RecordFileName(new string('a', 300) + ".png");
+        Check.True(asset.OriginalFileName!.Length == 260 && asset.OriginalFileName.EndsWith(".png", StringComparison.Ordinal),
+            "a name longer than the column keeps its end, where the extension is");
+
+        Check.Ok(asset.SetLibraryDetails(null, @"C:\Users\someone\Pictures\tbilisi-1.jpg", null, null, null), "library details take a file name");
+        Check.True(asset.OriginalFileName == "tbilisi-1.jpg", "and keep the name, never the path it sat at");
+        Check.Fails(asset.SetLibraryDetails(null, "/stills/" + new string('a', 261), null, null, null), "media.file_name",
+            "a name past the limit is refused when it is typed, the path not counted");
     }
 
     /// <summary>

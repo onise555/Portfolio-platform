@@ -307,7 +307,6 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
     .lnk:hover { color: var(--folio-text-title); }
     .lnk:hover folio-icon { translate: var(--folio-hover-shift) 0; }
     .lnk:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
-    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
     .act { display: grid; }
     .act__r { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); font-size: 14px; }

@@ -60,7 +60,50 @@ public static class CoverVariantTests
                 "the owner's row reads the SEO record in the same statement");
             Check.True(row.Lead is { Kind: "Image", Poster: null } lead && lead.Media.Variants.Count == 2,
                 "and a piece with only a cover leads with it, renditions included");
+
+            var uploaded = await new MediaAssetRepository(db).UploadedAt(new[] { asset.Id, MediaId.New() }, default);
+            Check.True(uploaded.Count == 1 && uploaded[asset.Id] == harness.Clock.UtcNow,
+                "the library reads when a file came in from the row's own stamp, and knows nothing of an id it does not hold");
         }
+
+        Check.Section("Work list / by the last change, when the owner asks");
+
+        var start = harness.Clock.UtcNow;
+        var earlier = Some.WorkItem().In(portfolioId).Titled("Order probe, older").At("order-probe-older").Build();
+        await using (var db = harness.NewContext())
+        {
+            db.WorkItems.Add(earlier);
+            await db.SaveChangesAsync();
+        }
+        harness.Clock.Advance(TimeSpan.FromMinutes(1));
+        var later = Some.WorkItem().In(portfolioId).Titled("Order probe, newer").At("order-probe-newer").Build();
+        await using (var db = harness.NewContext())
+        {
+            db.WorkItems.Add(later);
+            await db.SaveChangesAsync();
+        }
+        harness.Clock.Advance(TimeSpan.FromMinutes(1));
+        await using (var db = harness.NewContext())
+        {
+            var tracked = await db.WorkItems.FirstAsync(w => w.Id == earlier.Id);
+            Check.Ok(tracked.UpdateBasics("Order probe, older, edited", tracked.Summary), "the older probe is edited last");
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = harness.NewContext())
+        {
+            var repo = new WorkItemRepository(db);
+            var byUpdate = (await repo.ListByPortfolio(portfolioId, WorkFilter.All, publishedOnly: false, PageRequest.Of(1, 100), default,
+                new Folio.Application.Abstractions.WorkListNarrowing(Order: Folio.Application.Abstractions.WorkListOrder.Updated)))
+                .Items.Select(r => r.Id).ToList();
+            Check.True(byUpdate.IndexOf(earlier.Id.Value) == 0 && byUpdate.IndexOf(earlier.Id.Value) < byUpdate.IndexOf(later.Id.Value),
+                "by the last change, the piece edited last is first - made earlier or not");
+            var byPublication = (await repo.ListByPortfolio(portfolioId, WorkFilter.All, publishedOnly: false, PageRequest.Of(1, 100), default))
+                .Items.Select(r => r.Id).ToList();
+            Check.True(byPublication.IndexOf(later.Id.Value) < byPublication.IndexOf(earlier.Id.Value),
+                "and by default two drafts stay in the order they were made, newest first");
+        }
+        harness.Clock.UtcNow = start;
 
         Check.Section("Work list / a film leads with its clip; a case study keeps its captions and languages");
 

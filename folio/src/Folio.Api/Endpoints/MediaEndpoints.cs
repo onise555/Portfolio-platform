@@ -22,6 +22,15 @@ public static class MediaEndpoints
             .Produces<Page<MediaAssetDto>>(StatusCodes.Status200OK)
             .WithSummary("Owner-only: enumerating the library would expose unpublished covers.");
 
+        // The counts on the library's filter chips and its line of room, over the whole library.
+        group.MapGet("/summary", (ICurrentUser user,
+                IQueryHandler<GetMediaSummaryQuery, MediaSummaryDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetMediaSummaryQuery(actor), ct)))
+            .WithName("GetMediaSummary")
+            .Produces<MediaSummaryDto>(StatusCodes.Status200OK)
+            .WithSummary("The library at a glance: files, images, videos, models, unused, bytes, and the limit "
+                         + "the site sets (null when none). A collaborator reads the owner's library.");
+
         // The places behind a refused delete's count, so the owner can go and change them.
         group.MapGet("/{mediaId:guid}/usages", (Guid mediaId, ICurrentUser user,
                 IQueryHandler<ListMediaUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>

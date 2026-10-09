@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon, IconName } from 'design';
-import { MediaApi } from './media/media-api';
+import { MediaApi, MediaSummary } from './media/media-api';
 import { AdminConfirm } from './shared/confirm';
 import { AdminNav } from './shared/nav';
 import { UsageRef, usageField, usageKind, usageLink, usageTitle } from './shared/usages';
@@ -15,10 +15,19 @@ import { count } from './shared/plural';
 import { unsavedGuard } from './shared/unsaved';
 
 import { SectionTabs } from './shared/section-tabs';
+import { AdminPager } from './shared/ui/pager';
 /** One file waiting to go up, with the alt text it must carry. */
 interface Pending { key: number; file: File; alt: string; preview: string; video: boolean; status: 'waiting' | 'sending' | 'done' | 'failed'; note: string }
 
 const PAGE = 60;
+
+/** "2.1 GB", "412 MB", "38 KB" - one decimal at most, Latin digits. */
+function size(bytes: number): string {
+  const gb = 1024 ** 3, mb = 1024 ** 2;
+  if (bytes >= gb) return `${(bytes / gb).toFixed(1).replace(/\.0$/, '')} GB`;
+  if (bytes >= mb) return `${Math.round(bytes / mb)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 let nextKey = 1;
 
 /**
@@ -33,12 +42,14 @@ let nextKey = 1;
  * the asset's own page.
  *
  * The library is read a page at a time, with the pages to move between, so the hundred-and-first
- * file is as reachable as the first. Leaving with files chosen but not uploaded, or an alt text
+ * file is as reachable as the first. The chips carry the whole library's counts - every file, each
+ * kind, the ones nothing uses - and the bar ends on the room it takes, "2.1 GB of 10 GB" when the
+ * site sets a limit (sheet section 17). Leaving with files chosen but not uploaded, or an alt text
  * typed but not saved, asks first.
  */
 @Component({
   selector: 'folio-admin-media',
-  imports: [SectionTabs, DecimalPipe, RouterLink, Icon],
+  imports: [SectionTabs, DecimalPipe, RouterLink, Icon, AdminPager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -46,7 +57,7 @@ let nextKey = 1;
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Media</h1>
-          <p class="screen__lead">{{ lead() }} Covers, block pictures, posters, films: everything a page can show starts here.</p>
+          <p class="screen__lead">@if (lead(); as l) { {{ l }} }Covers, block pictures, posters, films: everything a page can show starts here.</p>
         </div>
         <div class="actions">
           <label class="button">
@@ -63,12 +74,13 @@ let nextKey = 1;
         <input class="input" type="search" placeholder="Words in the alt text, title or file name" aria-label="Search the library"
                [value]="words()" (input)="search(asInput($event).value)" maxlength="100" />
         <div class="chips" role="group" aria-label="Which files">
-          <button type="button" class="chip" [class.on]="!kind() && !unused()" [attr.aria-pressed]="!kind() && !unused()" (click)="filter('', false)">All</button>
-          @for (k of kinds; track k) {
-            <button type="button" class="chip" [class.on]="kind() === k" [attr.aria-pressed]="kind() === k" (click)="filter(k, false)">{{ kindName(k) }}</button>
+          <button type="button" class="chip" [class.on]="!kind() && !unused()" [attr.aria-pressed]="!kind() && !unused()" (click)="filter('', false)">All@if (summary(); as s) { <small>{{ s.files }}</small> }</button>
+          @for (k of shownKinds(); track k) {
+            <button type="button" class="chip" [class.on]="kind() === k" [attr.aria-pressed]="kind() === k" (click)="filter(k, false)">{{ kindName(k) }}@if (kindCount(k); as n) { <small>{{ n }}</small> }</button>
           }
-          <button type="button" class="chip" [class.on]="unused()" [attr.aria-pressed]="unused()" (click)="filter('', true)">Unused</button>
+          <button type="button" class="chip" [class.on]="unused()" [attr.aria-pressed]="unused()" (click)="filter('', true)">Unused@if (summary(); as s) { <small>{{ s.unused }}</small> }</button>
         </div>
+        @if (room(); as r) { <span class="meta" [class.meta--full]="nearlyFull()" role="status">{{ r }}</span> }
       </div>
 
       @if (pending().length) {
@@ -126,12 +138,8 @@ let nextKey = 1;
               @else { <p class="empty">Nothing uploaded yet. Upload files to add the first.</p> }
             }
           </div>
-          @if (pages() > 1 && !unused()) {
-            <div class="actions lib__pager">
-              <button class="button button--quiet button--small" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">Previous</button>
-              <span class="note">Page {{ page() }} of {{ pages() }}</span>
-              <button class="button button--quiet button--small" type="button" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button>
-            </div>
+          @if (!unused() && items().length) {
+            <folio-admin-pager [page]="page()" [size]="pageSize" [total]="total()" noun="files" (go)="go($event)" />
           }
         </div>
 
@@ -203,12 +211,15 @@ let nextKey = 1;
   styles: `
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
-      display: inline-flex; align-items: center; block-size: 36px; padding: 0 14px; border: 1px solid var(--folio-edge); border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 8px; block-size: 36px; padding: 0 14px; border: 1px solid var(--folio-edge); border-radius: 999px;
       background: var(--folio-surface); color: var(--folio-text-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
       transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
     }
     .chip:hover { border-color: var(--folio-control); color: var(--folio-text-title); }
     .chip.on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }
+    .chip:active { transform: scale(0.97); }
+    .chip small { font-family: var(--folio-font-mono); font-size: 11px; color: inherit; opacity: 0.7; }
+    .meta--full { color: var(--admin-danger); }
     .chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
     @container admin-screen (max-width: 600px) { .bar .chips { grid-column: 1 / -1; } .chip { block-size: 34px; padding: 0 12px; font-size: 13.5px; } }
 
@@ -229,10 +240,9 @@ let nextKey = 1;
     .tile--failed .tile__pic { box-shadow: 0 0 0 2px var(--admin-danger); }
     .tile:focus-visible { outline: none; }
     .tile:focus-visible .tile__pic { box-shadow: 0 0 0 2px var(--folio-bg), 0 0 0 4px var(--folio-accent); }
-    .tile__name { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); overflow-wrap: anywhere; }
-    .tile__used { font-family: var(--folio-font-mono); font-size: 10.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .tile__name { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .tile__used { font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.05em; text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .tile__used--none { color: var(--folio-error); }
-    .lib__pager { justify-content: center; }
 
     .detail { position: relative; gap: 14px; scroll-margin-block-start: 72px; }
     .detail__close { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-end: 10px; background: var(--folio-surface); box-shadow: var(--admin-shadow-button); }
@@ -244,7 +254,7 @@ let nextKey = 1;
     .detail__name { margin: 0; font-size: 16px; font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
     .detail__facts { margin: 0; font-size: 13.5px; color: var(--folio-text-muted); }
     .detail__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--folio-text-faint); }
-    .meta { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .meta { margin: 0; }
     .detail__used { display: grid; gap: 0; }
     .detail__used .meta { margin-block-end: 6px; }
     .detail__skel { block-size: 40px; }
@@ -276,9 +286,23 @@ export class MediaLibrary {
   readonly kind = signal('');
   readonly total = signal(0);
   readonly page = signal(1);
-  readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
+  readonly pageSize = PAGE;
   readonly loadError = signal<string | null>(null);
-  readonly lead = computed(() => !this.loaded() ? '' : `${count(this.total(), 'file')}${this.words() || this.kind() ? ' match.' : '.'}`);
+  /** Only a search says how many it found; the whole library's counts are on the chips. */
+  readonly lead = computed(() => this.loaded() && this.words().trim() && !this.unused() ? `${count(this.total(), 'file')} match. ` : '');
+  readonly summary = signal<MediaSummary | null>(null);
+  /** The kinds with a chip: images and video always, 3D models once there is one. */
+  readonly shownKinds = computed(() => this.kinds.filter(k => k !== 'Model' || (this.summary()?.models ?? 0) > 0 || this.kind() === 'Model'));
+  /** "2.1 GB of 10 GB", or "2.1 GB" where the site sets no limit. */
+  readonly room = computed(() => {
+    const s = this.summary();
+    if (!s) return '';
+    return s.limitBytes ? `${size(s.bytes)} of ${size(s.limitBytes)}` : `${size(s.bytes)} used`;
+  });
+  readonly nearlyFull = computed(() => {
+    const s = this.summary();
+    return !!s?.limitBytes && s.bytes >= s.limitBytes * 0.9;
+  });
   private searching: ReturnType<typeof setTimeout> | null = null;
   get kinds() { return this.enums.values('MediaKind', ['Image', 'Video', 'Model']); }
 
@@ -321,6 +345,18 @@ export class MediaLibrary {
 
   constructor() {
     void this.load();
+    void this.loadSummary();
+  }
+
+  /** The chips' counts and the room, read again after anything comes in or goes. */
+  async loadSummary(): Promise<void> {
+    try { this.summary.set(await firstValueFrom(this.media.summary())); } catch { /* the chips go without their counts */ }
+  }
+
+  kindCount(k: string): number | null {
+    const s = this.summary();
+    if (!s) return null;
+    return k === 'Image' ? s.images : k === 'Video' ? s.videos : k === 'Model' ? s.models : null;
   }
 
   async load(): Promise<void> {
@@ -413,7 +449,7 @@ export class MediaLibrary {
     }
     this.pending.update(p => p.filter(x => x.status !== 'done'));
     this.busy.set(false);
-    if (up) { this.ok(`${count(up, 'file')} uploaded.`); void this.nav.loadCounts(true); }
+    if (up) { this.ok(`${count(up, 'file')} uploaded.`); void this.nav.loadCounts(true); void this.loadSummary(); }
   }
 
   private mark(i: number, status: Pending['status'], note: string): void {
@@ -460,19 +496,22 @@ export class MediaLibrary {
       const fresh = await firstValueFrom(this.media.replaceFile(m.id, file));
       this.patch(m.id, fresh);
       this.ok(`The file is replaced. Every place that shows it shows ${file.name} now.`);
+      void this.loadSummary();
     });
   }
 
-  /** The file's name: its title, else the name it was uploaded with, else its stored name. */
   /**
-   * What a tile is called: its title, the name it was uploaded with, else the stored name - unless
-   * that is a content hash ("1545c33ac590…2fc.png"), which says nothing and runs three lines: then
-   * what it is and its size, "PNG · 1200×630".
+   * What a tile is called (the sheet's "signal-loss-poster.jpg"): the name it was uploaded with,
+   * else its title, else the stored name - a name that is a content hash ("1545c33ac590…2fc.png")
+   * says nothing and runs three lines, so it is passed over, down to what the file is and its
+   * size, "PNG · 1200×630".
    */
   name(m: MediaAsset): string {
-    if (m.title || m.originalFileName) return (m.title || m.originalFileName)!;
+    const hash = (s: string) => /^[0-9a-f]{24,}(\.[a-z0-9]+)?$/i.test(s);
+    const file = m.originalFileName && !hash(m.originalFileName) ? m.originalFileName : null;
+    if (file || m.title) return (file || m.title)!;
     const stored = m.storageKey.split('/').pop() ?? '';
-    if (stored && !/^[0-9a-f]{24,}(\.[a-z0-9]+)?$/i.test(stored)) return stored;
+    if (stored && !hash(stored)) return stored;
     const ext = stored.includes('.') ? stored.split('.').pop()!.toUpperCase() : m.kind;
     return m.width && m.height ? `${ext} · ${m.width}×${m.height}` : ext || 'A file';
   }
@@ -482,7 +521,7 @@ export class MediaLibrary {
     return m.usages === 0 ? 'Unused' : `Used in ${m.usages}`;
   }
 
-  /** "Image · JPEG · 2048×857 · 412 KB" */
+  /** "Image · JPEG · 2048×857 · 412 KB · uploaded 28 Sep" */
   facts(m: MediaAsset): string {
     const bits: string[] = [m.kind === 'Video' ? 'Film' : m.kind === 'Model' ? '3D model' : 'Image'];
     const type = m.contentType?.split('/')[1]?.toUpperCase();
@@ -490,6 +529,7 @@ export class MediaLibrary {
     if (m.width && m.height) bits.push(`${m.width}×${m.height}`);
     if (m.durationMs) bits.push(`${Math.floor(m.durationMs / 60000)}:${String(Math.round(m.durationMs / 1000) % 60).padStart(2, '0')}`);
     if (m.bytes) bits.push(m.bytes > 1024 * 1024 ? `${(m.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(m.bytes / 1024)} KB`);
+    if (m.uploadedAt) bits.push(`uploaded ${new Date(m.uploadedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
     return bits.join(' · ');
   }
 
@@ -543,6 +583,7 @@ export class MediaLibrary {
       this.chosen.set(null);
       this.ok('Deleted.');
       void this.nav.loadCounts(true);
+      void this.loadSummary();
     });
   }
 
@@ -553,7 +594,7 @@ export class MediaLibrary {
 
   url(key: string): string { return this.api.mediaUrl(key); }
   countOf(n: number): string { return count(n, 'file'); }
-  kindName(k: string): string { return k === 'Video' ? 'Films' : k === 'Model' ? '3D models' : k === 'Image' ? 'Pictures' : k; }
+  kindName(k: string): string { return k === 'Video' ? 'Video' : k === 'Model' ? '3D models' : k === 'Image' ? 'Images' : k; }
   statusText(s: string): string {
     return s === 'Processing' ? 'Still being prepared' : s === 'Failed' ? 'Preparing it failed; visitors get the original' : s;
   }
