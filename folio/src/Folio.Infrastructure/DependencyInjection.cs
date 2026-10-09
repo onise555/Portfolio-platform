@@ -316,6 +316,10 @@ public static class DependencyInjection
         services.AddHostedService<Publishing.ScheduledPublisher>();
         services.AddHostedService<Seo.LinkRotChecker>();
 
+        // Once at start: the media projection back in step with what the pieces hold, so a rule
+        // added to it reaches the rows written before the rule.
+        services.AddHostedService<Persistence.Projections.MediaReferenceReconciler>();
+
         // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
         services.AddHostedService<Visits.VisitRollupJob>();
 

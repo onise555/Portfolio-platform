@@ -251,6 +251,28 @@ public sealed class ProjectionSyncInterceptor : SaveChangesInterceptor
                     () => entry.Entity.Poster is { } poster ? new[] { poster } : Array.Empty<MediaId>());
     }
 
+    /// <summary>
+    /// Recomputes the media rows of every piece (the bin included) and of the portfolio from what
+    /// they hold now, and saves what differs; answers how many rows changed. The rows of the day a
+    /// rule was written stay wrong until their owner is saved again - this is the "again", run by
+    /// <see cref="MediaReferenceReconciler"/> at start. Pieces and the portfolio only: theirs are
+    /// the media lists that have grown; the others are one field each.
+    /// </summary>
+    public static async Task<int> ReconcileMedia(DbContext context, CancellationToken ct)
+    {
+        var items = await context.Set<WorkItem>().IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
+        foreach (var item in items)
+            Apply(context, MediaOwnerKind.WorkItem, item.Id.Value, EntityState.Modified, () => MediaOf(item));
+
+        var portfolios = await context.Set<Portfolio>().AsNoTracking().ToListAsync(ct);
+        foreach (var portfolio in portfolios)
+            Apply(context, MediaOwnerKind.Portfolio, portfolio.Id.Value, EntityState.Modified, () => MediaOf(portfolio));
+
+        var changed = context.ChangeTracker.Entries<MediaReferenceRow>().Count(e => e.State != EntityState.Unchanged);
+        if (changed > 0) await context.SaveChangesAsync(ct);
+        return changed;
+    }
+
     /// <summary>The properties a portfolio's media ids are read out of.</summary>
     private static readonly string[] PortfolioMediaSources = ["Profile", "_certificates"];
 
