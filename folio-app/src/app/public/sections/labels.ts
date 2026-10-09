@@ -155,6 +155,10 @@ export function socialName(kind: string, url?: string | null): string {
  * Game, "Gallery, Design" a Design, and "Film, Provenance, Boards" a Film.
  */
 const KIND_ORDER = ['Film', 'Game', 'Design', 'Sequence', 'Gallery', 'Code'] as const;
+/** The medium's key - "Film", "Game", "Code" - for a page that lays itself out by it. */
+export function workKindKey(facets: readonly string[]): string | null {
+  return KIND_ORDER.find(k => facets.includes(k)) ?? facets[0] ?? null;
+}
 export function workKind(facets: readonly string[]): string | null {
   const kind = KIND_ORDER.find(k => facets.includes(k)) ?? facets[0] ?? null;
   return kind ? label(FACET, kind) : null;

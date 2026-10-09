@@ -48,7 +48,10 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
                 <button type="button" class="boards__open" (click)="show(i)" [attr.aria-label]="'Open picture ' + (i + 1) + ' of ' + b.pictures.length + (p.ref.altText ? ': ' + p.ref.altText : '')">
                   <folio-media class="boards__media" [ref]="p.ref" sizes="(min-width: 1024px) 300px, (min-width: 600px) 33vw, 50vw" />
                 </button>
-                @if (p.caption) { <figcaption>{{ p.caption }}</figcaption> }
+                @if (p.caption) {
+                  @let c = captionParts(p.caption);
+                  <figcaption>@if (c.title) {<b>{{ c.title }}</b>}{{ c.rest }}</figcaption>
+                }
               </figure>
             }
           </div>
@@ -75,21 +78,22 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
   styles: `
     :host { display: block; }
     .boards { display: grid; gap: 20px; scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
-    .boards__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); }
+    .boards__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
     .boards__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; color: var(--folio-text-title); }
     .boards__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .boards__tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .boards__count { font-family: var(--folio-font-mono); font-size: 0.6875rem; opacity: 0.7; }
-    .boards__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    @media (min-width: 600px) { .boards__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (min-width: 1024px) { .boards__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+    /* The sheet's .boards__grid: three to a row, 14 apart; two on a phone, 10 apart. */
+    .boards__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 600px) { .boards__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
     .boards__item { margin: 0; display: grid; gap: 8px; min-inline-size: 0; }
     .boards__open { display: block; inline-size: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--folio-radius-media); overflow: hidden; }
     .boards__open:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 3px; }
     .boards__media { display: block; aspect-ratio: 4 / 5; background: var(--folio-raised); }
     .boards__media ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; transition: scale 600ms var(--folio-ease); }
     .boards__open:hover .boards__media ::ng-deep img { scale: var(--folio-hover-scale); }
-    figcaption { font-size: 0.8125rem; line-height: 1.45; color: var(--folio-text-muted); }
+    figcaption { font-size: 0.84375rem; line-height: 1.45; color: var(--folio-text-muted); }
+    figcaption b { display: block; font-size: 0.90625rem; font-weight: 600; color: var(--folio-text-title); }
 
     /* ---- the viewer: the picture on the night, the caption and the way through under it ------ */
     .viewer { inline-size: 100vw; max-inline-size: 100vw; block-size: 100dvh; max-block-size: 100dvh; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / 0.92); color: #fff; }
@@ -106,6 +110,12 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
   `
 })
 export class FacetBoards {
+  /** "The keeper: front, three-quarter, profile" - the name in the ink, the note under it, as the sheet. */
+  captionParts(text: string): { title: string; rest: string } {
+    const i = text.indexOf(':');
+    return i > 0 && i <= 40 ? { title: text.slice(0, i).trim(), rest: text.slice(i + 1).trim() } : { title: '', rest: text };
+  }
+
   readonly facet = input.required<BoardsFacetDto>();
   /** Every asset the piece mentions, by id. */
   readonly media = input.required<ReadonlyMap<string, MediaRef>>();

@@ -53,14 +53,16 @@ export const CODE_PANEL_DARK = `
   template: `<div class="prose" [innerHTML]="html()"></div>`,
   styles: `
     folio-block-text { display: block; }
-    folio-block-text .prose { font-size: var(--folio-step-0); line-height: 1.7; color: var(--folio-text); }
+    folio-block-text .prose { font-size: 1.125rem; line-height: 1.65; color: var(--folio-text); }
+    @media (max-width: 600px) { folio-block-text .prose { font-size: 1.03125rem; } }
+    folio-block-text .prose :is(p, ul, ol) { max-inline-size: 66ch; }
     folio-block-text .prose > :first-child { margin-block-start: 0; }
     folio-block-text .prose > :last-child { margin-block-end: 0; }
     folio-block-text .prose :is(h2, h3, h4) { color: var(--folio-text-title); text-wrap: balance; }
-    folio-block-text .prose h2 { font-size: var(--folio-step-2); line-height: 1.2; margin-block: var(--folio-space-5) var(--folio-space-3); }
-    folio-block-text .prose h3 { font-size: var(--folio-step-1); line-height: 1.3; margin-block: var(--folio-space-4) var(--folio-space-2); }
-    folio-block-text .prose h4 { font-size: var(--folio-step-0); line-height: 1.4; margin-block: var(--folio-space-4) var(--folio-space-2); }
-    folio-block-text .prose p { margin-block: 0 var(--folio-space-3); text-wrap: pretty; }
+    folio-block-text .prose h2 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin-block: 32px 12px; }
+    folio-block-text .prose h3 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; margin-block: 28px 10px; }
+    folio-block-text .prose h4 { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; margin-block: 24px 8px; }
+    folio-block-text .prose p { margin-block: 0 16px; text-wrap: pretty; }
     folio-block-text .prose :is(ul, ol) { padding-inline-start: 1.25em; margin-block: 0 var(--folio-space-3); }
     folio-block-text .prose li { margin-block: 0.35em; padding-inline-start: 0.25em; }
     folio-block-text .prose li::marker { color: var(--folio-text-faint); }
@@ -179,36 +181,35 @@ export class BlockMedia {
     .code {
       ${CODE_PANEL}
       margin: 0;
-      border-radius: var(--folio-radius-media, var(--folio-radius-2));
+      border-radius: 12px;
       overflow: hidden;
       background: var(--code-bg);
       color: var(--code-ink);
     }
     :host-context([data-theme='dark']) .code { ${CODE_PANEL_DARK} border: 1px solid var(--code-rule); }
     .code__bar {
-      display: flex; justify-content: space-between; align-items: center; gap: var(--folio-space-3);
-      margin: 0; padding: var(--folio-space-1) var(--folio-space-1) var(--folio-space-1) var(--folio-space-3);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px;
+      margin: 0; padding: 10px 16px;
       border-block-end: 1px solid var(--code-rule);
-      font-size: var(--folio-step--1); color: var(--code-faint);
+      font-size: 0.78125rem; letter-spacing: 0.04em; color: var(--code-faint);
     }
-    .code__lang { font-family: var(--folio-font-mono); font-size: 0.8125rem; }
-    /* 36px to the eye, 44px to the finger. */
+    .code__lang { font-family: var(--folio-font-mono); }
     .code__copy {
-      position: relative; display: inline-flex; align-items: center; gap: var(--folio-space-2);
-      min-block-size: 36px; padding: 0 var(--folio-space-3);
-      border: 1px solid transparent; border-radius: var(--folio-radius-2);
-      background: none; color: var(--code-faint); font: inherit; font-size: var(--folio-step--1); font-weight: 500; cursor: pointer;
-      transition: color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
+      position: relative; display: inline-flex; align-items: center; gap: 6px;
+      block-size: 28px; padding: 0 10px;
+      border: 1px solid color-mix(in oklab, var(--code-ink) 18%, transparent); border-radius: 7px;
+      background: none; color: var(--code-ink); font: inherit; font-family: var(--folio-font-text); font-size: 0.78125rem; font-weight: 500; letter-spacing: 0; cursor: pointer;
+      transition: background-color var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease);
     }
-    .code__copy::after { content: ''; position: absolute; inset: -4px 0; }
-    .code__copy:hover { color: var(--code-ink); border-color: var(--code-rule); }
-    .code__copy:active { translate: 0 1px; }
+    .code__copy::after { content: ''; position: absolute; inset: -8px -4px; }
+    .code__copy:hover { background: color-mix(in oklab, var(--code-ink) 8%, transparent); border-color: color-mix(in oklab, var(--code-ink) 30%, transparent); }
+    .code__copy:active { scale: 0.97; }
     .code__copy:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .code__copy folio-icon { font-size: 1rem; }
-    pre { margin: 0; padding: var(--folio-space-3) 0; overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; tab-size: 2; }
+    .code__copy folio-icon { inline-size: 14px; block-size: 14px; }
+    pre { margin: 0; padding: 18px 0; overflow: auto; font-family: var(--folio-font-mono); font-size: 0.84375rem; line-height: 1.65; tab-size: 2; }
     pre:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; }
     code { display: block; min-inline-size: max-content; }
-    .code__line { display: block; padding-inline: var(--folio-space-3); white-space: pre; }
+    .code__line { display: block; padding-inline: 20px; white-space: pre; }
     .code__line--hit { background: color-mix(in oklab, var(--code-ink) 9%, transparent); box-shadow: inset 2px 0 0 var(--folio-focus); }
     .code__caption { margin: 0; padding: var(--folio-space-2) var(--folio-space-3); border-block-start: 1px solid var(--code-rule); font-size: var(--folio-step--1); color: var(--code-faint); max-inline-size: none; }
     .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -390,17 +391,17 @@ function edgeParts(line: string): { nodes: string[]; note: string | null } | nul
     .diagram__step:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
     .diagram__step--on, .diagram__step--on:hover { background: var(--folio-text-title); color: var(--folio-bg); border-color: var(--folio-text-title); }
     /* Steps read in order: a numbered node on a rule, the words beside it. */
-    .diagram__all { margin: 0; padding: 0; list-style: none; display: grid; }
-    .diagram__all li, .diagram__current { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--folio-space-3); align-items: start; padding-block-end: var(--folio-space-3); }
-    .diagram__all li:last-child { padding-block-end: 0; }
-    .diagram__all li:not(:last-child)::before { content: ''; position: absolute; inset-block: 28px 0; inset-inline-start: 13.5px; border-inline-start: 1px solid var(--folio-border); }
-    .diagram__current { margin: 0; padding: var(--folio-space-3); border-radius: var(--folio-radius-2); background: var(--folio-raised); max-inline-size: none; }
+    .diagram__all { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+    .diagram__all li, .diagram__current { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .diagram__current { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--folio-raised); max-inline-size: none; }
     .diagram__n {
-      display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%;
-      border: 1px solid var(--folio-control); background: var(--folio-bg);
-      font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--folio-text-title);
+      display: inline-grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 50%;
+      background: var(--folio-raised);
+      font-family: var(--folio-font-mono); font-size: 0.8125rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--folio-text-title);
     }
-    .diagram__text, .diagram__current > span:last-child { padding-block-start: 2px; line-height: 1.6; white-space: pre-line; color: var(--folio-text); }
+    .diagram__current .diagram__n { background: var(--folio-surface); }
+    .diagram__text, .diagram__current > span:last-child { padding-block-start: 3px; font-size: 1.0625rem; line-height: 1.5; white-space: pre-line; color: var(--folio-text); }
+    @media (max-width: 600px) { .diagram__text, .diagram__current > span:last-child { font-size: 0.96875rem; } }
     .diagram__source { margin: 0; padding: var(--folio-space-3); background: var(--folio-raised); border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: auto; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); line-height: 1.6; white-space: pre-wrap; }
 
     /* The edges as flows, one to a line, joined by a rule down the left like a route. */
@@ -542,43 +543,41 @@ export class BlockCompare {
   template: `
     @let b = block();
     <section class="decision" [attr.aria-label]="b.title ? null : 'Decision'" [attr.aria-labelledby]="b.title ? headingId : null">
-      <p class="decision__label"><folio-icon name="route" />{{ 'Decision' | t }}</p>
+      <p class="decision__label">{{ 'Decision' | t }}</p>
       @if (b.title) { <h3 class="decision__title" [id]="headingId">{{ b.title }}</h3> }
       @if (b.context) { <p class="decision__context">{{ b.context }}</p> }
-      @if (b.choice) {
-        <div class="decision__choice">
-          <folio-icon class="decision__mark" name="check-circle" />
-          <div><p class="decision__k">{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
+      @if (b.choice || b.tradeoff) {
+        <div class="decision__r" [class.decision__r--one]="!b.choice || !b.tradeoff">
+          @if (b.choice) {
+            <div class="decision__choice"><p class="decision__k"><folio-icon name="check-circle" />{{ 'Chosen' | t }}</p><p class="decision__chosen">{{ b.choice }}</p></div>
+          }
+          @if (b.tradeoff) {
+            <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
+          }
         </div>
-      }
-      @if (b.tradeoff) {
-        <div class="decision__cost"><p class="decision__k">{{ 'The cost' | t }}</p><p>{{ b.tradeoff }}</p></div>
       }
     </section>
   `,
   styles: `
     :host { display: block; }
     .decision {
-      display: grid; gap: var(--folio-space-3);
-      padding: var(--folio-space-4);
-      border: 1px solid var(--folio-border); border-radius: var(--folio-radius-2);
+      display: grid; gap: 12px;
+      padding: 24px;
+      border: 1px solid var(--folio-border); border-radius: 14px;
       background: var(--folio-surface);
     }
+    @media (max-width: 600px) { .decision { padding: 18px; } }
     .decision p { margin: 0; }
-    .decision__label { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-faint); }
-    .decision__title { font-size: var(--folio-step-1); line-height: 1.3; color: var(--folio-text-title); }
-    .decision__context { color: var(--folio-text-muted); line-height: 1.6; }
-    .decision__choice {
-      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--folio-space-3); align-items: start;
-      padding: var(--folio-space-3);
-      border-radius: var(--folio-radius-2);
-      background: var(--folio-raised);
-      box-shadow: inset 2px 0 0 var(--folio-accent);
-    }
-    .decision__mark { color: var(--folio-accent); font-size: 1.25rem; margin-block-start: 2px; }
-    .decision__k { font-size: var(--folio-step--1); color: var(--folio-text-faint); }
-    .decision__chosen { font-weight: 600; color: var(--folio-text-title); line-height: 1.5; }
-    .decision__cost { display: grid; gap: 2px; padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); color: var(--folio-text-muted); line-height: 1.6; }
+    .decision__label { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .decision__title { margin: 0; font-size: 1.3125rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); text-wrap: balance; }
+    .decision__context { color: var(--folio-text-muted); font-size: 0.9375rem; line-height: 1.6; max-inline-size: 66ch; }
+    .decision__r { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-start: 6px; }
+    .decision__r--one { grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: 600px) { .decision__r { grid-template-columns: minmax(0, 1fr); } }
+    .decision__choice, .decision__cost { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border-radius: 10px; background: var(--folio-raised); font-size: 0.9375rem; line-height: 1.5; color: var(--folio-text); }
+    .decision__k { display: inline-flex; align-items: center; gap: 6px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .decision__k folio-icon { inline-size: 14px; block-size: 14px; color: var(--folio-signal); }
+    .decision__chosen { color: var(--folio-text-title); }
   `
 })
 export class BlockDecision {
@@ -607,15 +606,17 @@ export class BlockDecision {
   `,
   styles: `
     :host { display: block; }
-    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: var(--folio-space-4); margin: 0; }
-    .metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--folio-space-1); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-text-title); }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 16px; margin: 0; }
+    @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+    .metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: 18px 20px; border: 1px solid var(--folio-border); border-radius: 12px; background: var(--folio-ground); }
     .metric dd {
       margin: 0;
-      font-family: var(--folio-font-display); font-weight: 600; font-size: var(--folio-step-4);
-      font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; color: var(--folio-text-title);
+      font-weight: 500; font-size: 2.5rem;
+      font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.035em; color: var(--folio-text-title);
     }
+    @media (max-width: 600px) { .metric { padding: 16px; } .metric dd { font-size: 2rem; } }
     .metric dd small { font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
-    .metric dt { font-size: var(--folio-step--1); line-height: 1.4; color: var(--folio-text-muted); }
+    .metric dt { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
   `
 })
 export class BlockMetrics {

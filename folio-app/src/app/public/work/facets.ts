@@ -16,6 +16,7 @@ import { FACET, FACET_ICON, label, languageLabel } from '../sections/labels';
 import { Pager } from '../shell/pager';
 import { CODE_PANEL, CODE_PANEL_DARK } from './blocks';
 import { TPipe } from '../copy-pipe';
+import { copy } from '../copy';
 
 /**
  * What each facet knows, drawn as itself - FRONTEND-DESIGN §9's rail and the stages under it.
@@ -39,7 +40,7 @@ const STATUS: Record<string, string> = {
 const STORE: Record<string, string> = {
   Itch: 'itch.io', Steam: 'Steam', GooglePlay: 'Google Play', AppStore: 'App Store', GameJolt: 'Game Jolt', Epic: 'Epic Games Store', Other: 'Store'
 };
-const FORMAT: Record<string, string> = {
+export const FILM_FORMAT: Record<string, string> = {
   ShortFilm: 'Short film', Ad: 'Advertisement', MusicVideo: 'Music video', Documentary: 'Documentary', Trailer: 'Trailer', Explainer: 'Explainer', Titles: 'Titles'
 };
 export const PRODUCTION_ROLE: Record<string, string> = {
@@ -82,18 +83,19 @@ export function toolChips(all: readonly Tool[], ids: readonly string[] | null | 
  * reading size less one, so the rail reads as notes beside the story and never as a form.
  */
 const RAIL_STYLES = `
-  :host { display: grid; gap: var(--folio-space-3); font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text); }
+  :host { display: grid; gap: 10px; font-size: 0.90625rem; line-height: 1.5; color: var(--folio-text-muted); }
   p { margin: 0; }
-  .k { display: block; font-size: 0.8125rem; color: var(--folio-text-faint); margin-block-end: 2px; }
+  .k { display: block; font-family: var(--folio-font-mono); font-size: 0.71875rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); margin-block-end: 2px; }
   .small { color: var(--folio-text-muted); }
   a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
   a:hover { color: var(--folio-accent); }
   a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
   .links { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-3); }
-  .links a { min-block-size: 44px; display: inline-flex; align-items: center; gap: var(--folio-space-1); }
+  .links a { min-block-size: 32px; display: inline-flex; align-items: center; gap: 6px; color: var(--folio-accent); }
+  .links a:hover { color: var(--folio-text-title); }
   .links folio-icon { font-size: 0.875rem; color: var(--folio-text-faint); }
-  .sub { font-size: var(--folio-step--1); font-weight: 600; color: var(--folio-text-title); margin-block-start: var(--folio-space-2); }
-  .list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-2); }
+  .sub { font-size: 0.875rem; font-weight: 600; color: var(--folio-text-title); margin-block-start: 8px; }
+  .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
   .list li { display: grid; gap: 0; }
 `;
 
@@ -347,9 +349,10 @@ export class FacetGame {
   styles: `
     :host { display: block; }
     .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
-    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
-    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    /* A stage in the story column, as the sheet's: its name at 24, a mono count under it, 18 to the content. */
+    .stage__head { display: grid; gap: 4px; margin-block-end: 18px; }
+    .stage__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .stage__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .systems { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-6); }
     .system { display: grid; gap: var(--folio-space-4); align-items: start; }
     @media (min-width: 1024px) {
@@ -522,7 +525,7 @@ export class FacetFilm {
   readonly tools = computed(() => toolChips(this.site.vocabulary()?.tools ?? [], this.facet().toolIds));
 
   minutes = minutes;
-  format(f: string): string { return label(FORMAT, f); }
+  format(f: string): string { return label(FILM_FORMAT, f); }
   role(r: string): string { return label(PRODUCTION_ROLE, r); }
   creditRole(r: string): string { return label(CREDIT_ROLE, r); }
   language = languageLabel;
@@ -583,9 +586,10 @@ export class FacetFilm {
   styles: `
     :host { display: block; }
     .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
-    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
-    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    /* A stage in the story column, as the sheet's: its name at 24, a mono count under it, 18 to the content. */
+    .stage__head { display: grid; gap: 4px; margin-block-end: 18px; }
+    .stage__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .stage__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .board__note { margin: var(--folio-space-2) 0 0; max-inline-size: var(--folio-measure); color: var(--folio-text-muted); line-height: 1.6; }
     .board { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--folio-space-5) var(--folio-space-4); }
     .panel { display: grid; gap: var(--folio-space-1); align-content: start; font-size: var(--folio-step--1); line-height: 1.5; }
@@ -710,9 +714,10 @@ export class Storyboard {
   styles: `
     :host { display: block; }
     .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
-    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
-    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    /* A stage in the story column, as the sheet's: its name at 24, a mono count under it, 18 to the content. */
+    .stage__head { display: grid; gap: 4px; margin-block-end: 18px; }
+    .stage__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .stage__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     /* Without a layout of the owner's, a masonry: each picture at its own proportion. */
     .gallery--own { columns: 3 16rem; column-gap: var(--folio-space-3); }
     .gallery--own .gallery__item { break-inside: avoid; margin-block-end: var(--folio-space-3); }
@@ -851,10 +856,10 @@ export class FacetDesign {
       <ol class="steps">
         @for (s of steps(); track s.order) {
           <li class="step">
-            <span class="step__node" aria-hidden="true">{{ s.order }}</span>
+            <span class="step__node" aria-hidden="true">{{ $index + 1 }}</span>
             <div class="step__body">
-              <h3 class="step__head"><span class="sr">{{ 'Step {n}:' | t: { n: s.order } }} </span>{{ kind(s.kind) }}</h3>
-              <p class="step__model">{{ s.model }}@if (s.modelVersion) { {{ s.modelVersion }}}@if (s.iterations) {{{ ', {n} iterations' | t: { n: s.iterations } }}}@if (s.isPublic && s.seed != null) {, seed {{ s.seed }}}</p>
+              <h3 class="step__head"><span class="sr">{{ 'Step {n}:' | t: { n: $index + 1 } }} </span>{{ kind(s.kind) }}</h3>
+              @if (modelLine(s); as line) { <p class="step__model">{{ line }}</p> }
               @if (s.isPublic) {
                 @if (s.prompt) { <div class="step__prompt"><p class="step__k">{{ 'Prompt' | t }}</p><p class="step__text">{{ s.prompt }}</p></div> }
                 @if (s.negativePrompt) { <div class="step__prompt"><p class="step__k">{{ 'Negative prompt' | t }}</p><p class="step__text">{{ s.negativePrompt }}</p></div> }
@@ -879,28 +884,29 @@ export class FacetDesign {
   styles: `
     :host { display: block; }
     .stage { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
-    .stage__head { display: grid; gap: var(--folio-space-1); margin-block-end: var(--folio-space-5); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .stage__title { font-size: var(--folio-step-3); color: var(--folio-text-title); }
-    .stage__meta { margin: 0; color: var(--folio-text-muted); }
+    /* A stage in the story column, as the sheet's: its name at 24, a mono count under it, 18 to the content. */
+    .stage__head { display: grid; gap: 4px; margin-block-end: 18px; }
+    .stage__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .stage__meta { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .prov__summary { margin: var(--folio-space-2) 0 0; max-inline-size: var(--folio-measure); color: var(--folio-text); line-height: 1.65; }
     .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* A timeline: a rule down the left, each step a numbered node on it. */
     .steps { list-style: none; margin: 0; padding: 0; display: grid; max-inline-size: 76ch; }
-    .step { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--folio-space-3); padding-block-end: var(--folio-space-5); }
-    .step::before { content: ''; position: absolute; inset-block: 32px 0; inset-inline-start: 15.5px; border-inline-start: 1px solid var(--folio-border); }
+    .step { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; padding-block-end: 28px; }
+    .step::before { content: ''; position: absolute; inset-block: 38px 6px; inset-inline-start: 14.5px; border-inline-start: 1px solid var(--folio-border); }
     .step:last-child { padding-block-end: 0; }
     .step:last-child::before { display: none; }
     .step__node {
-      display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%;
-      border: 1px solid var(--folio-control); background: var(--folio-bg); color: var(--folio-text-title);
-      font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums;
+      display: inline-grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 50%;
+      background: var(--folio-raised); color: var(--folio-text-title);
+      font-family: var(--folio-font-mono); font-size: 0.8125rem; font-weight: 500; font-variant-numeric: tabular-nums;
     }
-    .step__body { display: grid; gap: var(--folio-space-2); min-inline-size: 0; padding-block-start: 4px; }
+    .step__body { display: grid; gap: 8px; min-inline-size: 0; padding-block-start: 3px; }
     .step p { margin: 0; }
-    .step__head { font-size: var(--folio-step-1); line-height: 1.3; color: var(--folio-text-title); }
-    .step__model { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .step__prompt { display: grid; gap: 2px; padding: var(--folio-space-2) var(--folio-space-3); border-radius: var(--folio-radius-2); background: var(--folio-raised); }
-    .step__k { font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .step__head { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .step__model { font-size: 0.875rem; color: var(--folio-text-muted); }
+    .step__prompt { display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--folio-raised); }
+    .step__k { font-family: var(--folio-font-mono); font-size: 0.71875rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .step__text { font-family: var(--folio-font-mono); font-size: 0.8125rem; line-height: 1.6; color: var(--folio-text); overflow-wrap: anywhere; }
     .step__refs { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
     .step__ref { inline-size: 96px; border-radius: var(--folio-radius-1); }
@@ -914,6 +920,14 @@ export class FacetProvenance {
   readonly media = input<ReadonlyMap<string, MediaRef>>(new Map());
   readonly steps = computed(() => [...this.facet().steps].sort((a, b) => a.order - b.order));
   kind(k: string): string { return label(STEP_KIND, k); }
+  /** "Midjourney 7, 38 iterations, seed 41123" - a step done by hand names no model. */
+  modelLine(s: ProvenanceFacet['steps'][number]): string {
+    const model = realModel(s.model) ? [s.model, s.modelVersion].filter(Boolean).join(' ') : '';
+    const parts = [model];
+    if (s.iterations) parts.push(copy('{n} iterations').replace('{n}', String(s.iterations)));
+    if (s.isPublic && s.seed != null) parts.push(`seed ${s.seed}`);
+    return parts.filter(Boolean).join(', ');
+  }
   refs(ids: readonly string[] | null | undefined): MediaRef[] {
     return (ids ?? []).map(id => this.media().get(id)).filter((m): m is MediaRef => !!m);
   }
@@ -962,13 +976,16 @@ export class FacetProvenance {
     }
   `,
   styles: `
-    :host { display: grid; gap: var(--folio-space-4); align-content: start; }
-    .facet { display: grid; gap: var(--folio-space-3); padding-block-start: var(--folio-space-3); border-block-start: 1px solid var(--folio-border); }
-    .facet__title { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
-    .facet__title folio-icon { font-size: 1rem; color: var(--folio-text-faint); }
-    .facet p { margin: 0; font-size: var(--folio-step--1); }
-    .facet a { color: var(--folio-text-title); font-weight: 600; text-decoration: none; min-block-size: 44px; display: inline-flex; align-items: center; transition: color var(--folio-duration-small) var(--folio-ease); }
-    .facet a:hover { color: var(--folio-accent); }
+    /* The rail's parts as the sheet's .rail section: 20 apart, a hairline over each after the
+       first, the name at 14 in the ink, the notes at 14.5 muted. */
+    :host { display: grid; gap: 20px; align-content: start; }
+    .facet { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
+    .facet:first-child { padding-block-start: 0; border-block-start: 0; }
+    .facet__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .facet__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
+    .facet p { margin: 0; font-size: 0.90625rem; color: var(--folio-text-muted); }
+    .facet a { color: var(--folio-accent); font-weight: 600; text-decoration: none; min-block-size: 32px; display: inline-flex; align-items: center; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .facet a:hover { color: var(--folio-text-title); }
     .facet a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
   `
 })
@@ -993,7 +1010,7 @@ export class FacetPanel {
     if (!this.strip()) return true;
     switch (facetKind(f.type)) {
       case 'Code': return !!f.code?.stats && (!!repoLine(f.code.stats) || !!f.code.stats.lastCommit);
-      case 'Sequence': case 'Gallery': case 'Provenance': return false;
+      case 'Sequence': case 'Gallery': case 'Provenance': case 'Boards': return false;
       case 'Design': return !!f.design && (!!f.design.disciplineId || !!f.design.client || !!f.design.deliverables?.length);
       default: return true;
     }
@@ -1002,5 +1019,11 @@ export class FacetPanel {
 
 /** "Midjourney and Runway": the first two models a provenance names. */
 export function firstModel(p: ProvenanceFacet): string {
-  return [...new Set(p.steps.map(s => s.model))].slice(0, 2).join(' and ') || 'its tools';
+  return [...new Set(p.steps.map(s => s.model).filter(realModel))].slice(0, 2).join(' and ') || 'its tools';
+}
+
+/** A model a step was made with - not the "none" a step done by hand records. */
+function realModel(m: string | null | undefined): boolean {
+  const t = (m ?? '').trim().toLowerCase();
+  return !!t && t !== 'none' && t !== 'n/a' && t !== '-';
 }

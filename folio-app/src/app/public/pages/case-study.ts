@@ -9,10 +9,10 @@ import { ApiProblem, Feedback, MediaRef, Playable, RelatedWork, SystemNote, Work
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
-import { FACET, FACET_ICON, label, period } from '../sections/labels';
+import { FACET, FACET_ICON, label, period, workKind, workKindKey } from '../sections/labels';
 import { BlockHost } from '../work/blocks';
 import {
-  FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, Storyboard, Systems, TaxonomyChip, TaxonomyChips,
+  FILM_FORMAT, FacetFilm, FacetGallery, FacetPanel, FacetProvenance, PRODUCTION_ROLE, Storyboard, Systems, TaxonomyChip,
   codeStack, facetKind, firstModel, toolChips
 } from '../work/facets';
 import { BoardsFacetDto, FacetBoards } from '../work/boards';
@@ -24,6 +24,9 @@ import { copy } from '../copy';
 
 /** A link the facts strip offers: where the work lives, plays or can be read. */
 interface FactLink { label: string; url: string; icon: IconName; primary: boolean }
+
+/** One fact under the work: a word, a row of chips, or the links. */
+interface Fact { label: string; value?: string; chips?: string[]; links?: FactLink[] }
 
 /** A stage of the page, as "On this page" lists it. */
 interface Stage { id: string; title: string; detail: string | null }
@@ -55,7 +58,7 @@ interface Stage { id: string; title: string; detail: string | null }
   selector: 'folio-case-study',
   imports: [
     RouterLink, DatePipe, Icon, Media, PageState, NotFound, BlockHost, FacetPanel, FacetFilm, FacetGallery, FacetProvenance,
-    Storyboard, Systems, Related, Neighbours, TaxonomyChips, FacetBoards, TPipe],
+    Storyboard, Systems, Related, Neighbours, FacetBoards, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (item(); as w) {
@@ -65,16 +68,9 @@ interface Stage { id: string; title: string; detail: string | null }
           <div class="folio-container study__open">
             <header class="study__head" [attr.lang]="w.language ?? w.primaryLanguage">
               <p class="study__meta">
-                <span class="study__kind">@if (kindIcon(w); as i) {<folio-icon [name]="i" />}{{ kinds(w) }}</span>
-                @if (practices().length) {
-                  <span>
-                    @for (d of practices(); track d.id; let last = $last) {
-                      <a [routerLink]="['/work']" [queryParams]="withCarried({ discipline: d.slug })">{{ d.name }}</a>@if (!last) {, }
-                    }
-                  </span>
-                }
-                <span>{{ years(w) }}</span>
-                @if (w.publishedAt) { <span>{{ 'Published' | t }} <time [attr.datetime]="w.publishedAt">{{ w.publishedAt | date: 'MMMM yyyy' }}</time></span> }
+                <a class="study__crumb" routerLink="/work" [queryParams]="site.carried()">Work</a><span class="study__slash" aria-hidden="true">/</span>
+                <a class="study__kind" routerLink="/work" [queryParams]="withCarried({ facet: leadKind() ?? '' })">{{ kindWord(w) }}</a>
+                <span class="study__dot">{{ years(w) }}</span>
               </p>
               <h1 class="study__title">{{ w.title }}</h1>
               <p class="study__lead">{{ w.summary }}</p>
@@ -95,26 +91,25 @@ interface Stage { id: string; title: string; detail: string | null }
               <folio-media class="study__hero" [ref]="c" crop="16 / 9" sizes="(min-width: 1264px) 1200px, 100vw" [priority]="true" [style.view-transition-name]="'work-' + w.id" />
             }
 
+            <!-- The facts under the work, on the soft panel: a game's role, engine, platform and where
+                 it was made; a film's role, format, tools and where it was shown; code's role, team,
+                 timeline, stack and links. -->
             <section class="facts" [attr.aria-label]="'At a glance' | t">
               <dl class="facts__list">
-                @if (roles().length) {
-                  <div class="fact"><dt>{{ 'Role' | t }}</dt><dd>{{ roles().join(', ') }}</dd></div>
-                }
-                @if (team(); as t) {
-                  <div class="fact"><dt>{{ 'Team' | t }}</dt><dd>{{ t }}</dd></div>
-                }
-                <div class="fact"><dt>{{ 'Timeline' | t }}</dt><dd>{{ timeline(w) }}</dd></div>
-                @if (stack().chips.length) {
-                  <div class="fact fact--stack"><dt>{{ stack().label }}</dt><dd><folio-taxonomy-chips [items]="stack().chips" /></dd></div>
-                }
-                @if (links().length) {
-                  <div class="fact fact--links">
-                    <dt class="folio-visually-hidden">{{ 'Links' | t }}</dt>
+                @for (f of facts(); track f.label) {
+                  <div class="fact" [class.fact--chips]="!!f.chips">
+                    <dt>{{ f.label }}</dt>
                     <dd>
-                      @for (l of links(); track l.url + l.label) {
-                        <a class="folio-button folio-button--small" [class.folio-button--primary]="l.primary" [href]="l.url" rel="noopener" target="_blank">
-                          <folio-icon [name]="l.icon" />{{ l.label }}
-                        </a>
+                      @if (f.chips) {
+                        <span class="fact__chips">@for (c of f.chips; track c) {<span class="fact__chip">{{ c }}</span>}</span>
+                      } @else if (f.links) {
+                        <span class="fact__links">
+                          @for (l of f.links; track l.url) {
+                            <a class="fact__link" [href]="l.url" rel="noopener" target="_blank">{{ l.label }}<folio-icon name="external" /></a>
+                          }
+                        </span>
+                      } @else {
+                        {{ f.value }}
                       }
                     </dd>
                   </div>
@@ -162,6 +157,14 @@ interface Stage { id: string; title: string; detail: string | null }
                   </section>
                 }
 
+                <section class="rail" aria-labelledby="rail-share">
+                  <h2 class="rail__title" id="rail-share">{{ 'Share' | t }}</h2>
+                  <p class="rail__share">
+                    <button type="button" class="rail__copy" (click)="copyLink()">{{ copied() ? ('Link copied' | t) : ('Copy link' | t) }}<folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
+                  </p>
+                  <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? ('Link copied' | t) : '' }}</span>
+                </section>
+
                 @if (stages().length) {
                   <nav class="rail" aria-labelledby="rail-toc">
                     <h2 class="rail__title" id="rail-toc"><folio-icon name="layers" />{{ 'On this page' | t }}</h2>
@@ -180,10 +183,20 @@ interface Stage { id: string; title: string; detail: string | null }
               </div>
             </aside>
 
-            <folio-block-host class="study__blocks" id="story" [attr.lang]="w.primaryLanguage"
-                              [blocks]="w.blocks" [media]="mediaById()" [layout]="w.customLayout"
-                              empty="This piece has no content yet." />
-          </div>
+            <div class="study__story">
+              <!-- A game's ways in, before the words: play it, download it, read its source. -->
+              @if (actions().length) {
+                <p class="study__actions">
+                  @for (l of actions(); track l.url + l.label) {
+                    <a class="folio-button" [class.folio-button--primary]="l.primary" [class.study__action]="!l.primary" [href]="l.url" rel="noopener" target="_blank">
+                      {{ l.label }}<folio-icon [name]="l.primary ? 'play' : 'external'" />
+                    </a>
+                  }
+                </p>
+              }
+              <folio-block-host class="study__blocks" id="story" [attr.lang]="w.primaryLanguage"
+                                [blocks]="w.blocks" [media]="mediaById()" [layout]="w.customLayout"
+                                empty="This piece has no content yet." />
 
           @if (facetOf(w, 'Sequence')?.sequence; as s) {
             <folio-storyboard class="study__stage" [facet]="s" [media]="mediaById()" [workSlug]="w.slug" [token]="token()" />
@@ -235,8 +248,10 @@ interface Stage { id: string; title: string; detail: string | null }
               }
             </section>
           }
+            </div>
+          </div>
 
-          <folio-related class="study__related" [items]="related()" />
+          <folio-related class="study__related" [items]="related()" [kinds]="relatedKinds()" />
 
           <footer class="study__foot">
             <folio-neighbours [previous]="neighbours().previous" [next]="neighbours().next" [token]="token()" [named]="relatedIds()" />
@@ -286,109 +301,124 @@ interface Stage { id: string; title: string; detail: string | null }
   styles: `
     :host { display: block; }
 
-    /* --- the opening --------------------------------------------------------------------- */
-    .study__band { padding-block: 16px 0; }
-    @media (min-width: 960px) { .study__band { padding-block-start: 36px; } }
-    .study__open { display: grid; gap: 28px; }
-    @media (min-width: 960px) { .study__open { gap: 32px; } }
-    .study__head { display: grid; gap: 16px; max-inline-size: 52rem; }
-    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.5; color: var(--folio-text-faint); max-inline-size: none; }
-    .study__meta > span { display: inline-flex; align-items: center; gap: 6px; }
-    .study__meta > span + span::before { content: '·'; margin-inline: 8px; }
-    .study__kind { color: var(--folio-text-title); font-weight: 500; }
-    .study__kind folio-icon { inline-size: 14px; block-size: 14px; }
-    .study__meta a { display: inline-flex; align-items: center; min-block-size: 24px; color: var(--folio-text-muted); font-weight: 500; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    /* --- the opening: the sheet's .study__head - 32 above, 28 to the work (16 / 20 on a phone),
+       the meta "Work / Game · 2026", the title at 56 (36 on a phone), the summary as a lead ---- */
+    .study__band { padding-block: 32px 0; }
+    @media (max-width: 600px) { .study__band { padding-block-start: 16px; } }
+    .study__open { display: grid; gap: 0; }
+    .study__head { display: grid; gap: 18px; justify-items: start; max-inline-size: 800px; padding-block-end: 28px; }
+    @media (max-width: 600px) { .study__head { gap: 12px; padding-block-end: 20px; } }
+    .study__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.5; color: var(--folio-text-faint); }
+    .study__meta a { display: inline-flex; align-items: center; min-block-size: 24px; color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .study__meta a:hover { color: var(--folio-accent); }
-    .study__meta a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
-    .study__title { font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.5rem); font-weight: 600; line-height: 1.04; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 20ch; }
-    .study__lead { margin: 0; font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 58ch; text-wrap: pretty; }
+    .study__meta a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
+    .study__slash { margin-inline: 8px; }
+    .study__dot::before { content: '·'; margin-inline: 8px; }
+    .study__title { margin: 0; font-size: 3.5rem; font-weight: 600; line-height: 1.04; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; max-inline-size: 20ch; }
+    @media (max-width: 600px) { .study__title { font-size: 2.25rem; } }
+    :host-context([lang='ka']) .study__title { letter-spacing: -0.015em; line-height: 1.12; }
+    .study__lead { margin: 0; font-size: var(--folio-type-lead); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 46ch; text-wrap: pretty; }
 
-    /* The work, across the container: 16:9 for a picture (cropped about its focal point), the
-       film's own frame for a film. The media radius, nothing rounder. */
-    .study__hero { display: block; border-radius: 12px; overflow: hidden; }
-    .study__trailer { position: relative; background: var(--folio-sunk); }
+    /* The work across the page: 16:9 at a 14 corner with a hairline inside (10 on a phone); a
+       film's player and a game's trailer the same, with their bar along the foot. */
+    .study__hero { position: relative; display: block; border-radius: 14px; overflow: hidden; background-color: var(--folio-sunk); }
+    .study__hero::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--folio-text-title) 8%, transparent); pointer-events: none; }
+    @media (max-width: 600px) { .study__hero { border-radius: 10px; } }
     .study__trailer folio-media { display: block; }
     .stage__bar {
-      position: absolute; inset-inline: 0; inset-block-end: 0;
+      position: absolute; inset-inline: 0; inset-block-end: 0; z-index: 2;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta);
-      color: rgb(255 255 255 / 0.92); background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
+      padding: 28px 16px 12px; font-family: var(--folio-font-mono); font-size: 0.78125rem; font-weight: 500;
+      color: #FFFFFF; background: linear-gradient(0deg, rgb(0 0 0 / 0.6), transparent);
       font-variant-numeric: tabular-nums;
     }
-    .stage__go { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; color: #fff; text-decoration: none; font-weight: 500; }
-    .stage__go folio-icon { inline-size: 16px; block-size: 16px; }
+    .stage__go { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; color: #FFFFFF; text-decoration: none; }
+    .stage__go folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-small) var(--folio-ease); }
     .stage__go:hover folio-icon { translate: var(--folio-hover-shift) 0; }
-    folio-media.study__hero { background-color: var(--folio-sunk); }
 
-    /* The facts: a quiet strip on a desktop, two columns on a phone. */
-    /* The facts: a quiet panel with the hairline and the control radius; mono labels, one line each. */
-    .facts { padding: 18px 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-raised); }
-    @media (min-width: 960px) { .facts { padding: 22px 28px; } }
-    .facts__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; margin: 0; }
-    .fact { display: grid; gap: var(--folio-space-1); align-content: start; min-inline-size: 0; }
-    .fact--stack, .fact--links { grid-column: 1 / -1; }
-    @media (min-width: 960px) {
-      .facts__list { display: flex; flex-wrap: wrap; gap: var(--folio-space-4) var(--folio-space-5); align-items: flex-start; }
-      .fact { flex: 0 1 auto; max-inline-size: 16rem; }
-      .fact--stack { flex: 1 1 18rem; max-inline-size: none; }
-      .fact--links { flex: 0 0 auto; max-inline-size: none; margin-inline-start: auto; align-self: center; }
-    }
+    /* The facts: the sheet's .study__meta - the soft panel under a hairline, 24 below the work,
+       one column a fact (two on a phone); mono labels at 12, the facts at 15 in the ink. */
+    .facts { margin-block-start: 24px; padding: 20px 24px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-ground); }
+    @media (max-width: 600px) { .facts { margin-block-start: 16px; padding: 16px 18px; } }
+    .facts__list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 20px; align-items: start; margin: 0; }
+    /* The stack takes two columns' room, so eight technologies wrap to two rows, not four. */
+    @media (min-width: 601px) { .fact--chips { grid-column: span 2; } }
+    @media (max-width: 600px) { .facts__list { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .fact--chips { grid-column: 1 / -1; } }
+    .fact { display: grid; gap: 6px; align-content: start; min-inline-size: 0; }
     .fact dt { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
-    .fact dd { margin: 0; font-size: 0.9375rem; line-height: 1.5; font-weight: 500; color: var(--folio-text-title); }
-    .fact--stack dd { padding-block-start: 2px; }
-    .fact--links dd { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
+    .fact dd { margin: 0; font-size: 0.9375rem; line-height: 1.45; font-weight: 500; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .fact__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fact__chip { display: inline-flex; align-items: center; block-size: 28px; padding: 0 10px; border: 1px solid var(--folio-edge); border-radius: 999px; background: var(--folio-surface); color: var(--folio-text-muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+    .fact__links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .fact__link { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; color: var(--folio-accent); font-weight: 600; text-decoration: none; }
+    .fact__link folio-icon { inline-size: 15px; block-size: 15px; }
+    .fact__link:hover { color: var(--folio-text-title); }
+    .fact__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
 
-    /* --- the body: the story at the measure, the rail beside it ----------------------------- */
-    .study__main { display: grid; gap: 56px; padding-block: 32px 24px; }
-    @media (min-width: 960px) { .study__main { gap: 72px; padding-block: 48px 24px; } }
+    /* --- the body: the story and its stages on the left, the rail a card beside it (300, 64
+       apart) from 901px; one column, the rail folded above, to 900 ---------------------------- */
+    .study__main { display: grid; gap: 56px; padding-block: 40px 24px; }
+    @media (max-width: 600px) { .study__main { gap: 40px; padding-block-start: 28px; } }
     .study__body { display: grid; gap: 24px; align-items: start; }
-    @media (min-width: 1024px) {
-      .study__body { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'story rail'; column-gap: 72px; }
-      .study__blocks { grid-area: story; }
-      .study__rail {
-        grid-area: rail;
-        position: sticky;
-        inset-block-start: calc(var(--folio-header-height, 64px) + 24px);
-      }
+    @media (min-width: 901px) {
+      .study__body { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'story rail'; column-gap: 64px; }
+      .study__story { grid-area: story; }
+      .study__rail { grid-area: rail; position: sticky; inset-block-start: calc(var(--folio-header-height, 64px) + 24px); }
     }
-    .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
+    .study__story { display: grid; gap: 40px; align-content: start; min-inline-size: 0; }
+    .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
+    .study__actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+    .study__actions folio-icon { inline-size: 16px; block-size: 16px; }
+    .study__action { color: var(--folio-accent); }
 
-    /* On a phone the rail is a disclosure above the story; from 1024 it is always open. */
+    /* On a phone and a tablet the rail is a disclosure above the story; from 901 it is open. */
     .rail__toggle {
       display: flex; justify-content: space-between; align-items: center; inline-size: 100%;
-      min-block-size: var(--folio-control-height, 44px); padding: 0;
-      border: 0; border-block: 1px solid var(--folio-border); background: none;
-      font: inherit; font-size: var(--folio-step-0); font-weight: 600; color: var(--folio-text-title); cursor: pointer;
+      min-block-size: 48px; padding: 0 18px;
+      border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface);
+      font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); cursor: pointer;
+      transition: border-color var(--folio-duration-small) var(--folio-ease), border-radius var(--folio-duration-small) var(--folio-ease);
     }
-    .rail__toggle:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    .rail__toggle:hover { border-color: var(--folio-control); }
+    .rail__toggle[aria-expanded='true'] { border-end-start-radius: 0; border-end-end-radius: 0; border-block-end-color: transparent; }
+    .rail__toggle:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .rail__chev { inline-size: 18px; block-size: 18px; transition: rotate var(--folio-duration-small) var(--folio-ease); }
     .rail__toggle[aria-expanded='true'] .rail__chev { rotate: 180deg; }
-    .rail__content { display: none; gap: var(--folio-space-4); padding-block: var(--folio-space-3) var(--folio-space-2); }
-    .rail__content--open { display: grid; }
-    @media (min-width: 1024px) {
+    /* The rail: the sheet's card - a 22 inset, a hairline, the surface; its parts 20 apart, each
+       under a hairline after the first. */
+    .rail__content { display: none; gap: 20px; padding: 22px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); }
+    .rail__content--open { display: grid; border-start-start-radius: 0; border-start-end-radius: 0; border-block-start: 0; }
+    @media (min-width: 901px) {
       .rail__toggle { display: none; }
-      .rail__content { display: grid; padding-block: 0; }
+      .rail__content, .rail__content--open { display: grid; border: 1px solid var(--folio-border); border-radius: 14px; }
     }
+    .rail__content > :first-child, .rail__content > folio-facet-panel:first-child { padding-block-start: 0; border-block-start: 0; }
 
-    .rail { display: grid; gap: 10px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
-    .rail__title { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
+    .rail { display: grid; gap: 8px; padding-block-start: 16px; border-block-start: 1px solid var(--folio-border); }
+    .rail__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--folio-text-title); }
     .rail__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
-    .awards { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--folio-space-3); }
-    .award { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: var(--folio-space-2); align-items: start; font-size: var(--folio-step--1); line-height: 1.5; }
+    .rail__share { margin: 0; }
+    .rail__copy { display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding: 0; border: 0; background: none; color: var(--folio-accent); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+    .rail__copy folio-icon { inline-size: 15px; block-size: 15px; }
+    .rail__copy:hover { color: var(--folio-text-title); }
+    .rail__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
+    .awards { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+    .award { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 0.90625rem; line-height: 1.5; }
     .award__dot { inline-size: 8px; block-size: 8px; margin-block-start: 0.5em; border-radius: 50%; background: var(--folio-horizon-glow); }
     .award__words { display: grid; }
     .award b { font-weight: 600; color: var(--folio-text-title); }
     .award a, .toc a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .award a:hover { color: var(--folio-accent); }
-    .award a:focus-visible, .toc a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: var(--folio-radius-1); }
+    .award a:focus-visible, .toc a:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
     .award__meta { color: var(--folio-text-muted); }
     .award__note { color: var(--folio-text-faint); }
-    .tags { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); margin: 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+    .tags .folio-chip { min-block-size: 28px; padding: 0 10px; font-size: 0.8125rem; }
     .toc { margin: 0; padding: 0; list-style: none; display: grid; }
-    .toc a { display: flex; justify-content: space-between; align-items: baseline; gap: var(--folio-space-3); min-block-size: 44px; padding-block: var(--folio-space-2); border-block-end: 1px solid var(--folio-border); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-text-title); }
+    .toc a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-block-size: 36px; padding-block: 8px; border-block-end: 1px solid var(--folio-border); font-size: 0.90625rem; font-weight: 500; color: var(--folio-text-muted); }
     .toc li:last-child a { border-block-end: 0; }
     .toc a:hover { color: var(--folio-accent); }
-    .toc__detail { font-size: 0.8125rem; font-weight: 400; color: var(--folio-text-faint); text-align: end; }
+    .toc__detail { font-family: var(--folio-font-mono); font-size: 0.75rem; font-weight: 400; color: var(--folio-text-faint); text-align: end; }
 
     /* --- what people said: large type under a thin rule ------------------------------------ */
     .refs { display: grid; gap: var(--folio-space-5); scroll-margin-block-start: calc(var(--folio-header-height, 64px) + var(--folio-space-4)); }
@@ -439,6 +469,7 @@ export class CaseStudy {
   private readonly api = inject(PortfolioApi);
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoWriter);
+  private readonly document = inject(DOCUMENT);
 
   readonly three = [0, 1, 2];
   readonly six = [0, 1, 2, 3, 4, 5];
@@ -549,7 +580,7 @@ export class CaseStudy {
     const sizes = [this.facet('Code', 'code')?.teamSize, this.facet('Game', 'game')?.teamSize].filter((n): n is number => !!n && n > 0);
     if (!sizes.length) return null;
     const n = Math.max(...sizes);
-    return n === 1 ? 'Solo' : `${n} people`;
+    return n === 1 ? copy('Solo') : `${n} ${copy('people')}`;
   });
 
   /** The stack in real marks: the code's technologies, then the tools a film or a design was made with. */
@@ -581,6 +612,76 @@ export class CaseStudy {
     if (code?.packageUrl) out.push({ label: copy('Package'), url: code.packageUrl, icon: 'download', primary: false });
     return out;
   });
+
+  /** The piece's medium, which decides its facts and its ways in: "Film", "Game", "Code". */
+  readonly leadKind = computed(() => workKindKey((this.item()?.facets ?? []).map(f => facetKind(f.type))));
+
+  /**
+   * The facts under the work, as the sheet lays them out for each kind. A game: what the owner
+   * did, the engine, where it runs, where it was made. A film: the role, the format (kind, frame,
+   * length), what it was made with, where it was shown. Anything else: the role, the team, the
+   * timeline, the stack and where it lives.
+   */
+  readonly facts = computed<Fact[]>(() => {
+    const w = this.item();
+    if (!w) return [];
+    const out: Fact[] = [];
+    const roles = this.roles();
+    if (roles.length) out.push({ label: copy('Role'), value: roles.join(', ') });
+    const kind = this.leadKind();
+    const game = this.facet('Game', 'game');
+    const film = this.facet('Film', 'film');
+    if (kind === 'Game' && game) {
+      const engine = [[game.engine, game.engineVersion].filter(Boolean).join(' '), game.renderPipeline].filter(Boolean).join(' · ');
+      if (engine) out.push({ label: copy('Engine'), value: engine });
+      if (game.platforms?.length) out.push({ label: copy('Platform'), value: game.platforms.join(' · ') });
+      const made = [game.jamName, game.jamPlacement].filter(Boolean).join(' · ');
+      if (made) out.push({ label: copy('Made at'), value: made });
+      else if (this.team()) out.push({ label: copy('Team'), value: this.team()! });
+    } else if (kind === 'Film' && film) {
+      const minutes = film.durationSeconds ? (film.durationSeconds < 120 ? this.clock(film.durationSeconds * 1000) : `${Math.round(film.durationSeconds / 60)} min`) : null;
+      const aspect = film.aspect ? `${film.aspect.width}:${film.aspect.height}` : null;
+      out.push({ label: copy('Format'), value: [label(FILM_FORMAT, film.format), aspect, minutes].filter(Boolean).join(' · ') });
+      const tools = this.stack().chips.map(c => c.name);
+      if (tools.length) out.push({ label: copy('Made with'), value: tools.join(' · ') });
+      const shown = w.awards[0];
+      if (shown) out.push({ label: copy('Shown at'), value: `${shown.issuer} ${shown.receivedOn.slice(0, 4)}` });
+      else if (film.client) out.push({ label: copy('For'), value: film.client });
+    } else {
+      if (this.team()) out.push({ label: copy('Team'), value: this.team()! });
+      out.push({ label: copy('Timeline'), value: this.timeline(w) });
+      const chips = this.stack().chips;
+      if (chips.length) out.push({ label: this.stack().label, chips: chips.map(c => c.name) });
+      const links = this.links();
+      if (links.length) out.push({ label: copy('Links'), links });
+    }
+    return out;
+  });
+
+  /** A game's and a film's ways in - play, watch, download, the source - as buttons before the story. */
+  readonly actions = computed<FactLink[]>(() => {
+    const kind = this.leadKind();
+    return kind === 'Game' || kind === 'Film' ? this.links() : [];
+  });
+
+  /** "Code", "Film", "Game": the medium in the meta line. */
+  kindWord(w: WorkItem): string {
+    return workKind(w.facets.map(f => facetKind(f.type))) ?? '';
+  }
+
+  /** "Copy link" in the rail: the address of this piece, as the reader sees it. */
+  readonly copied = signal(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  copyLink(): void {
+    const view = this.document.defaultView;
+    const url = view?.location.href;
+    if (!url || !view?.navigator.clipboard) return;
+    void view.navigator.clipboard.writeText(url).then(() => {
+      this.copied.set(true);
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
+    }, () => undefined);
+  }
 
   /** "July 2026 – now", "March 2023 – January 2024", or one month when it began and ended in it. */
   timeline(w: WorkItem): string {
@@ -659,6 +760,9 @@ export class CaseStudy {
     { initialValue: [] as RelatedWork[] }
   );
   readonly relatedIds = computed<ReadonlySet<string>>(() => new Set(this.related().map(r => r.id)));
+  /** The related pieces' kinds, from the index this page reads anyway. */
+  readonly relatedKinds = computed<ReadonlyMap<string, string>>(() =>
+    new Map(this.index().map(w => [w.id, workKind(w.facets) ?? ''] as [string, string]).filter(e => !!e[1])));
 
   /**
    * The index in its own order (newest first), or the share link's selection in the order the
@@ -745,7 +849,7 @@ export class CaseStudy {
     effect(() => { this.item(); this.railOpen.set(false); });
     // "On this page" lands a stage under the sticky header, not behind it: the router's anchor
     // scrolling measures from the top of the window and knows nothing of scroll-margin.
-    const doc = inject(DOCUMENT);
+    const doc = this.document;
     inject(ViewportScroller).setOffset(() => {
       const view = doc.defaultView;
       const header = view ? parseFloat(view.getComputedStyle(doc.documentElement).getPropertyValue('--folio-header-height')) : NaN;

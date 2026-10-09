@@ -5,7 +5,9 @@ import { Icon } from 'design';
 import { CoverImage, RelatedWork, WorkItemSummary } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { CardCover, cardCover } from '../media/cover';
-import { FACET, label } from '../sections/labels';
+import { FACET, label, workKind } from '../sections/labels';
+import { FolioTilt } from '../composition/tilt';
+import { copy } from '../copy';
 import { TPipe } from '../copy-pipe';
 
 /**
@@ -45,7 +47,7 @@ export class CoverFrame {
  */
 @Component({
   selector: 'folio-related',
-  imports: [RouterLink, Icon, CoverFrame, TPipe],
+  imports: [RouterLink, CoverFrame, FolioTilt, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
@@ -53,17 +55,15 @@ export class CoverFrame {
         <h2 class="related__title" id="related-title">{{ 'Related' | t }}</h2>
         <ul class="related__grid" role="list">
           @for (r of items(); track r.id) {
-            <li>
+            <li folioTilt tiltPart=".piece__cover">
               <article class="piece">
-                <a class="piece__link" [routerLink]="['/work', r.slug]" [queryParams]="site.carried()">
-                  <folio-cover-frame class="piece__cover" [cover]="cover(r.coverImage)" [style.view-transition-name]="'work-' + r.id" />
+                <a class="piece__link" [routerLink]="['/work', r.slug]" [queryParams]="site.carried()" [attr.title]="r.summary">
+                  <folio-cover-frame class="piece__cover folio-tilt__part" [cover]="cover(r.coverImage)" [style.view-transition-name]="'work-' + r.id" />
                   <p class="piece__meta">
-                    @if (r.isCrossDiscipline) { <span class="piece__cross">{{ 'From another discipline' | t }}</span> }
-                    <span>{{ r.reason }}</span>
+                    @if (kinds().get(r.id); as k) { <span>{{ k }}</span> }
+                    <span [class.piece__cross]="r.isCrossDiscipline">{{ why(r) }}</span>
                   </p>
                   <h3 class="piece__title">{{ r.title }}</h3>
-                  <p class="piece__summary">{{ r.summary }}</p>
-                  <span class="piece__more" aria-hidden="true">{{ 'Read the case study' | t }}<folio-icon name="arrow" /></span>
                 </a>
               </article>
             </li>
@@ -74,31 +74,39 @@ export class CoverFrame {
   `,
   styles: `
     :host { display: block; }
-    .related__title { font-size: 1.5rem; letter-spacing: -0.02em; color: var(--folio-text-title); padding-block-start: 24px; border-block-start: 1px solid var(--folio-border); margin-block-end: 24px; }
-    .related__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 32px 28px; }
+    /* The sheet's related three: the heading at its h2, the cards as .grid3 (three, two, one), a
+       cover, one short meta line - the kind and why it is here - and the title. */
+    .related__title { margin: 0 0 24px; font-size: var(--folio-type-h2); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--folio-text-title); }
+    .related__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    @media (min-width: 601px) { .related__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; } }
+    @media (min-width: 901px) { .related__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .piece { block-size: 100%; }
-    .piece__link { display: grid; gap: var(--folio-space-2); align-content: start; block-size: 100%; color: inherit; text-decoration: none; border-radius: var(--folio-radius-media); }
-    .piece__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 4px; }
-    .piece__cover { margin-block-end: var(--folio-space-2); }
+    .piece__link { display: grid; gap: 6px; align-content: start; block-size: 100%; color: inherit; text-decoration: none; border-radius: 12px; }
+    .piece__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 4px; }
+    .piece__cover { position: relative; margin-block-end: 8px; border-radius: 12px; }
     .piece__link:hover .piece__cover ::ng-deep img { scale: var(--folio-hover-scale); }
     .piece__meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
     .piece__meta span + span::before { content: '·'; margin-inline-end: 8px; }
-    .piece__cross { color: var(--folio-text-muted); font-weight: 500; }
-    .piece__title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
-    .piece__link:hover .piece__title { color: var(--folio-text-muted); }
-    .piece__summary { margin: 0; font-size: var(--folio-step--1); line-height: 1.5; color: var(--folio-text-muted); overflow-wrap: anywhere; }
-    .piece__more { display: inline-flex; align-items: center; gap: 6px; margin-block-start: var(--folio-space-1); font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
-    .piece__more folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
-    .piece__link:hover .piece__more folio-icon, .piece__link:focus-visible .piece__more folio-icon { translate: var(--folio-hover-shift) 0; }
+    .piece__cross { color: var(--folio-text-muted); }
+    .piece__title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
+    .piece__link:hover .piece__title { color: var(--folio-accent); }
   `
 })
 export class Related {
   private readonly inBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly site = inject(SiteStore);
   readonly items = input.required<readonly RelatedWork[]>();
+  /** Each related piece's kind by id ("Code", "Film"), from the index the page already read. */
+  readonly kinds = input<ReadonlyMap<string, string>>(new Map());
 
   cover(c: CoverImage | null | undefined): CardCover | null {
     return cardCover(c, this.inBrowser);
+  }
+
+  /** Why it is here, in a few words: another discipline, or the first thing it shares. */
+  why(r: RelatedWork): string {
+    if (r.isCrossDiscipline) return copy('Another discipline');
+    return (r.reason ?? '').split(/,\s*/)[0] ?? '';
   }
 }
 
@@ -122,14 +130,10 @@ export class Related {
               <folio-cover-frame class="near__cover" [cover]="cover(w.coverImage)" sizes="160px"
                                  [style.view-transition-name]="named().has(w.id) ? null : 'work-' + w.id" />
               <span class="near__words">
-                <span class="near__dir">
-                  @if (n.dir === 'previous') { <folio-icon class="near__back" name="arrow" /> }
-                  {{ n.dir === 'previous' ? ('Previous' | t) : ('Next' | t) }}
-                  @if (n.dir === 'next') { <folio-icon name="arrow" /> }
-                </span>
+                <span class="near__dir">{{ n.dir === 'previous' ? ('Previous' | t) : ('Next' | t) }}</span>
                 <span class="near__title">{{ w.title }}</span>
-                @if (kinds(w); as k) { <span class="near__kind">{{ k }}</span> }
               </span>
+              <folio-icon class="near__arrow" [class.near__back]="n.dir === 'previous'" name="arrow" />
             </a>
           } @else {
             <span class="near__gap" aria-hidden="true"></span>
@@ -140,33 +144,31 @@ export class Related {
   `,
   styles: `
     :host { display: block; }
-    .near { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-4); border-block: 1px solid var(--folio-border); }
-    @media (min-width: 768px) { .near { grid-template-columns: 1fr 1fr; gap: var(--folio-space-5); } }
+    /* The sheet's .pager: the older and the newer piece as two cards side by side (one above the
+       other on a phone) - a 96 thumbnail, the word in mono, the title; the newer one mirrored. */
+    .near { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 28px 8px; }
+    @media (max-width: 600px) { .near { grid-template-columns: minmax(0, 1fr); } }
     .near__link {
-      display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--folio-space-3); align-items: center;
-      padding: var(--folio-space-2); margin: calc(-1 * var(--folio-space-2));
-      border-radius: var(--folio-radius-2); color: inherit; text-decoration: none;
-      transition: background var(--folio-duration-small) var(--folio-ease);
+      display: flex; align-items: center; gap: 14px; min-inline-size: 0;
+      padding: 14px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface);
+      color: inherit; text-decoration: none;
+      transition: border-color var(--folio-duration-small) var(--folio-ease), translate var(--folio-duration-small) var(--folio-ease);
     }
-    @media (min-width: 768px) {
-      .near__link { grid-template-columns: 10rem minmax(0, 1fr); }
-      .near__link--next { grid-template-columns: minmax(0, 1fr) 10rem; text-align: end; }
-      .near__link--next .near__cover { order: 2; }
-      .near__link--next .near__dir { justify-content: flex-end; }
-    }
-    .near__link:hover { background: var(--folio-raised); }
+    .near__link--next { flex-direction: row-reverse; text-align: end; }
+    @media (max-width: 600px) { .near__link--next { flex-direction: row; text-align: start; } }
+    .near__link:hover { border-color: var(--folio-control); }
     .near__link:hover .near__cover ::ng-deep img { scale: var(--folio-hover-scale); }
-    .near__link:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .near__words { display: grid; gap: var(--folio-space-1); min-inline-size: 0; }
-    .near__dir { display: inline-flex; align-items: center; gap: 6px; font-size: var(--folio-step--1); font-weight: 500; color: var(--folio-accent); }
-    .near__dir folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-medium) var(--folio-ease); }
+    .near__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .near__cover { flex: none; inline-size: 96px; border-radius: 8px; }
+    .near__words { display: grid; gap: 2px; flex: 1; min-inline-size: 0; }
+    .near__dir { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .near__title { font-size: 1rem; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .near__arrow { flex: none; inline-size: 18px; block-size: 18px; color: var(--folio-text-faint); transition: translate var(--folio-duration-medium) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease); }
     .near__back { rotate: 180deg; }
-    .near__link:hover .near__dir folio-icon:not(.near__back) { translate: var(--folio-hover-shift) 0; }
+    .near__link:hover .near__arrow { color: var(--folio-accent); translate: var(--folio-hover-shift) 0; }
     .near__link:hover .near__back { translate: calc(-1 * var(--folio-hover-shift)) 0; }
-    .near__title { font-family: var(--folio-font-display); font-size: var(--folio-step-2); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: balance; }
-    .near__kind { font-size: 0.8125rem; color: var(--folio-text-faint); }
-    .near__gap { display: none; }
-    @media (min-width: 768px) { .near__gap { display: block; } }
+    .near__gap { display: block; }
+    @media (max-width: 600px) { .near__gap { display: none; } }
   `
 })
 export class Neighbours {
