@@ -47,8 +47,6 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         if (portfolio is null || portfolio.State != PublicationState.Published)
             return Result<CvDto>.Fail(ApplicationErrors.PortfolioNotFound);
 
-        var names = await TechnologyNames.For(_technologies, portfolio, ct);
-
         // What the owner shaped for this reader: the headline, the parts and their order, the
         // pieces put forward. Everything below reads the same records; this only decides what
         // is printed, never what is true.
@@ -87,12 +85,21 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
         var practices = await DisciplineNames.For(
             _disciplines, ordered.SelectMany(w => w.Disciplines), ct);
 
+        // Every technology the CV can print - the skills and the stacks of the pieces it shows -
+        // named in one read. An id that names nothing is left out, the way an unknown practice
+        // is: the page never prints an id where a reader expects a word.
+        var names = await TechnologyNames.For(_technologies,
+            portfolio.Skills.Select(s => s.Technology)
+                .Concat(ordered.SelectMany(w => w.Facet<CodeFacet>()?.TechStack ?? Array.Empty<TechnologyId>())),
+            ct);
+        string? Named(TechnologyId id) => names.TryGetValue(id.Value, out var n) ? n : null;
+
         var projects = ordered.Select(w => new CvProjectDto(
             w.InLanguage(q.Language).Title,
             w.InLanguage(q.Language).Summary,
             lens.Value == CvLens.Engineer ? w.Facet<CodeFacet>()?.Repository?.Value : null,
             w.Facet<CodeFacet>() is { } code
-                ? code.TechStack.Select(t => names.TryGetValue(t.Value, out var n) ? n : t.ToString()).ToList()
+                ? code.TechStack.Select(Named).OfType<string>().ToList()
                 : Array.Empty<string>(),
             Period(w.Period),
             // Design first, then film: an item can hold both facets, and the design client is the
@@ -106,7 +113,8 @@ public sealed class GetCvHandler : IQueryHandler<GetCvQuery, CvDto>
 
         var skills = portfolio.Skills
             .Where(s => lens.Value != CvLens.Recruiter || s.Tier == SkillTier.Primary)
-            .Select(s => names.TryGetValue(s.Technology.Value, out var n) ? n : s.Technology.ToString())
+            .Select(s => Named(s.Technology))
+            .OfType<string>()
             .ToList();
 
         var awards = ordered

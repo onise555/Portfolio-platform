@@ -40,6 +40,7 @@ GET /api/v1/auth/me -> 200,400,404,409,500
 GET /api/v1/auth/passkeys -> 200,400,404,409,500
 GET /api/v1/auth/setup -> 200,400,404,409,500
 GET /api/v1/disciplines -> 200,400,401,403,404,409,500
+GET /api/v1/disciplines/usage-counts -> 200,400,401,403,404,409,500
 GET /api/v1/disciplines/{disciplineId} -> 200,400,401,403,404,409,500
 GET /api/v1/disciplines/{disciplineId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/errors -> 200,400,404,409,500
@@ -121,9 +122,11 @@ GET /api/v1/share-links/{shareLinkId} -> 200,400,401,403,404,409,500
 GET /api/v1/share-links/{shareLinkId}/views -> 200,400,401,403,404,409,500
 GET /api/v1/suppressions -> 200,400,401,403,404,409,500
 GET /api/v1/tags -> 200,400,401,403,404,409,500
+GET /api/v1/tags/usage-counts -> 200,400,401,403,404,409,500
 GET /api/v1/tags/{tagId} -> 200,400,401,403,404,409,500
 GET /api/v1/tags/{tagId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/technologies -> 200,400,401,403,404,409,500
+GET /api/v1/technologies/usage-counts -> 200,400,401,403,404,409,500
 GET /api/v1/technologies/{technologyId} -> 200,400,401,403,404,409,500
 GET /api/v1/technologies/{technologyId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/themes/{themeId} -> 200,400,404,409,500
@@ -131,6 +134,7 @@ GET /api/v1/themes/{themeId}/revisions -> 200,400,401,403,404,409,500
 GET /api/v1/threads/{threadId} -> 200,400,401,403,404,409,500
 GET /api/v1/threads/{threadId}/translations -> 200,400,401,403,404,409,500
 GET /api/v1/tools -> 200,400,401,403,404,409,500
+GET /api/v1/tools/usage-counts -> 200,400,401,403,404,409,500
 GET /api/v1/tools/{toolId} -> 200,400,401,403,404,409,500
 GET /api/v1/tools/{toolId}/usages -> 200,400,401,403,404,409,500
 GET /api/v1/users -> 200,400,401,403,404,409,500

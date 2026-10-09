@@ -86,9 +86,9 @@ public static class OpenGraphCardTests
                             ? "the stored bytes do not decode as an image"
                             : $"and the bytes decode to {bitmap.Width}x{bitmap.Height}");
 
-                    // The accent bar: the design's red along the bottom when no theme says otherwise.
+                    // The accent bar: the design's cobalt along the bottom when no theme says otherwise.
                     var bottom = bitmap?.GetPixel(600, OpenGraphCard.Height - 4);
-                    Check.True(bottom is { Red: 0xC8, Green: 0x10, Blue: 0x2E },
+                    Check.True(bottom is { Red: 0x1D, Green: 0x4E, Blue: 0xD8 },
                         $"with the accent bar painted along the bottom (got {bottom})");
                 }
             }

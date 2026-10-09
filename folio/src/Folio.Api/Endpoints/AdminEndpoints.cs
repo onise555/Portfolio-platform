@@ -15,29 +15,7 @@ public static class AdminEndpoints
     {
         var group = app.MapGroup("/api/v1/tags").WithTags("Taxonomy").WithFolioProblems();
 
-        // Where the entry is used, and folding it into the entry it duplicates. The same two
-        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
-        group.MapPut("/order", (TaxonomyOrderRequest r, ICurrentUser user,
-                ICommandHandler<ReorderTagsCommand, bool> h, CancellationToken ct) =>
-            user.Guarded(actor => h.SendNoContent(new ReorderTagsCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
-            .WithName("ReorderTags")
-            .Produces(StatusCodes.Status204NoContent)
-            .WithSummary("Every tag exactly once, in the order they should appear.");
-
-        group.MapGet("/{tagId:guid}/usages", (Guid tagId, ICurrentUser user,
-                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tag, tagId), ct)))
-            .WithName("ListTagUsages")
-            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
-            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
-
-        group.MapPost("/{tagId:guid}/merge", (Guid tagId, MergeTaxonomyRequest r, ICurrentUser user,
-                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
-            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Tag, tagId, r.IntoId), ct)))
-            .WithName("MergeTag")
-            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
-            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
-                         + "entry, in one transaction. Same kind only; never into itself.");
+        MapTagUpkeep(group);
 
         group.MapGet("/", (IQueryHandler<ListTagsQuery, IReadOnlyList<TagDto>> h, CancellationToken ct) =>
                 h.Ask(new ListTagsQuery(), ct))
@@ -72,6 +50,45 @@ public static class AdminEndpoints
             .Produces(StatusCodes.Status204NoContent);
 
         return app;
+    }
+
+    /// <summary>
+    /// Keeping the tags tidy: their order, where each is used and how often, and folding a
+    /// duplicate into the tag it repeats. The same routes every kind of vocabulary has.
+    /// </summary>
+    private static void MapTagUpkeep(RouteGroupBuilder group)
+    {
+        // Where the entry is used, and folding it into the entry it duplicates. The same two
+        // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        group.MapPut("/order", (TaxonomyOrderRequest r, ICurrentUser user,
+                ICommandHandler<ReorderTagsCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ReorderTagsCommand(actor, r.Ids ?? Array.Empty<Guid>()), ct)))
+            .WithName("ReorderTags")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Every tag exactly once, in the order they should appear.");
+
+        group.MapGet("/usage-counts", (ICurrentUser user,
+                IQueryHandler<CountTaxonomyUsagesQuery, IReadOnlyList<UsageCountDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new CountTaxonomyUsagesQuery(actor, ReferencedResource.Tag), ct)))
+            .WithName("CountTagUsages")
+            .Produces<IReadOnlyList<UsageCountDto>>(StatusCodes.Status200OK)
+            .WithSummary("How many places hold each tag, every one once: [{id, places}], the bin included. "
+                         + "Each number is the length of that entry's /usages list.");
+
+        group.MapGet("/{tagId:guid}/usages", (Guid tagId, ICurrentUser user,
+                IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Tag, tagId), ct)))
+            .WithName("ListTagUsages")
+            .Produces<IReadOnlyList<UsageDto>>(StatusCodes.Status200OK)
+            .WithSummary("Where the entry is used: [{kind, id, title, field}], the bin included.");
+
+        group.MapPost("/{tagId:guid}/merge", (Guid tagId, MergeTaxonomyRequest r, ICurrentUser user,
+                ICommandHandler<MergeTaxonomyCommand, TaxonomyMergeDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Send(new MergeTaxonomyCommand(actor, ReferencedResource.Tag, tagId, r.IntoId), ct)))
+            .WithName("MergeTag")
+            .Produces<TaxonomyMergeDto>(StatusCodes.Status200OK)
+            .WithSummary("Repoints every holder to intoId (order kept, duplicates dropped), then deletes this "
+                         + "entry, in one transaction. Same kind only; never into itself.");
     }
 
     public static IEndpointRouteBuilder MapAuditEndpoints(this IEndpointRouteBuilder app)

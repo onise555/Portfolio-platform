@@ -14,6 +14,13 @@ public sealed record ListTaxonomyUsagesQuery(Guid ActorId, ReferencedResource Re
     : IQuery<IReadOnlyList<UsageDto>>;
 
 /// <summary>
+/// How many places hold each entry of one kind, every entry once: the number beside each row of
+/// the vocabulary list, and the "unused" a tidy-up looks for.
+/// </summary>
+public sealed record CountTaxonomyUsagesQuery(Guid ActorId, ReferencedResource Resource)
+    : IQuery<IReadOnlyList<UsageCountDto>>;
+
+/// <summary>
 /// Folds <paramref name="SourceId"/> into <paramref name="IntoId"/>: every holder is pointed at
 /// the second, and the first is deleted. Both must be the same kind; the kind is the route's.
 /// </summary>
@@ -65,6 +72,16 @@ public sealed class TaxonomyEntries
         }
     }
 
+    /// <summary>Every entry of one kind, by id.</summary>
+    public async Task<IReadOnlyList<Guid>> Ids(ReferencedResource resource, CancellationToken ct) => resource switch
+    {
+        ReferencedResource.Technology => (await _technologies.List(ct)).Select(t => t.Id.Value).ToList(),
+        ReferencedResource.Tool => (await _tools.List(ct)).Select(t => t.Id.Value).ToList(),
+        ReferencedResource.Tag => (await _tags.List(ct)).Select(t => t.Id.Value).ToList(),
+        ReferencedResource.Discipline => (await _disciplines.List(ct)).Select(d => d.Id.Value).ToList(),
+        _ => Array.Empty<Guid>(),
+    };
+
     public static Error NotFound(ReferencedResource resource) => resource switch
     {
         ReferencedResource.Technology => ApplicationErrors.TechnologyNotFound,
@@ -99,6 +116,32 @@ public sealed class ListTaxonomyUsagesHandler : IQueryHandler<ListTaxonomyUsages
             return Result<IReadOnlyList<UsageDto>>.Fail(TaxonomyEntries.NotFound(q.Resource));
 
         return Result<IReadOnlyList<UsageDto>>.Ok(await _usages.Find(q.Resource, q.Id, ct));
+    }
+}
+
+public sealed class CountTaxonomyUsagesHandler : IQueryHandler<CountTaxonomyUsagesQuery, IReadOnlyList<UsageCountDto>>
+{
+    private readonly IUserRepository _users;
+    private readonly TaxonomyEntries _entries;
+    private readonly IUsageCounter _counter;
+
+    public CountTaxonomyUsagesHandler(
+        IUserRepository users, ITechnologyRepository technologies, IToolRepository tools,
+        ITagRepository tags, IDisciplineRepository disciplines, IUsageCounter counter)
+    {
+        _users = users;
+        _entries = new TaxonomyEntries(technologies, tools, tags, disciplines);
+        _counter = counter;
+    }
+
+    public async Task<Result<IReadOnlyList<UsageCountDto>>> Handle(CountTaxonomyUsagesQuery q, CancellationToken ct)
+    {
+        // The same reach as the list behind each count: every portfolio on the instance.
+        var admin = await UserAccess.RequireActiveAdministrator(_users, q.ActorId, ct);
+        if (admin.IsFailure) return Result<IReadOnlyList<UsageCountDto>>.Fail(admin.Error);
+
+        var ids = await _entries.Ids(q.Resource, ct);
+        return Result<IReadOnlyList<UsageCountDto>>.Ok(await _counter.Count(q.Resource, ids.ToList(), ct));
     }
 }
 

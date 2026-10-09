@@ -23,6 +23,14 @@ public static class TaxonomyEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Every technology exactly once, in the order they should appear.");
 
+        tech.MapGet("/usage-counts", (ICurrentUser user,
+                IQueryHandler<CountTaxonomyUsagesQuery, IReadOnlyList<UsageCountDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new CountTaxonomyUsagesQuery(actor, ReferencedResource.Technology), ct)))
+            .WithName("CountTechnologyUsages")
+            .Produces<IReadOnlyList<UsageCountDto>>(StatusCodes.Status200OK)
+            .WithSummary("How many places hold each technology, every one once: [{id, places}], the bin included. "
+                         + "Each number is the length of that entry's /usages list.");
+
         tech.MapGet("/{technologyId:guid}/usages", (Guid technologyId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Technology, technologyId), ct)))
@@ -86,6 +94,14 @@ public static class TaxonomyEndpoints
 
         // Where the entry is used, and folding it into the entry it duplicates. The same two
         // routes on every kind of vocabulary, written out per kind so each keeps its own id name.
+        disciplines.MapGet("/usage-counts", (ICurrentUser user,
+                IQueryHandler<CountTaxonomyUsagesQuery, IReadOnlyList<UsageCountDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new CountTaxonomyUsagesQuery(actor, ReferencedResource.Discipline), ct)))
+            .WithName("CountDisciplineUsages")
+            .Produces<IReadOnlyList<UsageCountDto>>(StatusCodes.Status200OK)
+            .WithSummary("How many places hold each practice, every one once: [{id, places}], the bin included. "
+                         + "Each number is the length of that entry's /usages list.");
+
         disciplines.MapGet("/{disciplineId:guid}/usages", (Guid disciplineId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>
             user.Guarded(actor => h.Ask(new ListTaxonomyUsagesQuery(actor, ReferencedResource.Discipline, disciplineId), ct)))
@@ -158,6 +174,14 @@ public static class TaxonomyEndpoints
             .WithName("ReorderTools")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Every tool exactly once, in the order they should appear.");
+
+        tools.MapGet("/usage-counts", (ICurrentUser user,
+                IQueryHandler<CountTaxonomyUsagesQuery, IReadOnlyList<UsageCountDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new CountTaxonomyUsagesQuery(actor, ReferencedResource.Tool), ct)))
+            .WithName("CountToolUsages")
+            .Produces<IReadOnlyList<UsageCountDto>>(StatusCodes.Status200OK)
+            .WithSummary("How many places hold each tool, every one once: [{id, places}], the bin included. "
+                         + "Each number is the length of that entry's /usages list.");
 
         tools.MapGet("/{toolId:guid}/usages", (Guid toolId, ICurrentUser user,
                 IQueryHandler<ListTaxonomyUsagesQuery, IReadOnlyList<UsageDto>> h, CancellationToken ct) =>

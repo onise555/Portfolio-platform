@@ -14,3 +14,13 @@ public interface IUsageReader
 {
     Task<IReadOnlyList<UsageDto>> Find(ReferencedResource resource, Guid id, CancellationToken ct);
 }
+
+/// <summary>
+/// The places for many entries of one kind at once - the "6 places" on every row of a vocabulary
+/// list. Each count is the length of what <see cref="IUsageReader.Find"/> lists for that id, read
+/// in one pass over the holders instead of one pass per row.
+/// </summary>
+public interface IUsageCounter
+{
+    Task<IReadOnlyList<UsageCountDto>> Count(ReferencedResource resource, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+}

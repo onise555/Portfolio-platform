@@ -2,6 +2,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
+using Folio.Domain.Sharing;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
 using Microsoft.EntityFrameworkCore;
@@ -19,27 +20,43 @@ namespace Folio.Infrastructure.Persistence;
 /// <para>The bin is included. A piece in the bin still holds its references - restoring it
 /// brings them back - and the guard counts it, so a list that left it out would explain three of
 /// four places and leave the owner hunting for the fourth.</para>
+///
+/// <para>The counts a vocabulary list shows beside each row come from the same lists: one read
+/// of the holders, then each id's places counted from it, so a row's number is always the length
+/// of the list its "Used in…" opens.</para>
 /// </summary>
-public sealed class UsageReader : IUsageReader
+public sealed class UsageReader : IUsageReader, IUsageCounter
 {
     private readonly FolioDbContext _db;
 
     public UsageReader(FolioDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<UsageDto>> Find(ReferencedResource resource, Guid id, CancellationToken ct)
+    /// <summary>Everything that can hold a piece of vocabulary, read once for a list or a count.</summary>
+    private sealed record Holders(
+        List<WorkItem> Work, List<Portfolio> Portfolios,
+        List<Domain.Threads.Thread> Threads, List<ShareLink> Links);
+
+    private async Task<Holders> Read(ReferencedResource resource, CancellationToken ct)
     {
         var work = await _db.WorkItems.AsNoTracking().IgnoreQueryFilters().ToListAsync(ct);
         var portfolios = await _db.Portfolios.AsNoTracking().ToListAsync(ct);
 
-        var found = resource switch
-        {
-            ReferencedResource.Media => await Media(new MediaId(id), work, portfolios, ct),
-            ReferencedResource.Technology => Technology(new TechnologyId(id), work, portfolios),
-            ReferencedResource.Tool => Tool(new ToolId(id), work),
-            ReferencedResource.Tag => await Tag(new TagId(id), work, portfolios, ct),
-            ReferencedResource.Discipline => await Discipline(new DisciplineId(id), work, portfolios, ct),
-            _ => new List<UsageDto>(),
-        };
+        // Threads hold practices only, and links hold tags and practices: the rest never reads them.
+        var threads = resource == ReferencedResource.Discipline
+            ? await _db.Threads.AsNoTracking().ToListAsync(ct) : new List<Domain.Threads.Thread>();
+        var links = resource is ReferencedResource.Tag or ReferencedResource.Discipline
+            ? await _db.ShareLinks.AsNoTracking().ToListAsync(ct) : new List<ShareLink>();
+
+        return new Holders(work, portfolios, threads, links);
+    }
+
+    public async Task<IReadOnlyList<UsageDto>> Find(ReferencedResource resource, Guid id, CancellationToken ct)
+    {
+        var held = await Read(resource, ct);
+
+        var found = resource == ReferencedResource.Media
+            ? await Media(new MediaId(id), held.Work, held.Portfolios, ct)
+            : Vocabulary(resource, id, held);
 
         return found
             .OrderBy(u => u.Kind, StringComparer.Ordinal)
@@ -47,6 +64,28 @@ public sealed class UsageReader : IUsageReader
             .ThenBy(u => u.Field, StringComparer.Ordinal)
             .ToList();
     }
+
+    public async Task<IReadOnlyList<UsageCountDto>> Count(
+        ReferencedResource resource, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return Array.Empty<UsageCountDto>();
+
+        // Media has its own grouped count (ReferenceGuard.CountMediaUsages); this is the vocabulary's.
+        if (resource == ReferencedResource.Media)
+            throw new ArgumentOutOfRangeException(nameof(resource), resource, "Media is counted by the reference guard.");
+
+        var held = await Read(resource, ct);
+        return ids.Select(id => new UsageCountDto(id, Vocabulary(resource, id, held).Count)).ToList();
+    }
+
+    private static List<UsageDto> Vocabulary(ReferencedResource resource, Guid id, Holders held) => resource switch
+    {
+        ReferencedResource.Technology => Technology(new TechnologyId(id), held.Work, held.Portfolios),
+        ReferencedResource.Tool => Tool(new ToolId(id), held.Work),
+        ReferencedResource.Tag => Tag(new TagId(id), held),
+        ReferencedResource.Discipline => Discipline(new DisciplineId(id), held),
+        _ => new List<UsageDto>(),
+    };
 
     private static UsageDto Piece(WorkItem w, string field) =>
         new("WorkItem", w.Id.Value, w.DeletedAt is null ? w.Title : $"{w.Title} (in the bin)", field);
@@ -150,29 +189,27 @@ public sealed class UsageReader : IUsageReader
             .Concat(work.Where(w => w.Facet<DesignFacet>()?.Tools.Contains(id) == true).Select(w => Piece(w, "facets.design.tools")))
             .ToList();
 
-    private async Task<List<UsageDto>> Tag(
-        TagId id, List<WorkItem> work, List<Portfolio> portfolios, CancellationToken ct)
+    private static List<UsageDto> Tag(TagId id, Holders held)
     {
-        var found = work.Where(w => w.Tags.Contains(id)).Select(w => Piece(w, "tags")).ToList();
+        var found = held.Work.Where(w => w.Tags.Contains(id)).Select(w => Piece(w, "tags")).ToList();
 
-        foreach (var p in portfolios)
+        foreach (var p in held.Portfolios)
             foreach (var s in p.Sections.Where(s => s.Filter.Tags.Contains(id)))
                 found.Add(Part("Section", p, s.CustomTitle ?? s.Key.Value, "filter.tags"));
 
-        foreach (var l in await _db.ShareLinks.AsNoTracking().ToListAsync(ct))
+        foreach (var l in held.Links)
             if (l.Filter.Tags.Contains(id))
                 found.Add(new UsageDto("ShareLink", l.Id.Value, l.Label, "filter.tags"));
 
         return found;
     }
 
-    private async Task<List<UsageDto>> Discipline(
-        DisciplineId id, List<WorkItem> work, List<Portfolio> portfolios, CancellationToken ct)
+    private static List<UsageDto> Discipline(DisciplineId id, Holders held)
     {
-        var found = work.Where(w => w.Disciplines.Contains(id)).Select(w => Piece(w, "disciplines")).ToList();
-        found.AddRange(work.Where(w => w.Facet<DesignFacet>()?.Discipline == id).Select(w => Piece(w, "facets.design.discipline")));
+        var found = held.Work.Where(w => w.Disciplines.Contains(id)).Select(w => Piece(w, "disciplines")).ToList();
+        found.AddRange(held.Work.Where(w => w.Facet<DesignFacet>()?.Discipline == id).Select(w => Piece(w, "facets.design.discipline")));
 
-        foreach (var p in portfolios)
+        foreach (var p in held.Portfolios)
         {
             foreach (var s in p.Sections.Where(s => s.Filter.Disciplines.Contains(id)))
                 found.Add(Part("Section", p, s.CustomTitle ?? s.Key.Value, "filter.disciplines"));
@@ -188,11 +225,11 @@ public sealed class UsageReader : IUsageReader
                 found.Add(Part("Profession", p, pr.Title, "professions.disciplines"));
         }
 
-        foreach (var t in await _db.Threads.AsNoTracking().ToListAsync(ct))
+        foreach (var t in held.Threads)
             if (t.Evidence.Any(e => e.Discipline == id))
                 found.Add(new UsageDto("Thread", t.Id.Value, t.Title, "evidence.discipline"));
 
-        foreach (var l in await _db.ShareLinks.AsNoTracking().ToListAsync(ct))
+        foreach (var l in held.Links)
         {
             if (l.Focus == id) found.Add(new UsageDto("ShareLink", l.Id.Value, l.Label, "focus"));
             if (l.Filter.Disciplines.Contains(id)) found.Add(new UsageDto("ShareLink", l.Id.Value, l.Label, "filter.disciplines"));

@@ -55,5 +55,12 @@ public sealed record CaptionTrackDto(string Language, string Label, string Url);
 /// </summary>
 public sealed record UsageDto(string Kind, Guid Id, string Title, string Field);
 
+/// <summary>
+/// How many places hold one entry: the number beside a row of the vocabulary, and always the
+/// length of the list <see cref="UsageDto"/> rows its "Used in…" opens - the same sites, the bin
+/// included. Zero is an entry nothing uses, which is the one a delete is allowed for.
+/// </summary>
+public sealed record UsageCountDto(Guid Id, int Places);
+
 /// <summary>What a taxonomy merge did: the entry that survived, and how many holders now name it instead.</summary>
 public sealed record TaxonomyMergeDto(Guid IntoId, int Repointed);

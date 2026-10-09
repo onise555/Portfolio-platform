@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 209 domain types, 72 enums, 303 endpoints,
-283 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 209 domain types, 72 enums, 307 endpoints,
+284 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -157,7 +157,7 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-283 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+284 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
@@ -169,7 +169,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 | Feedback | Submit, Import, Moderate (never a private note), Reply, Withdraw, Delete, MarkHandled, Reopen, Answer (by email, through the outbox) | Get, ListByPortfolio, ListPublished, ListAuthors |
 | Sharing | Create (a scope must be one of the portfolio's pieces), Open, Update, Revoke, Delete, CreateDraftPreview (24 h, one piece, unlisted) | Get, List, GetStatus (no view recorded) |
 | Media | Create, Update, Delete, Upload (a video's running time and frame read from MP4, MOV or WebM), ReplaceFile, SetPoster, AddCaptions/RemoveCaptions (WebVTT, one per language); chunked uploads up to 200 MB: Begin, ReceivePart, Complete (through Upload), Abandon | Get, List (with usage counts), ListUsages (where an asset is used), GetUpload (the receipt) |
-| Taxonomy | CRUD for Technology, Tool, Tag, Discipline; Merge for each (repoint every holder, then delete); Reorder for each | Get, List and ListUsages for each |
+| Taxonomy | CRUD for Technology, Tool, Tag, Discipline; Merge for each (repoint every holder, then delete); Reorder for each | Get, List, ListUsages and CountUsages (every entry's number of places, for the list's rows) for each |
 | Themes | Create, Update, Delete, SetPortfolioTheme | Get, List |
 | Users | Register, Update, Suspend, Reactivate, Delete (an erasure: the id stays for the history, the person goes), UpdateMyAccount, ChangeMyEmail (needs the password). The last active administrator cannot be demoted, suspended or deleted | Get, List |
 | Seo | — | SiteMap, LlmsTxt, Cv (three lenses), Search |
@@ -197,7 +197,7 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-303 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+307 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
 
 | Concern | Detail |
 |---|---|

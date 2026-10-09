@@ -45,6 +45,8 @@ public static class TaxonomyMaintenanceUseCaseTests
             "an administrator reads where a technology is used");
         Check.True(places.Asked == (ReferencedResource.Technology, unity3d.Id.Value), "asked of the right kind");
 
+        await CountsEveryEntry(w, admin, owner, unity, unity3d);
+
         Check.Section("Taxonomy / a duplicate folded into the entry it duplicates");
 
         var merger = new Merger();
@@ -156,6 +158,41 @@ public static class TaxonomyMaintenanceUseCaseTests
             "and reads it back");
         Check.Ok(await present.Handle(new SetTechnologyPresentationCommand(admin.Id.Value, csharp.Id.Value, null, "csharp", null), default),
             "presentation without a mark takes it off again");
+    }
+
+    /// <summary>The number beside every row: each entry of the kind counted once, for an administrator only.</summary>
+    private static async Task CountsEveryEntry(TestWorld w, User admin, User owner, Technology unity, Technology unity3d)
+    {
+        Check.Section("Taxonomy / how many places hold each entry");
+
+        var counter = new Counter();
+        var counts = new CountTaxonomyUsagesHandler(w.Users, w.Technologies, w.Tools, w.Tags, w.Disciplines, counter);
+
+        Check.Fails(await counts.Handle(new CountTaxonomyUsagesQuery(owner.Id.Value, ReferencedResource.Technology), default),
+            "user.forbidden", "the counts span every portfolio, so they are an administrator's view too");
+
+        var all = await counts.Handle(new CountTaxonomyUsagesQuery(admin.Id.Value, ReferencedResource.Technology), default);
+        Check.Ok(all, "an administrator reads every technology's count");
+        Check.True(counter.Asked is { Resource: ReferencedResource.Technology } asked
+                   && asked.Ids.Count == 2 && asked.Ids.Contains(unity.Id.Value) && asked.Ids.Contains(unity3d.Id.Value),
+            "every technology is counted, and only the technologies");
+        Check.True(all.Value.Count == 2 && all.Value.All(c => c.Places == 0),
+            "and each comes back with its own number - none here, so all of them may be deleted");
+
+        await counts.Handle(new CountTaxonomyUsagesQuery(admin.Id.Value, ReferencedResource.Tag), default);
+        Check.True(counter.Asked is { Resource: ReferencedResource.Tag } tags && tags.Ids.Count == w.Tags.Items.Count,
+            "a kind's route counts that kind's entries");
+    }
+
+    private sealed class Counter : IUsageCounter
+    {
+        public (ReferencedResource Resource, IReadOnlyCollection<Guid> Ids)? Asked { get; private set; }
+
+        public Task<IReadOnlyList<UsageCountDto>> Count(ReferencedResource resource, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        {
+            Asked = (resource, ids);
+            return Task.FromResult<IReadOnlyList<UsageCountDto>>(ids.Select(id => new UsageCountDto(id, 0)).ToList());
+        }
     }
 
     private sealed class Places : IUsageReader

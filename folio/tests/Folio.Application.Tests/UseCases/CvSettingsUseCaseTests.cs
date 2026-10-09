@@ -1,6 +1,8 @@
 using Folio.Application.Contracts;
 using Folio.Application.Cv;
 using Folio.Domain.Common;
+using Folio.Domain.Taxonomy;
+using Folio.Domain.Work.Facets;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -77,6 +79,8 @@ public static class CvSettingsUseCaseTests
         Check.True(shaped.Value.Projects.Count == 1, "the CV shows the piece put forward and nothing else");
         Check.True(shaped.Value.Awards is not null, "the CV answers the awards line even when no piece has one");
 
+        await StacksPrintNames(w, cv, slug, projectId);
+
         var untouched = await cv.Handle(new GetCvQuery(slug, "Recruiter"), default);
         Check.True(!untouched.IsFailure && untouched.Value.Headline != "Builds products for clients"
                 && untouched.Value.Sections!.Count == 8 && untouched.Value.Sections[0] == "Summary",
@@ -87,5 +91,30 @@ public static class CvSettingsUseCaseTests
         var restored = await cv.Handle(new GetCvQuery(slug, "Client"), default);
         Check.True(!restored.IsFailure && restored.Value.Sections!.Count == 8 && restored.Value.Languages.Count > 0,
             "and the CV prints everything again");
+    }
+
+    /// <summary>
+    /// A piece's stack can name a technology that no skill names. The CV once looked names up
+    /// from the skills alone and printed such a technology as its id; it names it now, and an id
+    /// that names nothing is left out. The piece's stack is put back afterwards.
+    /// </summary>
+    private static async Task StacksPrintNames(TestWorld w, GetCvHandler cv, string slug, Guid projectId)
+    {
+        var actions = Technology.Create("GitHub Actions", "github-actions", TechCategory.DevOps).Value;
+        w.Technologies.Add(actions);
+
+        var piece = w.Work.Items[new WorkItemId(projectId)];
+        var was = piece.Facet<CodeFacet>()!;
+        piece.SetFacet(CodeFacet.Create(new[] { actions.Id, TechnologyId.New() }, was.Repository).Value);
+
+        var named = await cv.Handle(new GetCvQuery(slug, "Client"), default);
+        var stack = named.Value.Projects.Single().Technologies;
+        Check.True(stack is ["GitHub Actions"],
+            stack is ["GitHub Actions"]
+                ? "a stack's technology that no skill names prints by its name, and an unknown id is left out"
+                : $"the stack should read GitHub Actions alone but read: {string.Join(", ", stack)}");
+        Check.True(named.Value.Skills.All(s => !Guid.TryParse(s, out _)), "and no skill prints as an id either");
+
+        piece.SetFacet(was);
     }
 }

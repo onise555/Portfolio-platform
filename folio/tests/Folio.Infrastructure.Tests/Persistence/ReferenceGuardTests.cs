@@ -217,6 +217,14 @@ public static class ReferenceGuardTests
                     ? $"and is named as one place: {named[0].Kind} \"{named[0].Title}\" at {named[0].Field}"
                     : $"{site} should be named as one place but was named {named.Count} times: "
                       + string.Join("; ", named.Select(n => $"{n.Kind}/{n.Field}")));
+
+            // The number on the vocabulary list's row: the same place, counted from the same read.
+            if (resource == ReferencedResource.Media) continue;
+            var row = (await reader.Count(resource, new[] { id, Guid.NewGuid() }, default)).ToList();
+            Check.True(row.Count == 2 && row[0] is { Places: 1 } && row[0].Id == id && row[1].Places == 0,
+                row.Count == 2 && row[0].Places == 1
+                    ? "and the list's row says 1 place, beside an unused entry's 0"
+                    : $"{site}'s row should say 1 place but said {(row.Count > 0 ? row[0].Places : -1)}");
         }
     }
 

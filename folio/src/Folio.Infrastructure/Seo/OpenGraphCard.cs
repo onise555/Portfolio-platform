@@ -29,7 +29,7 @@ public static class OpenGraphCard
     public const int Height = 630;
 
     /// <summary>The design's own accent, used when the portfolio has no theme to read one from.</summary>
-    public const string DefaultAccent = "#C8102E";
+    public const string DefaultAccent = "#1D4ED8";
 
     private const int Margin = 80;
     private const int BarHeight = 18;
@@ -41,16 +41,17 @@ public static class OpenGraphCard
         using var surface = SKSurface.Create(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
 
-        canvas.Clear(new SKColor(0xF4, 0xF4, 0xF2));
+        // The site's paper, ink and cobalt (tokens.css): the card reads as the page it links to.
+        canvas.Clear(new SKColor(0xFF, 0xFF, 0xFF));
 
         using var bar = new SKPaint { Color = accent, IsAntialias = false };
         canvas.DrawRect(0, Height - BarHeight, Width, BarHeight, bar);
 
         // One family in every role, as the design decides; the fallback is whatever the host
         // calls its default, because a card with the wrong face beats a card with no words.
-        using var display = SKTypeface.FromFamilyName("Bricolage Grotesque", SKFontStyle.Bold)
+        using var display = SKTypeface.FromFamilyName("Geist", SKFontStyle.Bold)
                             ?? SKTypeface.Default;
-        using var text = SKTypeface.FromFamilyName("Bricolage Grotesque", SKFontStyle.Normal)
+        using var text = SKTypeface.FromFamilyName("Geist", SKFontStyle.Normal)
                          ?? SKTypeface.Default;
 
         using var titlePaint = new SKPaint
@@ -58,14 +59,14 @@ public static class OpenGraphCard
             Typeface = display,
             TextSize = 64,
             IsAntialias = true,
-            Color = new SKColor(0x16, 0x16, 0x16),
+            Color = new SKColor(0x0B, 0x0C, 0x0F),
         };
         using var subtitlePaint = new SKPaint
         {
             Typeface = text,
             TextSize = 30,
             IsAntialias = true,
-            Color = new SKColor(0x5A, 0x5A, 0x58),
+            Color = new SKColor(0x57, 0x5C, 0x68),
         };
 
         var lines = Wrap(title, titlePaint, Width - 2 * Margin, maxLines: 3);
