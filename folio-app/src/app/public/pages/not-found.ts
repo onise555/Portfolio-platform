@@ -51,21 +51,24 @@ const MAX_HOPS = 3;
     }
   `,
   styles: `
+    /* The sheet's .state: 80 above and below (48 on a phone), 18 between, the title at 40 (30). */
     :host {
       display: block;
       max-inline-size: calc(var(--folio-page) + 2 * var(--folio-gutter));
       margin-inline: auto;
-      padding: var(--folio-space-7) var(--folio-gutter) var(--folio-section);
+      padding: 80px var(--folio-gutter);
     }
-    .nf { display: grid; gap: var(--folio-space-3); justify-items: start; max-inline-size: 40rem; }
-    .nf__code { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
-    .nf__title { margin: 0; font-size: var(--folio-step-5); line-height: 1.05; letter-spacing: -0.025em; color: var(--folio-text-title); text-wrap: balance; }
-    .nf__text { margin: 0; font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 46ch; text-wrap: pretty; }
-    .nf__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: var(--folio-space-3); }
+    @media (max-width: 600px) { :host { padding-block: 48px; } }
+    .nf { display: grid; gap: 18px; justify-items: start; max-inline-size: 46ch; }
+    .nf__code { margin: 0; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); font-variant-numeric: tabular-nums; }
+    .nf__title { margin: 0; font-size: 2.5rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.035em; color: var(--folio-text-title); text-wrap: balance; }
+    @media (max-width: 600px) { .nf__title { font-size: 1.875rem; } }
+    .nf__text { margin: 0; font-size: 1.0625rem; line-height: 1.55; color: var(--folio-text-muted); max-inline-size: 46ch; text-wrap: pretty; }
+    .nf__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 6px; }
     @media (max-width: 479px) { .nf__actions { inline-size: 100%; } .nf__actions > * { flex: 1 1 100%; } }
     .nf__links { display: flex; flex-wrap: wrap; gap: 0 var(--folio-space-4); margin-block-start: var(--folio-space-2); }
     .nf__links a { min-block-size: 44px; }
-    .nf__sk--title { block-size: clamp(2.6rem, 6vw, 3.25rem); inline-size: min(28rem, 85%); }
+    .nf__sk--title { block-size: 2.6rem; inline-size: min(28rem, 85%); }
     .nf__sk--line { block-size: 1.1rem; inline-size: min(22rem, 70%); }
   `
 })

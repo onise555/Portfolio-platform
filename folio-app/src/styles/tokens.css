@@ -41,15 +41,17 @@
   --folio-signal: #15803D;
   --folio-focus: #1D4ED8;
 
-  /* ---- type: a major third (1.25), so five steps stay within reading distance -----
-     Body 16-17px, headings from 20 to 48. Nothing on a page is larger than the name. */
-  --folio-step--1: clamp(0.875rem, 0.86rem + 0.07vw, 0.9rem);
-  --folio-step-0:  clamp(1rem, 0.97rem + 0.12vw, 1.0625rem);
-  --folio-step-1:  clamp(1.1875rem, 1.15rem + 0.18vw, 1.25rem);
-  --folio-step-2:  clamp(1.4375rem, 1.36rem + 0.33vw, 1.5625rem);
-  --folio-step-3:  clamp(1.75rem, 1.6rem + 0.6vw, 2rem);
-  --folio-step-4:  clamp(2.125rem, 1.85rem + 1.1vw, 2.5rem);
-  --folio-step-5:  clamp(2.625rem, 2.2rem + 1.8vw, 3.25rem);
+  /* ---- type: the older names for the sheet's steps. They no longer slide with the window:
+     each is one of the v13 sheet's sizes at each width (the --folio-type-* table below), so a
+     component that still says step-3 is the sheet's h2 - 30, 26, 22 - and never 28.7. */
+  --folio-step--1: 0.875rem;                   /* 14: notes, captions */
+  --folio-step-0:  1rem;                       /* 16: reading in a control or a card */
+  --folio-step-1:  var(--folio-step-1-at);     /* 20 / 20 / 18: a small heading */
+  --folio-step-2:  var(--folio-type-h3);       /* 22 / 20 / 18 */
+  --folio-step-3:  var(--folio-type-h2);       /* 30 / 26 / 22 */
+  --folio-step-4:  var(--folio-type-h1);       /* 44 / 34 / 28 */
+  --folio-step-5:  var(--folio-type-display);  /* 56 / 40 / 30 */
+  --folio-step-1-at: 1.25rem;
 
   /* ---- language and pointer: what Georgian and a touch screen change ---------------------
      A mono meta line is uppercase and tracked only in Latin: Georgian has no case (uppercase
@@ -150,7 +152,7 @@
   :root { --folio-type-display: 2.5rem; --folio-type-h1: 2.125rem; --folio-type-h2: 1.625rem; --folio-type-h3: 1.25rem; --folio-type-lead: 1.09375rem; }
 }
 @media (max-width: 600px) {
-  :root { --folio-type-display: 1.875rem; --folio-type-h1: 1.75rem; --folio-type-h2: 1.375rem; --folio-type-h3: 1.125rem; --folio-type-lead: 1rem; --folio-type-body: 0.96875rem; --folio-text-meta: 0.71875rem; }
+  :root { --folio-step-1-at: 1.125rem; --folio-type-display: 1.875rem; --folio-type-h1: 1.75rem; --folio-type-h2: 1.375rem; --folio-type-h3: 1.125rem; --folio-type-lead: 1rem; --folio-type-body: 0.96875rem; --folio-text-meta: 0.71875rem; }
 }
 @media (min-width: 960px) {
   :root { --folio-section: 80px; --folio-section-lead: 96px; }

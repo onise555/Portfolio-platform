@@ -69,6 +69,8 @@ import { TPipe } from '../copy-pipe';
       .arch { padding: 20px; border-radius: 14px; }
       .h3 { font-size: 1.125rem; }
     }
+    /* A narrow phone: one layer a row, so a layer's sentence is never a column of single words. */
+    @media (max-width: 480px) { .arch__layers { grid-template-columns: minmax(0, 1fr); } }
   `
 })
 export class PlatformSection {

@@ -351,7 +351,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .fact__chip { display: inline-flex; align-items: center; block-size: 28px; padding: 0 10px; border: 1px solid var(--folio-edge); border-radius: 999px; background: var(--folio-surface); color: var(--folio-text-muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
     .fact__links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
     .fact__link { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; color: var(--folio-accent); font-weight: 600; text-decoration: none; }
-    .fact__link folio-icon { inline-size: 15px; block-size: 15px; }
+    .fact__link folio-icon { inline-size: 14px; block-size: 14px; }
     .fact__link:hover { color: var(--folio-text-title); }
     .fact__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
 
@@ -399,7 +399,7 @@ interface Stage { id: string; title: string; detail: string | null }
     .rail__title folio-icon { inline-size: 16px; block-size: 16px; color: var(--folio-text-faint); }
     .rail__share { margin: 0; }
     .rail__copy { display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding: 0; border: 0; background: none; color: var(--folio-accent); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
-    .rail__copy folio-icon { inline-size: 15px; block-size: 15px; }
+    .rail__copy folio-icon { inline-size: 14px; block-size: 14px; }
     .rail__copy:hover { color: var(--folio-text-title); }
     .rail__copy:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
     .awards { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }

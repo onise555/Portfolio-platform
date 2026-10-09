@@ -911,7 +911,8 @@ export class FacetDesign {
     .step__refs { display: flex; flex-wrap: wrap; gap: var(--folio-space-2); }
     .step__ref { inline-size: 96px; border-radius: var(--folio-radius-1); }
     .step__out { border-radius: var(--folio-radius-media, var(--folio-radius-2)); max-inline-size: 35rem; }
-    .step__private { display: inline-flex; align-items: center; gap: var(--folio-space-2); font-size: var(--folio-step--1); color: var(--folio-text-faint); }
+    .step__private { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--folio-text-faint); }
+    .step__private folio-icon { inline-size: 14px; block-size: 14px; flex: none; }
     .step__notes { font-size: var(--folio-step--1); line-height: 1.6; color: var(--folio-text-muted); }
   `
 })
