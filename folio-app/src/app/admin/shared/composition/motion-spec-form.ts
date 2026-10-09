@@ -32,7 +32,7 @@ const CUSTOM = 'custom';
   template: `
     <div class="spec">
       @if (spec(); as s) {
-        <p class="note">{{ summary() }}</p>
+        <p class="spec-sum"><span>In short</span>{{ summary() }}</p>
         <div class="row row--2">
           <label class="field"><span class="field__label">Plays</span>
             @if (triggerChoices().length > 1) {

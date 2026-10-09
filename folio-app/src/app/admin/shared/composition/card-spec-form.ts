@@ -25,7 +25,7 @@ const PRESS = ['OnPress'];
   template: `
     <div class="spec">
       @if (spec(); as c) {
-        <p class="note">{{ summary() }}</p>
+        <p class="spec-sum"><span>In short</span>{{ summary() }}</p>
         <div class="row row--3">
           <label class="field"><span class="field__label">Frame</span>
             <select class="input" (change)="patch({ shell: value($event) })" [disabled]="disabled()">

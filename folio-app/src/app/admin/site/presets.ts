@@ -45,7 +45,7 @@ interface Draft { name: string; kind: string; spec: AnySpec; }
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Presets</h1>
+          <h1 class="screen__title">Saved styles</h1>
           <p class="screen__lead">Named layouts, motions, cards and styles, kept to reuse on any section.</p>
         </div>
       </header>

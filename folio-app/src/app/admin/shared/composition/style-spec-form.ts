@@ -22,7 +22,7 @@ type Step = 'fontStep' | 'paddingStep' | 'marginStep' | 'radiusStep' | 'shadowSt
   template: `
     <div class="spec">
       @if (spec(); as s) {
-        <p class="note">{{ summary() }}</p>
+        <p class="spec-sum"><span>In short</span>{{ summary() }}</p>
         <div class="row row--3">
           <label class="field"><span class="field__label">Stands for <em>the landmark readers and search engines see</em></span>
             <select class="input" (change)="patch({ tag: value($event) })" [disabled]="disabled()">

@@ -59,7 +59,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
                 @for (p of live(); track $index) {
                   <tr [class.hot]="p.highIntent">
                     <td>{{ p.at | date: 'HH:mm:ss' }}</td>
-                    <td class="mono">{{ p.path }}</td>
+                    <td class="mono">{{ page(p.path) }}</td>
                     <td>{{ country(p.country) }}</td>
                     <td>{{ p.device }}</td>
                     <td>{{ p.score | number: '1.0-2' }} @if (p.highIntent) { <span class="state state--published">reading closely</span> }</td>
@@ -109,7 +109,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
               <h3 class="field__label">Pages</h3>
               @if (s.topPages.length) {
                 <table class="table"><tbody>
-                  @for (e of s.topPages; track e.key) { <tr><td class="mono">{{ e.key }}</td><td class="n">{{ e.count | number }}</td></tr> }
+                  @for (e of s.topPages; track e.key) { <tr><td class="mono">{{ page(e.key) }}</td><td class="n">{{ e.count | number }}</td></tr> }
                 </tbody></table>
               } @else { <p class="note">None in this window.</p> }
             </div>
@@ -173,7 +173,7 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
                           @if (v.path.length) {
                             <ol>
                               @for (p of v.path; track $index) {
-                                <li><span class="mono">{{ p.path }}</span> · {{ dwellOf(p.dwellMs) }} · scrolled {{ p.maxScroll }}%@if (p.at) { · {{ p.at | date: 'HH:mm:ss' }} }</li>
+                                <li><span class="mono">{{ page(p.path) }}</span> · {{ dwellOf(p.dwellMs) }} · scrolled {{ p.maxScroll }}%@if (p.at) { · {{ p.at | date: 'HH:mm:ss' }} }</li>
                               }
                             </ol>
                           } @else { <span class="note">No pages recorded.</span> }
@@ -223,6 +223,9 @@ interface Bar { date: string; visits: number; unique: number; cv: number; comput
   `
 })
 export class VisitsDashboard {
+  /** A page as the list names it: a shared link's page is kept without its token, and says what it is. */
+  page(path: string): string { return path === '/s' ? '/s · a shared link' : path; }
+
   private readonly api = inject(AudienceApi);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);

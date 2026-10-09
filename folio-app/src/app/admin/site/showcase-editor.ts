@@ -1,3 +1,4 @@
+import { Icon } from 'design';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,7 +21,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-showcase',
-  imports: [SectionTabs, RouterLink],
+  imports: [SectionTabs, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -61,9 +62,9 @@ import { SectionTabs } from '../shared/section-tabs';
                     <span class="item__text note note--bad">A piece that is no longer in the work list</span>
                   }
                   <span class="actions">
-                    <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (i + 1) + ' up'">Up</button>
-                    <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (i + 1) + ' down'">Down</button>
-                    <button class="button button--quiet" type="button" (click)="drop(id)">Unpin</button>
+                    <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (i + 1) + ' up'"><folio-icon name="chevron-up" /></button>
+                    <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (i + 1) + ' down'"><folio-icon name="chevron-down" /></button>
+                    <button class="button button--quiet button--small" type="button" (click)="drop(id)">Unpin</button>
                   </span>
                 </li>
               }
@@ -89,7 +90,7 @@ import { SectionTabs } from '../shared/section-tabs';
                     <a [routerLink]="['/admin/work', w.id]">{{ w.title }}</a>
                     <small class="note"><span class="state" [class.state--published]="w.state === 'Published'">{{ w.state }}</span></small>
                   </span>
-                  <span class="actions"><button class="button button--quiet" type="button" (click)="pick(w.id)" [disabled]="full()">Pin</button></span>
+                  <span class="actions"><button class="button button--quiet button--small" type="button" (click)="pick(w.id)" [disabled]="full()"><folio-icon name="pin" />Pin</button></span>
                 </li>
               }
             </ul>

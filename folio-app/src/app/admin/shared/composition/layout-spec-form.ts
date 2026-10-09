@@ -26,7 +26,7 @@ type Kept = Partial<Pick<LayoutSpec, 'grid' | 'carousel' | 'scene' | 'sticky'>>;
   template: `
     <div class="spec">
       @if (spec(); as l) {
-        <p class="note">{{ summary() }}</p>
+        <p class="spec-sum"><span>In short</span>{{ summary() }}</p>
         <label class="field"><span class="field__label">Arrangement</span>
           <select class="input" (change)="setPrimitive(value($event))" [disabled]="disabled()">
             @for (p of options('LayoutPrimitive'); track p) { <option [value]="p" [selected]="p === l.primitive">{{ label('LayoutPrimitive', p) }}</option> }

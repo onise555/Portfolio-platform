@@ -1,3 +1,5 @@
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
+import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -19,7 +21,7 @@ import { SectionTabs } from '../shared/section-tabs';
 /** User.Register / ChangeDisplayName. */
 const NAME_MAX = 80;
 
-type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'password' | 'delete' };
+type Confirm = { id: string; action: 'suspend' | 'password' | 'delete' };
 
 /**
  * The accounts on this instance, for an administrator.
@@ -39,7 +41,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
  */
 @Component({
   selector: 'folio-admin-users',
-  imports: [SectionTabs, ReactiveFormsModule, DatePipe, RouterLink, PasswordField],
+  imports: [SectionTabs, ReactiveFormsModule, DatePipe, RouterLink, PasswordField, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -93,7 +95,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
                   } @else {
                     <tr>
                       <td>
-                        <strong>{{ u.displayName }}</strong>@if (u.id === me()) { <small class="note"> (you)</small> }<br />
+                        <strong>{{ u.displayName }}</strong>@if (u.id === me()) { <small class="note you">you</small> }<br />
                         <small class="note">{{ u.email }}</small>
                       </td>
                       <td>{{ role(u.role) }}</td>
@@ -114,19 +116,6 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
                                 <p class="field__help">Every session {{ u.displayName }} has open ends now. Nothing they made is removed, and they can be reactivated.</p>
                                 <div class="actions">
                                   <button class="button button--danger" type="button" (click)="suspend(u)" [disabled]="busy() === u.id">Yes, suspend</button>
-                                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Cancel</button>
-                                </div>
-                              }
-                              @case ('reactivate') {
-                                <div class="actions">
-                                  <button class="button" type="button" (click)="reactivate(u)" [disabled]="busy() === u.id">Yes, reactivate</button>
-                                  <button class="button button--quiet" type="button" (click)="confirming.set(null)">Cancel</button>
-                                </div>
-                              }
-                              @case ('unlock') {
-                                <p class="field__help">Lifts the lock from failed sign-ins now. Their open sessions are left alone.</p>
-                                <div class="actions">
-                                  <button class="button" type="button" (click)="unlock(u)" [disabled]="busy() === u.id">Yes, unlock</button>
                                   <button class="button button--quiet" type="button" (click)="confirming.set(null)">Cancel</button>
                                 </div>
                               }
@@ -156,19 +145,10 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
                             }
                           </div>
                         } @else {
-                          <div class="actions">
-                            <button class="button button--quiet" type="button" (click)="openEdit(u)" [disabled]="busy() === u.id">Edit</button>
-                            @if (u.id !== me()) {
-                              @if (u.status === 'Active') {
-                                <button class="button button--quiet" type="button" (click)="ask(u, 'suspend')">Suspend</button>
-                                <button class="button button--quiet" type="button" (click)="ask(u, 'password')">Set password</button>
-                              } @else if (u.status === 'Suspended') {
-                                <button class="button button--quiet" type="button" (click)="ask(u, 'reactivate')">Reactivate</button>
-                                <button class="button button--danger" type="button" (click)="ask(u, 'delete')">Delete</button>
-                              }
-                            }
-                            @if (locked(u)) {
-                              <button class="button button--quiet" type="button" (click)="ask(u, 'unlock')">Unlock</button>
+                          <div class="actions row-end">
+                            <button class="button button--quiet button--small" type="button" (click)="openEdit(u)" [disabled]="busy() === u.id">Edit</button>
+                            @if (menuOf(u); as items) {
+                              @if (items.length) { <folio-row-menu [label]="'Actions for ' + u.displayName" [items]="items" /> }
                             }
                           </div>
                         }
@@ -218,6 +198,7 @@ type Confirm = { id: string; action: 'suspend' | 'reactivate' | 'unlock' | 'pass
   styles: `
     .users__edit, .users__confirm { display: grid; gap: var(--folio-space-2); }
     .users__confirm { min-inline-size: 14rem; }
+    .you { margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; background: var(--folio-raised); font-size: 11.5px; vertical-align: 1px; }
     .table td:last-child { min-inline-size: 12rem; }
     @media (max-width: 719px) {
       .table thead { display: none; }
@@ -307,6 +288,50 @@ export class UsersScreen {
         this.state.set('error');
       }
     }
+  }
+
+  private readonly confirmer = inject(AdminConfirm);
+
+  /**
+   * The row's "⋯", by what the account can still have done to it: an active one is suspended or
+   * given a password, a suspended one reactivated or deleted, a locked one unlocked; nobody does
+   * any of it to their own account here. Suspend, a password and delete open their own panel in
+   * the row - a reason, the password, the address typed - and the two with nothing to type are
+   * asked in the dialog.
+   */
+  menuOf(u: UserRecord): RowMenuItem[] {
+    const items: RowMenuItem[] = [];
+    if (u.id !== this.me()) {
+      if (u.status === 'Active') {
+        items.push({ label: 'Suspend…', run: () => this.ask(u, 'suspend') });
+        items.push({ label: 'Set a password…', run: () => this.ask(u, 'password') });
+      } else if (u.status === 'Suspended') {
+        items.push({ label: 'Reactivate…', run: () => void this.askReactivate(u) });
+      }
+    }
+    if (this.locked(u)) items.push({ label: 'Unlock…', run: () => void this.askUnlock(u) });
+    if (u.id !== this.me() && u.status === 'Suspended') {
+      items.push({ label: 'Delete this account…', danger: true, divider: true, run: () => this.ask(u, 'delete') });
+    }
+    return items;
+  }
+
+  private async askReactivate(u: UserRecord): Promise<void> {
+    const yes = await this.confirmer.ask({
+      title: `Reactivate ${u.displayName}?`,
+      text: 'They can sign in again with their password or passkeys, as the role they had.',
+      yes: 'Reactivate'
+    });
+    if (yes) await this.reactivate(u);
+  }
+
+  private async askUnlock(u: UserRecord): Promise<void> {
+    const yes = await this.confirmer.ask({
+      title: `Unlock ${u.displayName}?`,
+      text: 'The lock from failed sign-ins lifts now. Their open sessions are left alone.',
+      yes: 'Unlock'
+    });
+    if (yes) await this.unlock(u);
   }
 
   ask(u: UserRecord, action: Confirm['action']): void {

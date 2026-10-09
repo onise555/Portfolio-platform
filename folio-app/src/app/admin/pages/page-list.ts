@@ -1,3 +1,6 @@
+import { Icon } from 'design';
+import { AdminConfirm } from '../shared/confirm';
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +22,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-page-list',
-  imports: [SectionTabs, RouterLink],
+  imports: [SectionTabs, RouterLink, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -56,24 +59,15 @@ import { SectionTabs } from '../shared/section-tabs';
                   <td><span class="state" [class.state--published]="p.state === 'Published'">{{ p.state }}</span></td>
                   <td>{{ placement(p) }}</td>
                   <td>
-                    <span class="actions">
-                      <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + p.title + ' up'">Up</button>
-                      <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + p.title + ' down'">Down</button>
+                    <span class="actions order">
+                      <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + p.title + ' up'"><folio-icon name="chevron-up" /></button>
+                      <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + p.title + ' down'"><folio-icon name="chevron-down" /></button>
                     </span>
                   </td>
                   <td>
-                    <div class="actions">
-                      @if (p.state === 'Published') {
-                        <button class="button button--quiet" type="button" (click)="unpublish(p)" [disabled]="busy() === p.id">Take down</button>
-                      } @else {
-                        <button class="button button--quiet" type="button" (click)="publish(p)" [disabled]="busy() === p.id">Publish</button>
-                      }
-                      @if (confirming() === p.id) {
-                        <button class="button button--danger" type="button" (click)="remove(p)" [disabled]="busy() === p.id">Yes, delete it for good</button>
-                        <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirming.set(p.id)" [disabled]="busy() === p.id">Delete</button>
-                      }
+                    <div class="actions row-end">
+                      <a class="button button--quiet button--small" [routerLink]="['/admin/pages', p.id]">Edit</a>
+                      <folio-row-menu [label]="'Actions for ' + p.title" [items]="menuOf(p)" />
                     </div>
                     @if (notes()[p.id]; as n) { <span class="note note--bad" role="alert">{{ n }}</span> }
                   </td>
@@ -98,7 +92,6 @@ export class PageList {
   readonly pages = signal<OwnerPage[] | null>(null);
   readonly problem = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
-  readonly confirming = signal<string | null>(null);
   readonly notes = signal<Record<string, string>>({});
   readonly moving = signal(false);
   readonly moveNote = signal<string | null>(null);
@@ -159,6 +152,29 @@ export class PageList {
   }
 
   countOf(n: number): string { return count(n, 'page'); }
+
+  private readonly confirm = inject(AdminConfirm);
+
+  /** The row's "⋯": see it on the site, put it up or take it down, delete it - the last asked first. */
+  menuOf(p: OwnerPage): RowMenuItem[] {
+    const busy = this.busy() === p.id;
+    return [
+      { label: 'Open on the site', href: '/' + p.slug, disabled: p.state !== 'Published' },
+      p.state === 'Published'
+        ? { label: 'Take it down', run: () => void this.unpublish(p), disabled: busy }
+        : { label: 'Publish', run: () => void this.publish(p), disabled: busy },
+      { label: 'Delete this page…', danger: true, divider: true, disabled: busy, run: () => void this.askRemove(p) }
+    ];
+  }
+
+  private async askRemove(p: OwnerPage): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Delete “${p.title}”?`,
+      text: `The page and its translations go for good, and /${p.slug} answers “not found”. Taking it down instead keeps it to put back.`,
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(p);
+  }
   kindName(kind: string): string { return PAGE_KINDS.find(k => k.value === kind)?.name ?? kind; }
 
   placement(p: OwnerPage): string {
@@ -172,7 +188,6 @@ export class PageList {
     this.notes.update(n => ({ ...n, [p.id]: '' }));
     try {
       await call();
-      this.confirming.set(null);
       if (portfolioId) await this.load(portfolioId);
     } catch (e) {
       const problem = e as ApiProblem;

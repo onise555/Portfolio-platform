@@ -1,3 +1,6 @@
+import { Icon } from 'design';
+import { AdminConfirm } from '../shared/confirm';
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +22,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-thread-list',
-  imports: [SectionTabs, RouterLink],
+  imports: [SectionTabs, RouterLink, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -55,19 +58,15 @@ import { SectionTabs } from '../shared/section-tabs';
                   <td>{{ practices(t) }}</td>
                   <td>{{ t.evidence.length }}</td>
                   <td>
-                    <span class="actions">
-                      <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + t.title + ' up'">Up</button>
-                      <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + t.title + ' down'">Down</button>
+                    <span class="actions order">
+                      <button class="ibtn ibtn--small" type="button" (click)="move(i, -1)" [disabled]="first || moving()" [attr.aria-label]="'Move ' + t.title + ' up'"><folio-icon name="chevron-up" /></button>
+                      <button class="ibtn ibtn--small" type="button" (click)="move(i, 1)" [disabled]="last || moving()" [attr.aria-label]="'Move ' + t.title + ' down'"><folio-icon name="chevron-down" /></button>
                     </span>
                   </td>
                   <td>
-                    <div class="actions">
-                      @if (confirming() === t.id) {
-                        <button class="button button--danger" type="button" (click)="remove(t)" [disabled]="busy() === t.id">Yes, delete it for good</button>
-                        <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep</button>
-                      } @else {
-                        <button class="button button--danger" type="button" (click)="confirming.set(t.id)" [disabled]="busy() === t.id">Delete</button>
-                      }
+                    <div class="actions row-end">
+                      <a class="button button--quiet button--small" [routerLink]="['/admin/threads', t.id]">Edit</a>
+                      <folio-row-menu [label]="'Actions for ' + t.title" [items]="menuOf(t)" />
                     </div>
                     @if (notes()[t.id]; as n) { <span class="note note--bad" role="alert">{{ n }}</span> }
                   </td>
@@ -94,7 +93,6 @@ export class ThreadList {
   readonly disciplines = signal<Discipline[]>([]);
   readonly problem = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
-  readonly confirming = signal<string | null>(null);
   readonly notes = signal<Record<string, string>>({});
   readonly moving = signal(false);
   readonly moveNote = signal<string | null>(null);
@@ -147,6 +145,25 @@ export class ThreadList {
 
   countOf(n: number): string { return count(n, 'throughline'); }
 
+  private readonly confirm = inject(AdminConfirm);
+
+  /** The row's "⋯": see it on the site, or delete it after a question. */
+  menuOf(t: Thread): RowMenuItem[] {
+    return [
+      { label: 'Open on the site', href: '/threads/' + t.slug },
+      { label: 'Delete this throughline…', danger: true, divider: true, disabled: this.busy() === t.id, run: () => void this.askRemove(t) }
+    ];
+  }
+
+  private async askRemove(t: Thread): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Delete “${t.title}”?`,
+      text: `The claim and its ${t.evidence.length === 1 ? 'proof go' : t.evidence.length + ' proofs go'} for good; the pieces it pointed at are not touched.`,
+      yes: 'Delete', danger: true
+    });
+    if (yes) await this.remove(t);
+  }
+
   practices(t: Thread): string {
     const ids = [...new Set(t.evidence.map(e => e.disciplineId))];
     return ids.map(id => this.disciplines().find(d => d.id === id)?.name ?? '…').join(', ');
@@ -158,7 +175,6 @@ export class ThreadList {
     this.notes.update(n => ({ ...n, [t.id]: '' }));
     try {
       await firstValueFrom(this.api.deleteThread(t.id));
-      this.confirming.set(null);
       if (portfolioId) await this.load(portfolioId);
     } catch (e) {
       const p = e as ApiProblem;
