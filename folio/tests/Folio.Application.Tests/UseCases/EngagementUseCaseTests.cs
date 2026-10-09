@@ -301,7 +301,7 @@ public static class EngagementUseCaseTests
             IncludesDrafts: true), default);
 
         var previewItem = new PreviewWorkItemHandler(w.Links, w.Portfolios, w.Work, w.Clock);
-        var previewList = new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Clock);
+        var previewList = new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock);
 
         // The two halves of the flag, asserted against each other. Either one alone would pass
         // while the flag was still being ignored.

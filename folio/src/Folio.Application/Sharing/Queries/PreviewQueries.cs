@@ -94,15 +94,17 @@ public sealed class PreviewPortfolioHandler
     private readonly IShareLinkRepository _links;
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
+    private readonly IMediaAssetRepository _media;
     private readonly IDateTimeProvider _clock;
 
     public PreviewPortfolioHandler(
         IShareLinkRepository links, IPortfolioRepository portfolios,
-        IWorkItemRepository work, IDateTimeProvider clock)
+        IWorkItemRepository work, IMediaAssetRepository media, IDateTimeProvider clock)
     {
         _links = links;
         _portfolios = portfolios;
         _work = work;
+        _media = media;
         _clock = clock;
     }
 
@@ -121,9 +123,16 @@ public sealed class PreviewPortfolioHandler
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
         var visible = ShareVisibility.Reachable(all, link.Value).ToList();
 
+        // Each piece with its cover, as the site's own work list sends it: the share page draws
+        // the same cards, and with the id alone it drew every one as a blank. One read for all.
+        var covers = (await MediaRefs.Resolve(_media,
+                visible.Where(w => w.CoverImage is not null).Select(w => w.CoverImage!.Value).ToHashSet(), ct))
+            .ToDictionary(r => r.Id);
+
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
             Weighted(visible, link.Value.Focus)
-                .Select(w => WorkItemProjection.ToSummary(w))
+                .Select(w => WorkItemProjection.ToSummary(w,
+                    w.CoverImage is { } c && covers.TryGetValue(c.Value, out var cover) ? CoverImageDto.From(cover) : null))
                 .ToList());
     }
 

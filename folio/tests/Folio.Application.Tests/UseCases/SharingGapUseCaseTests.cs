@@ -1,5 +1,6 @@
 using Folio.Application.Sharing;
 using Folio.Domain.Common;
+using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
 using Folio.TestKit;
@@ -77,10 +78,16 @@ public static class SharingGapUseCaseTests
                    && made.Value.ExpiresAt == w.Clock.UtcNow.Add(ShareLink.PreviewLifetime),
             "a preview is a token, its address and a day to use it");
 
-        var opened = await new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Clock)
+        var picture = MediaAsset.Create(owner.Id, MediaKind.Image, "2026/10/draft-cover.png", "The draft's cover", 1200, 900).Value;
+        w.Media.Items[picture.Id] = picture;
+        draft.SetCover(picture.Id);
+
+        var opened = await new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock)
             .Handle(new PreviewPortfolioQuery(made.Value.Token), default);
         Check.True(opened.IsSuccess && opened.Value.Select(c => c.Id).SequenceEqual(new[] { draft.Id.Value }),
             "the public share route opens it, on the one draft and nothing else");
+        Check.True(opened.Value.Single().CoverImage is { } shownCover && shownCover.Id == picture.Id.Value && shownCover.StorageKey.Length > 0,
+            "with its cover resolved, as the site's own list sends it - the share page drew every piece blank from an id");
 
         var listed = await new ListShareLinksHandler(w.Links, w.Portfolios, w.Clock)
             .Handle(new ListShareLinksQuery(owner.Id.Value, portfolio.Id.Value), default);
