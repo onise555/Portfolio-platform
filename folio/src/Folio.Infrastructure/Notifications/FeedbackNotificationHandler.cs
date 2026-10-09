@@ -54,6 +54,12 @@ public sealed class FeedbackNotificationHandler : NotificationHandler
                 .Select(w => w.Title + " (/work/" + w.Slug.Value + ")")
                 .FirstOrDefaultAsync(ct);
 
+        // A note about the portfolio may name one of the owner's faces - the Contact form's
+        // "What is it about?" - and says it by the face's title, the way the owner named it.
+        else if (feedback?.Target.Face is { } face)
+            piece = (await Db.Portfolios.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payload.PortfolioId, ct))
+                ?.Professions.FirstOrDefault(p => string.Equals(p.Slug.Value, face, StringComparison.Ordinal))?.Title ?? face;
+
         var body = feedback is null
             ? new Text(
                 "A new piece of feedback is waiting for moderation.",

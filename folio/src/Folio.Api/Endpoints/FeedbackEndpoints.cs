@@ -22,7 +22,7 @@ public static class FeedbackEndpoints
             ApiResults.Created(await h.Handle(new SubmitFeedbackCommand(portfolioId, r.WorkItemId, r.Kind,
                 r.AuthorName, r.AuthorEmail, r.AuthorContext, r.Rating, r.Body, r.ConsentsToPublication,
                 http.Request.Headers["CF-IPCountry"].ToString(), http.Request.Headers.Referer.ToString(),
-                http.Request.Host.Host), ct),
+                http.Request.Host.Host, r.Face), ct),
                 id => $"/api/v1/feedback/{id}"))
             .WithTags("Feedback (public)")
             .WithName("SubmitFeedback")

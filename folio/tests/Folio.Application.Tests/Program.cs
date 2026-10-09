@@ -44,6 +44,7 @@ await ReadsUseCaseTests.Run();
 await OwnerCountsUseCaseTests.Run();
 await TaxonomyMaintenanceUseCaseTests.Run();
 await SharingGapUseCaseTests.Run();
+await ContactNoteUseCaseTests.Run();
 await WorkCopiesUseCaseTests.Run();
 await MediaAndFacesUseCaseTests.Run();
 await MediaUploadUseCaseTests.Run();

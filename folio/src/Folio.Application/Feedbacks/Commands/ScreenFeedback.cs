@@ -60,6 +60,6 @@ public sealed class ScreenFeedbackHandler : ICommandHandler<ScreenFeedbackComman
         if (screened.IsFailure) return Result<FeedbackAdminDto>.Fail(screened.Error);
 
         await _uow.SaveChangesAsync(ct);
-        return Result<FeedbackAdminDto>.Ok(EngagementProjection.ToAdmin(feedback));
+        return Result<FeedbackAdminDto>.Ok(EngagementProjection.ToAdmin(feedback, null, EngagementProjection.FaceTitle(portfolio, feedback)));
     }
 }

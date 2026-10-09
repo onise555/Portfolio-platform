@@ -45,7 +45,8 @@ public sealed class ListFeedbackHandler : IQueryHandler<ListFeedbackQuery, Page<
             : new Dictionary<WorkItemId, string>();
 
         return Result<Page<FeedbackAdminDto>>.Ok(page.Map(f => EngagementProjection.ToAdmin(f,
-            f.Target.WorkItemId is { } id ? titles.GetValueOrDefault(id) : null)));
+            f.Target.WorkItemId is { } id ? titles.GetValueOrDefault(id) : null,
+            EngagementProjection.FaceTitle(portfolio.Value, f))));
     }
 }
 

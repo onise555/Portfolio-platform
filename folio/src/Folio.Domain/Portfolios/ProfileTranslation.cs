@@ -5,7 +5,7 @@ namespace Folio.Domain.Portfolios;
 
 /// <summary>
 /// The profile said again in another language: the headline, the bio, the availability note,
-/// and the titles the owner gave their sections. Per portfolio and optional, in the shape
+/// how soon the owner answers, and the titles the owner gave their sections. Per portfolio and optional, in the shape
 /// <see cref="Translation"/> set for work items (SPEC 19): a missing one is normal and the
 /// page falls back to the language the profile was written in.
 ///
@@ -27,10 +27,14 @@ public sealed record ProfileTranslation(
     public IReadOnlyDictionary<string, FaceTranslation> Faces { get; init; } =
         new Dictionary<string, FaceTranslation>(StringComparer.Ordinal);
 
+    /// <summary>"Answers in", in this language; empty reads the profile's own.</summary>
+    public string? ResponseTime { get; init; }
+
     public static Result<ProfileTranslation> Create(
         string? language, string? headline, string? bio, string? availabilityNote,
         IReadOnlyDictionary<string, string>? sectionTitles = null,
-        IReadOnlyDictionary<string, FaceTranslation>? faces = null)
+        IReadOnlyDictionary<string, FaceTranslation>? faces = null,
+        string? responseTime = null)
     {
         var code = Translation.Normalise(language);
         if (!Translation.IsSupported(code))
@@ -46,6 +50,9 @@ public sealed record ProfileTranslation(
         if (availabilityNote is { Length: > 140 })
             return Result<ProfileTranslation>.Fail(new Error("profile.availability_note",
                 "Availability note exceeds 140 characters."));
+        if (Trimmed(responseTime) is { Length: > Profile.MaxResponseTime })
+            return Result<ProfileTranslation>.Fail(new Error("profile.response_time",
+                $"How soon you answer is at most {Profile.MaxResponseTime} characters."));
 
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, title) in sectionTitles ?? new Dictionary<string, string>())
@@ -77,13 +84,18 @@ public sealed record ProfileTranslation(
             return Result<ProfileTranslation>.Fail(new Error("translation.faces", $"At most {MaxFaces} faces."));
 
         var empty = string.IsNullOrWhiteSpace(headline) && string.IsNullOrWhiteSpace(bio)
-                    && string.IsNullOrWhiteSpace(availabilityNote) && titles.Count == 0 && faceWords.Count == 0;
+                    && string.IsNullOrWhiteSpace(availabilityNote) && string.IsNullOrWhiteSpace(responseTime)
+                    && titles.Count == 0 && faceWords.Count == 0;
         if (empty)
             return Result<ProfileTranslation>.Fail(new Error("translation.empty",
                 "A translation has to say something: a headline, a bio, a note, a section title or a face's words."));
 
         return Result<ProfileTranslation>.Ok(new ProfileTranslation(
-            code, Trimmed(headline), Trimmed(bio), Trimmed(availabilityNote), titles) { Faces = faceWords });
+            code, Trimmed(headline), Trimmed(bio), Trimmed(availabilityNote), titles)
+        {
+            Faces = faceWords,
+            ResponseTime = Trimmed(responseTime),
+        });
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

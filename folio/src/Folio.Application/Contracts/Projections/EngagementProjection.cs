@@ -17,7 +17,7 @@ public static class EngagementProjection
     public static FeedbackAdminDto ToAdmin(Feedback f) => ToAdmin(f, null);
 
     /// <summary>With the title of the piece the feedback is about, which only a list resolves in one read.</summary>
-    public static FeedbackAdminDto ToAdmin(Feedback f, string? workTitle) =>
+    public static FeedbackAdminDto ToAdmin(Feedback f, string? workTitle, string? faceTitle = null) =>
         new(ToPublic(f), f.Status.ToString(), f.Source.ToString(), f.Author.Email?.Value, f.RejectionReason,
             f.ConsentedAt, f.ConsentText, f.Screening?.ToString(), f.ScreeningNote, f.ScreenedAt,
             f.Origin.Country, f.Origin.ReferrerHost, f.Origin.Page,
@@ -25,7 +25,16 @@ public static class EngagementProjection
             // Withdrawn is rejected after having been published: the status is the same, the
             // history is not, and the owner answering "why did my testimonial disappear" needs it.
             f.Status == ModerationStatus.Rejected && f.PublishedAt is not null,
-            workTitle, f.ConversationId?.Value, f.HandledAt, f.Answer, f.AnsweredAt);
+            workTitle, f.ConversationId?.Value, f.HandledAt, f.Answer, f.AnsweredAt, f.Target.Face, faceTitle);
+
+    /// <summary>
+    /// The title of the face a note is about, as the owner named it, from the portfolio the caller
+    /// has already read; the slug when the face has since been removed, null when it names none.
+    /// </summary>
+    public static string? FaceTitle(Domain.Portfolios.Portfolio portfolio, Feedback f) =>
+        f.Target.Face is { } slug
+            ? portfolio.Professions.FirstOrDefault(p => string.Equals(p.Slug.Value, slug, StringComparison.Ordinal))?.Title ?? slug
+            : null;
 
     public static ShareLinkDto ToDto(ShareLink l, bool isActive) =>
         new(l.Id.Value, l.Label, l.Lens.ToString(), l.IntroMessage,

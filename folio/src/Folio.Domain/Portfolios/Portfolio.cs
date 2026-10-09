@@ -163,6 +163,10 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
                match.AvailabilityNote ?? Profile.AvailabilityNote, match.Language);
     }
 
+    /// <summary>"Answers in" in a language, falling back to the profile's own words.</summary>
+    public string? ResponseTimeIn(string? language) =>
+        TranslationFor(language)?.ResponseTime ?? Profile.ResponseTime;
+
     /// <summary>
     /// A face's headline and bio in a language, falling back field by field to the face's own
     /// words and then to the profile's: a face without a bio of its own says the profile's.

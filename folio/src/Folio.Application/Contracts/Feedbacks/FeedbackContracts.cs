@@ -34,7 +34,10 @@ public sealed record FeedbackAdminDto(
     // When a private note or a question was marked dealt with; null while it is open.
     DateTimeOffset? HandledAt = null,
     // The owner's last private answer by email, and when it was queued.
-    string? Answer = null, DateTimeOffset? AnsweredAt = null);
+    string? Answer = null, DateTimeOffset? AnsweredAt = null,
+    // Which of the owner's faces a note is about, by slug, and by the title the owner gave the
+    // face (the slug again when the face has since gone); null for something else or a piece.
+    string? Face = null, string? FaceTitle = null);
 
 /// <summary>
 /// One person who left feedback with an address, so the owner picks a person for an export or an

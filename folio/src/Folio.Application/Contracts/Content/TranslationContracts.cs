@@ -14,7 +14,8 @@ public sealed record WorkTranslationDto(string Language, string Title, string Su
 public sealed record ProfileTranslationDto(
     string Language, string? Headline, string? Bio, string? AvailabilityNote,
     IReadOnlyDictionary<string, string> SectionTitles,
-    IReadOnlyDictionary<string, FaceTranslationDto>? Faces = null);
+    IReadOnlyDictionary<string, FaceTranslationDto>? Faces = null,
+    string? ResponseTime = null);
 
 /// <summary>A face's headline and bio in one language; either may be left to the original.</summary>
 public sealed record FaceTranslationDto(string? Headline, string? Bio);

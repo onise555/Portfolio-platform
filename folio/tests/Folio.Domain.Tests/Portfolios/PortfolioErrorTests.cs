@@ -19,6 +19,16 @@ public static class PortfolioErrorTests
         Check.Fails(Profile.Create("Onise", bio: new string('b', 2001)), "profile.bio", "2001-character bio rejected");
         Check.Fails(Profile.Create("Onise", availabilityNote: new string('n', 201)),
             "profile.availability_note", "over-long availability note rejected");
+        Check.Fails(Profile.Create("Onise", responseTime: new string('r', Profile.MaxResponseTime + 1)),
+            "profile.response_time", "an 81-character answer time rejected");
+        Check.True(Profile.Create("Onise", responseTime: "  Two days, usually sooner  ").Value.ResponseTime == "Two days, usually sooner"
+                   && Profile.Create("Onise", responseTime: "   ").Value.ResponseTime is null,
+            "and a given one is trimmed, a blank one is none");
+        Check.Fails(ProfileTranslation.Create("ka", null, null, null, responseTime: new string('r', Profile.MaxResponseTime + 1)),
+            "profile.response_time", "and the translation keeps the same ceiling");
+        var answersInKa = ProfileTranslation.Create("ka", null, null, null, responseTime: "ორ დღეში, ხშირად უფრო ადრე");
+        Check.True(answersInKa.IsSuccess && answersInKa.Value.ResponseTime == "ორ დღეში, ხშირად უფრო ადრე",
+            "a translation may say only how soon the owner answers");
         var twentyOne = Enumerable.Range(0, ProfileTranslation.MaxSectionTitles + 1)
             .ToDictionary(i => $"section-{i}", i => $"სათაური {i}");
         Check.Fails(ProfileTranslation.Create("ka", "ბექენდ ინჟინერი", null, null, twentyOne),

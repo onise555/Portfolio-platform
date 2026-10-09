@@ -6,7 +6,7 @@ public sealed record Profile
 {
     private Profile(
         string fullName, string? headline, string? bio, MediaId? avatar,
-        string? location, AvailabilityStatus availability, string? availabilityNote)
+        string? location, AvailabilityStatus availability, string? availabilityNote, string? responseTime)
     {
         FullName = fullName;
         Headline = headline;
@@ -15,7 +15,11 @@ public sealed record Profile
         Location = location;
         Availability = availability;
         AvailabilityNote = availabilityNote;
+        ResponseTime = responseTime;
     }
+
+    /// <summary>The longest "Answers in" line: a phrase, not a policy.</summary>
+    public const int MaxResponseTime = 80;
 
     public string FullName { get; }
     public string? Headline { get; }
@@ -25,12 +29,19 @@ public sealed record Profile
     public AvailabilityStatus Availability { get; }
     public string? AvailabilityNote { get; }
 
+    /// <summary>
+    /// How soon the owner answers, in their words - "Two days, usually sooner" - for the Contact
+    /// page's facts. Optional: a page that promises nothing says nothing.
+    /// </summary>
+    public string? ResponseTime { get; }
+
     public bool IsComplete => !string.IsNullOrWhiteSpace(Headline);
 
     public static Result<Profile> Create(
         string fullName, string? headline = null, string? bio = null,
         MediaId? avatar = null, string? location = null,
-        AvailabilityStatus availability = AvailabilityStatus.OpenToWork, string? availabilityNote = null)
+        AvailabilityStatus availability = AvailabilityStatus.OpenToWork, string? availabilityNote = null,
+        string? responseTime = null)
     {
         if (string.IsNullOrWhiteSpace(fullName) || fullName.Trim().Length > 100)
             return Result<Profile>.Fail(new Error("profile.fullname", "Full name is required (max 100 chars)."));
@@ -43,8 +54,12 @@ public sealed record Profile
         if (availabilityNote is { Length: > 140 })
             return Result<Profile>.Fail(new Error("profile.availability_note",
                 "Availability note exceeds 140 characters."));
+        if (responseTime?.Trim() is { Length: > MaxResponseTime })
+            return Result<Profile>.Fail(new Error("profile.response_time",
+                $"How soon you answer is at most {MaxResponseTime} characters."));
         return Result<Profile>.Ok(new Profile(
             fullName.Trim(), headline?.Trim(), bio?.Trim(), avatar,
-            location?.Trim(), availability, availabilityNote?.Trim()));
+            location?.Trim(), availability, availabilityNote?.Trim(),
+            string.IsNullOrWhiteSpace(responseTime) ? null : responseTime.Trim()));
     }
 }

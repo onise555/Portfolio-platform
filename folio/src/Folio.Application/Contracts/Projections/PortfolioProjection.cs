@@ -90,7 +90,8 @@ public static class PortfolioProjection
             p.DefaultLocale,
             ToDto(p.FeedbackPolicy),
             p.ProfileIn(language).Language,
-            p.TranslationLanguages);
+            p.TranslationLanguages,
+            language is null ? p.Profile.ResponseTime : p.ResponseTimeIn(language));
 
     public static PortfolioAdminDto ToAdmin(Portfolio p, IReadOnlyDictionary<Guid, string>? technologyNames = null) =>
         new(ToPublic(p, technologyNames), p.OwnerId.Value, p.State.ToString(), p.PublishedAt,

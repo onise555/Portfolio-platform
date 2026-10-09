@@ -16,13 +16,14 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**626 fields** on **98 schemas** from **33 public GET routes**: 431 shown, 109 spec, 25 head, 61 mechanics.
+**627 fields** on **98 schemas** from **33 public GET routes**: 432 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
 | `PortfolioPublicDto` | `fullName`, `headline`, `location`, `availability`, `availabilityNote`, `avatarId` | Home › `folio-hero` |
 | `PortfolioPublicDto` | `language`, `translations` | head — `folio-seo` writes `<html lang>` from the language served and an hreflang alternate per translation |
 | `PortfolioPublicDto` | `feedbackPolicy` | Contact › `folio-contact-forms` — the policy that shapes the note form |
+| `PortfolioPublicDto` | `responseTime` | Contact › `folio-contact` — "Answers in" among the facts, in the language served; absent when the owner promises nothing |
 | `FeedbackPolicyDto` | `acceptsFeedback`, `requiresApproval`, `allowsAnonymous`, `requiresRating` | Contact › `folio-contact-forms` — the form is removed, the name made optional, a rating asked for, and "after approval" said, as the policy says |
 | `PortfolioPublicDto` | `bio` | About › `folio-about-section` (Home shows the first paragraph) |
 | `PortfolioPublicDto` | `sections` | Home, About › `folio-section-host` — the order and visibility of every section |

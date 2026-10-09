@@ -7,7 +7,8 @@ namespace Folio.Application.Portfolios;
 
 public sealed record UpdatePortfolioProfileCommand(
     Guid ActorId, Guid PortfolioId, string FullName, string? Headline, string? Bio,
-    Guid? AvatarId, string? Location, string Availability, string? AvailabilityNote) : ICommand<bool>;
+    Guid? AvatarId, string? Location, string Availability, string? AvailabilityNote,
+    string? ResponseTime = null) : ICommand<bool>;
 
 public sealed class UpdatePortfolioProfileHandler : PortfolioCommandHandler<UpdatePortfolioProfileCommand>
 {
@@ -27,7 +28,7 @@ public sealed class UpdatePortfolioProfileHandler : PortfolioCommandHandler<Upda
 
         var profile = Profile.Create(c.FullName, c.Headline, c.Bio,
             c.AvatarId is null ? null : new MediaId(c.AvatarId.Value),
-            c.Location, availability.Value, c.AvailabilityNote);
+            c.Location, availability.Value, c.AvailabilityNote, c.ResponseTime);
         if (profile.IsFailure) return profile;
 
         return portfolio.UpdateProfile(profile.Value, _clock);

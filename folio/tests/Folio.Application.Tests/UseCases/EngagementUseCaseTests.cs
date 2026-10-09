@@ -199,7 +199,7 @@ public static class EngagementUseCaseTests
         Check.True(visible.Value.Items.Any(f => f.Reply is not null && f.AuthorContext == "Client — CEO series"),
             "the published projection carries the reply and author context");
 
-        var single = new GetFeedbackHandler(w.Feedback, w.Portfolios);
+        var single = new GetFeedbackHandler(w.Feedback, w.Portfolios, w.Work);
         Check.Fails(await single.Handle(new GetFeedbackQuery(Guid.NewGuid(), pending.Value), default),
             "portfolio.forbidden", "a stranger cannot read one entry either");
         var one = await single.Handle(new GetFeedbackQuery(owner, pending.Value), default);

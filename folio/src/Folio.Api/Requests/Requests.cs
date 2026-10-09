@@ -27,7 +27,7 @@ public sealed record SuspendUserRequest(string? Reason);
 public sealed record CreatePortfolioRequest(string Slug, string FullName, string? Headline, string Email);
 public sealed record UpdateProfileRequest(
     string FullName, string? Headline, string? Bio, Guid? AvatarId, string? Location,
-    string Availability = "OpenToWork", string? AvailabilityNote = null);
+    string Availability = "OpenToWork", string? AvailabilityNote = null, string? ResponseTime = null);
 public sealed record UpdateContactRequest(
     string Email, string? Phone, string? BookingUrl, IReadOnlyList<SocialLinkDto>? Socials);
 public sealed record ChangeSlugRequest(string Slug);
@@ -73,7 +73,9 @@ public sealed record SubmitFeedbackRequest(
     string? AuthorContext, int? Rating, string Body,
     bool ConsentsToPublication = false,
     // SPEC 7.3's guard fields; see IFormGuarded.
-    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null)
+    string? Website = null, DateTimeOffset? FormOpenedAt = null, string? TurnstileToken = null,
+    // The Contact form's "What is it about?": one of the owner's faces by slug, or none.
+    string? Face = null)
     : Folio.Api.Infrastructure.IFormGuarded;
 public sealed record ImportTestimonialRequest(
     Guid? WorkItemId, string? AuthorName, string? AuthorContext, int? Rating,
@@ -206,7 +208,8 @@ public sealed record TranslationRequest(string Title, string Summary);
 /// <summary>SPEC 19. Every field optional but one has to be given; section titles are keyed by section key.</summary>
 public sealed record ProfileTranslationRequest(
     string? Headline, string? Bio, string? AvailabilityNote, Dictionary<string, string>? SectionTitles,
-    Dictionary<string, Folio.Application.Contracts.FaceTranslationDto>? Faces = null);
+    Dictionary<string, Folio.Application.Contracts.FaceTranslationDto>? Faces = null,
+    string? ResponseTime = null);
 
 public sealed record PageTranslationRequest(string Title, IReadOnlyList<Folio.Application.Contracts.BlockDto>? Blocks);
 

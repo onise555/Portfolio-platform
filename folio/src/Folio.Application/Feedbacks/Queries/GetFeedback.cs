@@ -15,11 +15,13 @@ public sealed class GetFeedbackHandler : IQueryHandler<GetFeedbackQuery, Feedbac
 {
     private readonly IFeedbackRepository _feedback;
     private readonly IPortfolioRepository _portfolios;
+    private readonly IWorkItemRepository _work;
 
-    public GetFeedbackHandler(IFeedbackRepository feedback, IPortfolioRepository portfolios)
+    public GetFeedbackHandler(IFeedbackRepository feedback, IPortfolioRepository portfolios, IWorkItemRepository work)
     {
         _feedback = feedback;
         _portfolios = portfolios;
+        _work = work;
     }
 
     public async Task<Result<FeedbackAdminDto>> Handle(GetFeedbackQuery q, CancellationToken ct)
@@ -30,6 +32,11 @@ public sealed class GetFeedbackHandler : IQueryHandler<GetFeedbackQuery, Feedbac
         var portfolio = await PortfolioAccess.ForOwner(_portfolios, feedback.PortfolioId.Value, q.ActorId, ct);
         if (portfolio.IsFailure) return Result<FeedbackAdminDto>.Fail(portfolio.Error);
 
-        return Result<FeedbackAdminDto>.Ok(EngagementProjection.ToAdmin(feedback));
+        // What it is about, by name: the piece's title, which the list resolved and this read did
+        // not - the detail said "a piece of work" for every one - and the face's.
+        var piece = feedback.Target.WorkItemId is { } workItemId ? await _work.GetById(workItemId, ct) : null;
+
+        return Result<FeedbackAdminDto>.Ok(EngagementProjection.ToAdmin(feedback, piece?.Title,
+            EngagementProjection.FaceTitle(portfolio.Value, feedback)));
     }
 }

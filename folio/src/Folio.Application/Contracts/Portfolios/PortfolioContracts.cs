@@ -137,7 +137,9 @@ public sealed record PortfolioPublicDto(
     // for when the profile has one. A renderer sets <html lang> from it, not from a guess.
     string? Language = null,
     // The languages the profile is translated into, for the hreflang alternates and a switch.
-    IReadOnlyList<string>? Translations = null);
+    IReadOnlyList<string>? Translations = null,
+    // How soon the owner answers, in the language served: the Contact page's "Answers in".
+    string? ResponseTime = null);
 
 /// <summary>The owner's view: adds state, ownership, the feedback policy and how each CV is shaped.</summary>
 public sealed record PortfolioAdminDto(

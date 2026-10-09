@@ -10,7 +10,9 @@ public sealed record SubmitFeedbackCommand(
     string? AuthorContext, int? Rating, string Body,
     bool ConsentsToPublication = false,
     // Where it came from, from the headers the edge and the browser send; never an address.
-    string? Country = null, string? Referer = null, string? OwnHost = null) : ICommand<Guid>;
+    string? Country = null, string? Referer = null, string? OwnHost = null,
+    // Which of the owner's faces it is about, by slug; null for something else.
+    string? Face = null) : ICommand<Guid>;
 
 /// <summary>Public. The portfolio's own policy decides whether it lands pending or published.</summary>
 public sealed class SubmitFeedbackHandler : ICommandHandler<SubmitFeedbackCommand, Guid>
@@ -34,7 +36,13 @@ public sealed class SubmitFeedbackHandler : ICommandHandler<SubmitFeedbackComman
         var portfolio = await _portfolios.GetById(new PortfolioId(c.PortfolioId), ct);
         if (portfolio is null) return Result<Guid>.Fail(ApplicationErrors.PortfolioNotFound);
 
-        var built = FeedbackInput.Build(c.Kind, c.AuthorName, c.AuthorEmail, c.AuthorContext, c.Rating, c.Body, c.WorkItemId);
+        // One of this owner's faces, or none: a slug the portfolio does not have would be a topic
+        // the owner never offered, stored and then shown to them as if they had.
+        var face = string.IsNullOrWhiteSpace(c.Face) ? null : c.Face.Trim();
+        if (face is not null && portfolio.Professions.All(p => !string.Equals(p.Slug.Value, face, StringComparison.Ordinal)))
+            return Result<Guid>.Fail(new Error("feedback.face_unknown", "That is not one of this portfolio's faces."));
+
+        var built = FeedbackInput.Build(c.Kind, c.AuthorName, c.AuthorEmail, c.AuthorContext, c.Rating, c.Body, c.WorkItemId, face);
         if (built.IsFailure) return Result<Guid>.Fail(built.Error);
 
         var input = built.Value;
@@ -97,7 +105,7 @@ internal sealed record FeedbackInput(
 {
     public static Result<FeedbackInput> Build(
         string kind, string? authorName, string? authorEmail, string? authorContext,
-        int? rating, string body, Guid? workItemId)
+        int? rating, string body, Guid? workItemId, string? face = null)
     {
         var parsedKind = Mapping.ToEnum<FeedbackKind>(kind, "feedback.kind");
         if (parsedKind.IsFailure) return Result<FeedbackInput>.Fail(parsedKind.Error);
@@ -119,9 +127,10 @@ internal sealed record FeedbackInput(
         var parsedBody = FeedbackBody.Create(body);
         if (parsedBody.IsFailure) return Result<FeedbackInput>.Fail(parsedBody.Error);
 
+        // A note about a piece names its piece; the face is what a note about the portfolio names.
         var target = workItemId is { } id
             ? FeedbackTarget.ForWorkItem(new WorkItemId(id))
-            : FeedbackTarget.ForPortfolio();
+            : FeedbackTarget.ForPortfolio(face);
 
         return Result<FeedbackInput>.Ok(
             new FeedbackInput(parsedKind.Value, author.Value, parsedRating, parsedBody.Value, target));

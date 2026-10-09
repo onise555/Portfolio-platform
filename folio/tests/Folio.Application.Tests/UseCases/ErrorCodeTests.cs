@@ -49,7 +49,7 @@ public static class ErrorCodeTests
 
         Check.Section("Error codes / things that are not there");
 
-        Check.Fails(await new GetFeedbackHandler(w.Feedback, w.Portfolios).Handle(new GetFeedbackQuery(owner, Guid.NewGuid()), default),
+        Check.Fails(await new GetFeedbackHandler(w.Feedback, w.Portfolios, w.Work).Handle(new GetFeedbackQuery(owner, Guid.NewGuid()), default),
             "feedback.not_found", "feedback by an unknown id");
         Check.Fails(await new GetToolHandler(w.Tools, w.Media).Handle(new GetToolQuery(Guid.NewGuid()), default),
             "tool.not_found", "a tool by an unknown id");

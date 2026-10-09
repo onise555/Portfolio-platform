@@ -6,7 +6,7 @@ using Folio.Domain.Presentation;
 namespace Folio.Infrastructure.Persistence.Json;
 
 public sealed record ProfileSnap(string FullName, string? Headline, string? Bio, Guid? Avatar,
-    string? Location, AvailabilityStatus Availability, string? AvailabilityNote);
+    string? Location, AvailabilityStatus Availability, string? AvailabilityNote, string? ResponseTime = null);
 public sealed record SocialSnap(SocialKind Kind, string Label, string Url);
 public sealed record ContactSnap(string Email, string? Phone, string? BookingUrl, IReadOnlyList<SocialSnap> Links);
 /// <summary>A stored filter: three lists of terms, each narrowing the others.</summary>
@@ -71,7 +71,7 @@ public sealed record SkillSnap(
     Guid Technology, SkillTier Tier, string? Note, SkillLevel? Level,
     IReadOnlyList<Guid>? Disciplines = null, IReadOnlyList<Guid>? Evidence = null);
 public sealed record AuthorSnap(string DisplayName, string? Email, Guid? UserId, string? Context);
-public sealed record TargetSnap(TargetKind Kind, Guid? WorkItemId);
+public sealed record TargetSnap(TargetKind Kind, Guid? WorkItemId, string? Face = null);
 public sealed record PaletteSnap(string Background, string Surface, string Text, string MutedText, string Accent, string Border);
 public sealed record FontSnap(string Name, FontFallback Fallback);
 public sealed record MotionTokensSnap(int SmallMs, int MediumMs, int LargeMs, EasingSnap Easing, MotionIntensity Intensity);
@@ -79,12 +79,12 @@ public sealed record MotionTokensSnap(int SmallMs, int MediumMs, int LargeMs, Ea
 public static class PortfolioMap
 {
     public static ProfileSnap From(Profile p) =>
-        new(p.FullName, p.Headline, p.Bio, p.Avatar?.Value, p.Location, p.Availability, p.AvailabilityNote);
+        new(p.FullName, p.Headline, p.Bio, p.Avatar?.Value, p.Location, p.Availability, p.AvailabilityNote, p.ResponseTime);
 
     public static Profile To(ProfileSnap s) =>
         Profile.Create(s.FullName, s.Headline, s.Bio,
             s.Avatar is null ? null : new MediaId(s.Avatar.Value),
-            s.Location, s.Availability, s.AvailabilityNote).Value;
+            s.Location, s.Availability, s.AvailabilityNote, s.ResponseTime).Value;
 
     public static ContactSnap From(ContactInfo c) =>
         new(c.Email.Value, c.Phone?.Value, c.BookingUrl?.Value,
@@ -202,11 +202,11 @@ public static class PortfolioMap
             s.UserId is null ? null : new UserId(s.UserId.Value),
             s.Context).Value;
 
-    public static TargetSnap From(FeedbackTarget t) => new(t.Kind, t.WorkItemId?.Value);
+    public static TargetSnap From(FeedbackTarget t) => new(t.Kind, t.WorkItemId?.Value, t.Face);
     public static FeedbackTarget To(TargetSnap s) =>
         s.Kind == TargetKind.WorkItem
             ? FeedbackTarget.ForWorkItem(new WorkItemId(s.WorkItemId!.Value))
-            : FeedbackTarget.ForPortfolio();
+            : FeedbackTarget.ForPortfolio(s.Face);
 
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
