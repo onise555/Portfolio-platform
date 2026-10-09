@@ -241,6 +241,8 @@ public static class EngagementUseCaseTests
             Country: "de", Referrer: "https://www.linkedin.com/feed/?trk=abc"), default);
         Check.True(opened.Value.Lens == "Recruiter" && opened.Value.ViewCount == 1,
             "opening records the view and returns the lens");
+        Check.True(typeof(Folio.Application.Contracts.ShareLinkOpenedDto).GetProperty("Label") is null,
+            "and never the link's label - the owner was promised the reader never sees it");
 
         // The view log: one row per opening, with where it came from reduced to what SPEC §4.4
         // allows - a country code and a host, never a path and never an address.

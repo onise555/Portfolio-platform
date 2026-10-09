@@ -54,10 +54,11 @@ public sealed record ShareLinkViewDto(
 public sealed record ShareLinkOpenedDto(
     string PortfolioSlug, string Lens, string? IntroMessage,
     IReadOnlyList<Guid> Highlighted, int ViewCount,
-    // What the page says about itself: "Sent by Onise for {Label}", the pitch's headline for
-    // the header, and when the link stops working. The page had the lens and the pieces and
-    // could not say who it was for.
-    string? Label = null, string? Headline = null, DateTimeOffset? ExpiresAt = null,
+    // What the page says about itself: the pitch's headline for the header, and when the link
+    // stops working. Not the link's label: the owner names a link for their own list, and the
+    // form promises them that "the reader never sees it" - so it never leaves for the reader's
+    // browser either.
+    string? Headline = null, DateTimeOffset? ExpiresAt = null,
     // A draft preview the owner opened from the editor, not a link anybody was sent: the page says
     // "preview" instead of "sent by", and shows the one piece it is scoped to.
     bool IsPreview = false);

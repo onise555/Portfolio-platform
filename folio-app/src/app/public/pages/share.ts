@@ -1,4 +1,4 @@
-import { DatePipe, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, DatePipe, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, RESPONSE_INIT, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -63,22 +63,49 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
   template: `
     @if (portfolio(); as p) {
       <article class="share">
-        <header class="letter folio-band-dark" aria-labelledby="share-title">
-          <div class="letter__inner">
-            <div class="letter__from">
-              @if (portrait(); as a) { <folio-media class="letter__portrait" [ref]="a" sizes="48px" crop="1 / 1" [priority]="true" /> }
-              <h1 class="letter__title" id="share-title">{{ 'Sent by {name}' | t: { name: p.fullName } }}</h1>
-            </div>
-            @if (opened()?.headline || p.headline; as line) { <p class="letter__headline">{{ line }}</p> }
-            @if (opened()?.introMessage; as letter) {
-              <div class="letter__body">
-                @for (para of paragraphs(letter); track $index) { <p>{{ para }}</p> }
-              </div>
+        <!-- The sheet's banner (section 13): who sent it, what is highlighted, how long it holds and
+             what an opening records - then the way to the highlighted. The owner's own label for the
+             link is theirs and is never shown here. -->
+        <aside class="banner" [attr.aria-label]="'About this link' | t">
+          <div class="banner__words">
+            @if (preview()) {
+              <p class="banner__from">{{ 'Draft preview' | t }}</p>
+              <p class="banner__line">{{ 'This is how the piece reads before it is published - only this link opens it.' | t }}</p>
+              @if (daysLeft(); as d) { <p class="banner__small">{{ (d === 1 ? 'The link works for one more day.' : 'The link works for {n} more days.') | t: { n: d } }}</p> }
+            } @else {
+              <p class="banner__from">{{ 'Sent by {name}' | t: { name: p.fullName } }}</p>
+              @if (highlightedCount(); as n) { <p class="banner__line">{{ (n === 1 ? 'One piece is highlighted for you - start there.' : '{n} pieces are highlighted for you - start there.') | t: { n: n } }}</p> }
+              <p class="banner__small">
+                @if (daysLeft(); as d) {{{ (d === 1 ? 'The link works for one more day.' : 'The link works for {n} more days.') | t: { n: d } }} }{{ 'Each opening is counted - when, from which country, and which pieces were read. No cookies, and nothing that names you.' | t }}
+              </p>
             }
-            <p class="letter__facts">
-              @if (p.location) { <span>{{ p.location }}</span> }
-              @if (p.contact.email) { <a [href]="'mailto:' + p.contact.email">{{ p.contact.email }}</a> }
-            </p>
+          </div>
+          @if (preview() && work().length) {
+            <button type="button" class="folio-button folio-button--primary folio-button--small banner__go" (click)="toWork()">{{ 'Open the piece' | t }} <folio-icon name="arrow" /></button>
+          } @else if (highlightedCount()) {
+            <button type="button" class="folio-button folio-button--primary folio-button--small banner__go" (click)="toWork()">{{ 'Open the highlighted' | t }} <folio-icon name="arrow" /></button>
+          }
+        </aside>
+
+        <!-- Then Home's head, on the link's words: the portrait card, and the card with the line
+             written for this reader, the note, and the two ways on. -->
+        <header class="head" aria-labelledby="share-title">
+          @if (portrait(); as a) {
+            <figure class="head__portrait">
+              <div class="head__frame"><folio-media [ref]="a" sizes="(min-width: 960px) 34vw, 100vw" [priority]="true" /></div>
+              <figcaption class="head__caption"><span>{{ p.fullName }}</span>@if (p.location) { <span>{{ p.location }}</span> }</figcaption>
+            </figure>
+          }
+          <div class="head__card">
+            <p class="head__kicker">{{ (preview() ? 'Draft preview' : lensTitle()) | t }}</p>
+            <h1 class="head__title" id="share-title">{{ opened()?.headline || p.headline || p.fullName }}</h1>
+            @if (opened()?.introMessage; as letter) {
+              <div class="head__pitch">@for (para of paragraphs(letter); track $index) { <p>{{ para }}</p> }</div>
+            }
+            <div class="head__actions">
+              <button type="button" class="folio-button folio-button--primary" (click)="toWork()">{{ (highlightedCount() ? 'See the highlighted' : 'See the work') | t }} <folio-icon name="arrow" /></button>
+              @if (p.contact.email) { <a class="folio-button folio-button--secondary" [href]="'mailto:' + p.contact.email">{{ 'Get in touch' | t }}</a> }
+            </div>
           </div>
         </header>
 
@@ -131,7 +158,7 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
         <footer class="share__foot">
           <folio-icon name="clock" />
           <p>
-            {{ 'Sent by {name}. This page was made for you and is not listed anywhere' | t: { name: p.fullName } }}@if (opened()?.expiresAt; as until) {{{ '; it stays open until {date}' | t: { date: (until | date: 'd MMMM yyyy') } }}}.
+            @if (preview()) {{{ 'A draft preview, made from the editor. It is not listed anywhere' | t }}} @else {{{ 'Sent by {name}. This page was made for you and is not listed anywhere' | t: { name: p.fullName } }}}@if (opened()?.expiresAt; as until) {{{ '; it stays open until {date}' | t: { date: (until | date: 'd MMMM yyyy') } }}}.
           </p>
         </footer>
       </article>
@@ -164,22 +191,34 @@ const NOTHING: Opened = { opened: null, portfolio: null, work: [], problem: null
       padding-inline: var(--folio-gutter);
     }
 
-    /* The letter: the owner's words to this reader, before anything else - the page's one dark
-       band (the rest stays on paper), its ground carried out to both edges of the window by a
-       border image, which paints past the box without widening the page. */
-    .letter {
-      border-image: conic-gradient(var(--folio-bg) 0 0) fill 0 // 0 100vmax;
-      padding-block: var(--folio-space-6);
+    /* The banner: a note about the link, in the accent's soft ground, before the page. */
+    .banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+      margin-block-start: var(--folio-space-4); padding: 16px 20px;
+      border: 1px solid color-mix(in oklab, var(--folio-accent) 30%, transparent); border-radius: var(--folio-radius-card);
+      background: color-mix(in oklab, var(--folio-accent) 9%, var(--folio-bg));
     }
-    .letter__inner { display: grid; gap: var(--folio-space-3); max-inline-size: 46rem; }
-    .letter__from { display: flex; align-items: center; gap: var(--folio-space-3); }
-    .letter__portrait { inline-size: 48px; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 1px var(--folio-border); }
-    .letter__title { margin: 0; font-size: var(--folio-step-4); line-height: 1.1; letter-spacing: -0.02em; color: var(--folio-text-title); text-wrap: balance; }
-    .letter__headline { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); max-inline-size: 52ch; }
-    .letter__body { display: grid; gap: var(--folio-space-3); margin-block-start: var(--folio-space-3); padding-block-start: var(--folio-space-4); border-block-start: 1px solid var(--folio-border); }
-    .letter__body p { margin: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-2); line-height: 1.4; letter-spacing: -0.01em; color: var(--folio-text-title); max-inline-size: 40ch; text-wrap: pretty; }
-    .letter__facts { display: flex; flex-wrap: wrap; gap: var(--folio-space-1) var(--folio-space-4); margin: var(--folio-space-3) 0 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
-    .letter__facts a { color: var(--folio-accent); font-weight: 600; text-decoration: none; }
+    .banner__words { display: grid; gap: 4px; min-inline-size: 0; flex: 1 1 28rem; }
+    .banner p { margin: 0; }
+    .banner__from { font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-muted); }
+    .banner__line { font-weight: 600; color: var(--folio-text-title); }
+    .banner__small { font-size: var(--folio-step--1); color: var(--folio-text-muted); }
+
+    /* The head: Home's two cards - the portrait, and the words for this reader. */
+    .head { display: grid; gap: var(--folio-space-4); align-items: center; padding-block: var(--folio-space-6) var(--folio-space-5); }
+    @media (min-width: 900px) { .head:has(.head__portrait) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; } }
+    .head__portrait { margin: 0; display: grid; gap: 8px; padding: 8px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); box-shadow: 0 12px 32px -18px rgb(11 12 15 / 0.25); }
+    .head__frame { overflow: hidden; border-radius: 10px; aspect-ratio: 4 / 5; }
+    .head__frame folio-media { display: block; inline-size: 100%; block-size: 100%; }
+    .head__caption { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 4px 6px 2px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-muted); }
+    .head__card { display: grid; gap: var(--folio-space-3); align-content: start; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); }
+    .head__card p { margin: 0; }
+    .head__kicker { font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .head__title { margin: 0; font-size: var(--folio-step-5); line-height: 1.05; letter-spacing: -0.025em; color: var(--folio-text-title); text-wrap: balance; }
+    .head__pitch { display: grid; gap: var(--folio-space-2); font-size: var(--folio-step-1); line-height: 1.5; color: var(--folio-text-muted); max-inline-size: 52ch; }
+    .head__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: var(--folio-space-2); }
+    @media (max-width: 479px) { .head__actions > * { flex: 1 1 100%; } }
+    :lang(ka) .banner__from, :lang(ka) .head__kicker, :lang(ka) .head__caption { font-family: var(--folio-font-text); font-size: 12.5px; }
 
     .share__work { padding-block: var(--folio-section) calc(var(--folio-section) / 2); }
     .share__heading { margin: 0 0 var(--folio-space-4); font-size: var(--folio-step-2); line-height: 1.2; letter-spacing: -0.01em; color: var(--folio-text-title); }
@@ -320,6 +359,30 @@ export class SharePage {
   awardFor(w: WorkItemSummary): string | null {
     return this.site.awards().find(a => a.workSlug === w.slug)?.title ?? null;
   }
+
+  /** A draft preview the owner opened from the editor, not a link anyone was sent. */
+  readonly preview = computed(() => this.opened()?.isPreview === true);
+
+  /** How many pieces the owner put first for this reader; null when none. */
+  readonly highlightedCount = computed(() => this.opened()?.highlighted?.length || null);
+
+  /** Whole days until the link stops working, counted from now; null when it does not end. */
+  readonly daysLeft = computed(() => {
+    const until = this.opened()?.expiresAt;
+    if (!until) return null;
+    const days = Math.ceil((new Date(until).getTime() - Date.now()) / 86_400_000);
+    return days > 0 ? days : null;
+  });
+
+  /** The lens the owner chose for this reader, as the CV's chips name it. */
+  readonly lensTitle = computed(() => ({ Recruiter: 'For a recruiter', Engineer: 'For an engineer', Client: 'For a client' } as Record<string, string>)[this.opened()?.lens ?? ''] ?? 'For you');
+
+  /** To the work: the highlighted pieces come first in it. */
+  toWork(): void {
+    this.doc.getElementById('share-work')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  private readonly doc = inject(DOCUMENT);
 
   cover(w: WorkItemSummary) {
     return cardCover(w.coverImage, this.inBrowser);

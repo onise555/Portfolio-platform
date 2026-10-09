@@ -256,7 +256,7 @@ public sealed class OpenShareLinkHandler : ICommandHandler<OpenShareLinkCommand,
         return Result<ShareLinkOpenedDto>.Ok(new ShareLinkOpenedDto(
             portfolio.Slug.Value, link.Lens.ToString(), link.IntroMessage,
             link.Highlighted.Select(h => h.Value).ToList(), link.ViewCount,
-            link.Label, link.Pitch.Headline, link.ExpiresAt, link.IsPreview));
+            link.Pitch.Headline, link.ExpiresAt, link.IsPreview));
     }
 }
 

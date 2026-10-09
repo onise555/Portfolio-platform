@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**627 fields** on **98 schemas** from **33 public GET routes**: 432 shown, 109 spec, 25 head, 61 mechanics.
+**626 fields** on **98 schemas** from **33 public GET routes**: 431 shown, 109 spec, 25 head, 61 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -144,10 +144,10 @@ Four destinations:
 | `ThreadDto` | `id`, `slug` | mechanics — routing, identity |
 | `ThreadEvidenceDto` | `workItemId`, `disciplineId`, `note`, `anchorBlockId` | Throughline › `folio-thread` — the card, its lens label, the note, the deep link |
 | `ThreadEvidenceDto` | `work` | Throughline › `folio-thread` — the card itself, a `folio-work-card` from the summary; null when the work is not published |
-| `ShareLinkOpenedDto` | `label`, `headline`, `introMessage`, `highlighted`, `expiresAt` | Share › `folio-share` — "Sent by … for {label}", the pitch's headline, the letter, the pieces shown first, and until when the page stays open |
+| `ShareLinkOpenedDto` | `headline`, `introMessage`, `highlighted`, `expiresAt` | Share › `folio-share` — the banner ("Sent by …", how many pieces are highlighted, the days left), the head's title, the letter, the pieces shown first, and until when the page stays open. The owner's label for the link is not sent: the admin promises the reader never sees it |
 | `ShareLinkOpenedDto` | `lens` | spec — `folio-share` sets the site's lens from it; the lens is never shown as text |
 | `ShareLinkOpenedDto` | `portfolioSlug`, `viewCount` | mechanics — which portfolio the page is, and the count the owner sees elsewhere |
-| `ShareLinkOpenedDto` | `isPreview` | Share › the page, once it reads the flag — a draft preview the owner opened from the editor says "preview" rather than "sent by" |
+| `ShareLinkOpenedDto` | `isPreview` | Share › `folio-share` — a draft preview the owner opened from the editor says "Draft preview" in the banner, the kicker and the foot, rather than "Sent by" |
 | `PageDto` | `title`, `kind`, `blocks` | Page › `folio-page` — title, blocks; kind picks the template |
 | `PageDto` | `seo` | head — `folio-seo` |
 | `PageDto` | `language`, `translations` | head — `folio-seo` sets `<html lang>` from it and writes an hreflang alternate per translation |

@@ -261,7 +261,9 @@ one unblocks a page.
    itself from it (no form when feedback is off, name required, rating asked for, the
    after-approval sentence).
 2. ~~**`label`, `headline`, `expiresAt` on `ShareLinkOpenedDto`.**~~ Done 2026-10-03: the share
-   footer says who the link was sent for and until when.
+   footer says who the link was sent for and until when. `label` withdrawn 2026-10-09: the admin
+   promises the owner that the reader never sees the label, so the public answer no longer
+   carries it.
 3. **`showInHeader` on `PageSummaryDto`.** The design puts the owner's pages in the header in the
    owner's order; today only `showInFooter` exists. One field.
 4. **One casing for `type`.** Facets answer `code`, blocks `richText`, every enum elsewhere
