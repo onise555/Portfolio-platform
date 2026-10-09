@@ -1,6 +1,11 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon, IconName } from 'design';
+import { MediaApi } from './media/media-api';
+import { AdminConfirm } from './shared/confirm';
+import { AdminNav } from './shared/nav';
+import { UsageRef, usageField, usageKind, usageLink, usageTitle } from './shared/usages';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../core/api/models';
 import { AdminApi, MediaAsset } from './admin-api';
@@ -32,7 +37,7 @@ let nextKey = 1;
  */
 @Component({
   selector: 'folio-admin-media',
-  imports: [SectionTabs, DecimalPipe, RouterLink],
+  imports: [SectionTabs, DecimalPipe, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin.css',
   template: `
@@ -44,7 +49,7 @@ let nextKey = 1;
         </div>
         <div class="actions">
           <label class="button">
-            Choose files
+            <folio-icon name="upload" />Upload
             <input type="file" accept="image/*,video/*" multiple hidden (change)="pick($event)" />
           </label>
         </div>
@@ -53,13 +58,16 @@ let nextKey = 1;
 
       @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
 
-      <div class="actions" role="search">
+      <div class="bar" role="search">
         <input class="input" type="search" placeholder="Words in the alt text, title or file name" aria-label="Search the library"
-               [value]="words()" (input)="search(asInput($event).value)" maxlength="100" style="inline-size: min(24rem, 100%)" />
-        <select class="input" style="inline-size:auto" aria-label="Kind" (change)="kind.set(asInput($event).value); page.set(1); load()">
-          <option value="" [selected]="!kind()">Pictures, films and models</option>
-          @for (k of kinds; track k) { <option [value]="k" [selected]="k === kind()">{{ kindName(k) }}</option> }
-        </select>
+               [value]="words()" (input)="search(asInput($event).value)" maxlength="100" />
+        <div class="chips" role="group" aria-label="Which files">
+          <button type="button" class="chip" [class.on]="!kind() && !unused()" [attr.aria-pressed]="!kind() && !unused()" (click)="filter('', false)">All</button>
+          @for (k of kinds; track k) {
+            <button type="button" class="chip" [class.on]="kind() === k" [attr.aria-pressed]="kind() === k" (click)="filter(k, false)">{{ kindName(k) }}</button>
+          }
+          <button type="button" class="chip" [class.on]="unused()" [attr.aria-pressed]="unused()" (click)="filter('', true)">Unused</button>
+        </div>
       </div>
 
       @if (pending().length) {
@@ -81,7 +89,7 @@ let nextKey = 1;
                   @case ('failed') { <span class="note note--bad">{{ p.note }}</span> }
                 }
               </span>
-              <button class="button button--quiet" type="button" (click)="drop(i)">Remove</button>
+              <button class="ibtn ibtn--danger" type="button" (click)="drop(i)" [attr.aria-label]="'Leave out ' + p.file.name"><folio-icon name="close" /></button>
             </div>
           }
           <div class="actions">
@@ -90,35 +98,45 @@ let nextKey = 1;
         </section>
       }
 
-      <div class="library">
-        <div class="grid">
-          @for (m of items(); track m.id) {
-            <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" [class.tile--failed]="m.status === 'Failed'" (click)="choose(m)" [attr.aria-label]="m.title || m.altText || 'A file without alt text'" [title]="m.title || m.altText || ''">
-              @if (m.kind === 'Video') {
-                <video [src]="url(m.storageKey)" muted preload="metadata"></video>
-              } @else {
-                <img [src]="url(m.storageKey)" [alt]="m.altText ?? ''" loading="lazy" />
-              }
-            </button>
-          } @empty {
-            @if (loadError(); as e) {
-              <div class="actions" role="alert"><p class="note note--bad">The library could not be read: {{ e }}</p>
-                <button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
-            } @else if (!loaded()) { <p class="empty" role="status">Reading the library…</p> }
-            @else if (words() || kind()) { <p class="empty">Nothing matches.</p> }
-            @else { <p class="empty">Nothing uploaded yet. Choose files to add the first.</p> }
+      <div class="library" [class.library--open]="!!chosen()">
+        <div class="lib">
+          <div class="grid">
+            @for (m of shown(); track m.id) {
+              <button type="button" class="tile" [class.tile--on]="chosen()?.id === m.id" [class.tile--failed]="m.status === 'Failed'" (click)="choose(m)"
+                      [attr.aria-pressed]="chosen()?.id === m.id" [attr.aria-label]="name(m) + ', ' + used(m)">
+                <span class="tile__pic">
+                  @if (m.kind === 'Video') {
+                    <video [src]="url(m.storageKey)" muted preload="metadata"></video>
+                    <span class="tile__kind" aria-hidden="true"><folio-icon name="play" /></span>
+                  } @else {
+                    <img [src]="url(m.storageKey)" alt="" loading="lazy" />
+                  }
+                </span>
+                <b class="tile__name">{{ name(m) }}</b>
+                <span class="tile__used" [class.tile__used--none]="m.usages === 0">{{ used(m) }}</span>
+              </button>
+            } @empty {
+              @if (loadError(); as e) {
+                <div class="actions" role="alert"><p class="note note--bad">The library could not be read: {{ e }}</p>
+                  <button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
+              } @else if (!loaded()) { <p class="empty" role="status">Reading the library…</p> }
+              @else if (unused()) { <p class="empty">Every file is in use somewhere.</p> }
+              @else if (words() || kind()) { <p class="empty">Nothing matches.</p> }
+              @else { <p class="empty">Nothing uploaded yet. Upload files to add the first.</p> }
+            }
+          </div>
+          @if (pages() > 1 && !unused()) {
+            <div class="actions lib__pager">
+              <button class="button button--quiet button--small" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">Previous</button>
+              <span class="note">Page {{ page() }} of {{ pages() }}</span>
+              <button class="button button--quiet button--small" type="button" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button>
+            </div>
           }
         </div>
-        @if (pages() > 1) {
-          <div class="actions">
-            <button class="button button--quiet" type="button" [disabled]="page() <= 1" (click)="go(page() - 1)">Previous</button>
-            <span class="note">Page {{ page() }} of {{ pages() }}</span>
-            <button class="button button--quiet" type="button" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button>
-          </div>
-        }
 
         @if (chosen(); as m) {
-          <aside class="panel detail">
+          <aside class="panel detail" aria-label="The chosen file">
+            <button class="ibtn ibtn--small detail__close" type="button" (click)="close()" aria-label="Close the file's details"><folio-icon name="close" /></button>
             @if (m.kind === 'Video') {
               <video class="detail__media" [src]="url(m.storageKey)" controls preload="metadata"></video>
             } @else {
@@ -128,61 +146,120 @@ let nextKey = 1;
                   <span class="detail__focus" [style.left.%]="m.focalX * 100" [style.top.%]="m.focalY * 100" aria-hidden="true"></span>
                 }
               </div>
-              <p class="note">Click on the picture where the subject is; every crop will keep that point.</p>
             }
-            <dl class="detail__facts">
-              @if (m.title) { <div><dt>Title</dt><dd>{{ m.title }}</dd></div> }
-              <div><dt>State</dt><dd>{{ statusText(m.status) }}</dd></div>
-              <div><dt>Kind</dt><dd>{{ kindName(m.kind) }}</dd></div>
-              @if (m.width && m.height) { <div><dt>Size</dt><dd>{{ m.width }} × {{ m.height }}</dd></div> }
-              @if (m.bytes) { <div><dt>Weight</dt><dd>{{ m.bytes / 1024 | number: '1.0-0' }} KB</dd></div> }
-              @if (m.variants.length) { <div><dt>Sizes made</dt><dd>{{ m.variants.length }}</dd></div> }
-            </dl>
-            <label class="field">
-              <span class="field__label">Alt text</span>
-              <textarea class="input input--area" rows="3" [value]="alt()" (input)="alt.set(asInput($event).value)"></textarea>
-            </label>
-            <div class="actions">
-              <button class="button" type="button" (click)="saveAlt(m)" [disabled]="busy() || alt() === (m.altText ?? '')">Save alt text</button>
-              <button class="button button--quiet" type="button" (click)="suggest(m)" [disabled]="busy()">Suggest a sentence</button>
-              <a class="button button--quiet" [routerLink]="['/admin/media', m.id]">More about it</a>
+            <div class="detail__who">
+              <h2 class="detail__name">{{ name(m) }}</h2>
+              <p class="detail__facts">{{ facts(m) }}</p>
+              @if (m.status !== 'Ready') { <p class="note" [class.note--bad]="m.status === 'Failed'">{{ statusText(m.status) }}</p> }
             </div>
-            <div class="actions">
-              @if (confirmDelete()) {
-                <span class="note note--bad">Deleted for good, with every size made from it.</span>
-                <button class="button button--danger" type="button" (click)="remove(m)" [disabled]="busy()">Yes, delete it</button>
-                <button class="button button--quiet" type="button" (click)="confirmDelete.set(false)">Keep it</button>
+            @if (m.kind !== 'Video') { <p class="detail__hint">Click on the picture where the subject is; every crop keeps that point.</p> }
+            <div class="field">
+              <label class="field__label" for="detail-alt">Alt text</label>
+              <input id="detail-alt" class="input" [value]="alt()" (input)="alt.set(asInput($event).value)" maxlength="300" />
+              <div class="actions">
+                <button class="button button--small" type="button" (click)="saveAlt(m)" [disabled]="busy() || alt() === (m.altText ?? '')">Save</button>
+                <button class="button button--quiet button--small" type="button" (click)="suggest(m)" [disabled]="busy()">Suggest a sentence</button>
+              </div>
+            </div>
+
+            <div class="detail__used">
+              <p class="meta">Used in</p>
+              @if (usages(); as list) {
+                @for (u of list; track u.kind + u.id + (u.field ?? '')) {
+                  <div class="use">
+                    <span class="use__t" aria-hidden="true"><folio-icon [name]="useIcon(u)" /></span>
+                    <div class="use__w"><b>{{ useTitle(u) }}</b><span>{{ useKind(u) }}@if (useField(u)) { · {{ useField(u) }} }</span></div>
+                    @if (useLink(u); as l) { <a class="lnk" [routerLink]="l">Open <folio-icon name="arrow" /></a> }
+                  </div>
+                } @empty {
+                  <p class="detail__hint">Nothing uses it. It can be deleted.</p>
+                }
+              } @else if (usagesFailed()) {
+                <p class="note note--bad">Where it is used could not be read.</p>
               } @else {
-                <button class="button button--danger" type="button" (click)="confirmDelete.set(true)" [disabled]="busy()">Delete</button>
+                <span class="skeleton detail__skel"></span>
               }
             </div>
+
+            <div class="actions detail__acts">
+              <label class="button button--quiet button--small" [class.is-busy]="busy()">
+                Replace the file
+                <input type="file" [accept]="m.kind === 'Video' ? 'video/*' : 'image/*'" hidden (change)="replace(m, $event)" />
+              </label>
+              <a class="button button--quiet button--small" [href]="url(m.storageKey)" [attr.download]="name(m)">Download</a>
+              <button class="button button--danger button--small" type="button" (click)="remove(m)" [disabled]="busy() || (usages()?.length ?? m.usages ?? 1) > 0">Delete</button>
+            </div>
+            <p class="detail__hint">Deleting is offered once nothing uses it. <a class="lnk lnk--small" [routerLink]="['/admin/media', m.id]">Its whole record <folio-icon name="arrow" /></a></p>
           </aside>
         }
       </div>
     </div>
   `,
   styles: `
-    .library { display: grid; gap: var(--folio-space-4); align-items: start; }
-    @media (min-width: 1100px) { .library { grid-template-columns: minmax(0, 1fr) 22rem; } }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--folio-space-2); }
-    .tile { padding: 0; border: 2px solid transparent; border-radius: var(--folio-radius-2); background: var(--folio-surface); cursor: pointer; aspect-ratio: 1; overflow: hidden; }
-    .tile img, .tile video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
-    .tile--failed { border-color: var(--folio-accent); }
-    .tile--on { border-color: var(--folio-text); }
-    .detail { position: sticky; inset-block-start: var(--folio-space-4); }
-    .detail__frame { position: relative; cursor: crosshair; border-radius: var(--folio-radius-2); overflow: hidden; }
-    .detail__media { inline-size: 100%; display: block; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; block-size: 36px; padding: 0 14px; border: 1px solid var(--folio-edge); border-radius: 999px;
+      background: var(--folio-surface); color: var(--folio-text-muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+      transition: background var(--folio-duration-small) var(--folio-ease), border-color var(--folio-duration-small) var(--folio-ease), color var(--folio-duration-small) var(--folio-ease);
+    }
+    .chip:hover { border-color: var(--folio-control); color: var(--folio-text-title); }
+    .chip.on { background: var(--folio-text-title); border-color: var(--folio-text-title); color: var(--folio-bg); }
+    .chip:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+    @container admin-screen (max-width: 600px) { .bar .chips { grid-column: 1 / -1; } .chip { block-size: 34px; padding: 0 12px; font-size: 13.5px; } }
+
+    /* The grid and the chosen file beside it: 7/12 and 5/12 when the screen has the room. */
+    .library { display: grid; gap: 16px; align-items: start; }
+    @container admin-screen (min-width: 900px) { .library--open { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+    .lib { display: grid; gap: 14px; min-inline-size: 0; }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 12px; }
+    .library:not(.library--open) .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    @container admin-screen (max-width: 899.98px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @container admin-screen (max-width: 600px) { .grid, .library:not(.library--open) .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .tile { display: grid; gap: 4px; align-content: start; min-inline-size: 0; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; font: inherit; color: inherit; }
+    .tile__pic { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 10px; border: 1px solid var(--folio-border); background: var(--folio-raised); margin-block-end: 4px; transition: box-shadow var(--folio-duration-small) var(--folio-ease); }
+    .tile__pic img, .tile__pic video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+    .tile__kind { position: absolute; inset-block-end: 6px; inset-inline-start: 6px; display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 50%; background: rgb(0 0 0 / 0.55); color: #FFFFFF; font-size: 12px; }
+    .tile:hover .tile__pic { box-shadow: 0 0 0 1px var(--folio-control); }
+    .tile--on .tile__pic { box-shadow: 0 0 0 2px var(--folio-bg), 0 0 0 4px var(--folio-accent); }
+    .tile--failed .tile__pic { box-shadow: 0 0 0 2px var(--admin-danger); }
+    .tile:focus-visible { outline: none; }
+    .tile:focus-visible .tile__pic { box-shadow: 0 0 0 2px var(--folio-bg), 0 0 0 4px var(--folio-accent); }
+    .tile__name { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .tile__used { font-family: var(--folio-font-mono); font-size: 10.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .tile__used--none { color: var(--folio-error); }
+    .lib__pager { justify-content: center; }
+
+    .detail { position: relative; gap: 14px; scroll-margin-block-start: 72px; }
+    .detail__close { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-end: 10px; background: var(--folio-surface); box-shadow: var(--admin-shadow-button); }
+    @container admin-screen (min-width: 900px) { .detail { position: sticky; inset-block-start: 76px; } }
+    .detail__frame { position: relative; cursor: crosshair; border-radius: 10px; overflow: hidden; }
+    .detail__media { inline-size: 100%; display: block; border-radius: 10px; }
     .detail__focus { position: absolute; inline-size: 14px; block-size: 14px; border-radius: 50%; border: 2px solid var(--folio-bg); background: var(--folio-accent); translate: -50% -50%; pointer-events: none; }
-    .detail__facts { display: grid; gap: var(--folio-space-1); margin: 0; font-size: var(--folio-step--1); }
-    .detail__facts div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--folio-space-2); }
-    .detail__facts dt { color: var(--folio-text-muted); }
-    .detail__facts dd { margin: 0; }
-    .detail__key { font-family: var(--folio-font-mono); overflow-wrap: anywhere; }
-    .pending { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: var(--folio-space-3); align-items: center; }
-    @media (min-width: 720px) { .pending { grid-template-columns: 4rem minmax(0, 1fr) auto auto; } }
-    .pending__thumb { inline-size: 4rem; block-size: 4rem; object-fit: cover; border-radius: var(--folio-radius-1); background: var(--folio-bg); }
-    .pending__state { min-inline-size: 5rem; }
+    .detail__who { display: grid; gap: 2px; }
+    .detail__name { margin: 0; font-size: 16px; font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .detail__facts { margin: 0; font-size: 13.5px; color: var(--folio-text-muted); }
+    .detail__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--folio-text-faint); }
+    .meta { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .detail__used { display: grid; gap: 0; }
+    .detail__used .meta { margin-block-end: 6px; }
+    .detail__skel { block-size: 40px; }
+    .use { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 8px; border-block-start: 1px solid var(--folio-border); }
+    .use:first-of-type { border-block-start: 0; }
+    .use__t { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid var(--folio-edge); border-radius: 8px; font-size: 15px; color: var(--folio-text-title); }
+    .use__w { display: grid; min-inline-size: 0; }
+    .use__w b { font-size: 13.5px; font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .use__w span { font-size: 12.5px; color: var(--folio-text-muted); overflow-wrap: anywhere; }
+    .lnk { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); text-decoration: none; white-space: nowrap; }
+    .lnk folio-icon { font-size: 14px; }
+    .lnk:hover { color: var(--folio-text-title); }
+    .lnk--small { font-size: 12.5px; }
+    .detail__acts { gap: 8px; }
+    label.button { cursor: pointer; }
     label.button input { display: none; }
+    .pending { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+    @container admin-screen (min-width: 720px) { .pending { grid-template-columns: 4rem minmax(0, 1fr) auto auto; } }
+    .pending__thumb { inline-size: 4rem; block-size: 4rem; object-fit: cover; border-radius: 8px; background: var(--folio-bg); }
+    .pending__state { min-inline-size: 5rem; }
   `
 })
 export class MediaLibrary {
@@ -215,6 +292,18 @@ export class MediaLibrary {
   readonly busy = signal(false);
   readonly note = signal<{ text: string; bad: boolean } | null>(null);
   readonly confirmDelete = signal(false);
+  /** Every file not used anywhere, read across all the pages; the filter shows these instead of a page. */
+  readonly unused = signal(false);
+  private readonly unusedList = signal<MediaAsset[]>([]);
+  readonly shown = computed(() => this.unused() ? this.unusedList() : this.items());
+  /** Where the chosen file is used, read when it is chosen. */
+  readonly usages = signal<UsageRef[] | null>(null);
+  readonly usagesFailed = signal(false);
+  private readonly media = inject(MediaApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly confirm = inject(AdminConfirm);
+  private readonly nav = inject(AdminNav);
 
   readonly waiting = computed(() => this.pending().filter(p => p.status === 'waiting' || p.status === 'failed'));
   readonly canUpload = computed(() => this.waiting().length > 0 && this.waiting().every(p => p.video || p.alt.trim().length > 0));
@@ -231,9 +320,11 @@ export class MediaLibrary {
   async load(): Promise<void> {
     this.loadError.set(null);
     try {
+      if (this.unused()) { await this.loadUnused(); return; }
       const page = await firstValueFrom(this.api.media(this.page(), PAGE, { kind: this.kind() || null, q: this.words() }));
       this.items.set(page.items);
       this.total.set(page.totalCount);
+      this.openFirst(page.items);
     } catch (e) {
       const p = e as Partial<ApiProblem>;
       this.items.set([]);
@@ -241,6 +332,34 @@ export class MediaLibrary {
     } finally {
       this.loaded.set(true);
     }
+  }
+
+  /** The chips: one kind, every kind, or the files nothing uses. */
+  filter(kind: string, unused: boolean): void {
+    this.kind.set(kind);
+    this.unused.set(unused);
+    this.page.set(1);
+    void this.load();
+  }
+
+  /** The unused files across the whole library, a hundred at a time - nothing would show them a page at a time. */
+  private async loadUnused(): Promise<void> {
+    const found: MediaAsset[] = [];
+    let n = 1;
+    for (;;) {
+      const page = await firstValueFrom(this.api.media(n, 100, { kind: null, q: this.words() }));
+      found.push(...page.items.filter(m => m.usages === 0));
+      if (n * 100 >= page.totalCount || n >= 20) break;
+      n++;
+    }
+    this.unusedList.set(found);
+    this.openFirst(found);
+  }
+
+  /** On a wide screen the first file is open, as the sheet shows it; a phone keeps the grid whole. */
+  private openFirst(list: MediaAsset[]): void {
+    if (this.chosen() && list.some(m => m.id === this.chosen()!.id)) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches && list[0]) this.choose(list[0]);
   }
 
   go(n: number): void {
@@ -288,7 +407,7 @@ export class MediaLibrary {
     }
     this.pending.update(p => p.filter(x => x.status !== 'done'));
     this.busy.set(false);
-    if (up) this.ok(`${count(up, 'file')} uploaded.`);
+    if (up) { this.ok(`${count(up, 'file')} uploaded.`); void this.nav.loadCounts(true); }
   }
 
   private mark(i: number, status: Pending['status'], note: string): void {
@@ -297,12 +416,75 @@ export class MediaLibrary {
 
   // --- one asset ------------------------------------------------------------------------------
 
+  /** Closes the details; a narrow screen goes back to the tile it came from. */
+  close(): void {
+    const id = this.chosen()?.id;
+    this.chosen.set(null);
+    if (!id || window.matchMedia('(min-width: 1100px)').matches) return;
+    afterNextRender(() => {
+      const tiles = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.tile'));
+      tiles[this.shown().findIndex(m => m.id === id)]?.scrollIntoView({ block: 'center' });
+    }, { injector: this.injector });
+  }
+
   choose(m: MediaAsset): void {
+    const narrow = typeof window !== 'undefined' && !window.matchMedia('(min-width: 1100px)').matches;
+    if (narrow && this.chosen()?.id !== m.id) {
+      // Under the grid on a narrow screen: brought into view, or the tap would seem to do nothing.
+      afterNextRender(() => this.host.nativeElement.querySelector('.detail')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), { injector: this.injector });
+    }
     this.chosen.set(m);
     this.confirmDelete.set(false);
     this.alt.set(m.altText ?? '');
     this.note.set(null);
+    this.usages.set(null);
+    this.usagesFailed.set(false);
+    firstValueFrom(this.media.usages(m.id)).then(
+      u => { if (this.chosen()?.id === m.id) this.usages.set(u); },
+      () => { if (this.chosen()?.id === m.id) this.usagesFailed.set(true); });
   }
+
+  /** A new file behind the same asset: every place that shows it shows the new one. */
+  async replace(m: MediaAsset, e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    await this.run(async () => {
+      const fresh = await firstValueFrom(this.media.replaceFile(m.id, file));
+      this.patch(m.id, fresh);
+      this.ok(`The file is replaced. Every place that shows it shows ${file.name} now.`);
+    });
+  }
+
+  /** The file's name: its title, else the name it was uploaded with, else its stored name. */
+  name(m: MediaAsset): string {
+    return m.title || m.originalFileName || m.storageKey.split('/').pop() || 'A file';
+  }
+
+  used(m: MediaAsset): string {
+    if (m.usages == null) return '';
+    return m.usages === 0 ? 'Unused' : `Used in ${m.usages}`;
+  }
+
+  /** "Image · JPEG · 2048×857 · 412 KB" */
+  facts(m: MediaAsset): string {
+    const bits: string[] = [m.kind === 'Video' ? 'Film' : m.kind === 'Model' ? '3D model' : 'Image'];
+    const type = m.contentType?.split('/')[1]?.toUpperCase();
+    if (type) bits.push(type === 'JPEG' || type === 'JPG' ? 'JPEG' : type);
+    if (m.width && m.height) bits.push(`${m.width}×${m.height}`);
+    if (m.durationMs) bits.push(`${Math.floor(m.durationMs / 60000)}:${String(Math.round(m.durationMs / 1000) % 60).padStart(2, '0')}`);
+    if (m.bytes) bits.push(m.bytes > 1024 * 1024 ? `${(m.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(m.bytes / 1024)} KB`);
+    return bits.join(' · ');
+  }
+
+  useIcon(u: UsageRef): IconName {
+    return u.kind === 'WorkItem' ? 'folder' : u.kind === 'Portfolio' ? 'user' : u.kind === 'Page' ? 'page' : u.kind === 'Thread' ? 'route' : 'image';
+  }
+  useTitle(u: UsageRef): string { return usageTitle(u); }
+  useKind(u: UsageRef): string { return usageKind(u); }
+  useField(u: UsageRef): string { return usageField(u); }
+  useLink(u: UsageRef): string[] | null { return usageLink(u); }
 
   async saveAlt(m: MediaAsset): Promise<void> {
     await this.run(async () => {
@@ -333,12 +515,19 @@ export class MediaLibrary {
   }
 
   async remove(m: MediaAsset): Promise<void> {
-    this.confirmDelete.set(false);
+    const yes = await this.confirm.ask({
+      title: `Delete ${this.name(m)}?`,
+      text: 'It is deleted for good, with every size made from it. Nothing uses it now.',
+      yes: 'Delete it', danger: true
+    });
+    if (!yes) return;
     await this.run(async () => {
       await firstValueFrom(this.api.deleteMedia(m.id));
       this.items.update(l => l.filter(x => x.id !== m.id));
+      this.unusedList.update(l => l.filter(x => x.id !== m.id));
       this.chosen.set(null);
       this.ok('Deleted.');
+      void this.nav.loadCounts(true);
     });
   }
 

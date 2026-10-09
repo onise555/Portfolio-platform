@@ -16,6 +16,9 @@ import { IssuedLinks } from './issued-links';
 import { SharePreview } from './share-preview';
 import { ShareSettings } from './share-scope';
 import { AdminEnums } from '../shared/enums';
+import { Icon } from 'design';
+import { AdminConfirm } from '../shared/confirm';
+import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
 
 type Filter = 'all' | 'active' | 'expired' | 'revoked';
 type Note = { text: string; bad: boolean };
@@ -40,7 +43,7 @@ type Note = { text: string; bad: boolean };
  */
 @Component({
   selector: 'folio-admin-share-links',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, SharePreview],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, SharePreview, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -48,25 +51,25 @@ type Note = { text: string; bad: boolean };
       <header class="screen__head">
         <div>
           <h1 class="screen__title">Share links</h1>
-          <p class="screen__lead">Private links sent to one person: what they see, until when, and whether they opened it.</p>
+          <p class="screen__lead">A private address for one reader: a pitch, a lens, the pieces to start with. The address is shown once.</p>
         </div>
-        @if (!creating()) { <button class="button" type="button" (click)="startCreate()">New link</button> }
+        @if (!creating()) { <div class="actions"><button class="button" type="button" (click)="startCreate()"><folio-icon name="plus" />New link</button></div> }
       </header>
 
       @if (issued(); as i) {
         <section class="panel issued" aria-live="polite">
-          <h2 class="panel__title">“{{ i.label }}” is ready</h2>
-          <p class="note note--bad">This is the only time the address is shown. Copy it now; it cannot be shown again, only revoked.</p>
-          <div class="copy">
-            <input class="input input--mono" readonly [value]="i.url" (focus)="selectAll($event)" aria-label="The link's address" />
-            <button class="button" type="button" (click)="copy(i.url)">{{ copied() ? 'Copied' : 'Copy' }}</button>
+          <div class="issued__h"><h2 class="panel__title">Created · {{ i.label }}</h2><span class="state state--published">Active</span></div>
+          <p class="issued__p">Copy it now - the address is not shown again, only revoked.</p>
+          <div class="issued__addr">
+            <input class="issued__url" readonly [value]="i.url" (focus)="selectAll($event)" aria-label="The link's address" />
+            <button class="ibtn ibtn--small" type="button" (click)="copy(i.url)" [attr.aria-label]="copied() ? 'Copied' : 'Copy the address'"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
           </div>
           @if (copyFailed()) { <p class="note note--bad">The browser would not copy it. Select the address and copy it by hand.</p> }
           @for (w of i.warnings; track $index) { <p class="note note--bad">{{ w }}</p> }
           <div class="actions">
-            <a class="button" [href]="i.url" target="_blank" rel="noopener">Open as the recipient</a>
-            <a class="button button--quiet" [routerLink]="['/admin/share-links', i.id]">Open its page</a>
-            <button class="button button--quiet" type="button" (click)="issued.set(null)">Done</button>
+            <a class="button button--quiet button--small" [href]="i.url" target="_blank" rel="noopener">Open as the recipient <folio-icon name="external" /></a>
+            <a class="button button--quiet button--small" [routerLink]="['/admin/share-links', i.id]">Its page</a>
+            <button class="button button--ghost button--small" type="button" (click)="issued.set(null)">Done</button>
           </div>
         </section>
       }
@@ -180,59 +183,37 @@ type Note = { text: string; bad: boolean };
         <p class="note note--bad" role="alert">{{ e }} <button class="button button--quiet" type="button" (click)="reload()">Try again</button></p>
       } @else if (links(); as all) {
         @if (all.length) {
-          <div class="actions" role="group" aria-label="Show">
+          <nav class="tabs sl__tabs" aria-label="Which links">
             @for (f of filters; track f.key) {
-              <button class="button" type="button" [class.button--quiet]="filter() !== f.key" [attr.aria-pressed]="filter() === f.key" (click)="filter.set(f.key)">
-                {{ f.label }} <span class="count">{{ tally()[f.key] }}</span></button>
+              <button class="tabs__tab" type="button" [class.on]="filter() === f.key" [attr.aria-current]="filter() === f.key ? 'true' : null" (click)="filter.set(f.key)">
+                {{ f.label }}@if (tally()[f.key]) { <small>{{ tally()[f.key] }}</small> }</button>
             }
-          </div>
+          </nav>
           @if (rowNote(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
           @if (shown().length) {
-            <div class="scroll">
-              <table class="table">
-                <thead>
-                  <tr><th>For</th><th>Lens</th><th>Expires</th><th>State</th><th>Opened</th><th><span class="visually-hidden">Actions</span></th></tr>
-                </thead>
-                <tbody>
-                  @for (l of shown(); track l.id) {
-                    <tr>
-                      <td>
-                        <a [routerLink]="['/admin/share-links', l.id]">{{ l.label }}</a>
-                        <br /><small class="note">Made {{ l.createdAt | date: 'd MMM yyyy' }}</small>
-                        @if (l.privateNote) { <br /><small class="note">{{ l.privateNote }}</small> }
-                      </td>
-                      <td>{{ lensLabel(l.lens) }}</td>
-                      <td>{{ l.expiresAt | date: 'd MMM yyyy, HH:mm' }}</td>
-                      <td><span class="state" [class.state--published]="l.isActive">{{ stateOf(l) }}</span></td>
-                      <td>
-                        {{ times(l.viewCount) }}
-                        @if (l.lastViewedAt) { <br /><small class="note">last {{ l.lastViewedAt | date: 'd MMM, HH:mm' }}</small> }
-                      </td>
-                      <td class="row-actions">
-                        @if (confirmRevoke() === l.id) {
-                          <span class="note">The address stops working; its history stays.</span>
-                          <div class="actions">
-                            <button class="button button--danger" type="button" (click)="revoke(l)" [disabled]="rowBusy() === l.id">Yes, revoke</button>
-                            <button class="button button--quiet" type="button" (click)="confirmRevoke.set(null)">Keep it</button>
-                          </div>
-                        } @else {
-                          <div class="actions">
-                            @if (!l.revokedAt) {
-                              <button class="button button--quiet" type="button" (click)="extend(l)" [disabled]="rowBusy() === l.id"
-                                [attr.title]="'Works until ' + (extended(l) | date: 'd MMM yyyy')">+30 days</button>
-                            }
-                            @if (l.isActive) {
-                              <button class="button button--danger" type="button" (click)="confirmRevoke.set(l.id)" [disabled]="rowBusy() === l.id">Revoke</button>
-                            }
-                            <button class="button button--quiet" type="button" (click)="startCreate(l)" [disabled]="creating()">Make another like it</button>
-                          </div>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <table class="table sl">
+              <thead>
+                <tr><th>Label</th><th>Lens</th><th class="sl__hl">Highlighted</th><th class="num">Opens</th><th class="num">Expires</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+              </thead>
+              <tbody>
+                @for (l of shown(); track l.id) {
+                  <tr>
+                    <td class="sl__c-label">
+                      <div class="sl__who">
+                        <a [routerLink]="['/admin/share-links', l.id]"><b>{{ l.label }}</b></a>
+                        <span>{{ l.privateNote ? l.privateNote + ' · ' : '' }}created {{ l.createdAt | date: 'd MMM' }}</span>
+                      </div>
+                    </td>
+                    <td class="sl__c-lens">{{ lensLabel(l.lens) }}</td>
+                    <td class="sl__hl num">{{ l.highlighted.length ? pieces(l.highlighted.length) : '—' }}</td>
+                    <td class="num sl__c-opens">{{ opens(l.viewCount) }}@if (l.lastViewedAt) { <br /><small class="sl__last">last {{ l.lastViewedAt | date: 'd MMM, HH:mm' }}</small> }</td>
+                    <td class="num sl__c-exp">{{ expiresIn(l) }}</td>
+                    <td class="sl__c-status"><span [class]="'state ' + statusClass(l)">{{ status(l) }}</span></td>
+                    <td class="sl__c-menu"><folio-row-menu [label]="'Actions for ' + l.label" [items]="menu(l)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else {
             <p class="empty">No {{ filterName() }} links.</p>
           }
@@ -249,9 +230,39 @@ type Note = { text: string; bad: boolean };
     .group legend { padding-inline: var(--folio-space-1); }
     .picks { display: grid; gap: 0; max-block-size: 18rem; overflow: auto; }
     @media (min-width: 720px) { .picks { grid-template-columns: 1fr 1fr; column-gap: var(--folio-space-3); } }
-    .copy { display: flex; gap: var(--folio-space-2); }
-    .copy .input { flex: 1; min-inline-size: 0; }
-    .issued { border-color: var(--folio-text); }
+    .issued { gap: 12px; max-inline-size: 36rem; }
+    .issued__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .issued__p { margin: 0; font-size: 14px; color: var(--folio-text-muted); }
+    .issued__addr { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--folio-ground); }
+    .issued__url { flex: 1; min-inline-size: 0; border: 0; background: none; font-family: var(--folio-font-mono); font-size: 13px; color: var(--folio-text-title); outline: none; }
+    .sl__tabs { display: flex; flex-wrap: wrap; gap: 2px; border-block-end: 1px solid var(--folio-border); }
+    .sl__tabs .tabs__tab {
+      position: relative; display: inline-flex; align-items: center; gap: 6px; block-size: 40px; padding: 0 12px;
+      border: 0; background: none; font: inherit; color: var(--folio-text-muted); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .sl__tabs .tabs__tab:first-child { padding-inline-start: 8px; }
+    .sl__tabs .tabs__tab small { font-family: var(--folio-font-mono); font-size: 11px; color: var(--folio-text-faint); }
+    .sl__tabs .tabs__tab:hover, .sl__tabs .tabs__tab.on { color: var(--folio-text-title); }
+    .sl__tabs .tabs__tab.on::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--folio-text-title); }
+    .sl__tabs .tabs__tab:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: -2px; border-radius: 6px; }
+    .sl__who { display: grid; min-inline-size: 0; }
+    .sl__who a { color: var(--folio-text-title); text-decoration: none; border-radius: 4px; }
+    .sl__who a:hover { color: var(--folio-accent); }
+    .sl__who b { font-weight: 600; overflow-wrap: anywhere; }
+    .sl__who span { font-size: 12.5px; color: var(--folio-text-faint); overflow-wrap: anywhere; }
+    .sl__last { font-family: var(--folio-font-text); font-size: 12px; color: var(--folio-text-faint); }
+    .state--soon { background: var(--folio-accent-soft); color: var(--folio-accent); }
+    /* A phone: the label and its line with the "⋯", then the opens and the status - the sheet's card. */
+    @container admin-screen (max-width: 600px) {
+      .table.sl tr { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+      .table.sl td::before { content: none !important; }
+      .table.sl td.sl__c-lens, .table.sl td.sl__hl, .table.sl td.sl__c-exp { display: none; }
+      .table.sl td.sl__c-label { grid-column: 1; grid-row: 1; }
+      .table.sl td.sl__c-menu { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+      .table.sl td.sl__c-opens { grid-column: 1; grid-row: 2; align-self: center; font-family: var(--folio-font-mono); font-size: 12.5px; }
+      .table.sl td.sl__c-opens br, .table.sl td.sl__c-opens .sl__last { display: none; }
+      .table.sl td.sl__c-status { grid-column: 2; grid-row: 2; justify-self: end; }
+    }
     .compose { display: grid; gap: var(--folio-space-4); align-items: start; }
     .compose__preview { display: none; min-inline-size: 0; }
     .compose__preview.is-open { display: block; }
@@ -275,6 +286,7 @@ export class ShareLinks {
   private readonly session = inject(AdminSession);
   private readonly doc = inject(DOCUMENT);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly confirm = inject(AdminConfirm);
 
   readonly limits = SHARE_LIMITS;
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
@@ -561,6 +573,47 @@ export class ShareLinks {
 
   lensLabel(lens: string): string { return lens === 'None' ? 'No lens' : `For a ${lens.toLowerCase()}`; }
   times(n: number): string { return n ? count(n, 'time') : 'Not yet'; }
+
+  /** The row's "⋯": its page, a month more, a new link like it, and stopping it - after a question. */
+  menu(l: ShareLink): RowMenuItem[] {
+    const busy = this.rowBusy() === l.id;
+    const items: RowMenuItem[] = [{ label: 'Open its page', link: ['/admin/share-links', l.id] }];
+    if (!l.revokedAt) items.push({ label: '30 days more', run: () => void this.extend(l), disabled: busy });
+    items.push({ label: 'Make another like it', run: () => this.startCreate(l), disabled: this.creating() });
+    if (l.isActive) items.push({ label: 'Revoke', danger: true, divider: true, disabled: busy, run: () => void this.askRevoke(l) });
+    return items;
+  }
+
+  private async askRevoke(l: ShareLink): Promise<void> {
+    const yes = await this.confirm.ask({
+      title: `Revoke “${l.label}”?`,
+      text: 'The address stops working now. What it was opened and when stays in its history.',
+      yes: 'Revoke', danger: true
+    });
+    if (yes) await this.revoke(l);
+  }
+
+  /** "Active", "Expires soon" (within two days), "Expired", "Revoked". */
+  status(l: ShareLink): string {
+    if (l.revokedAt) return 'Revoked';
+    if (!l.isActive) return 'Expired';
+    return Date.parse(l.expiresAt) - Date.now() < 2 * 864e5 ? 'Expires soon' : 'Active';
+  }
+
+  statusClass(l: ShareLink): string {
+    const s = this.status(l);
+    return s === 'Active' ? 'state--published' : s === 'Expires soon' ? 'state--soon' : 'state--archived';
+  }
+
+  /** "in 14 d", "tomorrow", "today", or a dash once it no longer works. */
+  expiresIn(l: ShareLink): string {
+    if (!l.isActive) return '—';
+    const days = Math.floor((Date.parse(l.expiresAt) - Date.now()) / 864e5);
+    return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} d`;
+  }
+
+  opens(n: number): string { return n === 1 ? '1 open' : `${n.toLocaleString('en-GB')} opens`; }
+  pieces(n: number): string { return count(n, 'piece'); }
 
   stateOf(l: ShareLink): string {
     const k = stateKey(l);
