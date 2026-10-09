@@ -38,6 +38,10 @@
 }
 @keyframes folio-page-out { to { opacity: 0; } }
 @keyframes folio-page-in { from { opacity: 0; translate: 0 8px; } }
+/* The same page with another face, language or filter: nothing moves, the words cross-fade where they stand. */
+.vt-in-place::view-transition-old(root) { animation: folio-page-out 180ms var(--folio-ease) both; }
+.vt-in-place::view-transition-new(root) { animation: folio-fade-in 180ms var(--folio-ease) both; }
+@keyframes folio-fade-in { from { opacity: 0; } }
 
 /*
  * Light or dark: the sheet's dusk and dawn. The new theme rises from the bottom with a slanted

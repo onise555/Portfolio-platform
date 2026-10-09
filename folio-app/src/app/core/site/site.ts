@@ -3,7 +3,7 @@ import { Injectable, InjectionToken, computed, effect, inject, signal } from '@a
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { ThemeApplier } from 'design';
-import { catchError, combineLatest, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 import { PortfolioApi } from '../api/portfolio-api';
 import {
   ApiProblem, Architecture, AudienceLens, Feedback, MediaRef, Page, PageSummary, PortfolioAward, Profession,
@@ -339,6 +339,8 @@ export class SiteStore {
    * until the portfolio is known; failed when the API could not answer, so a section can say so
    * rather than wait for ever.
    */
+  /** The last read of the work, so a change of face can keep it on screen while the next arrives. */
+  private lastWork: { state: LoadState; items: WorkItemSummary[]; total: number } | null = null;
   private readonly workRead = toSignal(
     combineLatest([toObservable(this.faceReady), toObservable(this.attempt)]).pipe(
       switchMap(([face]) =>
@@ -347,9 +349,12 @@ export class SiteStore {
           : this.api.work(this.slug, { disciplineIds: face.ids }, 1, 9, face.lang).pipe(
               map(p => ({ state: 'ready' as LoadState, items: p.items, total: p.totalCount })),
               catchError(() => of({ state: 'failed' as LoadState, items: [] as WorkItemSummary[], total: 0 })),
-              startWith({ state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 })
+              // Another face or language: the pieces on screen stay until the new ones are read,
+              // so the ring holds its place instead of dropping to a skeleton and coming back.
+              startWith(this.lastWork?.state === 'ready' ? this.lastWork : { state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 })
             )
-      )
+      ),
+      tap(read => (this.lastWork = read))
     ),
     { initialValue: { state: 'loading' as LoadState, items: [] as WorkItemSummary[], total: 0 } }
   );
