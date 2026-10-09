@@ -288,7 +288,7 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
   background: var(--folio-surface);
   border: 1px solid var(--folio-border); border-radius: var(--admin-radius-panel);
 }
-.table th {
+.table thead th {
   text-align: start; vertical-align: bottom; white-space: nowrap;
   padding: 10px 12px;
   font-family: var(--folio-font-mono); font-size: 11.5px; font-weight: 500;
@@ -296,8 +296,16 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
   color: var(--folio-text-faint);
   border-block-end: 1px solid var(--folio-border);
 }
+/* A note inside a column's label ("not on the server") reads as a sentence, not as a label. */
+.table thead th :is(small, .note) { font-family: var(--folio-font-text); font-size: 12px; letter-spacing: 0; text-transform: none; white-space: normal; }
+/* A row's own heading (a matrix's first column): the row's name in the ink, wrapping like text. */
+.table tbody th {
+  text-align: start; vertical-align: middle; padding: 10px 12px;
+  font-weight: 500; color: var(--folio-text-title);
+  border-block-start: 1px solid var(--folio-border);
+}
 .table td { padding: 10px 12px; vertical-align: middle; color: var(--folio-text); border-block-start: 1px solid var(--folio-border); }
-.table tbody tr:first-child td { border-block-start: 0; }
+.table tbody tr:first-child :is(td, th) { border-block-start: 0; }
 .table :is(th, td):first-child { padding-inline-start: 0; }
 .table :is(th, td):last-child { padding-inline-end: 0; text-align: end; }
 .table a:not([class]) { font-weight: 600; }
@@ -315,8 +323,8 @@ kbd { font-family: var(--folio-font-mono); font-size: 0.75rem; padding: 1px 6px;
   .table tbody { display: block; }
   .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding-block: 12px; border-block-start: 1px solid var(--folio-border); }
   .table tbody tr:first-child { border-block-start: 0; }
-  .table td { display: block; grid-column: 1 / -1; min-inline-size: 0; padding: 0 !important; border: 0; text-align: start !important; overflow-wrap: anywhere; }
-  .table td:first-child { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--folio-text-title); }
+  .table :is(td, tbody th) { display: block; grid-column: 1 / -1; min-inline-size: 0; padding: 0 !important; border: 0; text-align: start !important; overflow-wrap: anywhere; }
+  .table :is(td, tbody th):first-child { grid-column: 1; grid-row: 1; font-weight: 500; color: var(--folio-text-title); }
   .table td:last-child:not(:first-child) { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
   .table td:last-child:not(:first-child):not(:has(button, .button, a.button)) { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
   .table td[data-label]:not(:first-child):not(:has(button, .button))::before {

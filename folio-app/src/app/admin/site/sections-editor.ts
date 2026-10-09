@@ -17,6 +17,7 @@ import {
   motionSummary, partAbsence, sameJson, styleIssues, styleSummary
 } from '../shared/composition/spec-kit';
 import { StyleSpecForm } from '../shared/composition/style-spec-form';
+import { Icon, IconName } from 'design';
 
 import { SectionTabs } from '../shared/section-tabs';
 const KINDS: readonly SectionKind[] = [
@@ -82,22 +83,20 @@ let nextUid = 1;
  */
 @Component({
   selector: 'folio-admin-sections',
-  imports: [SectionTabs, ChipPicker, CardSpecForm, CompositionPreview, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
+  imports: [SectionTabs, Icon, ChipPicker, CardSpecForm, CompositionPreview, LayoutSpecForm, LensSpecForm, MotionSpecForm, SaveAsPreset, StyleSpecForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../admin.css', '../shared/composition/composition.css'],
   template: `
     <div class="screen">
       <header class="screen__head">
         <div>
-          <h1 class="screen__title">Sections</h1>
-          <p class="screen__lead">The bands of Home and About, top to bottom. Saved as one list.</p>
+          <h1 class="screen__title">Layout</h1>
+          <p class="screen__lead">The order of Home and About, what each section shows and how. Saved as one list.</p>
         </div>
         @if (rows()) {
           <div class="actions">
-            <select class="input input--narrow" (change)="addKind.set(asSelect($event).value)" aria-label="Kind of section to add">
-              @for (k of kinds; track k) { <option [value]="k" [selected]="k === addKind()">{{ k }}</option> }
-            </select>
-            <button class="button button--quiet" type="button" (click)="add()">Add a section</button>
+            <a class="button button--quiet" href="/" target="_blank" rel="noopener">Preview as a visitor <folio-icon name="external" /></a>
+            <button class="button" type="button" (click)="save()" [disabled]="busy() || !rows()?.length">Save order</button>
           </div>
         }
       </header>
@@ -107,19 +106,43 @@ let nextUid = 1;
         <p class="note note--bad" role="alert">{{ e }}</p>
         <div class="actions"><button class="button button--quiet" type="button" (click)="reload()">Try again</button></div>
       } @else if (rows(); as list) {
-        @for (r of list; track r.uid; let i = $index, first = $first, last = $last) {
-          <section class="panel sec" [class.sec--off]="!r.isVisible" [attr.aria-label]="(r.title || r.kind) + ' section'">
-            <div class="sec__head">
-              <span class="sec__n">{{ i + 1 }}</span>
-              <strong>{{ r.title || r.kind }}</strong>
-              <span class="note">{{ hostOf(r.kind) }}</span>
-              <span class="sec__tools actions">
-                <button class="button button--quiet" type="button" (click)="move(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' up'">Up</button>
-                <button class="button button--quiet" type="button" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' down'">Down</button>
-                <label class="check"><input type="checkbox" [checked]="r.isVisible" (change)="set(i, { isVisible: asInput($event).checked })" /> Shown</label>
-              </span>
+        <div class="lay" [class.lay--open]="open()">
+          <section class="panel lay__list" aria-label="The sections, in order">
+            <div class="lay__h"><h2 class="panel__title">Home and About</h2><span class="meta">{{ list.length }} {{ list.length === 1 ? 'section' : 'sections' }}</span></div>
+            @for (r of list; track r.uid; let i = $index, first = $first, last = $last) {
+              <div class="lay__row" [class.lay__row--on]="selIndex() === i" [class.lay__row--off]="!r.isVisible">
+                <span class="lay__n" aria-hidden="true">{{ i + 1 }}</span>
+                <span class="lay__t" aria-hidden="true"><folio-icon [name]="icon(r.kind)" /></span>
+                <div class="lay__w">
+                  <b>{{ r.title || r.kind }}</b>
+                  <span>{{ hostOf(r.kind) }}{{ r.isVisible ? '' : ' · hidden' }}@if (designSummary(r) !== 'none set') { · {{ designSummary(r) }} }</span>
+                  @if (r.error) { <span class="lay__err" role="alert">{{ r.error }}</span> }
+                </div>
+                <div class="lay__tools">
+                  <label class="check check--switch" [attr.aria-label]="'Show ' + (r.title || r.kind)"><input type="checkbox" [checked]="r.isVisible" (change)="set(i, { isVisible: asInput($event).checked })" /></label>
+                  <button class="ibtn ibtn--small" type="button" (click)="shift(i, -1)" [disabled]="first" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' up'"><folio-icon name="chevron-up" /></button>
+                  <button class="ibtn ibtn--small" type="button" (click)="shift(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + (r.title || r.kind) + ' down'"><folio-icon name="chevron-down" /></button>
+                  <button class="button button--quiet button--small" type="button" (click)="select(i)" [attr.aria-pressed]="selIndex() === i">Edit</button>
+                </div>
+              </div>
+            } @empty {
+              <p class="empty">No sections. The site needs at least one; add one below.</p>
+            }
+            <div class="lay__add">
+              <select class="input" (change)="addKind.set(asSelect($event).value)" aria-label="Kind of section to add">
+                @for (k of kinds; track k) { <option [value]="k" [selected]="k === addKind()">{{ k }}</option> }
+              </select>
+              <button class="button button--quiet button--small" type="button" (click)="add(); select(list.length)"><folio-icon name="plus" />Add a section</button>
             </div>
+          </section>
 
+          @if (selIndex() >= 0 && list[selIndex()]; as r) {
+            @let i = selIndex();
+            <section class="panel sec" [attr.aria-label]="(r.title || r.kind) + ' section'">
+              <div class="lay__h">
+                <h2 class="panel__title">{{ r.title || r.kind }}</h2>
+                <button class="ibtn ibtn--small" type="button" (click)="select(-1)" aria-label="Close the section's form"><folio-icon name="close" /></button>
+              </div>
             <div class="row row--2">
               <label class="field"><span class="field__label">Title <em>empty uses the kind's own</em></span>
                 <input class="input" [value]="r.title" [placeholder]="r.kind" (input)="setTitle(i, asInput($event).value)" /></label>
@@ -218,15 +241,14 @@ let nextUid = 1;
                 <button class="button button--danger" type="button" (click)="removing.set(r.uid)">Remove</button>
               }
             </div>
-          </section>
-        } @empty {
-          <p class="empty">No sections. The API needs at least one; add one above.</p>
-        }
+            </section>
+          }
+        </div>
 
         @if (noneVisible()) { <p class="note note--bad">No section is shown: the site cannot be published like this.</p> }
         @if (note(); as n) { <p class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</p> }
         <div class="actions">
-          <button class="button" type="button" (click)="save()" [disabled]="busy() || !list.length">Save the sections</button>
+          <button class="button" type="button" (click)="save()" [disabled]="busy() || !list.length">Save order</button>
           <button class="button button--quiet" type="button" (click)="reload()" [disabled]="busy()">Discard changes</button>
         </div>
       } @else {
@@ -235,10 +257,30 @@ let nextUid = 1;
     </div>
   `,
   styles: `
-    .sec__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--folio-space-2) var(--folio-space-3); }
-    .sec__n { font-family: var(--folio-font-mono); font-size: var(--folio-step--1); color: var(--folio-text-muted); min-inline-size: 1.5em; }
-    .sec__tools { margin-inline-start: auto; }
-    .sec--off { opacity: 0.7; }
+    /* The sections beside the one being edited: 7/12 and 5/12 when the screen has the room. */
+    .lay { display: grid; gap: 16px; align-items: start; }
+    @container admin-screen (min-width: 900px) { .lay--open { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+    .lay__list { gap: 0; }
+    .lay__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block-end: 8px; }
+    .meta { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .lay__row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
+    .lay__row--on { box-shadow: inset 3px 0 0 var(--folio-accent); padding-inline-start: 8px; }
+    .lay__row--off .lay__w b { color: var(--folio-text-muted); }
+    .lay__n { font-family: var(--folio-font-mono); font-size: 11.5px; color: var(--folio-text-faint); text-align: end; }
+    .lay__t { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--folio-edge); border-radius: 9px; font-size: 16px; color: var(--folio-text-title); }
+    .lay__w { display: grid; min-inline-size: 0; }
+    .lay__w b { font-size: 14px; font-weight: 600; color: var(--folio-text-title); overflow-wrap: anywhere; }
+    .lay__w span { font-size: 12.5px; color: var(--folio-text-muted); overflow-wrap: anywhere; }
+    .lay__w .lay__err { color: var(--admin-danger); }
+    .lay__tools { display: flex; align-items: center; gap: 4px; }
+    .lay__tools .check { min-block-size: 32px; margin-inline-end: 6px; }
+    .lay__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-block-start: 12px; border-block-start: 1px solid var(--folio-border); }
+    .lay__add .input { inline-size: auto; min-block-size: 36px; block-size: 36px; }
+    @container admin-screen (max-width: 600px) {
+      .lay__row { grid-template-columns: 36px minmax(0, 1fr); }
+      .lay__n { display: none; }
+      .lay__tools { grid-column: 2; }
+    }
     .sec__set { border: 0; padding: 0; margin: 0; display: grid; gap: var(--folio-space-2); }
     .sec__design summary { cursor: pointer; }
     .sec__design[open] { display: grid; gap: var(--folio-space-2); }
@@ -256,6 +298,29 @@ export class SectionsEditor {
   /** The domain's own list, from `/public/enums`; the build's copy until it answers. */
   get facets() { return this.enums.values('FacetKind', FACETS); }
   readonly parts: readonly DesignPart[] = ['layout', 'motion', 'style', 'card'];
+  /** The section open in the panel; -1 for none. */
+  readonly selIndex = signal(0);
+
+  select(i: number): void { this.selIndex.set(i); }
+
+  /** Whether a section is open beside the list - one that still exists. */
+  readonly open = computed(() => this.selIndex() >= 0 && !!this.rows()?.[this.selIndex()]);
+
+  /** Moves a section, and the open one moves with it. */
+  shift(i: number, by: -1 | 1): void {
+    this.move(i, by);
+    const sel = this.selIndex();
+    if (sel === i) this.selIndex.set(i + by);
+    else if (sel === i + by) this.selIndex.set(i);
+  }
+
+  icon(kind: string): IconName {
+    const map: Record<string, IconName> = {
+      About: 'user', Skills: 'wrench', Work: 'folder', Experience: 'briefcase', Education: 'graduation', Testimonials: 'quote',
+      Contact: 'mail', Languages: 'languages', Certificates: 'certificate', Awards: 'award'
+    };
+    return map[kind] ?? 'layout';
+  }
   readonly partName = PART_NAME;
   readonly partKind = PART_KIND;
   readonly presets = signal<SpecPreset[]>([]);

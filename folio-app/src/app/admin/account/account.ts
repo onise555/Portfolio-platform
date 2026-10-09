@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Icon } from 'design';
 import { IdentityPanel } from './identity-panel';
 import { unsavedGuard } from '../shared/unsaved';
 import { AccountAccess } from './account-access';
@@ -22,7 +23,7 @@ import { SectionTabs } from '../shared/section-tabs';
  */
 @Component({
   selector: 'folio-admin-account',
-  imports: [SectionTabs, RouterLink, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
+  imports: [SectionTabs, RouterLink, Icon, IdentityPanel, PasskeysPanel, TwoFactorPanel, PasswordPanel, SessionsPanel, PreferencesPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -32,9 +33,6 @@ import { SectionTabs } from '../shared/section-tabs';
           <h1 class="screen__title">Account &amp; security</h1>
           <p class="screen__lead">Who you are here, how you sign in, and how the admin addresses you.</p>
         </div>
-        @if (access.canManageUsers()) {
-          <a class="button button--quiet" routerLink="/admin/account/users">Users</a>
-        }
       </header>
       <folio-admin-tabs />
 
@@ -45,19 +43,36 @@ import { SectionTabs } from '../shared/section-tabs';
         }
         @case ('ready') {
           @if (access.account()) {
-            <folio-account-identity />
-
-            <folio-account-passkeys />
-            <folio-account-two-factor />
-            <folio-account-password />
-            <folio-account-sessions />
-            <folio-account-preferences />
+            <!-- Two columns as the sheet sets them (section 18): who you are and how you prove it on the left,
+                 what you sign in with on the right; one column on a narrow screen, in that order. -->
+            <div class="acc">
+              <div class="acc__col">
+                <folio-account-identity />
+                <folio-account-two-factor />
+                <folio-account-sessions />
+              </div>
+              <div class="acc__col">
+                <folio-account-password />
+                <folio-account-passkeys />
+                <folio-account-preferences />
+                <section class="panel">
+                  <h2 class="panel__title">Delete this account</h2>
+                  <p class="note">The portfolio and everything in it - pieces, feedback, share links, pages, settings - is deleted under Site settings, after a backup is offered. The account itself stays, so somebody can always sign in; another administrator can remove it from Users.</p>
+                  <div class="actions"><a class="button button--danger button--small" routerLink="/admin/site" fragment="delete-portfolio"><folio-icon name="trash" />Delete the portfolio…</a></div>
+                </section>
+              </div>
+            </div>
           }
         }
         @default { <p class="empty">Loading your account…</p> }
       }
     </div>
   `,
+  styles: `
+    .acc { display: grid; gap: 16px; align-items: start; }
+    @container admin-screen (min-width: 900px) { .acc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .acc__col { display: grid; gap: 16px; min-inline-size: 0; }
+  `
 })
 export class AccountScreen {
   readonly access = inject(AccountAccess);

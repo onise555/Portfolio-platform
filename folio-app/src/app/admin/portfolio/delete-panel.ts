@@ -34,7 +34,7 @@ import { PortfolioApi } from './portfolio-api';
       </div>
     </section>
 
-    <section class="panel danger">
+    <section class="panel danger" id="delete-portfolio">
       <h2 class="panel__title">Delete the portfolio</h2>
       <p class="note">Deleting removes, for good:</p>
       <ul class="gone">

@@ -1,3 +1,4 @@
+import { Icon, IconName } from 'design';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -11,6 +12,8 @@ import {
   Integrations, NotificationPreference, NotificationSettings, NotificationsApi, PushSubscriptionRow, Suppression, TelegramLink, TelegramWebhook
 } from './notifications-api';
 import { AdminEnums } from '../shared/enums';
+import { AccountAccess } from '../account/account-access';
+import { OutboxMessage, SystemApi, eventName } from '../system/system-api';
 
 type Note = { text: string; bad: boolean };
 type Urgency = 'Low' | 'Normal' | 'High';
@@ -94,7 +97,7 @@ const POLL_MS = 3000;
  */
 @Component({
   selector: 'folio-admin-notifications',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../admin.css',
   template: `
@@ -110,8 +113,134 @@ const POLL_MS = 3000;
         <p class="note note--bad" role="alert">{{ n.text }} <button class="button button--quiet" type="button" (click)="reload()">Try again</button></p>
       }
 
+      <!-- The channels at a glance: where it reaches you, and a test on each --------------- -->
+      <section class="panel" aria-labelledby="n-test">
+        <div class="ch__h"><h2 class="panel__title" id="n-test">Channels</h2><span class="ch__aside">A test is a short notice, sent now</span></div>
+        <div class="ch">
+          @for (c of channels; track c.key) {
+            <div class="ch__row">
+              <span class="ch__t" aria-hidden="true"><folio-icon [name]="channelIcon(c.key)" /></span>
+              <div class="ch__w"><b>{{ c.label }}</b><span>{{ channelLine(c.key) }}</span>
+                @if (note('test:' + c.key); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }</div>
+              <div class="ch__a">
+                @if (carries(c.key)) {
+                  <button class="button button--quiet button--small" type="button" (click)="sendTest(c.key)" [disabled]="busy() === 'test:' + c.key">{{ busy() === 'test:' + c.key ? 'Sending…' : 'Send a test' }}</button>
+                } @else {
+                  <button class="button button--quiet button--small" type="button" (click)="setUp(c.key)">Set it up</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Kinds ---------------------------------------------------------------------------- -->
+      <section class="panel" aria-labelledby="n-kinds">
+        <h2 class="panel__title" id="n-kinds">What to tell me about</h2>
+        <p class="field__help">
+          Tick where each kind of notice should reach you; a kind with nothing ticked is not sent. During <strong>quiet hours</strong> a kind is held back,
+          except a failed build. Quiet hours are in the site’s time zone,
+          @if (timeZone(); as tz) { <strong>{{ tz }}</strong> } @else { as set in Site settings }
+          (<a routerLink="/admin/site">change it</a>).
+        </p>
+
+        @if (settings(); as s) {
+          <div class="grid-wrap">
+            <table class="table grid">
+              <thead>
+                <tr>
+                  <th scope="col">Notice</th>
+                  @for (c of channels; track c.key) {
+                    <th scope="col" class="grid__ch">{{ c.label }}
+                      @if (!carries(c.key)) { <br /><small class="note note--bad">{{ serverReady(c.key) === false ? 'not on the server' : 'not connected' }}</small> }
+                    </th>
+                  }
+                  <th scope="col">Quiet hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rows(); track r.kind) {
+                  <tr>
+                    <th scope="row" class="grid__kind">
+                      <span class="grid__label">{{ r.label }}</span>
+                      @if (r.when) { <span class="field__help">{{ r.when }}</span> }
+                      @if (r.kind === 'WeeklyDigest') { <a class="field__help" routerLink="/admin/studio/copilot">See this week’s digest</a> }
+                    </th>
+                    @for (c of channels; track c.key) {
+                      <td class="grid__ch">
+                        <input type="checkbox" class="grid__tick" [checked]="r.draft.channels.includes(c.key)" (change)="toggle(r.kind, c.key, $event)"
+                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' by ' + c.label" />
+                      </td>
+                    }
+                    <td>
+                      <div class="quiet">
+                        <input class="input" type="time" [value]="r.draft.quietFrom" (change)="setQuiet(r.kind, 'quietFrom', asInput($event).value)"
+                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' quiet from'" />
+                        <span aria-hidden="true">–</span>
+                        <input class="input" type="time" [value]="r.draft.quietTo" (change)="setQuiet(r.kind, 'quietTo', asInput($event).value)"
+                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' quiet to'" />
+                      </div>
+                    </td>
+                  </tr>
+                  @if (confirming() === 'off:' + r.kind || note('kind:' + r.kind) || r.silenced) {
+                    <tr class="grid__more">
+                      <td [attr.colspan]="channels.length + 2">
+                        <div class="actions">
+                          @if (confirming() === 'off:' + r.kind) {
+                            <span class="note">Unticking the last channel turns this notice off, with its quiet hours.</span>
+                            <button class="button button--danger" type="button" (click)="turnOff(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Yes, turn it off</button>
+                            <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
+                          }
+                          @if (r.silenced) {
+                            <span class="note note--bad">An older setting mutes this notice even though channels are ticked.</span>
+                            <button class="button button--quiet" type="button" (click)="unmute(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Turn it back on</button>
+                          }
+                          @if (note('kind:' + r.kind); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (!note('load')) {
+          <p class="empty">Loading…</p>
+        }
+      </section>
+
+      <!-- Suppressions --------------------------------------------------------------------- -->
+      @if (admin()) {
+        <!-- What was sent lately: the outbox's newest, a stopped one with its retry -------------- -->
+        <section class="panel" aria-labelledby="n-delivery">
+          <div class="ch__h"><h2 class="panel__title" id="n-delivery">Delivery</h2><a class="lnk" routerLink="/admin/system/outbox">All of it <folio-icon name="arrow" /></a></div>
+          @if (sent(); as list) {
+            @if (list.length) {
+              <table class="table table--bare">
+                <thead><tr><th class="num">When</th><th>What</th><th>Status</th><th><span class="visually-hidden">Retry</span></th></tr></thead>
+                <tbody>
+                  @for (m of list; track m.messageId) {
+                    <tr>
+                      <td class="num">{{ m.occurredAt | date: 'd MMM, HH:mm' }}</td>
+                      <td>{{ eventName(m.type) }}@if (m.lastError) { <br /><small class="note">{{ m.lastError }}</small> }</td>
+                      <td><span [class]="'state ' + deliveryClass(m)">{{ deliveryLabel(m) }}</span></td>
+                      <td>@if (m.parkedAt) { <button class="button button--quiet button--small" type="button" (click)="retryDelivery(m.messageId)" [disabled]="busy() === 'retry:' + m.messageId"><folio-icon name="refresh" />Retry</button> }</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="note">Nothing has been sent yet.</p>
+            }
+          } @else {
+            <span class="skeleton ch__skel"></span>
+          }
+        </section>
+      }
+
+      <h2 class="setup__h">Setting up the channels</h2>
       <!-- Telegram ------------------------------------------------------------------------- -->
-      <section class="panel" aria-labelledby="n-telegram">
+      <section class="panel" id="setup-telegram" aria-labelledby="n-telegram">
         <div class="screen__head">
           <h2 class="panel__title" id="n-telegram">Telegram</h2>
           @if (settings(); as s) { <span class="state" [class.state--published]="!!s.telegramChatId">{{ s.telegramChatId ? 'Connected' : 'Not connected' }}</span> }
@@ -241,7 +370,7 @@ const POLL_MS = 3000;
       </section>
 
       <!-- The other channels ---------------------------------------------------------------- -->
-      <section class="panel" aria-labelledby="n-channels">
+      <section class="panel" id="setup-channels" aria-labelledby="n-channels">
         <h2 class="panel__title" id="n-channels">Email, SMS and web push</h2>
 
         @if (!settings() && !note('load')) {
@@ -336,97 +465,6 @@ const POLL_MS = 3000;
         }
       </section>
 
-      <!-- A test on each channel ------------------------------------------------------------ -->
-      <section class="panel" aria-labelledby="n-test">
-        <h2 class="panel__title" id="n-test">Send a test</h2>
-        <p class="field__help">A short notice, sent now on one channel, so you know it reaches you before a real one has to.</p>
-        <ul class="tests">
-          @for (c of channels; track c.key) {
-            <li class="tests__row">
-              <span class="tests__name">{{ c.label }}</span>
-              <button class="button button--quiet" type="button" (click)="sendTest(c.key)" [disabled]="busy() === 'test:' + c.key">{{ busy() === 'test:' + c.key ? 'Sending…' : 'Send a test' }}</button>
-              @if (note('test:' + c.key); as n) { <span class="note tests__note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-            </li>
-          }
-        </ul>
-      </section>
-
-      <!-- Kinds ---------------------------------------------------------------------------- -->
-      <section class="panel" aria-labelledby="n-kinds">
-        <h2 class="panel__title" id="n-kinds">What to tell me about</h2>
-        <p class="field__help">
-          Tick where each kind of notice should reach you; a kind with nothing ticked is not sent. During <strong>quiet hours</strong> a kind is held back,
-          except a failed build. Quiet hours are in the site’s time zone,
-          @if (timeZone(); as tz) { <strong>{{ tz }}</strong> } @else { as set in Site settings }
-          (<a routerLink="/admin/site">change it</a>).
-        </p>
-
-        @if (settings(); as s) {
-          <div class="grid-wrap">
-            <table class="table grid">
-              <thead>
-                <tr>
-                  <th scope="col">Notice</th>
-                  @for (c of channels; track c.key) {
-                    <th scope="col" class="grid__ch">{{ c.label }}
-                      @if (!carries(c.key)) { <br /><small class="note note--bad">{{ serverReady(c.key) === false ? 'not on the server' : 'not connected' }}</small> }
-                    </th>
-                  }
-                  <th scope="col">Quiet hours</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of rows(); track r.kind) {
-                  <tr>
-                    <th scope="row" class="grid__kind">
-                      <span class="grid__label">{{ r.label }}</span>
-                      @if (r.when) { <span class="field__help">{{ r.when }}</span> }
-                      @if (r.kind === 'WeeklyDigest') { <a class="field__help" routerLink="/admin/studio/copilot">See this week’s digest</a> }
-                    </th>
-                    @for (c of channels; track c.key) {
-                      <td class="grid__ch">
-                        <input type="checkbox" class="grid__tick" [checked]="r.draft.channels.includes(c.key)" (change)="toggle(r.kind, c.key, $event)"
-                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' by ' + c.label" />
-                      </td>
-                    }
-                    <td>
-                      <div class="quiet">
-                        <input class="input" type="time" [value]="r.draft.quietFrom" (change)="setQuiet(r.kind, 'quietFrom', asInput($event).value)"
-                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' quiet from'" />
-                        <span aria-hidden="true">–</span>
-                        <input class="input" type="time" [value]="r.draft.quietTo" (change)="setQuiet(r.kind, 'quietTo', asInput($event).value)"
-                          [disabled]="busy() === 'kind:' + r.kind" [attr.aria-label]="r.label + ' quiet to'" />
-                      </div>
-                    </td>
-                  </tr>
-                  @if (confirming() === 'off:' + r.kind || note('kind:' + r.kind) || r.silenced) {
-                    <tr class="grid__more">
-                      <td [attr.colspan]="channels.length + 2">
-                        <div class="actions">
-                          @if (confirming() === 'off:' + r.kind) {
-                            <span class="note">Unticking the last channel turns this notice off, with its quiet hours.</span>
-                            <button class="button button--danger" type="button" (click)="turnOff(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Yes, turn it off</button>
-                            <button class="button button--quiet" type="button" (click)="confirming.set(null)">Keep it</button>
-                          }
-                          @if (r.silenced) {
-                            <span class="note note--bad">An older setting mutes this notice even though channels are ticked.</span>
-                            <button class="button button--quiet" type="button" (click)="unmute(r.kind)" [disabled]="busy() === 'kind:' + r.kind">Turn it back on</button>
-                          }
-                          @if (note('kind:' + r.kind); as n) { <span class="note" [class.note--bad]="n.bad" [class.note--ok]="!n.bad" role="status">{{ n.text }}</span> }
-                        </div>
-                      </td>
-                    </tr>
-                  }
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else if (!note('load')) {
-          <p class="empty">Loading…</p>
-        }
-      </section>
-
-      <!-- Suppressions --------------------------------------------------------------------- -->
       <details class="panel supp" aria-labelledby="n-supp">
         <summary class="panel__title" id="n-supp">Addresses the site no longer emails <em class="note">for every portfolio on this installation</em></summary>
         <p class="field__help">Addresses nothing here writes to - the CV link included - because they bounced, complained or asked. Writing again to a dead address makes every later mail likelier to land in spam. This list is the installation’s, not this portfolio’s; it belongs with System › Delivery.</p>
@@ -490,6 +528,25 @@ const POLL_MS = 3000;
     </div>
   `,
   styles: `
+    /* The channels at a glance (the sheet, section 18). */
+    .ch__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .ch__aside { font-size: 13px; color: var(--folio-text-muted); }
+    .ch { display: grid; }
+    .ch__row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); }
+    .ch__row:first-child { border-block-start: 0; padding-block-start: 0; }
+    .ch__row:last-child { padding-block-end: 0; }
+    .ch__t { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid var(--folio-edge); border-radius: 8px; font-size: 16px; color: var(--folio-text-title); }
+    .ch__w { display: grid; min-inline-size: 0; }
+    .ch__w b { font-size: 14px; font-weight: 600; color: var(--folio-text-title); }
+    .ch__w span { font-size: 13px; color: var(--folio-text-muted); overflow-wrap: anywhere; }
+    .ch__a { display: flex; gap: 6px; }
+    .ch__skel { block-size: 96px; }
+    @container admin-screen (max-width: 600px) { .ch__row { grid-template-columns: 32px minmax(0, 1fr); } .ch__a { grid-column: 2; } }
+    .setup__h { margin: 12px 0 0; font-size: 16px; font-weight: 600; color: var(--folio-text-title); }
+    .table--bare { padding: 0; border: 0; border-radius: 0; }
+    .lnk { display: inline-flex; align-items: center; gap: 4px; min-block-size: 24px; font-size: 13.5px; font-weight: 600; color: var(--folio-accent); text-decoration: none; }
+    .lnk folio-icon { font-size: 14px; }
+    .lnk:hover { color: var(--folio-text-title); }
     .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--folio-space-3); }
     .step { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: var(--folio-space-2); align-items: start; }
     .step__mark { inline-size: 1.75rem; block-size: 1.75rem; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--folio-border); font-size: var(--folio-step--1); color: var(--folio-text-muted); }
@@ -536,6 +593,56 @@ export class NotificationsScreen {
   private readonly session = inject(AdminSession);
 
   readonly channels = CHANNELS;
+  private readonly system = inject(SystemApi);
+  private readonly access = inject(AccountAccess);
+  readonly admin = signal(false);
+  /** The outbox's newest messages, for an administrator: what went out and what stopped. */
+  readonly sent = signal<OutboxMessage[] | null>(null);
+  readonly eventName = eventName;
+
+  channelIcon(channel: string): IconName {
+    return channel === 'Telegram' ? 'telegram' : channel === 'Email' ? 'mail' : channel === 'Sms' ? 'phone' : 'bell';
+  }
+
+  /** One line per channel: whether it reaches you, and where, or what it still needs. */
+  channelLine(channel: string): string {
+    const s = this.settings();
+    if (this.serverReady(channel) === false) return 'Not set up on the server';
+    switch (channel) {
+      case 'Telegram': return s?.telegramChatId ? 'Connected to your chat' : 'Not connected yet';
+      case 'Email': return this.email() ? `Goes to ${this.email()}` : 'Goes to the address you sign in with';
+      case 'Sms': return s?.phoneNumber ? `Sends to ${s.phoneNumber}` : 'No number yet';
+      default: {
+        const n = s?.pushSubscriptions.length ?? 0;
+        return n ? `${n} ${n === 1 ? 'browser' : 'browsers'}` : 'No browser subscribed';
+      }
+    }
+  }
+
+  setUp(channel: string): void {
+    document.getElementById(channel === 'Telegram' ? 'setup-telegram' : 'setup-channels')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  deliveryLabel(m: OutboxMessage): string {
+    if (m.parkedAt) return 'Stopped';
+    if (m.processedAt) return 'Sent';
+    return m.attempts ? `Retrying · ${m.attempts}` : 'Waiting';
+  }
+
+  deliveryClass(m: OutboxMessage): string {
+    return m.parkedAt ? 'state--bad' : m.processedAt ? 'state--published' : 'state--scheduled';
+  }
+
+  async retryDelivery(id: string): Promise<void> {
+    this.busy.set('retry:' + id);
+    try { await firstValueFrom(this.system.retryOutbox(id)); } catch { /* the row stays stopped; the delivery screen says why */ }
+    finally { this.busy.set(null); }
+    await this.loadSent();
+  }
+
+  private async loadSent(): Promise<void> {
+    try { this.sent.set((await firstValueFrom(this.system.outbox('all', 1, 6))).items as OutboxMessage[]); } catch { this.sent.set([]); }
+  }
   readonly reasons = REASONS;
   readonly maxPush = MAX_PUSH;
   readonly maxDetail = MAX_DETAIL;
@@ -633,6 +740,7 @@ export class NotificationsScreen {
     });
     void this.loadSuppressions();
     void this.loadServer();
+    void this.access.check().then(a => { this.admin.set(a); if (a) void this.loadSent(); }, () => { /* no delivery card */ });
     inject(DestroyRef).onDestroy(() => this.stopLinking());
   }
 
