@@ -29,6 +29,8 @@ services:
       ConnectionStrings__Folio: "Data Source=/data/folio.db"
       Database__Provider: Sqlite
       Media__Root: /media
+      # The cookie-signing keys on the data volume: without it every redeploy signs everybody out.
+      DataProtection__KeysPath: /data/keys
 
       # StartupPreflight refuses to start in Production unless these are real. That refusal is the
       # feature: each one is silent in development and expensive on the day it is wrong.

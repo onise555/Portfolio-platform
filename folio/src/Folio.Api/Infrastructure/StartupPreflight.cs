@@ -105,6 +105,11 @@ public static class StartupPreflight
                         + "the working directory. In a container that is usually not the mounted "
                         + "volume, and the files disappear with the container.");
 
+        if (string.IsNullOrWhiteSpace(config["DataProtection:KeysPath"]))
+            notices.Add("DataProtection:KeysPath is empty, so the keys that sign the sign-in cookie "
+                        + "live in the container and every redeploy signs everybody out. Point it "
+                        + "at a directory on the data volume.");
+
         var email = app.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
         if (string.IsNullOrWhiteSpace(email.Host))
             notices.Add("Email is not configured, so any notification routed to email is parked "

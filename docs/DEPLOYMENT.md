@@ -136,6 +136,7 @@ that differ per environment:
 | `Cors:Origins` | the real front-end origin, not localhost:4200 |
 | `ForwardedHeaders:KnownProxies` | the proxy's address; empty means forwarded headers are ignored |
 | `Media:Root` | the mounted volume |
+| `DataProtection:KeysPath` | a directory on the data volume for the keys that sign the sign-in cookie; unset, they live in the container and every redeploy signs everybody out |
 | `Serilog:WriteTo` | file sink path on the volume, or stdout only if the platform collects it |
 | `Turnstile:SecretKey`, `Turnstile:SiteKey` | the human check on the two public forms; both or neither - a secret without the site key refuses every form, and the preflight will not start |
 
@@ -210,6 +211,25 @@ hiccuped, which turns a brief outage into a crash loop.
 7. Verify `/healthz/ready`, then a full page fetch through the proxy - not against the container
    directly, because that skips exactly the forwarded-header path most likely to be wrong.
 
+## 7a. The local host
+
+Before a server, the whole shape runs on one machine in `deploy/local/`: the API image, the site
+image (`folio-app/Dockerfile`, the server render and the browser bundle as one Node process),
+and Caddy in front with TLS from its own local authority - nothing is installed into the machine's
+trust store, so the browser warns once. The routing is section 2's table.
+
+```
+docker compose -f deploy/local/docker-compose.yml up -d --build
+docker compose -f deploy/local/docker-compose.yml exec api /app/migrate --connection "Data Source=/data/folio.db"
+```
+
+Then `https://127.0.0.1:8443/admin` offers to set the site up (section 7, step 6). The address is
+`127.0.0.1` and not `localhost` because the preflight refuses a localhost origin in Production, as
+it should on a server; an address is not a domain, so passkeys cannot work here and passwords do.
+Telegram and email switch on when `folio/secrets.local.env` exists - the integrations script writes
+it in the key format the API reads. The database starts empty: the development and verify
+databases are never read.
+
 ## 8. Backups
 
 The database file and the media directory, together, as one snapshot - restoring one without the
@@ -233,8 +253,6 @@ schema the deploy changed.
 ## 10. What is still missing before this is a deployment rather than a plan
 
 - **A host.** Section 7, step 1. This is now the only thing genuinely in the way.
-- **No SSR front end.** The Angular app is at one route, so what deploys today is the API and the
-  OpenAPI page.
 - **No fonts.** `folio-app/public/fonts/` does not exist, so `typography.css` falls back to
   `local()` and most visitors see Georgia and system-ui rather than the pair the design chose.
 - **Telemetry has nowhere to go.** OpenTelemetry is wired and exports only when an OTLP endpoint

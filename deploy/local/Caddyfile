@@ -1,0 +1,47 @@
+# The reverse proxy for the local host: TLS, compression, and the routing table in
+# DEPLOYMENT.md §2 - /api/ and /media/ and the crawler files to the API, everything else to the
+# site. The certificate comes from Caddy's own local authority, so the browser warns once; nothing
+# is installed into this machine's trust store.
+
+{
+	# The address is an IP, so there is no public certificate to fetch and no port 80 to redirect from.
+	auto_https disable_redirects
+	local_certs
+	# A request to an address carries no server name, so the handshake names the certificate here.
+	default_sni 127.0.0.1
+}
+
+https://127.0.0.1:8443 {
+	tls internal
+	encode zstd gzip
+
+	# The API's own prefixes and files, passed through as they are. The health routes are not
+	# among them: they are for whoever runs the host, asked on the API directly.
+	@api path /api/* /media/* /robots.txt
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	# Where a crawler and an agent look for them, rewritten to the portfolio this host shows.
+	handle /sitemap.xml {
+		rewrite * /api/v1/public/portfolios/onise/sitemap.xml
+		reverse_proxy api:8080
+	}
+	handle /video-sitemap.xml {
+		rewrite * /api/v1/public/portfolios/onise/video-sitemap.xml
+		reverse_proxy api:8080
+	}
+	handle /llms.txt {
+		rewrite * /api/v1/public/portfolios/onise/llms.txt
+		reverse_proxy api:8080
+	}
+	handle /llms-full.txt {
+		rewrite * /api/v1/public/portfolios/onise/llms-full.txt
+		reverse_proxy api:8080
+	}
+
+	# Everything else is the site - the share link /s/{token} included.
+	handle {
+		reverse_proxy web:4000
+	}
+}

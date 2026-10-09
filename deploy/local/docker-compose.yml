@@ -1,0 +1,96 @@
+# Folio, hosted on this machine the way a server would host it: the Production environment, the
+# API and the site as their own images, a reverse proxy with TLS in front, and an empty database
+# on its own volume. Nothing here reads the development database or the verify database.
+#
+#   docker compose -f deploy/local/docker-compose.yml up -d --build
+#   docker compose -f deploy/local/docker-compose.yml exec api /app/migrate --connection "Data Source=/data/folio.db"
+#   then open https://127.0.0.1:8443/admin - the first visit offers to set the site up.
+#
+# Why 127.0.0.1 and not localhost: in Production the API refuses to start with a localhost origin
+# (StartupPreflight), because on a real host that default is a mistake. An address is not a
+# domain, so passkeys cannot work here; password sign-in does. The real host changes these four
+# values and nothing else.
+
+name: folio-local
+
+services:
+  api:
+    build:
+      context: ../../folio
+      dockerfile: Dockerfile
+    image: folio-api:local
+    restart: unless-stopped
+    volumes:
+      - folio-data:/data
+      - folio-media:/media
+    # Telegram and email, once folio/scripts/test-integrations.ps1 has written them; without the
+    # file each channel is off, which the API reports at start and otherwise tolerates.
+    env_file:
+      - path: ../../folio/secrets.local.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Folio: "Data Source=/data/folio.db"
+      Database__Provider: Sqlite
+      Media__Root: /media
+      # The cookie-signing keys on the data volume, so rebuilding the image keeps everyone signed in.
+      DataProtection__KeysPath: /data/keys
+      Passkeys__ServerDomain: "127.0.0.1"
+      Passkeys__Origins__0: "https://127.0.0.1:8443"
+      Cors__Origins__0: "https://127.0.0.1:8443"
+      # The proxy's fixed address on the network below: forwarded headers from anywhere else are ignored.
+      ForwardedHeaders__KnownProxies__0: "172.30.0.10"
+    networks:
+      folio:
+        ipv4_address: 172.30.0.20
+
+  web:
+    build:
+      context: ../../folio-app
+      dockerfile: Dockerfile
+    image: folio-web:local
+    restart: unless-stopped
+    environment:
+      PORT: "4000"
+      # The server render asks the API inside this network, never through the proxy.
+      FOLIO_API_ORIGIN: "http://api:8080"
+      # Angular renders only for hosts it was told about (an unknown Host header falls back to the
+      # browser, and will be refused outright in a later Angular), and builds the page's own address
+      # from the proxy's forwarded headers - only the proxy can reach this container.
+      NG_ALLOWED_HOSTS: "127.0.0.1"
+      NG_TRUST_PROXY_HEADERS: "x-forwarded-host,x-forwarded-proto,x-forwarded-for"
+    depends_on:
+      - api
+    networks:
+      folio:
+        ipv4_address: 172.30.0.30
+
+  proxy:
+    image: caddy:2.8
+    restart: unless-stopped
+    # Bound to the loopback: this machine reaches it, the network it is on does not.
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - web
+    networks:
+      folio:
+        ipv4_address: 172.30.0.10
+
+networks:
+  folio:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  folio-data:
+  folio-media:
+  caddy-data:
+  caddy-config:

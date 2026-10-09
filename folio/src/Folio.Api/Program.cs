@@ -10,6 +10,7 @@ using Folio.Infrastructure.Content;
 using Folio.Infrastructure.Outbox;
 using Folio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,14 @@ try
     // effect at once. SameSite=Strict is also the current CSRF defence for state-changing calls.
     // The header the double-submit token travels in. Named for the convention Angular's own
     // HttpClient already implements, so the SPA needs no interceptor of its own.
+    // The keys that sign the sign-in and antiforgery cookies, on the volume when the host names
+    // one. Without it they live in the container's home and every redeploy signs everybody out;
+    // the preflight says so outside Development.
+    if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+        builder.Services.AddDataProtection()
+            .SetApplicationName("Folio")
+            .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
     builder.Services.AddAntiforgery(options =>
     {
         options.HeaderName = AntiforgeryMiddleware.HeaderName;
