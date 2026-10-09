@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand, Icon } from 'design';
@@ -7,7 +8,7 @@ import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { Media } from '../media/media';
 import {
-  AVAILABILITY, EMPLOYMENT, PROFICIENCY, SECTION_TITLES, SKILL_LEVEL, brandKey, label, paragraphs, period, socialName
+  AVAILABILITY, EMPLOYMENT, PROFICIENCY, SECTION_TITLES, SKILL_LEVEL, brandKey, employmentOf, label, orgBrand, orgLetters, paragraphs, period, socialName
 } from '../sections/labels';
 import { PageState } from './page-state';
 import { TPipe } from '../copy-pipe';
@@ -42,7 +43,7 @@ function month(iso: string | null | undefined): string {
  */
 @Component({
   selector: 'folio-about',
-  imports: [RouterLink, Icon, Brand, Media, PageState, TPipe],
+  imports: [RouterLink, NgTemplateOutlet, Icon, Brand, Media, PageState, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (site.portfolio(); as p) {
@@ -79,7 +80,11 @@ function month(iso: string | null | undefined): string {
 
           @for (s of sections(); track s.kind) {
             <section class="sec" [id]="s.id" [attr.aria-labelledby]="s.id + '-title'">
-              <h2 class="sec__title" [id]="s.id + '-title'">{{ s.title }}</h2>
+              <header class="sec__h">
+                <h2 class="sec__title" [id]="s.id + '-title'">{{ s.title }}</h2>
+                @if (secMeta(s.kind); as m) { <span class="meta">{{ m }}</span> }
+                @if (s.kind === 'Testimonials') { <a class="sec__more" routerLink="/contact" [queryParams]="site.carried()">{{ 'Leave one' | t }} <folio-icon name="arrow" /></a> }
+              </header>
 
               @switch (s.kind) {
                 @case ('Experience') {
@@ -87,7 +92,7 @@ function month(iso: string | null | undefined): string {
                     @for (e of experience(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ period(e.start, e.end) }}</span>
-                        @if (e.logo) { <span class="tile tile--img"><folio-media [ref]="e.logo" sizes="40px" /></span> } @else { <span class="tile" aria-hidden="true">{{ letter(e.company) }}</span> }
+                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.company }" />
                         <div class="tl__body">
                           <b>{{ e.role }}</b>
                           <span class="tl__co">
@@ -108,7 +113,7 @@ function month(iso: string | null | undefined): string {
                     @for (e of education(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ period(e.start, e.end) }}</span>
-                        @if (e.logo) { <span class="tile tile--img"><folio-media [ref]="e.logo" sizes="40px" /></span> } @else { <span class="tile" aria-hidden="true">{{ letter(e.institution) }}</span> }
+                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: e.logo, name: e.institution }" />
                         <div class="tl__body"><b>{{ e.program }}</b><span class="tl__co">{{ e.institution }}</span>@if (e.description) { <p>{{ e.description }}</p> }</div>
                       </li>
                     }
@@ -119,7 +124,7 @@ function month(iso: string | null | undefined): string {
                     @for (c of certificates(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ month(c.issuedOn) }}</span>
-                        @if (c.image) { <span class="tile tile--img"><folio-media [ref]="c.image" sizes="40px" /></span> } @else { <span class="tile" aria-hidden="true">{{ letter(c.issuer) }}</span> }
+                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: c.image, name: c.issuer }" />
                         <div class="tl__body">
                           <b>@if (c.credentialUrl) { <a [href]="c.credentialUrl" rel="noopener" target="_blank">{{ c.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ c.title }} }</b>
                           <span class="tl__co">{{ c.issuer }}</span>
@@ -133,10 +138,10 @@ function month(iso: string | null | undefined): string {
                     @for (a of site.awards(); track $index) {
                       <li class="tl__row">
                         <span class="tl__date">{{ month(a.receivedOn) }}</span>
-                        <span class="tile tile--icon" aria-hidden="true"><folio-icon name="award" /></span>
+                        <ng-container *ngTemplateOutlet="tile; context: { $implicit: null, name: a.issuer }" />
                         <div class="tl__body">
                           <b>@if (a.url) { <a [href]="a.url" rel="noopener" target="_blank">{{ a.title }} <folio-icon class="ext" name="external" /></a> } @else { {{ a.title }} }</b>
-                          <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>{{ 'for' | t }} <a [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }}</a></span> }</span>
+                          <span class="tl__co">{{ a.issuer }}@if (a.workTitle) { <span>{{ 'for' | t }} <a class="tl__lnk" [routerLink]="['/work', a.workSlug]" [queryParams]="site.carried()">{{ a.workTitle }} <folio-icon name="arrow" /></a></span> }</span>
                           @if (a.note) { <p>{{ a.note }}</p> }
                         </div>
                       </li>
@@ -154,7 +159,7 @@ function month(iso: string | null | undefined): string {
                               <folio-brand [icon]="s.icon" [mark]="s.mark" [name]="s.name" />
                               <span class="skill__words">
                                 <b>{{ s.name }}</b>
-                                <span class="meta">{{ s.level }}@if (s.proof.length) { · @for (w of s.proof; track w.slug; let last = $last) {<a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a>@if (!last) {, }} }</span>
+                                <span class="skill__meta">{{ s.level }}@if (s.proof.length) { · @for (w of s.proof; track w.slug; let last = $last) {<a [routerLink]="['/work', w.slug]" [queryParams]="site.carried()">{{ w.title }}</a>@if (!last) {, }} }</span>
                               </span>
                             </li>
                           }
@@ -165,7 +170,7 @@ function month(iso: string | null | undefined): string {
                 }
                 @case ('Languages') {
                   <ul class="langs">
-                    @for (l of p.languages; track l.name) { <li><b>{{ l.name }}</b><span class="meta">{{ proficiency(l.proficiency) }}</span></li> }
+                    @for (l of p.languages; track l.name) { <li><span>{{ l.name }}</span><span class="meta">{{ proficiency(l.proficiency) }}</span></li> }
                   </ul>
                 }
                 @case ('Testimonials') {
@@ -180,7 +185,6 @@ function month(iso: string | null | undefined): string {
                       </figure>
                     }
                   </div>
-                  <a class="folio-link" routerLink="/contact" [queryParams]="site.carried()">{{ 'Leave a reference' | t }} <folio-icon name="arrow" /></a>
                 }
                 @case ('Contact') {
                   <div class="contact">
@@ -205,16 +209,30 @@ function month(iso: string | null | undefined): string {
     } @else {
       <div class="folio-container"><folio-page-state [problem]="site.problem()" loading="Loading the profile…" unreadable="The profile could not be read just now." shape="profile" /></div>
     }
+
+    <ng-template #tile let-logo let-name="name">
+      @if (logo) {
+        <span class="tile tile--img" aria-hidden="true"><folio-media [ref]="logo" sizes="36px" crop="1 / 1" /></span>
+      } @else if (brandOf(name); as b) {
+        <folio-brand class="tile tile--brand" [icon]="b" [name]="name" />
+      } @else {
+        <span class="tile tile--t" aria-hidden="true">{{ lettersOf(name) }}</span>
+      }
+    </ng-template>
   `,
   styles: `
     :host { display: block; padding-block-end: 24px; }
 
-    .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px 20px; }
-    @media (min-width: 960px) { .head { padding-block: 32px 24px; } }
-    .head__title { margin: 0; font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--folio-text-title); }
+    /* The sheet's About: the title at the h1, then the side (300, sticky) and the main column, 48
+       apart; one column to 900, the side a row of the portrait and the facts. */
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 32px 0; }
+    @media (max-width: 600px) { .head { padding-block-start: 16px; } }
+    .head__title { margin: 0; font-size: var(--folio-type-h1); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; color: var(--folio-text-title); }
 
-    .about { display: grid; gap: 24px; align-items: start; }
-    @media (min-width: 960px) { .about { grid-template-columns: 320px minmax(0, 1fr); gap: 56px; } }
+    .about { display: grid; gap: 20px; align-items: start; padding-block: 20px 72px; }
+    @media (max-width: 600px) { .about { padding-block: 12px 56px; } }
+    @media (min-width: 901px) { .about { grid-template-columns: 300px minmax(0, 1fr); gap: 48px; } }
+    @media (min-width: 601px) and (max-width: 900px) { .side { grid-template-columns: 176px minmax(0, 1fr); gap: 16px; align-items: start; } }
 
     /* ---- the side: the portrait card and the facts card ------------------------------------- */
     .side { display: grid; gap: 16px; align-items: start; }
@@ -228,7 +246,8 @@ function month(iso: string | null | undefined): string {
         gap: 10px 14px; padding: 14px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface);
       }
     }
-    @media (min-width: 960px) { .side { position: sticky; inset-block-start: calc(var(--folio-header-height) + 24px); } }
+    /* Beside a long main column the side stays in view, so its column is never an empty strip. */
+    @media (min-width: 901px) { .side { position: sticky; inset-block-start: calc(var(--folio-header-height) + 24px); } }
     .pcard { inline-size: 100%; max-inline-size: 320px; padding: 8px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); box-shadow: var(--folio-shadow-card); }
     @media (max-width: 599.98px) { .pcard { grid-area: pic; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } .pcard__img { border-radius: 10px; } }
     .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
@@ -238,9 +257,8 @@ function month(iso: string | null | undefined): string {
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
     /* The facts card: label and value, one row each. */
-    .facts { display: grid; gap: 10px; margin: 0; padding: 16px 18px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); min-inline-size: 0; }
-    @media (min-width: 600px) { .facts { padding: 20px 22px; } }
-    .facts div { display: grid; grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); gap: 10px; font-size: 0.9375rem; }
+    .facts { display: grid; gap: 10px; inline-size: 100%; margin: 0; padding: 18px 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); min-inline-size: 0; }
+    .facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; font-size: 0.90625rem; line-height: 1.55; }
     @media (max-width: 599.98px) {
       .facts { display: contents; }
       .facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 0.875rem; }
@@ -250,8 +268,9 @@ function month(iso: string | null | undefined): string {
       /* One hairline across the card above where and since, unbroken by the column gap. */
       .side::after { content: ''; grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--folio-border); margin-top: -5px; pointer-events: none; }
     }
-    /* The third level of the sheet's hierarchy: mono meta, the same as the case study's facts. */
-    .facts dt { font-family: var(--folio-font-mono); font-size: 0.75rem; line-height: 1.5; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    /* The sheet: the label in the faint ink beside the fact; on a phone the label in mono over it. */
+    .facts dt { color: var(--folio-text-faint); }
+    @media (max-width: 599.98px) { .facts dt { font-family: var(--folio-font-mono); font-size: 0.71875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); } }
     .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
     .facts__status { display: flex; align-items: baseline; gap: 8px; }
     .facts__status .dot { flex: none; transform: translateY(-1px); }
@@ -260,33 +279,46 @@ function month(iso: string | null | undefined): string {
 
     /* ---- the main column ------------------------------------------------------------------- */
     /* The main column: the bio as a lead on the paper, then every section a card, 20px apart. */
-    .main { display: grid; gap: 20px; min-inline-size: 0; }
+    .main { display: grid; gap: 16px; min-inline-size: 0; }
+    @media (max-width: 600px) { .main { gap: 12px; } }
     .bio { display: grid; gap: 14px; padding-block: 4px 12px; }
-    .bio p { margin: 0; max-inline-size: 58ch; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.5; color: var(--folio-text); text-wrap: pretty; }
-    .sec { display: grid; gap: 18px; padding: 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); min-inline-size: 0; }
-    @media (min-width: 600px) { .sec { padding: 24px 28px; gap: 20px; border-radius: 16px; } }
-    .sec__title { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
-    .meta { font-family: var(--folio-font-mono); font-size: 0.75rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
-    .meta a { color: var(--folio-text-muted); text-decoration: none; text-transform: none; letter-spacing: 0; font-family: var(--folio-font-text); font-size: 0.8125rem; font-weight: 500; }
-    .meta a:hover { color: var(--folio-text-title); }
+    .bio p { margin: 0; max-inline-size: 56ch; font-size: 1.3125rem; line-height: 1.5; color: var(--folio-text); text-wrap: pretty; }
+    @media (max-width: 600px) { .bio { padding-block: 8px 4px; } .bio p { font-size: 1.125rem; } }
+    /* A section: the sheet's .asec - 26/28 inside a hairline at 16 (20 at 14 on a phone). */
+    .sec { display: grid; gap: 18px; padding: 26px 28px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); scroll-margin-block-start: calc(var(--folio-header-height) + 16px); min-inline-size: 0; }
+    @media (max-width: 600px) { .sec { padding: 20px; gap: 14px; border-radius: 14px; } }
+    .sec__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+    .sec__title { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--folio-text-title); }
+    .sec__more { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 600; color: var(--folio-accent); text-decoration: none; }
+    .sec__more folio-icon { inline-size: 16px; block-size: 16px; transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .sec__more:hover { color: var(--folio-text-title); } .sec__more:hover folio-icon { translate: 3px 0; }
+    .sec__more:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: 4px; }
+    .meta { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
 
     /* ---- the timeline: dates, a mark, the words ------------------------------------------- */
     .tl { display: grid; margin: 0; padding: 0; list-style: none; }
-    .tl__row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 14px; padding: 16px 0; border-block-start: 1px solid var(--folio-border); align-items: start; }
+    /* The timeline: the sheet's .tl__r - the date (104), the tile (36), the words; on a phone the
+       tile beside the date over the words. */
+    .tl__row { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; padding: 14px 0; border-block-start: 1px solid var(--folio-border); align-items: start; }
     .tl__row:first-child { border-block-start: 0; padding-block-start: 0; }
-    @media (min-width: 700px) { .tl__row { grid-template-columns: 7.5rem 40px minmax(0, 1fr); gap: 16px; padding: 18px 0; } }
-    .tl__date { grid-column: 2; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: 0.04em; color: var(--folio-text-faint); white-space: nowrap; padding-block-start: 2px; }
-    @media (min-width: 700px) { .tl__date { grid-column: 1; grid-row: 1; padding-block-start: 11px; } }
-    .tile { grid-column: 1; grid-row: 1 / span 2; display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-muted); font-weight: 600; font-size: 0.9375rem; overflow: hidden; }
-    @media (min-width: 700px) { .tile { grid-column: 2; grid-row: 1; } }
+    .tl__row:last-child { padding-block-end: 0; }
+    @media (min-width: 601px) { .tl__row { grid-template-columns: 104px 36px minmax(0, 1fr); gap: 16px; padding: 16px 0; } }
+    .tl__date { grid-column: 2; grid-row: 1; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: 0.02em; color: var(--folio-text-faint); white-space: nowrap; }
+    @media (min-width: 601px) { .tl__date { grid-column: 1; padding-block-start: 9px; } }
+    .tile { grid-column: 1; grid-row: 1 / span 2; display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--folio-edge); border-radius: 9px; background: var(--folio-surface); color: var(--folio-text-title); overflow: hidden; --brand-size: 36px; --brand-radius: 9px; }
+    @media (min-width: 601px) { .tile { grid-column: 2; grid-row: 1; } }
+    .tile--t { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; }
     .tile--img folio-media { inline-size: 100%; block-size: 100%; } .tile--img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .tile--icon folio-icon { inline-size: 18px; block-size: 18px; color: var(--folio-text-title); }
-    .tl__body { grid-column: 2; display: grid; gap: 4px; min-inline-size: 0; }
-    @media (min-width: 700px) { .tl__body { grid-column: 3; grid-row: 1; } }
-    .tl__body > b { font-size: 1.0625rem; font-weight: 600; color: var(--folio-text-title); line-height: 1.3; }
+    .tl__body { grid-column: 2; grid-row: 2; display: grid; gap: 3px; min-inline-size: 0; }
+    @media (min-width: 601px) { .tl__body { grid-column: 3; grid-row: 1; } }
+    .tl__body > b { font-size: 1rem; font-weight: 600; color: var(--folio-text-title); line-height: 1.3; }
     .tl__body > b a { color: inherit; text-decoration: none; } .tl__body > b a:hover { color: var(--folio-accent); }
     .ext { inline-size: 14px; block-size: 14px; vertical-align: -1px; color: var(--folio-text-faint); }
-    .tl__co { font-size: 0.9375rem; color: var(--folio-text-muted); }
+    .tl__co { font-size: 0.90625rem; color: var(--folio-text-muted); }
+    .tl__co .tl__lnk { display: inline-flex; align-items: center; gap: 4px; color: var(--folio-accent); font-weight: 600; }
+    .tl__co .tl__lnk folio-icon { inline-size: 14px; block-size: 14px; transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .tl__co .tl__lnk:hover { color: var(--folio-text-title); } .tl__co .tl__lnk:hover folio-icon { translate: 3px 0; }
     .tl__co a { color: var(--folio-text-muted); font-weight: 500; text-decoration: none; } .tl__co a:hover { color: var(--folio-text-title); }
     .tl__co > span::before { content: '·'; margin-inline: 8px; color: var(--folio-text-faint); }
     .tl__body p { margin: 4px 0 0; max-inline-size: 60ch; font-size: 0.9375rem; line-height: 1.55; color: var(--folio-text); }
@@ -294,28 +326,34 @@ function month(iso: string | null | undefined): string {
     .tl__points li::marker { color: var(--folio-text-faint); }
 
     /* ---- skills: tiles in two groups ------------------------------------------------------- */
-    .skills { display: grid; gap: 24px; }
-    .skills__group { display: grid; gap: 12px; }
-    .skills__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
-    @media (min-width: 600px) { .skills__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 1100px) { .skills__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    .skill { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--folio-border); border-radius: 12px; background: var(--folio-surface); min-inline-size: 0; --brand-size: 36px; --brand-radius: 9px; }
-    .skill folio-brand { border: 0; background: var(--folio-raised); }
-    .skill__words { display: grid; gap: 2px; min-inline-size: 0; }
-    .skill__words b { font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
-    .skill__words .meta { font-size: 0.6875rem; overflow-wrap: anywhere; }
+    /* Skills: the sheet's tiles, three to a row (two to 900, one on a phone), 8 apart. */
+    .skills { display: grid; gap: 20px; }
+    .skills__group { display: grid; gap: 10px; }
+    .skills__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+    @media (max-width: 900px) { .skills__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .skills__grid { grid-template-columns: minmax(0, 1fr); } }
+    .skill { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border: 1px solid var(--folio-border); border-radius: 12px; background: var(--folio-bg); min-inline-size: 0; --brand-size: 32px; --brand-radius: 8px; transition: border-color var(--folio-duration-small) var(--folio-ease); }
+    .skill:hover { border-color: var(--folio-control); }
+    .skill folio-brand { flex: none; }
+    .skill__words { display: grid; min-inline-size: 0; }
+    .skill__words b { font-size: 0.90625rem; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); }
+    .skill__meta { display: block; margin-block-start: 3px; font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); line-height: 1.35; color: var(--folio-text-faint); overflow-wrap: anywhere; }
+    .skill__meta a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
+    .skill__meta a:hover { color: var(--folio-accent); }
 
-    .langs { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
-    .langs li { display: inline-flex; align-items: center; gap: 8px; block-size: 40px; padding: 0 14px; border: 1px solid var(--folio-border); border-radius: 10px; background: var(--folio-surface); }
-    .langs b { font-size: 0.9375rem; font-weight: 500; color: var(--folio-text-title); }
-    .langs .meta { font-size: 0.6875rem; }
+    /* Languages: the sheet's rows - the language, its level in mono at the right, a hairline between. */
+    .langs { display: grid; margin: 0; padding: 0; list-style: none; }
+    .langs li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; border-block-start: 1px solid var(--folio-border); font-size: 0.9375rem; font-weight: 500; color: var(--folio-text-title); }
+    .langs li:first-child { border-block-start: 0; padding-block-start: 0; }
+    .langs li:last-child { padding-block-end: 0; }
 
     /* ---- references: cards ----------------------------------------------------------------- */
-    .refs { display: grid; gap: 14px; }
-    @media (min-width: 700px) { .refs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 1100px) { .refs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    .ref { display: grid; gap: 16px; align-content: space-between; margin: 0; padding: 20px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-card); background: var(--folio-surface); }
-    .ref blockquote { margin: 0; } .ref blockquote p { margin: 0; font-size: 1.0625rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; }
+    .refs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .refs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .refs { grid-template-columns: minmax(0, 1fr); } }
+    .ref { display: grid; gap: 16px; align-content: space-between; margin: 0; padding: 20px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-bg); }
+    @media (max-width: 600px) { .ref { padding: 16px; } }
+    .ref blockquote { margin: 0; } .ref blockquote p { margin: 0; font-size: 1.03125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; color: var(--folio-text-title); text-wrap: pretty; }
     .ref blockquote p::before { content: '“'; } .ref blockquote p::after { content: '”'; }
     .who { display: flex; align-items: center; gap: 12px; }
     .who__avatar { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; background: var(--folio-raised); color: var(--folio-text-title); font-weight: 600; font-size: 0.75rem; flex: none; }
@@ -326,7 +364,8 @@ function month(iso: string | null | undefined): string {
 
     /* ---- contact --------------------------------------------------------------------------- */
     .contact { display: grid; gap: 16px; justify-items: start; }
-    .contact__mail { font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem); font-weight: 500; letter-spacing: -0.02em; color: var(--folio-text-title); text-decoration: none; overflow-wrap: anywhere; }
+    .contact__mail { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.3; color: var(--folio-text-title); text-decoration: none; overflow-wrap: anywhere; }
+    @media (max-width: 600px) { .contact__mail { font-size: 1.375rem; } }
     .contact__mail:hover { color: var(--folio-accent); }
     .contact__social { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
     .contact__tile { display: block; border-radius: var(--folio-radius-tile); }
@@ -341,6 +380,25 @@ export class About {
 
   period = period;
   month = month;
+  brandOf = orgBrand;
+  lettersOf = orgLetters;
+
+  /** What a section counts, in its head: "3 roles · 7 years", "9 · grouped by use". */
+  secMeta(kind: SectionKind): string | null {
+    if (kind === 'Experience') {
+      const rows = this.experience();
+      if (!rows.length) return null;
+      const first = rows.map(e => e.start).filter(Boolean).sort()[0];
+      const years = first ? new Date().getFullYear() - Number(first.slice(0, 4)) : 0;
+      const roles = `${rows.length} ${copy(rows.length === 1 ? 'role' : 'roles')}`;
+      return years > 0 ? `${roles} · ${years} ${copy(years === 1 ? 'year' : 'years')}` : roles;
+    }
+    if (kind === 'Skills') {
+      const n = this.skillGroups().reduce((sum, g) => sum + g.items.length, 0);
+      return n ? `${n} · ${copy('grouped by use')}` : null;
+    }
+    return null;
+  }
 
   readonly portrait = computed<MediaRef | null>(() => {
     const p = this.site.portfolio();
@@ -380,7 +438,7 @@ export class About {
 
   readonly experience = computed(() =>
     (this.site.portfolio()?.experience ?? []).filter(e => this.site.shows(e.disciplineIds)).map(e => ({
-      ...e, kind: label(EMPLOYMENT, e.type), logo: this.media(e.logoId), highlights: e.highlights ?? []
+      ...e, kind: employmentOf(e.type, e.company), logo: this.media(e.logoId), highlights: e.highlights ?? []
     })));
 
   readonly education = computed(() =>

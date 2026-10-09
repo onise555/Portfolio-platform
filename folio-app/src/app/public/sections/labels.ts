@@ -1,4 +1,5 @@
 import type { IconName } from 'design';
+import { brandKeyOf, isKnownBrandKey } from 'design';
 import { AudienceLens, SectionKind } from '../../core/api/models';
 import { copy, copyLanguage } from '../copy';
 
@@ -178,6 +179,28 @@ export function workMeta(item: { facets: readonly string[]; facts?: readonly str
   const length = workLength(item.facts);
   const year = (item.publishedAt ?? item.start ?? '').slice(0, 4) || null;
   return [workKind(item.facets), length ?? year, length ? null : practice ?? null].filter((m): m is string => !!m).join(' · ');
+}
+
+/**
+ * An employer, a school or an issuer as a tile: the brand's mark when its name is a brand the
+ * site draws ("Microsoft", "Unity"), else its initials - "TSU", "TS", "LD" - never one letter
+ * that says nothing.
+ */
+export function orgBrand(name: string | null | undefined): string | null {
+  const key = brandKeyOf(name ?? '');
+  return key && isKnownBrandKey(key) ? key : null;
+}
+export function orgLetters(name: string | null | undefined): string {
+  const words = (name ?? '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const caps = words.filter(w => /^[\p{Lu}\p{N}]/u.test(w));
+  const pick = caps.length > 1 ? caps : words;
+  return (pick.length > 1 ? pick.slice(0, 3).map(w => w[0]).join('') : (pick[0] ?? '').slice(0, 2)).toUpperCase() || '·';
+}
+
+/** The kind of work beside the employer - not when the employer is that kind ("Freelance · Freelance"). */
+export function employmentOf(type: string | null | undefined, company?: string | null): string | null {
+  const kind = label(EMPLOYMENT, type);
+  return kind && kind.toLowerCase() !== (company ?? '').trim().toLowerCase() ? kind : null;
 }
 
 /** A work item's facets as icon + label pairs, for a card's meta row. */

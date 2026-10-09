@@ -1,13 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Brand, Icon, brandKeyOf } from 'design';
+import { Brand, Icon } from 'design';
 import { MediaRef, PublicPortfolio, SectionKind } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { TPipe } from '../copy-pipe';
 import { copy } from '../copy';
 import { Media } from '../media/media';
-import { EMPLOYMENT, PROFICIENCY, label, period } from './labels';
+import { PROFICIENCY, employmentOf, label, orgBrand, orgLetters, period } from './labels';
 
 /** One line of a card: a mark, the words, the date. */
 interface Row { key: string; title: string; line: string; date: string; mark: MediaRef | null; brand: string | null; letters: string; name: string }
@@ -214,10 +214,10 @@ export class ProfileBento {
   readonly experienceTotal = computed(() => this.experienceAll().length);
   readonly experience = computed<Row[]>(() => (this.site.language(), this.experienceAll()).slice(0, 3).map((e, i) => ({
     key: 'e' + i, title: e.role, name: e.company,
-    line: [e.company, label(EMPLOYMENT, e.type)].filter(Boolean).join(' · '),
+    line: [e.company, employmentOf(e.type, e.company)].filter(Boolean).join(' · '),
     date: period(e.start, e.end),
     mark: e.logoId ? this.site.media().get(e.logoId) ?? null : null,
-    brand: brandKeyOf(e.company), letters: this.letters(e.company)
+    brand: orgBrand(e.company), letters: orgLetters(e.company)
   })));
 
   /** Education, certificates and awards in one card: the first of each the owner shows, then the rest up to three. */
@@ -226,17 +226,17 @@ export class ProfileBento {
     const p = this.portfolio();
     const edu = this.has('Education') ? p.education.filter(e => this.site.shows(e.disciplineIds)).map((e, i) => ({
       key: 'd' + i, title: e.program, name: e.institution, line: e.institution, date: period(e.start, e.end),
-      mark: e.logoId ? this.site.media().get(e.logoId) ?? null : null, brand: brandKeyOf(e.institution), letters: this.letters(e.institution)
+      mark: e.logoId ? this.site.media().get(e.logoId) ?? null : null, brand: orgBrand(e.institution), letters: orgLetters(e.institution)
     })) : [];
     const certs = this.has('Certificates') ? p.certificates.filter(c => this.site.shows(c.disciplineIds)).map((c, i) => ({
       key: 'c' + i, title: c.title, name: c.issuer, line: c.issuer, date: this.month(c.issuedOn),
-      mark: c.imageId ? this.site.media().get(c.imageId) ?? null : null, brand: brandKeyOf(c.issuer), letters: this.letters(c.issuer)
+      mark: c.imageId ? this.site.media().get(c.imageId) ?? null : null, brand: orgBrand(c.issuer), letters: orgLetters(c.issuer)
     })) : [];
     const awards = this.has('Awards') ? this.site.awards().map((a, i) => ({
       // "Best Short · Tbilisi Shorts": the issuer after the title, unless the title already says it.
       key: 'a' + i, title: a.issuer && !a.title.toLowerCase().includes(a.issuer.toLowerCase()) ? `${a.title} · ${a.issuer}` : a.title, name: a.issuer,
       line: [a.note, a.workTitle ? copy('for {title}', this.site.language() ?? 'en', { title: a.workTitle }) : null].filter(Boolean).join(' · '),
-      date: this.month(a.receivedOn), mark: null, brand: brandKeyOf(a.issuer), letters: this.letters(a.issuer)
+      date: this.month(a.receivedOn), mark: null, brand: orgBrand(a.issuer), letters: orgLetters(a.issuer)
     })) : [];
     const first = [edu[0], certs[0], awards[0]].filter(Boolean) as Row[];
     const rest = [...edu.slice(1), ...certs.slice(1), ...awards.slice(1)];

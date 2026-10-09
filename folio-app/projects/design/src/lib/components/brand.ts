@@ -257,7 +257,7 @@ export function isKnownBrandKey(key: string): boolean {
  */
 const FILES = new Set<string>([
   'csharp', 'linkedin', 'sqlserver', 'aws', 'azure', 'java', 'vscode', 'visualstudio',
-  'photoshop', 'premierepro', 'aftereffects', 'illustrator', 'slack', 'windows', 'canva', 'playwright'
+  'photoshop', 'premierepro', 'aftereffects', 'illustrator', 'slack', 'windows', 'canva', 'playwright', 'microsoft'
 ]);
 
 /** The keys an owner can set, mapped to the glyphs this build ships. Extend when the stack does. */

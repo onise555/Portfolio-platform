@@ -8,7 +8,7 @@ import { PortfolioApi } from '../../core/api/portfolio-api';
 import { ApiProblem, AudienceLens, Cv } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
-import { AVAILABILITY, EMPLOYMENT, PROFICIENCY, SOCIAL, label, period } from '../sections/labels';
+import { AVAILABILITY, PROFICIENCY, SOCIAL, employmentOf, label, period } from '../sections/labels';
 import { PageState } from './page-state';
 import { TPipe } from '../copy-pipe';
 
@@ -118,7 +118,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
                     <div class="entry">
                       <span class="entry__when">{{ years(e.start, e.end) }}</span>
                       <div class="entry__body">
-                        <p><b>{{ e.role }} · @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b>@if (employment(e.type); as t) { <span class="entry__kind">{{ t }}</span> }</p>
+                        <p><b>{{ e.role }} · @if (e.companyUrl) { <a [href]="e.companyUrl">{{ e.company }}</a> } @else { {{ e.company }} }</b>@if (employment(e.type, e.company); as t) { <span class="entry__kind">{{ t }}</span> }</p>
                         @if (e.summary) { <p class="entry__text">{{ e.summary }}</p> }
                         @if (e.highlights.length) { <ul class="entry__list">@for (h of e.highlights; track h) { <li>{{ h }}</li> }</ul> }
                       </div>
@@ -381,7 +381,7 @@ export class CvPage {
   }
 
   availability(a: string): string { return label(AVAILABILITY, a); }
-  employment(t: string): string { return label(EMPLOYMENT, t); }
+  employment(t: string, company?: string | null): string | null { return employmentOf(t, company); }
   proficiency(p: string): string { return label(PROFICIENCY, p); }
   social(k: string): string { return label(SOCIAL, k); }
   years(start: string | null | undefined, end: string | null | undefined): string { return period(start, end); }

@@ -4,7 +4,7 @@ import { Brand, Icon, brandKeyOf } from 'design';
 import { Media } from '../media/media';
 import { ExperienceEntry, PortfolioSection } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
-import { EMPLOYMENT, SECTION_TITLES, label, period } from './labels';
+import { SECTION_TITLES, employmentOf, label, period } from './labels';
 import { TPipe } from '../copy-pipe';
 
 /**
@@ -92,8 +92,8 @@ export class ExperienceSection {
     return period(e.start, e.end);
   }
 
-  type(e: ExperienceEntry): string {
-    return label(EMPLOYMENT, e.type);
+  type(e: ExperienceEntry): string | null {
+    return employmentOf(e.type, e.company);
   }
 
   /** The company's mark from the owner's library - `logoId` - when there is one. */
