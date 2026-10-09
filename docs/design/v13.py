@@ -89,6 +89,18 @@ CSS = """
 .push__when { color: var(--faint); font: 400 12px var(--font); }
 .push__b { grid-column: 2 / -1; color: var(--text); font: 400 13.5px/1.4 var(--font); }
 .push__host { grid-column: 2 / -1; color: var(--faint); font: 400 12px var(--mono); }
+/* About on a phone: one identity card - the portrait beside now and status, where and since under them */
+@container screen (max-width: 600px) {
+  .about__side { display: grid; grid-template-columns: 104px minmax(0, calc(50% - 125px)) minmax(0, 1fr); grid-template-areas: 'pic now now' 'pic st st' 'where where since'; gap: 10px 14px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); align-items: start; }
+  .about__side .pcard { grid-area: pic; width: auto; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .about__side .pcard__img { border-radius: 10px; }
+  .about__side .facts { display: contents; }
+  .about__side .facts > div:nth-child(1) { grid-area: where; padding-top: 6px; }
+  .about__side .facts > div:nth-child(2) { grid-area: since; padding-top: 6px; }
+  .about__side .facts > div:nth-child(3) { grid-area: now; }
+  .about__side .facts > div:nth-child(4) { grid-area: st; }
+  .about__side::after { content: ''; grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--border); margin-top: -5px; pointer-events: none; }
+}
 """
 k = s.find('</style>')
 assert k > 0
@@ -210,6 +222,9 @@ FACE_NOTE = (
 before_section('19', FACE_NOTE)
 
 # ---- two notes, said as the backend does it --------------------------------------------------------
+old_about = 'პორტრეტი 88px ფაქტების გვერდით (ქარდის გარეშე)'
+assert s.count(old_about) == 1, 'about note'
+s = s.replace(old_about, 'ერთი იდენტობის ქარდი: პორტრეტი 104 (4:5, რადიუსი 10) „Now“-სა და „Status“-ის გვერდით, ქვემოთ ერთი ხაზი და „Based in“ · „Working since“ ორ სვეტად — ერთი კიდე, ერთი რადიუსი 16, არცერთი ნაწილი მეორეზე მაღალი არ არის', 1)
 old = 'სახელი და ელფოსტა (ცვლილება ახალი მისამართიდან დასტურდება)'
 assert s.count(old) == 1, 'account note'
 s = s.replace(old, 'სახელი და ელფოსტა (ორივე აქვე იცვლება; ელფოსტას მიმდინარე პაროლი ადასტურებს, სხვა ბრაუზერები გამოდიან, ძველი აღდგენის ბმული კვდება — დასტურის წერილი არ იგზავნება)', 1)

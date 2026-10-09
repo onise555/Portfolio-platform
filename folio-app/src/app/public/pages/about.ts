@@ -63,10 +63,10 @@ function month(iso: string | null | undefined): string {
             </div>
           </div>
           <dl class="facts">
-            @if (p.location) { <div><dt>{{ 'Based in' | t }}</dt><dd>{{ p.location }}</dd></div> }
-            @if (since(); as y) { <div><dt>{{ 'Working since' | t }}</dt><dd>{{ y }}</dd></div> }
-            @if (now(); as n) { <div><dt>{{ 'Now' | t }}</dt><dd>{{ n }}</dd></div> }
-            @if (free(); as f) { <div><dt>{{ 'Status' | t }}</dt><dd class="facts__status" [class.facts__status--closed]="!open()"><i class="dot" aria-hidden="true"></i>{{ f }}</dd></div> }
+            @if (p.location) { <div class="facts__where"><dt>{{ 'Based in' | t }}</dt><dd>{{ p.location }}</dd></div> }
+            @if (since(); as y) { <div class="facts__since"><dt>{{ 'Working since' | t }}</dt><dd>{{ y }}</dd></div> }
+            @if (now(); as n) { <div class="facts__now"><dt>{{ 'Now' | t }}</dt><dd>{{ n }}</dd></div> }
+            @if (free(); as f) { <div class="facts__state"><dt>{{ 'Status' | t }}</dt><dd class="facts__status" [class.facts__status--closed]="!open()"><i class="dot" aria-hidden="true"></i>{{ f }}</dd></div> }
           </dl>
         </aside>
 
@@ -218,11 +218,19 @@ function month(iso: string | null | undefined): string {
 
     /* ---- the side: the portrait card and the facts card ------------------------------------- */
     .side { display: grid; gap: 16px; align-items: start; }
-    /* A phone: an 88px portrait beside the facts, one row. */
-    @media (max-width: 599.98px) { .side { grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; } }
+    /* A phone: one identity card - the portrait beside what you do now and whether you are open,
+       where and since when under them in two equal halves (the second column is whatever makes
+       portrait + it half the card). Equal edges, one border, nothing taller than its partner. */
+    @media (max-width: 599.98px) {
+      .side {
+        grid-template-columns: 104px minmax(0, calc(50% - 125px)) minmax(0, 1fr);
+        grid-template-areas: 'pic now now' 'pic state state' 'where where since';
+        gap: 10px 14px; padding: 14px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface);
+      }
+    }
     @media (min-width: 960px) { .side { position: sticky; inset-block-start: calc(var(--folio-header-height) + 24px); } }
     .pcard { inline-size: 100%; max-inline-size: 320px; padding: 8px; border: 1px solid var(--folio-border); border-radius: 16px; background: var(--folio-surface); box-shadow: var(--folio-shadow-card); }
-    @media (max-width: 599.98px) { .pcard { padding: 4px; border-radius: 12px; } }
+    @media (max-width: 599.98px) { .pcard { grid-area: pic; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } .pcard__img { border-radius: 10px; } }
     .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
     .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
     :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
@@ -233,10 +241,20 @@ function month(iso: string | null | undefined): string {
     .facts { display: grid; gap: 10px; margin: 0; padding: 16px 18px; border: 1px solid var(--folio-border); border-radius: 14px; background: var(--folio-surface); min-inline-size: 0; }
     @media (min-width: 600px) { .facts { padding: 20px 22px; } }
     .facts div { display: grid; grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr); gap: 10px; font-size: 0.9375rem; }
-    @media (max-width: 599.98px) { .facts { padding: 12px 14px; gap: 6px; } .facts div { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 0.875rem; } }
-    .facts dt { color: var(--folio-text-faint); }
+    @media (max-width: 599.98px) {
+      .facts { display: contents; }
+      .facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 0.875rem; }
+      .facts__now { grid-area: now; } .facts__state { grid-area: state; }
+      .facts__where { grid-area: where; padding-top: 6px; }
+      .facts__since { grid-area: since; padding-top: 6px; }
+      /* One hairline across the card above where and since, unbroken by the column gap. */
+      .side::after { content: ''; grid-area: 3 / 1 / 4 / -1; border-top: 1px solid var(--folio-border); margin-top: -5px; pointer-events: none; }
+    }
+    /* The third level of the sheet's hierarchy: mono meta, the same as the case study's facts. */
+    .facts dt { font-family: var(--folio-font-mono); font-size: 0.75rem; line-height: 1.5; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
-    .facts__status { display: flex; align-items: center; gap: 8px; }
+    .facts__status { display: flex; align-items: baseline; gap: 8px; }
+    .facts__status .dot { flex: none; transform: translateY(-1px); }
     .dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
     .facts__status--closed .dot { background: var(--folio-text-faint); box-shadow: none; }
 
