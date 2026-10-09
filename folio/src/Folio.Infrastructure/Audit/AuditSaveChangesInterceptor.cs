@@ -5,6 +5,14 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Folio.Infrastructure.Audit;
 
+/// <summary>
+/// Every change to an aggregate, as it is saved: who, what, which fields - never the values.
+///
+/// <para>Except a visitor's session. It is analytics written by the public site on every
+/// beacon - the page someone is reading, how long - not a change anyone made, and kept it
+/// filled the Activity screen with "Visit · last seen at, path" until the edits it exists for
+/// could not be found.</para>
+/// </summary>
 public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
     private readonly ICurrentUser _currentUser;
@@ -41,7 +49,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
         if (context is null) return;
 
         var tracked = context.ChangeTracker.Entries()
-            .Where(e => e.Entity is IHasDomainEvents
+            .Where(e => e.Entity is IHasDomainEvents and not Domain.Visits.VisitSession
                         && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => new AuditEntry
             {

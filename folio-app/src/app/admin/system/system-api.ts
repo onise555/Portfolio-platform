@@ -130,9 +130,9 @@ export function recordName(entityType: string): string {
   return RECORD_NAMES[entityType] ?? sentence(entityType);
 }
 
-/** Every kind of record the audit log can name, for its filter: the domain's list, not what one page happened to show. */
+/** Every kind of record the audit log can name, for its filter: the domain's list, not what one page happened to show. Visits are analytics and are not in it. */
 export const RECORD_TYPES: readonly string[] = Object.keys(RECORD_NAMES)
-  .filter(t => !['SoftwareProject', 'MediaProduction', 'DesignWork'].includes(t));
+  .filter(t => !['SoftwareProject', 'MediaProduction', 'DesignWork', 'VisitSession', 'VisitDailyRollup'].includes(t));
 
 /** What the database interceptor calls a change, as a verb. */
 export function actionName(action: string): string {

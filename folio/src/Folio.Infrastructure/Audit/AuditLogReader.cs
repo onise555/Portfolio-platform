@@ -15,7 +15,9 @@ public sealed class AuditLogReader : IAuditLogReader
     public async Task<Page<AuditEntryDto>> List(
         string? entityType, string? entityId, PageRequest page, CancellationToken ct)
     {
-        var query = _db.AuditLog.AsNoTracking().AsQueryable();
+        // Visit rows written before sessions left the trail are not read either: the list is
+        // the record of changes people made, and a beacon is not one.
+        var query = _db.AuditLog.AsNoTracking().Where(a => a.EntityType != nameof(Domain.Visits.VisitSession));
 
         if (!string.IsNullOrWhiteSpace(entityType)) query = query.Where(a => a.EntityType == entityType);
         if (!string.IsNullOrWhiteSpace(entityId)) query = query.Where(a => a.EntityId == entityId);

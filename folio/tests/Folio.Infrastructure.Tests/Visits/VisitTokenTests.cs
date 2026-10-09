@@ -67,6 +67,8 @@ public static class VisitTokenTests
                        && await Raw(db, "SELECT TopPagesJson AS Value FROM VisitDailyRollups WHERE TopPagesJson LIKE '%SecretToken%'") == 0,
                 "and no token is left on disk");
             Check.True(await VisitTokenScrubber.Scrub(db, default) == 0, "a second pass finds nothing to do");
+            Check.True(!await db.AuditLog.AnyAsync(a => a.EntityType == nameof(VisitSession)),
+                "and a visitor's session - analytics, not a change anyone made - writes nothing to the activity log");
         }
     }
 
