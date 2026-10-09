@@ -1942,6 +1942,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{id}/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many pieces (outside the bin), media files and pages there are, how much feedback waits for a decision, how many share links are live, and - for an administrator, null for anybody else - how many deliveries stopped and wait for a person. */
+        get: operations["GetOwnerCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolios/{id}/export": {
         parameters: {
             query?: never;
@@ -5212,6 +5229,20 @@ export interface components {
             readonly hasNext: boolean;
             readonly hasPrevious: boolean;
         };
+        OwnerCountsDto: {
+            /** Format: int32 */
+            work: number;
+            /** Format: int32 */
+            media: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int32 */
+            inboxWaiting: number;
+            /** Format: int32 */
+            shareLinksActive: number;
+            /** Format: int32 */
+            deliveriesParked?: number | null;
+        };
         OwnerReplyDto: {
             text: string;
             /** Format: date-time */
@@ -5245,6 +5276,8 @@ export interface components {
             leadMedia?: components["schemas"]["LeadMediaDto"] | null;
             seo: components["schemas"]["SeoDto"];
             translations: string[];
+            /** Format: date-time */
+            updatedAt?: string | null;
         };
         OwnerWorkItemSummaryDtoPage: {
             items: components["schemas"]["OwnerWorkItemSummaryDto"][];
@@ -16330,6 +16363,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileTranslationDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetOwnerCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerCountsDto"];
                 };
             };
             /** @description Bad Request */

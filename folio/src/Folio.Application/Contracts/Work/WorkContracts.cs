@@ -116,11 +116,13 @@ public sealed record WorkItemDto(
 /// </summary>
 public sealed record OwnerWorkItemSummaryDto : WorkItemSummaryDto
 {
-    public OwnerWorkItemSummaryDto(WorkItemSummaryDto card, SeoDto seo, IReadOnlyList<string>? translations = null)
+    public OwnerWorkItemSummaryDto(WorkItemSummaryDto card, SeoDto seo, IReadOnlyList<string>? translations = null,
+        DateTimeOffset? updatedAt = null)
         : base(card)
     {
         Seo = seo;
         Translations = translations ?? [];
+        UpdatedAt = updatedAt;
     }
 
     public SeoDto Seo { get; init; }
@@ -130,4 +132,10 @@ public sealed record OwnerWorkItemSummaryDto : WorkItemSummaryDto
     /// lists per piece, which it had to read one piece at a time to learn.
     /// </summary>
     public IReadOnlyList<string> Translations { get; init; }
+
+    /// <summary>
+    /// When the piece last changed - an edit, a publish, a cover - for the owner's lists
+    /// ("updated yesterday"). The owner's only: the public card has no use for it.
+    /// </summary>
+    public DateTimeOffset? UpdatedAt { get; init; }
 }

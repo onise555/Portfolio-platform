@@ -58,6 +58,7 @@ GET /api/v1/pages/{pageId} -> 200,400,401,403,404,409,500
 GET /api/v1/pages/{pageId}/translations -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id} -> 200,400,401,403,404,409,500
+GET /api/v1/portfolios/{id}/counts -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/cv-settings -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/export -> 200,400,401,403,404,409,500
 GET /api/v1/portfolios/{id}/translations -> 200,400,401,403,404,409,500

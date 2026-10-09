@@ -49,6 +49,9 @@ public static class CoverVariantTests
                        && variants.Any(v => v is { Format: "Avif", Width: 640, StorageKey: "covers/variant-probe-640.avif" }),
                 $"the list row's cover carries both renditions ({row.CoverImage?.Variants?.Count})");
 
+            Check.True(row.UpdatedAt is { } updated && updated > DateTimeOffset.UnixEpoch,
+                $"the list row says when the piece last changed, for the owner's list ({row.UpdatedAt:O})");
+
             var card = Folio.Application.Contracts.WorkItemProjection.ToSummary(row);
             Check.True(card.CoverImage?.Variants?.Any(v => v.Url == "/media/covers/variant-probe-1280.webp" && v.Width == 1280) == true,
                 "and the card turns them into served addresses a srcset can use");

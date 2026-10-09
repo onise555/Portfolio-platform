@@ -245,6 +245,17 @@ public static class PortfolioEndpoints
             .WithName("RemoveProfileTranslation")
             .Produces(StatusCodes.Status204NoContent);
 
+        // The admin's sidebar: the numbers beside its entries, in one read on every screen.
+        group.MapGet("/{id:guid}/counts", (Guid id, ICurrentUser user,
+                IQueryHandler<GetOwnerCountsQuery, OwnerCountsDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new GetOwnerCountsQuery(actor, id), ct)))
+            .WithName("GetOwnerCounts")
+            .Produces<OwnerCountsDto>(StatusCodes.Status200OK)
+            .WithSummary("How many pieces (outside the bin), media files and pages there are, how much "
+                         + "feedback waits for a decision, how many share links are live, and - for an "
+                         + "administrator, null for anybody else - how many deliveries stopped and wait "
+                         + "for a person.");
+
         // BUILD-PLAN U10, SPEC §7.4: the whole portfolio as one document, in the API's own shapes.
         group.MapGet("/{id:guid}/export", (Guid id, ICurrentUser user,
                 IQueryHandler<ExportPortfolioQuery, PortfolioExportDto> h, CancellationToken ct) =>

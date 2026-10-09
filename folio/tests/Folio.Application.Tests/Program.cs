@@ -41,6 +41,7 @@ await MetricsTests.Run();
 // count whatever the other suites happened to submit.
 await MessagingUseCaseTests.Run();
 await ReadsUseCaseTests.Run();
+await OwnerCountsUseCaseTests.Run();
 await TaxonomyMaintenanceUseCaseTests.Run();
 await SharingGapUseCaseTests.Run();
 await WorkCopiesUseCaseTests.Run();
