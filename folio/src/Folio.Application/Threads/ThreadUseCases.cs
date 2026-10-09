@@ -223,15 +223,17 @@ public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOn
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly IMediaAssetRepository _media;
+    private readonly ITechnologyRepository _technologies;
 
     public ListThreadsHandler(
         IThreadRepository threads, IPortfolioRepository portfolios,
-        IWorkItemRepository work, IMediaAssetRepository media)
+        IWorkItemRepository work, IMediaAssetRepository media, ITechnologyRepository technologies)
     {
         _threads = threads;
         _portfolios = portfolios;
         _work = work;
         _media = media;
+        _technologies = technologies;
     }
 
     public async Task<Result<IReadOnlyList<ThreadDto>>> Handle(ListThreadsQuery q, CancellationToken ct)
@@ -246,23 +248,24 @@ public sealed class ListThreadsHandler : IQueryHandler<ListThreadsQuery, IReadOn
         // lists each claim with the pieces that prove it, and it used to receive ids alone - so a
         // reader's index judged every throughline unfollowable and said none were written.
         var dtos = threads.Select(t => ThreadMapper.FromDomain(t, q.Language, portfolio.DefaultLocale)).ToList();
-        var cards = await ThreadCards.For(_work, _media, portfolio.Id,
-            threads.SelectMany(t => t.Evidence).Select(e => e.Work), ct);
+        var cards = await ThreadCards.For(_work, _media, _technologies, portfolio.Id,
+            threads.SelectMany(t => t.Evidence).Select(e => e.Work), q.Language, ct);
 
         return Result<IReadOnlyList<ThreadDto>>.Ok(dtos.Select(d => ThreadCards.Attach(d, cards)).ToList());
     }
 }
 
 /// <summary>
-/// The published pieces a throughline's evidence names, as the cards the page draws: one read of
-/// the work and one of the covers, whether for one throughline or the whole list. A piece that is
-/// not published is left out - to a visitor it is an id and a note, never a card.
+/// The published pieces a throughline's evidence names, as the cards the page draws - the same
+/// cards the work index draws, in the reader's language - whether for one throughline or the
+/// whole list. A piece that is not published is left out - to a visitor it is an id and a note,
+/// never a card.
 /// </summary>
 internal static class ThreadCards
 {
     public static async Task<IReadOnlyDictionary<Guid, WorkItemSummaryDto>> For(
-        IWorkItemRepository work, IMediaAssetRepository media, PortfolioId portfolio,
-        IEnumerable<WorkItemId> named, CancellationToken ct)
+        IWorkItemRepository work, IMediaAssetRepository media, ITechnologyRepository technologies,
+        PortfolioId portfolio, IEnumerable<WorkItemId> named, string? language, CancellationToken ct)
     {
         var wanted = named.ToHashSet();
         if (wanted.Count == 0) return new Dictionary<Guid, WorkItemSummaryDto>();
@@ -270,16 +273,9 @@ internal static class ThreadCards
         var published = (await work.ListAll(portfolio, publishedOnly: true, ct))
             .Where(w => wanted.Contains(w.Id))
             .ToList();
-        var covers = (await MediaRefs.Resolve(media,
-                published.Where(w => w.CoverImage is not null).Select(w => w.CoverImage!.Value).ToHashSet(), ct))
-            .ToDictionary(r => r.Id);
+        var card = await WorkCards.For(published, media, technologies, language, ct);
 
-        return published.ToDictionary(
-            w => w.Id.Value,
-            w => WorkItemProjection.ToSummary(w,
-                w.CoverImage is { } c && covers.TryGetValue(c.Value, out var cover)
-                    ? CoverImageDto.From(cover)
-                    : null));
+        return published.ToDictionary(w => w.Id.Value, card);
     }
 
     public static ThreadDto Attach(ThreadDto dto, IReadOnlyDictionary<Guid, WorkItemSummaryDto> cards) => dto with
@@ -306,15 +302,17 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly IMediaAssetRepository _media;
+    private readonly ITechnologyRepository _technologies;
 
     public GetThreadHandler(
         IThreadRepository threads, IPortfolioRepository portfolios,
-        IWorkItemRepository work, IMediaAssetRepository media)
+        IWorkItemRepository work, IMediaAssetRepository media, ITechnologyRepository technologies)
     {
         _threads = threads;
         _portfolios = portfolios;
         _work = work;
         _media = media;
+        _technologies = technologies;
     }
 
     public async Task<Result<ThreadDto>> Handle(GetThreadQuery q, CancellationToken ct)
@@ -330,7 +328,7 @@ public sealed class GetThreadHandler : IQueryHandler<GetThreadQuery, ThreadDto>
 
         // The evidence as cards. Published work only: a piece of evidence pointing at a draft
         // is an id and a note to a visitor, never a card, so the draft stays invisible.
-        var cards = await ThreadCards.For(_work, _media, portfolio.Id, thread.Evidence.Select(e => e.Work), ct);
+        var cards = await ThreadCards.For(_work, _media, _technologies, portfolio.Id, thread.Evidence.Select(e => e.Work), q.Language, ct);
         return Result<ThreadDto>.Ok(ThreadCards.Attach(
             ThreadMapper.FromDomain(thread, q.Language, portfolio.DefaultLocale), cards));
     }

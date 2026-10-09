@@ -126,7 +126,7 @@ public static class ThreadUseCaseTests
         // route for the wrong slug would answer not-found for a reason that is not the one here.
         var portfolioSlug = w.Portfolios.Items[new Folio.Domain.Common.PortfolioId(portfolioId)].Slug.Value;
 
-        var read = new GetThreadHandler(w.Threads, w.Portfolios, w.Work, w.Media);
+        var read = new GetThreadHandler(w.Threads, w.Portfolios, w.Work, w.Media, w.Technologies);
         var fetched = await read.Handle(new GetThreadQuery(portfolioSlug, "iteration"), default);
         Check.Ok(fetched, "one throughline is readable by name");
         Check.True(fetched.Value.Slug == "iteration" && fetched.Value.Evidence.Count == 2,
@@ -145,7 +145,7 @@ public static class ThreadUseCaseTests
         Check.True(inGeorgian.IsSuccess && inGeorgian.Value.Title == "იტერაცია" && inGeorgian.Value.Language == "ka",
             "asked for in Georgian, the throughline answers in Georgian and says so");
         Check.True(fetched.Value.Language == "en", "unasked, it is in the portfolio's own language");
-        var listed = await new ListThreadsHandler(w.Threads, w.Portfolios, w.Work, w.Media).Handle(new ListThreadsQuery(portfolioSlug, "ka"), default);
+        var listed = await new ListThreadsHandler(w.Threads, w.Portfolios, w.Work, w.Media, w.Technologies).Handle(new ListThreadsQuery(portfolioSlug, "ka"), default);
         Check.True(listed.Value.Any(t => t.Title == "იტერაცია"), "the list answers in the same language");
         var inList = listed.Value.Single(t => t.Slug == "iteration");
         Check.True(inList.Evidence.Count(e => e.Work is not null) == fetched.Value.Evidence.Count(e => e.Work is not null)

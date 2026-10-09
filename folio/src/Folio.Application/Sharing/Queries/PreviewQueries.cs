@@ -19,9 +19,14 @@ namespace Folio.Application.Sharing;
 /// <para>Without this there is no way to show an unpublished case study to anyone: reviewing
 /// work before publishing means publishing it first, which is what the draft state was for.</para>
 /// </summary>
-public sealed record PreviewWorkItemQuery(string Token, string WorkSlug) : IQuery<WorkItemDto>;
+///
+/// <para><c>Language</c> on all three reads is the public routes' own contract (?lang=): the
+/// translation when there is one, the owner's words when there is not. A share link sent to a
+/// Georgian reader answered in English while the same pieces on the public site answered in
+/// Georgian.</para>
+public sealed record PreviewWorkItemQuery(string Token, string WorkSlug, string? Language = null) : IQuery<WorkItemDto>;
 
-public sealed record PreviewPortfolioQuery(string Token) : IQuery<IReadOnlyList<WorkItemSummaryDto>>;
+public sealed record PreviewPortfolioQuery(string Token, string? Language = null) : IQuery<IReadOnlyList<WorkItemSummaryDto>>;
 
 /// <summary>
 /// The person, as this link presents them.
@@ -36,22 +41,24 @@ public sealed record PreviewPortfolioQuery(string Token) : IQuery<IReadOnlyList<
 /// <para>So the tailoring has somewhere to land. This is the one read where a reader is known,
 /// and it is the read the recipient actually opens on.</para>
 /// </summary>
-public sealed record PreviewProfileQuery(string Token) : IQuery<PortfolioPublicDto>;
+public sealed record PreviewProfileQuery(string Token, string? Language = null) : IQuery<PortfolioPublicDto>;
 
 public sealed class PreviewWorkItemHandler : IQueryHandler<PreviewWorkItemQuery, WorkItemDto>
 {
     private readonly IShareLinkRepository _links;
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
+    private readonly IMediaAssetRepository _media;
     private readonly IDateTimeProvider _clock;
 
     public PreviewWorkItemHandler(
         IShareLinkRepository links, IPortfolioRepository portfolios,
-        IWorkItemRepository work, IDateTimeProvider clock)
+        IWorkItemRepository work, IMediaAssetRepository media, IDateTimeProvider clock)
     {
         _links = links;
         _portfolios = portfolios;
         _work = work;
+        _media = media;
         _clock = clock;
     }
 
@@ -84,7 +91,12 @@ public sealed class PreviewWorkItemHandler : IQueryHandler<PreviewWorkItemQuery,
         // disappear between audiences had data behind it and no behaviour.
         var lens = link.Value.Lens == AudienceLens.None ? (AudienceLens?)null : link.Value.Lens;
 
-        return Result<WorkItemDto>.Ok(WorkItemProjection.ToDto(item, lens: lens));
+        // With the pictures, the clips and the posters the page names, as the public read sends
+        // them: without them a shared case study drew its cover, its film and every image block
+        // as an empty frame - the one page the owner sent on purpose.
+        var media = await MediaRefs.Resolve(_media, item.MediaReferences(), ct);
+
+        return Result<WorkItemDto>.Ok(WorkItemProjection.ToDto(item, lens: lens, language: q.Language, media: media));
     }
 }
 
@@ -95,16 +107,19 @@ public sealed class PreviewPortfolioHandler
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly IMediaAssetRepository _media;
+    private readonly ITechnologyRepository _technologies;
     private readonly IDateTimeProvider _clock;
 
     public PreviewPortfolioHandler(
         IShareLinkRepository links, IPortfolioRepository portfolios,
-        IWorkItemRepository work, IMediaAssetRepository media, IDateTimeProvider clock)
+        IWorkItemRepository work, IMediaAssetRepository media, ITechnologyRepository technologies,
+        IDateTimeProvider clock)
     {
         _links = links;
         _portfolios = portfolios;
         _work = work;
         _media = media;
+        _technologies = technologies;
         _clock = clock;
     }
 
@@ -123,17 +138,12 @@ public sealed class PreviewPortfolioHandler
         var all = await _work.ListAll(portfolio.Id, publishedOnly: false, ct);
         var visible = ShareVisibility.Reachable(all, link.Value).ToList();
 
-        // Each piece with its cover, as the site's own work list sends it: the share page draws
-        // the same cards, and with the id alone it drew every one as a blank. One read for all.
-        var covers = (await MediaRefs.Resolve(_media,
-                visible.Where(w => w.CoverImage is not null).Select(w => w.CoverImage!.Value).ToHashSet(), ct))
-            .ToDictionary(r => r.Id);
+        // Each piece as the site's own work list sends it - cover, lead, facts, language: the
+        // share page draws the same cards, and with the id alone it drew every one as a blank.
+        var card = await WorkCards.For(visible, _media, _technologies, q.Language, ct);
 
         return Result<IReadOnlyList<WorkItemSummaryDto>>.Ok(
-            Weighted(visible, link.Value.Focus)
-                .Select(w => WorkItemProjection.ToSummary(w,
-                    w.CoverImage is { } c && covers.TryGetValue(c.Value, out var cover) ? CoverImageDto.From(cover) : null))
-                .ToList());
+            Weighted(visible, link.Value.Focus).Select(card).ToList());
     }
 
     /// <summary>
@@ -184,16 +194,18 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
     private readonly IPortfolioRepository _portfolios;
     private readonly IWorkItemRepository _work;
     private readonly ITechnologyRepository _technologies;
+    private readonly IMediaAssetRepository _media;
     private readonly IDateTimeProvider _clock;
 
     public PreviewProfileHandler(
         IShareLinkRepository links, IPortfolioRepository portfolios, IWorkItemRepository work,
-        ITechnologyRepository technologies, IDateTimeProvider clock)
+        ITechnologyRepository technologies, IMediaAssetRepository media, IDateTimeProvider clock)
     {
         _links = links;
         _portfolios = portfolios;
         _work = work;
         _technologies = technologies;
+        _media = media;
         _clock = clock;
     }
 
@@ -222,7 +234,12 @@ public sealed class PreviewProfileHandler : IQueryHandler<PreviewProfileQuery, P
         // this link opens, so a skill's proof cannot name a piece the link's own work route
         // answers 404 for. The public read resolves published pieces the same way.
         var refs = opened.ToDictionary(w => w.Id.Value, w => new WorkRefDto(w.Id.Value, w.Title, w.Slug.Value));
-        var dto = PortfolioProjection.ToPublic(portfolio, names, lens, work: refs);
+
+        // The pictures the page names - the portrait first - as the public read resolves them.
+        // The answer named the avatar's id beside an empty media list, so the one page sent to a
+        // particular reader was the one page with no face on it.
+        var media = await MediaRefs.Resolve(_media, portfolio.MediaReferences(), ct);
+        var dto = PortfolioProjection.ToPublic(portfolio, names, lens, media: media, work: refs, language: q.Language);
 
         var pitch = link.Value.Pitch;
 

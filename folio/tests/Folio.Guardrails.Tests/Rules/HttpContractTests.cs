@@ -6349,14 +6349,16 @@ public static class HttpContractTests
         var studioResponse = await visitor.GetAsync($"/s/{studioLink!.Token}/portfolio");
         var studioPage = await studioResponse.Content.ReadFromJsonAsync<PortfolioPublicRow>();
 
-        // Four, each named, and stated here rather than beside the public budgets because those
+        // Five, each named, and stated here rather than beside the public budgets because those
         // are measured before any share link exists. The link, the portfolio, the technology
-        // names behind the skills, and the work this link may reach - which is one query and
-        // pays for two things, the showcase and the evidence under each skill. It is not a
-        // cached route and must not become one: the body is unpublished work behind an expiry.
-        Check.True(QueriesOf(studioResponse) is > 0 and <= 4,
-            $"the shared page ran {QueriesOf(studioResponse)} quer(ies), within its budget of 4 - "
-            + "the link, the portfolio, the technology names, and the reachable work");
+        // names behind the skills, the work this link may reach - which is one query and pays
+        // for two things, the showcase and the evidence under each skill - and the pictures the
+        // page names, the portrait first, which the public read has always resolved and this
+        // one sent as an id beside an empty list. It is not a cached route and must not become
+        // one: the body is unpublished work behind an expiry.
+        Check.True(QueriesOf(studioResponse) is > 0 and <= 5,
+            $"the shared page ran {QueriesOf(studioResponse)} quer(ies), within its budget of 5 - "
+            + "the link, the portfolio, the technology names, the reachable work, and its pictures");
 
         Check.True(studioResponse.Headers.CacheControl?.NoStore == true,
             "and is never stored, because a cached copy would outlive the link's own expiry");

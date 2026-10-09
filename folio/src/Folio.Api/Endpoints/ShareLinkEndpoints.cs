@@ -126,25 +126,26 @@ public static class ShareLinkEndpoints
 
         // Preview. Never cached and never indexed: the content behind these is unpublished, and
         // a cached copy would outlive the link's own expiry - which is the point of the expiry.
-        app.MapGet(prefix + "/{token}/work", async (string token, HttpContext http,
+        // ?lang= on all three, as on the public routes: the translation when there is one.
+        app.MapGet(prefix + "/{token}/work", async (string token, string? lang, HttpContext http,
             IQueryHandler<PreviewPortfolioQuery, IReadOnlyList<WorkItemSummaryDto>> h,
             CancellationToken ct) =>
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             http.Response.Headers.CacheControl = "no-store";
-            return ApiResults.Ok(await h.Handle(new PreviewPortfolioQuery(token), ct));
+            return ApiResults.Ok(await h.Handle(new PreviewPortfolioQuery(token, lang), ct));
         })
             .WithTags("Sharing")
             .WithName("PreviewWork" + nameSuffix)
             .Produces<IReadOnlyList<WorkItemSummaryDto>>(StatusCodes.Status200OK)
             .WithSummary("What this link may reach - drafts included only when it says so.");
 
-        app.MapGet(prefix + "/{token}/portfolio", async (string token, HttpContext http,
+        app.MapGet(prefix + "/{token}/portfolio", async (string token, string? lang, HttpContext http,
             IQueryHandler<PreviewProfileQuery, PortfolioPublicDto> h, CancellationToken ct) =>
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             http.Response.Headers.CacheControl = "no-store";
-            return ApiResults.Ok(await h.Handle(new PreviewProfileQuery(token), ct));
+            return ApiResults.Ok(await h.Handle(new PreviewProfileQuery(token, lang), ct));
         })
             .WithTags("Sharing")
             .WithName("PreviewProfile" + nameSuffix)
@@ -154,13 +155,13 @@ public static class ShareLinkEndpoints
                          + "route answers the same person with none of that applied, which is "
                          + "where a recipient landed before this existed.");
 
-        app.MapGet(prefix + "/{token}/work/{workSlug}", async (string token, string workSlug, HttpContext http,
+        app.MapGet(prefix + "/{token}/work/{workSlug}", async (string token, string workSlug, string? lang, HttpContext http,
             IQueryHandler<PreviewWorkItemQuery, WorkItemDto> h,
             ICommandHandler<RecordShareLinkPieceViewCommand, bool> log, CancellationToken ct) =>
         {
             http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
             http.Response.Headers.CacheControl = "no-store";
-            var item = await h.Handle(new PreviewWorkItemQuery(token, workSlug), ct);
+            var item = await h.Handle(new PreviewWorkItemQuery(token, workSlug, lang), ct);
 
             // Logged after the read succeeds, and its own failure never turns a page into an
             // error: the recipient came to read, and the owner's log is the owner's concern.

@@ -3,6 +3,7 @@ using Folio.Domain.Common;
 using Folio.Domain.Media;
 using Folio.Domain.Portfolios;
 using Folio.Domain.Sharing;
+using Folio.Domain.Work;
 using Folio.TestKit;
 
 namespace Folio.Application.Tests;
@@ -60,7 +61,7 @@ public static class SharingGapUseCaseTests
 
         var gamesOnly = await create.Handle(new CreateShareLinkCommand(owner.Id.Value, portfolio.Id.Value, "Games only",
             w.Clock.UtcNow.AddDays(3), Array.Empty<Guid>(), null, "None", Disciplines: new[] { games.Value }), default);
-        var profile = await new PreviewProfileHandler(w.Links, w.Portfolios, w.Work, w.Technologies, w.Clock)
+        var profile = await new PreviewProfileHandler(w.Links, w.Portfolios, w.Work, w.Technologies, w.Media, w.Clock)
             .Handle(new PreviewProfileQuery(gamesOnly.Value.Token), default);
         var skill = profile.Value.Skills.Single();
         Check.True(skill.Evidence!.SequenceEqual(new[] { shown.Id.Value }),
@@ -82,12 +83,38 @@ public static class SharingGapUseCaseTests
         w.Media.Items[picture.Id] = picture;
         draft.SetCover(picture.Id);
 
-        var opened = await new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock)
+        var opened = await new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Technologies, w.Clock)
             .Handle(new PreviewPortfolioQuery(made.Value.Token), default);
         Check.True(opened.IsSuccess && opened.Value.Select(c => c.Id).SequenceEqual(new[] { draft.Id.Value }),
             "the public share route opens it, on the one draft and nothing else");
         Check.True(opened.Value.Single().CoverImage is { } shownCover && shownCover.Id == picture.Id.Value && shownCover.StorageKey.Length > 0,
             "with its cover resolved, as the site's own list sends it - the share page drew every piece blank from an id");
+
+        Check.Section("Sharing / the page a link opens, with its pictures and in the reader's language");
+
+        var face = MediaAsset.Create(owner.Id, MediaKind.Image, "2026/10/face.png", "The owner", 800, 1000).Value;
+        w.Media.Items[face.Id] = face;
+        Check.Ok(portfolio.UpdateProfile(Profile.Create(portfolio.Profile.FullName, "Engineer", null, face.Id).Value, w.Clock),
+            "the owner has a portrait");
+        Check.Ok(portfolio.SetProfileTranslation(ProfileTranslation.Create("ka", "ინჟინერი", null, null).Value, w.Clock),
+            "and a Georgian headline");
+        Check.Ok(draft.SetTranslation(Translation.Create("ka", "მონახაზი", "მოკლე აღწერა.").Value), "and the draft a Georgian title");
+
+        var person = await new PreviewProfileHandler(w.Links, w.Portfolios, w.Work, w.Technologies, w.Media, w.Clock)
+            .Handle(new PreviewProfileQuery(made.Value.Token, "ka"), default);
+        Check.True(person.IsSuccess && person.Value.AvatarId == face.Id.Value && person.Value.Media.Any(m => m.Id == face.Id.Value),
+            "the person a link opens carries the portrait itself - it named the id beside an empty media list, and the share page drew no face");
+        Check.True(person.Value.Headline == "ინჟინერი", "and answers in the language asked for, as the public read does");
+
+        var cards = await new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Technologies, w.Clock)
+            .Handle(new PreviewPortfolioQuery(made.Value.Token, "ka"), default);
+        Check.True(cards.IsSuccess && cards.Value.Single() is { Title: "მონახაზი", PrimaryLanguage: "ka", LeadMedia.Kind: "Image" },
+            "the cards answer in it too, each with the lead the public list gives a card");
+
+        var piece = await new PreviewWorkItemHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock)
+            .Handle(new PreviewWorkItemQuery(made.Value.Token, "draft-piece", "ka"), default);
+        Check.True(piece.IsSuccess && piece.Value.Title == "მონახაზი" && piece.Value.Media.Any(m => m.Id == picture.Id.Value),
+            "and the piece itself, with the pictures it names - a shared case study drew its cover as an empty frame");
 
         var listed = await new ListShareLinksHandler(w.Links, w.Portfolios, w.Clock)
             .Handle(new ListShareLinksQuery(owner.Id.Value, portfolio.Id.Value), default);

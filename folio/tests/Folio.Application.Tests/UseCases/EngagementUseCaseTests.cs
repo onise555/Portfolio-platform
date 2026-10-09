@@ -302,8 +302,8 @@ public static class EngagementUseCaseTests
             w.Clock.UtcNow.AddDays(14), Array.Empty<Guid>(), null, "Recruiter",
             IncludesDrafts: true), default);
 
-        var previewItem = new PreviewWorkItemHandler(w.Links, w.Portfolios, w.Work, w.Clock);
-        var previewList = new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock);
+        var previewItem = new PreviewWorkItemHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Clock);
+        var previewList = new PreviewPortfolioHandler(w.Links, w.Portfolios, w.Work, w.Media, w.Technologies, w.Clock);
 
         // The two halves of the flag, asserted against each other. Either one alone would pass
         // while the flag was still being ignored.
