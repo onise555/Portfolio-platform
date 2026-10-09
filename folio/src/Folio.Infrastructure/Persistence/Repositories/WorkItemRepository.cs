@@ -79,6 +79,8 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 w.PrimaryLanguage,
                 w.ScheduledPublishAt,
                 w.Seo,
+                w.ReadyAt,
+                w.ReadyBy,
                 UpdatedAt = EF.Property<DateTimeOffset>(w, TimestampInterceptor.UpdatedAt),
 
                 // The facets, for the three facts a card says (WorkFacts). FacetsJson is small -
@@ -184,7 +186,9 @@ public sealed class WorkItemRepository : IWorkItemRepository
                 r.Translations,
                 r.Seo,
                 LeadMedia.Choose(r.Facets, r.CoverImage, leadAssets),
-                r.UpdatedAt))
+                r.UpdatedAt,
+                r.ReadyAt,
+                r.ReadyBy?.Value))
             .ToList();
 
         return new Page<WorkItemListRow>(mapped, total, page.Number, page.Size);

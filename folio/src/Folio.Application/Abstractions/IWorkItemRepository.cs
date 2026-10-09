@@ -115,7 +115,10 @@ public sealed record WorkItemListRow(
     // What the card leads with - a film's clip, else its image - resolved in one read per page.
     LeadMediaDto? Lead = null,
     // When the row last changed, for the owner's list ("updated yesterday"); never public.
-    DateTimeOffset? UpdatedAt = null);
+    DateTimeOffset? UpdatedAt = null,
+    // A draft handed over as ready, and by whom (docs/ROLES.md); the owner's list only.
+    DateTimeOffset? ReadyAt = null,
+    Guid? ReadyBy = null);
 
 /// <summary>
 /// The owner's narrowing of their own list: one state, and words the title or summary contains.

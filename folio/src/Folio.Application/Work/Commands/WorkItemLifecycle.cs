@@ -24,7 +24,7 @@ public sealed class ReplaceWorkItemBlocksHandler : ICommandHandler<ReplaceWorkIt
 
     public async Task<Result<int>> Handle(ReplaceWorkItemBlocksCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<int>.Fail(loaded.Error);
 
         // By id, so a payload that re-sends the list without styles keeps the design each block
@@ -92,7 +92,7 @@ public sealed class ChangeWorkItemSlugHandler : ICommandHandler<ChangeWorkItemSl
 
     public async Task<Result<bool>> Handle(ChangeWorkItemSlugCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
         var slug = Slug.Create(c.Slug);

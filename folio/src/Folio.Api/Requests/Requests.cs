@@ -5,6 +5,9 @@ namespace Folio.Api.Requests;
 
 // Users
 public sealed record RegisterUserRequest(string Email, string DisplayName, string Password, string Role = "Owner");
+
+/// <summary>docs/ROLES.md: the account to let help, by the email it signs in with.</summary>
+public sealed record CollaboratorRequest(string Email);
 /// <summary>
 /// <paramref name="Code"/> is the six digits from the authenticator, sent with the credentials
 /// rather than in a second round trip. An account without two-factor ignores it; one with it

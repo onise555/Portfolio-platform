@@ -36,7 +36,7 @@ public sealed class SetWorkItemFacetHandler : ICommandHandler<SetWorkItemFacetCo
 
     public async Task<Result<bool>> Handle(SetWorkItemFacetCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
         var facet = FacetMapper.ToDomain(c.Facet);
@@ -69,7 +69,7 @@ public sealed class RemoveWorkItemFacetHandler : ICommandHandler<RemoveWorkItemF
 
     public async Task<Result<bool>> Handle(RemoveWorkItemFacetCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
         var kind = Mapping.ToEnum<FacetKind>(c.Kind, "facet.unknown_type");

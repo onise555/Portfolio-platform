@@ -96,5 +96,8 @@ public static class WorkItemProjection
             w.PrimaryLanguage,
             w.ScheduledPublishAt,
             text.Language,
-            w.Translations.Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList());
+            w.Translations.Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList(),
+            // The hand-over is the owner's business, never a visitor's.
+            asOwner ? w.ReadyAt : null,
+            asOwner ? w.ReadyBy?.Value : null);
 }

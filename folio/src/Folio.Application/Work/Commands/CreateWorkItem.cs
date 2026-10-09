@@ -35,7 +35,7 @@ public sealed class CreateWorkItemHandler : ICommandHandler<CreateWorkItemComman
 
     public async Task<Result<Guid>> Handle(CreateWorkItemCommand command, CancellationToken ct)
     {
-        var portfolio = await PortfolioAccess.ForOwner(_portfolios, command.PortfolioId, command.ActorId, ct);
+        var portfolio = await PortfolioAccess.ForEditor(_portfolios, command.PortfolioId, command.ActorId, ct);
         if (portfolio.IsFailure) return Result<Guid>.Fail(portfolio.Error);
 
         var slug = Slug.Create(command.Slug);
@@ -80,7 +80,7 @@ public sealed class SetWorkItemDisciplinesHandler : ICommandHandler<SetWorkItemD
 
     public async Task<Result<bool>> Handle(SetWorkItemDisciplinesCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
         var filed = loaded.Value.ReplaceDisciplines(

@@ -17,15 +17,18 @@ public sealed class ListMediaUsagesHandler : IQueryHandler<ListMediaUsagesQuery,
     private readonly IMediaAssetRepository _media;
     private readonly IUsageReader _usages;
 
-    public ListMediaUsagesHandler(IMediaAssetRepository media, IUsageReader usages)
+    private readonly IPortfolioRepository? _portfolios;
+
+    public ListMediaUsagesHandler(IMediaAssetRepository media, IUsageReader usages, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _media = media;
         _usages = usages;
     }
 
     public async Task<Result<IReadOnlyList<UsageDto>>> Handle(ListMediaUsagesQuery q, CancellationToken ct)
     {
-        var asset = await MediaAccess.ForOwner(_media, q.MediaId, q.ActorId, ct);
+        var asset = await MediaAccess.ForEditor(_media, _portfolios, q.MediaId, q.ActorId, ct);
         if (asset.IsFailure) return Result<IReadOnlyList<UsageDto>>.Fail(asset.Error);
 
         return Result<IReadOnlyList<UsageDto>>.Ok(

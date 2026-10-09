@@ -7,6 +7,8 @@ public static class ApplicationErrors
 {
     public static readonly Error PortfolioNotFound = new("portfolio.not_found", "Portfolio not found.");
     public static readonly Error PortfolioForbidden = new("portfolio.forbidden", "Only the owner can modify this portfolio.");
+    /// <summary>A collaborator on a piece that is not a draft: only the owner changes what is published (docs/ROLES.md).</summary>
+    public static readonly Error WorkDraftsOnly = new("work.forbidden", "A collaborator works on drafts; only the owner changes a piece that is published, scheduled or archived.");
     public static readonly Error WorkNotFound = new("work.not_found", "Work item not found.");
 
     /// <summary>

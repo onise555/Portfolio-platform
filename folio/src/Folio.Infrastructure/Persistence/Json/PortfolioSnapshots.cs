@@ -36,6 +36,7 @@ public sealed record EducationSnap(string Institution, string Program, DateRange
 public sealed record CertificateSnap(string Title, string Issuer, DateOnly IssuedOn, string? CredentialUrl,
     Guid? Image, IReadOnlyList<Guid>? Disciplines = null, string? CredentialId = null);
 public sealed record LanguageSnap(string Name, LanguageProficiency Proficiency);
+public sealed record CollaboratorSnap(Guid User, DateTimeOffset AddedAt);
 public sealed record ProfessionSnap(string Slug, string Title, string? Headline, List<Guid> Disciplines, bool IsDefault,
     string? ShortLabel = null, string? Lens = null, string? Bio = null);
 public sealed record ThreadEvidenceSnap(Guid Work, Guid Discipline, string Note, Guid? Anchor);

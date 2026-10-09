@@ -410,6 +410,12 @@ public static class Persist
 
     private sealed record CaptionSnap(string Language, string Label, string StorageKey);
 
+    /// <summary>Who helps on a portfolio; the account and when the owner added them.</summary>
+    public static readonly ValueConverter<List<Collaborator>, string> Collaborators =
+        new ValueConverter<List<Collaborator>, string>(
+            v => JsonStore.Write(v.Select(c => new CollaboratorSnap(c.User.Value, c.AddedAt)).ToList()),
+            v => JsonStore.Read<List<CollaboratorSnap>>(v).Select(c => new Collaborator(new UserId(c.User), c.AddedAt)).ToList());
+
     public static readonly ValueConverter<List<AwardEntry>, string> Awards =
         new ValueConverter<List<AwardEntry>, string>(
             v => JsonStore.Write(v.Select(x => PortfolioMap.From(x)).ToList()),

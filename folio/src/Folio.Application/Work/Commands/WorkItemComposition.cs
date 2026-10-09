@@ -27,7 +27,7 @@ public sealed class AppendWorkItemBlockHandler : ICommandHandler<AppendWorkItemB
 
     public async Task<Result<int>> Handle(AppendWorkItemBlockCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<int>.Fail(loaded.Error);
 
         var item = loaded.Value;
@@ -54,6 +54,9 @@ public sealed record SetWorkItemLayoutCommand(Guid ActorId, Guid WorkItemId, Lay
 /// </summary>
 public sealed class SetWorkItemLayoutHandler : WorkItemCommandHandler<SetWorkItemLayoutCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public SetWorkItemLayoutHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 
@@ -90,7 +93,7 @@ public sealed class RemoveWorkItemBlockHandler : ICommandHandler<RemoveWorkItemB
 
     public async Task<Result<int>> Handle(RemoveWorkItemBlockCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<int>.Fail(loaded.Error);
 
         var removed = loaded.Value.RemoveBlock(new BlockId(c.BlockId));

@@ -23,6 +23,7 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     private readonly List<SkillEmphasis> _skills = new();
     private readonly List<Profession> _professions = new();
     private readonly List<ProfileTranslation> _profileTranslations = new();
+    private readonly List<Collaborator> _collaborators = new();
 
     private Portfolio(PortfolioId id, UserId ownerId, Slug slug, Profile profile, ContactInfo contact) : base(id)
     {
@@ -89,6 +90,43 @@ public sealed class Portfolio : AggregateRoot<PortfolioId>
     public IReadOnlyList<CertificateEntry> Certificates => _certificates;
     /// <summary>The owner's own awards - the ones that name no single piece. A piece's awards live on the piece.</summary>
     public IReadOnlyList<AwardEntry> Awards => _awards;
+
+    /// <summary>Who helps on this portfolio, in the order the owner added them (docs/ROLES.md).</summary>
+    public IReadOnlyList<Collaborator> Collaborators => _collaborators;
+
+    /// <summary>A handful: past ten, the owner no longer knows who is in their drafts.</summary>
+    public const int MaxCollaborators = 10;
+
+    /// <summary>Whether this account helps on the portfolio. The owner is not a collaborator.</summary>
+    public bool IsCollaborator(UserId user) => _collaborators.Any(c => c.User == user);
+
+    /// <summary>
+    /// Lets someone help. Not the owner (they have it all already), not twice, not past
+    /// <see cref="MaxCollaborators"/>. No public content changes, so no content event: nothing a
+    /// reader sees moves until something they make is published - by the owner.
+    /// </summary>
+    public Result AddCollaborator(UserId user, IDateTimeProvider clock)
+    {
+        if (user == OwnerId)
+            return Result.Fail(new Error("portfolio.collaborator_owner", "The owner already has the portfolio; they cannot also help on it."));
+        if (IsCollaborator(user))
+            return Result.Fail(new Error("portfolio.collaborator_exists", "This account already helps on the portfolio."));
+        if (_collaborators.Count >= MaxCollaborators)
+            return Result.Fail(new Error("portfolio.collaborators_limit", $"At most {MaxCollaborators} people can help on a portfolio."));
+
+        _collaborators.Add(new Collaborator(user, clock.UtcNow));
+        return Result.Ok();
+    }
+
+    /// <summary>Stops someone helping. What they made stays; it was the owner's all along.</summary>
+    public Result RemoveCollaborator(UserId user)
+    {
+        var at = _collaborators.FindIndex(c => c.User == user);
+        if (at < 0)
+            return Result.Fail(new Error("portfolio.collaborator_not_found", "This account does not help on the portfolio."));
+        _collaborators.RemoveAt(at);
+        return Result.Ok();
+    }
     public IReadOnlyList<LanguageSkill> Languages => _languages;
     public IReadOnlyList<SkillEmphasis> Skills => _skills;
     public IReadOnlyList<Profession> Professions => _professions;

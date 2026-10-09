@@ -28,20 +28,22 @@ public sealed class GetMediaAssetHandler : IQueryHandler<GetMediaAssetQuery, Med
 {
     private readonly IMediaAssetRepository _media;
     private readonly IReferenceGuard _references;
+    private readonly IPortfolioRepository? _portfolios;
 
-    public GetMediaAssetHandler(IMediaAssetRepository media, IReferenceGuard references)
+    public GetMediaAssetHandler(IMediaAssetRepository media, IReferenceGuard references, IPortfolioRepository? portfolios = null)
     {
         _media = media;
         _references = references;
+        _portfolios = portfolios;
     }
 
     public async Task<Result<MediaAssetDto>> Handle(GetMediaAssetQuery q, CancellationToken ct)
     {
-        var asset = await _media.GetById(new MediaId(q.MediaId), ct);
         // Not-found rather than forbidden for an asset somebody else owns: whether an id exists
-        // is not a signed-in stranger's business either.
-        if (asset is null || asset.OwnerId.Value != q.ActorId)
-            return Result<MediaAssetDto>.Fail(ApplicationErrors.MediaNotFound);
+        // is not a signed-in stranger's business either. Someone who helps reads the owner's.
+        var loaded = await MediaAccess.ForEditor(_media, _portfolios, q.MediaId, q.ActorId, ct);
+        if (loaded.IsFailure) return Result<MediaAssetDto>.Fail(loaded.Error);
+        var asset = loaded.Value;
 
         // The same count a delete is refused with, so the detail can say "used in 3 places"
         // before the owner tries.
@@ -58,12 +60,14 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
     private readonly IMediaAssetRepository _media;
     private readonly IUserRepository _users;
     private readonly IReferenceGuard _guard;
+    private readonly IPortfolioRepository? _portfolios;
 
-    public ListMediaAssetsHandler(IMediaAssetRepository media, IUserRepository users, IReferenceGuard guard)
+    public ListMediaAssetsHandler(IMediaAssetRepository media, IUserRepository users, IReferenceGuard guard, IPortfolioRepository? portfolios = null)
     {
         _media = media;
         _users = users;
         _guard = guard;
+        _portfolios = portfolios;
     }
 
     public async Task<Result<Page<MediaAssetDto>>> Handle(ListMediaAssetsQuery q, CancellationToken ct)
@@ -78,7 +82,8 @@ public sealed class ListMediaAssetsHandler : IQueryHandler<ListMediaAssetsQuery,
         var text = q.Text?.Trim();
         if (text is { Length: > 100 }) text = text[..100];
 
-        var page = await _media.List(actor.Value.Id, kind.Value, PageRequest.Of(q.Page, q.Size), ct, text);
+        var library = await MediaAccess.LibraryOf(_portfolios, q.ActorId, ct);
+        var page = await _media.List(library, kind.Value, PageRequest.Of(q.Page, q.Size), ct, text);
 
         // How many places use each asset, for the whole page in one read: the library shows which
         // files are safe to delete without opening them one by one.

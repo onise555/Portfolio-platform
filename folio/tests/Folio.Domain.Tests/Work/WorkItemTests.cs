@@ -58,7 +58,13 @@ public static class WorkItemTests
         Check.True(project.State == PublicationState.Draft,
             "which leaves it a draft: nothing is public until something publishes it");
 
+        // docs/ROLES.md: a draft handed over to the owner, and the hand-over answered by publishing.
+        var helper = UserId.New();
+        Check.Ok(project.MarkReady(helper, clock), "a draft is handed over as ready");
+        Check.True(project.ReadyBy == helper && project.ReadyAt == clock.UtcNow, "saying who, and when");
         Check.Ok(project.Publish(clock), "publish succeeds with cover, block and facet");
+        Check.True(project.ReadyAt is null && project.ReadyBy is null, "and publishing answers the hand-over");
+        Check.Fails(project.MarkReady(helper, clock), "work.ready_not_draft", "a published piece is not handed over");
         Check.True(project.ScheduledPublishAt is null,
             "and publishing clears the schedule, so it cannot fire a second time");
 

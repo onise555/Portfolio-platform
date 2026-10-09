@@ -651,6 +651,11 @@ namespace Folio.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("CertificatesJson");
 
+                    b.Property<string>("_collaborators")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("CollaboratorsJson");
+
                     b.Property<string>("_education")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
@@ -1554,6 +1559,12 @@ namespace Folio.Migrations.SqlServer.Migrations
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ReadyBy")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset?>("ScheduledPublishAt")
                         .HasColumnType("datetimeoffset");

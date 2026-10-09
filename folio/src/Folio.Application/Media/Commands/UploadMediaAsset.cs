@@ -33,13 +33,17 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
     private readonly IUserRepository _users;
     private readonly IUnitOfWork _uow;
 
+    private readonly IPortfolioRepository? _portfolios;
+
     public UploadMediaAssetHandler(
-        IMediaStorage storage, IMediaAssetRepository media, IUserRepository users, IUnitOfWork uow)
+        IMediaStorage storage, IMediaAssetRepository media, IUserRepository users, IUnitOfWork uow,
+        IPortfolioRepository? portfolios = null)
     {
         _storage = storage;
         _media = media;
         _users = users;
         _uow = uow;
+        _portfolios = portfolios;
     }
 
     public async Task<Result<MediaAssetDto>> Handle(UploadMediaAssetCommand c, CancellationToken ct)
@@ -62,7 +66,9 @@ public sealed class UploadMediaAssetHandler : ICommandHandler<UploadMediaAssetCo
             return Result<MediaAssetDto>.Fail(VideoUnreadable);
         }
 
-        var asset = MediaAsset.Create(actor.Value.Id, kind, file.StorageKey, c.AltText, file.Width, file.Height,
+        // Into the library the uploader works in: a collaborator's picture is the owner's (docs/ROLES.md).
+        var library = await MediaAccess.LibraryOf(_portfolios, c.ActorId, ct);
+        var asset = MediaAsset.Create(library, kind, file.StorageKey, c.AltText, file.Width, file.Height,
             durationMs: file.DurationMs, bytes: file.Length, contentType: file.ContentType);
         if (asset.IsFailure)
         {

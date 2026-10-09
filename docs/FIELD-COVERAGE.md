@@ -16,7 +16,7 @@ Four destinations:
 - **head** — written into `<head>` by `folio-seo`, not into the page.
 - **mechanics** — identity, routing or paging. Consumed by code, shown to nobody.
 
-**632 fields** on **98 schemas** from **33 public GET routes**: 437 shown, 109 spec, 25 head, 61 mechanics.
+**634 fields** on **98 schemas** from **33 public GET routes**: 437 shown, 109 spec, 25 head, 63 mechanics.
 
 | Schema | Fields | Where |
 |---|---|---|
@@ -95,6 +95,7 @@ Four destinations:
 | `WorkItemDto` | `language`, `translations` | head — `folio-seo` writes `<html lang>` from the language the title is in and an hreflang alternate per translation the piece has |
 | `WorkItemDto` | `customLayout` | spec — applied by `folio-block-host` |
 | `WorkItemDto` | `id`, `portfolioId`, `slug`, `state`, `scheduledPublishAt` | mechanics — identity, routing; state is Published on a public route; scheduledPublishAt is null there |
+| `WorkItemDto` | `readyAt`, `readyById` | mechanics — a draft handed over to the owner (docs/ROLES.md); the owner's read only, null on every public route |
 | `AwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url` | Case study › `folio-case-study` — the awards this work received |
 | `PortfolioAwardDto` | `title`, `issuer`, `receivedOn`, `note`, `url`, `workTitle`, `workSlug` | About › `folio-awards-section` — every award, newest first, "for {workTitle} →" when it names a piece; the owner's own awards name none |
 | `PortfolioAwardDto` | `workItemId` | mechanics — identity of the work it links to; null for the owner's own |

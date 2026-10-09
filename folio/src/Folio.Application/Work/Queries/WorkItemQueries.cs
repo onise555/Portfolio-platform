@@ -29,7 +29,7 @@ public sealed class GetWorkItemByIdHandler : IQueryHandler<GetWorkItemByIdQuery,
 
     public async Task<Result<WorkItemDto>> Handle(GetWorkItemByIdQuery q, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
+        var loaded = await WorkItemAccess.ForReader(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
         if (loaded.IsFailure) return Result<WorkItemDto>.Fail(loaded.Error);
         var media = await MediaRefs.Resolve(_media, loaded.Value.MediaReferences(), ct);
         return Result<WorkItemDto>.Ok(WorkItemProjection.ToOwnerDto(loaded.Value, media));
@@ -142,7 +142,7 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
 
     public async Task<Result<Page<OwnerWorkItemSummaryDto>>> Handle(ListWorkItemsQuery q, CancellationToken ct)
     {
-        var portfolio = await PortfolioAccess.ForOwner(_portfolios, q.PortfolioId, q.ActorId, ct);
+        var portfolio = await PortfolioAccess.ForEditor(_portfolios, q.PortfolioId, q.ActorId, ct);
         if (portfolio.IsFailure) return Result<Page<OwnerWorkItemSummaryDto>>.Fail(portfolio.Error);
 
         var filter = WorkFilterMapper.FromQuery(q.Facets, q.DisciplineIds, q.TagIds);
@@ -174,7 +174,7 @@ public sealed class ListWorkItemsHandler : IQueryHandler<ListWorkItemsQuery, Pag
                 ? new SeoDto(seo.MetaTitle, seo.MetaDescription, seo.OgImage?.Value)
                 : new SeoDto(null, null),
             (row.Translations ?? []).Select(t => t.Language).OrderBy(l => l, StringComparer.Ordinal).ToList(),
-            row.UpdatedAt)));
+            row.UpdatedAt) { ReadyAt = row.ReadyAt, ReadyById = row.ReadyBy }));
     }
 }
 
@@ -236,7 +236,7 @@ public sealed class SetTranslationHandler : ICommandHandler<SetTranslationComman
 
     public async Task<Result<bool>> Handle(SetTranslationCommand c, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var item = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (item.IsFailure) return Result<bool>.Fail(item.Error);
 
         var translation = Translation.Create(c.Language, c.Title, c.Summary);
@@ -266,7 +266,7 @@ public sealed class RemoveTranslationHandler : ICommandHandler<RemoveTranslation
 
     public async Task<Result<bool>> Handle(RemoveTranslationCommand c, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var item = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (item.IsFailure) return Result<bool>.Fail(item.Error);
 
         var removed = item.Value.RemoveTranslation(c.Language);

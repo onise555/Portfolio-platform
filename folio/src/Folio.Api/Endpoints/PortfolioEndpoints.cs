@@ -161,6 +161,23 @@ public static class PortfolioEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The owner's own awards - the ones that name no single piece. A piece's awards live on the piece.");
 
+        // docs/ROLES.md. Who helps on the portfolio: an existing account whose role is
+        // Collaborator, by its email - accounts are made on the Users screen, never here. Owner only.
+        group.MapPost("/{id:guid}/collaborators", (Guid id, CollaboratorRequest r, ICurrentUser user,
+                ICommandHandler<AddPortfolioCollaboratorCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new AddPortfolioCollaboratorCommand(actor, id, r.Email), ct)))
+            .WithName("AddPortfolioCollaborator")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Lets an active account whose role is Collaborator help: drafts and the media library, "
+                         + "never publishing, the Inbox or Visits (docs/ROLES.md).");
+
+        group.MapDelete("/{id:guid}/collaborators/{userId:guid}", (Guid id, Guid userId, ICurrentUser user,
+                ICommandHandler<RemovePortfolioCollaboratorCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new RemovePortfolioCollaboratorCommand(actor, id, userId), ct)))
+            .WithName("RemovePortfolioCollaborator")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Stops someone helping. What they made stays - it was the owner's all along.");
+
         // The faces of the portfolio. "Fullstack developer" is Backend and Frontend; a game
         // studio's link shows Game first. One is the default and it is what Home shows.
         group.MapPut("/{id:guid}/professions", (Guid id, ProfessionsRequest r, ICurrentUser user,

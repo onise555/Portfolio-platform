@@ -357,6 +357,23 @@ public static class WorkEndpoints
             .WithName("CancelScheduledPublication")
             .Produces(StatusCodes.Status204NoContent);
 
+        // docs/ROLES.md. A draft handed over to the owner - by someone who helps, who cannot
+        // publish - and taken back: the owner sends it back, or the mark is lifted.
+        item.MapPost("/ready", (Guid workItemId, ICurrentUser user,
+                ICommandHandler<MarkWorkItemReadyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new MarkWorkItemReadyCommand(actor, workItemId), ct)))
+            .WithName("MarkWorkItemReady")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("\"Ready for the owner\": a draft handed over. Its owner, or someone who helps on its portfolio; "
+                         + "drafts only (work.ready_not_draft). Publishing clears it.");
+
+        item.MapDelete("/ready", (Guid workItemId, ICurrentUser user,
+                ICommandHandler<ClearWorkItemReadyCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ClearWorkItemReadyCommand(actor, workItemId), ct)))
+            .WithName("ClearWorkItemReady")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The hand-over taken back: sent back by the owner, or lifted by whoever marked it.");
+
         item.MapPost("/unpublish", (Guid workItemId, ICurrentUser user,
                 ICommandHandler<UnpublishWorkItemCommand, bool> h, CancellationToken ct) =>
             user.Guarded(actor => h.SendNoContent(new UnpublishWorkItemCommand(actor, workItemId), ct)))

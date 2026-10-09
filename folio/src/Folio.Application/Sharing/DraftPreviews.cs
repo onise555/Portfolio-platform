@@ -37,7 +37,7 @@ public sealed class CreateDraftPreviewHandler : ICommandHandler<CreateDraftPrevi
 
     public async Task<Result<DraftPreviewDto>> Handle(CreateDraftPreviewCommand c, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var item = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (item.IsFailure) return Result<DraftPreviewDto>.Fail(item.Error);
 
         var issued = ShareLink.ForPreview(item.Value.PortfolioId, item.Value.Id, _clock, new UserId(c.ActorId));

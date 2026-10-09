@@ -646,6 +646,11 @@ namespace Folio.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("CertificatesJson");
 
+                    b.Property<string>("_collaborators")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CollaboratorsJson");
+
                     b.Property<string>("_education")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1549,6 +1554,12 @@ namespace Folio.Migrations.Sqlite.Migrations
 
                     b.Property<long?>("PublishedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ReadyAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ReadyBy")
+                        .HasColumnType("TEXT");
 
                     b.Property<long?>("ScheduledPublishAt")
                         .HasColumnType("INTEGER");

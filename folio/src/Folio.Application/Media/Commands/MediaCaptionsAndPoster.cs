@@ -19,8 +19,11 @@ public sealed class AddMediaCaptionsHandler : ICommandHandler<AddMediaCaptionsCo
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
 
-    public AddMediaCaptionsHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow)
+    private readonly IPortfolioRepository? _portfolios;
+
+    public AddMediaCaptionsHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _storage = storage;
         _media = media;
         _uow = uow;
@@ -28,7 +31,7 @@ public sealed class AddMediaCaptionsHandler : ICommandHandler<AddMediaCaptionsCo
 
     public async Task<Result<MediaAssetDto>> Handle(AddMediaCaptionsCommand c, CancellationToken ct)
     {
-        var asset = await MediaAccess.ForOwner(_media, c.MediaId, c.ActorId, ct);
+        var asset = await MediaAccess.ForEditor(_media, _portfolios, c.MediaId, c.ActorId, ct);
         if (asset.IsFailure) return Result<MediaAssetDto>.Fail(asset.Error);
 
         // Read whole: a track is a few kilobytes of text, and the check below needs its head.
@@ -87,8 +90,11 @@ public sealed class RemoveMediaCaptionsHandler : ICommandHandler<RemoveMediaCapt
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
 
-    public RemoveMediaCaptionsHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow)
+    private readonly IPortfolioRepository? _portfolios;
+
+    public RemoveMediaCaptionsHandler(IMediaStorage storage, IMediaAssetRepository media, IUnitOfWork uow, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _storage = storage;
         _media = media;
         _uow = uow;
@@ -96,7 +102,7 @@ public sealed class RemoveMediaCaptionsHandler : ICommandHandler<RemoveMediaCapt
 
     public async Task<Result<bool>> Handle(RemoveMediaCaptionsCommand c, CancellationToken ct)
     {
-        var asset = await MediaAccess.ForOwner(_media, c.MediaId, c.ActorId, ct);
+        var asset = await MediaAccess.ForEditor(_media, _portfolios, c.MediaId, c.ActorId, ct);
         if (asset.IsFailure) return Result<bool>.Fail(asset.Error);
 
         var key = asset.Value.Captions
@@ -120,21 +126,24 @@ public sealed class SetMediaPosterHandler : ICommandHandler<SetMediaPosterComman
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
 
-    public SetMediaPosterHandler(IMediaAssetRepository media, IUnitOfWork uow)
+    private readonly IPortfolioRepository? _portfolios;
+
+    public SetMediaPosterHandler(IMediaAssetRepository media, IUnitOfWork uow, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _media = media;
         _uow = uow;
     }
 
     public async Task<Result<bool>> Handle(SetMediaPosterCommand c, CancellationToken ct)
     {
-        var asset = await MediaAccess.ForOwner(_media, c.MediaId, c.ActorId, ct);
+        var asset = await MediaAccess.ForEditor(_media, _portfolios, c.MediaId, c.ActorId, ct);
         if (asset.IsFailure) return Result<bool>.Fail(asset.Error);
 
         MediaId? poster = null;
         if (c.PosterId is { } posterId)
         {
-            var still = await MediaAccess.ForOwner(_media, posterId, c.ActorId, ct);
+            var still = await MediaAccess.ForEditor(_media, _portfolios, posterId, c.ActorId, ct);
             if (still.IsFailure) return Result<bool>.Fail(still.Error);
             if (still.Value.Kind != MediaKind.Image)
                 return Result<bool>.Fail(new Error("media.poster_image", "A poster is a still: pick an image from the library."));

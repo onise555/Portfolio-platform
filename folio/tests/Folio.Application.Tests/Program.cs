@@ -48,5 +48,6 @@ await ContactNoteUseCaseTests.Run();
 await WorkCopiesUseCaseTests.Run();
 await MediaAndFacesUseCaseTests.Run();
 await MediaUploadUseCaseTests.Run();
+await CollaboratorUseCaseTests.Run();
 
 return Check.Exit();

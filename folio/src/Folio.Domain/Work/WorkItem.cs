@@ -536,6 +536,9 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
         // Cleared here rather than by the scheduler, so publishing by hand also disarms it: two
         // routes into one state, and only one of them would have remembered.
         ScheduledPublishAt = null;
+        // A hand-over is answered by publishing.
+        ReadyAt = null;
+        ReadyBy = null;
 
         Raise(new WorkItemPublished(Id, PortfolioId, Slug.Value, clock.UtcNow));
         return Result.Ok();
@@ -558,6 +561,34 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     /// refused by hand, rather than reaching the public web incomplete.</para>
     /// </summary>
     public DateTimeOffset? ScheduledPublishAt { get; private set; }
+
+    /// <summary>
+    /// When someone said this draft is ready for the owner to publish, and who: a collaborator's
+    /// hand-over (docs/ROLES.md), shown in the owner's "Needs you". A draft only; publishing it,
+    /// or the owner sending it back, clears both.
+    /// </summary>
+    public DateTimeOffset? ReadyAt { get; private set; }
+
+    /// <summary>Who marked it ready. See <see cref="ReadyAt"/>.</summary>
+    public UserId? ReadyBy { get; private set; }
+
+    /// <summary>"Ready for the owner": a draft's hand-over. Marking it again moves the moment.</summary>
+    public Result MarkReady(UserId by, IDateTimeProvider clock)
+    {
+        if (State != PublicationState.Draft)
+            return Result.Fail(new Error("work.ready_not_draft", "Only a draft can be handed over as ready."));
+        ReadyAt = clock.UtcNow;
+        ReadyBy = by;
+        return Result.Ok();
+    }
+
+    /// <summary>Back to work: the owner sends it back, or whoever marked it takes the mark off.</summary>
+    public Result ClearReady()
+    {
+        ReadyAt = null;
+        ReadyBy = null;
+        return Result.Ok();
+    }
 
     /// <summary>
     /// Asks for this to publish itself at a given moment.

@@ -10,6 +10,7 @@ DELETE /api/v1/media/{mediaId}/captions/{language} -> 204,400,401,403,404,409,50
 DELETE /api/v1/pages/{pageId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/pages/{pageId}/translations/{language} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{id} -> 204,400,401,403,404,409,500
+DELETE /api/v1/portfolios/{id}/collaborators/{userId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{id}/sections/{key}/{part} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{id}/translations/{language} -> 204,400,401,403,404,409,500
 DELETE /api/v1/portfolios/{portfolioId}/feedback/authors/{email} -> 200,400,401,403,404,409,500
@@ -31,6 +32,7 @@ DELETE /api/v1/users/{userId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/blocks/{blockId} -> 200,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/facets/{kind} -> 204,400,401,403,404,409,500
+DELETE /api/v1/work/{workItemId}/ready -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/schedule -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/translations/{language} -> 204,400,401,403,404,409,500
 DELETE /api/v1/work/{workItemId}/translations/{language}/blocks -> 204,400,401,403,404,409,500
@@ -186,6 +188,7 @@ POST /api/v1/outbox/{messageId}/retry -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/pages/{pageId}/unpublish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios -> 201,400,401,403,404,409,500
+POST /api/v1/portfolios/{id}/collaborators -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/publish -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/sections/{key}/preset -> 204,400,401,403,404,409,500
 POST /api/v1/portfolios/{id}/unpublish -> 204,400,401,403,404,409,500
@@ -228,6 +231,7 @@ POST /api/v1/work/{workItemId}/blocks -> 200,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/duplicate -> 201,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/preview -> 200,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/publish -> 204,400,401,403,404,409,500
+POST /api/v1/work/{workItemId}/ready -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/revisions/{snapshotId}/restore -> 204,400,401,403,404,409,500
 POST /api/v1/work/{workItemId}/unpublish -> 204,400,401,403,404,409,500

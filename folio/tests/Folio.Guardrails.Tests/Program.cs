@@ -21,6 +21,7 @@ DocumentationRules.ScratchRequestsStillResolve(app);
 DocumentationRules.DesignDocumentMatchesTheTokens();
 FrontendRules.FieldCoverageIsBuilt();
 ReferenceRules.Run();
+RoleRules.Run();
 ReachabilityRules.Run();
 MigrationRules.Run();
 ReachabilityRules.NoStrandedState();

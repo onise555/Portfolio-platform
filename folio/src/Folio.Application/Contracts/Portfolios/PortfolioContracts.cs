@@ -154,6 +154,15 @@ public sealed record PortfolioAdminDto(
     CvSettingsDto? CvSettings = null,
     // The owner's own awards - the ones that name no piece - for the editor; the public
     // Awards route lists them beside the pieces' own.
-    IReadOnlyList<AwardDto>? Awards = null);
+    IReadOnlyList<AwardDto>? Awards = null,
+    // Who helps on the portfolio (docs/ROLES.md), for its owner; null when a collaborator reads
+    // it - the others who help are not theirs to see.
+    IReadOnlyList<CollaboratorDto>? Collaborators = null);
 
-public sealed record PortfolioSummaryDto(Guid Id, string Slug, string FullName, string? Headline, string State);
+/// <summary>Someone who helps on a portfolio: the account, its name and email, since when.</summary>
+public sealed record CollaboratorDto(Guid UserId, string DisplayName, string Email, DateTimeOffset AddedAt);
+
+public sealed record PortfolioSummaryDto(Guid Id, string Slug, string FullName, string? Headline, string State,
+    // What the reader is to it - "Owner", or "Collaborator" for one they help on (docs/ROLES.md),
+    // so the admin offers each only what that role may do.
+    string Role = "Owner");

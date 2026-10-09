@@ -2,6 +2,7 @@ using Folio.Application.Abstractions;
 using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Portfolios;
+using Folio.Domain.Users;
 
 namespace Folio.Application.Portfolios;
 
@@ -10,17 +11,26 @@ public sealed record CreatePortfolioCommand(
 
 public sealed class CreatePortfolioHandler : ICommandHandler<CreatePortfolioCommand, Guid>
 {
+    /// <summary>A collaborator helps on someone else's portfolio and keeps none (docs/ROLES.md).</summary>
+    public static readonly Error CollaboratorsOwnNone = new("portfolio.collaborator_owns_none",
+        "A collaborator helps on a portfolio someone else owns and cannot make one of their own.");
+
     private readonly IPortfolioRepository _portfolios;
     private readonly IUnitOfWork _uow;
+    private readonly IUserRepository? _users;
 
-    public CreatePortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow)
+    public CreatePortfolioHandler(IPortfolioRepository portfolios, IUnitOfWork uow, IUserRepository? users = null)
     {
         _portfolios = portfolios;
         _uow = uow;
+        _users = users;
     }
 
     public async Task<Result<Guid>> Handle(CreatePortfolioCommand command, CancellationToken ct)
     {
+        if (_users is not null && await _users.GetById(new UserId(command.OwnerId), ct) is { Role: UserRole.Collaborator })
+            return Result<Guid>.Fail(CollaboratorsOwnNone);
+
         var slug = Slug.Create(command.Slug);
         if (slug.IsFailure) return Result<Guid>.Fail(slug.Error);
 

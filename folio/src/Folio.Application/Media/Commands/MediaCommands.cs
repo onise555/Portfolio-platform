@@ -50,15 +50,18 @@ public sealed class UpdateMediaAssetHandler : ICommandHandler<UpdateMediaAssetCo
     private readonly IMediaAssetRepository _media;
     private readonly IUnitOfWork _uow;
 
-    public UpdateMediaAssetHandler(IMediaAssetRepository media, IUnitOfWork uow)
+    private readonly IPortfolioRepository? _portfolios;
+
+    public UpdateMediaAssetHandler(IMediaAssetRepository media, IUnitOfWork uow, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _media = media;
         _uow = uow;
     }
 
     public async Task<Result<bool>> Handle(UpdateMediaAssetCommand c, CancellationToken ct)
     {
-        var asset = await MediaAccess.ForOwner(_media, c.MediaId, c.ActorId, ct);
+        var asset = await MediaAccess.ForEditor(_media, _portfolios, c.MediaId, c.ActorId, ct);
         if (asset.IsFailure) return Result<bool>.Fail(asset.Error);
 
         var alt = asset.Value.UpdateAltText(c.AltText);

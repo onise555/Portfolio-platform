@@ -4516,6 +4516,32 @@ public static class HttpContractTests
         Check.True((await client.DeleteAsync($"/api/v1/work/{futureItemId}/schedule")).StatusCode
                    == HttpStatusCode.NoContent, "and the schedule can be called off");
 
+        Check.Section("HTTP / a draft handed over, and who helps (docs/ROLES.md)");
+
+        var ready = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/work/{futureItemId}/ready");
+        ready.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(ready)).StatusCode == HttpStatusCode.NoContent,
+            "a draft is handed over as ready for the owner");
+        var unready = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/work/{futureItemId}/ready");
+        unready.Headers.TryAddWithoutValidation("If-Match", "*");
+        Check.True((await client.SendAsync(unready)).StatusCode == HttpStatusCode.NoContent,
+            "and sent back");
+
+        var helper = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/portfolios/{portfolioId}/collaborators")
+        {
+            Content = JsonContent.Create(new { email = "nobody-helps@example.com" }),
+        };
+        helper.Headers.TryAddWithoutValidation("If-Match", "*");
+        var noAccount = await client.SendAsync(helper);
+        Check.True(await CodeOf(noAccount) == "portfolio.collaborator_no_account",
+            $"letting an email with no account help is refused with its reason ({(int)noAccount.StatusCode}) - this never makes an account");
+
+        var stop = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/portfolios/{portfolioId}/collaborators/{Guid.NewGuid()}");
+        stop.Headers.TryAddWithoutValidation("If-Match", "*");
+        var notHelping = await client.SendAsync(stop);
+        Check.True(await CodeOf(notHelping) == "portfolio.collaborator_not_found",
+            $"and stopping someone who does not help says so ({(int)notHelping.StatusCode})");
+
         Check.Section("HTTP / opening a link tells the owner");
 
         // ARCHITECTURE 19 T11 asks for this by name - who you sent it to, who opened it, how many

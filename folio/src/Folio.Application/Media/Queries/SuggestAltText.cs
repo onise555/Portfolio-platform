@@ -25,9 +25,12 @@ public sealed class SuggestAltTextHandler : IQueryHandler<SuggestAltTextQuery, A
     private readonly IMediaStorage _storage;
     private readonly IAltTextSuggester _suggester;
 
+    private readonly IPortfolioRepository? _portfolios;
+
     public SuggestAltTextHandler(
-        IMediaAssetRepository media, IMediaStorage storage, IAltTextSuggester suggester)
+        IMediaAssetRepository media, IMediaStorage storage, IAltTextSuggester suggester, IPortfolioRepository? portfolios = null)
     {
+        _portfolios = portfolios;
         _media = media;
         _storage = storage;
         _suggester = suggester;
@@ -35,10 +38,10 @@ public sealed class SuggestAltTextHandler : IQueryHandler<SuggestAltTextQuery, A
 
     public async Task<Result<AltTextSuggestion>> Handle(SuggestAltTextQuery q, CancellationToken ct)
     {
-        var asset = await _media.GetById(new MediaId(q.MediaId), ct);
-
-        if (asset is null || asset.OwnerId.Value != q.ActorId)
-            return Result<AltTextSuggestion>.Fail(ApplicationErrors.MediaNotFound);
+        // The owner's file, or the owner's library for someone who helps (docs/ROLES.md).
+        var loaded = await MediaAccess.ForEditor(_media, _portfolios, q.MediaId, q.ActorId, ct);
+        if (loaded.IsFailure) return Result<AltTextSuggestion>.Fail(loaded.Error);
+        var asset = loaded.Value;
 
         var content = await _storage.Open(asset.StorageKey, ct);
         if (content is null) return Result<AltTextSuggestion>.Ok(new AltTextSuggestion(null));

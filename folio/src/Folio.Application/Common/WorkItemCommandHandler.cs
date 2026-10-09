@@ -25,9 +25,17 @@ public abstract class WorkItemCommandHandler<TCommand> : ICommandHandler<TComman
 
     protected abstract Result Apply(WorkItem item, TCommand command);
 
+    /// <summary>
+    /// Whether someone who helps on the portfolio may run this on a draft (docs/ROLES.md). False
+    /// unless a use case says otherwise - and RoleRules holds every one that does to that table.
+    /// </summary>
+    protected virtual bool CollaboratorsMay => false;
+
     public async Task<Result<bool>> Handle(TCommand command, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, WorkItemOf(command), ActorOf(command), ct);
+        var loaded = CollaboratorsMay
+            ? await WorkItemAccess.ForDraftEditor(_work, _portfolios, WorkItemOf(command), ActorOf(command), ct)
+            : await WorkItemAccess.ForOwner(_work, _portfolios, WorkItemOf(command), ActorOf(command), ct);
         if (loaded.IsFailure) return Result<bool>.Fail(loaded.Error);
 
         var applied = Apply(loaded.Value, command);

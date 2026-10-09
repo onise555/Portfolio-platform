@@ -35,7 +35,7 @@ public sealed class SetWorkItemBlockTranslationHandler : ICommandHandler<SetWork
 
     public async Task<Result<bool>> Handle(SetWorkItemBlockTranslationCommand c, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var item = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (item.IsFailure) return Result<bool>.Fail(item.Error);
 
         // A translated block that shares an id with the original keeps the original's design when
@@ -67,6 +67,9 @@ public sealed class SetWorkItemBlockTranslationHandler : ICommandHandler<SetWork
 
 public sealed class RemoveWorkItemBlockTranslationHandler : WorkItemCommandHandler<RemoveWorkItemBlockTranslationCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public RemoveWorkItemBlockTranslationHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 
@@ -106,7 +109,7 @@ public sealed class DuplicateWorkItemHandler : ICommandHandler<DuplicateWorkItem
 
     public async Task<Result<Guid>> Handle(DuplicateWorkItemCommand c, CancellationToken ct)
     {
-        var loaded = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var loaded = await WorkItemAccess.ForReader(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (loaded.IsFailure) return Result<Guid>.Fail(loaded.Error);
         var source = loaded.Value;
 

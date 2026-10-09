@@ -11,6 +11,9 @@ public sealed record UpdateWorkItemBasicsCommand(
 
 public sealed class UpdateWorkItemBasicsHandler : WorkItemCommandHandler<UpdateWorkItemBasicsCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public UpdateWorkItemBasicsHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 
@@ -35,6 +38,9 @@ public sealed record UpdateWorkItemSeoCommand(
 
 public sealed class UpdateWorkItemSeoHandler : WorkItemCommandHandler<UpdateWorkItemSeoCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public UpdateWorkItemSeoHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 
@@ -53,6 +59,9 @@ public sealed record SetWorkItemCoverCommand(Guid ActorId, Guid WorkItemId, Guid
 
 public sealed class SetWorkItemCoverHandler : WorkItemCommandHandler<SetWorkItemCoverCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public SetWorkItemCoverHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 
@@ -71,6 +80,9 @@ public sealed record ReplaceWorkItemTagsCommand(
 
 public sealed class ReplaceWorkItemTagsHandler : WorkItemCommandHandler<ReplaceWorkItemTagsCommand>
 {
+    /// <summary>A collaborator may, on a draft (docs/ROLES.md).</summary>
+    protected override bool CollaboratorsMay => true;
+
     public ReplaceWorkItemTagsHandler(IWorkItemRepository work, IPortfolioRepository portfolios, IUnitOfWork uow)
         : base(work, portfolios, uow) { }
 

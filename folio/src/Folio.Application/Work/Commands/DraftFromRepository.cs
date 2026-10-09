@@ -33,7 +33,7 @@ public sealed class DraftFromRepositoryHandler : ICommandHandler<DraftFromReposi
 
     public async Task<Result<RepositoryDraftDto>> Handle(DraftFromRepositoryCommand command, CancellationToken ct)
     {
-        var portfolio = await PortfolioAccess.ForOwner(_portfolios, command.PortfolioId, command.ActorId, ct);
+        var portfolio = await PortfolioAccess.ForEditor(_portfolios, command.PortfolioId, command.ActorId, ct);
         if (portfolio.IsFailure) return Result<RepositoryDraftDto>.Fail(portfolio.Error);
 
         var url = WebUrl.Create(command.RepositoryUrl);
@@ -165,7 +165,7 @@ public sealed class ConfirmRepositoryDraftHandler : ICommandHandler<ConfirmRepos
 
         // Ownership before anything is written: the technologies below are shared taxonomy, and
         // a stranger must not be able to add to it by confirming a draft into somebody's portfolio.
-        var portfolio = await PortfolioAccess.ForOwner(_portfolios, command.PortfolioId, command.ActorId, ct);
+        var portfolio = await PortfolioAccess.ForEditor(_portfolios, command.PortfolioId, command.ActorId, ct);
         if (portfolio.IsFailure) return Result<RepositoryImportResultDto>.Fail(portfolio.Error);
 
         var repository = WebUrl.Create(draft.RepositoryUrl);

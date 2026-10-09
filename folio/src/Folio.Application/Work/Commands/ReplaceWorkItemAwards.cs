@@ -33,7 +33,7 @@ public sealed class ReplaceWorkItemAwardsHandler : ICommandHandler<ReplaceWorkIt
 
     public async Task<Result<bool>> Handle(ReplaceWorkItemAwardsCommand c, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
+        var item = await WorkItemAccess.ForDraftEditor(_work, _portfolios, c.WorkItemId, c.ActorId, ct);
         if (item.IsFailure) return Result<bool>.Fail(item.Error);
 
         var entries = Mapping.All(c.Awards, dto =>

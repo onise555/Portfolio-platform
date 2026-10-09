@@ -16,7 +16,11 @@ public sealed class ListPortfoliosHandler : IQueryHandler<ListPortfoliosQuery, I
         ListPortfoliosQuery query, CancellationToken ct)
     {
         var owned = await _portfolios.ListByOwner(new UserId(query.ActorId), ct);
+        // And the ones the reader helps on, after their own, each saying so (docs/ROLES.md).
+        var helped = await _portfolios.ListCollaboratingOn(new UserId(query.ActorId), ct);
         return Result<IReadOnlyList<PortfolioSummaryDto>>.Ok(
-            owned.Select(PortfolioProjection.ToSummary).ToList());
+            owned.Select(PortfolioProjection.ToSummary)
+                .Concat(helped.Select(p => PortfolioProjection.ToSummary(p) with { Role = "Collaborator" }))
+                .ToList());
     }
 }

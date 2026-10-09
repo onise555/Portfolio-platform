@@ -30,7 +30,7 @@ public sealed class ListWorkTranslationsHandler : IQueryHandler<ListWorkTranslat
 
     public async Task<Result<IReadOnlyList<WorkTranslationDto>>> Handle(ListWorkTranslationsQuery q, CancellationToken ct)
     {
-        var item = await WorkItemAccess.ForOwner(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
+        var item = await WorkItemAccess.ForReader(_work, _portfolios, q.WorkItemId, q.ActorId, ct);
         if (item.IsFailure) return Result<IReadOnlyList<WorkTranslationDto>>.Fail(item.Error);
 
         return Result<IReadOnlyList<WorkTranslationDto>>.Ok(item.Value.Translations

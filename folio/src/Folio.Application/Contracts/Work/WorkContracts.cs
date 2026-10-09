@@ -103,7 +103,11 @@ public sealed record WorkItemDto(
     string? Language = null,
     // Every language the piece has a translation in, so a page can write an hreflang alternate
     // for each address that really answers in another language - and none for one that falls back.
-    IReadOnlyList<string>? Translations = null);
+    IReadOnlyList<string>? Translations = null,
+    // A draft handed over as ready for the owner, and by whom (docs/ROLES.md). The owner's read
+    // only; null on every public one.
+    DateTimeOffset? ReadyAt = null,
+    Guid? ReadyById = null);
 
 /// <summary>
 /// A card in the owner's own list: the public card, and what only the owner's screens read.
@@ -138,4 +142,10 @@ public sealed record OwnerWorkItemSummaryDto : WorkItemSummaryDto
     /// ("updated yesterday"). The owner's only: the public card has no use for it.
     /// </summary>
     public DateTimeOffset? UpdatedAt { get; init; }
+
+    /// <summary>A draft handed over as ready (docs/ROLES.md): when, and by which account.</summary>
+    public DateTimeOffset? ReadyAt { get; init; }
+
+    /// <summary>Who handed it over. See <see cref="ReadyAt"/>.</summary>
+    public Guid? ReadyById { get; init; }
 }

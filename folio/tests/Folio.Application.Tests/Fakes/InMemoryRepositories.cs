@@ -104,6 +104,9 @@ public sealed class FakePortfolioRepository : IPortfolioRepository
     public Task<IReadOnlyList<Portfolio>> ListByOwner(UserId ownerId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Portfolio>>(Items.Values.Where(p => p.OwnerId == ownerId).ToList());
 
+    public Task<IReadOnlyList<Portfolio>> ListCollaboratingOn(UserId user, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Portfolio>>(Items.Values.Where(p => p.IsCollaborator(user)).ToList());
+
     public Task<bool> SlugExists(string slug, CancellationToken ct) =>
         Task.FromResult(Items.Values.Any(p => p.Slug.Value == slug));
 
