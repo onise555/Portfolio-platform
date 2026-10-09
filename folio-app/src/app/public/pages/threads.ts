@@ -9,7 +9,7 @@ import { ApiProblem, Thread, ThreadEvidence, WorkItemSummary } from '../../core/
 import { SiteStore } from '../../core/site/site';
 import { SeoWriter } from '../../core/site/seo';
 import { cardCover } from '../media/cover';
-import { FACET, facetKinds, label } from '../sections/labels';
+import { FACET, facetKinds, label, workMeta } from '../sections/labels';
 import { NotFound } from './not-found';
 import { PageState } from './page-state';
 import { TPipe } from '../copy-pipe';
@@ -67,7 +67,8 @@ function followable(t: Thread): boolean {
                     </picture>
                   }
                 </span>
-                <span class="proof__meta" [attr.lang]="site.language()">{{ site.discipline(e.disciplineId) ?? ('Evidence' | t) }} · {{ kindOf(w.facets) }}</span>
+                @let m = metaOf(w);
+                <span class="proof__meta" [attr.lang]="site.language()">{{ m.kind }}@if (m.rest) { · <b>{{ m.rest }}</b>}</span>
                 <b class="proof__title">{{ w.title }}</b>
                 <span class="proof__note">{{ e.note }}</span>
                 @if (e.anchorBlockId) { <span class="proof__more">{{ 'The part that shows it' | t }} <folio-icon name="arrow" /></span> }
@@ -106,11 +107,12 @@ function followable(t: Thread): boolean {
     .evidence__gone { color: var(--folio-text-muted); font-size: var(--folio-step--1); }
     /* The proof card: a picture with the site's small corner, a meta line, the title, the sentence. */
     .proof { display: grid; gap: 8px; align-content: start; color: inherit; text-decoration: none; }
-    .proof__pic { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--folio-radius-card); background: var(--folio-raised); box-shadow: inset 0 0 0 1px var(--folio-edge, rgb(0 0 0 / 0.06)); }
+    .proof__pic { display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: var(--folio-radius-card); background: var(--folio-raised); box-shadow: inset 0 0 0 1px var(--folio-edge, rgb(0 0 0 / 0.06)); }
     .proof__pic picture { display: contents; }
     .proof__pic img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; transition: scale var(--folio-duration-medium) var(--folio-ease); }
     .proof:hover .proof__pic img { scale: 1.02; }
-    .proof__meta { margin-block-start: 6px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .proof__meta { margin-block-start: 6px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .proof__meta b { font-weight: 500; color: var(--folio-text-title); }
     /* Georgian has no capitals and no mono face: its meta reads in the text face, a size up. */
     .proof__meta:lang(ka), .thread__kicker:lang(ka) { font-family: var(--folio-font-text); font-size: 12.5px; }
     .proof__title { font-size: var(--folio-step-1); font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--folio-text-title); transition: color var(--folio-duration-small) var(--folio-ease); }
@@ -135,6 +137,11 @@ export class ThreadView {
 
   facetKinds = facetKinds;
   kindOf(facets: readonly string[]): string { return facets.map(f => label(FACET, f)).join(', '); }
+  /** The sheet's line over a proof: the kind, then what it is measured by - "Film · 11 min", "Code · 2026". */
+  metaOf(w: { facets: readonly string[]; facts?: readonly string[] | null; publishedAt?: string | null; start?: string | null }): { kind: string; rest: string } {
+    const [kind, ...rest] = workMeta(w).split(' · ');
+    return { kind: kind ?? '', rest: rest.join(' · ') };
+  }
 
   cover(w: WorkItemSummary) {
     return cardCover(w.coverImage, this.inBrowser);

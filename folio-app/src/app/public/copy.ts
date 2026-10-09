@@ -196,6 +196,7 @@ export const KA: Record<string, string> = {
   'Platform': 'პლატფორმა',
   'For': 'ვისთვის',
   'Share': 'გაზიარება',
+  'Answers from the published portfolio only': 'პასუხები მხოლოდ გამოქვეყნებული პორტფოლიოდან',
   'Leave one': 'დატოვე',
   'role': 'როლი',
   'roles': 'როლი',

@@ -11,6 +11,8 @@ import { ApiProblem, Page, SearchHit } from '../../core/api/models';
 import { SiteStore } from '../../core/site/site';
 import { TPipe } from '../copy-pipe';
 import { cardCover } from '../media/cover';
+import { workKind } from '../sections/labels';
+import { copy } from '../copy';
 
 /** Open or closed, shared by the trigger in the header and the overlay in the shell. */
 @Injectable({ providedIn: 'root' })
@@ -75,6 +77,7 @@ const PAGE_SIZE = 10;
                             <span class="search__snippet">@for (m of marks(h.snippet); track $index) {@if (m.hit) {<mark>{{ m.text }}</mark>} @else {{{ m.text }}}}</span>
                           }
                         </span>
+                        @if (kindOf(h); as k) { <span class="search__what">{{ k }}</span> }
                       </a>
                     </li>
                   }
@@ -140,7 +143,7 @@ const PAGE_SIZE = 10;
     .search__kind { margin: var(--folio-space-3) 0 2px; padding-inline: var(--folio-space-2); font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .search__list { list-style: none; margin: 0; padding: 0; display: grid; }
     .search__hit {
-      display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; min-block-size: 44px; padding: 8px var(--folio-space-2);
+      display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-block-size: 44px; padding: 8px var(--folio-space-2);
       border-radius: var(--folio-radius-1); text-decoration: none; color: var(--folio-text-title);
       transition: background var(--folio-duration-small) var(--folio-ease);
     }
@@ -152,6 +155,9 @@ const PAGE_SIZE = 10;
     }
     .search__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
     .search__words { display: grid; gap: 2px; min-inline-size: 0; }
+    /* The sheet's right-hand word: what the hit is - "Code", "Film", "Experience". */
+    .search__what { font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); white-space: nowrap; }
+    @media (max-width: 480px) { .search__what { display: none; } .search__hit { grid-template-columns: 40px minmax(0, 1fr); } }
     .search__snippet mark { padding: 0 2px; border-radius: 3px; background: var(--folio-accent-soft, color-mix(in oklab, var(--folio-accent) 14%, transparent)); color: var(--folio-text-title); }
     .search__hit:focus-visible { box-shadow: inset 2px 0 0 var(--folio-accent); }
     .search__title { font-weight: 600; }
@@ -218,11 +224,34 @@ export class Search {
     return text.split(split).filter(part => part.length).map(part => ({ text: part, hit: whole.test(part) }));
   }
 
-  /** A piece's picture when the site has read it already; a page or a throughline shows its letter. */
+  /**
+   * Every published piece, read once the first time the search opens - the face's own list holds
+   * only its pieces, and a hit from another face would show a letter where its picture belongs.
+   */
+  private readonly everyPiece = toSignal(
+    toObservable(this.state.open).pipe(
+      distinctUntilChanged(),
+      switchMap(open => (open ? this.api.work(this.site.slug, {}, 1, 100, this.site.language()).pipe(map(p => p.items), catchError(() => of([]))) : of(null))),
+      startWith(null)
+    ),
+    { initialValue: null }
+  );
+  private readonly pieces = computed(() => new Map([...(this.everyPiece() ?? []), ...this.site.work()].map(w => [w.id, w])));
+
+  /** A piece's picture; a page or a throughline shows its letter. */
   thumb(h: SearchHit): string | null {
     if (h.kind !== 'work') return null;
-    const w = this.site.work().find(x => x.id === h.id);
+    const w = this.pieces().get(h.id);
     return w?.coverImage ? cardCover(w.coverImage, true)?.url ?? null : null;
+  }
+
+  /** What the hit is, on the right: a piece's kind, else the kind of thing it is. */
+  kindOf(h: SearchHit): string | null {
+    if (h.kind === 'work') {
+      const w = this.pieces().get(h.id);
+      return w ? workKind(w.facets) : null;
+    }
+    return KIND_LABEL[h.kind] ? copy(KIND_LABEL[h.kind]) : null;
   }
 
   /** The hits by kind, in the order the API ranked the first of each. */

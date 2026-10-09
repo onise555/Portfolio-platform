@@ -10,6 +10,7 @@ import { SiteStore } from '../../core/site/site';
 import { VisitBeacon } from '../../core/site/visits';
 import { AssistantClient, Conversation, PendingAction, ToolOutcome } from './assistant-client';
 import { TPipe } from '../copy-pipe';
+import { Media } from '../media/media';
 
 interface Turn {
   role: 'visitor' | 'assistant';
@@ -51,16 +52,23 @@ const MAX_TEXT = 2000;
  */
 @Component({
   selector: 'folio-assistant-launcher',
-  imports: [RouterLink, Icon, TPipe],
+  imports: [RouterLink, Icon, Media, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'escape()' },
   template: `
     @if (visible()) {
       @if (open()) {
         <section class="panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+          <!-- The sheet's .chat__h: the owner's face, the name of the thing and what it answers from. -->
           <header class="panel__head">
-            <h2 class="panel__title" id="assistant-title"><span class="panel__dot" aria-hidden="true"></span>{{ 'Ask about my work' | t }}</h2>
-            <button class="folio-button folio-button--ghost folio-button--icon folio-button--small" type="button" (click)="close()" [attr.aria-label]="'Close the assistant' | t"><folio-icon name="close" /></button>
+            <span class="panel__face" aria-hidden="true">
+              @if (portrait(); as a) { <folio-media [ref]="a" sizes="32px" crop="1 / 1" /> } @else { {{ initial() }} }
+            </span>
+            <span class="panel__words">
+              <h2 class="panel__title" id="assistant-title">{{ 'Ask about my work' | t }}</h2>
+              <span class="panel__sub">{{ 'Answers from the published portfolio only' | t }}</span>
+            </span>
+            <button class="panel__close" type="button" (click)="close()" [attr.aria-label]="'Close the assistant' | t"><folio-icon name="close" /></button>
           </header>
 
           <div class="log" role="log" aria-live="polite" #log>
@@ -116,7 +124,7 @@ const MAX_TEXT = 2000;
           @if (handoff() === 'closed') {
             <form class="ask" (submit)="$event.preventDefault(); send()">
               <label class="folio-visually-hidden" for="assistant-question">{{ 'Your question' | t }}</label>
-              <textarea id="assistant-question" class="folio-textarea ask__box" rows="2" [attr.maxlength]="maxText" #question
+              <textarea id="assistant-question" class="folio-textarea ask__box" rows="1" [attr.maxlength]="maxText" #question
                 [value]="draft()" (input)="draft.set(question.value)" (keydown.enter)="enter($event)"
                 [disabled]="gone()" [placeholder]="'What did you build in Unity?' | t"></textarea>
               <button class="folio-button folio-button--primary folio-button--icon" type="submit" [disabled]="busy() || gone() || !draft().trim()" [attr.aria-busy]="busy() || null" [attr.aria-label]="'Ask' | t">
@@ -201,41 +209,54 @@ const MAX_TEXT = 2000;
       .launcher__icon { display: block; }
     }
 
-    /* The panel: a card on the surface, 16px corners, the float shadow; nothing blurs. */
+    /* The panel: the sheet's .chat - 380 by 560 at an 18 corner, the large shadow; the head, the
+       log and the question in three rows, each part with its own inset. */
     .panel {
-      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 14px;
-      inline-size: min(400px, calc(100vw - 2 * var(--folio-gutter)));
-      max-block-size: min(72vh, 640px);
-      padding: 16px;
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto;
+      inline-size: min(380px, calc(100vw - 2 * var(--folio-gutter)));
+      block-size: min(560px, calc(100dvh - 48px));
+      padding: 0;
       border: 1px solid var(--folio-border);
-      border-radius: 16px;
+      border-radius: 18px;
       background: var(--folio-surface);
       color: var(--folio-text);
       box-shadow: var(--folio-shadow-float);
+      overflow: hidden;
     }
-    .panel__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block-end: 12px; border-block-end: 1px solid var(--folio-border); }
-    .panel__title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; color: var(--folio-text-title); }
+    .panel__head { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 16px; border-block-end: 1px solid var(--folio-border); }
+    .panel__face { flex: none; display: grid; place-items: center; inline-size: 32px; block-size: 32px; overflow: hidden; border-radius: 50%; background: var(--folio-raised); font-size: 0.8125rem; font-weight: 600; color: var(--folio-text-title); }
+    .panel__face folio-media { inline-size: 100%; block-size: 100%; }
+    .panel__face ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+    .panel__words { display: grid; min-inline-size: 0; }
+    .panel__title { margin: 0; font-size: 0.90625rem; font-weight: 600; line-height: 1.35; color: var(--folio-text-title); }
+    .panel__sub { font-size: 0.78125rem; color: var(--folio-text-faint); }
+    .panel__close { margin-inline-start: auto; flex: none; display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--folio-text-title); cursor: pointer; transition: background-color var(--folio-duration-small) var(--folio-ease); }
+    .panel__close:hover { background: var(--folio-raised); }
+    .panel__close:active { scale: 0.94; }
+    .panel__close:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
+    .panel__close folio-icon { inline-size: 18px; block-size: 18px; }
 
-    .log { overflow-y: auto; display: grid; gap: var(--folio-space-3); align-content: start; overscroll-behavior: contain; padding-inline-end: 2px; }
-    .hint { margin: 0; color: var(--folio-text-muted); font-size: var(--folio-step--1); line-height: 1.5; }
-    .openers { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    .opener { display: inline-flex; align-items: center; min-block-size: 36px; padding: 8px 14px; border: 1px solid var(--folio-edge); border-radius: 999px; background: var(--folio-surface); color: var(--folio-text-title); font: inherit; font-size: 0.875rem; line-height: 1.3; text-align: start; cursor: pointer; overflow-wrap: anywhere; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+    /* The log: the conversation from the foot up, 10 apart, inset 16. */
+    .log { overflow-y: auto; display: grid; gap: 10px; align-content: end; overscroll-behavior: contain; padding: 16px; }
+    .hint { margin: 0; color: var(--folio-text-muted); font-size: 0.875rem; line-height: 1.5; }
+    .openers { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .opener { display: inline-flex; align-items: center; min-block-size: 32px; padding: 6px 12px; border: 1px solid var(--folio-edge); border-radius: 999px; background: var(--folio-surface); color: var(--folio-text-title); font: inherit; font-size: 0.8125rem; line-height: 1.3; text-align: start; cursor: pointer; overflow-wrap: anywhere; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
     .opener:hover:not(:disabled) { background: var(--folio-raised); border-color: var(--folio-text-muted); }
     .opener:active:not(:disabled) { transform: scale(0.98); }
     .opener:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
     .opener:disabled { opacity: 0.5; cursor: default; }
 
     /* Bubbles: the visitor's in ink on the right, the answer on the raised ground at the left. */
-    .turn { display: grid; gap: var(--folio-space-2); max-inline-size: 90%; justify-items: start; }
+    .turn { display: grid; gap: 8px; max-inline-size: 84%; justify-items: start; }
     .turn--visitor { justify-self: end; justify-items: end; }
     .bubble {
-      margin: 0; padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 0.9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+      margin: 0; padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.90625rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
       background: var(--folio-raised); color: var(--folio-text);
     }
-    .turn--assistant .bubble { border-end-start-radius: var(--folio-radius-1); }
-    .turn--visitor .bubble { background: var(--folio-text-title); color: var(--folio-bg); border-end-end-radius: var(--folio-radius-1); }
+    .turn--assistant .bubble { border-end-start-radius: 5px; }
+    .turn--visitor .bubble { background: var(--folio-text-title); color: var(--folio-bg); border-end-end-radius: 5px; }
     .bubble--wait { display: inline-flex; gap: 4px; align-items: center; min-block-size: 2.4em; }
     .bubble--wait i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--folio-text-faint); animation: assistant-wait 1.2s var(--folio-ease) infinite; }
     .bubble--wait i:nth-child(3) { animation-delay: 150ms; }
@@ -264,11 +285,15 @@ const MAX_TEXT = 2000;
     .note { display: flex; gap: 6px; align-items: flex-start; }
     .note folio-icon { inline-size: 16px; block-size: 16px; flex-shrink: 0; }
 
-    .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--folio-space-2); align-items: end; }
-    .ask__box { min-block-size: var(--folio-control-height); max-block-size: 8rem; resize: none; }
-    .foot { display: grid; gap: 2px; justify-items: start; }
+    /* The question: the sheet's .chat__in - a hairline over it, a 42 field and a 42 button. */
+    .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 10px 12px 0; border-block-start: 1px solid var(--folio-border); }
+    .ask__box { min-block-size: 42px; max-block-size: 8rem; padding-block: 10px; resize: none; }
+    .ask .folio-button--icon { inline-size: 42px; min-block-size: 42px; block-size: 42px; }
+    .foot { display: grid; gap: 0; justify-items: start; padding: 4px 12px 12px; }
     .foot__handoff { margin-inline-start: -10px; }
-    .foot__note { margin: 0; font-size: 0.8125rem; color: var(--folio-text-faint); }
+    .foot__note { margin: 0; font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); color: var(--folio-text-faint); }
+    .panel > .note { margin: 0 16px; }
+    .handoff, .done { padding: 12px 16px 16px; border-block-start: 1px solid var(--folio-border); }
 
     .handoff { display: grid; gap: var(--folio-space-3); overflow-y: auto; }
     .handoff .folio-textarea { min-block-size: 5rem; }
@@ -328,6 +353,12 @@ export class AssistantLauncher {
   readonly visible = computed(() =>
     this.ready() && this.site.settingsKnown() && this.site.portfolio() !== null && this.site.settings()?.assistantEnabled !== false);
   readonly firstName = computed(() => this.site.portfolio()?.fullName?.split(' ')[0] || 'the owner');
+  /** The owner's portrait for the head; their initial while there is none. */
+  readonly portrait = computed(() => {
+    const p = this.site.portfolio();
+    return p?.avatarId ? this.site.media().get(p.avatarId) ?? p.media.find(m => m.id === p.avatarId) ?? null : null;
+  });
+  readonly initial = computed(() => (this.site.portfolio()?.fullName ?? '·').charAt(0).toUpperCase());
 
   constructor() {
     afterNextRender(() => this.ready.set(true));

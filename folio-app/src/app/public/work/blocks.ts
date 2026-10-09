@@ -486,6 +486,7 @@ export class BlockDiagram {
     .compare__stage { position: relative; --cut: 50; border-radius: var(--folio-radius-media, var(--folio-radius-2)); overflow: hidden; }
     .compare__before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cut) * 1%) 0 0); }
     .compare__divider { position: absolute; inset-block: 0; inset-inline-start: calc(var(--cut) * 1%); inline-size: 2px; translate: -1px 0; background: var(--folio-surface); pointer-events: none; }
+    .compare__handle folio-icon { inline-size: 14px; block-size: 14px; }
     .compare__handle {
       position: absolute; inset-block-start: 50%; inset-inline-start: 50%; translate: -50% -50%;
       display: inline-flex; align-items: center; justify-content: center;
