@@ -100,9 +100,11 @@
   --folio-error: #C62828;           /* a field's error edge and message: 5.6:1 */
 
   /* ---- layout: the container, its gutter, and the rhythm between sections ----
-     Gutter 16 / 24 / 32 at 0 / 600 / 960. A section is 56 apart on a phone, 80 from 960; the
-     one big step on Home (hero to the work) is 72 / 96. The header is 56 on a phone, 64 from 768. */
-  --folio-gutter: 16px;
+     The v13 sheet's .wrap: 1200 wide with its edges, so 1136 of content and a gutter of 20 on a
+     phone and 32 from 601 - the sheet's breakpoints are its screens, <=600 / 601-900 / >900. A
+     section is 56 apart on a phone, 80 from 960; the one big step on Home (hero to the work) is
+     72 / 96. The header is 56 on a phone, 64 from 601. */
+  --folio-gutter: 20px;
   --folio-section: 56px;
   --folio-section-lead: 72px;
   --folio-header-height: 56px;
@@ -115,14 +117,13 @@
 
   /* ---- measure: prose stops where reading gets hard ---------------------- */
   --folio-measure: 66ch;
-  --folio-page: 1200px;             /* the content's widest line, gutters not included */
+  --folio-page: 1136px;             /* the content's widest line, gutters not included (the sheet's 1200 - 2 x 32) */
   --folio-page-narrow: 760px;       /* a reading page: an article, a form, the CV */
 }
 
-@media (min-width: 600px) { :root { --folio-gutter: 24px; } }
-@media (min-width: 768px) { :root { --folio-header-height: 64px; } }
+@media (min-width: 601px) { :root { --folio-gutter: 32px; --folio-header-height: 64px; } }
 @media (min-width: 960px) {
-  :root { --folio-gutter: 32px; --folio-section: 80px; --folio-section-lead: 96px; }
+  :root { --folio-section: 80px; --folio-section-lead: 96px; }
 }
 
 /*

@@ -29,10 +29,31 @@
  * recomposing rather than being replaced. Under reduced motion the tokens make every duration
  * 1ms, which here is a cut.
  */
-::view-transition-old(root),
+/* A navigation, as the sheet times it: 240ms, the old page fading out while the new one rises 8px. */
+::view-transition-old(root) {
+  animation: folio-page-out 240ms var(--folio-ease) both;
+}
 ::view-transition-new(root) {
-  animation-duration: var(--folio-duration-medium);
-  animation-timing-function: var(--folio-ease);
+  animation: folio-page-in 240ms var(--folio-ease) both;
+}
+@keyframes folio-page-out { to { opacity: 0; } }
+@keyframes folio-page-in { from { opacity: 0; translate: 0 8px; } }
+
+/*
+ * Light or dark: the sheet's dusk and dawn. The new theme rises from the bottom with a slanted
+ * edge over the old one in 720ms (ThemeModeStore adds .theme-wipe for the length of it). The
+ * named pieces - cards, the portrait, a face's headline - give up their names while it runs, so
+ * the whole page is one picture under the edge rather than islands that fade on their own.
+ */
+.theme-wipe::view-transition-old(root) { animation: none; }
+.theme-wipe::view-transition-new(root) { animation: folio-dusk 720ms cubic-bezier(0.2, 0, 0, 1); mix-blend-mode: normal; }
+.theme-wipe * { view-transition-name: none !important; }
+@keyframes folio-dusk {
+  from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); }
+  to { clip-path: polygon(0 -40%, 100% 0, 100% 100%, 0 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 ::view-transition-group(*) {

@@ -18,11 +18,33 @@ export class ThemeModeStore {
     this.document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
   );
 
+  /** The header's press: the new theme rises from the bottom over the old one (the sheet's dusk). */
   toggle(): void {
-    this.set(this.mode() === 'dark' ? 'light' : 'dark');
+    this.set(this.mode() === 'dark' ? 'light' : 'dark', true);
   }
 
-  set(mode: ThemeMode): void {
+  set(mode: ThemeMode, animate = false): void {
+    const view = this.inBrowser ? this.document.defaultView : null;
+    const doc = this.document as Document & {
+      startViewTransition?: (update: () => Promise<void> | void) => { ready: Promise<void>; finished: Promise<void> };
+    };
+    const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? true;
+    if (!animate || mode === this.mode() || !doc.startViewTransition || still) {
+      this.apply(mode);
+      return;
+    }
+    const root = this.document.documentElement;
+    root.classList.add('theme-wipe');
+    // One frame inside the update, so the header's icon has turned before the new picture is taken.
+    const wipe = doc.startViewTransition(() => {
+      this.apply(mode);
+      return new Promise<void>(done => view!.requestAnimationFrame(() => done()));
+    });
+    wipe.ready.catch(() => { /* a hidden tab skips the picture; the theme is applied either way */ });
+    wipe.finished.catch(() => undefined).finally(() => root.classList.remove('theme-wipe'));
+  }
+
+  private apply(mode: ThemeMode): void {
     this.mode.set(mode);
     const root = this.document.documentElement;
     if (mode === 'dark') root.setAttribute('data-theme', 'dark');

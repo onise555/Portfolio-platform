@@ -35,9 +35,9 @@ import { TPipe } from '../copy-pipe';
   selector: 'folio-header',
   imports: [RouterLink, RouterLinkActive, LanguageSwitch, LocalTime, Icon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.header--solid]': 'scrolled()' },
+  host: { '[class.header--solid]': 'scrolled()', '[class.header--tight]': 'tight()' },
   template: `
-    <div class="header__inner">
+    <div #inner class="header__inner">
       <a class="header__name" routerLink="/" [queryParams]="site.carried()">
         @if (site.ownerName(); as name) {
           <span class="header__word--full">{{ name }}</span>
@@ -62,7 +62,7 @@ import { TPipe } from '../copy-pipe';
             @for (f of site.professions(); track f.slug) {
               <a class="faces__link" [routerLink]="[]" [queryParams]="faceQuery(f.slug)" queryParamsHandling="merge"
                  [attr.aria-current]="site.profession()?.slug === f.slug ? 'true' : null" [class.is-on]="site.profession()?.slug === f.slug"
-                 [attr.title]="f.title">{{ site.faceLabel(f) }}</a>
+                 [attr.title]="f.title"><span class="faces__long">{{ f.title }}</span>@if (site.faceLabel(f) !== f.title) {<span class="faces__short">{{ site.faceLabel(f) }}</span>}</a>
             }
           </nav>
         }
@@ -135,14 +135,22 @@ import { TPipe } from '../copy-pipe';
         background-color var(--folio-duration-small) var(--folio-ease),
         border-color var(--folio-duration-small) var(--folio-ease);
     }
-    /* Past the first 24px: the page's own ground and a hairline. Nothing blurs. */
-    :host(.header--solid) { background-color: var(--folio-bg); border-block-end-color: var(--folio-border); }
+    /* Past the first 24px, as the sheet has it: the page's ground at 86% over a blur, and a hairline. */
+    :host(.header--solid) {
+      background-color: color-mix(in oklab, var(--folio-bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-block-end-color: var(--folio-border);
+    }
 
+    /* The sheet's .hd: three columns with the island in the middle one, so the parts can never lie
+       on each other. The side columns are as wide as their contents at least: when the tools are
+       wider than the name's side, the island gives way rather than sliding under them. */
     .header__inner {
       position: relative;
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
       align-items: center;
-      justify-content: space-between;
       gap: 16px;
       block-size: 100%;
       inline-size: 100%;
@@ -165,14 +173,14 @@ import { TPipe } from '../copy-pipe';
       overflow-wrap: anywhere;
     }
     .header__word--short { display: none; }
-    @media (max-width: 379px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
+    @media (max-width: 1023.98px) { .header__word--full { display: none; } .header__word--short { display: inline; } }
 
     /* ---- the island: the pages in one capsule, the current one on a pill that slides ------ */
+    .header__name { grid-column: 1; justify-self: start; }
     .island {
-      position: absolute;
-      inset-inline-start: 50%;
-      inset-block-start: 50%;
-      translate: -50% -50%;
+      position: relative;
+      grid-column: 2;
+      justify-self: center;
       display: none;
       align-items: center;
       gap: 2px;
@@ -220,21 +228,29 @@ import { TPipe } from '../copy-pipe';
       position: absolute;
       inset-inline-start: 50%;
       inset-block-end: 5px;
-      inline-size: 3px;
-      block-size: 3px;
-      margin-inline-start: -1.5px;
+      inline-size: 4px;
+      block-size: 4px;
+      margin-inline-start: -2px;
       border-radius: 50%;
       background: var(--folio-accent);
     }
     .island__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
-    .header__tools { display: flex; align-items: center; gap: 8px; }
+    .header__tools { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 6px; }
+    /* Too little room for the faces by their full names: their short ones, whatever the width. */
+    :host(.header--tight) .faces__long:has(+ .faces__short) { display: none; }
+    :host(.header--tight) .faces__short { display: inline; }
     .header__langs { display: none; }
 
     /* ---- the faces: who the reader is looking at, as a segmented control --------------------
        The current face on the surface pill, the others as muted words; a face is an address
        (?as=), so the back button undoes it. Shown from 1024px; on a phone it is in the sheet. */
-    .faces { display: none; align-items: center; gap: 2px; padding: 3px; margin-inline-end: 8px; border-radius: 10px; background: var(--folio-raised); }
+    .faces { display: none; align-items: center; gap: 2px; padding: 3px; margin-inline-end: 6px; border-radius: 10px; background: var(--folio-raised); }
+    /* A face by its full name from 1200, its short name below - the sheet's .faces__a .l / .sh. */
+    .faces__short { display: none; }
+    .header__inner--probe .faces__long { display: inline !important; }
+    .header__inner--probe .faces__short { display: none !important; }
+    @media (max-width: 1199.98px) { .faces__long:has(+ .faces__short) { display: none; } .faces__short { display: inline; } }
     .faces__link {
       display: inline-flex;
       align-items: center;
@@ -258,17 +274,19 @@ import { TPipe } from '../copy-pipe';
       display: inline-grid;
       place-items: center;
       flex-shrink: 0;
-      inline-size: 40px;
-      block-size: 40px;
+      inline-size: 36px;
+      block-size: 36px;
       padding: 0;
       border: 0;
       border-radius: 10px;
       background: transparent;
       color: var(--folio-text-title);
       cursor: pointer;
-      transition: background-color var(--folio-duration-small) var(--folio-ease);
+      transition: background-color var(--folio-duration-small) var(--folio-ease), scale 120ms var(--folio-ease);
     }
-    .header__theme folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
+    .header__theme:active { scale: 0.94; background: var(--folio-raised); }
+    .header__theme folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; transition: rotate 450ms cubic-bezier(0.2, 0, 0, 1); }
+    :host-context([data-theme='dark']) .header__theme:not(.sheet__close) folio-icon { rotate: 180deg; }
     .header__theme:hover { background: var(--folio-raised); }
     .header__theme:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
 
@@ -287,7 +305,7 @@ import { TPipe } from '../copy-pipe';
     }
     .header__menu:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; border-radius: var(--folio-radius-1); }
 
-    @media (min-width: 768px) {
+    @media (min-width: 601px) {
       .island { display: inline-flex; }
       .header__langs { display: contents; }
       .header__menu { display: none; }
@@ -310,8 +328,16 @@ import { TPipe } from '../copy-pipe';
       overscroll-behavior: contain;
     }
     .sheet::backdrop { background: transparent; }
-    .sheet[open] { animation: sheet-in var(--folio-duration-medium) var(--folio-ease) both; }
-    @keyframes sheet-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+    .sheet[open] { animation: sheet-in 280ms cubic-bezier(0.2, 0, 0, 1) both; }
+    @keyframes sheet-in { from { translate: 0 -100%; } to { translate: 0 0; } }
+    .sheet[open] .sheet__links > li { animation: sheet-link 240ms cubic-bezier(0.2, 0, 0, 1) both; }
+    .sheet[open] .sheet__links > li:nth-child(1) { animation-delay: 160ms; }
+    .sheet[open] .sheet__links > li:nth-child(2) { animation-delay: 200ms; }
+    .sheet[open] .sheet__links > li:nth-child(3) { animation-delay: 240ms; }
+    .sheet[open] .sheet__links > li:nth-child(4) { animation-delay: 280ms; }
+    .sheet[open] .sheet__links > li:nth-child(n + 5) { animation-delay: 320ms; }
+    @keyframes sheet-link { from { opacity: 0; translate: 0 8px; } }
+    @media (prefers-reduced-motion: reduce) { .sheet[open], .sheet[open] .sheet__links > li { animation: none; } }
 
     .sheet__inner {
       display: grid;
@@ -386,6 +412,9 @@ export class Header {
 
   /** Past 24px of scroll: the header takes the page's ground and a hairline. */
   readonly scrolled = signal(false);
+  /** The header's parts do not fit with the faces by their full names (an owner's page in the island, a long name). */
+  readonly tight = signal(false);
+  private readonly inner = viewChild<ElementRef<HTMLElement>>('inner');
   readonly sheetOpen = signal(false);
 
   /** Where the island's pill sits: the current link's offset and width, measured in the browser. */
@@ -421,7 +450,7 @@ export class Header {
       const read = () => this.scrolled.set(win.scrollY > 24);
       read();
       win.addEventListener('scroll', read, { passive: true });
-      const place = () => this.placePill();
+      const place = () => { this.fit(); this.placePill(); };
       win.addEventListener('resize', place, { passive: true });
       destroy.onDestroy(() => { win.removeEventListener('scroll', read); win.removeEventListener('resize', place); });
       // The pill after the first paint, and again when the fonts have settled the widths.
@@ -433,8 +462,23 @@ export class Header {
     effect(() => {
       this.url();
       this.site.headerPages();
-      if (this.document.defaultView) queueMicrotask(() => this.placePill());
+      this.site.professions();
+      if (this.document.defaultView) queueMicrotask(() => { this.fit(); this.placePill(); });
     });
+  }
+
+  /**
+   * Whether the parts fit with the faces by their full names. Measured with the long names shown,
+   * so widening the window gives them back: the grid's side columns grow to their contents, and
+   * a row wider than the header is the sign there is no room.
+   */
+  private fit(): void {
+    const row = this.inner()?.nativeElement;
+    if (!row) return;
+    row.classList.add('header__inner--probe');
+    const over = row.scrollWidth > row.clientWidth + 1;
+    row.classList.remove('header__inner--probe');
+    if (over !== this.tight()) this.tight.set(over);
   }
 
   /** Measure the current link and put the pill under it; none current: the pill fades. */

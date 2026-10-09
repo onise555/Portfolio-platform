@@ -83,9 +83,11 @@ function firstSentence(text: string | null | undefined): string | null {
 
         <div class="intro__right">
           <div class="tcard">
+            <!-- The sheet's line over the words: the face, the role its headline opens with, the city.
+                 The name is the portrait's caption already. -->
             <p class="intro__who">
-              <b>{{ p.fullName }}</b>
-              @if (site.profession(); as f) { <span>{{ f.title }}</span> }
+              <b>{{ site.profession()?.title || p.fullName }}</b>
+              @if (role(); as r) { <span>{{ r }}</span> }
               @if (p.location) { <span>{{ p.location }}</span> }
             </p>
             <h1 class="intro__thesis" id="intro-title" [style.view-transition-name]="'profession-headline'">{{ thesis() }}</h1>
@@ -223,18 +225,12 @@ function firstSentence(text: string | null | undefined): string | null {
   styles: `
     :host { display: block; overflow-x: clip; }
 
-    /* ---- the opening: two cards on a stair --------------------------------------------- */
-    .intro { display: grid; gap: 16px; padding-block: 8px 48px; align-items: start; }
-    /* The stair: from 760 two columns 5/7, the portrait a step down, the words a bigger one. */
-    @media (min-width: 760px) {
-      .intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 32px; padding-block: 16px 64px; }
-      .intro__left { margin-block-start: 24px; }
-    }
-    @media (min-width: 960px) {
-      .intro { column-gap: 56px; padding-block: 24px 80px; }
-      .intro__left { margin-block-start: 32px; }
-    }
-    .intro__left { display: grid; gap: 14px; justify-items: start; }
+    /* ---- the opening: two cards on a stair - the v13 sheet's .hero, value for value -----------
+       Desktop (>900): 5/7 and 56 apart, 32 above and 80 below; the portrait a step down (32), the
+       words a bigger one (96). Tablet (601-900): the stair stays, 32 apart at 24/64, and the
+       portrait's caption goes. Phone (<=600): one screen, below. */
+    .intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; padding-block: 32px 80px; align-items: start; }
+    .intro__left { display: grid; gap: 12px; justify-items: start; min-inline-size: 0; margin-block-start: 32px; }
     .intro__id { display: none; }
     .pcard {
       inline-size: 100%;
@@ -246,45 +242,41 @@ function firstSentence(text: string | null | undefined): string | null {
     }
     .pcard__img { position: relative; display: grid; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--folio-raised); }
     /* A hairline inside the picture, so a light photograph does not melt into the card. */
-    .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.08); pointer-events: none; }
+    .pcard__img::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(11 12 15 / 0.08); pointer-events: none; }
     :host-context([data-theme='dark']) .pcard__img::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
     .pcard__cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 8px 4px; min-inline-size: 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .pcard__name { color: var(--folio-text-title); font-weight: 500; min-inline-size: 0; overflow-wrap: anywhere; }
     .pcard__time { flex: none; font-size: inherit; }
-    /* A tablet's portrait column is too narrow for the name and the clock side by side. */
-    @media (max-width: 959.98px) { .pcard__time { display: none; } }
     .pcard__img folio-media { inline-size: 100%; block-size: 100%; }
     .pcard__img ::ng-deep img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     .pcard__initials { place-self: center; font-size: 3rem; font-weight: 600; color: var(--folio-text-faint); }
     .intro__links { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; --brand-size: 40px; }
-    .intro__link { display: block; border-radius: var(--folio-radius-tile); transition: translate var(--folio-duration-small) var(--folio-ease); }
+    .intro__link { display: block; border-radius: 10px; transition: translate var(--folio-duration-small) var(--folio-ease), scale 120ms var(--folio-ease); }
     .intro__link:hover { translate: 0 var(--folio-hover-lift); }
+    .intro__link:active { scale: 0.94; }
     .intro__link:hover folio-brand, .intro__link:hover .intro__tile { border-color: var(--folio-control); }
     .intro__link:focus-visible { outline: 2px solid var(--folio-focus); outline-offset: 2px; }
-    .intro__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-border); border-radius: var(--folio-radius-tile); background: var(--folio-surface); color: var(--folio-text-title); }
-    .intro__tile folio-icon { inline-size: 20px; block-size: 20px; vertical-align: 0; }
+    .intro__tile { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border: 1px solid var(--folio-edge); border-radius: 10px; background: var(--folio-surface); color: var(--folio-text-title); }
+    .intro__tile folio-icon { inline-size: 22px; block-size: 22px; vertical-align: 0; }
 
-    .intro__right { display: grid; gap: 16px; justify-items: start; }
-    @media (min-width: 760px) { .intro__right { margin-block-start: 64px; } }
-    @media (min-width: 960px) { .intro__right { margin-block-start: 96px; } }
+    .intro__right { display: grid; gap: 14px; justify-items: start; min-inline-size: 0; margin-block-start: 96px; }
     .tcard {
       display: grid;
-      gap: 16px;
+      gap: 18px;
       justify-items: start;
       inline-size: 100%;
-      padding: 18px;
+      padding: 32px;
       border: 1px solid var(--folio-border);
-      border-radius: var(--folio-radius-card);
+      border-radius: 16px;
       background: var(--folio-surface);
     }
-    @media (min-width: 600px) { .tcard { padding: 24px; gap: 18px; } }
     .tcard--sk { gap: 16px; }
     .intro__who { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
     .intro__who b { color: var(--folio-text-title); font-weight: 500; }
     .intro__who > * + *::before { content: '·'; margin-inline: 8px; }
     .intro__thesis {
       margin: 0;
-      font-size: clamp(1.875rem, 1.1rem + 2.4vw, 3rem);
+      font-size: 2.875rem;
       font-weight: 500;
       line-height: 1.04;
       letter-spacing: -0.04em;
@@ -292,37 +284,53 @@ function firstSentence(text: string | null | undefined): string | null {
       text-wrap: balance;
       max-inline-size: 15ch;
     }
-    .intro__lede { margin: 0; max-inline-size: 48ch; font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem); line-height: 1.55; color: var(--folio-text-muted); text-wrap: pretty; }
-    .intro__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 4px; }
-    .intro__free { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 52ch; font-size: 0.875rem; line-height: 1.5; color: var(--folio-text-muted); }
+    .intro__lede { margin: 0; max-inline-size: 44ch; font-size: 1.09375rem; line-height: 1.5; color: var(--folio-text-muted); text-wrap: pretty; }
+    .intro__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .intro__free { margin: 0; display: flex; align-items: flex-start; gap: 10px; max-inline-size: 52ch; font-size: 0.90625rem; line-height: 1.5; color: var(--folio-text-muted); }
     .intro__dot { flex: none; display: inline-block; inline-size: 8px; block-size: 8px; margin-block-start: 6px; border-radius: 50%; background: var(--folio-signal); box-shadow: 0 0 0 3px color-mix(in oklab, var(--folio-signal) 22%, transparent); }
     .intro__free--closed .intro__dot { background: var(--folio-text-faint); box-shadow: none; }
     .intro__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .intro__faces-label { margin-inline-end: 4px; font-family: var(--folio-font-mono); font-size: 0.78125rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); }
-    /* The sheet's phone line under the name: the face, then the city - "Fullstack · Tbilisi, Georgia". */
     .intro__city { margin: 0; font-size: 0.9375rem; color: var(--folio-text-muted); }
+    /* The sheet's phone line under the name: the face, then the city - "Fullstack · Tbilisi, Georgia". */
     .intro__city > * + *::before { content: '·'; margin-inline: 6px; }
 
-    /* ---- the phone: one screen -------------------------------------------------------------
-       The portrait is a 96px tile beside the name, the face and the availability; the thesis sits
-       on the paper, not in a card; two buttons share the width (one under the other in Georgian). */
-    @media (max-width: 599.98px) {
-      .intro { gap: 20px; padding-block: 4px 40px; }
-      .intro__left { grid-template-columns: 96px minmax(0, 1fr); column-gap: 14px; align-items: center; }
-      .pcard { inline-size: 96px; padding: 4px; border-radius: 12px; }
+    /* ---- the tablet (601-900): the same stair, smaller steps ---------------------------------- */
+    @media (max-width: 900px) {
+      .intro { gap: 32px; padding-block: 24px 64px; }
+      .intro__left { margin-block-start: 24px; }
+      .intro__right { margin-block-start: 64px; }
       .pcard__cap { display: none; }
-      .intro__id { display: grid; gap: 6px; min-inline-size: 0; }
+      .tcard { padding: 24px; gap: 14px; }
+      .intro__thesis { font-size: 2rem; }
+      .intro__lede { font-size: 1.03125rem; }
+      /* "Viewing as" over its chips, as the sheet's one-column .hero__faces. */
+      .intro__faces-label { flex-basis: 100%; margin-inline-end: 0; }
+    }
+
+    /* ---- the phone (<=600): one screen -----------------------------------------------------------
+       The portrait a 96px tile beside the name, the face and the availability; the words on the
+       paper, not in a card; two buttons share the width (one under the other in Georgian, and
+       under 360). */
+    @media (max-width: 600px) {
+      .intro { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 8px 48px; }
+      .intro__left { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; margin-block-start: 0; }
+      .pcard { inline-size: 96px; padding: 4px; border-radius: 14px; }
+      .pcard__img { border-radius: 10px; }
+      .intro__id { display: grid; gap: 5px; min-inline-size: 0; }
       .intro__id .intro__who { gap: 2px 0; }
       .intro__links { grid-column: 1 / -1; }
-      .tcard { padding: 0; border: 0; background: transparent; gap: 14px; }
+      .intro__right { margin-block-start: 0; gap: 16px; }
+      .tcard { padding: 0; border: 0; background: transparent; gap: 12px; }
       .tcard > .intro__who, .tcard > .intro__free { display: none; }
       .intro__thesis { font-size: 1.875rem; max-inline-size: none; }
-      .intro__lede { font-size: 1.03125rem; max-inline-size: none; }
+      .intro__lede { font-size: 1rem; max-inline-size: none; }
       .intro__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; gap: 10px; }
-      .intro__actions .folio-button { inline-size: 100%; }
+      .intro__actions .folio-button { inline-size: 100%; min-inline-size: 0; padding-inline: 12px; }
       :host-context([lang='ka']) .intro__actions { grid-template-columns: minmax(0, 1fr); }
       .intro__free--short { font-size: 0.875rem; }
     }
+    @media (max-width: 359px) { .intro__actions { grid-template-columns: minmax(0, 1fr); } }
 
     /* ---- a block's heading, and the way onward at the other end ------------------------- */
     .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-block-end: 20px; }
@@ -427,6 +435,16 @@ export class Home {
   readonly thesis = computed(() => {
     const p = this.site.portfolio();
     return this.site.profession()?.headline || p?.headline || p?.fullName || '';
+  });
+
+  /**
+   * The role, as the headline opens with it - "Backend engineer. Systems that stay up..." - for
+   * the line over the words. Only a short first sentence with more after it is a role; a headline
+   * that is one long sentence has none to give, and the line goes without.
+   */
+  readonly role = computed(() => {
+    const m = /^([^.!?]{2,40})[.!?]\s+\S/.exec(this.thesis().trim());
+    return m ? m[1].trim() : null;
   });
 
   /** The bio's first sentence, unless it is the thesis already. */
