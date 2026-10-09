@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, inpu
 import { PortfolioApi } from '../../core/api/portfolio-api';
 import { MediaRef } from '../../core/api/models';
 import { averageColor, toDataUrl } from '../../core/media/blurhash';
-import { TPipe } from '../copy-pipe';
 
 /**
  * One resolved asset, drawn well.
@@ -18,7 +17,6 @@ import { TPipe } from '../copy-pipe';
  */
 @Component({
   selector: 'folio-media',
-  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[style.aspect-ratio]': 'ratio()',

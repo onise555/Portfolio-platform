@@ -184,7 +184,7 @@ function month(iso: string | null | undefined): string {
                 }
                 @case ('Contact') {
                   <div class="contact">
-                    @if (p.contact?.email; as email) { <a class="contact__mail" [href]="'mailto:' + email">{{ email }}</a> }
+                    @if (p.contact.email; as email) { <a class="contact__mail" [href]="'mailto:' + email">{{ email }}</a> }
                     @if (socials().length) {
                       <ul class="contact__social" [attr.aria-label]="'Elsewhere' | t">
                         @for (s of socials(); track s.url) {

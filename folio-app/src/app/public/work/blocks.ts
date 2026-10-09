@@ -46,7 +46,6 @@ export const CODE_PANEL_DARK = `
 
 @Component({
   selector: 'folio-block-text',
-  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The prose arrives as HTML, which emulated encapsulation never marks; the rules are scoped
   // by the element's own name instead.
@@ -116,7 +115,7 @@ export class BlockText {
  */
 @Component({
   selector: 'folio-block-media',
-  imports: [Media, TPipe],
+  imports: [Media],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ref(); as m) {
@@ -595,7 +594,6 @@ export class BlockDecision {
 /** The numbers set big, each with its label beneath - read in a glance, a rule above the row. */
 @Component({
   selector: 'folio-block-metrics',
-  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dl class="metrics">
@@ -793,7 +791,7 @@ export class BlockEmbed {
  */
 @Component({
   selector: 'folio-block-host',
-  imports: [BlockText, BlockMedia, BlockCode, BlockDiagram, BlockCompare, BlockDecision, BlockMetrics, BlockEmbed, FolioMotion, TPipe],
+  imports: [BlockText, BlockMedia, BlockCode, BlockDiagram, BlockCompare, BlockDecision, BlockMetrics, BlockEmbed, FolioMotion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': 'layoutClass()' },
   template: `

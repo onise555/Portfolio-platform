@@ -14,7 +14,6 @@ import { TPipe } from '../copy-pipe';
  */
 @Component({
   selector: 'folio-cover-frame',
-  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.background-color]': 'cover()?.color ?? null', '[style.background-image]': 'blur()' },
   template: `

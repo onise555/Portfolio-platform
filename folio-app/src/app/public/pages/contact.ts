@@ -35,15 +35,15 @@ import { TPipe } from '../copy-pipe';
 
           <!-- The ways to reach the owner, on one quiet card. -->
           <div class="ways__card">
-          @if (p.contact?.email; as email) {
+          @if (p.contact.email; as email) {
             <div class="ways__mail">
               <a class="ways__email" [href]="'mailto:' + email">{{ email }}</a>
               <button type="button" class="ways__copy" (click)="copy(email)" [attr.aria-label]="copied() ? ('Email copied' | t) : ('Copy email' | t)"><folio-icon [name]="copied() ? 'check' : 'copy'" /></button>
               <span class="folio-visually-hidden" aria-live="polite">{{ copied() ? ('Email copied' | t) : '' }}</span>
             </div>
           }
-          @if (p.contact?.phone; as phone) { <a class="ways__line" [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a> }
-          @if (p.contact?.bookingUrl; as url) { <a class="ways__line" [href]="url" rel="noopener" target="_blank"><folio-icon name="calendar" />{{ 'Book a call' | t }} <folio-icon class="ext" name="external" /></a> }
+          @if (p.contact.phone; as phone) { <a class="ways__line" [href]="'tel:' + phone"><folio-icon name="phone" />{{ phone }}</a> }
+          @if (p.contact.bookingUrl; as url) { <a class="ways__line" [href]="url" rel="noopener" target="_blank"><folio-icon name="calendar" />{{ 'Book a call' | t }} <folio-icon class="ext" name="external" /></a> }
 
           @if (socials().length) {
             <ul class="ways__social" [attr.aria-label]="'Elsewhere' | t">

@@ -105,7 +105,7 @@ const RAIL_STYLES = `
  */
 @Component({
   selector: 'folio-taxonomy-chips',
-  imports: [Brand, TPipe],
+  imports: [Brand],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="chips">

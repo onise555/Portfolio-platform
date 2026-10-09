@@ -60,7 +60,7 @@ interface BoardView { id: string; title: string; pictures: Picture[] }
           <div class="viewer__frame">
             <folio-media class="viewer__media" [ref]="p.ref" sizes="100vw" />
             <div class="viewer__bar">
-              <p class="viewer__caption">{{ p.caption || p.ref.altText || '' }}<span class="viewer__n">{{ index() + 1 }} / {{ current()?.pictures?.length }}</span></p>
+              <p class="viewer__caption">{{ p.caption || p.ref.altText || '' }}<span class="viewer__n">{{ index() + 1 }} / {{ current().pictures.length }}</span></p>
               <div class="viewer__nav">
                 <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(-1)" [attr.aria-label]="'Previous picture' | t"><folio-icon name="chevron-left" /></button>
                 <button type="button" class="folio-button folio-button--icon folio-button--small viewer__btn" (click)="step(1)" [attr.aria-label]="'Next picture' | t"><folio-icon name="chevron-right" /></button>
