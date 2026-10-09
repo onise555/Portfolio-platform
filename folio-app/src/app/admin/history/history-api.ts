@@ -7,6 +7,7 @@ import { toProblem } from '../admin-api';
 
 type Schemas = components['schemas'];
 export type Experience = Schemas['ExperienceDto'];
+export type SkillSuggestion = Schemas['SkillSuggestionDto'];
 export type Education = Schemas['EducationDto'];
 export type Certificate = Schemas['CertificateDto'];
 export type Language = Schemas['LanguageDto'];
@@ -54,6 +55,15 @@ export class HistoryApi {
   }
 
   /** The vocabulary a skill is chosen from; each carries the icon key `folio-brand` draws. */
+  /**
+   * A skill written from the portfolio: the pieces whose code names the technology (evidence),
+   * their practices, a tier and a level they carry, and the jobs that list it.
+   */
+  skillSuggestion(portfolioId: string, technologyId: string): Observable<SkillSuggestion> {
+    return this.http.get<SkillSuggestion>(`${this.base}/portfolios/${portfolioId}/skills/suggestion`, { params: { technologyId } })
+      .pipe(catchError(toProblem));
+  }
+
   technologies(): Observable<Technology[]> {
     return this.http.get<Technology[]>(`${this.base}/technologies`).pipe(catchError(toProblem));
   }

@@ -159,6 +159,15 @@ public sealed record PortfolioAdminDto(
     // it - the others who help are not theirs to see.
     IReadOnlyList<CollaboratorDto>? Collaborators = null);
 
+/// <summary>
+/// A skill as the portfolio would write it (GET /portfolios/{id}/skills/suggestion): the pieces
+/// whose code names the technology, their practices, a tier and a level the pieces carry, how
+/// many pieces there are in all, and the jobs that list it.
+/// </summary>
+public sealed record SkillSuggestionDto(
+    IReadOnlyList<Guid> Evidence, IReadOnlyList<Guid> DisciplineIds, string Tier, string? Level,
+    int Pieces, IReadOnlyList<string> Jobs);
+
 /// <summary>Someone who helps on a portfolio: the account, its name and email, since when.</summary>
 public sealed record CollaboratorDto(Guid UserId, string DisplayName, string Email, DateTimeOffset AddedAt);
 

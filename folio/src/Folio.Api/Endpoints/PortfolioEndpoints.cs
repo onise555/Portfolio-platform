@@ -161,6 +161,16 @@ public static class PortfolioEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("The owner's own awards - the ones that name no single piece. A piece's awards live on the piece.");
 
+        // A skill written from the portfolio itself: the owner picks a technology, the editor
+        // fills the evidence, practices, tier and level from the pieces that use it.
+        group.MapGet("/{id:guid}/skills/suggestion", (Guid id, Guid technologyId, ICurrentUser user,
+                IQueryHandler<SuggestSkillQuery, SkillSuggestionDto> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(new SuggestSkillQuery(actor, id, technologyId), ct)))
+            .WithName("SuggestSkill")
+            .Produces<SkillSuggestionDto>(StatusCodes.Status200OK)
+            .WithSummary("The pieces whose code names the technology (evidence, published first), their practices, "
+                         + "a tier and a level they carry (never Expert), and the jobs that list it. A suggestion.");
+
         // docs/ROLES.md. Who helps on the portfolio: an existing account whose role is
         // Collaborator, by its email - accounts are made on the Users screen, never here. Owner only.
         group.MapPost("/{id:guid}/collaborators", (Guid id, CollaboratorRequest r, ICurrentUser user,

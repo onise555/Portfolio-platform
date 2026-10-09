@@ -4542,6 +4542,10 @@ public static class HttpContractTests
         Check.True(await CodeOf(notHelping) == "portfolio.collaborator_not_found",
             $"and stopping someone who does not help says so ({(int)notHelping.StatusCode})");
 
+        var skillSuggestion = await client.GetAsync($"/api/v1/portfolios/{portfolioId}/skills/suggestion?technologyId={Guid.NewGuid()}");
+        Check.True(skillSuggestion.StatusCode == HttpStatusCode.OK,
+            $"a skill suggestion answers even for a technology nothing uses ({(int)skillSuggestion.StatusCode})");
+
         Check.Section("HTTP / opening a link tells the owner");
 
         // ARCHITECTURE 19 T11 asks for this by name - who you sent it to, who opened it, how many

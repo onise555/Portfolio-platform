@@ -20,6 +20,8 @@ interface SkillRow {
   note: string;
   disciplineIds: string[];
   evidence: string[];
+  /** What the portfolio said when the technology was picked - shown under the row, never saved. */
+  filled?: string;
 }
 
 const MAX_EVIDENCE = 5;
@@ -75,8 +77,9 @@ const MAX_EVIDENCE = 5;
               <div class="entry__body entry__body--split">
                 <div class="entry__main">
                   <div class="field"><span class="field__label">Technology</span>
-                    <folio-technology-picker [technologies]="technologies()" [value]="r.technologyId" [taken]="taken()" [label]="'Technology for skill ' + (i + 1)" [create]="createTechnology" (picked)="patch(i, { technologyId: $event.id })" />
-                    @if (err(i, 'technologyId'); as e) { <p class="field-error">{{ e }}</p> }</div>
+                    <folio-technology-picker [technologies]="technologies()" [value]="r.technologyId" [taken]="taken()" [label]="'Technology for skill ' + (i + 1)" [create]="createTechnology" (picked)="picked(i, $event.id)" />
+                    @if (err(i, 'technologyId'); as e) { <p class="field-error">{{ e }}</p> }
+                    @if (r.filled) { <p class="field__help" role="status">{{ r.filled }}</p> }</div>
                   <div class="row row--2">
                     <label class="field"><span class="field__label">Tier</span>
                       <select class="input" (change)="patch(i, { tier: val($event) })">
@@ -174,6 +177,31 @@ export class SkillsEditor extends PortfolioListEditor<Skill, SkillRow> {
 
   protected persist(portfolioId: string, entries: Skill[]): Promise<void> {
     return firstValueFrom(this.history.replaceSkills(portfolioId, entries));
+  }
+
+  /**
+   * A technology picked: the row takes it, and whatever the owner has not filled in yet is filled
+   * from the portfolio - the pieces whose code names it as evidence, their practices, a tier and a
+   * level the pieces carry. What the owner already chose is never overwritten, and the line under
+   * the picker says what was filled from where, so it can be read before it is saved.
+   */
+  async picked(i: number, technologyId: string): Promise<void> {
+    this.patch(i, { technologyId, filled: undefined });
+    const portfolioId = this.session.portfolio()?.id;
+    if (!portfolioId) return;
+    let s;
+    try { s = await firstValueFrom(this.history.skillSuggestion(portfolioId, technologyId)); } catch { return; }
+    const row = this.rows()[i];
+    if (!row || row.technologyId !== technologyId) return;
+    const change: Partial<SkillRow> = {};
+    if (!row.evidence.length && s.evidence.length) change.evidence = [...s.evidence];
+    if (!row.disciplineIds.length && s.disciplineIds.length) change.disciplineIds = [...s.disciplineIds];
+    if (!row.level && s.level) change.level = s.level;
+    if (row.tier === 'Primary' && !row.evidence.length) change.tier = s.tier;
+    const used = s.pieces === 0 ? 'No piece uses it yet' : `Used in ${s.pieces} ${s.pieces === 1 ? 'piece' : 'pieces'}`;
+    const jobs = s.jobs.length ? ` and listed on ${s.jobs.join(', ')}` : '';
+    const what = Object.keys(change).length ? ' - the evidence, practices, tier and level are filled from them; change what is wrong.' : '.';
+    this.patch(i, { ...change, filled: `${used}${jobs}${what}` });
   }
 
   protected toRow(d: Skill): Omit<SkillRow, 'key'> {

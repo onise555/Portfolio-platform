@@ -13,14 +13,14 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 249 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 250 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
 - **Domain**: 210 types, 72 enums. Twenty-three aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 288 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Application**: 289 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 311 Minimal API endpoints, 610 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 312 Minimal API endpoints, 610 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -160,8 +160,8 @@ squeezed, stretched or off-centre element, no ellipsis, no horizontal scroll; na
 English, numbers/dates/units Latin; real pictures only (licensed or drawn); verify data changes go
 through the owner API only - never touch `folio/src/Folio.Api/folio-dev.db`; no secrets in chat.
 
-**Done and verified** (main, suites Domain 1538 / Application 1002 / Infrastructure 913 /
-Guardrails 1228 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
+**Done and verified** (main, suites Domain 1542 / Application 1051 / Infrastructure 913 /
+Guardrails 1236 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
 request, no button without a listener):
 - Public pages (Home, Work, case study for film/game/code, About, Contact, CV, share link, search,
   assistant, throughline, 404/states) to their frames; type scale and palette are the sheet's.
@@ -173,21 +173,23 @@ request, no button without a listener):
 - Sign-in states and the admin screens follow their frames structurally.
 
 **Next, in order:**
-1. **Collaborator role** - decided by the owner on 2026-10-09: a Collaborator works on a
-   portfolio someone else owns, **drafts only** (creates and edits pieces that are not published;
-   cannot publish, schedule, take down or archive; marks a draft "ready" and the owner sees it in
-   Overview's "Needs you"), and **sees neither Inbox nor Visits** (visitors' personal data). Not
-   the owner's account, users, share links, notifications, site settings, layout, look, profile
-   or deletion. Today the role exists (`UserRole.Collaborator`) and does nothing. Build: portfolio
-   membership + `PortfolioAccess.ForEditor` beside `ForOwner`, media uploaded by a collaborator
-   owned by the portfolio's owner, a guardrail that makes every owner-scoped handler declare
-   owner-only or owner-or-collaborator, an HTTP test per endpoint in that role, the admin rail and
-   screens gated by role, and `tools/verify/func-roles.py` clean.
+1. **Collaborator role - DONE (2026-10-09, 933a725 + 88144cc).** As the owner decided: drafts
+   only, no Inbox or Visits (docs/ROLES.md is the rule; RoleRules holds the code to it, 38 = 38).
+   Backend: Portfolio.Collaborators, POST/DELETE /portfolios/{id}/collaborators (owner),
+   WorkItem.ReadyAt/ReadyBy + POST/DELETE /work/{id}/ready, ForEditor/ForDraftEditor/ForReader,
+   the media library is the owner's (MediaAccess.LibraryOf). Admin: AdminSession.helping,
+   roleGuard, the rail per role, a helper's Overview/Work/editor, the owner's hand-over in
+   "Needs you" and "Who helps" on Account & security. Verified with test accounts on verify
+   (tools/verify/role-accounts.mjs + func-roles.py): no refused request, no console error.
 2. Admin gaps against the sheet: Layout's Home bands editor (per face), Account's per-device
    sessions (needs backend), Media storage meter + kind counts, Notifications' simple toggles over
    the per-channel matrix, Work list count + pager.
-3. Skills editor autofill: on picking a technology, prefill evidence from
-   `GET /api/v1/technologies/{id}/usages`, disciplines from those pieces, tier/level suggestion.
+3. **Skills editor autofill - DONE (2026-10-09).** `GET /portfolios/{id}/skills/suggestion?technologyId=`
+   (SuggestSkillHandler, owner only): the pieces that use the technology - code stack, a game's
+   engine by name ("Unity 6"), a film's or design's tools by name - published first, as evidence;
+   their practices; Primary from two pieces or a job; Proficient from one piece, Advanced from
+   three published, never Expert. The editor fills only what the row has blank and says where it
+   came from under the picker; nothing is saved until the owner saves.
 4. Remaining frame checks: assistant on a phone, Home tablet + dark, About dark phone, the
    elements frames, sign-up (first run) and setup dark, messages (email/Telegram/SMS/push).
 5. `tools/verify/sweep.py 375 820 1280` - symmetry/overflow on every route, fix what it finds.
