@@ -187,7 +187,7 @@ import { AdminEnums } from '../shared/enums';
       .compose__preview { display: block; position: sticky; inset-block-start: var(--folio-space-4); }
       .preview-toggle { display: none; }
     }
-    .picks { display: grid; gap: 2px; max-block-size: 18rem; overflow: auto; }
+    .picks { display: grid; gap: 2px; }
     @media (min-width: 720px) { .picks { grid-template-columns: 1fr 1fr; column-gap: var(--folio-space-3); } }
     .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--folio-space-1) var(--folio-space-3); margin: 0; font-size: var(--folio-step--1); }
     .facts dt { color: var(--folio-text-muted); }
