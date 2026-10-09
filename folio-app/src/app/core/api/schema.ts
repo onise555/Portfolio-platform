@@ -5953,7 +5953,6 @@ export interface components {
             highlighted: string[];
             /** Format: int32 */
             viewCount: number;
-            label?: string | null;
             headline?: string | null;
             /** Format: date-time */
             expiresAt?: string | null;
