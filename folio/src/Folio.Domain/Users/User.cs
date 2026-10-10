@@ -26,8 +26,33 @@ public sealed class User : AggregateRoot<UserId>
     public string? SuspensionReason { get; private set; }
     public PasswordHash? PasswordHash { get; private set; }
     public DateTimeOffset? LastSignInAt { get; private set; }
+
+    /// <summary>
+    /// When the password was last set by somebody - the account's holder, a reset link, an
+    /// administrator. Null for a password set before this was recorded. A hash upgraded in place
+    /// at sign-in is the same password and does not move it.
+    /// </summary>
+    public DateTimeOffset? PasswordChangedAt { get; private set; }
+
     public string? PasswordResetDigest { get; private set; }
     public DateTimeOffset? PasswordResetExpiresAt { get; private set; }
+
+    /// <summary>
+    /// When the account's current address was last proven to receive mail - a confirmation link
+    /// sent to it was opened, or a password reset sent to it was completed. Null until then: the
+    /// address was typed by somebody and nothing has answered at it yet.
+    /// </summary>
+    public DateTimeOffset? EmailConfirmedAt { get; private set; }
+
+    /// <summary>
+    /// The address the account is moving to, waiting for the link sent there to be opened. The
+    /// account signs in with <see cref="Email"/> until it is; null when nothing is waiting.
+    /// </summary>
+    public EmailAddress? PendingEmail { get; private set; }
+
+    /// <summary>The digest of the link sent to <see cref="PendingEmail"/> (or to the current address, to confirm it).</summary>
+    public string? EmailConfirmationDigest { get; private set; }
+    public DateTimeOffset? EmailConfirmationExpiresAt { get; private set; }
 
     /// <summary>
     /// The shared secret behind a time-based one-time code, when the owner has enrolled. Null
@@ -59,6 +84,9 @@ public sealed class User : AggregateRoot<UserId>
     public string? TotpSecret { get; private set; }
 
     public bool TwoFactorEnabled => TotpSecret is not null;
+
+    /// <summary>When the authenticator app was paired; null while two-factor is off.</summary>
+    public DateTimeOffset? TwoFactorEnabledAt { get; private set; }
 
     /// <summary>How many sign-ins have failed since the last one that worked.</summary>
     public int FailedAttempts { get; private set; }
@@ -233,7 +261,7 @@ public sealed class User : AggregateRoot<UserId>
         return Result.Ok();
     }
 
-    public Result EnableTwoFactor(string secret)
+    public Result EnableTwoFactor(string secret, IDateTimeProvider clock)
     {
         if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length is < 16 or > 128)
             return Result.Fail(new Error("user.totp_secret",
@@ -243,6 +271,7 @@ public sealed class User : AggregateRoot<UserId>
                 "Two-factor authentication is already enabled; disable it before enrolling again."));
 
         TotpSecret = secret.Trim();
+        TwoFactorEnabledAt = clock.UtcNow;
         SecurityStamp = Guid.NewGuid();
         return Result.Ok();
     }
@@ -253,6 +282,7 @@ public sealed class User : AggregateRoot<UserId>
             return Result.Fail(new Error("user.totp_absent", "Two-factor authentication is not enabled."));
 
         TotpSecret = null;
+        TwoFactorEnabledAt = null;
 
         // The codes are a way round the second factor, so with no second factor they are a way
         // round nothing - and kept, they would come back to life on the next enrolment.
@@ -317,33 +347,93 @@ public sealed class User : AggregateRoot<UserId>
     }
 
     /// <summary>
-    /// Moves the account to another address. The caller proves it is the owner first - the
-    /// password, checked by the use case - because the address is where a reset link goes, and
-    /// whoever controls it controls the account.
+    /// Asks for the account to move to <paramref name="email"/>, or - when it is the address the
+    /// account already has - for that address to be confirmed. A link is sent there, and nothing
+    /// changes until it is opened (<see cref="ConfirmEmail"/>).
     ///
-    /// <para>Every other session ends and a pending reset is dropped: a link already sent to the
-    /// old address must not outlive the move, and a session that was there before the change is
-    /// exactly the one this protects against.</para>
+    /// <para>The caller proves it is the owner first - the password, checked by the use case -
+    /// because the address is where a reset link goes, and whoever controls it controls the
+    /// account. The link then proves the new address is real and theirs: a typo used to move the
+    /// account to a mailbox nobody reads, and the next reset link went there.</para>
+    ///
+    /// <para>A new request replaces the one before it, so only the last link sent works.</para>
     /// </summary>
-    public Result ChangeEmail(EmailAddress email)
+    public Result<PasswordResetToken> RequestEmailChange(EmailAddress email, IDateTimeProvider clock, TimeSpan validFor)
     {
+        if (Status != UserStatus.Active)
+            return Result<PasswordResetToken>.Fail(new Error("user.not_active", "Only an active account can change its address."));
+
+        if (email == Email && EmailConfirmedAt is not null)
+            return Result<PasswordResetToken>.Fail(new Error("user.email_confirmed",
+                "That is already this account's address, and it is confirmed."));
+
+        // The same random single-use token a reset link carries, kept as its digest.
+        var token = PasswordResetToken.Generate();
+
+        PendingEmail = email;
+        EmailConfirmationDigest = token.Digest;
+        EmailConfirmationExpiresAt = clock.UtcNow.Add(validFor);
+
+        Raise(new EmailConfirmationRequested(
+            Id, email.Value, token.Plaintext, EmailConfirmationExpiresAt.Value, Moving: email != Email, clock.UtcNow));
+
+        return Result<PasswordResetToken>.Ok(token);
+    }
+
+    /// <summary>
+    /// The link was opened. A move takes effect - every other session ends, a pending reset link to
+    /// the old address dies, and the old address is told - and either way the address the account
+    /// now has is confirmed.
+    /// </summary>
+    public Result ConfirmEmail(string? providedToken, IDateTimeProvider clock)
+    {
+        if (EmailConfirmationDigest is null || EmailConfirmationExpiresAt is null || PendingEmail is null)
+            return Result.Fail(new Error("user.email_confirmation_missing", "No address is waiting to be confirmed."));
+
+        if (EmailConfirmationExpiresAt.Value <= clock.UtcNow)
+        {
+            CancelEmailChange();
+            return Result.Fail(new Error("user.email_confirmation_expired", "This confirmation link has expired."));
+        }
+
+        if (!PasswordResetToken.Matches(EmailConfirmationDigest, providedToken ?? string.Empty))
+            return Result.Fail(new Error("user.email_confirmation_invalid", "This confirmation link is not valid."));
+
         if (Status != UserStatus.Active)
             return Result.Fail(new Error("user.not_active", "Only an active account can change its address."));
 
-        if (email == Email) return Result.Ok();
+        var target = PendingEmail;
+        CancelEmailChange();
 
-        Email = email;
-        ClearPasswordReset();
-        SecurityStamp = Guid.NewGuid();
+        if (target != Email)
+        {
+            var old = Email;
+            Email = target;
+            ClearPasswordReset();
+            SecurityStamp = Guid.NewGuid();
+            Raise(new EmailChanged(Id, old.Value, target.Value, clock.UtcNow));
+        }
+
+        EmailConfirmedAt = clock.UtcNow;
         return Result.Ok();
     }
 
-    public Result SetPassword(PasswordHash hash)
+    /// <summary>Drops a move that is waiting; the link already sent stops working. Not an error when nothing waits.</summary>
+    public Result CancelEmailChange()
+    {
+        PendingEmail = null;
+        EmailConfirmationDigest = null;
+        EmailConfirmationExpiresAt = null;
+        return Result.Ok();
+    }
+
+    public Result SetPassword(PasswordHash hash, IDateTimeProvider clock)
     {
         if (Status != UserStatus.Active)
             return Result.Fail(new Error("user.not_active", "A suspended account cannot set a password."));
 
         PasswordHash = hash;
+        PasswordChangedAt = clock.UtcNow;
 
         // Every existing session dies with the old password. Without this, changing a password
         // after a leak locks out nobody except the person who changed it.
@@ -353,10 +443,24 @@ public sealed class User : AggregateRoot<UserId>
     }
 
     /// <summary>
+    /// The same password, stored under a stronger hash. Sign-in calls this when the hasher says
+    /// the stored form is out of date, and it is deliberately not <see cref="SetPassword"/>: that
+    /// turns the security stamp, and an algorithm upgrade used to sign every other device out the
+    /// first time the account signed in after a deploy - for a change the owner never made.
+    /// </summary>
+    public Result UpgradePasswordHash(PasswordHash hash)
+    {
+        // Only ever called with the password that was just verified against the stored hash, so
+        // there is always one to replace; the status is not checked because sign-in already did.
+        PasswordHash = hash;
+        return Result.Ok();
+    }
+
+    /// <summary>
     /// Every session this account holds, ended at once - the phone left in a taxi, the laptop
-    /// still signed in at a conference. Sessions are not listed anywhere, by design (a cookie
-    /// is the session), so the one thing an owner can do is turn the stamp: every cookie that
-    /// carries the old one is refused on its next request, this one included.
+    /// still signed in at a conference. One session can be ended on its own
+    /// (<see cref="SignInSession.End"/>); this turns the stamp, and every session issued under
+    /// the old one is over on its next request, this one included.
     /// </summary>
     public Result SignOutEverywhere()
     {
@@ -402,9 +506,11 @@ public sealed class User : AggregateRoot<UserId>
         if (!PasswordResetToken.Matches(PasswordResetDigest, providedToken ?? string.Empty))
             return Result.Fail(new Error("auth.reset_invalid", "This reset link is not valid."));
 
-        var applied = SetPassword(newPassword);
+        var applied = SetPassword(newPassword, clock);
         if (applied.IsFailure) return applied;
 
+        // The link reached this address and was opened from it: the address answers.
+        EmailConfirmedAt = clock.UtcNow;
         ClearPasswordReset();
         return Result.Ok();
     }
@@ -449,8 +555,10 @@ public sealed class User : AggregateRoot<UserId>
         SuspensionReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         SecurityStamp = Guid.NewGuid();
 
-        // A pending reset link would otherwise survive the suspension it was meant to stop.
+        // A pending reset link would otherwise survive the suspension it was meant to stop, and so
+        // would a pending move of the address.
         ClearPasswordReset();
+        CancelEmailChange();
 
         return Result.Ok();
     }
@@ -500,6 +608,10 @@ public sealed class User : AggregateRoot<UserId>
         SuspensionReason = null;
         PasswordHash = null;
         TotpSecret = null;
+        TwoFactorEnabledAt = null;
+        PasswordChangedAt = null;
+        EmailConfirmedAt = null;
+        CancelEmailChange();
         _recoveryCodes = null;
         _passkeys.Clear();
         ClearPasswordReset();

@@ -3828,6 +3828,7 @@ public static class HttpContractTests
 
         await WhatTheEndpointAuditFound(client, app);
         await TheAccountLooksAfterItself(client, app);
+        await EachBrowserIsItsOwnSession(client, app);
         await TheReadsTheScreensNeeded(client, portfolioId);
         await TheVocabularyIsKeptTidy(client, portfolioId);
         await ShareLinksSayWhatTheyAre(client, app, portfolioId);
@@ -4109,6 +4110,90 @@ public static class HttpContractTests
         var nothing = await Webhook(FolioAppFactory.TelegramWebhookSecret, new { update_id = 103, edited_message = new { } });
 
         Check.True(nothing.Outcome == "Ignored", "and an update of a kind this bot does not read is ignored, not thrown on");
+
+        // ---- "Not me - sign it out" under a new-device notice ----
+        Check.True((await client.PutAsJsonAsync(
+                $"/api/v1/portfolios/{portfolioId}/notifications/NewDeviceSignIn",
+                new
+                {
+                    channels = new[] { "Telegram" },
+                    quietFrom = (string?)null,
+                    quietTo = (string?)null,
+                    minimumUrgency = "Low",
+                }))
+            .IsSuccessStatusCode, "the owner asks to be told on Telegram about sign-ins from a new device");
+
+        Guid strangeSession;
+        Folio.Infrastructure.Outbox.OutboxMessage? newDevice;
+        var accountId = (await client.GetFromJsonAsync<CurrentUserRow>("/api/v1/auth/me"))!.UserId;
+
+        using (var signInScope = app.Services.CreateScope())
+        {
+            // The sign-in a stranger would make with the password: the session it starts, from a
+            // browser this account has never presented.
+            var start = signInScope.ServiceProvider.GetRequiredService<
+                Folio.Application.Abstractions.ICommandHandler<Folio.Application.Auth.StartSignInSessionCommand, Guid>>();
+            var started = await start.Handle(new Folio.Application.Auth.StartSignInSessionCommand(
+                accountId, "a-browser-the-owner-never-used", "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0",
+                "Rotterdam", "NL", false), CancellationToken.None);
+            Check.Ok(started, "somebody signs in to the owner's account from a browser it has never used");
+            strangeSession = started.Value;
+
+            var db = signInScope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            newDevice = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+                db.Outbox.Where(m => m.Type == nameof(Folio.Domain.Users.SignedInFromNewDevice) && m.Payload.Contains("Rotterdam")));
+        }
+
+        Check.True(newDevice is not null, "and the sign-in is written to the outbox as news");
+
+        var beforeNotice = app.Telegram.Sent.Count;
+        using (var noticeScope = app.Services.CreateScope())
+        {
+            var handler = noticeScope.ServiceProvider
+                .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
+                .Single(h => h is Folio.Infrastructure.Notifications.NewDeviceSignInNotificationHandler);
+            await handler.Handle(newDevice!, CancellationToken.None);
+        }
+
+        var deviceNotice = app.Telegram.Sent.Skip(beforeNotice).LastOrDefault();
+        var signOut = deviceNotice.Markup?.Buttons?.SingleOrDefault(b => b.Url is null);
+        Check.True(deviceNotice.ChatId == "424242"
+                   && deviceNotice.Html.Contains("Linux PC · Firefox, from Rotterdam, NL", StringComparison.Ordinal)
+                   && signOut?.CallbackData == $"ss:end:{strangeSession:N}",
+            $"the owner's chat is told where, with one button that ends exactly that session ({signOut?.CallbackData})");
+
+        static object PressSession(string id, long chat, Guid session) => new
+        {
+            update_id = 104,
+            callback_query = new
+            {
+                id,
+                from = new { id = chat, is_bot = false, first_name = "Onise" },
+                message = new { message_id = 20, date = 1_700_000_100, chat = new { id = chat, type = "private" }, text = "New sign-in" },
+                chat_instance = "irrelevant",
+                data = $"ss:end:{session:N}",
+            },
+        };
+
+        async Task<bool> SessionEnded()
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            return (await db.SignInSessions.FindAsync(new Folio.Domain.Common.SignInSessionId(strangeSession)))?.EndedAt is not null;
+        }
+
+        var strangerPress = await Webhook(FolioAppFactory.TelegramWebhookSecret, PressSession("cb-7", 999999, strangeSession));
+        Check.True(strangerPress.Outcome == "Ignored" && !await SessionEnded(),
+            $"the button pressed from a chat nobody connected ends nothing ({strangerPress.Outcome})");
+
+        var forgedSession = await Webhook(FolioAppFactory.TelegramWebhookSecret, PressSession("cb-8", 424242, Guid.NewGuid()));
+        Check.True(forgedSession.Outcome == "Refused", $"a button naming a session that is not the owner's is refused ({forgedSession.Outcome})");
+
+        var signedOut = await Webhook(FolioAppFactory.TelegramWebhookSecret, PressSession("cb-9", 424242, strangeSession));
+        Check.True(signedOut.Outcome == "SessionEnded" && await SessionEnded(),
+            $"and from the owner's chat it signs that session out ({signedOut.Outcome})");
+
+        await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/NewDeviceSignIn");
 
         // Left as it was found, so nothing later depends on a chat being connected.
         await client.DeleteAsync($"/api/v1/portfolios/{portfolioId}/notifications/telegram");
@@ -5489,13 +5574,59 @@ public static class HttpContractTests
         var moved = await self.PutAsJsonAsync("/api/v1/users/me/email",
             new { email = "Self-Moved@Example.com", password = "a-self-service-password" });
         Check.True(moved.StatusCode == HttpStatusCode.NoContent,
-            $"with it, the address moves ({(int)moved.StatusCode} {await CodeOf(moved)})");
+            $"with it, a link goes to the new address ({(int)moved.StatusCode} {await CodeOf(moved)})");
+
+        var waiting = await self.GetFromJsonAsync<AccountEmailRow>("/api/v1/users/me");
+        Check.True(waiting is { Email: "self-service@example.com", PendingEmail: "self-moved@example.com", EmailConfirmedAt: null },
+            $"and nothing moves until it is opened: the account still signs in where it was ({waiting?.Email}, waiting on {waiting?.PendingEmail})");
+        Check.True((await other.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode, "and no session has ended yet");
+
+        // What the mailer would have been handed; the dispatcher is off in this harness, so the
+        // row still has its payload.
+        static async Task<string?> LatestLink(FolioAppFactory app)
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var row = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(db.Outbox
+                .Where(m => m.Type == nameof(Folio.Domain.Users.EmailConfirmationRequested))
+                .OrderByDescending(m => m.Sequence));
+            return row is null ? null
+                : Folio.Infrastructure.Persistence.JsonStore.Read<Folio.Domain.Users.EmailConfirmationRequested>(row.Payload).Token;
+        }
+
+        var anonymous2 = app.CreateDefaultClient(new DoubleSubmitHandler());
+        anonymous2.BaseAddress = new Uri("http://localhost");
+        var forged = await anonymous2.PostAsJsonAsync("/api/v1/auth/confirm-email", new { token = "not-a-link-anybody-was-sent" });
+        Check.True(forged.StatusCode == HttpStatusCode.BadRequest && await CodeOf(forged) == "user.email_confirmation_invalid",
+            $"a token nobody was sent opens nothing ({(int)forged.StatusCode} {await CodeOf(forged)})");
+
+        var link = await LatestLink(app);
+        var opened = await self.PostAsJsonAsync("/api/v1/auth/confirm-email", new { token = link });
+        var receipt = opened.IsSuccessStatusCode ? await opened.Content.ReadFromJsonAsync<EmailReceiptRow>() : null;
+        Check.True(opened.StatusCode == HttpStatusCode.OK && receipt?.Email == "self-moved@example.com",
+            $"opening the link moves the account, and says where to ({(int)opened.StatusCode} {await CodeOf(opened)})");
 
         var afterMove = await self.GetFromJsonAsync<CurrentUserRow>("/api/v1/auth/me");
         Check.True(afterMove!.Email == "self-moved@example.com",
-            $"this session carries on, with the new address ({afterMove.Email})");
+            $"this session, which opened it, carries on with the new address ({afterMove.Email})");
         Check.True((await other.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized,
             "while the other session is ended by the move");
+
+        var confirmedNow = await self.GetFromJsonAsync<AccountEmailRow>("/api/v1/users/me");
+        Check.True(confirmedNow is { PendingEmail: null, EmailConfirmedAt: not null }, "and the new address is confirmed");
+        var again = await self.PostAsync("/api/v1/users/me/email/confirmation", null);
+        Check.True(again.StatusCode == HttpStatusCode.BadRequest && await CodeOf(again) == "user.email_confirmed",
+            $"so there is nothing more to confirm ({(int)again.StatusCode} {await CodeOf(again)})");
+
+        var told = await self.PutAsJsonAsync("/api/v1/users/me/email",
+            new { email = "self-elsewhere@example.com", password = "a-self-service-password" });
+        var taken_back = await self.DeleteAsync("/api/v1/users/me/email/pending");
+        var settled = await self.GetFromJsonAsync<AccountEmailRow>("/api/v1/users/me");
+        Check.True(told.StatusCode == HttpStatusCode.NoContent && taken_back.StatusCode == HttpStatusCode.NoContent
+                   && settled is { PendingEmail: null, Email: "self-moved@example.com" },
+            $"a move asked for can be taken back before its link is opened ({(int)taken_back.StatusCode})");
+        var dead = await anonymous2.PostAsJsonAsync("/api/v1/auth/confirm-email", new { token = await LatestLink(app) });
+        Check.True(dead.StatusCode == HttpStatusCode.BadRequest, "and its link then opens nothing");
 
         var fresh = app.CreateDefaultClient(new DoubleSubmitHandler());
         fresh.BaseAddress = new Uri("http://localhost");
@@ -5562,9 +5693,137 @@ public static class HttpContractTests
         }
     }
 
+    /// <summary>
+    /// Where an account is signed in, over the wire: every sign-in is a session the cookie names,
+    /// the list says which browser is this one, one browser is signed out without the others, a
+    /// browser the account never used is news, and a password change keeps only the session that
+    /// changed it.
+    /// </summary>
+    private static async Task EachBrowserIsItsOwnSession(HttpClient client, FolioAppFactory app)
+    {
+        Check.Section("HTTP / every browser is its own session");
+
+        const string password = "a-sessions-password";
+        var made = await client.PostAsJsonAsync("/api/v1/users",
+            new { email = "sessions@example.com", displayName = "Sessions", role = "Owner", password });
+        Check.True(made.StatusCode == HttpStatusCode.Created, $"an account to sign in from three browsers ({(int)made.StatusCode})");
+
+        HttpClient Browser(string agent, string? city = null, string? country = null)
+        {
+            var c = app.CreateDefaultClient(new DoubleSubmitHandler());
+            c.BaseAddress = new Uri("http://localhost");
+            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", agent);
+            if (city is not null) c.DefaultRequestHeaders.TryAddWithoutValidation("CF-IPCity", city);
+            if (country is not null) c.DefaultRequestHeaders.TryAddWithoutValidation("CF-IPCountry", country);
+            return c;
+        }
+
+        async Task<HttpResponseMessage> SignIn(HttpClient c, bool remember = false) =>
+            await c.PostAsJsonAsync("/api/v1/auth/login", new { email = "sessions@example.com", password, rememberMe = remember });
+
+        async Task<int> NewDeviceNotices()
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
+                db.Outbox.Where(m => m.Type == nameof(SignedInFromNewDevice) && m.Payload.Contains("Batumi")));
+        }
+
+        var laptop = Browser("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36", "Tbilisi", "GE");
+        var phone = Browser("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1", "Batumi", "GE");
+
+        var first = await SignIn(laptop, remember: true);
+        var device = first.Headers.TryGetValues("Set-Cookie", out var set)
+            ? set.FirstOrDefault(c => c.StartsWith(SignInCookies.DeviceCookie + "=", StringComparison.Ordinal))
+            : null;
+        Check.True(first.IsSuccessStatusCode && device is not null
+                   && device.Contains("path=/api/v1/auth", StringComparison.OrdinalIgnoreCase)
+                   && device.Contains("httponly", StringComparison.OrdinalIgnoreCase)
+                   && device.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase),
+            $"a sign-in gives the browser a device cookie, HttpOnly, Strict, and only for the sign-in routes ({device})");
+
+        var listed = await laptop.GetFromJsonAsync<List<SessionRow>>("/api/v1/auth/sessions");
+        Check.True(listed is [{ Current: true, Device: "Windows PC", Browser: "Chrome", City: "Tbilisi", Country: "GE", Class: "Desktop", Persistent: true }],
+            $"the account lists the one session, marked as this one, with what the edge named ({listed?.Count})");
+        var laptopSession = listed![0].Id;
+
+        Check.True(await NewDeviceNotices() == 0, "an account's first sign-in is not news");
+
+        Check.True((await SignIn(phone)).IsSuccessStatusCode, "the same account signs in on a phone");
+        Check.True(await NewDeviceNotices() == 1,
+            "a browser the account has never used raises the notice for the owner");
+
+        Check.True((await SignIn(laptop, remember: true)).IsSuccessStatusCode, "and on the laptop again");
+        Check.True(await NewDeviceNotices() == 1, "a browser it knows does not");
+
+        listed = await laptop.GetFromJsonAsync<List<SessionRow>>("/api/v1/auth/sessions");
+        Check.True(listed is { Count: 2 } && listed[0].Current && listed[0].Device == "Windows PC"
+                   && listed[1] is { Current: false, Device: "iPhone", Browser: "Safari", City: "Batumi", Class: "Phone", Persistent: false }
+                   && listed.All(s => s.Id != laptopSession),
+            $"two sessions, this one first: signing in again closed what the laptop held before ({listed?.Count})");
+        laptopSession = listed![0].Id;
+        var phoneSession = listed[1].Id;
+
+        var stranger = await client.DeleteAsync($"/api/v1/auth/sessions/{laptopSession}");
+        Check.True(stranger.StatusCode == HttpStatusCode.NotFound && await CodeOf(stranger) == "session.not_found",
+            $"another account cannot sign it out, and is not told it exists ({(int)stranger.StatusCode} {await CodeOf(stranger)})");
+        var unknown = await laptop.DeleteAsync($"/api/v1/auth/sessions/{Guid.NewGuid()}");
+        Check.True(unknown.StatusCode == HttpStatusCode.NotFound, "an id never issued answers the same");
+
+        var ended = await laptop.DeleteAsync($"/api/v1/auth/sessions/{phoneSession}");
+        Check.True(ended.StatusCode == HttpStatusCode.NoContent, $"the laptop signs the phone out ({(int)ended.StatusCode})");
+        Check.True((await phone.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized
+                   && (await phone.GetAsync("/api/v1/auth/sessions")).StatusCode == HttpStatusCode.Unauthorized,
+            "and the phone is refused on its next request");
+        Check.True((await laptop.GetAsync("/api/v1/auth/me")).IsSuccessStatusCode,
+            "while the laptop carries on - which signing out everywhere could not do");
+
+        Check.Section("HTTP / a password change keeps only the session that changed it");
+
+        Check.True((await SignIn(phone)).IsSuccessStatusCode, "the phone signs in again");
+        var changed = await laptop.PostAsJsonAsync("/api/v1/auth/password",
+            new { newPassword = "a-sessions-password-2", currentPassword = password });
+        Check.True(changed.StatusCode == HttpStatusCode.NoContent, $"the laptop changes the password ({(int)changed.StatusCode} {await CodeOf(changed)})");
+        listed = await laptop.GetFromJsonAsync<List<SessionRow>>("/api/v1/auth/sessions");
+        Check.True(listed is [{ Current: true, Device: "Windows PC" }] && listed[0].Id == laptopSession,
+            $"the laptop's session followed the new stamp and is the only one listed ({listed?.Count})");
+        Check.True((await phone.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized,
+            "and the phone's is over");
+
+        Check.Section("HTTP / signing out closes the row, not only the cookie");
+
+        Check.True((await laptop.PostAsync("/api/v1/auth/logout", null)).StatusCode == HttpStatusCode.NoContent, "the laptop signs out");
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Folio.Infrastructure.Persistence.FolioDbContext>();
+            var row = await db.SignInSessions.FindAsync(new Folio.Domain.Common.SignInSessionId(laptopSession));
+            Check.True(row?.EndedAt is not null,
+                "and the session is recorded as ended, so a copy of its cookie taken earlier opens nothing");
+        }
+
+        Check.True((await laptop.PostAsJsonAsync("/api/v1/auth/login",
+                new { email = "sessions@example.com", password = "a-sessions-password-2" })).IsSuccessStatusCode,
+            "the laptop signs in with the new password");
+        var current = (await laptop.GetFromJsonAsync<List<SessionRow>>("/api/v1/auth/sessions"))!.Single(s => s.Current).Id;
+        Check.True((await laptop.DeleteAsync($"/api/v1/auth/sessions/{current}")).StatusCode == HttpStatusCode.NoContent
+                   && (await laptop.GetAsync("/api/v1/auth/me")).StatusCode == HttpStatusCode.Unauthorized,
+            "signing out the session you are using is signing out, at once");
+
+        Check.True((await laptop.GetAsync("/api/v1/auth/sessions")).StatusCode == HttpStatusCode.Unauthorized,
+            "and the list is the signed-in account's only");
+    }
+
+    private sealed record SessionRow(
+        Guid Id, string Class, string Device, string? Browser, string? City, string? Country,
+        DateTimeOffset StartedAt, DateTimeOffset LastSeenAt, bool Persistent, bool Current);
+
     private sealed record SetupRow(bool Open);
 
     private sealed record CurrentUserRow(Guid UserId, string? DisplayName, string? Email);
+
+    private sealed record AccountEmailRow(string Email, string? PendingEmail, DateTimeOffset? EmailConfirmedAt);
+
+    private sealed record EmailReceiptRow(string Email);
 
     private sealed record OutboxStateRow(
         Guid MessageId, string Payload, DateTimeOffset? ParkedAt, DateTimeOffset? NextAttemptAt);

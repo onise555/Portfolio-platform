@@ -609,6 +609,11 @@ public static class ReachabilityRules
         ["SignCount"] = "The authenticator's own counter, kept to detect a cloned key. A caller who could read it could keep a clone in step.",
         ["PublicKey"] = "The credential's key material. Nothing outside verification has a use for it, and publishing key material by default is a habit worth not having.",
         ["AaGuid"] = "Identifies the authenticator model, which is a fingerprint of the owner's hardware and answers no question the owner asked.",
+        ["DeviceDigest"] = "The digest of a browser's device cookie. It identifies one browser; listing it would let whoever holds a copied cookie find the row it opens.",
+        ["Stamp"] = "The security stamp a session was issued under - the account's own stamp, published under another name, for the reason SecurityStamp is not.",
+        ["EmailConfirmationDigest"] = "The digest of a working confirmation link. It exists to be compared against; the link itself went to one mailbox only.",
+        ["EmailConfirmationExpiresAt"] = "Paired with the digest and meaningless without it; the account screen says the link works for a day instead.",
+        ["EndedAt"] = "A signed-out session is not listed at all, so when it ended answers no question the account screen asks; it is what the cookie check reads.",
     };
 
     private static string ReadAllUnder(string directory) =>

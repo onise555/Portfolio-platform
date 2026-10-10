@@ -28,7 +28,7 @@ public static class UserTests
         var clock2 = new FixedClock();
         var account = User.Register(EmailAddress.Create("locked@example.com").Value,
             "Locked", UserRole.Owner, clock2).Value;
-        account.SetPassword(PasswordHash.FromHashed(new string('h', 60)).Value);
+        account.SetPassword(PasswordHash.FromHashed(new string('h', 60)).Value, clock2);
 
         var firstStamp = account.SecurityStamp;
         Check.True(firstStamp != Guid.Empty, "a new account carries a security stamp");
@@ -64,14 +64,14 @@ public static class UserTests
             "a sign-in that worked is the only thing that forgives the ones that did not");
 
         var beforePassword = account.SecurityStamp;
-        account.SetPassword(PasswordHash.FromHashed(new string('j', 60)).Value);
+        account.SetPassword(PasswordHash.FromHashed(new string('j', 60)).Value, clock2);
         Check.True(account.SecurityStamp != beforePassword,
             "changing a password ends every session, which is the point of changing it");
 
-        Check.Fails(account.EnableTwoFactor("short"), "user.totp_secret", "a short TOTP secret is refused");
-        Check.Ok(account.EnableTwoFactor(new string('s', 32)), "two-factor enrolled");
+        Check.Fails(account.EnableTwoFactor("short", clock2), "user.totp_secret", "a short TOTP secret is refused");
+        Check.Ok(account.EnableTwoFactor(new string('s', 32), clock2), "two-factor enrolled");
         Check.True(account.TwoFactorEnabled, "and the account reports it");
-        Check.Fails(account.EnableTwoFactor(new string('t', 32)), "user.totp_enrolled",
+        Check.Fails(account.EnableTwoFactor(new string('t', 32), clock2), "user.totp_enrolled",
             "enrolling twice is refused rather than silently replacing the secret");
         Check.Ok(account.DisableTwoFactor(), "two-factor removed");
         Check.Fails(account.DisableTwoFactor(), "user.totp_absent", "removing it twice is refused");
@@ -87,7 +87,7 @@ public static class UserTests
             "Guarded", UserRole.Owner, clock2).Value;
         Check.Fails(guarded.IssueRecoveryCodes(), "user.totp_absent",
             "there is nothing to recover without a second factor");
-        guarded.EnableTwoFactor(new string('s', 32));
+        guarded.EnableTwoFactor(new string('s', 32), clock2);
 
         var codes = guarded.IssueRecoveryCodes().Value;
         Check.True(codes.Count == RecoveryCodes.Count && codes.Distinct().Count() == codes.Count
@@ -111,22 +111,26 @@ public static class UserTests
 
         Check.Section("Users / moving the account to another address");
 
-        guarded.SetPassword(PasswordHash.FromHashed(new string('m', 60)).Value);
+        guarded.SetPassword(PasswordHash.FromHashed(new string('m', 60)).Value, clock2);
         guarded.BeginPasswordReset(clock2, TimeSpan.FromHours(1));
         var beforeMove = guarded.SecurityStamp;
-        Check.Ok(guarded.ChangeEmail(EmailAddress.Create("moved@example.com").Value), "the address moves");
+        var link = guarded.RequestEmailChange(EmailAddress.Create("moved@example.com").Value, clock2, TimeSpan.FromDays(1)).Value;
+        Check.True(guarded.Email.Value == "guarded@example.com" && guarded.SecurityStamp == beforeMove,
+            "asking to move changes nothing yet: the account signs in where it was until the link is opened");
+        Check.Ok(guarded.ConfirmEmail(link.Plaintext, clock2), "the address moves when the link is opened");
         Check.True(guarded.Email.Value == "moved@example.com" && guarded.PasswordResetDigest is null
                    && guarded.SecurityStamp != beforeMove,
             "a reset link sent to the old address dies with it, and every other session ends");
         var unmoved = guarded.SecurityStamp;
-        Check.Ok(guarded.ChangeEmail(EmailAddress.Create("moved@example.com").Value), "moving to where it is changes nothing");
+        Check.Fails(guarded.RequestEmailChange(EmailAddress.Create("moved@example.com").Value, clock2, TimeSpan.FromDays(1)),
+            "user.email_confirmed", "moving to where it is, confirmed, is refused");
         Check.True(guarded.SecurityStamp == unmoved, "and ends nobody's session");
 
         Check.Section("Users / a reset lets a locked-out owner back in");
 
         var locked = User.Register(EmailAddress.Create("locked-out@example.com").Value,
             "Locked", UserRole.Administrator, clock2).Value;
-        locked.SetPassword(PasswordHash.FromHashed(new string('p', 60)).Value);
+        locked.SetPassword(PasswordHash.FromHashed(new string('p', 60)).Value, clock2);
         for (var i = 0; i < User.MaxFailedAttempts + 5; i++) locked.RecordFailedSignIn(clock2);
         Check.True(locked.IsLockedOut(clock2), "fifteen failures lock the account for a while");
         var resetToken = locked.BeginPasswordReset(clock2, TimeSpan.FromHours(1)).Value;
@@ -140,8 +144,8 @@ public static class UserTests
 
         var leaver = User.Register(EmailAddress.Create("leaver@example.com").Value,
             "Leaver", UserRole.Owner, clock2).Value;
-        leaver.SetPassword(PasswordHash.FromHashed(new string('k', 60)).Value);
-        leaver.EnableTwoFactor(new string('s', 32));
+        leaver.SetPassword(PasswordHash.FromHashed(new string('k', 60)).Value, clock2);
+        leaver.EnableTwoFactor(new string('s', 32), clock2);
         leaver.AddPasskey(Passkey.Create([1, 2, 3], [4, 5], 0, Guid.NewGuid(), "Phone", clock2.UtcNow).Value);
         leaver.SetPreferences("Asia/Tbilisi", "ka", MediaId.New());
         leaver.BeginPasswordReset(clock2, TimeSpan.FromHours(1));

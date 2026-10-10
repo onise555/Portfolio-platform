@@ -31,12 +31,14 @@ public sealed class SetPasswordHandler : ICommandHandler<SetPasswordCommand, boo
     private readonly IUserRepository _users;
     private readonly IPasswordHasher _hasher;
     private readonly IUnitOfWork _uow;
+    private readonly IDateTimeProvider _clock;
 
-    public SetPasswordHandler(IUserRepository users, IPasswordHasher hasher, IUnitOfWork uow)
+    public SetPasswordHandler(IUserRepository users, IPasswordHasher hasher, IUnitOfWork uow, IDateTimeProvider clock)
     {
         _users = users;
         _hasher = hasher;
         _uow = uow;
+        _clock = clock;
     }
 
     public async Task<Result<bool>> Handle(SetPasswordCommand c, CancellationToken ct)
@@ -68,7 +70,7 @@ public sealed class SetPasswordHandler : ICommandHandler<SetPasswordCommand, boo
         var hash = PasswordHash.FromHashed(_hasher.Hash(c.NewPassword));
         if (hash.IsFailure) return Result<bool>.Fail(hash.Error);
 
-        var applied = user.SetPassword(hash.Value);
+        var applied = user.SetPassword(hash.Value, _clock);
         if (applied.IsFailure) return Result<bool>.Fail(applied.Error);
 
         await _uow.SaveChangesAsync(ct);

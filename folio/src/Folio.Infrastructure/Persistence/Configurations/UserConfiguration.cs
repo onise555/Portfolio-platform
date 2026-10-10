@@ -16,6 +16,12 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(x => x.PasswordHash).HasConversion(Persist.PasswordHash).HasMaxLength(400);
         b.Property(x => x.PasswordResetDigest).HasMaxLength(64);
         b.HasIndex(x => x.PasswordResetDigest);
+
+        // A confirmation link is found by its digest alone, so the digest is indexed like the
+        // reset link's. The address waiting for it is an address, stored like Email.
+        b.Property(x => x.PendingEmail).HasConversion(Persist.Email).HasMaxLength(254);
+        b.Property(x => x.EmailConfirmationDigest).HasMaxLength(64);
+        b.HasIndex(x => x.EmailConfirmationDigest);
         b.Ignore(x => x.CanSignIn);
         b.Property(x => x.TotpSecret).HasMaxLength(128);
 

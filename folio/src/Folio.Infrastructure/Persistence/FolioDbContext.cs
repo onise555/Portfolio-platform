@@ -27,6 +27,7 @@ public sealed class FolioDbContext : DbContext
     public FolioDbContext(DbContextOptions<FolioDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<SignInSession> SignInSessions => Set<SignInSession>();
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
@@ -87,6 +88,7 @@ public sealed class FolioDbContext : DbContext
         configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();
         configurationBuilder.Properties<VisitSessionId>().HaveConversion<VisitSessionIdConverter>();
         configurationBuilder.Properties<VisitRollupId>().HaveConversion<VisitRollupIdConverter>();
+        configurationBuilder.Properties<SignInSessionId>().HaveConversion<SignInSessionIdConverter>();
 
         // SQLite has no date type: it stores DateTimeOffset as TEXT and refuses to ORDER BY
         // it. A sortable binary form keeps the dev/test provider honest, while SQL Server

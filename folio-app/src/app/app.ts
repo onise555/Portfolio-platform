@@ -81,7 +81,7 @@ export class App {
   );
 
   /** The owner's zone, and the reset page the owner reaches from an email: no public chrome. */
-  readonly admin = computed(() => /^\/(admin|reset-password)(\/|\?|$)/.test(this.url()));
+  readonly admin = computed(() => /^\/(admin|reset-password|confirm-email)(\/|\?|$)/.test(this.url()));
 
   /** The route without its query or fragment: what a canonical link and an alternate are built on. */
   private readonly path = computed(() => this.url().split(/[?#]/)[0] || '/');

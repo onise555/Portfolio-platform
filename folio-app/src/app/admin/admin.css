@@ -82,10 +82,19 @@ a:not([class]):focus-visible { outline: 2px solid var(--folio-accent); outline-o
 .table .actions.row-end { justify-content: flex-end; flex-wrap: nowrap; gap: 4px; }
 .table .actions.order { flex-wrap: nowrap; gap: 2px; }
 
+/* A panel an address can name ("#sessions") stops below the 56px bar that stays at the top, and
+   takes focus without a ring: it was reached, not chosen. */
+.panel[id] { scroll-margin-block-start: 72px; }
+.panel[id][tabindex="-1"]:focus { outline: none; }
+
 /* ---- fields ----------------------------------------------------------------------------- */
 .field { display: grid; gap: 7px; align-content: start; min-inline-size: 0; }
 .field__label { margin: 0; font-size: 0.875rem; font-weight: 500; line-height: 1.35; color: var(--folio-text-title); }
-.field__label em { font-style: normal; font-weight: 400; color: var(--folio-text-faint); margin-inline-start: 0.35em; }
+/* A field's hint ("12+ characters") at the label's far end, as the sheet's .fld sets it; on a
+   line of its own when the two do not fit side by side. Floated rather than flexed, so a label
+   with words around a <strong> ("Type slug to confirm") keeps its words together. */
+.field__label { display: block; }
+.field__label em { float: inline-end; margin-inline-start: 12px; font-style: normal; font-weight: 400; color: var(--folio-text-faint); }
 .field__help { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--folio-text-faint); }
 .field-error, .field .note--bad { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--admin-danger); }
 

@@ -9,10 +9,10 @@ namespace Folio.Application.Auth;
 public sealed record SignOutEverywhereCommand(Guid ActorId) : ICommand<bool>;
 
 /// <summary>
-/// Turns the account's security stamp, which is what every cookie is validated against. There
-/// is no session store to clear: the stamp changing is the sign-out, and it reaches every
-/// device on its next request. The endpoint also drops the caller's own cookie, so the answer
-/// is honest at once rather than on the next click.
+/// Turns the account's security stamp, which is what every cookie and every session row is
+/// validated against. No row needs writing: a session issued under the old stamp is over by that
+/// fact alone, and it reaches every device on its next request. The endpoint also drops the
+/// caller's own cookie, so the answer is honest at once rather than on the next click.
 /// </summary>
 public sealed class SignOutEverywhereHandler : ICommandHandler<SignOutEverywhereCommand, bool>
 {

@@ -36,7 +36,7 @@ export class Icon {
 
 export type IconName =
   | 'github' | 'linkedin' | 'youtube' | 'telegram' | 'x' | 'website' | 'upwork' | 'behance' | 'link'
-  | 'mail' | 'phone' | 'calendar' | 'arrow' | 'download' | 'search'
+  | 'mail' | 'phone' | 'laptop' | 'tablet' | 'calendar' | 'arrow' | 'download' | 'search'
   | 'code' | 'game' | 'film' | 'sequence' | 'gallery' | 'design' | 'provenance'
   | 'award' | 'certificate' | 'pin' | 'quote' | 'layers' | 'check'
   | 'briefcase' | 'graduation' | 'languages' | 'user' | 'wrench' | 'home'
@@ -66,7 +66,11 @@ const PATHS: Record<IconName, string> = {
   behance: 'M3 6h5a2.5 2.5 0 0 1 0 5H3zm0 5h5.5a3 3 0 0 1 0 6H3zM14 9h6M14 14.5a3.5 3.5 0 0 1 7 0h-7a3.5 3.5 0 0 0 6.5 1.5',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm18 3-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
-  phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+  // A phone as the sheet draws it (i-phone): the handset it used to be read as a call, where every
+  // use is the device - an SMS channel, a signed-in phone.
+  phone: 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
+  laptop: 'M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16',
+  tablet: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   calendar: 'M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18',
   arrow: 'M5 12h14m-7-7 7 7-7 7',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',

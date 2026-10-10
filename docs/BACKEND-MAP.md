@@ -1,7 +1,7 @@
 # Folio — the backend, in full
 
-Extracted from the source, not from memory. 210 domain types, 72 enums, 313 endpoints,
-290 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
+Extracted from the source, not from memory. 216 domain types, 72 enums, 318 endpoints,
+297 use cases. Every one of those figures is asserted by `DocumentationRules`, so a stale
 number here fails a test run. The suite totals live in `docs/VERIFICATION.md`, which is
 written by the runner rather than by a person.
 
@@ -16,7 +16,8 @@ written by the runner rather than by a person.
 | **PresentationProfile** | PortfolioId | Palettes, TypeScale, Spacing, Radius, Motion | Refused below WCAG AA |
 | **MediaAsset** | OwnerId | Kind, StorageKey, AltText, Width, Height | Alt text mandatory on images |
 | **Technology / Tool / Tag** | — | Name, Category, Slug | Shared vocabulary, admin-only writes |
-| **User** | — | Email, Role, Status, PasswordHash, ResetDigest | First account becomes Administrator |
+| **User** | — | Email, Role, Status, PasswordHash, ResetDigest, PasswordChangedAt, TwoFactorEnabledAt | First account becomes Administrator |
+| **SignInSession** | UserId | DeviceDigest, Class, Device, Browser, City, Country, Stamp, StartedAt, LastSeenAt, EndedAt | One per sign-in; the cookie names it. Ends one browser; the account's stamp still ends them all. §12 |
 
 ### WorkItem subtypes
 
@@ -157,7 +158,7 @@ and an optional `Style`.
 
 ## 6. Application layer
 
-290 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
+297 use cases, hand-rolled CQRS, no MediatR. Every command and query has exactly one
 sealed handler, every handler resolves from the container, and every use case is
 reachable over HTTP. All three are verified by the guardrails suite.
 
@@ -197,11 +198,11 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 8. API
 
-313 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding.
+318 endpoints. Cookie auth, `SameSite=Strict`, HttpOnly, seven day sliding, and a session row per sign-in.
 
 | Concern | Detail |
 |---|---|
-| Errors | 613 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
+| Errors | 622 stable error codes mapped to status: `*.forbidden` 403, `*.not_found` 404, `sharelink.inactive` 410, `*_taken` and `*.in_use` 409, else 400 |
 | Binding | A JSON member the request record does not declare is refused 400 `request.malformed`, naming the member. Silently dropping it once produced an unfiltered share link from a body that asked for a filtered one |
 | Rate limits | 5 per 10 min per IP on public feedback, 5 per 5 min on credentials |
 | Headers | CSP (split so Swagger renders), nosniff, DENY, Referrer-Policy, Permissions-Policy |
@@ -210,12 +211,15 @@ reachable over HTTP. All three are verified by the guardrails suite.
 
 ## 9. Verification
 
-| Suite | Checks | What it proves |
-|---|---|---|
-| Domain | 163 | Invariants, state machines, value objects |
-| Application | 200 | Use cases, authorisation, projections |
-| Infrastructure | 49 | Round trips, TPH, outbox, concurrency, slug history |
-| Guardrails | 82 | Dependency direction, aggregate shape, EF model, DI container, live HTTP |
+| Suite | What it proves |
+|---|---|
+| Domain | Invariants, state machines, value objects |
+| Application | Use cases, authorisation, projections |
+| Infrastructure | Round trips, TPH, outbox, concurrency, slug history |
+| Guardrails | Dependency direction, aggregate shape, EF model, DI container, live HTTP |
+
+How many each runs is `docs/VERIFICATION.md`, written by the runner; a figure typed here would go
+stale the day it was typed.
 
 Run them with `run-tests.ps1` or `run-tests.sh`, or with `dotnet test`, which runs the same four
 suites through the xUnit adapter in `Folio.Suites.Tests`.
@@ -278,3 +282,45 @@ and fails on any column, header read or field that could hold an address.
 | `GET /api/v1/portfolios/{id}/visits/sessions?take=50` | Owner. The most recent sessions, newest first: buckets, counts and paths |
 | `GET /api/v1/portfolios/{id}/visits/stream` | Owner. `text/event-stream`: `: connected`, one `visit` event per batch, a `: heartbeat` comment every `Visits:HeartbeatInterval` (15 s), closed cleanly when the client goes away |
 
+## 12. Where an account is signed in
+
+A cookie used to be the session, so nothing could list sessions or end one; "sign out everywhere"
+turned the security stamp and that was all. Now every sign-in (password or passkey) starts a
+`SignInSession` and the cookie carries its id (`folio:sid`) beside the stamp. Every authenticated
+request reads the session and the account in **one** query (`GetWithAccount`) and refuses the
+cookie when the row is ended, issued under an older stamp, or unused for `SignInSession.Lifetime`
+(7 days, the cookie's own sliding window). The write budget stays at five.
+
+| Piece | What |
+|---|---|
+| **Device cookie** `folio.device` | 32 random bytes, HttpOnly, `SameSite=Strict`, `Path=/api/v1/auth`, 400 days, re-written on each sign-in. Grants nothing; it is how the next sign-in from the same browser is known. Only its SHA-256 is stored (`DeviceDigest`) |
+| **What is kept** | Device and browser as coarse words from the User-Agent (`SignInDevice`: "iPhone · Safari", "Windows PC · Edge"), never the agent string; `CF-IPCity` and `CF-IPCountry` when the edge sends them, never an address |
+| **New device** | `StartSignInSessionHandler`: the account has a session from the last 90 days (`Remembered`) and none from this device - the first sign-in ever is not news. Raises `SignedInFromNewDevice` |
+| **Notices** | `NewDeviceSignInNotificationHandler` → `NotificationKind.NewDeviceSignIn`, **High** urgency (quiet hours do not hold it), routed by the owner's preferences, with the Telegram button "Not me - sign it out" (`ss:end:{sessionId}`), which runs `EndSignInSession` from the owner's chat only. An account that owns no portfolio is emailed directly by `NewDeviceSignInEmailHandler` |
+| **One browser, one row** | Signing in again from a device closes what it held before (`EndOnDevice`); signing in to another account in the same browser closes the first account's session |
+| **Last seen** | Noted in memory by the request (`ISessionActivity`), written forward-only by `SessionActivityWriter` once a minute and at shutdown, so using a session costs the request nothing |
+| **Stamp** | A password change, two-factor change or passkey removal re-issues this cookie and `FollowStamp` moves this session to the new stamp; every other session is over without a write |
+| **Retention** | An account's sessions unused for 90 days are deleted when it next signs in; erasing an account deletes all of them |
+| `GET /api/v1/auth/sessions` | The caller's open sessions, this one first: `id, class, device, browser, city, country, startedAt, lastSeenAt, persistent, current` |
+| `DELETE /api/v1/auth/sessions/{id}` | Signs one out; another account's id answers 404 `session.not_found`. Ending the current one signs this browser out at once |
+| `POST /api/v1/auth/logout` | Also ends the row, so a copy of the cookie taken earlier opens nothing |
+
+## 13. Moving the address, confirmed from the new one
+
+The address is where a reset link goes, so it moves only when a link sent to the new address is
+opened. `PUT /users/me/email` (current password; a wrong one counts as a failed sign-in) records
+`PendingEmail` and raises `EmailConfirmationRequested`; `EmailConfirmationEmailHandler` mails the
+link `/confirm-email?token=` (a day, single use, redacted from the outbox once handled, sent only
+while it is still the link the account waits on). `POST /auth/confirm-email` (anonymous, rate
+limited) moves the account: the stamp turns, a pending reset dies, `EmailConfirmedAt` is set, and
+`EmailChanged` tells the old address where it went (`n·····@example.ge`). Opened in a browser
+signed in to the same account, that session follows the new stamp. The address is asked about
+again when the link is opened (`user.email_taken` if another account took it meanwhile).
+
+| Route | What |
+|---|---|
+| `POST /api/v1/users/me/email/confirmation` | A link to the address the account already has, to confirm it reaches you (`user.email_confirmed` once it is) |
+| `DELETE /api/v1/users/me/email/pending` | Takes a waiting move back; its link stops working |
+| `AccountDto.emailConfirmedAt`, `pendingEmail` | "Verified" beside the address, and "waiting for … to confirm" |
+
+Completing a password reset also confirms the address: the link reached it and was opened from it.

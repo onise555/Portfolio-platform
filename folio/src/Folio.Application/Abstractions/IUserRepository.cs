@@ -16,6 +16,12 @@ public interface IUserRepository
     /// </summary>
     Task<User?> ByPasskey(byte[] credentialId, CancellationToken ct);
 
+    /// <summary>
+    /// The account a confirmation link was sent for, by the link token's digest - the link carries
+    /// nothing else. Tracked: opening it changes the account.
+    /// </summary>
+    Task<User?> ByEmailConfirmation(string digest, CancellationToken ct);
+
     /// <summary>True once any account exists — the first-run bootstrap gate.</summary>
     Task<bool> Any(CancellationToken ct);
     void Add(User user);

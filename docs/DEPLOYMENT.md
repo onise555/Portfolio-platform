@@ -214,6 +214,10 @@ hiccuped, which turns a brief outage into a crash loop.
    the first account exists.
 7. Verify `/healthz/ready`, then a full page fetch through the proxy - not against the container
    directly, because that skips exactly the forwarded-header path most likely to be wrong.
+8. In Cloudflare, turn on the managed transform **Add visitor location headers** (Rules →
+   Transform Rules → Managed Transforms). `CF-IPCountry` arrives without it; `CF-IPCity` does not,
+   and the account screen's sessions ("Tbilisi · now") and the new-device notice name only the
+   country until it is on. Nothing else reads either header for the owner, and no address is kept.
 
 ## 7a. The local host
 

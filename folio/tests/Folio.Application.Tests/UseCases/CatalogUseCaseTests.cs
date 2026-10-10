@@ -222,7 +222,7 @@ public static class CatalogUseCaseTests
         Check.Fails(await signIn.Handle(new SignInCommand("not-an-email", "correct-horse-battery"), default),
             "auth.invalid_credentials", "even a malformed email gives nothing away");
 
-        var setPassword = new SetPasswordHandler(w.Users, w.Hasher, w.Uow);
+        var setPassword = new SetPasswordHandler(w.Users, w.Hasher, w.Uow, w.Clock);
         Check.Fails(await setPassword.Handle(new SetPasswordCommand(owner, collaborator.Value, "short"), default),
             "user.password_weak", "a short password is refused");
         Check.Fails(await setPassword.Handle(

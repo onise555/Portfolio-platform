@@ -16,6 +16,10 @@ public enum NotificationKind
 
     // SPEC 16.3: the week in one message, every Monday, in the channel the notices use.
     WeeklyDigest,
+
+    // The account signed in from a browser it has not used before (or not for three months).
+    // Last so that no stored kind changes its number.
+    NewDeviceSignIn,
 }
 
 /// <summary>

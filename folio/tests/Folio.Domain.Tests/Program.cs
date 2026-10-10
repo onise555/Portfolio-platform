@@ -44,6 +44,8 @@ ShareLinkTests.Run();
 SharingErrorTests.Run();
 UserTests.Run();
 UserErrorTests.Run();
+SignInSessionTests.Run();
+EmailConfirmationTests.Run();
 TotpTests.Run();
 ManagementTests.Run();
 SiteErrorTests.Run();

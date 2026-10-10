@@ -33,6 +33,11 @@ public sealed class UserRepository : IUserRepository
         return _db.Users.FirstOrDefaultAsync(u => u.Email == parsed.Value, ct);
     }
 
+    public Task<User?> ByEmailConfirmation(string digest, CancellationToken ct) =>
+        string.IsNullOrEmpty(digest)
+            ? Task.FromResult<User?>(null)
+            : _db.Users.FirstOrDefaultAsync(u => u.EmailConfirmationDigest == digest, ct);
+
     public Task<bool> EmailExists(string email, CancellationToken ct)
     {
         var parsed = EmailAddress.Create(email);

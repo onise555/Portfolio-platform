@@ -1,6 +1,8 @@
 import { AdminConfirm } from '../shared/confirm';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Icon } from 'design';
+import { dayWords } from '../shared/ago';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AccountAccess } from './account-access';
@@ -14,87 +16,80 @@ const NAME_MAX = 60;
  * Passkeys: the credential the API puts first, because a signature bound to this site's origin
  * cannot be typed into a copy of it.
  *
- * Adding one is the two-call ceremony - begin hands back options and an opaque handle, the
+ * As the sheet draws them: a row per passkey - its name, when it was added and last used ("Added
+ * 2 Sep · last used today") - with rename and remove as icon buttons, and "Add a passkey" under the
+ * list. Adding is the two-call ceremony - begin hands back options and an opaque handle, the
  * browser asks the device, complete hands the device's answer back with the handle and a name.
- * The name starts as this browser and system ("Chrome on Windows"), because "Passkey" three
- * times is a list nobody can prune; a passkey can be renamed in place afterwards, which ends no
- * session. Removing one asks for a second click, and the API rotates the security stamp: every
- * other session ends, so a lost device is signed out while this one is not.
+ * The name is this browser and system ("Chrome on Windows"), because "Passkey" three times is a
+ * list nobody can prune; renaming happens in the row and ends no session. Removing asks first, and
+ * the API rotates the security stamp: every other session ends, so a lost device is signed out
+ * while this one is not.
  *
  * Every message belongs to the last action: starting another clears it. On a browser without
- * WebAuthn the list still shows, renames and removes; only adding is unavailable.
+ * WebAuthn the list still shows, renames and removes; only adding is unavailable, and it says so.
  */
 @Component({
   selector: 'folio-account-passkeys',
-  imports: [DatePipe],
+  imports: [DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/rows.css'],
   template: `
-    <section class="panel">
-      <h2 class="panel__title">Passkeys</h2>
-      <p class="field__help">Sign in with this device's fingerprint, face or PIN, or with a security key, instead of a password. Removing a passkey signs out every other session; this one stays signed in.</p>
+    <section class="panel" aria-labelledby="passkeys-title">
+      <div class="fset__h"><h2 class="fset__t" id="passkeys-title">Passkeys</h2><span class="fset__a">Sign in without a password</span></div>
 
       @if (items(); as list) {
         @if (list.length) {
-          <table class="table">
-            <thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
-            <tbody>
-              @for (p of list; track p.credentialId) {
-                <tr>
-                  <td>
-                    @if (renaming() === p.credentialId) {
-                      <input class="input" type="text" [attr.maxlength]="nameMax" aria-label="New name for this passkey" autofocus
-                             [value]="newName()" (input)="newName.set(asInput($event).value)" (keydown.enter)="rename(p)" (keydown.escape)="renaming.set(null)" />
-                    } @else {
-                      {{ p.name }}
-                    }
-                  </td>
-                  <td>{{ p.createdAt | date: 'd MMM yyyy' }}</td>
-                  <td>{{ p.lastUsedAt ? (p.lastUsedAt | date: 'd MMM yyyy, HH:mm') : 'Never' }}</td>
-                  <td>
-                    <div class="actions">
-                      @if (renaming() === p.credentialId) {
-                        <button class="button" type="button" (click)="rename(p)" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
-                        <button class="button button--quiet" type="button" (click)="renaming.set(null)" [disabled]="busy()">Cancel</button>
-                      } @else {
-                        <button class="button button--quiet" type="button" (click)="startRename(p)" [disabled]="busy()">Rename</button>
-                        <button class="button button--quiet" type="button" (click)="askRemove(p)" [disabled]="busy()">Remove</button>
-                      }
-                    </div>
+          <div class="act">
+            @for (p of list; track p.credentialId) {
+              <div class="act__r">
+                <span class="act__t" aria-hidden="true"><folio-icon name="key" /></span>
+                @if (renaming() === p.credentialId) {
+                  <div class="act__w pk__rename">
+                    <input class="input" type="text" [attr.maxlength]="nameMax" aria-label="New name for this passkey" autofocus
+                           [value]="newName()" (input)="newName.set(asInput($event).value)" (keydown.enter)="rename(p)" (keydown.escape)="renaming.set(null)" />
+                  </div>
+                  <span class="act__e">
+                    <button class="button button--small" type="button" (click)="rename(p)" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
+                    <button class="button button--quiet button--small" type="button" (click)="renaming.set(null)" [disabled]="busy()">Cancel</button>
+                  </span>
+                } @else {
+                  <div class="act__w"><b>{{ p.name }}</b>
+                    <span [attr.title]="'Added ' + (p.createdAt | date: 'd MMM yyyy, HH:mm') + (p.lastUsedAt ? ', last used ' + (p.lastUsedAt | date: 'd MMM yyyy, HH:mm') : '')">Added {{ p.createdAt | date: 'd MMM' }} · {{ p.lastUsedAt ? 'last used ' + used(p.lastUsedAt) : 'not used yet' }}</span>
                     @if (rowNotes()[p.credentialId]; as n) { <span class="note note--bad" role="alert">{{ n }}</span> }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+                  </div>
+                  <span class="act__e">
+                    <button class="ibtn" type="button" (click)="startRename(p)" [disabled]="busy()" [attr.aria-label]="'Rename ' + p.name"><folio-icon name="settings" /></button>
+                    <button class="ibtn ibtn--danger" type="button" (click)="askRemove(p)" [disabled]="busy()" [attr.aria-label]="'Remove ' + p.name"><folio-icon name="trash" /></button>
+                  </span>
+                }
+              </div>
+            }
+          </div>
         } @else {
-          <p class="empty">No passkeys yet. Add one on this device below - it is the safest way in, and it still works if the password is forgotten.</p>
+          <p class="act__none">No passkeys yet. Add one on this device: it is the safest way in, and it still works if the password is forgotten.</p>
         }
       } @else if (loadError(); as e) {
         <p class="note note--bad" role="alert">{{ e }}</p>
-        <div class="actions"><button class="button button--quiet" type="button" (click)="load()">Try again</button></div>
+        <div class="actions"><button class="button button--quiet button--small" type="button" (click)="load()">Try again</button></div>
       } @else {
-        <p class="empty">Loading…</p>
+        <div class="act__skel" role="status" aria-label="Reading your passkeys"><span class="skeleton"></span></div>
       }
 
       @if (supported) {
-        <div class="row row--2">
-          <label class="field">
-            <span class="field__label">Name for the new one <em>up to {{ nameMax }} characters</em></span>
-            <input class="input" type="text" [attr.maxlength]="nameMax" [value]="name()" (input)="name.set(asInput($event).value)" />
-          </label>
-        </div>
         <div class="actions">
-          <button class="button" type="button" (click)="add()" [disabled]="busy()">{{ adding() ? 'Waiting for the device…' : 'Add a passkey on this device' }}</button>
-          @if (problem(); as p) { <span class="note note--bad" role="alert">{{ p }}</span> }
-          @if (done(); as d) { <span class="note note--ok" role="status">{{ d }}</span> }
+          <button class="button button--quiet button--small" type="button" (click)="add()" [disabled]="busy()" [attr.aria-busy]="adding() || null">
+            @if (!adding()) { <folio-icon name="plus" /> }{{ adding() ? 'Waiting for the device…' : 'Add a passkey' }}</button>
         </div>
       } @else {
-        @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
-        @if (done(); as d) { <p class="note note--ok" role="status">{{ d }}</p> }
-        <p class="note">This browser cannot create passkeys. Open the admin in a current browser on the device you want to add.</p>
+        <p class="field__help">This browser cannot make passkeys. Open the admin in a current browser on the device you want to add.</p>
       }
+      @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
+      @if (done(); as d) { <p class="note note--ok" role="status">{{ d }}</p> }
+      <p class="field__help">Removing one signs out every other session; this one stays.</p>
     </section>
+  `,
+  styles: `
+    .pk__rename .input { min-block-size: var(--admin-control-small); block-size: var(--admin-control-small); }
   `
 })
 export class PasskeysPanel {
@@ -108,6 +103,7 @@ export class PasskeysPanel {
   readonly nameMax = NAME_MAX;
 
   readonly items = signal<PasskeyItem[] | null>(null);
+  readonly used = dayWords;
   readonly loadError = signal<string | null>(null);
   readonly name = signal(deviceName());
   readonly busy = signal(false);

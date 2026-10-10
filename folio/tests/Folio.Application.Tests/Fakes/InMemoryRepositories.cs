@@ -85,6 +85,9 @@ public sealed class FakeUserRepository : IUserRepository
     public Task<bool> EmailExists(string email, CancellationToken ct) =>
         Task.FromResult(Items.Values.Any(u => u.Email.Value == email));
 
+    public Task<User?> ByEmailConfirmation(string digest, CancellationToken ct) =>
+        Task.FromResult(Items.Values.FirstOrDefault(u => u.EmailConfirmationDigest == digest));
+
     public Task<bool> Any(CancellationToken ct) => Task.FromResult(Items.Count > 0);
 
     public void Add(User user) => Items[user.Id] = user;
@@ -781,4 +784,49 @@ public sealed class ScriptedModerator : IFeedbackModerator
                 : new ModerationVerdict(ScreeningVerdict.Publish, "An ordinary note from a visitor.");
         return Task.FromResult<ModerationVerdict?>(verdict);
     }
+}
+
+public sealed class FakeSignInSessionRepository : ISignInSessionRepository
+{
+    public readonly List<Folio.Domain.Users.SignInSession> Items = new();
+
+    public Task<Folio.Domain.Users.SignInSession?> GetById(SignInSessionId id, CancellationToken ct) =>
+        Task.FromResult(Items.FirstOrDefault(s => s.Id == id));
+
+    public Task<IReadOnlyList<Folio.Domain.Users.SignInSession>> ListRecent(
+        UserId userId, DateTimeOffset since, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Folio.Domain.Users.SignInSession>>(Items
+            .Where(s => s.UserId == userId && s.EndedAt == null && s.LastSeenAt > since)
+            .OrderByDescending(s => s.LastSeenAt)
+            .ToList());
+
+    public Task<bool> AnySince(UserId userId, DateTimeOffset since, CancellationToken ct) =>
+        Task.FromResult(Items.Any(s => s.UserId == userId && s.LastSeenAt > since));
+
+    public Task<bool> KnowsDevice(UserId userId, string deviceDigest, DateTimeOffset since, CancellationToken ct) =>
+        Task.FromResult(Items.Any(s => s.UserId == userId && s.DeviceDigest == deviceDigest && s.LastSeenAt > since));
+
+    /// <summary>The cookie check's read; no use case asks for it, so these suites never reach it.</summary>
+    public Task<(Folio.Domain.Users.SignInSession Session, Folio.Domain.Users.User Account)?> GetWithAccount(
+        SignInSessionId id, CancellationToken ct) =>
+        Task.FromResult<(Folio.Domain.Users.SignInSession, Folio.Domain.Users.User)?>(null);
+
+    /// <summary>The aggregate's own rule, at the moment the statement would have run.</summary>
+    public Task Touch(SignInSessionId id, DateTimeOffset now, CancellationToken ct)
+    {
+        Items.FirstOrDefault(s => s.Id == id)?.Touch(new Folio.TestKit.FixedClock { UtcNow = now });
+        return Task.CompletedTask;
+    }
+
+    public Task<int> EndOnDevice(UserId userId, string deviceDigest, DateTimeOffset at, CancellationToken ct)
+    {
+        var open = Items.Where(s => s.UserId == userId && s.DeviceDigest == deviceDigest && s.EndedAt == null).ToList();
+        foreach (var s in open) s.End(new Folio.TestKit.FixedClock { UtcNow = at });
+        return Task.FromResult(open.Count);
+    }
+
+    public Task<int> Forget(UserId userId, DateTimeOffset? before, CancellationToken ct) =>
+        Task.FromResult(Items.RemoveAll(s => s.UserId == userId && (before == null || s.LastSeenAt < before)));
+
+    public void Add(Folio.Domain.Users.SignInSession session) => Items.Add(session);
 }

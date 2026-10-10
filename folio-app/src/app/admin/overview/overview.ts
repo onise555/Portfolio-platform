@@ -12,6 +12,7 @@ import { AdminSession } from '../admin-session';
 import { whileWatched } from '../audience/live';
 import { kindLabel } from '../feedback/feedback-api';
 import { count } from '../shared/plural';
+import { agoShort, agoWords } from '../shared/ago';
 import { ConversationSummary, StudioApi } from '../studio/studio-api';
 import { SystemApi, eventName } from '../system/system-api';
 import { RowMenu, RowMenuItem } from '../shared/ui/row-menu';
@@ -71,7 +72,7 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
   selector: 'folio-admin-overview',
   imports: [RouterLink, DatePipe, DecimalPipe, Icon, RowMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/rows.css'],
   template: `
     <div class="screen">
       <header class="screen__head">
@@ -307,28 +308,6 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
     .lnk:hover { color: var(--folio-text-title); }
     .lnk:hover folio-icon { translate: var(--folio-hover-shift) 0; }
     .lnk:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; border-radius: 4px; }
-
-    .act { display: grid; }
-    .act__r { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); font-size: 14px; }
-    .act__r:first-child { border-block-start: 0; padding-block-start: 0; }
-    .act__r:last-child { padding-block-end: 0; }
-    .act__t { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid var(--folio-edge); border-radius: 8px; background: var(--folio-surface); color: var(--folio-text-title); font-size: 16px; }
-    .act__w { display: grid; min-inline-size: 0; }
-    .act__w b { color: var(--folio-text-title); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
-    .act__w span { color: var(--folio-text-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-    .act__a { color: inherit; text-decoration: none; border-radius: 4px; }
-    .act__a:hover b { color: var(--folio-accent); }
-    .act__a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
-    .act__m { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); white-space: nowrap; }
-    .act__none { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
-    .act__skel { display: grid; gap: 10px; }
-    .act__skel .skeleton { block-size: 44px; }
-    .act__skel .skeleton:nth-child(2) { inline-size: 86%; }
-    .act__skel .skeleton:nth-child(3) { inline-size: 70%; }
-    @container admin-screen (max-width: 600px) {
-      .act__r { grid-template-columns: 32px minmax(0, 1fr); align-items: start; }
-      .act__r > .button, .act__r > .act__m { grid-column: 2; justify-self: start; }
-    }
 
     /* Publish state: the table without its own frame - the panel is the frame. */
     .table--bare { padding: 0; border: 0; border-radius: 0; }
@@ -614,24 +593,9 @@ export class AdminOverview {
   }
 
   /** "2 h", "3 d", "now" - the age of a row, short enough for its column. */
-  ago(at: string): string {
-    const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
-    if (s < 60) return 'now';
-    if (s < 3600) return `${Math.floor(s / 60)} min`;
-    if (s < 86400) return `${Math.floor(s / 3600)} h`;
-    if (s < 86400 * 30) return `${Math.floor(s / 86400)} d`;
-    return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  }
+  ago(at: string): string { return agoShort(at); }
 
-  agoWords(at: string): string {
-    const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
-    if (s < 60) return 'just now';
-    if (s < 3600) return `${count(Math.floor(s / 60), 'minute')} ago`;
-    if (s < 86400) return `${count(Math.floor(s / 3600), 'hour')} ago`;
-    if (s < 86400 * 2) return 'yesterday';
-    if (s < 86400 * 30) return `${Math.floor(s / 86400)} days ago`;
-    return `on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
-  }
+  agoWords(at: string): string { return agoWords(at); }
 
   /** "Friday 10:00" within the week, else "12 October 10:00". */
   private when(at: string): string {

@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Folio.Application.Abstractions;
+using Folio.Application.Auth;
 using Folio.Domain.Common;
+using Folio.Domain.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -20,13 +22,27 @@ namespace Folio.Api.Infrastructure;
 /// working for its full seven days. <c>RemovePasskey</c>'s own summary promises the same thing.
 /// Suspension was the only part that worked, because <c>UserAccess</c> re-reads status per
 /// request for a different reason.</para>
+///
+/// <para>The cookie also names its <see cref="SignInSession"/>, and the row is checked after the
+/// stamp: the stamp ends every session of an account at once, the row ends exactly one. A cookie
+/// with no session claim is refused, for the reason a cookie with no stamp is - it was issued
+/// before the mechanism, and ending sessions like it is what the mechanism is for.</para>
 /// </summary>
 public static class SecurityStampValidation
 {
     /// <summary>Deliberately not a standard name: it is this application's claim, not a framework one.</summary>
     public const string ClaimType = "folio:stamp";
 
+    /// <summary>The <see cref="SignInSession"/> the cookie belongs to.</summary>
+    public const string SessionClaimType = "folio:sid";
+
     public static Claim For(Guid stamp) => new(ClaimType, stamp.ToString());
+
+    public static Claim ForSession(Guid sessionId) => new(SessionClaimType, sessionId.ToString("N"));
+
+    /// <summary>The session this request rides on, or null when the caller is not signed in.</summary>
+    public static Guid? SessionOf(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(SessionClaimType), out var id) ? id : null;
 
     /// <summary>
     /// Compares the stamp the cookie was issued with against the one the account holds now, and
@@ -64,9 +80,46 @@ public static class SecurityStampValidation
             return;
         }
 
-        var user = await users.GetById(new UserId(userId), context.HttpContext.RequestAborted);
+        var services = context.HttpContext.RequestServices;
+        var sessions = services.GetService<ISignInSessionRepository>();
+        var clock = services.GetService<IDateTimeProvider>();
 
-        if (user is null || user.SecurityStamp != stamp) await Reject(context);
+        // A host composed without sessions still checks the stamp, which is what it did before
+        // sessions existed.
+        if (sessions is null || clock is null)
+        {
+            var account = await users.GetById(new UserId(userId), context.HttpContext.RequestAborted);
+            if (account is null || account.SecurityStamp != stamp) await Reject(context);
+            return;
+        }
+
+        // Then the session the cookie names, read in the same round trip as the account: signed
+        // out from another browser, issued under an older stamp, unused past its lifetime, or never
+        // recorded (a cookie from before sessions were), and the cookie is refused the way a stale
+        // stamp is. The stamp ends every session at once; the row is what ends exactly one.
+        if (SessionOf(principal) is not { } sessionId)
+        {
+            await Reject(context);
+            return;
+        }
+
+        var found = await sessions.GetWithAccount(new SignInSessionId(sessionId), context.HttpContext.RequestAborted);
+        var now = clock.UtcNow;
+
+        if (found is not { } pair
+            || pair.Account.Id.Value != userId
+            || pair.Account.SecurityStamp != stamp
+            || !pair.Session.IsOpen(pair.Account.SecurityStamp, now))
+        {
+            await Reject(context);
+            return;
+        }
+
+        var session = pair.Session;
+
+        // Noted, not written: the request pays nothing for "last seen" (see ISessionActivity).
+        if (now - session.LastSeenAt >= SignInSession.TouchInterval)
+            services.GetService<ISessionActivity>()?.Seen(session.Id, now);
     }
 
     /// <summary>
@@ -88,6 +141,12 @@ public static class SecurityStampValidation
         var user = await users.GetById(new UserId(actorId), http.RequestAborted);
         if (user is null) return;
 
+        // The session this request rides on follows the stamp, so it stays open while every other
+        // session of the account - issued under the old stamp - is over.
+        if (SessionOf(http.User) is { } sessionId
+            && http.RequestServices.GetService<ICommandHandler<FollowStampCommand, bool>>() is { } follow)
+            await Follow(follow, actorId, sessionId, http.RequestAborted);
+
         // The name and the address are re-read with the stamp. The cookie carries both for
         // /auth/me, and a session that renamed itself or moved its address would otherwise keep
         // answering with the old ones until it signed in again.
@@ -102,6 +161,14 @@ public static class SecurityStampValidation
         await http.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
     }
+
+    /// <summary>
+    /// The use case behind keeping this session, taken as a parameter like every other dispatch
+    /// in this assembly, so the rule that every use case is reachable can see who reaches it.
+    /// </summary>
+    private static Task Follow(
+        ICommandHandler<FollowStampCommand, bool> follow, Guid actorId, Guid sessionId, CancellationToken ct) =>
+        follow.Handle(new FollowStampCommand(actorId, sessionId), ct);
 
     public static void Wire(CookieAuthenticationOptions options) =>
         options.Events.OnValidatePrincipal = Validate;

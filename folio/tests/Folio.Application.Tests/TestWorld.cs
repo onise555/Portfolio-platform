@@ -18,6 +18,7 @@ public sealed class TestWorld
 
     public FakeUnitOfWork Uow { get; } = new();
     public FakeUserRepository Users { get; } = new();
+    public FakeSignInSessionRepository Sessions { get; } = new();
     public FakePortfolioRepository Portfolios { get; } = new();
     public FakeWorkItemRepository Work { get; } = new();
     public FakeFeedbackRepository Feedback { get; } = new();

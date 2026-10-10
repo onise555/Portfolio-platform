@@ -42,6 +42,11 @@ public static class AuthorizationRules
         "/",
         "api/v1/auth/login", "api/v1/auth/logout", "api/v1/auth/me",
         "api/v1/auth/forgot-password", "api/v1/auth/reset-password",
+
+        // The address confirmation link. Opened from a mail client, often in a browser that has
+        // never signed in; the token is the authorization, single use and a day long, like the
+        // reset link beside it.
+        "api/v1/auth/confirm-email",
         "api/v1/users",
 
         // The assistant. A visitor has no account and SPEC 16.2 says their memory lives only

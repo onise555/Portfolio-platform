@@ -9,9 +9,12 @@ DevTools client) and works on a **verify** instance only - never the owner's dat
 - `folio-app` - the Angular dev server on http://localhost:4200;
 - `folio-mock` - the design sheet served on http://localhost:8768.
 
-The three launch configurations live in the user's `.claude/launch.json`. Stop the API before
+The launch configurations live in the repository's `.claude/launch.json`; the verify instance's
+database, media and the design-sheet copy are in `data/` (git-ignored), and `folio-mail-sink` and
+`folio-telegram-stub` catch what it sends in `mailbox/` and `telegram/`. Stop the API before
 `folio/run-tests.ps1` (the DLLs are locked while it runs) and never edit sources while the
-Guardrails run - they read the source tree.
+Guardrails run - they read the source tree. Each tool below takes its own Chrome port; an ad-hoc
+script should take one of its own too (9390 and up), or a leftover Chrome blocks the next tool.
 
 Run from this folder with `py -3` (Windows). Output goes to `shots/` and `audits/` here, both
 ignored by git.
@@ -28,6 +31,8 @@ ignored by git.
 | `func.py` | Does everything work: every route signed in - console errors, 4xx/5xx, buttons nothing listens to, internal links that land on the not-found page -> `audits/func.md` |
 | `role-accounts.mjs` then `func-roles.py` | The admin walked as a test Owner and a test Collaborator (accounts made on the verify API; generated passwords kept in `audits/role-accounts.json`, never printed) -> `audits/roles.md` |
 | `auth-states.py state:width:theme ...` | The signed-out screens in each state (code, recovery, refused, forgot, reset) |
+| `element.py /route "selector" out.png [width] [--login] [--theme dark]` | One element of the live app as a picture - a panel checked without the page around it |
+| `email-flow.py` | The address confirmation walked in a browser: Account & security asks, the mail sink catches the link, it is opened, the box says Verified |
 
 The rule the tools serve: a page is done when it is measured against its frame, not when it
 looks close.

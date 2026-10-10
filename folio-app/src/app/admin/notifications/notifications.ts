@@ -51,7 +51,9 @@ const KINDS: readonly { kind: string; label: string; when: string; urgency: Urge
   { kind: 'LinkRotted', label: 'Link stopped answering', urgency: 'Normal',
     when: 'A link the portfolio points at stops answering; the message says where it is.' },
   { kind: 'WeeklyDigest', label: 'Weekly digest', urgency: 'Low',
-    when: 'Every Monday: the week\'s visits, the top source and the top page.' }
+    when: 'Every Monday: the week\'s visits, the top source and the top page.' },
+  { kind: 'NewDeviceSignIn', label: 'Sign-ins from a new device', urgency: 'High',
+    when: 'Your account signs in from a browser it has not used before, or not for three months; the message says where. On Telegram it carries "Not me - sign it out". Sent even during quiet hours.' }
 ];
 
 /** Why an address stops being written to - the domain's five reasons, with what each means. */

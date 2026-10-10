@@ -80,7 +80,7 @@ public sealed class SignInHandler
         if (verification == PasswordVerification.SuccessRehashNeeded)
         {
             var upgraded = Domain.Users.PasswordHash.FromHashed(_hasher.Hash(c.Password!));
-            if (upgraded.IsSuccess) user.SetPassword(upgraded.Value);
+            if (upgraded.IsSuccess) user.UpgradePasswordHash(upgraded.Value);
         }
 
         // The second factor, which until now nothing asked for. The account could hold a TOTP

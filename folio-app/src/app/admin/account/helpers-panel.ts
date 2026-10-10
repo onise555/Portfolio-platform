@@ -20,10 +20,10 @@ type Helper = components['schemas']['CollaboratorDto'];
 @Component({
   selector: 'folio-account-helpers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/rows.css'],
   template: `
     <section class="panel" aria-labelledby="helpers-title">
-      <h2 class="panel__title" id="helpers-title">Who helps on this portfolio</h2>
+      <div class="fset__h"><h2 class="fset__t" id="helpers-title">Who helps on this portfolio</h2><span class="fset__a">Drafts only</span></div>
       <p class="field__help">They make and edit drafts and add pictures to your library, and mark a draft ready when it is done - you publish it. They never see the Inbox, the visits or the settings.</p>
       @if (problem(); as p) { <p class="note note--bad" role="alert">{{ p }}</p> }
       @if (helpers(); as list) {

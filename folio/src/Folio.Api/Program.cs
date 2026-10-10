@@ -86,7 +86,9 @@ try
             options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
-            options.ExpireTimeSpan = TimeSpan.FromDays(7);
+            // The session row's own lifetime, so a session the account screen lists is one whose
+            // cookie can still be presented, and one it does not list cannot.
+            options.ExpireTimeSpan = Folio.Domain.Users.SignInSession.Lifetime;
             options.SlidingExpiration = true;
 
             // An API answers with a status code. Redirecting to a login page would turn every

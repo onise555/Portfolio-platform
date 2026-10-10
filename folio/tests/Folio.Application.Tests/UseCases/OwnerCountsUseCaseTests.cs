@@ -40,6 +40,10 @@ public static class OwnerCountsUseCaseTests
         Check.Ok(binned.Bin(w.Clock), "a fourth piece goes to the bin");
         w.Work.Items[binned.Id] = binned;
 
+        var erased = Some.User().WithEmail("counts-erased@example.com").Build();
+        erased.Erase();
+        w.Users.Items[erased.Id] = erased;
+
         var counts = new GetOwnerCountsHandler(w.Portfolios, w.Work, w.Binned, w.Media, w.Pages, w.Feedback, w.Links,
             w.Users, outbox, w.Clock);
 
@@ -52,10 +56,12 @@ public static class OwnerCountsUseCaseTests
         Check.True(asAdmin.Value.ShareLinksActive == 1, "a revoked link and an expired one are not live");
         Check.True(asAdmin.Value.DeliveriesParked == 2 && outbox.Asked == OutboxView.Parked,
             "and an administrator sees the parked deliveries, counted from the parked view");
+        Check.True(asAdmin.Value.Users == 3,
+            $"and the accounts that can sign in, a deleted one left out - the number beside Users ({asAdmin.Value.Users})");
 
         var asOwner = await counts.Handle(new GetOwnerCountsQuery(owner.Id.Value, theirs.Id.Value), default);
-        Check.True(asOwner.IsSuccess && asOwner.Value is { Work: 1, DeliveriesParked: null },
-            "an owner who is not an administrator gets their own counts and null for the deliveries");
+        Check.True(asOwner.IsSuccess && asOwner.Value is { Work: 1, DeliveriesParked: null, Users: null },
+            "an owner who is not an administrator gets their own counts and null for the deliveries and the accounts");
 
         Check.Fails(await counts.Handle(new GetOwnerCountsQuery(stranger.Id.Value, mine.Id.Value), default),
             "portfolio.forbidden", "a stranger is refused, as every owner read refuses one");

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Folio.Application.Abstractions;
 using Folio.Application.Assistant;
+using Folio.Application.Auth;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
 using Folio.Application.Notifications;
@@ -86,6 +87,9 @@ public enum TelegramWebhookOutcome
 
     /// <summary><c>/start</c> with a link code: the chat that sent it is now the portfolio's.</summary>
     Linked,
+
+    /// <summary>"Not me - sign it out" under a new-device notice: that one session is over.</summary>
+    SessionEnded,
 }
 
 /// <summary>
@@ -115,6 +119,10 @@ public sealed class TelegramWebhookProcessor
     private static readonly Regex CallbackData = new(
         @"^fb:(approve|reject|reply):([0-9a-fA-F]{32}|[0-9a-fA-F-]{36})$", RegexOptions.Compiled);
 
+    /// <summary>The button under a new-device notice: the session it is about.</summary>
+    private static readonly Regex SessionData = new(
+        @"^ss:end:([0-9a-fA-F]{32})$", RegexOptions.Compiled);
+
     /// <summary>The prompt the reply button sends, which the owner's reply then quotes.</summary>
     private static readonly Regex ReplyPrompt = new(
         @"Reply to feedback ([0-9a-fA-F]{32})", RegexOptions.Compiled);
@@ -131,6 +139,7 @@ public sealed class TelegramWebhookProcessor
     private readonly ICommandHandler<RejectActionCommand, bool> _rejectAction;
     private readonly ITelegramLinkCodes _linkCodes;
     private readonly ICommandHandler<ConnectTelegramCommand, bool> _connect;
+    private readonly ICommandHandler<EndSignInSessionCommand, bool> _endSession;
     private readonly IConversationRepository _conversations;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<TelegramWebhookProcessor> _logger;
@@ -146,6 +155,7 @@ public sealed class TelegramWebhookProcessor
         ICommandHandler<RejectActionCommand, bool> rejectAction,
         ITelegramLinkCodes linkCodes,
         ICommandHandler<ConnectTelegramCommand, bool> connect,
+        ICommandHandler<EndSignInSessionCommand, bool> endSession,
         IConversationRepository conversations,
         IDateTimeProvider clock,
         ILogger<TelegramWebhookProcessor> logger)
@@ -160,6 +170,7 @@ public sealed class TelegramWebhookProcessor
         _rejectAction = rejectAction;
         _linkCodes = linkCodes;
         _connect = connect;
+        _endSession = endSession;
         _conversations = conversations;
         _clock = clock;
         _logger = logger;
@@ -190,15 +201,24 @@ public sealed class TelegramWebhookProcessor
         var chatId = ChatIdOf(message);
         if (chatId is null) return TelegramWebhookOutcome.Ignored;
 
+        var messageId = Number(message, "message_id");
+        var original = Text(message, "text") ?? string.Empty;
+
+        var session = SessionData.Match(data);
+        if (session.Success && Guid.TryParse(session.Groups[1].Value, out var sessionId))
+        {
+            var account = await OwnerOf(chatId, ct);
+            if (account is null) return TelegramWebhookOutcome.Ignored;
+
+            return await EndSession(account.Value, sessionId, callbackId, chatId, messageId, original, ct);
+        }
+
         var match = CallbackData.Match(data);
         if (!match.Success || !Guid.TryParse(match.Groups[2].Value, out var feedbackId))
             return TelegramWebhookOutcome.Ignored;
 
         var owner = await OwnerOf(chatId, ct);
         if (owner is null) return TelegramWebhookOutcome.Ignored;
-
-        var messageId = Number(message, "message_id");
-        var original = Text(message, "text") ?? string.Empty;
 
         return match.Groups[1].Value switch
         {
@@ -236,6 +256,35 @@ public sealed class TelegramWebhookProcessor
         _logger.LogInformation("Feedback {FeedbackId} was {Verdict} from Telegram.", feedbackId, verdict.ToLowerInvariant());
 
         return approve ? TelegramWebhookOutcome.Approved : TelegramWebhookOutcome.Rejected;
+    }
+
+    /// <summary>
+    /// "Not me - sign it out": the same use case as "Sign out" on the account screen, run as the
+    /// owner of the chat. A session of somebody else's answers not-found there, so a forged button
+    /// ends nothing; an ended one is ended again without complaint.
+    /// </summary>
+    private async Task<TelegramWebhookOutcome> EndSession(
+        UserId owner, Guid sessionId, string callbackId, string chatId,
+        long? messageId, string original, CancellationToken ct)
+    {
+        var result = await _endSession.Handle(new EndSignInSessionCommand(owner.Value, sessionId), ct);
+
+        if (result.IsFailure)
+        {
+            await _telegram.AnswerCallbackQuery(callbackId, result.Error.Message, ct);
+            return TelegramWebhookOutcome.Refused;
+        }
+
+        const string done = "Signed out. Change your password if it was not you.";
+
+        await _telegram.AnswerCallbackQuery(callbackId, "Signed out.", ct);
+
+        if (messageId is { } id)
+            await _telegram.EditMessageText(
+                chatId, id, $"{TelegramText.Escape(original)}\n\n<b>{done}</b>", ct);
+
+        _logger.LogInformation("Session {SessionId} was signed out from Telegram.", sessionId);
+        return TelegramWebhookOutcome.SessionEnded;
     }
 
     private async Task<TelegramWebhookOutcome> AskForReply(

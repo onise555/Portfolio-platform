@@ -162,6 +162,9 @@ public sealed record UpdateMyAccountRequest(string DisplayName);
 
 public sealed record ChangeEmailRequest(string Email, string Password);
 
+/// <summary>The token from the confirmation link, exactly as the link carried it.</summary>
+public sealed record ConfirmEmailRequest(string Token);
+
 public sealed record LabelRequest(string? Label);
 
 public sealed record AnswerFeedbackRequest(string Body);

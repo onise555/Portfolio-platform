@@ -38,24 +38,29 @@ public static class UserEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Your own display name. The role is not yours to give yourself.");
 
-        group.MapPut("/me/email", async (ChangeEmailRequest r, ICurrentUser user, HttpContext http,
+        group.MapPut("/me/email", (ChangeEmailRequest r, ICurrentUser user,
                 ICommandHandler<ChangeMyEmailCommand, bool> h, CancellationToken ct) =>
-        {
-            if (!user.TryActor(out var actor, out var deny)) return deny!;
-
-            var result = await h.Handle(new ChangeMyEmailCommand(actor, r.Email, r.Password), ct);
-            if (result.IsFailure) return ApiResults.Problem(result.Error);
-
-            // The stamp rotated, which ended every other session; this one is re-issued with the
-            // new stamp and the new address rather than signed out by its own change.
-            await SecurityStampValidation.Restamp(http, actor);
-            return Results.NoContent();
-        })
+            user.Guarded(actor => h.SendNoContent(new ChangeMyEmailCommand(actor, r.Email, r.Password), ct)))
             .WithName("ChangeMyEmail")
             .Produces(StatusCodes.Status204NoContent)
-            .WithSummary("Needs the current password. Other sessions end and a pending reset link dies; "
-                         + "no confirmation mail is sent.")
+            .WithSummary("Needs the current password. Sends a link to the new address and moves nothing "
+                         + "until it is opened (POST /auth/confirm-email); a new request replaces the last.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        group.MapPost("/me/email/confirmation", (ICurrentUser user,
+                ICommandHandler<ConfirmMyEmailCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new ConfirmMyEmailCommand(actor), ct)))
+            .WithName("ConfirmMyEmail")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Sends a link to the address the account already has, to confirm it reaches you.")
+            .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        group.MapDelete("/me/email/pending", (ICurrentUser user,
+                ICommandHandler<CancelEmailChangeCommand, bool> h, CancellationToken ct) =>
+            user.Guarded(actor => h.SendNoContent(new CancelEmailChangeCommand(actor), ct)))
+            .WithName("CancelEmailChange")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("The account stays at its address; the link already sent stops working.");
 
         // Only ever your own: a preference is not a permission, so there is no path here for an
         // administrator to set somebody else's time zone.

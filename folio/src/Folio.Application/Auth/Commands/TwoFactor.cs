@@ -93,7 +93,7 @@ public sealed class EnableTwoFactorHandler : ICommandHandler<EnableTwoFactorComm
 
         // Enrolling is done to your own account and to nobody else's: a second factor somebody
         // else set up is a second factor somebody else holds.
-        var enabled = actor.Value.EnableTwoFactor(c.Secret);
+        var enabled = actor.Value.EnableTwoFactor(c.Secret, _clock);
         if (enabled.IsFailure) return Result<RecoveryCodesDto>.Fail(enabled.Error);
 
         // Issued in the same step, because this is the one moment the owner is certainly looking

@@ -63,6 +63,9 @@ public static class PersistenceTests
         await WeeklyDigestTests.Run(harness, clock);
         await PasswordResetEmailTests.Run(harness, clock);
         await WelcomeEmailTests.Run(harness, clock);
+        await NewDeviceSignInTests.Run(harness, clock);
+        await SessionActivityTests.Run(harness, clock);
+        await EmailConfirmationEmailTests.Run(harness, clock);
         await FeedbackAnswerEmailTests.Run(harness, clock, portfolioId);
         await OutboxResilienceTests.Redaction(harness, clock);
         await OutboxResilienceTests.Retry(harness, clock);

@@ -52,5 +52,7 @@ await CollaboratorUseCaseTests.Run();
 await SkillSuggestionUseCaseTests.Run();
 await MediaSummaryUseCaseTests.Run();
 await SectionFacesUseCaseTests.Run();
+await SignInSessionUseCaseTests.Run();
+await EmailConfirmationUseCaseTests.Run();
 
 return Check.Exit();

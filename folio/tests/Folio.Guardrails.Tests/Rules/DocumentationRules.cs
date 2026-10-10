@@ -182,7 +182,7 @@ public static class DocumentationRules
 
         // Written as a word in the documents, and about to become sixteen, so the count is
         // reported rather than matched — parsing English is not what this rule is for.
-        Check.True(aggregates == 23, $"the domain reports {aggregates} aggregate roots (documents say twenty-three)");
+        Check.True(aggregates == 24, $"the domain reports {aggregates} aggregate roots (documents say twenty-four)");
 
         // Suite totals belong to the runner, which recomputes them, and not to prose, which
         // does not. Asserting their absence is what keeps ADR-14's "link, do not restate"

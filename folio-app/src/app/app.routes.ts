@@ -38,6 +38,8 @@ export const routes: Routes = [
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then(m => m.routes) },
   // The address the password-reset email contains, exactly; the token rides in ?token=.
   { path: 'reset-password', loadComponent: () => import('./admin/auth/reset-password').then(m => m.ResetPassword), title: 'A new password' },
+  // The address the confirmation email contains, exactly; the token rides in ?token=.
+  { path: 'confirm-email', loadComponent: () => import('./admin/auth/confirm-email').then(m => m.ConfirmEmail), title: 'Confirm your address' },
   // The owner's own pages, one segment each, behind every fixed route. An address no page
   // answers to is handed to the 404 by the page itself, which asks the redirects first.
   { path: ':pageSlug', canActivate: [keepLanguage], loadComponent: () => import('./public/pages/owner-page').then(m => m.OwnerPageView) },

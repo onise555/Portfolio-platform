@@ -21,10 +21,13 @@ public sealed record GetOwnerCountsQuery(Guid ActorId, Guid PortfolioId) : IQuer
 /// <paramref name="Binned"/> the ones in it (they leave after thirty days);
 /// <paramref name="InboxWaiting"/> is feedback still waiting for a decision;
 /// <paramref name="ShareLinksActive"/> is links neither revoked nor expired;
-/// <paramref name="DeliveriesParked"/> is messages that stopped after their last retry.
+/// <paramref name="DeliveriesParked"/> is messages that stopped after their last retry;
+/// <paramref name="Users"/> is the accounts that can sign in here, deleted ones left out - the
+/// number beside the Users tab, and like the parked deliveries an administrator's alone.
 /// </summary>
 public sealed record OwnerCountsDto(
-    int Work, int Media, int Pages, int InboxWaiting, int ShareLinksActive, int? DeliveriesParked, int Binned = 0);
+    int Work, int Media, int Pages, int InboxWaiting, int ShareLinksActive, int? DeliveriesParked, int Binned = 0,
+    int? Users = null);
 
 public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, OwnerCountsDto>
 {
@@ -74,9 +77,9 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
         var links = await _links.ListByPortfolio(p.Id, ct);
 
         var actor = await _users.GetById(new UserId(q.ActorId), ct);
-        int? parked = actor is { Status: UserStatus.Active, Role: UserRole.Administrator }
-            ? (await _outbox.List(OutboxView.Parked, JustTheTotal, ct)).TotalCount
-            : null;
+        var administrator = actor is { Status: UserStatus.Active, Role: UserRole.Administrator };
+        int? parked = administrator ? (await _outbox.List(OutboxView.Parked, JustTheTotal, ct)).TotalCount : null;
+        int? people = administrator ? (await _users.List(ct)).Count(u => u.Status != UserStatus.Deleted) : null;
 
         return Result<OwnerCountsDto>.Ok(new OwnerCountsDto(
             work.TotalCount,
@@ -85,6 +88,7 @@ public sealed class GetOwnerCountsHandler : IQueryHandler<GetOwnerCountsQuery, O
             waiting,
             links.Count(l => !l.IsPreview && l.IsActive(_clock)),
             parked,
-            binned.Count));
+            binned.Count,
+            people));
     }
 }

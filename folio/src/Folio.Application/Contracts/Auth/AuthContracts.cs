@@ -34,6 +34,16 @@ public sealed record CurrentUserDto(Guid UserId, string? DisplayName, string? Em
 /// </summary>
 public sealed record CeremonyStartDto(Guid Handle, string OptionsJson);
 
+/// <summary>
+/// One place the account is signed in, as the account screen lists it: "iPhone · Safari",
+/// "Tbilisi · 3 days ago". <paramref name="Class"/> is Phone, Tablet or Desktop, for the icon;
+/// <paramref name="Country"/> is two letters for the client to name in its own language;
+/// <paramref name="Current"/> marks the session this request came from.
+/// </summary>
+public sealed record SignInSessionDto(
+    Guid Id, string Class, string Device, string? Browser, string? City, string? Country,
+    DateTimeOffset StartedAt, DateTimeOffset LastSeenAt, bool Persistent, bool Current);
+
 public sealed record PasskeyDto(
     string CredentialId, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
 

@@ -455,6 +455,7 @@ export class AdminShell {
       this.tip.set(null);
       void this.nav.loadCounts();
       this.labelTables();
+      this.reachFragment(destroyed);
     });
     afterNextRender(() => {
       void this.nav.loadCounts();
@@ -470,6 +471,36 @@ export class AdminShell {
       document.addEventListener('visibilitychange', refresh);
       destroyed.onDestroy(() => document.removeEventListener('visibilitychange', refresh));
     });
+  }
+
+  /**
+   * An address that names a place on the screen ("/admin/account#sessions", the link a new-device
+   * notice carries) lands on it. The router's own anchor scrolling runs at the end of navigation,
+   * before an admin screen has read its data and drawn the panel the anchor names, so it scrolled
+   * to nothing and the reader was left at the top. This waits for the element - five seconds at
+   * most - then brings it to the top of the screen and moves focus there, so a keyboard and a
+   * screen reader land on it too.
+   */
+  private reachFragment(destroyed: DestroyRef): void {
+    const id = this.router.parseUrl(this.router.url).fragment;
+    if (!id || typeof document === 'undefined') return;
+    const land = (el: HTMLElement) => {
+      el.scrollIntoView({ block: 'start' });
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      el.focus({ preventScroll: true });
+    };
+    const found = document.getElementById(id);
+    if (found) { requestAnimationFrame(() => land(found)); return; }
+    const watch = new MutationObserver(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      stop();
+      requestAnimationFrame(() => land(el));
+    });
+    const timer = setTimeout(() => stop(), 5000);
+    const stop = () => { watch.disconnect(); clearTimeout(timer); };
+    watch.observe(this.host.nativeElement, { childList: true, subtree: true });
+    destroyed.onDestroy(stop);
   }
 
   /** The compact rail names what is pointed at; the full rail already says it. */

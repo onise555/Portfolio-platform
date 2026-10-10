@@ -127,3 +127,8 @@ public sealed class VisitRollupIdConverter : ValueConverter<VisitRollupId, Guid>
 {
     public VisitRollupIdConverter() : base(v => v.Value, v => new VisitRollupId(v)) { }
 }
+
+public sealed class SignInSessionIdConverter : ValueConverter<SignInSessionId, Guid>
+{
+    public SignInSessionIdConverter() : base(v => v.Value, v => new SignInSessionId(v)) { }
+}

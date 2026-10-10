@@ -62,3 +62,8 @@ folio/secrets.local.env
 tools/verify/shots/
 tools/verify/audits/
 tools/verify/__pycache__/
+# the verify instance's own scratch database, media and design-sheet copy, and what the local
+# mail sink and Telegram stub catch - runtime state on one machine, never source
+tools/verify/data/
+tools/verify/mailbox/
+tools/verify/telegram/

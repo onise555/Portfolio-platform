@@ -21,4 +21,19 @@ public sealed record AccountDto(
     DateTimeOffset RegisteredAt, DateTimeOffset? LastSignInAt,
     // How many recovery codes are unused, so the account screen can say when to make more. Zero
     // with two-factor on means the owner has no way back if the authenticator goes.
-    int RecoveryCodesLeft = 0);
+    int RecoveryCodesLeft = 0,
+    // "Changed 3 months ago" and "paired 12 Aug" on the account screen; null when not recorded.
+    DateTimeOffset? PasswordChangedAt = null,
+    DateTimeOffset? TwoFactorEnabledAt = null,
+    // "Verified" beside the address, and the move waiting for its link ("waiting for n@... to confirm").
+    DateTimeOffset? EmailConfirmedAt = null,
+    string? PendingEmail = null);
+
+/// <summary>What a confirmation link did, for the endpoint: whose account, and the address it signs in with now.</summary>
+public sealed record EmailConfirmedDto(Guid UserId, string Email, bool Moved);
+
+/// <summary>
+/// What the confirmation page is told: the address the account signs in with now, and whether the
+/// link moved it there (and so ended every other session) or confirmed the address it already had.
+/// </summary>
+public sealed record EmailConfirmationReceiptDto(string Email, bool Moved);

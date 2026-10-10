@@ -55,12 +55,12 @@ public static class AdministrationUseCaseTests
         foreach (var user in new[] { admin, second, leaver, keeper, collaborator })
             w.Users.Items[user.Id] = user;
 
-        leaver.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("leaver-password-long")).Value);
+        leaver.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("leaver-password-long")).Value, w.Clock);
 
         var portfolio = Some.Portfolio().OwnedBy(keeper.Id).At("delete-keeper").Build();
         w.Portfolios.Items[portfolio.Id] = portfolio;
 
-        var delete = new DeleteUserHandler(w.Users, w.Portfolios, w.Uow);
+        var delete = new DeleteUserHandler(w.Users, w.Portfolios, w.Sessions, w.Uow);
 
         Check.Fails(await delete.Handle(new DeleteUserCommand(collaborator.Id.Value, leaver.Id.Value), default),
             "user.forbidden", "a collaborator cannot delete anybody");
@@ -207,7 +207,7 @@ public static class AdministrationUseCaseTests
             "and closed once one does");
 
         var me = Some.User().WithEmail("self@example.com").Named("Self").Build();
-        me.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("self-password-long")).Value);
+        me.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("self-password-long")).Value, w.Clock);
         w.Users.Items[me.Id] = me;
 
         var rename = new UpdateMyAccountHandler(w.Users, w.Uow);
@@ -226,8 +226,12 @@ public static class AdministrationUseCaseTests
         Check.Fails(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "delete-admin@example.com", "self-password-long"), default),
             "user.email_taken", "and so is somebody else's");
         Check.Ok(await move.Handle(new ChangeMyEmailCommand(me.Id.Value, "Elsewhere@Example.com", "self-password-long"), default),
-            "with the password, it moves");
-        Check.True(me.Email.Value == "elsewhere@example.com", "lower-cased like every address here");
+            "with the password, a link goes to the new address");
+        Check.True(me.PendingEmail?.Value == "elsewhere@example.com", "lower-cased like every address here");
+        Check.Ok(await new ConfirmEmailHandler(w.Users, w.Uow, w.Clock).Handle(
+                new ConfirmEmailCommand(me.DomainEvents.OfType<EmailConfirmationRequested>().Last().Token), default),
+            "and opening it moves the account");
+        Check.True(me.Email.Value == "elsewhere@example.com", "to the address the link was sent to");
 
         Check.Section("Account / the last administrator stays one");
 
@@ -266,7 +270,7 @@ public static class AdministrationUseCaseTests
         string Now() => Totp.Generate(key, w.Clock.UtcNow.ToUnixTimeSeconds() / 30);
 
         var guarded = Some.User().WithEmail("tf-owner@example.com").Build();
-        guarded.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("tf-password-long")).Value);
+        guarded.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("tf-password-long")).Value, w.Clock);
         w.Users.Items[guarded.Id] = guarded;
 
         var enabled = await new EnableTwoFactorHandler(w.Users, w.Uow, w.Clock).Handle(

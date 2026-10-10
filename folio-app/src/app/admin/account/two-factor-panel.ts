@@ -1,4 +1,6 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { Icon } from 'design';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../core/api/models';
 import { AdminSession } from '../admin-session';
@@ -34,16 +36,16 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
  */
 @Component({
   selector: 'folio-account-two-factor',
-  imports: [PasswordField, RecoveryCodesSheet],
+  imports: [DatePipe, Icon, PasswordField, RecoveryCodesSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/rows.css'],
   template: `
-    <section class="panel">
-      <div class="screen__head">
-        <h2 class="panel__title">Authenticator app</h2>
+    <section class="panel" aria-labelledby="tf-title">
+      <div class="fset__h">
+        <h2 class="fset__t" id="tf-title">Two-factor</h2>
         @if (known() !== null) { <span class="state" [class.state--published]="known()">{{ known() ? 'On' : 'Off' }}</span> }
       </div>
-      <p class="field__help">A six-digit code from an app such as 1Password, Google Authenticator or Aegis, asked for after the password. Turning it on or off signs out every other session.</p>
+      <p class="tf__lead">A code from your authenticator app at every sign-in, after the password - 1Password, Google Authenticator, Aegis. Recovery codes get you in if the phone is gone.</p>
 
       @if (codes(); as list) {
         <folio-recovery-codes [codes]="list" [lead]="codesLead()" [issuer]="issuer()" (kept)="codes.set(null)" />
@@ -86,7 +88,13 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
         <p class="empty">Checking…</p>
       } @else {
         @if (known()) {
-          <p class="note" [class.note--bad]="left() <= 2">Recovery codes: {{ left() }} of 10 left.@if (left() <= 2) { Make a new set before the last one is used. }</p>
+          <ol class="steps2" aria-label="Where two-factor stands">
+            <li class="step2"><i class="ok" aria-hidden="true"><folio-icon name="check" /></i>
+              <span>Authenticator app paired@if (pairedAt(); as at) { · {{ at | date: 'd MMM' }} }</span></li>
+            <li class="step2"><i [class.ok]="left() > 2" [class.warn]="left() <= 2" aria-hidden="true">@if (left() > 2) { <folio-icon name="check" /> } @else { ! }</i>
+              <span>@if (left() > 0) { Recovery codes saved · {{ left() }} of 10 unused@if (left() <= 2) { - make a new set before the last one goes } } @else { No recovery code is left - make a new set }</span></li>
+            <li class="step2"><i aria-hidden="true">3</i><span>Keep them somewhere that is not this device</span></li>
+          </ol>
           @if (left() === 0 && access.passkeyCount() === 0) {
             <p class="note note--bad">No recovery code is left and there is no passkey: if this phone is lost, only another administrator can let you back in. Make a new set now.</p>
           }
@@ -112,17 +120,19 @@ import { groupSecret, newSecret, otpauthUri, verifyCode } from './totp';
         } @else {
           <div class="actions">
             @if (!known()) {
-              <button class="button" type="button" (click)="start()" [disabled]="busy()">Set up an authenticator app</button>
+              <button class="button button--small" type="button" (click)="start()" [disabled]="busy()">Set up an authenticator app</button>
             } @else {
-              <button class="button button--quiet" type="button" (click)="openConfirm('codes')" [disabled]="busy()">Make new recovery codes</button>
-              <button class="button button--quiet" type="button" (click)="openConfirm('off')" [disabled]="busy()">Turn off</button>
+              <button class="button button--quiet button--small" type="button" (click)="openConfirm('codes')" [disabled]="busy()">Download new recovery codes</button>
+              <button class="button button--quiet button--small" type="button" (click)="openConfirm('off')" [disabled]="busy()">Turn off…</button>
             }
           </div>
+          <p class="field__help">{{ known() ? 'Turning off asks for a code or your password, and signs out every other session.' : 'Turning it on signs out every other session; this one stays.' }}</p>
         }
       }
     </section>
   `,
   styles: `
+    .tf__lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
     .tf__steps { margin: 0; padding-inline-start: 1.2em; display: grid; gap: var(--folio-space-4); }
     .tf__enrol { display: grid; gap: var(--folio-space-4); margin-block-start: var(--folio-space-2); }
     @media (min-width: 720px) { .tf__enrol { grid-template-columns: 12rem 1fr; align-items: start; } }
@@ -142,6 +152,8 @@ export class TwoFactorPanel {
   /** Whether the app is on; null until the account has been read. */
   readonly known = computed<boolean | null>(() => this.access.account()?.twoFactorEnabled ?? null);
   readonly left = computed(() => this.access.account()?.recoveryCodesLeft ?? 0);
+  /** When the app was paired, for "Authenticator app paired · 12 Aug"; null when it was paired before this was recorded. */
+  readonly pairedAt = computed(() => this.access.account()?.twoFactorEnabledAt ?? null);
   readonly hasPassword = computed(() => this.access.account()?.hasPassword ?? true);
   /** What the entry in the authenticator app is called. */
   readonly issuer = signal(typeof location !== 'undefined' ? location.hostname : 'Folio');
@@ -208,7 +220,7 @@ export class TwoFactorPanel {
       }
       const r = await firstValueFrom(this.api.enableTwoFactor(secret, this.code().replace(/\s/g, '')));
       this.secret.set(null);
-      this.access.patch({ twoFactorEnabled: true, recoveryCodesLeft: r.codes.length });
+      this.access.patch({ twoFactorEnabled: true, twoFactorEnabledAt: new Date().toISOString(), recoveryCodesLeft: r.codes.length });
       this.codesLead.set('The authenticator app is on. Sign-in will ask for its code. Here are ten recovery codes, shown this once.');
       this.codes.set(r.codes);
       this.done.set('The authenticator app is on. Sign-in will ask for its code.');
@@ -259,7 +271,7 @@ export class TwoFactorPanel {
     this.done.set(null);
     try {
       await firstValueFrom(this.api.disableTwoFactor(this.confirmation()));
-      this.access.patch({ twoFactorEnabled: false, recoveryCodesLeft: 0 });
+      this.access.patch({ twoFactorEnabled: false, twoFactorEnabledAt: null, recoveryCodesLeft: 0 });
       this.closeConfirm();
       this.done.set('The authenticator app is off, and its recovery codes with it. Remove the entry from the app too.');
     } catch (e) {

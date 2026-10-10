@@ -102,7 +102,7 @@ export class AdminNav {
       { key: 'notifications', label: 'Notifications', icon: 'bell', path: '/admin/notifications', count: 'deliveriesParked' },
       { key: 'account', label: 'Account & security', icon: 'shield', path: '/admin/account', helpers: true, tabs: [
         { label: 'Account & security', path: '/admin/account', exact: true, helpers: true },
-        { label: 'Users', path: '/admin/account/users', adminOnly: true }
+        { label: 'Users', path: '/admin/account/users', adminOnly: true, count: 'users' }
       ] },
       { key: 'advanced', label: 'Advanced', icon: 'server', path: '/admin/system/integrations', tabs: [
         { label: 'Integrations', path: '/admin/system/integrations' },

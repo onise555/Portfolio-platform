@@ -5,6 +5,7 @@ using Folio.Api.Requests;
 using Folio.Application.Abstractions;
 using Folio.Application.Auth;
 using Folio.Application.Contracts;
+using Folio.Application.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -18,40 +19,19 @@ public static class AuthEndpoints
         var group = app.MapGroup("/api/v1/auth").WithTags("Auth").WithFolioProblems(ownerOnly: false);
 
         group.MapPost("/login", async (SignInRequest r, HttpContext http,
-            ICommandHandler<SignInCommand, SignedInUserDto> h, CancellationToken ct) =>
+            ICommandHandler<SignInCommand, SignedInUserDto> h,
+            ICommandHandler<StartSignInSessionCommand, Guid> start,
+            ICommandHandler<EndSignInSessionCommand, bool> end, CancellationToken ct) =>
         {
             var result = await h.Handle(new SignInCommand(r.Email, r.Password, r.Code), ct);
             if (result.IsFailure) return ApiResults.Problem(result.Error);
 
-            var user = result.Value;
-
-            // The cookie carries identity only. Role and status are re-read from the database on
-            // every request, so suspending an account takes effect immediately rather than when
-            // the cookie happens to expire.
-            var identity = new ClaimsIdentity(new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.DisplayName),
-                new Claim(ClaimTypes.Email, user.Email),
-                SecurityStampValidation.For(user.SecurityStamp)
-            }, CookieAuthenticationDefaults.AuthenticationScheme);
-
-            var principal = new ClaimsPrincipal(identity);
-
-            await http.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                principal,
-                new AuthenticationProperties { IsPersistent = r.RememberMe });
-
-            // SignInAsync writes the cookie for the next request; it does not change who this
-            // request is from. Anything later in this one - the antiforgery token among them -
-            // still sees an anonymous caller unless it is told, and a token minted for nobody is
-            // refused by the first write that uses it.
-            http.User = principal;
+            if (await SignInCookies.Issue(http, result.Value, r.RememberMe, start, end, ct) is { } refused)
+                return refused;
 
             // The client's shape, not the server's: SignedInUserDto carries the security stamp,
             // which is on the list of state that never leaves the server.
-            return Results.Ok(user.AsCurrentUser());
+            return Results.Ok(result.Value.AsCurrentUser());
         })
             .WithName("SignIn")
             .Produces<CurrentUserDto>(StatusCodes.Status200OK)
@@ -90,32 +70,23 @@ public static class AuthEndpoints
 
         group.MapPost("/passkeys/login/complete", async (PasskeyAssertionRequest r, HttpContext http,
             ICommandHandler<CompletePasskeyAuthenticationCommand, SignedInUserDto> h,
-            CancellationToken ct) =>
+            ICommandHandler<StartSignInSessionCommand, Guid> start,
+            ICommandHandler<EndSignInSessionCommand, bool> end, CancellationToken ct) =>
         {
             var result = await h.Handle(
                 new CompletePasskeyAuthenticationCommand(r.Handle, r.ResponseJson), ct);
             if (result.IsFailure) return ApiResults.Problem(result.Error);
 
-            var user = result.Value;
-
-            // The same cookie the password path issues. A second session mechanism would be a
-            // second thing to get wrong, and the cookie already carries identity only.
-            var identity = new ClaimsIdentity(new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.DisplayName),
-                new Claim(ClaimTypes.Email, user.Email),
-                SecurityStampValidation.For(user.SecurityStamp)
-            }, CookieAuthenticationDefaults.AuthenticationScheme);
-
-            await http.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                new ClaimsPrincipal(identity),
-                new AuthenticationProperties { IsPersistent = true });
+            // The same cookie and the same session the password path issues. A second session
+            // mechanism would be a second thing to get wrong. Remembered: a passkey is held by the
+            // device it is on, and asking that device to sign in again every time the window
+            // closes would make the safest credential the least convenient.
+            if (await SignInCookies.Issue(http, result.Value, persistent: true, start, end, ct) is { } refused)
+                return refused;
 
             // The client's shape, not the server's: SignedInUserDto carries the security stamp,
             // which is on the list of state that never leaves the server.
-            return Results.Ok(user.AsCurrentUser());
+            return Results.Ok(result.Value.AsCurrentUser());
         })
             .WithName("CompletePasskeyAuthentication")
             .Produces<CurrentUserDto>(StatusCodes.Status200OK)
@@ -160,16 +131,57 @@ public static class AuthEndpoints
             .RequireAuthorization()
             .WithSummary("Your own passkeys only; another account's credential answers not-found.");
 
-        group.MapPost("/logout", async (HttpContext http) =>
+        group.MapPost("/logout", async (HttpContext http, ICurrentUser user,
+            ICommandHandler<EndSignInSessionCommand, bool> end, CancellationToken ct) =>
         {
+            // The row is closed as well as the cookie dropped: a copy of this cookie taken before
+            // signing out would otherwise keep working until it expired. Anonymous is allowed and
+            // ends nothing - signing out twice is not an error.
+            if (user.UserId is { } actor && SecurityStampValidation.SessionOf(http.User) is { } session)
+                await end.Handle(new EndSignInSessionCommand(actor, session), ct);
+
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.NoContent();
         }).WithName("SignOut")
         .Produces(StatusCodes.Status204NoContent);
 
-        // Sessions are not listed - a cookie is the session - so "sign out everywhere" is the
-        // whole of session management: the stamp turns, every device is refused next time, and
-        // this cookie goes now rather than on the next request.
+        // Where the account is signed in, and signing one of them out. The cookie names a session
+        // row (SignInSession), so a single browser can be ended without ending the rest.
+        group.MapGet("/sessions", (ICurrentUser user, HttpContext http,
+                IQueryHandler<ListSignInSessionsQuery, IReadOnlyList<SignInSessionDto>> h, CancellationToken ct) =>
+            user.Guarded(actor => h.Ask(
+                new ListSignInSessionsQuery(actor, SecurityStampValidation.SessionOf(http.User)), ct)))
+            .WithName("ListSignInSessions")
+            .Produces<IReadOnlyList<SignInSessionDto>>(StatusCodes.Status200OK)
+            .RequireAuthorization()
+            .WithSummary("The sessions that could still be used, this one first: device, browser, "
+                         + "the city and country the edge named, when it signed in and was last seen. "
+                         + "No address and no agent string are kept.");
+
+        group.MapDelete("/sessions/{sessionId:guid}", async (Guid sessionId, ICurrentUser user,
+                HttpContext http, ICommandHandler<EndSignInSessionCommand, bool> h, CancellationToken ct) =>
+        {
+            if (!user.TryActor(out var actor, out var deny)) return deny!;
+
+            var result = await h.Handle(new EndSignInSessionCommand(actor, sessionId), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            // Ending the session this request rides on is signing out, and the cookie goes now
+            // rather than on the next request.
+            if (SecurityStampValidation.SessionOf(http.User) == sessionId)
+                await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            return Results.NoContent();
+        })
+            .RequireAuthorization()
+            .WithName("EndSignInSession")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Signs one of your own sessions out; the browser holding it is refused on its "
+                         + "next request and every other session carries on. Another account's id "
+                         + "answers not-found.");
+
+        // "Sign out everywhere" ends them all at once: the stamp turns, every device is refused
+        // next time, and this cookie goes now rather than on the next request.
         group.MapPost("/sign-out-everywhere", async (ICurrentUser user, HttpContext http,
                 ICommandHandler<SignOutEverywhereCommand, bool> h, CancellationToken ct) =>
         {
@@ -210,6 +222,27 @@ public static class AuthEndpoints
             .WithName("CompletePasswordReset")
             .Produces(StatusCodes.Status204NoContent)
             .WithSummary("Single use: the token is cleared the moment it succeeds.")
+            .RequireRateLimiting(RateLimitPolicies.Credentials);
+
+        // Where the confirmation link lands. Anonymous, like the reset link: it may be opened in a
+        // mail client's browser that has never signed in. When it is opened in a browser signed in
+        // to the same account, that session follows the stamp a move turns, rather than being
+        // signed out by its own confirmation.
+        group.MapPost("/confirm-email", async (ConfirmEmailRequest r, ICurrentUser user, HttpContext http,
+                ICommandHandler<ConfirmEmailCommand, EmailConfirmedDto> h, CancellationToken ct) =>
+        {
+            var result = await h.Handle(new ConfirmEmailCommand(r.Token), ct);
+            if (result.IsFailure) return ApiResults.Problem(result.Error);
+
+            if (user.UserId is { } signedIn && signedIn == result.Value.UserId)
+                await SecurityStampValidation.Restamp(http, signedIn);
+
+            return Results.Ok(new EmailConfirmationReceiptDto(result.Value.Email, result.Value.Moved));
+        })
+            .WithName("ConfirmEmail")
+            .Produces<EmailConfirmationReceiptDto>(StatusCodes.Status200OK)
+            .WithSummary("Single use, a day. A move takes effect - other sessions end and the old address "
+                         + "is told - and the address is confirmed. Answers the address the account signs in with.")
             .RequireRateLimiting(RateLimitPolicies.Credentials);
 
         group.MapPost("/password", async (SetPasswordRequest r, ICurrentUser user, HttpContext http,

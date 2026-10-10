@@ -13,14 +13,14 @@ becoming a mess, and it doubles as the proof of the engineering behind it.
 | Path | What |
 |---|---|
 | `folio/` | ASP.NET Core 8 backend, twelve projects. Closed against both plans; see `docs/SPEC-AUDIT.md` for the four verification passes and `docs/OWNERSHIP.md` for which document governs what. |
-| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 251 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
+| `folio-app/` | Angular 20 workspace, zoneless, SSR. Public: Home / Work / `work/{slug}` (the case study: the eight block components, one component per facet, the film, storyboard, systems, gallery and generation-step stages, related) / About / Contact (both forms) / `threads` and `threads/{slug}` / `cv` (lens, focus, print) / `architecture` / the owner's pages at `/{pageSlug}`, search as a ⌘K overlay, the section host and all ten section kinds, the composition engine (`public/composition`: every layout primitive, style, card and motion spec), the owner's theme inlined server side, languages by `?lang=` with hreflang, the site settings in the head, the profession switch, the Orbit wheel (from five pieces), the platform section, the share link, the 404 that resolves the owner's redirects first (a real 301/302 under SSR), JSON-LD in the server-rendered head, the visit beacon, the "Ask about my work" assistant, `FIELD-COVERAGE.md` and its guardrail. Owner (`/admin`, client-rendered, cookie + XSRF): every one of the 255 owner routes a browser should reach - round 1's screens plus round 2 (`docs/admin/ROUND2.md`): the facets editor, tags, schedule, layout, blocks, bin and import from a repository; media detail, register and collections; contact, locale, onboarding, deletion and password reset; the System group (integrations, audit, outbox, error codes, the composition schema, architecture); the Telegram deep link, webhook registration and web push; and round 3 (`docs/admin/ROUND3.md`): owner reads with ETags, translations read back, enums from the API, every filter and new field, presets applied and parts cleared. The design library (`projects/design`) exports `folio-work-card`, `folio-orbit`, `folio-icon` and the theme applier |
 
 ## Backend, already built
 
-- **Domain**: 210 types, 72 enums. Twenty-three aggregates, strongly typed ids, invariants in constructors.
-- **Application**: 290 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
+- **Domain**: 216 types, 72 enums. Twenty-four aggregates, strongly typed ids, invariants in constructors.
+- **Application**: 297 use cases, hand rolled CQRS, no MediatR. One sealed handler each.
 - **Infrastructure**: EF Core 8, TPH for WorkItem, outbox, audit interceptor, reference guard.
-- **Api**: 313 Minimal API endpoints, 613 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
+- **Api**: 318 Minimal API endpoints, 622 stable error codes, cookie auth `SameSite=Strict`, unknown JSON members refused.
 - **Visits** (SPEC §4, §23): anonymous ingestion at `POST /api/v1/public/portfolios/{slug}/visits`,
   an engagement score with configurable weights (`Visits:Weights`, `Visits:HighIntentThreshold`),
   `HighIntentVisitor` raised once per session into the outbox, hourly daily rollups and a ninety-day
@@ -150,7 +150,7 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-09) - read this first
+## Current state (2026-10-10) - read this first
 
 The front is being brought to the **v13 design sheet** (`docs/design/template.html`, 94 frames;
 served by the `folio-mock` launch config on :8768) value by value, measured, not eyeballed. The
@@ -160,9 +160,15 @@ squeezed, stretched or off-centre element, no ellipsis, no horizontal scroll; na
 English, numbers/dates/units Latin; real pictures only (licensed or drawn); verify data changes go
 through the owner API only - never touch `folio/src/Folio.Api/folio-dev.db`; no secrets in chat.
 
-**Done and verified** (main, suites Domain 1559 / Application 1070 / Infrastructure 918 /
-Guardrails 1242 green; `tools/verify/func.py`: 87 routes + 199 links, no console error, no failed
-request, no button without a listener):
+**The verify instance lives in the repo now** (git-ignored): `tools/verify/data/` holds its database,
+media and the design-sheet copy; `tools/verify/mail-sink.py` and `telegram-stub.py` catch what it
+sends (`tools/verify/mailbox/`, `telegram/`). The launch configurations are in `.claude/launch.json`:
+`folio-api-verify`, `folio-app`, `folio-mock`, `folio-mail-sink`, `folio-telegram-stub`.
+
+**Done and verified** (main, suites Domain 1631 / Application 1121 / Infrastructure 941 /
+Guardrails 1283 green; `tools/verify/func.py`: 86 routes + 193 links, no console error, no failed
+request, no button without a listener - the 8 links it lists are the not-found probes' own
+lens and language switches):
 - Public pages (Home, Work, case study for film/game/code, About, Contact, CV, share link, search,
   assistant, throughline, 404/states) to their frames; type scale and palette are the sheet's.
 - Every control state (button, chip, field, tile, link, tag, card) measured against the sheet's
@@ -193,8 +199,19 @@ request, no button without a listener):
    per face: `PortfolioSection.Faces` (profession slugs, empty = every face; `portfolio.section_face`;
    a removed face is pruned and a band left with none is switched off), the editor's "Home and
    About · <face>" picker with per-face switches, the public pages filter by `SiteStore.onFace`.
-   STILL TO DO: Account's per-device sessions + the sheet's "Sign-ins from a new device" notice
-   (needs a server-side session store).
+   **Sessions and the new-device notice - DONE (2026-10-10).** BACKEND-MAP §12: a `SignInSession`
+   per sign-in, named by the cookie (`folio:sid`), checked with the account in one query; the
+   `folio.device` cookie; `GET/DELETE /auth/sessions`; `NotificationKind.NewDeviceSignIn` (High,
+   Telegram "Not me - sign it out"), helpers emailed directly; "last seen" written off the request.
+   **The address moves only from the new address - DONE (2026-10-10).** BACKEND-MAP §13: link to
+   `/confirm-email`, "Verified", the old address told. **Account & security to the sheet - DONE**:
+   one two-column grid in the sheet's order, the sheet's heads (`shared/rows.css`: `.fset__h`,
+   `.act`, `.steps2`), name + address box, "Changed 3 months ago", two-factor steps with the
+   pairing day, passkey rows, sessions, delete row, Users (with the tab's count). Field hints sit
+   at the label's right end, as the sheet's `.fld` puts them, on every admin form. Anchor links
+   (`#sessions`, `#delete-portfolio`) wait for their panel. Still the sheet's and not built:
+   deleting the *account* itself with a seven-day grace (today the portfolio is deleted under Site
+   settings and the account stays) - the owner's decision.
 3. **Skills editor autofill - DONE (2026-10-09).** `GET /portfolios/{id}/skills/suggestion?technologyId=`
    (SuggestSkillHandler, owner only): the pieces that use the technology - code stack, a game's
    engine by name ("Unity 6"), a film's or design's tools by name - published first, as evidence;

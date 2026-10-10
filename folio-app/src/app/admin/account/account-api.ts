@@ -19,6 +19,7 @@ export type SuspendUser = Schemas['SuspendUserRequest'];
 export type SignedInUser = Schemas['CurrentUserDto'];
 export type Account = Schemas['AccountDto'];
 export type RecoveryCodes = Schemas['RecoveryCodesDto'];
+export type SignInSession = Schemas['SignInSessionDto'];
 /** The password, or a code from the app or a recovery code: either one confirms it is you. */
 export type Confirmation = Schemas['TwoFactorConfirmationRequest'];
 
@@ -49,11 +50,21 @@ export class AccountApi {
   }
 
   /**
-   * The address you sign in with, confirmed by the current password. Every other session ends and
-   * a pending reset link dies; this session is re-issued. No confirmation mail is sent.
+   * Asks to move the account to `email`, on the current password. A link goes there and nothing
+   * moves until it is opened (`/confirm-email`); a new request replaces the last one.
    */
   changeEmail(email: string, password: string): Observable<void> {
     return this.http.put<void>(`${this.base}/users/me/email`, { email, password }).pipe(catchError(toProblem));
+  }
+
+  /** A link to the address the account already has, to confirm that it reaches you. */
+  confirmMyEmail(): Observable<void> {
+    return this.http.post<void>(`${this.base}/users/me/email/confirmation`, {}).pipe(catchError(toProblem));
+  }
+
+  /** Takes back a move that is waiting for its link; the link stops working. */
+  cancelEmailChange(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/users/me/email/pending`).pipe(catchError(toProblem));
   }
 
   // --- password -------------------------------------------------------------------------------
@@ -88,6 +99,19 @@ export class AccountApi {
   }
 
   // --- sessions ---------------------------------------------------------------------------------
+
+  /** Where this account is signed in: the sessions that could still be used, this one first. */
+  sessions(): Observable<SignInSession[]> {
+    return this.http.get<SignInSession[]>(`${this.base}/auth/sessions`).pipe(catchError(toProblem));
+  }
+
+  /**
+   * Signs one session out; that browser is refused on its next request and the others carry on.
+   * Ending the one this browser rides on signs this browser out.
+   */
+  endSession(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/auth/sessions/${encodeURIComponent(id)}`).pipe(catchError(toProblem));
+  }
 
   /** Every session of this account ends, this one included. */
   signOutEverywhere(): Observable<void> {

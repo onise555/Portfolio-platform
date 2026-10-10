@@ -138,18 +138,20 @@ installed, so a machine with only the .NET 9 or 10 SDK builds this solution with
 anything. The projects target `net8.0` and stay there — the pin documents the floor, it does
 not demand an exact match.
 
-### Creating the first migration
+### Adding a migration
+
+A model change is two migrations, one per provider, because a migration is provider-specific SQL:
 
 ```bash
 dotnet tool install --global dotnet-ef        # once
-dotnet ef migrations add Initial --project src/Folio.Infrastructure --startup-project src/Folio.Api
-dotnet ef database update --project src/Folio.Infrastructure --startup-project src/Folio.Api
+dotnet ef migrations add <Name> --project src/Folio.Migrations.Sqlite --startup-project src/Folio.Migrations.Sqlite
+FOLIO_PROVIDER=SqlServer dotnet ef migrations add <Name> --project src/Folio.Migrations.SqlServer --startup-project src/Folio.Migrations.SqlServer
 ```
 
-`FolioDbContextFactory` lets the tooling build the model without starting the API. Set
-`FOLIO_PROVIDER=SqlServer` to generate SQL Server migrations instead of SQLite. Once a
-migration exists, replace the development `EnsureCreated()` call in `Program.cs` with
-`Database.Migrate()`.
+`FolioDbContextFactory` lets the tooling build the model without starting the API, and
+`MigrationRules` in the guardrail suite fails when the two sets disagree or either is behind the
+model. In Development the API applies pending migrations at start; production applies them first with
+`dotnet ef database update` (DEPLOYMENT.md §7).
 
 ## Checking the code, beyond the test suites
 

@@ -25,10 +25,10 @@ const TIME_ZONE_MAX = 60;
   selector: 'folio-account-preferences',
   imports: [ReactiveFormsModule, MediaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../admin.css',
+  styleUrls: ['../admin.css', '../shared/rows.css'],
   template: `
-    <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <h2 class="panel__title">Preferences</h2>
+    <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate aria-labelledby="prefs-title">
+      <div class="fset__h"><h2 class="fset__t" id="prefs-title">Preferences</h2><span class="fset__a">How the admin addresses you</span></div>
 
       <div class="row row--2">
         <label class="field">

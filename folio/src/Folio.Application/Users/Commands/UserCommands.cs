@@ -63,7 +63,7 @@ public sealed class RegisterUserHandler : ICommandHandler<RegisterUserCommand, G
         var hash = Domain.Users.PasswordHash.FromHashed(_hasher.Hash(c.Password));
         if (hash.IsFailure) return Result<Guid>.Fail(hash.Error);
 
-        var applied = user.Value.SetPassword(hash.Value);
+        var applied = user.Value.SetPassword(hash.Value, _clock);
         if (applied.IsFailure) return Result<Guid>.Fail(applied.Error);
 
         _users.Add(user.Value);
@@ -218,12 +218,15 @@ public sealed class DeleteUserHandler : ICommandHandler<DeleteUserCommand, bool>
 {
     private readonly IUserRepository _users;
     private readonly IPortfolioRepository _portfolios;
+    private readonly ISignInSessionRepository _sessions;
     private readonly IUnitOfWork _uow;
 
-    public DeleteUserHandler(IUserRepository users, IPortfolioRepository portfolios, IUnitOfWork uow)
+    public DeleteUserHandler(
+        IUserRepository users, IPortfolioRepository portfolios, ISignInSessionRepository sessions, IUnitOfWork uow)
     {
         _users = users;
         _portfolios = portfolios;
+        _sessions = sessions;
         _uow = uow;
     }
 
@@ -252,6 +255,11 @@ public sealed class DeleteUserHandler : ICommandHandler<DeleteUserCommand, bool>
 
         var erased = target.Erase();
         if (erased.IsFailure) return Result<bool>.Fail(erased.Error);
+
+        // Where the person signed in from goes with the person. The turned stamp has already ended
+        // every one of these sessions; what is left is a list of their devices and cities, which is
+        // about them rather than about the history the id is kept for.
+        await _sessions.Forget(target.Id, null, ct);
 
         await _uow.SaveChangesAsync(ct);
         return Result<bool>.Ok(true);

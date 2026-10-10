@@ -67,6 +67,11 @@ public static class DependencyInjection
         services.AddScoped<IMediaCollectionRepository, MediaCollectionRepository>();
         services.AddScoped<IMediaUploadRepository, MediaUploadRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
+        services.AddScoped<ISignInSessionRepository, SignInSessionRepository>();
+        // "Last seen" noted by the request in memory and written by a background pass, so using a
+        // session costs the request nothing (ISessionActivity).
+        services.AddSingleton<Security.SessionActivity>();
+        services.AddSingleton<ISessionActivity>(sp => sp.GetRequiredService<Security.SessionActivity>());
         services.AddScoped<INotificationSettingsRepository, NotificationSettingsRepository>();
 
         // SPEC 5's first real subscriber: new feedback reaches whichever channels the owner
@@ -105,6 +110,13 @@ public static class DependencyInjection
         // event; each had a handler-shaped hole and an allowance saying so.
         services.AddScoped<IOutboxMessageHandler, Notifications.ChatHandoffNotificationHandler>();
         services.AddScoped<IOutboxMessageHandler, Notifications.BuildFailedNotificationHandler>();
+        // Sign-ins from a new device: through the owner's preferences, or straight to a helper's
+        // inbox when the account owns no portfolio to have preferences on.
+        services.AddScoped<IOutboxMessageHandler, Notifications.NewDeviceSignInNotificationHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.NewDeviceSignInEmailHandler>();
+        // An address is moved only once a link sent there is opened, and the old one is told.
+        services.AddScoped<IOutboxMessageHandler, Notifications.EmailConfirmationEmailHandler>();
+        services.AddScoped<IOutboxMessageHandler, Notifications.EmailChangedEmailHandler>();
         services.AddScoped<Notifications.BuildFailureReporter>();
         // SPEC 10.5: publish → OG image. A page that names no picture gets one drawn.
         services.AddScoped<IOutboxMessageHandler, Seo.WorkItemOpenGraphCard>();
@@ -325,6 +337,9 @@ public static class DependencyInjection
         // added to it reaches the rows written before the rule.
         services.AddHostedService<Persistence.Projections.MediaReferenceReconciler>();
         services.AddHostedService<Visits.VisitTokenScrubber>();
+
+        // Writes the "last seen" the requests only noted, once a minute and once more at shutdown.
+        services.AddHostedService<Security.SessionActivityWriter>();
 
         // SPEC 23: the day's numbers, then the ninety-day window. One job, in that order.
         services.AddHostedService<Visits.VisitRollupJob>();

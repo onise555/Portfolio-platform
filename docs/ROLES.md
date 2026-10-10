@@ -20,7 +20,9 @@ links (who opened what), not Conversations, not the notification settings.
 
 **Not the owner's portfolio itself.** Not the profile, history, faces, translations of the
 profile, layout, look, site settings, redirects, CV settings, export or deletion; not the owner's
-account. Their own account (password, two-factor, passkeys, preferences) is theirs.
+account. Their own account (password, two-factor, passkeys, preferences, where they are signed in,
+their address) is theirs - and a sign-in to it from a new device is emailed to them directly, since
+they have no notification settings of their own.
 
 **The media library is shared with the owner.** A file a Collaborator uploads belongs to the
 owner of the portfolio they work on - it is the portfolio's picture, not theirs - and they may

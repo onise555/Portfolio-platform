@@ -33,6 +33,11 @@ export class AuthApi {
   }
 
   /** Single use: the token is spent the moment it succeeds. */
+  /** Opens a confirmation link: answers the address the account signs in with now. */
+  confirmEmail(token: string): Observable<{ email: string; moved: boolean }> {
+    return this.http.post<{ email: string; moved: boolean }>(`${this.base}/confirm-email`, { token }).pipe(catchError(toProblem));
+  }
+
   resetPassword(email: string, token: string, newPassword: string): Observable<void> {
     return this.http.post<void>(`${this.base}/reset-password`, { email, token, newPassword }).pipe(catchError(toProblem));
   }

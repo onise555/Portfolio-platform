@@ -33,6 +33,11 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client
   },
   {
+    // The confirmation link carries a credential too, and the page spends it on arrival.
+    path: 'confirm-email',
+    renderMode: RenderMode.Client
+  },
+  {
     // The API's /p/{portfolio}/{piece} addresses, redirected in app.routes.ts: permanent, so a
     // crawler that found one in the sitemap keeps the site's address instead.
     path: 'p/**',

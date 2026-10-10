@@ -1,0 +1,45 @@
+/*
+ * The sheet's rows and heads, kept out of admin.css because every component that names admin.css
+ * carries a copy of it, under a 24 kB budget: only the screens that draw these include this file
+ * (styleUrls: ['../admin.css', '../shared/rows.css']).
+ */
+
+/* A panel headed the way the sheet's .fset is: its title, and on the right what it is for or
+   where it stands ("Where you are signed in", "Changed 3 months ago"), wrapping under on a phone. */
+.fset__h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-inline-size: 0; }
+.fset__t { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; line-height: 1.3; color: var(--folio-text-title); }
+.fset__a { font-size: 13px; line-height: 1.4; color: var(--folio-text-muted); }
+
+/* Rows with a tile (the sheet's .act): a 32px tile, the words, and what can be done at the end -
+   a button, an icon pair, or a mono word such as CURRENT. On a phone the end drops under the words. */
+.act { display: grid; min-inline-size: 0; }
+.act__r { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--folio-border); font-size: 14px; }
+.act__r:first-child { border-block-start: 0; padding-block-start: 0; }
+.act__r:last-child { padding-block-end: 0; }
+.act__t { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid var(--folio-edge); border-radius: 8px; background: var(--folio-surface); color: var(--folio-text-title); font-size: 16px; font-weight: 500; }
+.act__w { display: grid; min-inline-size: 0; }
+.act__w b { color: var(--folio-text-title); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.act__w span { color: var(--folio-text-muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.act__a { color: inherit; text-decoration: none; border-radius: 4px; }
+.act__a:hover b { color: var(--folio-accent); }
+.act__a:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
+.act__m { font-family: var(--folio-font-mono); font-size: 11.5px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: var(--folio-text-faint); white-space: nowrap; }
+.act__e { display: flex; align-items: center; gap: 4px; }
+.act__none { margin: 0; font-size: 14px; line-height: 1.5; color: var(--folio-text-muted); }
+.act__skel { display: grid; gap: 10px; }
+.act__skel .skeleton { block-size: 44px; }
+.act__skel .skeleton:nth-child(2) { inline-size: 86%; }
+.act__skel .skeleton:nth-child(3) { inline-size: 70%; }
+@container admin-screen (max-width: 600px) {
+  .act__r { grid-template-columns: 32px minmax(0, 1fr); align-items: start; }
+  .act__r > .button, .act__r > .act__m, .act__r > .act__e { grid-column: 2; justify-self: start; }
+}
+
+/* Steps done and to do (the sheet's .steps2): a 28px disc - a tick in the signal colour when it
+   is done, the step's number when it is not - and the sentence beside it. */
+.steps2 { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.step2 { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 14px; line-height: 1.45; color: var(--folio-text); }
+.step2 > i { display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%; background: var(--folio-raised); color: var(--folio-text-title); font: 500 12px/1 var(--folio-font-mono); font-style: normal; }
+.step2 > i.ok { background: var(--folio-signal); color: #FFFFFF; }
+.step2 > i.ok folio-icon { font-size: 13px; }
+.step2 > i.warn { background: var(--admin-warn-soft); color: var(--admin-warn); }
