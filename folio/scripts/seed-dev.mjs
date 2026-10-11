@@ -358,7 +358,7 @@ async function main() {
     blocks: [
       { type: 'RichText', markdown: 'A portfolio has to present three disciplines without becoming a mess. The usual answer is three templates. This one is a renderer: every section and block carries a layout, a motion and a style specification the owner wrote, and the page is what those say.', scrollReveal: false, interactive: false },
       { type: 'Media', mediaId: await covers.folio(), mediaLayout: 'Wide', caption: 'The home page, drawn from the sections array.', scrollReveal: false, interactive: false, style: style('Wide') },
-      { type: 'Decision', title: 'Hand-rolled CQRS instead of MediatR', context: 'One hundred and ninety-six use cases, each a sealed handler. A library would have given a pipeline for free.', choice: 'A handler interface and a registrar that finds them by reflection at startup.', tradeoff: 'Cost: cross-cutting behaviour (validation, audit) is an interceptor, not a pipeline step, and it is written once per concern rather than composed.', scrollReveal: false, interactive: false },
+      { type: 'Decision', title: 'Hand-rolled CQRS instead of MediatR', context: 'One hundred and ninety-six use cases, each a sealed handler. A library would have given a pipeline for free.', choice: 'A handler interface and a registrar that finds them by reflection at startup.', tradeoff: 'Cross-cutting behaviour (validation, audit) is an interceptor, not a pipeline step, and it is written once per concern rather than composed.', scrollReveal: false, interactive: false },
       { type: 'Code', language: 'csharp', code: 'public sealed class PublishWorkItemHandler : ICommandHandler<PublishWorkItemCommand>\n{\n    public async Task<Result> Handle(PublishWorkItemCommand c, CancellationToken ct)\n    {\n        var item = await _items.Find(c.Id, ct);\n        if (item is null) return Errors.Work.NotFound;\n        var published = item.Publish(_clock);   // cover + one block, or a stable error code\n        if (published.IsFailure) return published;\n        await _items.Save(item, ct);\n        return Result.Ok();\n    }\n}', highlightRange: '7-8', scrollReveal: true, interactive: false },
       { type: 'Diagram', diagramSource: 'Api -> Application -> Domain\nInfrastructure -> Application\nInfrastructure -> Domain\nGuardrails test every arrow and refuse the build when one points the other way.', interactive: false, steps: ['Request arrives at a Minimal API endpoint', 'The endpoint builds a command and asks the handler', 'The aggregate enforces the invariant', 'The outbox carries the event'], scrollReveal: false },
       { type: 'Metrics', metrics: [{ label: 'Endpoints', value: '202', unit: null }, { label: 'Stable error codes', value: '461', unit: null }, { label: 'Tests', value: '1,180', unit: null }, { label: 'Analyzer warnings', value: '66', unit: null }], scrollReveal: false, interactive: false },
@@ -381,7 +381,7 @@ async function main() {
     blocks: [
       { type: 'RichText', markdown: 'The first thing to go was the spreadsheet. The second was the nightly batch that reconciled it, which had never once finished before the office opened.', scrollReveal: false, interactive: false },
       { type: 'Metrics', metrics: [{ label: 'Settlement', value: '3 → 1', unit: 'days' }, { label: 'Reconciliation errors', value: '0', unit: 'per month' }, { label: 'Throughput', value: '40k', unit: 'postings/day' }], scrollReveal: false, interactive: false },
-      { type: 'Decision', title: 'Postings are immutable', context: 'The old system edited rows in place, so an audit meant reading backups.', choice: 'Every correction is a new posting that references the one it reverses.', tradeoff: 'Cost: the table grows forever and the balance is a query, not a column. Materialised nightly; nobody has noticed.', scrollReveal: false, interactive: false },
+      { type: 'Decision', title: 'Postings are immutable', context: 'The old system edited rows in place, so an audit meant reading backups.', choice: 'Every correction is a new posting that references the one it reverses.', tradeoff: 'The table grows forever and the balance is a query, not a column. Materialised nightly; nobody has noticed.', scrollReveal: false, interactive: false },
       { type: 'Comparison', beforeMediaId: await before(), afterMediaId: await after(), comparisonMode: 'SideBySide', caption: 'The ledger screen, before and after.', scrollReveal: false, interactive: false },
     ],
   }));
@@ -401,7 +401,7 @@ async function main() {
       { type: 'RichText', markdown: 'Three products each had their own way of sending a message, and each had its own way of losing one. Relay is the one way: a row in an outbox, a worker per channel, a dead-letter table that someone reads.', scrollReveal: false, interactive: false },
       { type: 'Diagram', diagramSource: 'Product -> Outbox (Postgres) -> Dispatcher -> Telegram | SMTP | Web push\nFailure -> retry with backoff -> dead letters after five', interactive: false, steps: ['A product writes the row in its own transaction', 'The dispatcher claims a batch with SKIP LOCKED', 'Each channel worker sends and records the attempt', 'Five failures move the row to dead letters'], scrollReveal: false },
       { type: 'Metrics', metrics: [{ label: 'Messages', value: '1.2M', unit: 'per month' }, { label: 'Lost', value: '0', unit: null }, { label: 'p95 latency', value: '340', unit: 'ms' }], scrollReveal: false, interactive: false },
-      { type: 'Decision', title: 'Postgres as the queue', context: 'A broker was on the table; the team was two people.', choice: 'The outbox table is the queue. SKIP LOCKED gives us competing consumers for free.', tradeoff: 'Cost: throughput tops out around 2k messages a second on the current box, which is twenty times what the products send.', scrollReveal: false, interactive: false },
+      { type: 'Decision', title: 'Postgres as the queue', context: 'A broker was on the table; the team was two people.', choice: 'The outbox table is the queue. SKIP LOCKED gives us competing consumers for free.', tradeoff: 'Throughput tops out around 2k messages a second on the current box, which is twenty times what the products send.', scrollReveal: false, interactive: false },
     ],
   }));
 
@@ -437,7 +437,7 @@ async function main() {
       { type: 'Media', mediaId: await stillA(), mediaLayout: 'FullBleed', caption: 'Shot 12. The beacon from the water, graded warm.', scrollReveal: false, interactive: false, style: style('Wide', { fullBleed: true }) },
       { type: 'Media', mediaId: await stillB(), mediaLayout: 'Inline', caption: 'Shot 31. The keeper at the window.', scrollReveal: false, interactive: false, style: style('SplitRight') },
       { type: 'Embed', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', embedProvider: 'YouTube', caption: 'The film.', scrollReveal: false, interactive: false },
-      { type: 'Decision', title: 'Cut to the voice, not the picture', context: 'Generated footage drifts; a face at second three is not the face at second nine.', choice: 'Record the voice first and cut every shot to under four seconds, so nothing has time to drift.', tradeoff: 'Cost: no long takes anywhere in the film, which is a style imposed by the tool, and the film has to own it.', scrollReveal: false, interactive: false },
+      { type: 'Decision', title: 'Cut to the voice, not the picture', context: 'Generated footage drifts; a face at second three is not the face at second nine.', choice: 'Record the voice first and cut every shot to under four seconds, so nothing has time to drift.', tradeoff: 'No long takes anywhere in the film, which is a style imposed by the tool, and the film has to own it.', scrollReveal: false, interactive: false },
     ],
   }));
 
@@ -479,7 +479,7 @@ async function main() {
     blocks: [
       { type: 'RichText', markdown: 'Forty-eight hours, two people, one mechanic. The cave is drawn by the light, so the level designer is the player.', scrollReveal: false, interactive: false },
       { type: 'Code', language: 'csharp', code: 'void FixedUpdate()\n{\n    _oil -= Time.fixedDeltaTime * burnRate;\n    _light.pointLightOuterRadius = Mathf.Lerp(0.5f, 6f, _oil / maxOil);\n    if (_oil <= 0f) Die();\n}', highlightRange: '4-4', scrollReveal: false, interactive: false },
-      { type: 'Decision', title: 'Rebuild the collider, do not raycast', context: 'Raycasting against the light texture every frame was simple and 9ms.', choice: 'Trace the texture to a polygon every 200ms on a worker and swap the collider.', tradeoff: 'Cost: the player can clip a freshly lit edge for up to 200ms. Nobody noticed at the jam; it would matter in a shipped game.', scrollReveal: false, interactive: false },
+      { type: 'Decision', title: 'Rebuild the collider, do not raycast', context: 'Raycasting against the light texture every frame was simple and 9ms.', choice: 'Trace the texture to a polygon every 200ms on a worker and swap the collider.', tradeoff: 'The player can clip a freshly lit edge for up to 200ms. Nobody noticed at the jam; it would matter in a shipped game.', scrollReveal: false, interactive: false },
     ],
   }));
 
@@ -534,7 +534,7 @@ async function main() {
   ] });
   await post(`/api/v1/pages/${now}/publish`);
 
-  const uses = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Uses', slug: 'uses', title: 'Uses', showInFooter: true, order: 1, showInHeader: true }));
+  const uses = idOf(await post(`/api/v1/portfolios/${portfolio}/pages`, { kind: 'Uses', slug: 'uses', title: 'Uses', showInFooter: true, order: 1, showInHeader: false }));
   await put(`/api/v1/pages/${uses}/blocks`, { blocks: [
     { type: 'RichText', markdown: 'Rider for .NET. VS Code for everything else. DaVinci Resolve. A 2019 ThinkPad that has outlived two desktops.', scrollReveal: false, interactive: false },
   ] });

@@ -68,3 +68,6 @@ tools/verify/data/
 tools/verify/data-empty/
 tools/verify/mailbox/
 tools/verify/telegram/
+
+# Python bytecode, wherever a script runs
+__pycache__/
