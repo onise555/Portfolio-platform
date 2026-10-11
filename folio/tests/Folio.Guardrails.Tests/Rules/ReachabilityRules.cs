@@ -148,10 +148,6 @@ public static class ReachabilityRules
                 .Distinct()
                 .ToList();
 
-            // Only palette-shaped claims are judged: a document may legitimately mention a colour
-            // it is rejecting, and this rule is about the ones it presents as the system's.
-            var wrong = quoted.Where(c => !colours.Contains(c) && !text.Contains($"not {c}")).ToList();
-
             // The rejected-violet example in DESIGN-SYSTEM is named as a rejection, and the
             // corrected CLAUDE line explains the old values. Both are prose about colours rather
             // than a palette, so the check is that every *token* colour appears, not that no other

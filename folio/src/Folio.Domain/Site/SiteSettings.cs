@@ -101,8 +101,8 @@ public sealed class SiteSettings : AggregateRoot<SiteSettingsId>
             return Result.Fail(new Error("site.meta_description",
                 $"A default meta description is at most {MaxMetaDescription} chars."));
 
-        DefaultMetaTitle = Clean(metaTitle);
-        DefaultMetaDescription = Clean(metaDescription);
+        DefaultMetaTitle = OptionalText.Clean(metaTitle);
+        DefaultMetaDescription = OptionalText.Clean(metaDescription);
         DefaultOgImage = ogImage;
         Favicon = favicon;
         return Result.Ok();
@@ -131,7 +131,7 @@ public sealed class SiteSettings : AggregateRoot<SiteSettingsId>
 
         Robots = robots;
         IndexingEnabled = indexingEnabled;
-        CanonicalHost = Clean(canonicalHost);
+        CanonicalHost = OptionalText.Clean(canonicalHost);
         return Result.Ok();
     }
 
@@ -178,7 +178,4 @@ public sealed class SiteSettings : AggregateRoot<SiteSettingsId>
         string.IsNullOrWhiteSpace(siteName) || siteName.Trim().Length > MaxSiteName
             ? Result.Fail(new Error("site.name", $"A site name is required (max {MaxSiteName} chars)."))
             : Result.Ok();
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

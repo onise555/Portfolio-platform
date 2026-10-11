@@ -1,3 +1,4 @@
+using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 
@@ -63,7 +64,7 @@ public static class BlockMapper
                 {
                     if (dto.MediaId is null)
                         return Result<ContentBlock>.Fail(new Error("block.media_required", "Media id is required."));
-                    var layout = ParseEnum<MediaLayout>(dto.MediaLayout ?? "Inline", "block.media_layout");
+                    var layout = Mapping.ToEnum<MediaLayout>(dto.MediaLayout ?? "Inline", "block.media_layout");
                     if (layout.IsFailure) return Result<ContentBlock>.Fail(layout.Error);
                     return Widen(MediaBlock.Create(order, new MediaId(dto.MediaId.Value), layout.Value, dto.Caption, style: style, id: id));
                 }
@@ -78,7 +79,7 @@ public static class BlockMapper
                     if (dto.BeforeMediaId is null || dto.AfterMediaId is null)
                         return Result<ContentBlock>.Fail(new Error("block.media_required",
                             "Before and after media are required."));
-                    var mode = ParseEnum<ComparisonMode>(dto.ComparisonMode ?? "Slider", "block.comparison_mode");
+                    var mode = Mapping.ToEnum<ComparisonMode>(dto.ComparisonMode ?? "Slider", "block.comparison_mode");
                     if (mode.IsFailure) return Result<ContentBlock>.Fail(mode.Error);
                     return Widen(ComparisonBlock.Create(order,
                         new MediaId(dto.BeforeMediaId.Value), new MediaId(dto.AfterMediaId.Value), mode.Value,
@@ -97,7 +98,7 @@ public static class BlockMapper
                 {
                     var url = WebUrl.Create(dto.Url);
                     if (url.IsFailure) return Result<ContentBlock>.Fail(url.Error);
-                    var provider = ParseEnum<EmbedProvider>(dto.EmbedProvider ?? "Other", "block.embed_provider");
+                    var provider = Mapping.ToEnum<EmbedProvider>(dto.EmbedProvider ?? "Other", "block.embed_provider");
                     if (provider.IsFailure) return Result<ContentBlock>.Fail(provider.Error);
                     return Widen(EmbedBlock.Create(order, url.Value, provider.Value, style: style, id: id, caption: dto.Caption));
                 }
@@ -129,9 +130,4 @@ public static class BlockMapper
 
     private static Result<ContentBlock> Widen<T>(Result<T> result) where T : ContentBlock =>
         result.IsFailure ? Result<ContentBlock>.Fail(result.Error) : Result<ContentBlock>.Ok(result.Value);
-
-    private static Result<T> ParseEnum<T>(string value, string errorCode) where T : struct, Enum =>
-        Enum.TryParse<T>(value, ignoreCase: true, out var parsed)
-            ? Result<T>.Ok(parsed)
-            : Result<T>.Fail(new Error(errorCode, $"Invalid value '{value}' for {typeof(T).Name}."));
 }

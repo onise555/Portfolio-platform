@@ -84,9 +84,9 @@ public sealed record UtmParams(string? Source, string? Medium, string? Campaign)
     /// <summary>Null when all three are blank - most visits carry no campaign at all.</summary>
     public static Result<UtmParams?> Create(string? source, string? medium, string? campaign)
     {
-        var s = Clean(source);
-        var m = Clean(medium);
-        var c = Clean(campaign);
+        var s = OptionalText.Clean(source);
+        var m = OptionalText.Clean(medium);
+        var c = OptionalText.Clean(campaign);
 
         if (s is { Length: > MaxLength } || m is { Length: > MaxLength } || c is { Length: > MaxLength })
             return Result<UtmParams?>.Fail(new Error("visit.utm_too_long",
@@ -94,6 +94,4 @@ public sealed record UtmParams(string? Source, string? Medium, string? Campaign)
 
         return Result<UtmParams?>.Ok(s is null && m is null && c is null ? null : new UtmParams(s, m, c));
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

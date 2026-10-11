@@ -132,9 +132,8 @@ public static class ArchitectureRules
         Check.Section("Architecture / infrastructure");
 
         var configurations = Infrastructure.GetTypes()
-            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType
-                                                   && i.Name.StartsWith("IEntityTypeConfiguration", StringComparison.Ordinal)))
-            .Count();
+            .Count(t => t.GetInterfaces().Any(i => i.IsGenericType
+                                                   && i.Name.StartsWith("IEntityTypeConfiguration", StringComparison.Ordinal)));
         Check.True(configurations >= 13, $"{configurations} EF configurations discovered");
     }
 }

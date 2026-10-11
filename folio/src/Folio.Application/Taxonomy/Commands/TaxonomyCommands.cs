@@ -127,7 +127,7 @@ public sealed class DeleteTechnologyHandler : ICommandHandler<DeleteTechnologyCo
         // Skills and tech stacks reference this by id — across every account. Deleting it anyway
         // would leave them pointing at nothing, in portfolios the deleter has never seen.
         var usages = await _guard.CountUsages(ReferencedResource.Technology, c.TechnologyId, ct);
-        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("technology", usages));
+        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("technology.in_use", usages));
 
         _repo.Remove(technology);
         await _uow.SaveChangesAsync(ct);
@@ -236,7 +236,7 @@ public sealed class DeleteToolHandler : ICommandHandler<DeleteToolCommand, bool>
         if (tool is null) return Result<bool>.Fail(ApplicationErrors.ToolNotFound);
 
         var usages = await _guard.CountUsages(ReferencedResource.Tool, c.ToolId, ct);
-        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("tool", usages));
+        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("tool.in_use", usages));
 
         _repo.Remove(tool);
         await _uow.SaveChangesAsync(ct);

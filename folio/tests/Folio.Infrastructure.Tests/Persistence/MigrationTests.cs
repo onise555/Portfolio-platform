@@ -80,8 +80,11 @@ public static class MigrationTests
                  })
         {
             await using var command = connection.CreateCommand();
-            command.CommandText =
-                $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}'";
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name";
+            var name = command.CreateParameter();
+            name.ParameterName = "$name";
+            name.Value = table;
+            command.Parameters.Add(name);
             var exists = Convert.ToInt64(await command.ExecuteScalarAsync()) == 1;
 
             Check.True(exists, $"the migration creates {table}");
@@ -106,8 +109,11 @@ public static class MigrationTests
         foreach (var column in new[] { "CreatedAtUtc", "UpdatedAtUtc", "ConcurrencyStamp" })
         {
             await using var probe = connection.CreateCommand();
-            probe.CommandText =
-                $"SELECT COUNT(*) FROM pragma_table_info('Portfolios') WHERE name = '{column}'";
+            probe.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Portfolios') WHERE name = $name";
+            var name = probe.CreateParameter();
+            name.ParameterName = "$name";
+            name.Value = column;
+            probe.Parameters.Add(name);
             Check.True(Convert.ToInt64(await probe.ExecuteScalarAsync()) == 1,
                 $"the migration carries the central shadow column {column}");
         }

@@ -29,7 +29,7 @@ public sealed class CreateMediaAssetHandler : ICommandHandler<CreateMediaAssetCo
 
     public async Task<Result<Guid>> Handle(CreateMediaAssetCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireActiveAdministrator(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<Guid>.Fail(actor.Error);
 
         var kind = Mapping.ToEnum<MediaKind>(c.Kind, "media.kind");
@@ -110,7 +110,7 @@ public sealed class DeleteMediaAssetHandler : ICommandHandler<DeleteMediaAssetCo
         // Covers, galleries and blocks reference this by id, and the database has no foreign key
         // to stop the delete — so the check has to be explicit or the page renders a broken image.
         var usages = await _guard.CountUsages(ReferencedResource.Media, c.MediaId, ct);
-        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("media", usages));
+        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("media.in_use", usages));
 
         // Keys read before the row goes, because afterwards there is nothing left to read them
         // from. The original plus every derived variant: the variants are separate files with

@@ -78,17 +78,7 @@ public sealed class NewDeviceSignInNotificationHandler : NotificationHandler
             .Select(s => s.EndedAt)
             .FirstOrDefaultAsync(ct) is not null;
 
-        var (en, ka) = NewDeviceWords.Describe(payload);
-
-        var body = ended
-            ? new Text(
-                $"Your account was signed in on {en}. That session has since been signed out.",
-                $"თქვენს ანგარიშში შევიდნენ: {ka}. ეს სესია უკვე დახურულია.")
-            : new Text(
-                $"Your account was signed in on {en}. If that was you, there is nothing to do. "
-                + "If not, sign that session out and change your password.",
-                $"თქვენს ანგარიშში შევიდნენ: {ka}. თუ ეს თქვენ იყავით, არაფერია გასაკეთებელი. "
-                + "თუ არა, გამოიყვანეთ ეს სესია და შეცვალეთ პაროლი.");
+        var (body, brief) = Words(payload, ended);
 
         var actions = ended
             ? null
@@ -102,20 +92,50 @@ public sealed class NewDeviceSignInNotificationHandler : NotificationHandler
             portfolio,
             NotificationKind.NewDeviceSignIn,
             Urgency.High,
-            new Text("New sign-in to your Folio", "ახალი შესვლა თქვენს Folio-ში"),
+            new Text(NewDeviceWords.Subject.En, NewDeviceWords.Subject.Ka),
             body,
             actions,
             Open: "/admin/account#sessions",
-            OpenLabel: new Text("See where you are signed in", "ნახეთ, სად ხართ შესული"));
+            OpenLabel: new Text("See where you are signed in", "ნახეთ, სად ხართ შესული"),
+            Brief: brief);
     }
+
+    /// <summary>
+    /// The notice, and its brief for a lock screen - where the remedy has to survive the cut, so it
+    /// comes straight after the device. A session already over has nothing to remedy.
+    /// </summary>
+    private static (Text Body, Text? Brief) Words(SignedInFromNewDevice payload, bool ended)
+    {
+        var (en, ka) = NewDeviceWords.Describe(payload);
+
+        if (ended)
+            return (new Text(
+                $"Your account was signed in on {en}. That session has since been signed out.",
+                $"თქვენს ანგარიშში შევიდნენ: {ka}. ეს სესია უკვე დახურულია."), null);
+
+        return (new Text(
+                $"Your account was signed in on {en}. If that was you, there is nothing to do. "
+                + "If not, sign that session out and change your password.",
+                $"თქვენს ანგარიშში შევიდნენ: {ka}. თუ ეს თქვენ იყავით, არაფერია გასაკეთებელი. "
+                + "თუ არა, გამოიყვანეთ ეს სესია და შეცვალეთ პაროლი."),
+            new Text($"{Capital(en)}. Not you? Sign that session out and change your password.",
+                $"{ka}. თქვენ არ ყოფილხართ? გამოიყვანეთ ეს სესია და შეცვალეთ პაროლი."));
+    }
+
+    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }
 
 /// <summary>"iPhone · Safari, from Tbilisi, GE" in both languages, for the notice and the email alike.</summary>
 internal static class NewDeviceWords
 {
+    /// <summary>One subject for the owner's notice and a helper's email: both are about an account.</summary>
+    public static readonly (string En, string Ka) Subject =
+        ("New sign-in to your Folio account", "ახალი შესვლა თქვენს Folio-ს ანგარიშში");
+
     public static (string En, string Ka) Describe(SignedInFromNewDevice e)
     {
-        var device = string.IsNullOrWhiteSpace(e.Browser) ? e.Device : $"{e.Device} · {e.Browser}";
+        var (deviceEn, deviceKa) = Device(e.Device);
+        var browser = string.IsNullOrWhiteSpace(e.Browser) ? string.Empty : $" · {e.Browser}";
 
         var place = (e.City, e.Country) switch
         {
@@ -126,7 +146,26 @@ internal static class NewDeviceWords
         };
 
         return place is null
-            ? (device, device)
-            : ($"{device}, from {place}", $"{device}, {place}");
+            ? (deviceEn + browser, deviceKa + browser)
+            : ($"{deviceEn}{browser}, from {place}", $"{deviceKa}{browser}, {place}");
     }
+
+    /// <summary>
+    /// The account screen's device words, said in each language: "Android phone" is a name in
+    /// English and two English words in a Georgian sentence, and "Unknown device" is a label that
+    /// reads "signed in on Unknown device" in either.
+    /// </summary>
+    private static (string En, string Ka) Device(string? device) => device switch
+    {
+        null or "" or SignInDevice.UnknownDevice => ("an unknown device", "უცნობი მოწყობილობა"),
+        "Android phone" => ("an Android phone", "Android-ტელეფონი"),
+        "Android tablet" => ("an Android tablet", "Android-პლანშეტი"),
+        "Windows PC" => ("a Windows PC", "Windows-კომპიუტერი"),
+        "Linux PC" => ("a Linux PC", "Linux-კომპიუტერი"),
+        "Mac" => ("a Mac", "Mac"),
+        "Chromebook" => ("a Chromebook", "Chromebook"),
+        "iPhone" => ("an iPhone", "iPhone"),
+        "iPad" => ("an iPad", "iPad"),
+        _ => (device, device),
+    };
 }

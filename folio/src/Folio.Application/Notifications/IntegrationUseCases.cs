@@ -100,7 +100,7 @@ public sealed class GetIntegrationsHandler : IQueryHandler<GetIntegrationsQuery,
 
     public async Task<Result<IntegrationsDto>> Handle(GetIntegrationsQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireActiveOwner(_users, q.ActorId, ct);
         return actor.IsFailure
             ? Result<IntegrationsDto>.Fail(actor.Error)
             : Result<IntegrationsDto>.Ok(_status.Read());

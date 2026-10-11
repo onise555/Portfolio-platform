@@ -181,7 +181,8 @@ public sealed class SmsOptions
 /// SMS, as the fallback SPEC 5 keeps behind the same interface as Telegram.
 ///
 /// <para>Deliberately terse: an SMS is charged per segment and read on a lock screen, so the body
-/// is truncated to one message rather than split into four that arrive out of order.</para>
+/// is cut to one message - two only when the link would leave no room for the words
+/// (<see cref="SmsText"/>) - rather than split into four that arrive out of order.</para>
 /// </summary>
 public sealed class SmsSender : INotificationSender, IOptionalSender
 {
@@ -292,7 +293,7 @@ public sealed class WebPushOptions
 /// </summary>
 public sealed class WebPushSender : INotificationSender, IOptionalSender
 {
-    /// <summary>Where a click lands: the admin, which says what the notice was about.</summary>
+    /// <summary>Where a click lands when the notice names nowhere: the admin, which says what it was about.</summary>
     public const string OpenUrl = "/admin";
 
     private readonly HttpClient _http;
@@ -398,15 +399,19 @@ public sealed class WebPushSender : INotificationSender, IOptionalSender
     }
 
     /// <summary>
-    /// What the service worker reads: a title, a body and where a click goes. The body is cut to
-    /// fit one record rather than refused - a long notice is still worth its first lines.
+    /// What the service worker reads: a title, a body and where a click goes. The notice's closing
+    /// "Label: address" line is where a click goes - the feedback it is about, not the admin's
+    /// front page - and the rest is said on one line, since a notification draws two. The body is
+    /// cut to fit one record rather than refused - a long notice is still worth its first lines.
     /// </summary>
     public static byte[] Payload(string subject, string body)
     {
-        var text = body;
+        var (words, link) = NoticeText.SplitOpenLink(body ?? string.Empty);
+        var url = link ?? OpenUrl;
+        var text = NoticeText.OneLine(words);
         while (true)
         {
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { title = subject, body = text, url = OpenUrl });
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new { title = subject, body = text, url });
             if (bytes.Length <= WebPushCrypto.MaxPlaintext || text.Length == 0) return bytes;
             text = text[..Math.Max(0, text.Length - Math.Max(64, text.Length / 4))].TrimEnd() + (text.Length > 1 ? "…" : string.Empty);
         }

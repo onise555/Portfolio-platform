@@ -1,6 +1,7 @@
 using Folio.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Folio.Infrastructure.Persistence.Configurations;
 
@@ -19,7 +20,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         // A confirmation link is found by its digest alone, so the digest is indexed like the
         // reset link's. The address waiting for it is an address, stored like Email.
-        b.Property(x => x.PendingEmail).HasConversion(Persist.Email).HasMaxLength(254);
+        // The non-generic overload: the converter is for EmailAddress, the property is nullable,
+        // and EF never hands a converter a null.
+        b.Property(x => x.PendingEmail).HasConversion((ValueConverter)Persist.Email).HasMaxLength(254);
         b.Property(x => x.EmailConfirmationDigest).HasMaxLength(64);
         b.HasIndex(x => x.EmailConfirmationDigest);
         b.Ignore(x => x.CanSignIn);

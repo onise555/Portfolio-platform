@@ -2,6 +2,8 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import type { components } from '../../core/api/schema';
 import { LayoutSpec, MotionSpec } from '../../core/api/models';
+import { iconElement, type IconName } from 'design';
+import { copy } from '../copy';
 import type { SpecSet } from './composition';
 import { MotionPlayer } from './motion';
 
@@ -241,13 +243,11 @@ function scene(scope: HTMLElement, win: Window, teardown: (() => void)[]): void 
 function marquee(track: HTMLElement, doc: Document, teardown: (() => void)[]): void {
   const bar = doc.createElement('div');
   bar.className = 'flay__controls';
-  const button = doc.createElement('button');
-  button.type = 'button';
-  button.className = 'flay__btn';
+  const button = iconButton(doc, 'pause', '');
   const paint = () => {
     const paused = track.classList.contains('is-paused');
-    button.textContent = paused ? 'Play' : 'Pause';
-    button.setAttribute('aria-label', paused ? 'Play the moving strip' : 'Pause the moving strip');
+    button.replaceChildren(iconElement(doc, paused ? 'play' : 'pause'));
+    button.setAttribute('aria-label', copy(paused ? 'Play the moving strip' : 'Pause the moving strip'));
   };
   const toggle = () => { track.classList.toggle('is-paused'); paint(); };
   button.addEventListener('click', toggle);
@@ -307,8 +307,8 @@ class Carousel {
     // The region: the host is usually already one (a section), so it only learns what kind.
     const restore = attrs(scope, ['role', 'aria-roledescription', 'aria-label']);
     if (!scope.getAttribute('role')) scope.setAttribute('role', 'region');
-    scope.setAttribute('aria-roledescription', 'carousel');
-    if (!scope.getAttribute('aria-label') && !scope.getAttribute('aria-labelledby')) scope.setAttribute('aria-label', 'Carousel');
+    scope.setAttribute('aria-roledescription', copy('carousel'));
+    if (!scope.getAttribute('aria-label') && !scope.getAttribute('aria-labelledby')) scope.setAttribute('aria-label', copy('Carousel'));
     const restoreTrack = attrs(track, ['tabindex']);
     if (!track.hasAttribute('tabindex')) track.tabIndex = 0;
     track.classList.add('flay__track');
@@ -316,13 +316,13 @@ class Carousel {
 
     this.bar = doc.createElement('div');
     this.bar.className = 'flay__controls';
-    this.prev = button(doc, this.vertical ? 'Up' : 'Previous', 'Previous slide');
-    this.next = button(doc, this.vertical ? 'Down' : 'Next', 'Next slide');
+    this.prev = iconButton(doc, this.vertical ? 'chevron-up' : 'chevron-left', copy('Previous'));
+    this.next = iconButton(doc, this.vertical ? 'chevron-down' : 'chevron-right', copy('Next'));
     this.status = doc.createElement('span');
     this.status.className = 'flay__status';
     this.bar.append(this.prev, this.status, this.next);
     if (spec.autoplayMs && !reduced) {
-      this.play = button(doc, '', '');
+      this.play = iconButton(doc, 'pause', '');
       this.bar.appendChild(this.play);
     }
     track.parentElement?.insertBefore(this.bar, track);
@@ -415,12 +415,15 @@ class Carousel {
     this.prev.disabled = !loop && this.pos() <= 1;
     this.next.disabled = !loop && this.pos() >= this.max() - 1;
     const atEnd = this.pos() >= this.max() - 1;
-    this.status.textContent = count ? `${atEnd ? count : Math.min(this.current() + 1, count)} of ${count}` : '';
+    this.status.textContent = count ? copy('{range} of {total}', undefined, { range: atEnd ? count : Math.min(this.current() + 1, count), total: count }) : '';
     // Announced when the reader moves it, silent while it moves itself (the APG's rule).
     this.status.setAttribute('aria-live', this.running() ? 'off' : 'polite');
-    if (this.play) {
-      this.play.textContent = this.playing ? 'Pause' : 'Play';
-      this.play.setAttribute('aria-label', this.playing ? 'Pause the slideshow' : 'Play the slideshow');
+    // Redrawn only when it changes: paint runs on every scrolled frame.
+    const state = this.playing ? 'pause' : 'play';
+    if (this.play && this.play.dataset['icon'] !== state) {
+      this.play.dataset['icon'] = state;
+      this.play.replaceChildren(iconElement(this.win.document, state));
+      this.play.setAttribute('aria-label', copy(this.playing ? 'Pause the slideshow' : 'Play the slideshow'));
     }
   }
 
@@ -601,11 +604,12 @@ class Carousel {
   }
 }
 
-function button(doc: Document, text: string, label: string): HTMLButtonElement {
+/** A control as the sheet draws one beside a strip: an icon on the small square button, its words in the label. */
+function iconButton(doc: Document, icon: IconName, label: string): HTMLButtonElement {
   const b = doc.createElement('button');
   b.type = 'button';
-  b.className = 'flay__btn';
-  b.textContent = text;
+  b.className = BUTTON;
+  b.appendChild(iconElement(doc, icon));
   if (label) b.setAttribute('aria-label', label);
   return b;
 }
@@ -616,7 +620,10 @@ function attrs(el: HTMLElement, names: string[]): () => void {
   return () => { for (const [n, v] of was) { if (v === null) el.removeAttribute(n); else el.setAttribute(n, v); } };
 }
 
-/** The controls' look, from the site's tokens, written once. */
+/** The controls are the site's own small square button: 36 to the eye, 44 to the finger, 0.94 pressed. */
+const BUTTON = 'folio-button folio-button--small folio-button--icon flay__btn';
+
+/** The bar's layout and the track's grab, from the site's tokens, written once. */
 function writeUiStyles(doc: Document): void {
   if (doc.getElementById('folio-layout-ui')) return;
   const style = doc.createElement('style');
@@ -624,11 +631,8 @@ function writeUiStyles(doc: Document): void {
   style.textContent = [
     '.flay__controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--folio-space-2);margin-block-end:var(--folio-space-2)}',
     '.flay__controls[hidden]{display:none}',
-    '.flay__btn{font:inherit;font-size:var(--folio-step--1);min-block-size:44px;min-inline-size:44px;padding:0 var(--folio-space-3);color:var(--folio-text);background:var(--folio-surface);border:1px solid var(--folio-border);border-radius:var(--folio-radius-2);cursor:pointer}',
-    '.flay__btn:hover:not(:disabled){border-color:var(--folio-text)}',
-    '.flay__btn:disabled{opacity:.45;cursor:default}',
-    '.flay__btn:focus-visible,.flay__track:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px}',
-    '.flay__status{font-size:var(--folio-step--1);color:var(--folio-text-muted);font-variant-numeric:tabular-nums;min-inline-size:5ch;text-align:center}',
+    '.flay__track:focus-visible{outline:2px solid var(--folio-accent);outline-offset:2px}',
+    '.flay__status{font-family:var(--folio-font-mono);font-size:var(--folio-text-meta);color:var(--folio-text-faint);font-variant-numeric:tabular-nums;min-inline-size:6ch;text-align:center}',
     '@media (pointer:fine){.flay__track{cursor:grab}.flay__track.is-dragging{cursor:grabbing;user-select:none}}'
   ].join('');
   doc.head.appendChild(style);

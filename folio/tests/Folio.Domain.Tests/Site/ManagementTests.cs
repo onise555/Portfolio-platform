@@ -256,7 +256,7 @@ public static class ManagementTests
         // Empty is the normal case: SPEC 19 makes the Georgian version optional per item.
         Check.True(translated.Translations.Count == 0, "an item starts with no translations");
 
-        var (title, summary, language) = translated.InLanguage("ka");
+        var (title, _, language) = translated.InLanguage("ka");
         Check.True(title == "Subtitle translator" && language == "en",
             "asking for a language it does not have falls back to the primary");
 

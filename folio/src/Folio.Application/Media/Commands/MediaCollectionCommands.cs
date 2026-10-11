@@ -37,7 +37,7 @@ public sealed class ListMediaCollectionsHandler
     public async Task<Result<IReadOnlyList<MediaCollectionDto>>> Handle(
         ListMediaCollectionsQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireActiveOwner(_users, q.ActorId, ct);
         if (actor.IsFailure) return Result<IReadOnlyList<MediaCollectionDto>>.Fail(actor.Error);
 
         var all = await _collections.ListByOwner(actor.Value.Id, ct);
@@ -66,7 +66,7 @@ public sealed class CreateMediaCollectionHandler : ICommandHandler<CreateMediaCo
 
     public async Task<Result<Guid>> Handle(CreateMediaCollectionCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireActiveOwner(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<Guid>.Fail(actor.Error);
 
         var kind = Mapping.ToEnum<MediaCollectionKind>(c.Kind, "collection.kind");
@@ -174,7 +174,7 @@ internal static class CollectionAccess
         IMediaCollectionRepository collections, IUserRepository users,
         Guid collectionId, Guid actorId, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(users, actorId, ct);
+        var actor = await UserAccess.RequireActiveOwner(users, actorId, ct);
         if (actor.IsFailure) return Result<MediaCollection>.Fail(actor.Error);
 
         var collection = await collections.GetById(new MediaCollectionId(collectionId), ct);

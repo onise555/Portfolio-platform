@@ -122,19 +122,7 @@ public static class AntiforgeryMiddleware
                     .LogWarning("Antiforgery refused {Method} {Path}: {Reason}",
                         context.Request.Method, context.Request.Path, failure.Message);
 
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/problem+json";
-
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    type = "about:blank",
-                    title = "auth.csrf",
-                    status = StatusCodes.Status403Forbidden,
-                    code = "auth.csrf",
-                    detail = $"A state-changing request needs the {HeaderName} header that matches the "
-                             + $"{CookieName} cookie.",
-                }, context.RequestAborted);
-
+                await Common.ApiResults.Problem(Common.HttpErrors.Csrf).ExecuteAsync(context);
                 return;
             }
 

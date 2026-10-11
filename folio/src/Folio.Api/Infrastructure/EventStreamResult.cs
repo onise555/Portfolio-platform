@@ -45,12 +45,18 @@ public sealed class EventStreamResult<T> : IResult
         response.Headers["X-Accel-Buffering"] = "no";
         httpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
 
+        // The enumeration gets a token of its own, so it can be stopped before it is disposed. An
+        // async iterator refuses DisposeAsync while a MoveNextAsync is still waiting - with
+        // NotSupportedException - and a reader who left between two pulses left exactly that
+        // behind: every closed tab ended as an unhandled exception in the error log, the opposite
+        // of the clean end the summary above promises.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var pulses = _events.GetAsyncEnumerator(stop.Token);
+        Task<bool>? next = null;
+
         try
         {
             await Write(response, ": connected\n\n", ct);
-
-            await using var pulses = _events.GetAsyncEnumerator(ct);
-            Task<bool>? next = null;
 
             while (!ct.IsCancellationRequested)
             {
@@ -80,6 +86,24 @@ public sealed class EventStreamResult<T> : IResult
         catch (OperationCanceledException)
         {
             // The client went away. That is how every stream ends.
+        }
+        finally
+        {
+            await stop.CancelAsync();
+
+            if (next is not null)
+            {
+                try
+                {
+                    await next;
+                }
+                catch (OperationCanceledException)
+                {
+                    // The wait for the next pulse, ended by the line above.
+                }
+            }
+
+            await pulses.DisposeAsync();
         }
     }
 

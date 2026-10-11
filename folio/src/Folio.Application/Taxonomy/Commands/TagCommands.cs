@@ -99,7 +99,7 @@ public sealed class DeleteTagHandler : ICommandHandler<DeleteTagCommand, bool>
         if (tag is null) return Result<bool>.Fail(ApplicationErrors.TagNotFound);
 
         var usages = await _guard.CountUsages(ReferencedResource.Tag, c.TagId, ct);
-        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("tag", usages));
+        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("tag.in_use", usages));
 
         _tags.Remove(tag);
         await _uow.SaveChangesAsync(ct);

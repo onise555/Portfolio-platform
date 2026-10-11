@@ -1,3 +1,4 @@
+using System.Globalization;
 using Folio.Domain.Assistant;
 using Folio.Domain.Common;
 using Folio.Domain.Composition;
@@ -266,7 +267,8 @@ public static class Persist
                 p.Channels.Select(Enum.Parse<Channel>).ToList(),
                 p.QuietFrom == null || p.QuietTo == null
                     ? null
-                    : new QuietHours(TimeOnly.Parse(p.QuietFrom), TimeOnly.Parse(p.QuietTo)),
+                    : new QuietHours(TimeOnly.Parse(p.QuietFrom, CultureInfo.InvariantCulture),
+                        TimeOnly.Parse(p.QuietTo, CultureInfo.InvariantCulture)),
                 Enum.Parse<Urgency>(p.MinimumUrgency)))
             .ToList();
 

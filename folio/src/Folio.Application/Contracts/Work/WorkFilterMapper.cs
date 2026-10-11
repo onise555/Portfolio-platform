@@ -1,3 +1,4 @@
+using Folio.Application.Common;
 using Folio.Domain.Common;
 using Folio.Domain.Work;
 using Folio.Domain.Work.Facets;
@@ -63,10 +64,9 @@ public static class WorkFilterMapper
 
         foreach (var value in values ?? Array.Empty<string>())
         {
-            if (!Enum.TryParse<FacetKind>(value, ignoreCase: true, out var kind))
-                return Result<List<FacetKind>>.Fail(new Error("filter.facet",
-                    $"Invalid facet '{value}'."));
-            kinds.Add(kind);
+            var kind = Mapping.ToEnum<FacetKind>(value, "filter.facet");
+            if (kind.IsFailure) return Result<List<FacetKind>>.Fail(kind.Error);
+            kinds.Add(kind.Value);
         }
 
         return Result<List<FacetKind>>.Ok(kinds);
@@ -79,7 +79,7 @@ public static class WorkFilterMapper
         foreach (var value in values)
         {
             if (!Guid.TryParse(value, out var id))
-                return Result<List<Guid>>.Fail(new Error(errorCode, $"Invalid id '{value}'."));
+                return Result<List<Guid>>.Fail(new Error(errorCode, $"'{value}' is not an id; send ids as GUIDs, separated by commas."));
             ids.Add(id);
         }
 

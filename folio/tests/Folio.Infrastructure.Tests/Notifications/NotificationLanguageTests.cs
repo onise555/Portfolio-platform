@@ -111,10 +111,10 @@ public static class NotificationLanguageTests
             origin: FeedbackOrigin.From("DE", "https://www.linkedin.com/feed/", "folio.example")).Value;
 
         var english = FeedbackNotificationHandler.English(feedback, "Signal Loss (/work/signal-loss)");
-        Check.True(english == "Nino (Client) · ★★★★☆ · testimonial\nAbout: Signal Loss (/work/signal-loss)\nFrom DE, via www.linkedin.com\nContact: nino@example.com\n\nDelivered on time.",
+        Check.True(english == "Nino (Client) · testimonial · ★★★★☆\nAbout: Signal Loss (/work/signal-loss)\nFrom DE, via www.linkedin.com\nContact: nino@example.com\n\nDelivered on time.",
             $"the English notice ({english.Replace("\n", " | ")})");
         var georgian = FeedbackNotificationHandler.Georgian(feedback, null);
-        Check.True(georgian.StartsWith("Nino (Client) · ★★★★☆ · რეკომენდაცია\nDE-დან, www.linkedin.com-ით\nკონტაქტი: nino@example.com", StringComparison.Ordinal),
+        Check.True(georgian.StartsWith("Nino (Client) · რეკომენდაცია · ★★★★☆\nDE-დან, www.linkedin.com-ით\nკონტაქტი: nino@example.com", StringComparison.Ordinal),
             $"and the Georgian one, without a piece when there is none ({georgian.Split('\n')[0]})");
 
         var bare = Feedback.Submit(PortfolioId.New(), FeedbackPolicy.Default, FeedbackTarget.ForPortfolio(),

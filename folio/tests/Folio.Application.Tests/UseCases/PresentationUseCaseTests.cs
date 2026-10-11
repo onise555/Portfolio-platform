@@ -461,7 +461,7 @@ public static class PresentationUseCaseTests
             "and every word has to be in it, as with the work");
     }
 
-    private static Guid Publish(
+    private static void Publish(
         TestWorld w, Guid portfolioId, string title, string slug,
         DisciplineId discipline, WorkFacet facet)
     {
@@ -480,6 +480,5 @@ public static class PresentationUseCaseTests
         item.Publish(w.Clock);
 
         w.Work.Items[item.Id] = item;
-        return item.Id.Value;
     }
 }

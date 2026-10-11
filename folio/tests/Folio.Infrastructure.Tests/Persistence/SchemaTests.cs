@@ -21,7 +21,7 @@ public static class SchemaTests
         // filtering the discriminator column used to do.
         var work = db.Model.FindEntityType(typeof(WorkItem))!;
 
-        Check.True(work.GetDerivedTypes().Any() == false,
+        Check.True(!work.GetDerivedTypes().Any(),
             "WorkItem has no derived types: an item is one thing with many facets");
         Check.True(work.FindDiscriminatorProperty() is null,
             "no discriminator column survives the removal of the hierarchy");

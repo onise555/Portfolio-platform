@@ -52,7 +52,7 @@ public sealed class ChatHandoffNotificationHandler : NotificationHandler
                 "ვიზიტორმა ასისტენტს სთხოვა, თქვენთან დაეკავშირებინა. შეტყობინება მოდერაციის რიგშია.")
             : new Text(
                 $"{feedback.Author.DisplayName} asked the assistant to reach you:\n\n{feedback.Body.Value}",
-                $"{feedback.Author.DisplayName}-მა ასისტენტს სთხოვა, თქვენთან დაეკავშირებინა:\n\n{feedback.Body.Value}");
+                $"{feedback.Author.DisplayName} ასისტენტის მეშვეობით გწერთ:\n\n{feedback.Body.Value}");
 
         return new Notice(
             payload.PortfolioId,
@@ -61,6 +61,8 @@ public sealed class ChatHandoffNotificationHandler : NotificationHandler
             new Text("Somebody wants to reach you", "ვიღაცას თქვენთან დაკავშირება სურს"),
             body,
             Open: $"/admin/feedback/{payload.FeedbackId.Value}",
-            OpenLabel: new Text("Read it and answer", "წაკითხვა და პასუხი"));
+            OpenLabel: new Text("Read it and answer", "წაკითხვა და პასუხი"),
+            Brief: feedback is null ? null : new Text(
+                $"{feedback.Author.DisplayName}: {feedback.Body.Value}", $"{feedback.Author.DisplayName}: {feedback.Body.Value}"));
     }
 }

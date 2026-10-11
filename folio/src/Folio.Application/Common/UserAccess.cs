@@ -49,6 +49,31 @@ public static class UserAccess
                                   && u.Role == UserRole.Administrator && u.Status == UserStatus.Active);
     }
 
+    /// <summary>
+    /// The caller's own account - their password, sessions, passkeys, two-factor, address and
+    /// preferences - which a Collaborator has as much as anyone (docs/ROLES.md: "their own account
+    /// is theirs"). Named apart from <see cref="RequireActiveUser"/> so that one stays a door the
+    /// role rules can see: a handler that lets any active account in lets a Collaborator in.
+    /// </summary>
+    public static Task<Result<User>> RequireSelf(IUserRepository users, Guid? actorId, CancellationToken ct) =>
+        RequireActiveUser(users, actorId, ct);
+
+    /// <summary>
+    /// An account that owns: an Owner or an Administrator, never a Collaborator. For what belongs to
+    /// the owner of a library or a site rather than to one portfolio - collections, the
+    /// integrations the notices go out on, the addresses the site no longer writes to.
+    /// </summary>
+    public static async Task<Result<User>> RequireActiveOwner(
+        IUserRepository users, Guid? actorId, CancellationToken ct)
+    {
+        var actor = await RequireActiveUser(users, actorId, ct);
+        if (actor.IsFailure) return actor;
+
+        return actor.Value.Role == UserRole.Collaborator
+            ? Result<User>.Fail(ApplicationErrors.CollaboratorForbidden)
+            : actor;
+    }
+
     /// <summary>Any active account — enough to own portfolios and upload media, nothing more.</summary>
     public static async Task<Result<User>> RequireActiveUser(
         IUserRepository users, Guid? actorId, CancellationToken ct)

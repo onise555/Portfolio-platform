@@ -221,7 +221,7 @@ public static class AdministrationUseCaseTests
         var empty = new FakeUserRepository();
         var closed = await new GetSetupStateHandler(empty).Handle(new GetSetupStateQuery(), default);
         Check.True(closed.IsSuccess && closed.Value.Open, "setup is open while no account exists");
-        Check.True((await new GetSetupStateHandler(w.Users).Handle(new GetSetupStateQuery(), default)).Value.Open == false,
+        Check.True(!(await new GetSetupStateHandler(w.Users).Handle(new GetSetupStateQuery(), default)).Value.Open,
             "and closed once one does");
 
         var me = Some.User().WithEmail("self@example.com").Named("Self").Build();

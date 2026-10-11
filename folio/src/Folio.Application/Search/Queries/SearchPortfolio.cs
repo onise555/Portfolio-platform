@@ -124,7 +124,7 @@ public sealed class SearchPortfolioHandler : IQueryHandler<SearchPortfolioQuery,
     /// id of its own, and a reader's list needs one that holds still between two searches.
     /// </summary>
     private static SearchHitDto Hit(Portfolio p, string kind, int index, string title, string snippet, string anchor) =>
-        new(kind, new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{p.Id.Value}/{kind}/{index}"))),
+        new(kind, new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"{p.Id.Value}/{kind}/{index}")).AsSpan(0, 16)),
             title, snippet, $"{PublicPaths.About}#{anchor}");
 
     /// <summary>The first line that says one of the words - the first word first - cut to about

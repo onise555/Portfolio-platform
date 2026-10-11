@@ -81,7 +81,7 @@ public static class WorkCopiesUseCaseTests
         Check.True(copy.Slug.Value == "signal-loss-copy" && copy.Title == "Signal Loss (copy)"
                    && copy.State == PublicationState.Draft && copy.PublishedAt is null,
             "as an unpublished draft at signal-loss-copy");
-        Check.True(copy.Blocks.Count == 2 && copy.Blocks.Select(b => b.Id).Intersect(original.Blocks.Select(b => b.Id)).Any() == false
+        Check.True(copy.Blocks.Count == 2 && !copy.Blocks.Select(b => b.Id).Intersect(original.Blocks.Select(b => b.Id)).Any()
                    && ((CodeBlock)copy.Blocks[1]).Caption == "The grain shader.",
             "with the same blocks under new ids, so nothing anchored to the original moves");
         Check.True(copy.Facet<FilmFacet>() is not null && copy.Tags.SequenceEqual(original.Tags)

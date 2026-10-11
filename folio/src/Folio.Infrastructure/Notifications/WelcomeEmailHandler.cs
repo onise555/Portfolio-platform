@@ -56,7 +56,7 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
         // against the sender's reputation, and there is nobody there to welcome.
         var user = await _db.Users.AsNoTracking()
             .Where(u => u.Id == payload.UserId && u.Status != Domain.Users.UserStatus.Deleted)
-            .Select(u => new { Email = u.Email.Value, u.DisplayName })
+            .Select(u => new { Email = u.Email.Value, u.DisplayName, u.Role })
             .FirstOrDefaultAsync(ct);
 
         // Registered and gone again before the message was delivered. At-least-once means a
@@ -81,18 +81,7 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
         // when the instance knows neither.
         var admin = $"{await _origin.Resolve(_db, null, ct)}/admin";
 
-        // The way in on its own "Label: address" line: plain text reads it as it is, and the HTML
-        // half draws it as a button.
-        var body =
-            $"Welcome to Folio, {user.DisplayName}.\n\n"
-            + "Your account is ready. Sign in to set up your portfolio: your profile, "
-            + "your work, and who gets told when somebody reads it.\n\n"
-            + $"Open the admin: {admin}\n\n"
-            + "---\n\n"
-            + $"კეთილი იყოს თქვენი მობრძანება Folio-ში, {user.DisplayName}.\n\n"
-            + "თქვენი ანგარიში მზადაა. შედით და მოაწყვეთ პორტფოლიო: პროფილი, "
-            + "ნამუშევრები და ვის ეცნობოს, როცა ვინმე მათ კითხულობს.\n\n"
-            + $"ადმინის გახსნა: {admin}";
+        var body = Body(user.DisplayName, user.Role == UserRole.Collaborator, admin);
 
         var sent = await email.Send(user.Email, "Welcome to Folio", body, ct);
 
@@ -105,4 +94,34 @@ public sealed class WelcomeEmailHandler : IOutboxMessageHandler
 
         _logger.LogInformation("A welcome email was sent for {UserId}.", payload.UserId.Value);
     }
+
+    /// <summary>
+    /// The way in on its own "Label: address" line: plain text reads it as it is, and the HTML
+    /// half draws it as a button. A helper owns no portfolio and is told what they will do
+    /// instead: write drafts on the one they are added to (docs/ROLES.md).
+    /// </summary>
+    internal static string Body(string displayName, bool helper, string admin)
+    {
+        var name = Sentence(displayName);
+
+        return $"Welcome to Folio, {name}\n\n"
+            + (helper
+                ? "Your account is ready. Sign in to help with the portfolio you are added to: "
+                  + "you write and edit drafts, and its owner publishes them.\n\n"
+                : "Your account is ready. Sign in to set up your portfolio: your profile, "
+                  + "your work, and who gets told when somebody reads it.\n\n")
+            + $"Open the admin: {admin}\n\n"
+            + "---\n\n"
+            + $"კეთილი იყოს თქვენი მობრძანება Folio-ში, {name}\n\n"
+            + (helper
+                ? "თქვენი ანგარიში მზადაა. შედით და დაეხმარეთ იმ პორტფოლიოზე მუშაობაში, რომელშიც დაგამატეს: "
+                  + "თქვენ წერთ და ასწორებთ მონახაზებს, მისი მფლობელი კი მათ აქვეყნებს.\n\n"
+                : "თქვენი ანგარიში მზადაა. შედით და მოაწყვეთ პორტფოლიო: პროფილი, "
+                  + "ნამუშევრები და ვის ეცნობოს, როცა ვინმე მათ კითხულობს.\n\n")
+            + $"ადმინის გახსნა: {admin}";
+    }
+
+    /// <summary>A name that closes a sentence: "Nino K." keeps its own full stop rather than gaining a second.</summary>
+    private static string Sentence(string name) =>
+        name.TrimEnd().EndsWith('.') ? name.TrimEnd() : name.TrimEnd() + ".";
 }

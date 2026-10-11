@@ -29,7 +29,7 @@ public sealed class SignOutEverywhereHandler : ICommandHandler<SignOutEverywhere
     {
         // The actor is the account: only an active account can end its own sessions, and a
         // suspended one has none to end that this would not already have ended.
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var turned = actor.Value.SignOutEverywhere();

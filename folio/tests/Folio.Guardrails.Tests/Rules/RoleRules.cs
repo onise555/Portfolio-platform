@@ -25,6 +25,10 @@ public static class RoleRules
         "MediaAccess.LibraryOf(",
         "ListCollaboratingOn(",
         "CollaboratorsMay => true",
+        // Any active account at all - which is a Collaborator too. The suppression list, the
+        // integrations read and the media collections were let in this way and named nowhere; a
+        // handler about the caller's own account says UserAccess.RequireSelf instead.
+        "UserAccess.RequireActiveUser(",
     ];
 
     public static void Run()

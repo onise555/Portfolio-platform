@@ -52,7 +52,7 @@ public sealed class StartSignInSessionHandler : ICommandHandler<StartSignInSessi
 
     public async Task<Result<Guid>> Handle(StartSignInSessionCommand c, CancellationToken ct)
     {
-        var user = await UserAccess.RequireActiveUser(_users, c.UserId, ct);
+        var user = await UserAccess.RequireSelf(_users, c.UserId, ct);
         if (user.IsFailure) return Result<Guid>.Fail(user.Error);
 
         if (string.IsNullOrWhiteSpace(c.DeviceToken))
@@ -118,7 +118,7 @@ public sealed class EndSignInSessionHandler : ICommandHandler<EndSignInSessionCo
 
     public async Task<Result<bool>> Handle(EndSignInSessionCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var session = await _sessions.GetById(new SignInSessionId(c.SessionId), ct);
@@ -157,7 +157,7 @@ public sealed class FollowStampHandler : ICommandHandler<FollowStampCommand, boo
 
     public async Task<Result<bool>> Handle(FollowStampCommand c, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, c.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, c.ActorId, ct);
         if (actor.IsFailure) return Result<bool>.Fail(actor.Error);
 
         var session = await _sessions.GetById(new SignInSessionId(c.SessionId), ct);

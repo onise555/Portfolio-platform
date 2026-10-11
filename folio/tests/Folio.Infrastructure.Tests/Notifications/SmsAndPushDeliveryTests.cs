@@ -54,6 +54,29 @@ public static class SmsAndPushDeliveryTests
         Check.True(push.Sent.All(s => s.Subject == "New feedback"),
             "with the same notice the other channels carry");
 
+        // A lock screen gets the brief: who, what kind and their words - not the contact line and
+        // the origin, which once filled the SMS and left the visitor's words out of it.
+        FeedbackId noteId;
+        await using (var db = harness.NewContext())
+        {
+            var note = Domain.Feedbacks.Feedback.Submit(portfolioId,
+                new Domain.Feedbacks.FeedbackPolicy(AcceptsFeedback: true, RequiresApproval: true, AllowsAnonymous: true, RequiresRating: false),
+                Domain.Feedbacks.FeedbackTarget.ForPortfolio(), Domain.Feedbacks.FeedbackKind.PrivateNote,
+                Domain.Feedbacks.Author.Create("Nino", EmailAddress.Create("nino@example.com").Value).Value, null,
+                Domain.Feedbacks.FeedbackBody.Create("Could we talk in November?").Value, clock).Value;
+            db.Feedbacks.Add(note);
+            await db.SaveChangesAsync();
+            noteId = note.Id;
+        }
+
+        var briefSms = new Recorder(Channel.Sms);
+        var briefPush = new Recorder(Channel.WebPush);
+        await Deliver(harness, portfolioId, noteId, briefSms, briefPush);
+        Check.True(briefSms.Sent.Count == 1 && briefSms.Sent[0].Body.StartsWith("Nino · private note. Could we talk in November?", StringComparison.Ordinal)
+                   && !briefSms.Sent[0].Body.Contains("Contact:", StringComparison.Ordinal)
+                   && briefPush.Sent.All(p => p.Body == briefSms.Sent[0].Body),
+            $"an SMS and a push say the brief: who, what kind, their words ({(briefSms.Sent.Count > 0 ? briefSms.Sent[0].Body : "nothing")})");
+
         Check.Section("Notifications / the addresses survive the round trip");
 
         await using (var db = harness.NewContext())
@@ -172,8 +195,12 @@ public static class SmsAndPushDeliveryTests
         return portfolioId;
     }
 
+    private static Task Deliver(
+        SqliteHarness harness, PortfolioId portfolioId, params INotificationSender[] senders) =>
+        Deliver(harness, portfolioId, new FeedbackId(Guid.NewGuid()), senders);
+
     private static async Task Deliver(
-        SqliteHarness harness, PortfolioId portfolioId, params INotificationSender[] senders)
+        SqliteHarness harness, PortfolioId portfolioId, FeedbackId feedbackId, params INotificationSender[] senders)
     {
         await using var db = harness.NewContext();
 
@@ -185,8 +212,7 @@ public static class SmsAndPushDeliveryTests
             MessageId = Guid.NewGuid(),
             Type = nameof(Domain.Feedbacks.FeedbackSubmitted),
             Payload = JsonStore.WriteObject(
-                new Domain.Feedbacks.FeedbackSubmitted(
-                    new FeedbackId(Guid.NewGuid()), portfolioId, DateTimeOffset.UtcNow)),
+                new Domain.Feedbacks.FeedbackSubmitted(feedbackId, portfolioId, DateTimeOffset.UtcNow)),
         }, CancellationToken.None);
     }
 

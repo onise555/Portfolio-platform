@@ -121,7 +121,7 @@ public sealed class DeleteDisciplineHandler : ICommandHandler<DeleteDisciplineCo
         // on it. The last is the quiet one: deleting a discipline a section filters on does not
         // error anywhere, it empties a band of the front page until somebody notices.
         var usages = await _guard.CountUsages(ReferencedResource.Discipline, c.DisciplineId, ct);
-        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("discipline", usages));
+        if (usages > 0) return Result<bool>.Fail(ApplicationErrors.InUse("discipline.in_use", usages));
 
         _repo.Remove(discipline);
         await _uow.SaveChangesAsync(ct);

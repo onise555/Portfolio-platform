@@ -34,7 +34,7 @@ public static class Mapping
 
             if (item is null)
                 return Result<List<TDomain>>.Fail(new Error("request.null_entry",
-                    $"Entry {i + 1} of the list is empty. Every entry must be an object."));
+                    $"Entry {i + 1} of the list is empty; send every entry as an object."));
 
             var result = factory(item);
             if (result.IsFailure) return Result<List<TDomain>>.Fail(result.Error);
@@ -44,10 +44,25 @@ public static class Mapping
         return Result<List<TDomain>>.Ok(mapped);
     }
 
+    /// <summary>
+    /// A name off the wire as one of an enum's members. The refusal names what was sent and the
+    /// values that would have been taken, because "invalid value" alone leaves the caller to find
+    /// the list - and /api/v1/public/enums is where it is for a client that wants all of them.
+    ///
+    /// <para>A number is refused as well as a name nobody defined: Enum.TryParse takes "7" for any
+    /// enum, and an owner's page set to a value the enum does not have is the kind of row that
+    /// later throws on the way out.</para>
+    /// </summary>
     public static Result<TEnum> ToEnum<TEnum>(string? value, string errorCode) where TEnum : struct, Enum =>
-        System.Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed)
+        IsName(value)
+        && System.Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed)
+        && System.Enum.IsDefined(parsed)
             ? Result<TEnum>.Ok(parsed)
-            : Result<TEnum>.Fail(new Error(errorCode, $"Invalid value '{value}' for {typeof(TEnum).Name}."));
+            : Result<TEnum>.Fail(new Error(errorCode, string.IsNullOrWhiteSpace(value)
+                ? $"A {typeof(TEnum).Name} is required; send one of {string.Join(", ", System.Enum.GetNames<TEnum>())}."
+                : $"'{value}' is not one of the {typeof(TEnum).Name} values; send one of {string.Join(", ", System.Enum.GetNames<TEnum>())}."));
+
+    private static bool IsName(string? value) => !string.IsNullOrWhiteSpace(value) && char.IsLetter(value.Trim()[0]);
 
     public static Result<TEnum?> ToOptionalEnum<TEnum>(string? value, string errorCode) where TEnum : struct, Enum
     {

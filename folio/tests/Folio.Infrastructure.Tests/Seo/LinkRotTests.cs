@@ -57,7 +57,7 @@ public static class LinkRotTests
         await Sweep(harness, clock, probe);
         await Sweep(harness, clock, probe);
 
-        Check.True(await Reported(harness, portfolioId) == 0,
+        Check.True(await Reported(harness) == 0,
             $"two failures in a row tell nobody (threshold is {LinkCheck.FailuresBeforeReporting})");
 
         var state = await State(harness, dead);
@@ -66,7 +66,7 @@ public static class LinkRotTests
 
         await Sweep(harness, clock, probe);
 
-        Check.True(await Reported(harness, portfolioId) == 1,
+        Check.True(await Reported(harness) == 1,
             "the third does, and names it once");
 
         // And not again the next night, which is the difference between a useful notification and
@@ -74,7 +74,7 @@ public static class LinkRotTests
         await Sweep(harness, clock, probe);
         await Sweep(harness, clock, probe);
 
-        Check.True(await Reported(harness, portfolioId) == 1,
+        Check.True(await Reported(harness) == 1,
             "and every night after that says nothing new");
 
         // The link that answered throughout is never mentioned, so this is not simply reporting
@@ -97,7 +97,7 @@ public static class LinkRotTests
         await Sweep(harness, clock, probe);
         await Sweep(harness, clock, probe);
 
-        Check.True(await Reported(harness, portfolioId) == 2,
+        Check.True(await Reported(harness) == 2,
             "so a second outage is reported as well, rather than swallowed by the first");
     }
 
@@ -121,12 +121,10 @@ public static class LinkRotTests
         var first = "https://example.invalid/first";
         var second = "https://example.invalid/second";
 
-        PortfolioId a, b;
-
         await using (var db = harness.NewContext())
         {
-            a = await Publish(db, clock, "rotates-a", first);
-            b = await Publish(db, clock, "rotates-b", second);
+            Publish(db, clock, "rotates-a", first);
+            Publish(db, clock, "rotates-b", second);
             await db.SaveChangesAsync();
         }
 
@@ -195,8 +193,7 @@ public static class LinkRotTests
                   + "noticed");
     }
 
-    private static async Task<PortfolioId> Publish(
-        FolioDbContext db, FixedClock clock, string slug, string url)
+    private static void Publish(FolioDbContext db, FixedClock clock, string slug, string url)
     {
         var portfolio = Portfolio.Create(
             UserId.New(), Slug.Create(slug).Value,
@@ -210,7 +207,6 @@ public static class LinkRotTests
 
         portfolio.Publish(clock);
         db.Portfolios.Add(portfolio);
-        return portfolio.Id;
     }
 
     private static async Task SweepWith(
@@ -250,7 +246,7 @@ public static class LinkRotTests
 
     /// <summary>How many times the owner has been told, counted off the outbox because that is
     /// where a raised event actually goes.</summary>
-    private static async Task<int> Reported(SqliteHarness harness, PortfolioId portfolioId)
+    private static async Task<int> Reported(SqliteHarness harness)
     {
         await using var db = harness.NewContext();
         return await db.Outbox.CountAsync(m => m.Type == nameof(LinkRotted));

@@ -52,6 +52,10 @@ public static class HighIntentVisitorNotificationTests
                 ? "no referrer, no CV and no page are left out, and one case study is singular"
                 : $"the sparse sentence is wrong: {sparse?.Body}");
 
+        Check.True(HighIntentVisitorNotificationHandler.Georgian(new HighIntentVisitor(
+                portfolioId, "tab-5", "GE", null, 6, 2, false, "/work/lantern-run", clock.UtcNow)) == "მაღალი ინტერესი — GE, 6 min, 2 ქეისი, ახლა კითხულობს: /work/lantern-run",
+            "the Georgian says case study in Georgian, keeps the unit Latin, and hangs no case ending on a path");
+
         var unrouted = await Seed(harness, clock, "intent-quiet", route: false);
         var silence = await Deliver(harness, new HighIntentVisitor(
             unrouted, "tab-3", "GE", null, 9, 4, true, "/", clock.UtcNow));

@@ -176,7 +176,7 @@ public sealed record FilmFacet : WorkFacet
         if (toolIds.Distinct().Count() != toolIds.Count)
             return Fail(new Error("facet.tools_duplicate", "Tools must be unique."));
 
-        var spoken = Clean(spokenLanguage);
+        var spoken = OptionalText.Clean(spokenLanguage);
         if (spoken is not null && !IsLanguageTag(spoken))
             return Fail(new Error("facet.spoken_language",
                 $"Spoken language must be a BCP-47 tag of at most {MaxLanguageTag} chars."));
@@ -214,9 +214,6 @@ public sealed record FilmFacet : WorkFacet
     }
 
     private static Result<FilmFacet> Fail(Error error) => Result<FilmFacet>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// BCP-47 is checked loosely on purpose. The registry is long and it changes, and refusing a

@@ -114,14 +114,11 @@ public sealed record GenerationStep
             return Fail(new Error("step.notes", $"Notes are at most {MaxNotes} chars."));
 
         return Result<GenerationStep>.Ok(new GenerationStep(
-            order, kind, model.Trim(), Clean(modelVersion), Clean(prompt), Clean(negativePrompt),
-            seed, fed.ToList(), output, iterations, isPublic, Clean(notes)));
+            order, kind, model.Trim(), OptionalText.Clean(modelVersion), OptionalText.Clean(prompt), OptionalText.Clean(negativePrompt),
+            seed, fed.ToList(), output, iterations, isPublic, OptionalText.Clean(notes)));
     }
 
     private static Result<GenerationStep> Fail(Error error) => Result<GenerationStep>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 /// <summary>
@@ -184,11 +181,8 @@ public sealed record ProvenanceFacet : WorkFacet
         if (summary is not null && summary.Trim().Length > MaxSummary)
             return Fail(new Error("facet.summary", $"Summary is at most {MaxSummary} chars."));
 
-        return Result<ProvenanceFacet>.Ok(new ProvenanceFacet(pipeline, Clean(summary)));
+        return Result<ProvenanceFacet>.Ok(new ProvenanceFacet(pipeline, OptionalText.Clean(summary)));
     }
 
     private static Result<ProvenanceFacet> Fail(Error error) => Result<ProvenanceFacet>.Fail(error);
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

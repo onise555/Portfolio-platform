@@ -47,7 +47,7 @@ public static class OpenGraphCardTests
             Check.True(message is not null, "publishing wrote WorkItemPublished to the outbox");
             if (message is null) return;
 
-            await Deliver(harness, storage, message, clock);
+            await Deliver(harness, storage, message);
 
             MediaId? card;
             await using (var db = harness.NewContext())
@@ -95,7 +95,7 @@ public static class OpenGraphCardTests
 
             // At-least-once delivery: the same event again finds the first answer.
             var assets = await Count(harness);
-            await Deliver(harness, storage, message, clock);
+            await Deliver(harness, storage, message);
             Check.True(await Count(harness) == assets,
                 "a second delivery of the same event draws nothing - the page already has its picture");
 
@@ -112,7 +112,7 @@ public static class OpenGraphCardTests
             }
 
             var second = await Message(harness, nameof(WorkItemPublished), deliberate.Id.Value);
-            if (second is not null) await Deliver(harness, storage, second, clock);
+            if (second is not null) await Deliver(harness, storage, second);
 
             await using (var db = harness.NewContext())
             {
@@ -174,8 +174,7 @@ public static class OpenGraphCardTests
                 m.Payload.Contains(text, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static async Task Deliver(
-        SqliteHarness harness, LocalMediaStorage storage, OutboxMessage message, FixedClock clock)
+    private static async Task Deliver(SqliteHarness harness, LocalMediaStorage storage, OutboxMessage message)
     {
         await using var db = harness.NewContext();
         var handler = new WorkItemOpenGraphCard(db, storage, NullLogger<WorkItemOpenGraphCard>.Instance);

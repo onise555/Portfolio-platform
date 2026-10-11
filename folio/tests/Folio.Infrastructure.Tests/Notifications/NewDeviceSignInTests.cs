@@ -59,7 +59,7 @@ public static class NewDeviceSignInTests
         await Notice(harness, raised, telegram, mail);
 
         Check.True(telegram.Sent is { Address: "515151" } sent
-                   && sent.Subject == "New sign-in to your Folio"
+                   && sent.Subject == "New sign-in to your Folio account"
                    && sent.Body.Contains("Mac · Safari, from Kutaisi, GE", StringComparison.Ordinal),
             $"the notice names the device, the browser and the place ({telegram.Sent?.Body})");
         Check.True(telegram.Actions is [{ Label: "Not me - sign it out" } button] && button.Data == $"ss:end:{session.Id.Value:N}",

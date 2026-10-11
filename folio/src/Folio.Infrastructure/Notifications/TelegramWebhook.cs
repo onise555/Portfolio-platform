@@ -98,8 +98,9 @@ public enum TelegramWebhookOutcome
 /// <para>SPEC 5 chooses Telegram because "you put [Approve] [Reject] [Reply] right in the message
 /// and moderate feedback from your phone". The buttons went out with the notice; this is what
 /// answers them. Every press runs the same use case the admin runs - <c>ModerateFeedback</c>,
-/// <c>ReplyToFeedback</c> - as the portfolio's owner, so the phone has no second way into the
-/// domain and no rule the admin enforces is skipped from it.</para>
+/// <c>ReplyToFeedback</c> for what is on the page, <c>AnswerFeedback</c> for a note or a question
+/// answered privately - as the portfolio's owner, so the phone has no second way into the domain
+/// and no rule the admin enforces is skipped from it. It answers in the owner's language.</para>
 ///
 /// <para>Only the owner's chat is honoured. The chat id is looked up against what the owner
 /// connected in their notification settings; an update from any other chat is ignored and
@@ -123,9 +124,9 @@ public sealed class TelegramWebhookProcessor
     private static readonly Regex SessionData = new(
         @"^ss:end:([0-9a-fA-F]{32})$", RegexOptions.Compiled);
 
-    /// <summary>The prompt the reply button sends, which the owner's reply then quotes.</summary>
+    /// <summary>The prompt the reply button sends, which the owner's reply then quotes - in either language.</summary>
     private static readonly Regex ReplyPrompt = new(
-        @"Reply to feedback ([0-9a-fA-F]{32})", RegexOptions.Compiled);
+        @"(?:Reply to feedback|Answer to feedback|პასუხი გამოხმაურებაზე) ([0-9a-fA-F]{32})", RegexOptions.Compiled);
 
     public const string RejectionReason = "Rejected from Telegram.";
 
@@ -133,6 +134,7 @@ public sealed class TelegramWebhookProcessor
     private readonly ITelegramClient _telegram;
     private readonly ICommandHandler<ModerateFeedbackCommand, bool> _moderate;
     private readonly ICommandHandler<ReplyToFeedbackCommand, bool> _reply;
+    private readonly ICommandHandler<AnswerFeedbackCommand, bool> _answer;
     private readonly ICommandHandler<StartConversationCommand, ConversationDto> _start;
     private readonly ICommandHandler<SendMessageCommand, ConversationDto> _send;
     private readonly ICommandHandler<ConfirmActionCommand, PendingActionDto> _confirm;
@@ -149,6 +151,7 @@ public sealed class TelegramWebhookProcessor
         ITelegramClient telegram,
         ICommandHandler<ModerateFeedbackCommand, bool> moderate,
         ICommandHandler<ReplyToFeedbackCommand, bool> reply,
+        ICommandHandler<AnswerFeedbackCommand, bool> answer,
         ICommandHandler<StartConversationCommand, ConversationDto> start,
         ICommandHandler<SendMessageCommand, ConversationDto> send,
         ICommandHandler<ConfirmActionCommand, PendingActionDto> confirm,
@@ -164,6 +167,7 @@ public sealed class TelegramWebhookProcessor
         _telegram = telegram;
         _moderate = moderate;
         _reply = reply;
+        _answer = answer;
         _start = start;
         _send = send;
         _confirm = confirm;
@@ -210,7 +214,8 @@ public sealed class TelegramWebhookProcessor
             var account = await OwnerOf(chatId, ct);
             if (account is null) return TelegramWebhookOutcome.Ignored;
 
-            return await EndSession(account.Value, sessionId, callbackId, chatId, messageId, original, ct);
+            return await EndSession(account.Value, sessionId, callbackId, chatId, messageId, original,
+                await Language(account.Value, ct), ct);
         }
 
         var match = CallbackData.Match(data);
@@ -220,17 +225,19 @@ public sealed class TelegramWebhookProcessor
         var owner = await OwnerOf(chatId, ct);
         if (owner is null) return TelegramWebhookOutcome.Ignored;
 
+        var ka = await Language(owner.Value, ct);
+
         return match.Groups[1].Value switch
         {
-            "approve" => await Moderate(owner.Value, feedbackId, true, callbackId, chatId, messageId, original, ct),
-            "reject" => await Moderate(owner.Value, feedbackId, false, callbackId, chatId, messageId, original, ct),
-            _ => await AskForReply(feedbackId, callbackId, chatId, ct),
+            "approve" => await Moderate(owner.Value, feedbackId, true, callbackId, chatId, messageId, original, ka, ct),
+            "reject" => await Moderate(owner.Value, feedbackId, false, callbackId, chatId, messageId, original, ka, ct),
+            _ => await AskForReply(feedbackId, callbackId, chatId, ka, ct),
         };
     }
 
     private async Task<TelegramWebhookOutcome> Moderate(
         UserId owner, Guid feedbackId, bool approve, string callbackId, string chatId,
-        long? messageId, string original, CancellationToken ct)
+        long? messageId, string original, bool ka, CancellationToken ct)
     {
         var result = await _moderate.Handle(
             new ModerateFeedbackCommand(owner.Value, feedbackId, approve, approve ? null : RejectionReason), ct);
@@ -243,19 +250,31 @@ public sealed class TelegramWebhookProcessor
             return TelegramWebhookOutcome.Refused;
         }
 
-        var verdict = approve ? "Approved" : "Rejected";
+        var verdict = approve ? Say(ka, "Approved", "დამტკიცდა") : Say(ka, "Rejected", "უარყოფილია");
 
         await _telegram.AnswerCallbackQuery(callbackId, $"{verdict}.", ct);
 
         // The message says what happened to it, and the buttons go: editing a message replaces
         // its markup, so a decided notice cannot be decided again from the same screen.
         if (messageId is { } id)
-            await _telegram.EditMessageText(
-                chatId, id, $"{TelegramText.Escape(original)}\n\n<b>{verdict}</b>", ct);
+            await _telegram.EditMessageText(chatId, id, $"{Redrawn(original)}\n\n<b>{verdict}</b>", ct);
 
-        _logger.LogInformation("Feedback {FeedbackId} was {Verdict} from Telegram.", feedbackId, verdict.ToLowerInvariant());
+        _logger.LogInformation("Feedback {FeedbackId} was {Verdict} from Telegram.", feedbackId, approve ? "approved" : "rejected");
 
         return approve ? TelegramWebhookOutcome.Approved : TelegramWebhookOutcome.Rejected;
+    }
+
+    /// <summary>
+    /// A notice as it was drawn, from the plain text Telegram hands back with a press: its first
+    /// paragraph is the subject, which went out in bold and would otherwise come back plain.
+    /// </summary>
+    internal static string Redrawn(string original)
+    {
+        var text = original ?? string.Empty;
+        var cut = text.IndexOf("\n\n", StringComparison.Ordinal);
+        return cut <= 0
+            ? TelegramText.Escape(text)
+            : $"<b>{TelegramText.Escape(text[..cut])}</b>{TelegramText.Escape(text[cut..])}";
     }
 
     /// <summary>
@@ -265,7 +284,7 @@ public sealed class TelegramWebhookProcessor
     /// </summary>
     private async Task<TelegramWebhookOutcome> EndSession(
         UserId owner, Guid sessionId, string callbackId, string chatId,
-        long? messageId, string original, CancellationToken ct)
+        long? messageId, string original, bool ka, CancellationToken ct)
     {
         var result = await _endSession.Handle(new EndSignInSessionCommand(owner.Value, sessionId), ct);
 
@@ -275,29 +294,40 @@ public sealed class TelegramWebhookProcessor
             return TelegramWebhookOutcome.Refused;
         }
 
-        const string done = "Signed out. Change your password if it was not you.";
+        var done = Say(ka,
+            "Signed out. If it was not you, change your password too.",
+            "სესია დაიხურა. თუ ეს თქვენ არ იყავით, პაროლიც შეცვალეთ.");
 
-        await _telegram.AnswerCallbackQuery(callbackId, "Signed out.", ct);
+        await _telegram.AnswerCallbackQuery(callbackId, Say(ka, "Signed out.", "სესია დაიხურა."), ct);
 
         if (messageId is { } id)
-            await _telegram.EditMessageText(
-                chatId, id, $"{TelegramText.Escape(original)}\n\n<b>{done}</b>", ct);
+            await _telegram.EditMessageText(chatId, id, $"{Redrawn(original)}\n\n<b>{done}</b>", ct);
 
         _logger.LogInformation("Session {SessionId} was signed out from Telegram.", sessionId);
         return TelegramWebhookOutcome.SessionEnded;
     }
 
     private async Task<TelegramWebhookOutcome> AskForReply(
-        Guid feedbackId, string callbackId, string chatId, CancellationToken ct)
+        Guid feedbackId, string callbackId, string chatId, bool ka, CancellationToken ct)
     {
-        await _telegram.AnswerCallbackQuery(callbackId, "Send your reply as a response to the next message.", ct);
+        await _telegram.AnswerCallbackQuery(callbackId,
+            Say(ka, "Send your reply as a response to the next message.", "პასუხი გამოგზავნეთ შემდეგ შეტყობინებაზე საპასუხოდ."), ct);
 
         // The feedback id travels in the prompt, so the reply - which arrives as a separate update
-        // with nothing but the quoted prompt to tie it to anything - can be matched back.
-        var prompt = $"Reply to feedback {feedbackId:N}\nSend your reply as a response to this message.";
+        // with nothing but the quoted prompt to tie it to anything - can be matched back. The
+        // second line says where the words will go, because that differs: under the feedback on
+        // the site, or privately to the person's inbox.
+        var target = await ReplyTarget(feedbackId, ct);
+        var first = Say(ka, target.Private ? $"Answer to feedback {feedbackId:N}" : $"Reply to feedback {feedbackId:N}",
+            $"პასუხი გამოხმაურებაზე {feedbackId:N}");
+        var where = target.Private
+            ? Say(ka, $"Send your answer as a response to this message. {target.Name} receives it by email.",
+                $"პასუხი გამოგზავნეთ ამ შეტყობინებაზე საპასუხოდ. {target.Name} მას ელფოსტით მიიღებს.")
+            : Say(ka, "Send your reply as a response to this message. It appears under the feedback on the site.",
+                "პასუხი გამოგზავნეთ ამ შეტყობინებაზე საპასუხოდ. ის საიტზე, გამოხმაურების ქვეშ გამოჩნდება.");
 
         var sent = await _telegram.SendMessage(
-            chatId, TelegramText.Escape(prompt), TelegramReplyMarkup.Reply("Your reply"), ct);
+            chatId, TelegramText.Escape($"{first}\n{where}"), TelegramReplyMarkup.Reply(Say(ka, "Your reply", "თქვენი პასუხი")), ct);
 
         if (sent.IsFailure)
             _logger.LogWarning("The reply prompt for {FeedbackId} was not sent: {Code}.", feedbackId, sent.Error.Code);
@@ -332,7 +362,15 @@ public sealed class TelegramWebhookProcessor
         var owner = await OwnerOf(chatId, ct);
         if (owner is null) return TelegramWebhookOutcome.Ignored;
 
-        var result = await _reply.Handle(new ReplyToFeedbackCommand(owner.Value.Value, feedbackId, text), ct);
+        var ka = await Language(owner.Value, ct);
+
+        // A note or a question that is not on the page is answered privately, by email; what is on
+        // the page is replied to under it. The admin offers the same two, and runs the same two
+        // use cases, so either refusal is the domain's own sentence.
+        var target = await ReplyTarget(feedbackId, ct);
+        var result = target.Private
+            ? await _answer.Handle(new AnswerFeedbackCommand(owner.Value.Value, feedbackId, text), ct)
+            : await _reply.Handle(new ReplyToFeedbackCommand(owner.Value.Value, feedbackId, text), ct);
 
         if (result.IsFailure)
         {
@@ -340,11 +378,28 @@ public sealed class TelegramWebhookProcessor
             return TelegramWebhookOutcome.Refused;
         }
 
-        await _telegram.SendMessage(chatId, "Reply posted.", null, ct);
+        await _telegram.SendMessage(chatId, TelegramText.Escape(target.Private
+            ? Say(ka, $"Sent to {target.Name} by email.", $"პასუხი ელფოსტით გაეგზავნა: {Closed(target.Name)}")
+            : Say(ka, "Reply posted under the feedback.", "პასუხი გამოხმაურების ქვეშ გამოქვეყნდა.")), null, ct);
 
-        _logger.LogInformation("Feedback {FeedbackId} was replied to from Telegram.", feedbackId);
+        _logger.LogInformation("Feedback {FeedbackId} was {How} from Telegram.", feedbackId, target.Private ? "answered by email" : "replied to");
 
         return TelegramWebhookOutcome.Replied;
+    }
+
+    /// <summary>
+    /// Where the owner's words for this feedback go: privately to the author's inbox for a note or
+    /// a question that is not published, and under it on the site otherwise.
+    /// </summary>
+    private async Task<(bool Private, string Name)> ReplyTarget(Guid feedbackId, CancellationToken ct)
+    {
+        var id = new FeedbackId(feedbackId);
+        var feedback = await _db.Feedbacks.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct);
+
+        return feedback is null
+            ? (false, string.Empty)
+            : (feedback.Kind != Domain.Feedbacks.FeedbackKind.Testimonial
+               && feedback.Status != Domain.Feedbacks.ModerationStatus.Published, feedback.Author.DisplayName);
     }
 
     /// <summary>"/start", optionally "@bot", then the code; a bare /start carries no code.</summary>
@@ -362,8 +417,10 @@ public sealed class TelegramWebhookProcessor
     {
         if (string.IsNullOrEmpty(code))
         {
+            // Nobody is known yet, so both languages.
             await _telegram.SendMessage(chatId,
-                "Open the link from the notification settings in the admin to connect this chat.", null, ct);
+                "To connect this chat, open the link from Notifications in the admin.\n"
+                + "ამ ჩატის დასაკავშირებლად გახსენით ბმული ადმინის Notifications-დან.", null, ct);
             return TelegramWebhookOutcome.Ignored;
         }
 
@@ -385,9 +442,10 @@ public sealed class TelegramWebhookProcessor
             return TelegramWebhookOutcome.Refused;
         }
 
-        await _telegram.SendMessage(chatId,
-            "Connected. Notices for your portfolio will arrive here, with buttons to act on them.", null, ct);
-        _logger.LogInformation("A Telegram chat was connected to portfolio {PortfolioId} by link.", claim!.PortfolioId);
+        await _telegram.SendMessage(chatId, Say(await Language(new UserId(claim!.OwnerId), ct),
+            "Connected. Notices for your portfolio will arrive here, with buttons to act on them.",
+            "დაკავშირებულია. თქვენი პორტფოლიოს შეტყობინებები აქ მოვა, ღილაკებით, რომ იქვე იმოქმედოთ."), null, ct);
+        _logger.LogInformation("A Telegram chat was connected to portfolio {PortfolioId} by link.", claim.PortfolioId);
         return TelegramWebhookOutcome.Linked;
     }
 
@@ -408,6 +466,7 @@ public sealed class TelegramWebhookProcessor
         var site = await PortfolioOf(chatId, ct);
         if (site is null) return TelegramWebhookOutcome.Ignored;
         var (ownerId, portfolioId, slug) = site.Value;
+        var ka = await Language(ownerId, ct);
 
         var sessionKey = $"telegram:{chatId}";
         var open = (await _conversations.ListByPortfolio(portfolioId, 50, ct))
@@ -424,10 +483,7 @@ public sealed class TelegramWebhookProcessor
             }
             conversationId = started.Value.Id;
         }
-        else
-        {
-            conversationId = open.Id.Value;
-        }
+        else conversationId = open.Id.Value;
 
         var word = text.Trim().TrimEnd('.', '!');
         if (open?.Pending is not null && Yes.Contains(word))
@@ -437,7 +493,7 @@ public sealed class TelegramWebhookProcessor
                 ? done.Error.Message
                 : done.Value.Outcome is { } outcome
                     ? outcome.Summary + (outcome.Url is null ? string.Empty : "\n" + outcome.Url)
-                    : "Done.";
+                    : Say(ka, "Done.", "შესრულდა.");
             await _telegram.SendMessage(chatId, TelegramText.Escape(line), null, ct);
             return done.IsFailure ? TelegramWebhookOutcome.Refused : TelegramWebhookOutcome.Answered;
         }
@@ -445,7 +501,7 @@ public sealed class TelegramWebhookProcessor
         if (open?.Pending is not null && No.Contains(word))
         {
             await _rejectAction.Handle(new RejectActionCommand(conversationId, sessionKey), ct);
-            await _telegram.SendMessage(chatId, "Dropped.", null, ct);
+            await _telegram.SendMessage(chatId, Say(ka, "Dropped.", "გაუქმდა."), null, ct);
             return TelegramWebhookOutcome.Answered;
         }
 
@@ -456,9 +512,9 @@ public sealed class TelegramWebhookProcessor
             return TelegramWebhookOutcome.Refused;
         }
 
-        var reply = answered.Value.Turns.LastOrDefault(t => t.Role == "Assistant" || t.Role == "System")?.Text ?? "Noted.";
+        var reply = answered.Value.Turns.LastOrDefault(t => t.Role == "Assistant" || t.Role == "System")?.Text ?? Say(ka, "Noted.", "მივიღე.");
         if (answered.Value.Pending is { } pending)
-            reply += "\n\nReply yes to confirm, no to drop: " + pending.Tool + " " + pending.Arguments;
+            reply += Say(ka, "\n\nReply yes to confirm, no to drop: ", "\n\nდასადასტურებლად მიწერეთ „კი“, გასაუქმებლად „არა“: ") + pending.Tool + " " + pending.Arguments;
         if (answered.Value.Outcome is { Url: { } url })
             reply += "\n" + url;
 
@@ -506,6 +562,18 @@ public sealed class TelegramWebhookProcessor
 
         return portfolio?.OwnerId;
     }
+
+    /// <summary>Whether the account reads Georgian: what the processor says back is in the owner's language, as the notices are.</summary>
+    private async Task<bool> Language(UserId owner, CancellationToken ct)
+    {
+        var locale = await _db.Users.AsNoTracking().Where(u => u.Id == owner).Select(u => u.Locale).FirstOrDefaultAsync(ct);
+        return string.Equals(locale, "ka", StringComparison.Ordinal);
+    }
+
+    private static string Say(bool ka, string en, string georgian) => ka ? georgian : en;
+
+    /// <summary>A name that ends a sentence: "Ana G." keeps its own full stop rather than gaining a second.</summary>
+    private static string Closed(string name) => name.EndsWith('.') ? name : name + ".";
 
     private static string? ChatIdOf(JsonElement message)
     {

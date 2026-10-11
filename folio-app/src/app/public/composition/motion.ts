@@ -56,10 +56,19 @@ export class FolioMotion {
     this.stop();
     const win = this.document.defaultView;
     if (!win || typeof Element.prototype.animate !== 'function') return;
-    const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const query = win.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const reduced = query?.matches ?? false;
 
     const value = this.folioMotion();
     const specs = (Array.isArray(value) ? value : [value]) as (MotionSpec | null | undefined)[];
+    // A reader who turns reduced motion on mid-visit gets the fallback at once - a running or an
+    // in-view animation does not play on in full until something re-renders - and the spec back
+    // when it is turned off.
+    if (query && specs.some(s => !!s)) {
+      const changed = () => this.start();
+      query.addEventListener('change', changed);
+      this.teardown.push(() => query.removeEventListener('change', changed));
+    }
     for (const asked of specs) {
       const spec = asked ? (reduced ? asked.reducedMotionFallback ?? null : asked) : null;
       if (!spec || !spec.tracks?.length) continue;
@@ -319,7 +328,14 @@ function spring(s: Schemas['SpringDto']): string {
   return `linear(0, ${stops.slice(1).join(', ')})`;
 }
 
-/** Each target's delay: the stagger step times its rank in the order the owner chose. */
+/** The last rank that waits a step longer than the one before it: the sixth item, as the sheet staggers a list. */
+const STAGGER_STEPS = 5;
+
+/**
+ * Each target's delay: the stagger step times its rank in the order the owner chose - for the
+ * first six; the rest arrive with the sixth, so a long list does not keep the reader waiting for
+ * its tail.
+ */
 export function stagger(spec: MotionSpec, count: number): number[] {
   const s = spec.stagger;
   if (!s || count < 2) return Array.from({ length: count }, () => 0);
@@ -341,5 +357,5 @@ export function stagger(spec: MotionSpec, count: number): number[] {
     ranks = new Array<number>(count);
     keyed.forEach((k, position) => (ranks[k.i] = position));
   }
-  return ranks.map(r => Math.round(r * s.stepMs));
+  return ranks.map(r => Math.round(Math.min(r, STAGGER_STEPS) * s.stepMs));
 }

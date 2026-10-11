@@ -260,7 +260,8 @@ function toProblem(error: HttpErrorResponse) {
   const status = error.status;
   // A server fault's body is for the log, not the reader: its trace id is kept, its words are not.
   const own = body?.code && status > 0 && status < 500 && status !== 429 ? body : null;
-  const plain = status === 429 ? { code: 'rate.limited', ...tooManyForVisitor(error) } : sentenceFor(status);
+  // The limiter's own code is kept; only its sentence, written for a developer, is replaced.
+  const plain = status === 429 ? { code: body?.code ?? 'http.rate_limited', ...tooManyForVisitor(error) } : sentenceFor(status);
   const problem: ApiProblem = {
     status,
     title: own?.title ?? plain.title,
@@ -278,7 +279,7 @@ export function sentenceFor(status: number): { title: string; detail: string; co
     return { code: 'network.unavailable', title: 'The site could not be reached.', detail: 'Check the connection and try again.' };
   }
   if (status === 429) {
-    return { code: 'rate.limited', title: 'Too many requests at once.', detail: 'Wait a minute, then try again.' };
+    return { code: 'http.rate_limited', title: 'Too many requests at once.', detail: 'Wait a minute, then try again.' };
   }
   if (status >= 500) {
     return { code: 'server.error', title: 'Something went wrong on our side.', detail: 'It is not something you did. Try again in a moment.' };

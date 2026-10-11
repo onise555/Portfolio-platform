@@ -109,7 +109,7 @@ public static class ShareLinkEndpoints
         (http.Request.Headers["CF-IPCountry"].FirstOrDefault(),
          http.Request.Headers.Referer.FirstOrDefault());
 
-    private static IEndpointRouteBuilder MapVisitorRoutes(IEndpointRouteBuilder app, string prefix, string nameSuffix)
+    private static void MapVisitorRoutes(IEndpointRouteBuilder app, string prefix, string nameSuffix)
     {
         app.MapGet(prefix + "/{token}", async (string token,
             ICommandHandler<OpenShareLinkCommand, ShareLinkOpenedDto> h, HttpContext http, CancellationToken ct) =>
@@ -178,7 +178,5 @@ public static class ShareLinkEndpoints
             .Produces<WorkItemDto>(StatusCodes.Status200OK)
             .WithSummary("Reads an unpublished case study, which is what a draft state is for; "
                          + "the read is logged against the link as which piece was opened.");
-
-        return app;
     }
 }

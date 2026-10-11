@@ -83,7 +83,7 @@ public static class ReadsUseCaseTests
 
         var integrations = new Integrations();
         var site = new GetPublicSiteHandler(w.Settings, w.Portfolios, w.Media, new NoCheck(), integrations);
-        Check.True((await site.Handle(new GetPublicSiteQuery("reads"), default)).Value.CvByEmail == false,
+        Check.True(!(await site.Handle(new GetPublicSiteQuery("reads"), default)).Value.CvByEmail,
             "with no email configured the public site says the CV form cannot work");
         integrations.Email = true;
         Check.True((await site.Handle(new GetPublicSiteQuery("reads"), default)).Value.CvByEmail,

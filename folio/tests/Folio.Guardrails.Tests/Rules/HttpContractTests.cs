@@ -298,6 +298,25 @@ public static class HttpContractTests
             mistypedDetail?.Contains("'bio'", StringComparison.Ordinal) == true
                 ? "and names the member that was not recognised"
                 : $"and says only that the body could not be read - ({mistypedDetail})");
+        Check.True(mistypedDetail?.Contains("Folio.", StringComparison.Ordinal) == false,
+            $"in one sentence for the caller, never the C# type the body was read into ({mistypedDetail})");
+
+        // The refusals the framework makes before any handler runs carry a code too. They went
+        // out as a bare "Not Found" or "Unauthorized" with nothing to branch on: an id that is not
+        // a GUID (the route does not match), a method the address does not take, a body sent as
+        // text, and every owner route asked by nobody.
+        var notAnId = await client.GetAsync("/api/v1/work/not-an-id");
+        Check.True(notAnId.StatusCode == HttpStatusCode.NotFound && await CodeOf(notAnId) == "http.not_found",
+            $"an address no route answers is http.not_found ({(int)notAnId.StatusCode})");
+        var wrongMethod = await client.PatchAsync("/api/v1/portfolios", JsonContent.Create(new { }));
+        Check.True(wrongMethod.StatusCode == HttpStatusCode.MethodNotAllowed && await CodeOf(wrongMethod) == "http.method_not_allowed",
+            $"a method the address does not take is http.method_not_allowed ({(int)wrongMethod.StatusCode})");
+        var asText = await client.PostAsync("/api/v1/portfolios", new StringContent("slug=x", System.Text.Encoding.UTF8, "text/plain"));
+        Check.True(asText.StatusCode == HttpStatusCode.UnsupportedMediaType && await CodeOf(asText) == "request.unsupported_media_type",
+            $"a body in a format the route does not read is request.unsupported_media_type ({(int)asText.StatusCode})");
+        var nobody = await app.CreateClient().GetAsync("/api/v1/portfolios");
+        Check.True(nobody.StatusCode == HttpStatusCode.Unauthorized && await CodeOf(nobody) == "auth.required",
+            $"and an owner route asked by nobody is auth.required, with its sentence ({(int)nobody.StatusCode})");
 
         var robots = await client.GetAsync("/robots.txt");
         var robotsBody = await robots.Content.ReadAsStringAsync();
@@ -1085,7 +1104,7 @@ public static class HttpContractTests
         {
             var writer = snapshotScope.ServiceProvider
                 .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
-                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.WorkItemSnapshotWriter));
+                .Single(h => h is Folio.Infrastructure.Content.WorkItemSnapshotWriter);
 
             await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
             {
@@ -1347,7 +1366,7 @@ public static class HttpContractTests
             {
                 entries = new[]
                 {
-                    new { slug = "fullstack", title = "Fullstack developer", headline = "Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false },
+                    new { slug = "fullstack", title = "Fullstack developer", headline = (string?)"Backends in .NET, fronts in Angular.", disciplineIds = new[] { disciplineId }, isDefault = false },
                     new { slug = "everything", title = "Engineer and film-maker", headline = (string?)null, disciplineIds = new[] { disciplineId, disciplineId }, isDefault = false },
                 },
             });
@@ -1847,7 +1866,7 @@ public static class HttpContractTests
         {
             var writer = themeSnapshotScope.ServiceProvider
                 .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
-                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.ThemeSnapshotWriter));
+                .Single(h => h is Folio.Infrastructure.Content.ThemeSnapshotWriter);
 
             await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
             {
@@ -2415,7 +2434,7 @@ public static class HttpContractTests
             $"/s/{tailoredLink!.Token}/work");
 
         Check.True(throughLink!.Any(w => w.Slug == "a-different-project"),
-            $"the practice it is about is there ({throughLink.Count} item(s))");
+            $"the practice it is about is there ({throughLink!.Count} item(s))");
 
         Check.True(throughLink.All(w => w.Slug != "subtitle-translator"),
             "and the one it is not about is absent - which the public page would never do");
@@ -3017,14 +3036,14 @@ public static class HttpContractTests
             bool readableById = true,
             bool needsIfMatch = false)
         {
-            var created = await client.PostAsJsonAsync(createPath, createBody);
-            if (created.StatusCode != HttpStatusCode.Created)
+            var answer = await client.PostAsJsonAsync(createPath, createBody);
+            if (answer.StatusCode != HttpStatusCode.Created)
             {
-                failures.Add($"{what} create -> {(int)created.StatusCode} {await CodeOf(created)}");
+                failures.Add($"{what} create -> {(int)answer.StatusCode} {await CodeOf(answer)}");
                 return;
             }
 
-            var id = await created.Content.ReadFromJsonAsync<Guid>();
+            var id = await answer.Content.ReadFromJsonAsync<Guid>();
             var path = singlePath(id);
 
             if (readableById)
@@ -3036,15 +3055,15 @@ public static class HttpContractTests
             var edit = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(updateBody) };
             if (needsIfMatch) edit.Headers.TryAddWithoutValidation("If-Match", "*");
 
-            var updated = await client.SendAsync(edit);
-            if (!updated.IsSuccessStatusCode)
-                failures.Add($"{what} update -> {(int)updated.StatusCode} {await CodeOf(updated)}");
+            var revised = await client.SendAsync(edit);
+            if (!revised.IsSuccessStatusCode)
+                failures.Add($"{what} update -> {(int)revised.StatusCode} {await CodeOf(revised)}");
 
-            var deleted = await client.DeleteAsync(path);
-            if (!deleted.IsSuccessStatusCode)
-                failures.Add($"{what} delete -> {(int)deleted.StatusCode} {await CodeOf(deleted)}");
+            var deletion = await client.DeleteAsync(path);
+            if (!deletion.IsSuccessStatusCode)
+                failures.Add($"{what} delete -> {(int)deletion.StatusCode} {await CodeOf(deletion)}");
 
-            // Gone means gone. A delete that answered 204 and left the row would pass every check
+            // Gone means deletion. A delete that answered 204 and left the row would pass every check
             // above and be the worst of the four to discover later.
             if (readableById)
             {
@@ -3476,9 +3495,9 @@ public static class HttpContractTests
         {
             var start = index * partBytes;
             var length = Math.Min(partBytes, wholeFile.Length - start);
-            var content = new ByteArrayContent(wholeFile, start, length);
-            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
-            return await client.PutAsync($"/api/v1/media/uploads/{uploadId}/parts/{index}", content);
+            var part = new ByteArrayContent(wholeFile, start, length);
+            part.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            return await client.PutAsync($"/api/v1/media/uploads/{uploadId}/parts/{index}", part);
         }
         var lastFirst = await SendPart(1);
         Check.True(lastFirst.IsSuccessStatusCode, $"the last part may arrive first ({(int)lastFirst.StatusCode} {await CodeOf(lastFirst)})");
@@ -4469,7 +4488,7 @@ public static class HttpContractTests
 
             if (kindHandler is null) return null;
 
-            var sentBefore = app.Telegram.Sent.Count;
+            var sentEarlier = app.Telegram.Sent.Count;
 
             await kindHandler.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
             {
@@ -4479,7 +4498,7 @@ public static class HttpContractTests
                 OccurredAt = DateTimeOffset.UtcNow,
             }, CancellationToken.None);
 
-            return app.Telegram.Sent.Count > sentBefore ? app.Telegram.Sent[^1].Html : null;
+            return app.Telegram.Sent.Count > sentEarlier ? app.Telegram.Sent[^1].Html : null;
         }
 
         var portfolioRef = new Folio.Domain.Common.PortfolioId(portfolioId);
@@ -4516,7 +4535,7 @@ public static class HttpContractTests
         {
             var writer = portfolioSnapshot.ServiceProvider
                 .GetServices<Folio.Infrastructure.Outbox.IOutboxMessageHandler>()
-                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.PortfolioSnapshotWriter));
+                .Single(h => h is Folio.Infrastructure.Content.PortfolioSnapshotWriter);
 
             await writer.Handle(new Folio.Infrastructure.Outbox.OutboxMessage
             {
@@ -4565,7 +4584,7 @@ public static class HttpContractTests
             $"/api/v1/portfolios/{portfolioId}/work/bin");
 
         Check.True(bin!.Any(b => b.Id == otherItemId),
-            $"while the owner can still find it in the bin ({bin.Count} item(s))");
+            $"while the owner can still find it in the bin ({bin!.Count} item(s))");
 
         Check.True(bin.First(b => b.Id == otherItemId).DeletedAt is not null,
             "with the date it went in, which is what somebody restoring is actually looking for");
@@ -4993,6 +5012,8 @@ public static class HttpContractTests
         var refused = await client.SendAsync(reused);
         Check.True(refused.StatusCode == HttpStatusCode.UnprocessableEntity,
             $"the same key with a different body is refused ({(int)refused.StatusCode})");
+        Check.True(await CodeOf(refused) == "idempotency.key_reused",
+            "with a code a client can branch on - it went out with none, its code only in the title");
         Check.True(await CountRedirects(client, portfolioId) == beforeRetry + 1,
             "and the refusal created nothing");
 
@@ -5006,8 +5027,10 @@ public static class HttpContractTests
 
         var empty = Post($"/api/v1/portfolios/{portfolioId}/redirects",
             new { fromPath = "/blank-key", toPath = "/work", statusCode = 301 }, "   ");
-        Check.True((await client.SendAsync(empty)).StatusCode == HttpStatusCode.BadRequest,
+        var blank = await client.SendAsync(empty);
+        Check.True(blank.StatusCode == HttpStatusCode.BadRequest,
             "a blank idempotency key is refused rather than ignored");
+        Check.True(await CodeOf(blank) == "idempotency.key_invalid", "as idempotency.key_invalid");
 
         await AVisitIsCountedAndTheVisitorIsNot(app, client, visitor, portfolioId);
 
@@ -5152,17 +5175,6 @@ public static class HttpContractTests
                    && corpus.Contains("## Threads {#threads}", StringComparison.Ordinal),
             "under section headings an agent can navigate by");
     }
-
-    /// <summary>
-    /// The count the request reported, or -1 if it reported none. Never throws: a route that
-    /// forgot the header is a finding, not a crash.
-    /// </summary>
-
-
-    private sealed record OwnerPortfolioRow(OwnerContentRow Content);
-    private sealed record OwnerContentRow(ContactRow? Contact);
-    private sealed record ContactRow(string Email, IReadOnlyList<SocialRow>? Socials);
-    private sealed record SocialRow(string Kind, string? Label, string Url);
 
     /// <summary>
     /// Turning two-factor on makes signing in need the code.
@@ -5946,7 +5958,7 @@ public static class HttpContractTests
         Check.True(system.IsSuccessStatusCode, $"the redirects slug changes wrote can be read ({(int)system.StatusCode})");
         var written = await system.Content.ReadFromJsonAsync<List<SystemRedirectRow>>();
         Check.True(written!.All(r => r.Kind is "Portfolio" or "WorkItem" && r.FromPath != r.ToPath),
-            $"each one says what it is and where it leads ({written.Count})");
+            $"each one says what it is and where it leads ({written!.Count})");
 
         Check.Section("HTTP / the owner's list carries SEO; the public card does not");
 
@@ -6085,7 +6097,7 @@ public static class HttpContractTests
             $"every practice once is accepted ({(int)reordered.StatusCode} {await CodeOf(reordered)})");
 
         var after = await client.GetFromJsonAsync<List<DisciplineOrderRow>>("/api/v1/disciplines");
-        Check.True(after!.OrderBy(d => d.Order).Select(d => d.Order).SequenceEqual(Enumerable.Range(0, after.Count))
+        Check.True(after!.OrderBy(d => d.Order).Select(d => d.Order).SequenceEqual(Enumerable.Range(0, after!.Count))
                    && after.OrderBy(d => d.Order).Select(d => d.Id).SequenceEqual(ordered),
             "and the orders become 0, 1, 2… in the order given");
     }
@@ -6412,10 +6424,10 @@ public static class HttpContractTests
         // to present - not what an existing one already holds.
         async Task<HttpResponseMessage> SignIn(string? code)
         {
-            var fresh = app.CreateDefaultClient(new DoubleSubmitHandler());
-            fresh.BaseAddress = new Uri("http://localhost");
+            var newcomer = app.CreateDefaultClient(new DoubleSubmitHandler());
+            newcomer.BaseAddress = new Uri("http://localhost");
 
-            return await fresh.PostAsJsonAsync("/api/v1/auth/login",
+            return await newcomer.PostAsJsonAsync("/api/v1/auth/login",
                 // Not the password this walkthrough opened with: an earlier section changes
                 // the owner's own password, and this sequence runs after it.
                 new { email = "owner@example.com", password = "a-longer-password-than-before", code });
@@ -6780,7 +6792,7 @@ public static class HttpContractTests
                     new
                     {
                         role = "Gameplay programmer", company = "A studio",
-                        start = "2021-01-01", end = "2022-12-01",
+                        start = "2021-01-01", end = (string?)"2022-12-01",
                         summary = "Systems work on a shipped title.",
                         type = "Contract", highlights = Array.Empty<string>(),
                         companyUrl = (string?)null,
@@ -7293,6 +7305,8 @@ public static class HttpContractTests
         }
 
         Check.Section("HTTP / the live stream carries a batch within a second");
+
+        await AStreamEndsQuietlyWhenItsReaderLeaves();
 
         Check.True((await visitor.GetAsync($"/api/v1/portfolios/{portfolioId}/visits/stream")).StatusCode
                    == HttpStatusCode.Unauthorized, "a stranger cannot open the stream");
@@ -8489,7 +8503,7 @@ public static class HttpContractTests
                 .ToList();
 
             await handlers
-                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.WorkItemSnapshotWriter))
+                .Single(h => h is Folio.Infrastructure.Content.WorkItemSnapshotWriter)
                 .Handle(new Folio.Infrastructure.Outbox.OutboxMessage
                 {
                     MessageId = Guid.NewGuid(),
@@ -8503,7 +8517,7 @@ public static class HttpContractTests
                 }, CancellationToken.None);
 
             await handlers
-                .Single(h => h.GetType() == typeof(Folio.Infrastructure.Content.PortfolioSnapshotWriter))
+                .Single(h => h is Folio.Infrastructure.Content.PortfolioSnapshotWriter)
                 .Handle(new Folio.Infrastructure.Outbox.OutboxMessage
                 {
                     MessageId = Guid.NewGuid(),
@@ -8731,4 +8745,44 @@ public static class HttpContractTests
             t.IsClass && t != typeof(string) && t.Namespace?.StartsWith("Folio.", StringComparison.Ordinal) == true;
     }
 
+    /// <summary>
+    /// A reader who closes the tab between two pulses. The enumeration is still waiting for the
+    /// next one when the request ends, and an async iterator refuses to be disposed mid-wait - so
+    /// every closed tab used to end as NotSupportedException in the error log. The stream now
+    /// stops its own enumeration first; leaving is the normal end and must throw nothing.
+    /// </summary>
+    private static async Task AStreamEndsQuietlyWhenItsReaderLeaves()
+    {
+        await using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        using var leaving = new CancellationTokenSource();
+        var context = new DefaultHttpContext { RequestServices = services, RequestAborted = leaving.Token };
+        context.Response.Body = new MemoryStream();
+
+        var stream = new EventStreamResult<int>(NothingYet(), "visit", TimeSpan.FromMinutes(1));
+        var running = stream.ExecuteAsync(context);
+        await Task.Delay(100);
+        await leaving.CancelAsync();
+
+        Exception? thrown = null;
+        try
+        {
+            await running;
+        }
+        catch (Exception e)
+        {
+            thrown = e;
+        }
+
+        Check.True(thrown is null,
+            thrown is null
+                ? "a stream whose reader leaves between two pulses ends without an exception"
+                : $"a stream whose reader left ended in {thrown.GetType().Name}: {thrown.Message}");
+
+        static async IAsyncEnumerable<int> NothingYet(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
+    }
 }

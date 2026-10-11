@@ -63,7 +63,7 @@ public sealed class GetMyAccountHandler : IQueryHandler<GetMyAccountQuery, Accou
 
     public async Task<Result<AccountDto>> Handle(GetMyAccountQuery q, CancellationToken ct)
     {
-        var actor = await UserAccess.RequireActiveUser(_users, q.ActorId, ct);
+        var actor = await UserAccess.RequireSelf(_users, q.ActorId, ct);
         return actor.IsFailure
             ? Result<AccountDto>.Fail(actor.Error)
             : Result<AccountDto>.Ok(EngagementProjection.ToAccount(actor.Value));

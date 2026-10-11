@@ -2,6 +2,7 @@ using System.Text;
 using Folio.Application.Contracts;
 using Folio.Application.Feedbacks;
 using Folio.Application.Media;
+using Folio.Application.Notifications;
 using Folio.Application.Portfolios;
 using Folio.Application.Work;
 using Folio.Domain.Common;
@@ -126,6 +127,30 @@ public static class CollaboratorUseCaseTests
             new CreatePortfolioCommand(helper.Id.Value, "nino", "Nino", null, "nino@example.com"), default),
             "portfolio.collaborator_owns_none", "a Collaborator keeps no portfolio of their own");
 
+        // Doors that only asked for an active account, so a Collaborator walked through them:
+        // found by calling every route as one (tools/verify/api-sweep.py).
+        Check.Fails(await new ListMediaCollectionsHandler(w.Collections, w.Users).Handle(
+            new ListMediaCollectionsQuery(helper.Id.Value), default),
+            "user.collaborator_forbidden", "collections reach published pages, so they are the owner's");
+        Check.Fails(await new CreateMediaCollectionHandler(w.Collections, w.Users, w.Uow).Handle(
+            new CreateMediaCollectionCommand(helper.Id.Value, "Boards", "Board", null), default),
+            "user.collaborator_forbidden", "and a Collaborator does not start one");
+        Check.Fails(await new ListSuppressionsHandler(new NoSuppressions(), w.Users, w.Clock).Handle(
+            new ListSuppressionsQuery(helper.Id.Value), default),
+            "user.collaborator_forbidden", "the addresses the site stopped writing to are visitors' data");
+        Check.Fails(await new SuppressAddressHandler(new NoSuppressions(), w.Users, w.Uow, w.Clock).Handle(
+            new SuppressAddressCommand(helper.Id.Value, "someone@example.com", "Manual", null), default),
+            "user.collaborator_forbidden", "nor can one stop the site writing to somebody");
+        Check.Fails(await new LiftSuppressionHandler(new NoSuppressions(), w.Users, w.Uow).Handle(
+            new LiftSuppressionCommand(helper.Id.Value, "someone@example.com"), default),
+            "user.collaborator_forbidden", "or let it write again");
+        Check.Fails(await new CreateMediaAssetHandler(w.Media, w.Users, w.Uow).Handle(
+            new CreateMediaAssetCommand(helper.Id.Value, "Image", "elsewhere/cover.png", "A cover", 10, 10), default),
+            "user.forbidden", "registering a stored file is the administrator's: it can name any file on the disk");
+        Check.Fails(await new CreateMediaAssetHandler(w.Media, w.Users, w.Uow).Handle(
+            new CreateMediaAssetCommand(plainOwner.Id.Value, "Image", "elsewhere/cover.png", "A cover", 10, 10), default),
+            "user.forbidden", "an owner who is not an administrator cannot either");
+
         Check.Section("Roles / when they stop helping");
 
         var remove = new RemovePortfolioCollaboratorHandler(w.Portfolios, w.Uow, w.Versions, w.Preconditions);
@@ -149,5 +174,16 @@ public static class CollaboratorUseCaseTests
         w.Users.Items[suspended.Id] = suspended;
         Check.Fails(await add.Handle(Add(owner.Id.Value, "suspended@example.com"), default),
             "portfolio.collaborator_inactive", "a suspended account cannot be let in");
+    }
+
+    private sealed class NoSuppressions : Application.Abstractions.IEmailSuppressionRepository
+    {
+        public Task<Domain.Notifications.EmailSuppression?> ByAddress(string address, CancellationToken ct) =>
+            Task.FromResult<Domain.Notifications.EmailSuppression?>(null);
+
+        public Task<IReadOnlyList<Domain.Notifications.EmailSuppression>> List(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Domain.Notifications.EmailSuppression>>(Array.Empty<Domain.Notifications.EmailSuppression>());
+
+        public void Add(Domain.Notifications.EmailSuppression suppression) { }
     }
 }

@@ -20,7 +20,7 @@ namespace Folio.Infrastructure.Notifications;
 /// before this is ever queued (<c>AnswerFeedbackHandler</c>); one configured since and broken
 /// now is what the retries and the parked state are for.</para>
 /// </summary>
-public sealed class FeedbackAnswerEmailHandler : IOutboxMessageHandler
+public sealed partial class FeedbackAnswerEmailHandler : IOutboxMessageHandler
 {
     private const int QuoteLength = 300;
 
@@ -37,6 +37,9 @@ public sealed class FeedbackAnswerEmailHandler : IOutboxMessageHandler
     }
 
     public string EventType => nameof(FeedbackAnswered);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[Ⴀ-ჿ]", System.Text.RegularExpressions.RegexOptions.None, 1000)]
+    private static partial System.Text.RegularExpressions.Regex Georgian();
 
     public async Task Handle(OutboxMessage message, CancellationToken ct)
     {
@@ -73,7 +76,11 @@ public sealed class FeedbackAnswerEmailHandler : IOutboxMessageHandler
 
         var body = $"{answered.AuthorName},\n\n{answered.Body}\n\n{signature}{quote}";
 
-        var sent = await email.Send(answered.To, $"A reply from {signature}", body, ct);
+        // The conversation's language is the one the owner answered in: a note written and
+        // answered in Georgian is not headed by an English line.
+        var subject = Georgian().IsMatch(answered.Body) ? $"პასუხი: {signature}" : $"A reply from {signature}";
+
+        var sent = await email.Send(answered.To, subject, body, ct);
 
         if (sent.IsFailure)
             throw new InvalidOperationException(

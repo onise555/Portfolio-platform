@@ -18,12 +18,8 @@ public static class ApiResults
     public static IResult NoContent(Result result) =>
         result.IsSuccess ? Results.NoContent() : Problem(result.Error);
 
-    public static IResult Unauthorized() =>
-        Results.Problem(
-            title: "Authentication required.",
-            detail: "This endpoint requires an authenticated owner.",
-            statusCode: StatusCodes.Status401Unauthorized,
-            extensions: Extensions("auth.required"));
+    /// <summary>The catalogue's own auth.required, so the refusal reads the same from every route.</summary>
+    public static IResult Unauthorized() => Problem(Application.Common.ApplicationErrors.AuthRequired);
 
     public static IResult Problem(Error error) =>
         Results.Problem(
@@ -66,6 +62,17 @@ public static class ApiResults
         // say who they are, which is what the status means; the suffix convention has no word
         // for it because every other refusal here is about a session.
         "telegram.webhook_refused" or "ops.webhook_refused" => StatusCodes.Status401Unauthorized,
+
+        // The refusals the HTTP layer makes before a use case runs (HttpErrors), each with the
+        // status HTTP has for it: a token the double-submit check turned back is a refusal of who
+        // is asking, an edit without If-Match is missing its precondition, a reused idempotency
+        // key names a request the server cannot process as asked, and an address or a format the
+        // route does not take is said with the status that names exactly that.
+        "auth.csrf" => StatusCodes.Status403Forbidden,
+        "concurrency.if_match_required" => StatusCodes.Status428PreconditionRequired,
+        "idempotency.key_reused" => StatusCodes.Status422UnprocessableEntity,
+        "http.method_not_allowed" => StatusCodes.Status405MethodNotAllowed,
+        "request.unsupported_media_type" => StatusCodes.Status415UnsupportedMediaType,
 
         // Matched on the end of the reason rather than the whole of it, so a compound reason
         // lands where its suffix says. `work.block_not_found` answered 400 while the convention
@@ -125,6 +132,12 @@ public static class ApiResults
         StatusCodes.Status409Conflict => "Conflict.",
         StatusCodes.Status503ServiceUnavailable => "Temporarily unavailable.",
         StatusCodes.Status429TooManyRequests => "Too many requests.",
+        StatusCodes.Status401Unauthorized => "Authentication required.",
+        StatusCodes.Status405MethodNotAllowed => "Method not allowed.",
+        StatusCodes.Status412PreconditionFailed => "Changed since it was read.",
+        StatusCodes.Status415UnsupportedMediaType => "Unsupported format.",
+        StatusCodes.Status422UnprocessableEntity => "Cannot be processed.",
+        StatusCodes.Status428PreconditionRequired => "Precondition required.",
         _ => "Invalid request."
     };
 

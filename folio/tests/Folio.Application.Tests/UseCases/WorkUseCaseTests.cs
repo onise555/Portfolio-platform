@@ -153,7 +153,7 @@ public static class WorkUseCaseTests
         // took fourteen attempts on a named model.
         Check.True(visitorHeld.Iterations == 14 && visitorHeld.Model == "Midjourney",
             "but keeps its iteration count and its model - withheld is not the same as absent");
-        Check.True(visitorHeld.IsPublic == false, "and says of itself that it is withheld");
+        Check.True(!visitorHeld.IsPublic, "and says of itself that it is withheld");
 
         var visitorOpen = visitorSteps.Single(x => x.Order == 0);
         Check.True(visitorOpen.Prompt == "A lighthouse keeper who stops keeping it."
