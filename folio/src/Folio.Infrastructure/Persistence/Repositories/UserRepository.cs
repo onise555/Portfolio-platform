@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Users;
@@ -52,17 +53,32 @@ public sealed class UserRepository : IUserRepository
     /// rather than a join table: a person has a handful of passkeys, the lookup happens once per
     /// sign-in, and a projection table would be a second thing to keep in step for no gain.
     /// </summary>
-    public async Task<User?> ByPasskey(byte[] credentialId, CancellationToken ct)
+    public async Task<User?> ByPasskey(byte[] credentialId, CancellationToken ct) =>
+        (await HoldingPasskey(_db, credentialId, ct)).FirstOrDefault();
+
+    /// <summary>
+    /// Every account that holds this credential, for the sign-in above and for the ceremony's
+    /// check that a new credential is nobody's yet.
+    ///
+    /// The passkeys are one converted column (<c>_passkeys</c>, stored as <c>PasskeysJson</c>), so
+    /// LINQ cannot reach inside it: the column is read as text by name, the way
+    /// VisitTokenScrubber reads its JSON. What is looked for is the id as the serializer wrote it -
+    /// quoted, and with the escapes it uses ('+' is stored as +) - so a credential whose
+    /// base64 holds a '+' is found too. LIKE ignores case in both databases, so every candidate is
+    /// confirmed in memory against the real bytes: a sign-in must not run on "close".
+    /// </summary>
+    internal static async Task<List<User>> HoldingPasskey(FolioDbContext db, byte[] credentialId, CancellationToken ct)
     {
-        var encoded = Convert.ToBase64String(credentialId);
-
-        var candidates = await _db.Users
-            .Where(u => EF.Property<string>(u, "PasskeysJson").Contains(encoded))
+        var stored = JsonSerializer.Serialize(Convert.ToBase64String(credentialId));
+        var pattern = $"%{stored}%";
+        var ids = await db.Database
+            .SqlQuery<Guid>($"SELECT Id AS Value FROM Users WHERE PasskeysJson LIKE {pattern}")
             .ToListAsync(ct);
+        if (ids.Count == 0) return [];
 
-        // Confirmed in memory against the real bytes: the LIKE above can match a substring that
-        // happens to appear inside another credential, and a sign-in must not run on "close".
-        return candidates.FirstOrDefault(u => u.FindPasskey(credentialId) is not null);
+        var keys = ids.Select(id => new UserId(id)).ToList();
+        var candidates = await db.Users.Where(u => keys.Contains(u.Id)).ToListAsync(ct);
+        return candidates.Where(u => u.FindPasskey(credentialId) is not null).ToList();
     }
 
     public void Add(User user) => _db.Users.Add(user);

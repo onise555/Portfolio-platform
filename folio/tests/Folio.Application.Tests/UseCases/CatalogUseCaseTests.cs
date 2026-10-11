@@ -251,7 +251,7 @@ public static class CatalogUseCaseTests
         await new SuspendUserHandler(w.Users, w.Uow)
             .Handle(new SuspendUserCommand(owner, collaborator.Value, "locked"), default);
         Check.Fails(await signIn.Handle(new SignInCommand("mate@example.com", "another-long-password"), default),
-            "auth.invalid_credentials", "a suspended account cannot sign in");
+            "user.suspended", "a suspended account cannot sign in, and with the right password is told why");
         await new ReactivateUserHandler(w.Users, w.Uow)
             .Handle(new ReactivateUserCommand(owner, collaborator.Value), default);
 

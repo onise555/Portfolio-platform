@@ -109,8 +109,9 @@ export class AdminApi {
     return this.http.get<WorkItem>(`${this.base}/work/${id}`).pipe(catchError(toProblem));
   }
 
-  createWork(portfolioId: string, body: CreateWork): Observable<WorkItem> {
-    return this.http.post<WorkItem>(`${this.base}/portfolios/${portfolioId}/work`, body).pipe(catchError(toProblem));
+  /** Answers the new piece's id (201, Location /api/v1/work/{id}); the piece itself is read after. */
+  createWork(portfolioId: string, body: CreateWork): Observable<string> {
+    return this.http.post<string>(`${this.base}/portfolios/${portfolioId}/work`, body).pipe(catchError(toProblem));
   }
 
   updateBasics(id: string, body: WorkBasics): Observable<void> {

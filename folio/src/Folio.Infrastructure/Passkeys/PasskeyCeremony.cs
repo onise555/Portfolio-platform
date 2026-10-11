@@ -5,6 +5,7 @@ using Folio.Application.Abstractions;
 using Folio.Domain.Common;
 using Folio.Domain.Users;
 using Folio.Infrastructure.Persistence;
+using Folio.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -127,9 +128,7 @@ public sealed class PasskeyCeremony : IPasskeyCeremony
                 // Uniqueness across the whole system, not just this user: one credential
                 // answering for two accounts would make the sign-in lookup ambiguous.
                 IsCredentialIdUniqueToUserCallback = async (args, token) =>
-                    !await _db.Users.AnyAsync(
-                        u => EF.Property<string>(u, "PasskeysJson")
-                            .Contains(Convert.ToBase64String(args.CredentialId)), token),
+                    (await UserRepository.HoldingPasskey(_db, args.CredentialId, token)).Count == 0,
             }, ct);
 
             return Result<RegisteredCredential>.Ok(new RegisteredCredential(

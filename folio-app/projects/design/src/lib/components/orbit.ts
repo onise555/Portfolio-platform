@@ -597,20 +597,27 @@ export class Orbit {
   private startAngle = 0;
   private moved = false;
 
+  /**
+   * A press on the stage may become a drag. The pointer is captured only once it has moved: captured
+   * at once, a click on a card went to the stage instead - the browser sends the click where the
+   * pointer was captured - so a cover could be neither opened nor turned to with a mouse.
+   */
   onDown(e: PointerEvent): void {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     this.pointerId = e.pointerId;
     this.startX = e.clientX;
     this.startAngle = this.angle();
     this.moved = false;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   onMove(e: PointerEvent): void {
     if (this.pointerId !== e.pointerId) return;
     const dx = e.clientX - this.startX;
     if (!this.moved && Math.abs(dx) < 6) return;
-    if (!this.moved) { this.moved = true; this.dragging.set(true); this.interacted.set(true); }
+    if (!this.moved) {
+      this.moved = true; this.dragging.set(true); this.interacted.set(true);
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    }
     const width = (e.currentTarget as HTMLElement).clientWidth || 1;
     // Half a turn across the stage: a card-width of drag moves about one slot.
     this.angle.set(this.startAngle + (dx / width) * 180);

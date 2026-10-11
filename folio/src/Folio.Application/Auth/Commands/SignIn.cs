@@ -1,6 +1,8 @@
 using Folio.Application.Abstractions;
 using Folio.Application.Contracts;
+using Folio.Application.Common;
 using Folio.Domain.Common;
+using Folio.Domain.Users;
 
 namespace Folio.Application.Auth;
 
@@ -50,7 +52,8 @@ public sealed class SignInHandler
 
         var user = await _users.GetByEmail(email.Value.Value, ct);
 
-        if (user is null || !user.CanSignIn)
+        // A suspended account goes on to the password: see below, after it is checked.
+        if (user is null || user.PasswordHash is null || user.Status == UserStatus.Deleted)
         {
             // Spend the same work as a real verification so the response time says nothing.
             _hasher.Hash(c.Password ?? string.Empty);
@@ -76,6 +79,13 @@ public sealed class SignInHandler
 
             return Result<SignedInUserDto>.Fail(InvalidCredentials);
         }
+
+        // Only now, with the password right, is a suspension told apart from a wrong password -
+        // as the second factor is, and as a passkey sign-in tells it after the signature. Whoever
+        // knows the password learns nothing they could use, and the person the account belongs
+        // to is no longer sent to reset a password that was never the problem.
+        if (user.Status == UserStatus.Suspended)
+            return Result<SignedInUserDto>.Fail(ApplicationErrors.UserSuspended);
 
         if (verification == PasswordVerification.SuccessRehashNeeded)
         {

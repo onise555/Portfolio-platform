@@ -149,6 +149,8 @@ export class PasskeySignIn {
   private say(p: ApiProblem): string {
     if (p.status === 429) return p.detail ?? TOO_MANY;
     if (p.code === 'network.unavailable') return 'The server could not be reached. Check the connection and try again.';
+    // The same sentence the password form gives (login.ts), so the two ways in agree.
+    if (p.code === 'user.suspended') return 'This account is suspended. Ask the administrator of this site to let it back in.';
     return p.detail || p.title || 'That passkey was not accepted.';
   }
 }

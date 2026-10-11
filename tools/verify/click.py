@@ -35,11 +35,16 @@ DANGER = re.compile(
 
 HARNESS = r"""
 window.__errs = [];
-const __keep = (kind, msg) => window.__errs.push(kind + ': ' + String(msg).slice(0, 220));
+// A view transition skipped because the page is hidden (a headless window counts as hidden) is
+// logged by Angular in dev mode only (router: transition.ready.catch -> ngDevMode console.error);
+// a production build says nothing and the navigation completes. It is the harness, not the site.
+const __env = /Transition was aborted because of invalid state\. Document hidden/;
+const __keep = (kind, msg) => { if (!__env.test(String(msg))) window.__errs.push(kind + ': ' + String(msg).slice(0, 220)); };
 const __ce = console.error.bind(console);
 console.error = (...a) => { __keep('console', a.map(x => x && x.message ? x.message : x).join(' ')); __ce(...a); };
 window.addEventListener('error', e => __keep('error', e.message));
 window.addEventListener('unhandledrejection', e => __keep('rejection', e.reason && e.reason.message ? e.reason.message : e.reason));
+document.addEventListener('securitypolicyviolation', e => __keep('csp', e.effectiveDirective + ' refused ' + (e.blockedURI || 'inline')));
 window.print = () => { window.__printed = (window.__printed || 0) + 1; };
 window.open = (u) => { window.__opened = String(u); return null; };
 window.__mut = 0;
@@ -58,8 +63,14 @@ LIST = r"""(() => {
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
     if (cs(el).visibility === 'hidden' || cs(el).pointerEvents === 'none') continue;
     if (el.closest('[hidden], [inert], dialog:not([open])')) continue;
+    // Inside a closed <details> only its summary is on screen; Chrome still lays the rest out
+    // (content-visibility), so it has a box but nobody can press it.
+    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
     const href = el.getAttribute('href') || '';
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
+    // A skip link is there for the keyboard and shows only when focused; a button that has just
+    // done its job ("Email copied") is the same button a moment after it was pressed.
+    if (/(^|\s)(skip|folio-skip)/.test(el.className || '') || /^skip to/i.test(words(el)) || /copied$/i.test(words(el))) continue;
     const w = words(el);
     const tag = el.tagName.toLowerCase();
     let sig = tag + '|' + (el.getAttribute('role') || '') + '|' + w + '|' + href + '|' + (el.name || '') + '|' + (el.type || '');
@@ -80,6 +91,9 @@ FIND = r"""(sig) => {
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
     if (getComputedStyle(el).visibility === 'hidden' || getComputedStyle(el).pointerEvents === 'none') continue;
     if (el.closest('[hidden], [inert], dialog:not([open])')) continue;
+    // Inside a closed <details> only its summary is on screen; Chrome still lays the rest out
+    // (content-visibility), so it has a box but nobody can press it.
+    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
     const href = el.getAttribute('href') || '';
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
     let s = el.tagName.toLowerCase() + '|' + (el.getAttribute('role') || '') + '|' + words(el) + '|' + href + '|' + (el.name || '') + '|' + (el.type || '');
@@ -129,12 +143,19 @@ def main():
     if '--only' in args:
         only = args[args.index('--only') + 1].split(',')
     port = 9400 + shard + (50 if width < 768 else 0)
+    if '--port' in args:
+        port = int(args[args.index('--port') + 1])
 
     ch = Chrome(width=width, height=900, port=port)
     report, problems, pressed = [], 0, 0
     try:
         ch.set_width(width, 900, mobile=width < 768)
         ch.call('Page.addScriptToEvaluateOnNewDocument', source=HARNESS)
+        # A form the sweep typed into asks "Leave site?" on the next address, and a headless page
+        # waits on that dialog for ever. The question is the screens' own (flows.py checks it); here
+        # it is answered before it is asked: the first listener on the page stops the others.
+        ch.call('Page.addScriptToEvaluateOnNewDocument',
+                source="window.addEventListener('beforeunload', e => e.stopImmediatePropagation(), true);")
         ch.call('Browser.grantPermissions', permissions=['clipboardReadWrite', 'clipboardSanitizedWrite'], origin=APP)
         print('login', sweep.login(ch), flush=True)
         if only:
@@ -149,6 +170,7 @@ def main():
             routes = sweep.PUBLIC + sweep.ADMIN + details
             routes = [r for i, r in enumerate(routes) if i % shards == shard]
         chrome_done = set()
+        hrefs_done = set()
         for route in routes:
             ch.navigate(APP + route, 3.2)
             settle(ch)
@@ -161,6 +183,10 @@ def main():
                         continue
                     if it['chrome'] and it['sig'] in chrome_done:
                         done.add(it['sig']); continue
+                    # An address pressed once is pressed: where every link leads is func.py's check,
+                    # and the press itself - the router taking it - does not change with the page it is on.
+                    if it['href'] and not it['href'].startswith('#') and it['href'] in hrefs_done:
+                        done.add(it['sig']); continue
                     if (DANGER.search(it['words']) and not it['href']) or 'logout' in it['href'] or it['type'] == 'radio':
                         done.add(it['sig']); skipped.append(it['words']); continue
                     todo = it
@@ -170,6 +196,8 @@ def main():
                 done.add(todo['sig'])
                 if todo['chrome']:
                     chrome_done.add(todo['sig'])
+                if todo['href']:
+                    hrefs_done.add(todo['href'])
                 before = json.loads(ch.evaluate(STATE))
                 at = ch.evaluate('(' + FIND + ')(' + json.dumps(todo['sig']) + ')')
                 if not at:

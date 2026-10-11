@@ -57,15 +57,17 @@ export interface RingItem {
       [attr.aria-label]="label()"
       tabindex="0"
       (keydown)="onKey($event)"
-      (pointerdown)="onDown($event)"
-      (pointermove)="onMove($event)"
-      (pointerup)="onUp()"
-      (pointercancel)="onUp()"
       (mouseenter)="hovered.set(true)"
       (mouseleave)="hovered.set(false)"
       (focusin)="focused.set(true)"
       (focusout)="focused.set(false)">
-      <div class="ring__stage">
+      <!-- The wheel is what turns under a drag; the caption below it, with its buttons and its way
+           in, is never part of one, so a press there is only ever a press. -->
+      <div class="ring__stage"
+           (pointerdown)="onDown($event)"
+           (pointermove)="onMove($event)"
+           (pointerup)="onUp()"
+           (pointercancel)="onUp()">
         <div class="ring__wheel">
           @for (it of items(); track it.id; let k = $index) {
             <a
@@ -332,25 +334,33 @@ export class Ring {
     if (event.key === 'ArrowRight') { event.preventDefault(); this.step(1); }
   }
 
+  /**
+   * A press on the wheel may become a drag. The pointer is captured only once it has moved: captured
+   * at once, every click under it - a cover, the way in - went to the wheel instead of the thing
+   * pressed, because a browser sends the click where the pointer was captured.
+   */
   onDown(event: PointerEvent): void {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     this.down = { x: event.clientX, rot: this.rot(), id: event.pointerId };
     this.moved = false;
-    this.dragging.set(true);
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.stop();
   }
 
   onMove(event: PointerEvent): void {
     if (!this.down) return;
     const dx = event.clientX - this.down.x;
-    if (Math.abs(dx) > 4) this.moved = true;
-    this.rot.set(this.down.rot + dx * 0.35);
+    if (!this.moved && Math.abs(dx) > 4) {
+      this.moved = true;
+      this.dragging.set(true);
+      (event.currentTarget as HTMLElement).setPointerCapture?.(this.down.id);
+    }
+    if (this.moved) this.rot.set(this.down.rot + dx * 0.35);
   }
 
   onUp(): void {
     if (!this.down) return;
     this.down = null;
+    if (!this.moved) { this.start(); return; }
     this.dragging.set(false);
     // Settle on the nearest cover.
     const step = this.step$();

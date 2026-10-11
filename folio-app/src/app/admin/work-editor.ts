@@ -257,7 +257,8 @@ type Note = { text: string; bad: boolean };
                       <p class="rail__p">Handed over as ready, {{ since(w.readyAt) }}.</p>
                       <button class="button button--quiet button--small" type="button" (click)="handOver(false)" [disabled]="busy()">Send it back</button>
                     }
-                    <p class="rail__p">Not on the site yet. It needs a cover and a block.</p>
+                    <p class="rail__p">{{ needsLine(w) }}</p>
+                    @if (!w.facets.length) { <button class="link" type="button" (click)="show('facets')">Choose what kind of work it is</button> }
                     <folio-work-schedule [item]="w" (saved)="refresh()" />
                   }
                 </section>
@@ -668,11 +669,11 @@ export class WorkEditor {
         this.basicsNote.set({ text: 'Saved.', bad: false });
       } else {
         if (!portfolio) throw { title: 'There is no portfolio to add the piece to yet.' };
-        const created = await firstValueFrom(this.api.createWork(portfolio.id, {
+        const id = await firstValueFrom(this.api.createWork(portfolio.id, {
           title: v.title, summary: v.summary, slug: v.slug, start: v.start, end: v.end || null, disciplineIds: [...this.chosen()]
         }));
         this.basics.reset();
-        await this.router.navigate(['/admin/work', created.id]);
+        await this.router.navigate(['/admin/work', id]);
       }
     });
   }
@@ -756,7 +757,28 @@ export class WorkEditor {
   async publish(): Promise<void> {
     const w = this.item();
     if (!w) return;
-    await this.run(this.note, async () => { await firstValueFrom(this.api.publish(w.id)); await this.load(w.id, { basics: true, blocks: true }); this.ok('Published. It is on the site now.'); });
+    await this.run(this.note, async () => {
+      try {
+        await firstValueFrom(this.api.publish(w.id));
+      } catch (e) {
+        // The one rule a person cannot see from the Content tab: the kind of work lives under Facets.
+        if ((e as ApiProblem).code === 'work.facet_required') {
+          this.show('facets');
+          throw { title: 'Choose what kind of work it is first - a piece is published under at least one kind.' };
+        }
+        throw e;
+      }
+      await this.load(w.id, { basics: true, blocks: true });
+      this.ok('Published. It is on the site now.');
+    });
+  }
+
+  /** What publishing still waits for - WorkItem.Publish asks for a cover, a block and a kind - in the rail's words. */
+  needsLine(w: WorkItem): string {
+    const missing = [!w.coverImageId && 'a cover', !w.blocks.length && 'a block of content', !w.facets.length && 'its kind of work'].filter((x): x is string => !!x);
+    if (!missing.length) return 'Not on the site yet. It has what publishing needs: a cover, content and its kind.';
+    const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`;
+    return `Not on the site yet. To publish it still needs ${list}.`;
   }
 
   async unpublish(): Promise<void> {

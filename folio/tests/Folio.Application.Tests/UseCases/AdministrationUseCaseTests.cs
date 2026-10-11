@@ -23,6 +23,24 @@ public static class AdministrationUseCaseTests
         await RetryingAnOutboxMessage(w);
         await TheAccountLooksAfterItself(w);
         await SigningOutEverywhere(w);
+        await SigningInWhileSuspended(w);
+    }
+
+    private static async Task SigningInWhileSuspended(TestWorld w)
+    {
+        Check.Section("Users / a suspended account is told so, once its password is right");
+
+        var held = Some.User().WithEmail("suspended-person@example.com").Build();
+        w.Users.Items[held.Id] = held;
+        held.SetPassword(PasswordHash.FromHashed(w.Hasher.Hash("suspended-password-long")).Value, w.Clock);
+        Check.Ok(held.Suspend("a pause the test makes"), "the account is suspended");
+
+        var signIn = new SignInHandler(w.Users, w.Hasher, w.Uow, w.Clock);
+        Check.Fails(await signIn.Handle(new SignInCommand("suspended-person@example.com", "not-the-password"), default),
+            "auth.invalid_credentials", "a wrong password hears what any wrong password hears - nothing about the account");
+        Check.Fails(await signIn.Handle(new SignInCommand("suspended-person@example.com", "suspended-password-long"), default),
+            "user.suspended", "the right one hears that the account is suspended, not that the password is wrong");
+        Check.True(held.LastSignInAt is null, "and nothing signed in");
     }
 
     private static async Task SigningOutEverywhere(TestWorld w)

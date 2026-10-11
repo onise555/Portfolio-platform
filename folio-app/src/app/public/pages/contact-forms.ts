@@ -372,8 +372,15 @@ export class ContactForms {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly beacon = inject(VisitBeacon);
   readonly site = inject(SiteStore);
-  /** When this page put the forms in front of the reader; the API refuses a send under two seconds later. */
-  private readonly openedAt = new Date().toISOString();
+  /**
+   * When the reader arrived, which the API's timing check measures from: a send under two seconds
+   * later is a script's. The page that holds the forms says (`since`), because the CV form is only
+   * made when it is opened, and a quick person with autofill - open, fill, send - could otherwise
+   * come in under two seconds from that and be told they look automated.
+   */
+  readonly since = input<string | null>(null);
+  private readonly made = new Date().toISOString();
+  private openedAt(): string { return this.since() ?? this.made; }
   /** The forms begun on this page and not yet sent. */
   private readonly begun = new Set<'note' | 'cv'>();
   private readonly sent = new Set<'note' | 'cv'>();
@@ -564,7 +571,7 @@ export class ContactForms {
       // Which face it is about - only the plain note asks, and only an owner with more than one.
       face: this.plain() && this.faces().length > 1 ? v.face || null : null,
       website: v.website || null,
-      formOpenedAt: this.openedAt,
+      formOpenedAt: this.openedAt(),
       turnstileToken: this.noteToken()
     }).subscribe({
       next: () => {
@@ -594,7 +601,7 @@ export class ContactForms {
       name: v.name.trim() || null,
       context: v.context.trim() || null,
       website: v.website || null,
-      formOpenedAt: this.openedAt,
+      formOpenedAt: this.openedAt(),
       turnstileToken: this.cvToken()
     }).subscribe({
       next: () => {

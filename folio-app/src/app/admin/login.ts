@@ -288,6 +288,10 @@ export class AdminLogin {
         this.refused.set(true);
         this.fail('That email and password do not match.');
         return;
+      case 'user.suspended':
+        // Said only once the password (or the passkey) was right: a new password would not help.
+        this.fail('This account is suspended. Ask the administrator of this site to let it back in.');
+        return;
     }
     this.fail(p.status === 429 ? p.detail ?? TOO_MANY
       : p.code === 'network.unavailable' ? 'The server could not be reached. Check the connection and try again.'

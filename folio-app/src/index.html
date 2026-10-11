@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Noto+Sans+Georgian:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
 </head>
 <body>
-  <app-root></app-root>
+  <!-- ngCspNonce: the server puts this response's nonce here (server.ts), and Angular then loads
+       the stylesheet with a script carrying it rather than an onload attribute a CSP refuses. -->
+  <app-root ngCspNonce="FOLIO_CSP_NONCE"></app-root>
 </body>
 </html>

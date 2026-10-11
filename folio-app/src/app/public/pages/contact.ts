@@ -89,12 +89,12 @@ import { TPipe } from '../copy-pipe';
 
             <!-- The CV by email opens here, under the facts that offered it; the CV itself stays a page. -->
             @if (site.cvByEmail() && cvOpen()) {
-              <folio-contact-forms id="contact-cv" class="card card--cv" [portfolio]="p" part="cv" />
+              <folio-contact-forms id="contact-cv" class="card card--cv" [portfolio]="p" part="cv" [since]="arrived" />
             }
           </div>
 
           @if (accepts()) {
-            <folio-contact-forms class="card" [portfolio]="p" [about]="about()" part="note" [simple]="true" />
+            <folio-contact-forms class="card" [portfolio]="p" [about]="about()" part="note" [simple]="true" [since]="arrived" />
           }
         </div>
       </div>
@@ -166,6 +166,8 @@ import { TPipe } from '../copy-pipe';
 })
 export class ContactPage {
   readonly site = inject(SiteStore);
+  /** When the reader reached this page: both forms' sends are timed from here (ContactForms.since). */
+  readonly arrived = new Date().toISOString();
   private readonly seo = inject(SeoWriter);
 
   /** `?about=` a piece's slug: the reader came from its case study to say something about it. */

@@ -82,7 +82,7 @@ class Chrome:
                                       f'--remote-debugging-port={port}', f'--user-data-dir={self.profile}',
                                       f'--window-size={width},{height}', 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(60):
+        for _ in range(120):
             try:
                 targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
                 page = next(t for t in targets if t['type'] == 'page')
@@ -143,5 +143,7 @@ class Chrome:
             pass
         try:
             self.proc.kill()
+            # The next Chrome on this port must not find this one still holding it.
+            self.proc.wait(timeout=10)
         except Exception:
             pass
