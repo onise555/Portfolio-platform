@@ -2,7 +2,23 @@
 so the sweep can drive the installed Chrome headless without any package to install."""
 import base64, json, os, socket, struct, subprocess, tempfile, time, urllib.request
 
-CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+def _find_chrome():
+    """FOLIO_CHROME if set, else the first browser that exists: the owner's Chrome on Windows, then
+    the usual Linux places (a cloud container keeps Playwright's Chromium under /opt/pw-browsers)."""
+    named = os.environ.get('FOLIO_CHROME')
+    if named:
+        return named
+    for path in (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+                 '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium',
+                 '/usr/bin/chromium-browser'):
+        if os.path.exists(path):
+            return path
+    return r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+
+CHROME = _find_chrome()
+# Chromium refuses to start its sandbox as root, which is how a container runs it.
+_ROOT_FLAGS = ['--no-sandbox'] if os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() == 0 else []
 
 
 class WebSocket:
@@ -78,7 +94,7 @@ class Chrome:
     def __init__(self, port=9333, width=1280, height=900, profile=None):
         self.port = port
         self.profile = profile or tempfile.mkdtemp(prefix='folio-sweep-')
-        self.proc = subprocess.Popen([CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
+        self.proc = subprocess.Popen([CHROME, *_ROOT_FLAGS, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                       f'--remote-debugging-port={port}', f'--user-data-dir={self.profile}',
                                       f'--window-size={width},{height}', 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

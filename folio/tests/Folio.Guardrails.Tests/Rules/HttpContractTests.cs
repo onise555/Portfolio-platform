@@ -1552,10 +1552,11 @@ public static class HttpContractTests
         // Asserted on the code rather than on "not a success". The first version of this check
         // accepted anything non-2xx and passed on a 429 from the rate limiter, which it would
         // have done just as happily if suspension did nothing at all. A refusal has to be
-        // refused for the reason under test.
-        Check.True(suspendedLogin.StatusCode == HttpStatusCode.BadRequest,
+        // refused for the reason under test. With the right password the account is named as
+        // suspended (SignInHandler tells it only after the password is checked).
+        Check.True(suspendedLogin.StatusCode == HttpStatusCode.Forbidden,
             $"after which they cannot sign in ({(int)suspendedLogin.StatusCode})");
-        Check.True(await CodeOf(suspendedLogin) is "user.not_active" or "auth.invalid_credentials",
+        Check.True(await CodeOf(suspendedLogin) == "user.suspended",
             $"and the refusal is about the account, not about traffic (got {await CodeOf(suspendedLogin)})");
 
         Check.True((await client.PostAsync($"/api/v1/users/{colleagueId}/reactivate", null)).StatusCode
