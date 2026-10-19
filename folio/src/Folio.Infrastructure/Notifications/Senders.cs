@@ -242,7 +242,7 @@ public sealed class SmsSender : INotificationSender, IOptionalSender
                 ? Result.Ok()
                 : Result.Fail(new Error("sms.send_failed", $"The SMS gateway answered {(int)response.StatusCode}."));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             _logger.LogWarning(ex, "SMS send failed for {Subject}.", subject);
             return Result.Fail(new Error("sms.unreachable", "The SMS gateway could not be reached."));
@@ -371,7 +371,7 @@ public sealed class WebPushSender : INotificationSender, IOptionalSender
                 : Result.Fail(new Error("webpush.send_failed",
                     $"The push service answered {(int)response.StatusCode}."));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             _logger.LogWarning(ex, "Web push failed for {Subject}.", subject);
             return Result.Fail(new Error("webpush.unreachable", "The push service could not be reached."));

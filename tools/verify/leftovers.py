@@ -13,7 +13,7 @@ import sys
 import flows
 
 MARKS = ('flow piece', 'flow-piece', 'flow page', 'flow-page', 'flow tag', 'flow-photo', 'flow reader', 'flow referee',
-         'cv for flow', 'flow person', 'flow-person', 'flow-', 'dbg piece', 'dbg api piece', 'api-sweep')
+         'cv for flow', 'flow person', 'flow-person', 'flow-', 'dbg piece', 'dbg api piece', 'api-sweep', 'probe-')
 
 
 def marked(*texts):

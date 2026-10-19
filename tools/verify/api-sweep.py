@@ -1238,7 +1238,7 @@ def phase_owner(ops, admin, seed, throw, people):
     o('POST /api/v1/work/{workItemId}/restore', note='out of the bin')
     for key in ('POST /api/v1/auth/two-factor/recovery-codes', 'DELETE /api/v1/auth/two-factor'):
         r = o(key)
-        if key.startswith('DELETE') and r.status < 300:
+        if key.startswith('DELETE') and 200 <= r.status < 300:
             people['owner'].pop('totpSecret', None)
             save_people(people)
     o('DELETE /api/v1/users/me/email/pending')
@@ -1250,7 +1250,8 @@ def phase_owner(ops, admin, seed, throw, people):
     # Last, because it ends the owner's other sessions: a real change of password, and in again.
     fresh = people['owner']['password'] + '-2'
     r = o('POST /api/v1/auth/password', body={'newPassword': fresh, 'currentPassword': people['owner']['password']})
-    if r.status < 300:
+    # 2xx only: a call --only skipped answers 0, and the old password is still the one.
+    if 200 <= r.status < 300:
         people['owner']['password'] = fresh
         save_people(people)
     owner.jar.clear()
