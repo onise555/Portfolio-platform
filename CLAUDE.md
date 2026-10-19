@@ -150,7 +150,26 @@ have rather than more code:
    for links sent before the page existed, and nothing calls it. Every other operation has a caller
    (`docs/admin/ROUND3.md`, "Verified").
 
-## Current state (2026-10-10) - read this first
+## Current state (2026-10-19) - read this first
+
+**Review and verification pass (2026-10-19, branch `review/area-agents`).** What three area agents
+left half-done is finished, and every tool in `tools/verify/` ran against the result:
+- Suites Domain 1631 / Application 1190 / Infrastructure 972 / Guardrails 1292
+  (`docs/VERIFICATION.md`); frontend unit tests 2/2; the production build is clean apart from the
+  `admin.css` budget warning.
+- `flows.py` 15/15; `first-run.py` (new: the very first visit, on the empty instance
+  `folio-api-empty`) ok; `api-sweep.py` 2281 calls over 316 operations, 0 findings; `contract.py`
+  294 typed calls, all match; `csp.py` 70 pages of the production build, 0 findings;
+  `leftovers.py` 0.
+- Fixed on the way: a session whose account was erased after sign-in answers 401
+  `auth.account_gone`; a PUT with no form answers 415, not 500; replacing a media file whose old
+  copy is locked no longer fails; Telegram, SMS and web push survive an open circuit; a deleted
+  piece takes its drawn Open Graph card with it; an admin screen is a cut, not a view transition
+  (a press during one goes to the document - "Create your portfolio", pressed as the admin
+  opened, was lost); `user.owns_portfolio` says what an administrator can actually do (only the
+  owner deletes a portfolio; there is no transfer); a SQLite database's folder is made at start.
+- Left as it is, deliberately: admin rows are 36px under a mouse (WCAG AA asks 24px; 44px under a
+  coarse pointer).
 
 The front is being brought to the **v13 design sheet** (`docs/design/template.html`, 94 frames;
 served by the `folio-mock` launch config on :8768) value by value, measured, not eyeballed. The

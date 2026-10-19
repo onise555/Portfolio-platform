@@ -357,6 +357,16 @@ try
         using var scope = app.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<FolioDbContext>().Database;
 
+        // A SQLite file can name a folder that is not there yet - a fresh clone, a new verify
+        // instance - and SQLite makes the file but never the folder: the API died at its first
+        // query with "unable to open database file". The folder is made first.
+        if (database.ProviderName?.Contains("Sqlite", StringComparison.Ordinal) == true)
+        {
+            var source = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = database.GetConnectionString() };
+            if (source.TryGetValue("Data Source", out var file) && file is string path && path.Length > 0 && !path.StartsWith(':'))
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        }
+
         // Migrate when migrations exist; fall back to creating the schema when they do not, and
         // say so out loud. EnsureCreated cannot evolve a schema, so a silent fallback would
         // quietly become the reason a future model change destroys data.

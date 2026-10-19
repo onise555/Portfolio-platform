@@ -88,25 +88,46 @@ class WebSocket:
                 return message.decode()
 
 
+def _wait_free(port, wait=20.0):
+    """Until nothing holds the port on 127.0.0.1. A Chrome closed a moment ago can still hold it,
+    and a Chrome that finds it taken listens on [::1] instead, where nothing here looks: a flow
+    then failed with "chrome did not start" while its Chrome sat there, started."""
+    end = time.time() + wait
+    while True:
+        probe = socket.socket()
+        try:
+            probe.bind(('127.0.0.1', port))
+            return
+        except OSError:
+            if time.time() > end:
+                raise RuntimeError(f'127.0.0.1:{port} is still taken after {wait:.0f}s - a Chrome left running?')
+            time.sleep(0.25)
+        finally:
+            probe.close()
+
+
 class Chrome:
     """One headless Chrome with one page tab; `evaluate` runs JS and returns the value."""
 
     def __init__(self, port=9333, width=1280, height=900, profile=None):
         self.port = port
         self.profile = profile or tempfile.mkdtemp(prefix='folio-sweep-')
+        _wait_free(port)
         self.proc = subprocess.Popen([CHROME, *_ROOT_FLAGS, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                       f'--remote-debugging-port={port}', f'--user-data-dir={self.profile}',
                                       f'--window-size={width},{height}', 'about:blank'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(120):
             try:
-                targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
+                targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list', timeout=5))
                 page = next(t for t in targets if t['type'] == 'page')
                 break
             except Exception:
                 time.sleep(0.5)
         else:
-            raise RuntimeError('chrome did not start')
+            # Not left running: it would hold the port, and the next Chrome on it would fail too.
+            self.proc.kill()
+            raise RuntimeError(f'chrome did not start (nothing answered on 127.0.0.1:{port})')
         self.ws = WebSocket(page['webSocketDebuggerUrl'])
         self.id = 0
         self.call('Page.enable')

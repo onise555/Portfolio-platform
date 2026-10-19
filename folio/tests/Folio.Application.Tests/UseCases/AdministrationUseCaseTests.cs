@@ -97,7 +97,7 @@ public static class AdministrationUseCaseTests
         Check.Fails(owning, "user.owns_portfolio",
             "somebody who still owns a portfolio cannot be deleted, or the site is stranded with nobody to run it");
         Check.True(owning.IsFailure && owning.Error.Message.Contains("still owns a portfolio", StringComparison.Ordinal)
-                   && owning.Error.Message.Contains("transfer or delete", StringComparison.Ordinal),
+                   && owning.Error.Message.Contains("only its owner can delete it", StringComparison.Ordinal),
             $"and the refusal says what is in the way, and what to do first ({(owning.IsFailure ? owning.Error.Message : "")})");
         Check.True(keeper.Status == UserStatus.Active, "the account is untouched by the refusal");
 

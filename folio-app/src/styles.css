@@ -104,6 +104,12 @@
   animation-duration: var(--folio-duration-medium);
 }
 
+/* An admin screen is a cut (app.config.ts): every part of the transition ends where it starts, so
+   it is over in the frame it began and a press lands on the screen that is there. */
+.vt-cut::view-transition-group(*),
+.vt-cut::view-transition-old(*),
+.vt-cut::view-transition-new(*) { animation-duration: 0s; animation-delay: 0s; }
+
 
 /*
  * The button, once. Every call to action on the public site is one of these; a component adds

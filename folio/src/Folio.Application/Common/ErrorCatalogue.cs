@@ -675,7 +675,7 @@ public static class ErrorCatalogue
         new("user.not_active", "A suspended account cannot set a password."),
         new("user.not_found", "There is no account with that id; it may have been deleted, so reload the list."),
         new("user.not_suspended", "Only suspended users can be reactivated."),
-        new("user.owns_portfolio", "This account still owns {value} portfolio(s); transfer or delete them before deleting the account."),
+        new("user.owns_portfolio", "This account still owns {value} portfolio(s); only its owner can delete them (Site settings), and then the account can be deleted."),
         new("user.password_hash", "The stored value is too short to be a password hash."),
         new("user.password_weak", "A password must be at least {value} characters."),
         new("user.role", "'{value}' is not one of the UserRole values; send one of {value}."),

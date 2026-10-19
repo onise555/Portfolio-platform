@@ -5484,7 +5484,7 @@ public static class HttpContractTests
         var owning = await client.DeleteAsync($"/api/v1/users/{keeperId}");
         Check.True(owning.StatusCode == HttpStatusCode.Conflict && await CodeOf(owning) == "user.owns_portfolio",
             $"cannot be deleted while it does ({(int)owning.StatusCode} {await CodeOf(owning)})");
-        Check.True((await DetailOf(owning) ?? string.Empty).Contains("transfer or delete", StringComparison.Ordinal),
+        Check.True((await DetailOf(owning) ?? string.Empty).Contains("only its owner can delete it", StringComparison.Ordinal),
             "and the refusal says what to do first");
 
         var deleted = await client.DeleteAsync($"/api/v1/users/{leaverId}");
