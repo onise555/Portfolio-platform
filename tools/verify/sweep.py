@@ -47,6 +47,11 @@ def inject(ch):
 
 def login(ch):
     ch.navigate(APP + '/admin/login', 3)
+    # The form, not a fixed wait: a cold or rebuilding dev server can take longer than the settle.
+    for _ in range(30):
+        if ch.evaluate("!!document.querySelector('input[type=\"email\"]') && !!document.querySelector('input[type=\"password\"]')"):
+            break
+        time.sleep(0.5)
     inject(ch)
     ch.evaluate("""(() => { const set = (sel, v) => { const el = document.querySelector(sel); const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; d.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
       set('input[type="email"]', 'onise@example.com'); set('input[type="password"]', 'correct horse battery staple'); return 'filled'; })()""")

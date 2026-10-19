@@ -55,7 +55,7 @@ public static class ApiResults
     private static int StatusFor(string code) => code switch
     {
         // Two codes need the whole string, because their reason alone is ambiguous.
-        "auth.required" => StatusCodes.Status401Unauthorized,
+        "auth.required" or "auth.account_gone" => StatusCodes.Status401Unauthorized,
         "user.suspended" => StatusCodes.Status403Forbidden,
 
         // A webhook whose shared secret was missing or wrong. 401 because the caller failed to

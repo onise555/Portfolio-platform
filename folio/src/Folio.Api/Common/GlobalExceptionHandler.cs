@@ -60,6 +60,10 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var problem = exception switch
         {
             BadHttpRequestException malformed => Malformed(httpContext, malformed, traceId),
+            // A form route sent no body or no form type: the framework says so with an
+            // InvalidOperationException rather than a BadHttpRequestException, and it answered 500.
+            InvalidOperationException formless when NotAForm(formless) => Malformed(httpContext,
+                new BadHttpRequestException(formless.Message, StatusCodes.Status415UnsupportedMediaType, formless), traceId),
             _ when DatabaseUnavailable.Matches(exception) => DatabaseDown(httpContext, exception, traceId),
             _ => Unexpected(httpContext, exception, traceId),
         };
@@ -72,6 +76,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;
     }
+
+    /// <summary>
+    /// Thrown by the framework's own form reader (FormFeature.ReadForm) when a route that takes a
+    /// file is called without a form - no body, or a body that is not multipart. Recognised by
+    /// where it was thrown, not by its words.
+    /// </summary>
+    internal static bool NotAForm(InvalidOperationException exception) =>
+        exception.TargetSite?.DeclaringType?.FullName == "Microsoft.AspNetCore.Http.Features.FormFeature";
 
     /// <summary>
     /// The caller sent something the framework could not read. Logged at Warning, because a

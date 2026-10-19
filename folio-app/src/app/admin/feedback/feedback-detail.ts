@@ -216,7 +216,7 @@ type Section = 'load' | 'consent' | 'screen' | 'decide' | 'mail' | 'reply' | 'de
                 @if (f.screeningNote) { <p class="note">{{ f.screeningNote }}</p> }
               } @else {
                 <p class="note">Not checked. The AI model reads a waiting item once: it publishes it, turns it down with its reason, or leaves it for you with a note.</p>
-                @if (f.status === 'Pending') {
+                @if (f.status === 'Pending' && !noModel()) {
                   <div class="actions"><button class="button button--quiet" type="button" (click)="screen()" [disabled]="busy()">Check it now</button></div>
                 }
               }
@@ -379,11 +379,25 @@ export class FeedbackDetail {
     await this.act('consent', () => this.api.recordConsent(this.idOf()), 'Consent is recorded.');
   }
 
+  /**
+   * The server has no model to screen with (moderation.unavailable, said before anything is
+   * read). Not a failure of this item: the queue is a person's, so the button goes and the
+   * server's sentence stays as a plain note.
+   */
+  readonly noModel = signal(false);
+
   async screen(): Promise<void> {
     await this.run('screen', async () => {
-      const f = await firstValueFrom(this.api.screen(this.idOf()));
-      this.item.set(f);
-      this.ok('screen', `Checked: ${screeningLabel(f.screening).toLowerCase()}.`);
+      try {
+        const f = await firstValueFrom(this.api.screen(this.idOf()));
+        this.item.set(f);
+        this.ok('screen', `Checked: ${screeningLabel(f.screening).toLowerCase()}.`);
+      } catch (e) {
+        const p = e as Partial<ApiProblem>;
+        if (p.code !== 'moderation.unavailable' || !/No model is configured/.test(p.detail ?? '')) throw e;
+        this.noModel.set(true);
+        this.ok('screen', p.detail ?? 'No model is configured to screen feedback; moderate it by hand.');
+      }
     });
   }
 

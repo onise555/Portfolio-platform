@@ -148,7 +148,8 @@ async function problemOf(response: Response): Promise<ApiProblem> {
 function problem(error: HttpErrorResponse): Observable<never> {
   const body = error.error as Partial<ApiProblem> | null;
   if (error.status === 429) {
-    return throwError(() => ({ status: 429, code: 'rate.limited', ...tooManyForVisitor(error) }) satisfies ApiProblem);
+    // The limiter's own code, as portfolio-api keeps it; only the sentence is the visitor's.
+    return throwError(() => ({ status: 429, code: body?.code ?? 'http.rate_limited', ...tooManyForVisitor(error) }) satisfies ApiProblem);
   }
   return throwError(() => (body?.code
     ? { status: error.status, title: body.title ?? REFUSED.title, detail: body.detail ?? null, code: body.code }

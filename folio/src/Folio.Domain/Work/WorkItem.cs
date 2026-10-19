@@ -433,7 +433,7 @@ public sealed class WorkItem : AggregateRoot<WorkItemId>
     /// thing it happened to cannot be forgotten by a second caller.</para>
     /// </summary>
     public void MarkDeleted(IDateTimeProvider clock) =>
-        Raise(new WorkItemDeleted(Id, PortfolioId, clock.UtcNow));
+        Raise(new WorkItemDeleted(Id, PortfolioId, clock.UtcNow, Seo.OgImage));
 
     public void SetCover(MediaId media) => CoverImage = media;
 

@@ -433,6 +433,7 @@ def flow_share_link(admin, out):
     label = f'Flow reader {STAMP}'
     t0 = time.time()
     ui.go('/admin/share-links')
+    ui.wait('the list and its "New link"', "[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'New link')", 15)
     ui.press('New link', 'button')
     ui.fill('For', label)
     if not ui.js("document.querySelector('input[type=datetime-local]').value"):

@@ -38,6 +38,7 @@ public static class ErrorCatalogue
         new("assistant.piece_not_found", "There is no published piece with that address."),
         new("assistant.tool_face", "{value} is not available in this conversation."),
         new("assistant.unknown_tool", "There is no tool called {value}."),
+        new("auth.account_gone", "The account this session belongs to no longer exists; sign in with an account that does."),
         new("auth.confirmation_required", "Confirm with your current password, or a code from your authenticator or your recovery sheet."),
         new("auth.csrf", "This change needs the X-XSRF-TOKEN header that matches the XSRF-TOKEN cookie; reload the page and try again."),
         new("auth.current_password_required", "The current password is required to change your own."),

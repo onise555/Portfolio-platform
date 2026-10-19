@@ -96,9 +96,9 @@ public static class AdministrationUseCaseTests
         var owning = await delete.Handle(new DeleteUserCommand(admin.Id.Value, keeper.Id.Value), default);
         Check.Fails(owning, "user.owns_portfolio",
             "somebody who still owns a portfolio cannot be deleted, or the site is stranded with nobody to run it");
-        Check.True(owning.IsFailure && owning.Error.Message.Contains("1 portfolio", StringComparison.Ordinal)
+        Check.True(owning.IsFailure && owning.Error.Message.Contains("still owns a portfolio", StringComparison.Ordinal)
                    && owning.Error.Message.Contains("transfer or delete", StringComparison.Ordinal),
-            $"and the refusal says how many, and what to do first ({(owning.IsFailure ? owning.Error.Message : "")})");
+            $"and the refusal says what is in the way, and what to do first ({(owning.IsFailure ? owning.Error.Message : "")})");
         Check.True(keeper.Status == UserStatus.Active, "the account is untouched by the refusal");
 
         Check.Ok(await delete.Handle(new DeleteUserCommand(admin.Id.Value, leaver.Id.Value), default),
@@ -113,6 +113,8 @@ public static class AdministrationUseCaseTests
         var signIn = new SignInHandler(w.Users, w.Hasher, w.Uow, w.Clock);
         Check.Fails(await signIn.Handle(new SignInCommand("delete-leaver@example.com", "leaver-password-long"), default),
             "auth.invalid_credentials", "the old address and password sign nobody in");
+        Check.Fails(await new SignOutEverywhereHandler(w.Users, w.Uow).Handle(new SignOutEverywhereCommand(leaver.Id.Value), default),
+            "auth.account_gone", "and a session it left open is told the account is gone, not that it is suspended");
 
         var users = await new ListUsersHandler(w.Users).Handle(new ListUsersQuery(admin.Id.Value), default);
         Check.True(users.IsSuccess && users.Value.All(u => u.Id != leaver.Id.Value),

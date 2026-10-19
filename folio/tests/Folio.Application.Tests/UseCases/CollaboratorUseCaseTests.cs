@@ -137,13 +137,18 @@ public static class CollaboratorUseCaseTests
             "user.collaborator_forbidden", "and a Collaborator does not start one");
         Check.Fails(await new ListSuppressionsHandler(new NoSuppressions(), w.Users, w.Clock).Handle(
             new ListSuppressionsQuery(helper.Id.Value), default),
-            "user.collaborator_forbidden", "the addresses the site stopped writing to are visitors' data");
+            "user.forbidden", "the addresses the site stopped writing to are visitors' data");
         Check.Fails(await new SuppressAddressHandler(new NoSuppressions(), w.Users, w.Uow, w.Clock).Handle(
             new SuppressAddressCommand(helper.Id.Value, "someone@example.com", "Manual", null), default),
-            "user.collaborator_forbidden", "nor can one stop the site writing to somebody");
+            "user.forbidden", "nor can one stop the site writing to somebody");
         Check.Fails(await new LiftSuppressionHandler(new NoSuppressions(), w.Users, w.Uow).Handle(
             new LiftSuppressionCommand(helper.Id.Value, "someone@example.com"), default),
-            "user.collaborator_forbidden", "or let it write again");
+            "user.forbidden", "or let it write again");
+        // The installation's list holds every tenant's visitors, so it is the administrator's, not
+        // an owner's: an owner who does not run the site is refused too.
+        Check.Fails(await new ListSuppressionsHandler(new NoSuppressions(), w.Users, w.Clock).Handle(
+            new ListSuppressionsQuery(plainOwner.Id.Value), default),
+            "user.forbidden", "nor does an owner who is not the administrator read the installation's list");
         Check.Fails(await new CreateMediaAssetHandler(w.Media, w.Users, w.Uow).Handle(
             new CreateMediaAssetCommand(helper.Id.Value, "Image", "elsewhere/cover.png", "A cover", 10, 10), default),
             "user.forbidden", "registering a stored file is the administrator's: it can name any file on the disk");

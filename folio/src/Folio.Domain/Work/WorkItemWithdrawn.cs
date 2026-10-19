@@ -31,5 +31,8 @@ public sealed record WorkItemArchived(
 /// belongs after the commit, it must survive a failure without holding up the delete, and
 /// at-least-once with an idempotent handler is the shape this system already runs.</para>
 /// </summary>
+/// <param name="OgImage">The picture its links were shared with, as it stood when it went: the card
+/// drawn for it, if it was drawn, goes with it (WorkItemDeletedCardCleanup). Null in messages written
+/// before it was carried.</param>
 public sealed record WorkItemDeleted(
-    WorkItemId WorkItemId, PortfolioId PortfolioId, DateTimeOffset OccurredAt) : IDomainEvent;
+    WorkItemId WorkItemId, PortfolioId PortfolioId, DateTimeOffset OccurredAt, MediaId? OgImage = null) : IDomainEvent;

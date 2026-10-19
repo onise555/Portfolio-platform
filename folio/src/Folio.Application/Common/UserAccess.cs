@@ -20,6 +20,9 @@ public static class UserAccess
 
         var actor = await users.GetById(new UserId(id), ct);
         if (actor is null) return Result<User>.Fail(ApplicationErrors.UserForbidden);
+        // Erased since it signed in: the row stays (its id still resolves in the audit trail), the
+        // person does not. Said as gone, not as suspended - 401, so the admin goes to sign-in.
+        if (actor.Status == UserStatus.Deleted) return Result<User>.Fail(ApplicationErrors.AccountGone);
         if (actor.Status != UserStatus.Active) return Result<User>.Fail(ApplicationErrors.UserSuspended);
         if (actor.Role != UserRole.Administrator) return Result<User>.Fail(ApplicationErrors.UserForbidden);
 
@@ -82,6 +85,9 @@ public static class UserAccess
 
         var actor = await users.GetById(new UserId(id), ct);
         if (actor is null) return Result<User>.Fail(ApplicationErrors.UserForbidden);
+        // Erased since it signed in: the row stays (its id still resolves in the audit trail), the
+        // person does not. Said as gone, not as suspended - 401, so the admin goes to sign-in.
+        if (actor.Status == UserStatus.Deleted) return Result<User>.Fail(ApplicationErrors.AccountGone);
         if (actor.Status != UserStatus.Active) return Result<User>.Fail(ApplicationErrors.UserSuspended);
 
         return Result<User>.Ok(actor);

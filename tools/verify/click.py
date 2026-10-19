@@ -66,6 +66,9 @@ LIST = r"""(() => {
     // Inside a closed <details> only its summary is on screen; Chrome still lays the rest out
     // (content-visibility), so it has a box but nobody can press it.
     if (el.closest('details:not([open])') && !el.closest('summary')) continue;
+    // Off the side of the page - a carousel's far card turned away - where no scroll reaches:
+    // the page never scrolls sideways, so nobody can press it there.
+    if (r.left + r.width / 2 < 0 || r.left + r.width / 2 > innerWidth) continue;
     const href = el.getAttribute('href') || '';
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
     // A skip link is there for the keyboard and shows only when focused; a button that has just

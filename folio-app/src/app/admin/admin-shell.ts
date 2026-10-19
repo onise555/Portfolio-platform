@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -445,7 +445,7 @@ export class AdminShell {
     });
     effect(() => {
       if (!this.confirm.question() && !this.prompt.question()) return;
-      setTimeout(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus());
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLButtonElement>('.dlg__safe')?.focus(), { injector: this.injector });
     });
     const destroyed = inject(DestroyRef);
     // A name belongs to the screen that set it; the phone's menu closes after its choice.
@@ -527,8 +527,12 @@ export class AdminShell {
     this.cursor.set(0);
     this.open.set(false);
     this.jumping.set(true);
-    setTimeout(() => this.jumpInput()?.nativeElement.focus());
+    // After the box is drawn, not after a timer: without zones the redraw is scheduled on its own,
+    // and on a busy machine a zero timeout ran first - the box opened with the cursor nowhere.
+    afterNextRender(() => this.jumpInput()?.nativeElement.focus(), { injector: this.injector });
   }
+
+  private readonly injector = inject(Injector);
 
   shortcut(e: KeyboardEvent): void {
     const asked = this.confirm.question() ?? this.prompt.question();
@@ -591,6 +595,6 @@ export class AdminShell {
   /** The phone's menu, with the focus on its close button so Escape and Tab start there. */
   openMenu(): void {
     this.open.set(true);
-    setTimeout(() => this.menuClose()?.nativeElement.focus());
+    afterNextRender(() => this.menuClose()?.nativeElement.focus(), { injector: this.injector });
   }
 }

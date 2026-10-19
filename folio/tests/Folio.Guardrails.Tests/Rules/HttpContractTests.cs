@@ -314,6 +314,11 @@ public static class HttpContractTests
         var asText = await client.PostAsync("/api/v1/portfolios", new StringContent("slug=x", System.Text.Encoding.UTF8, "text/plain"));
         Check.True(asText.StatusCode == HttpStatusCode.UnsupportedMediaType && await CodeOf(asText) == "request.unsupported_media_type",
             $"a body in a format the route does not read is request.unsupported_media_type ({(int)asText.StatusCode})");
+        // A file route sent nothing at all: the form reader throws its own kind of exception, and
+        // that answered 500 until the API sweep sent one (tools/verify/api-sweep.py).
+        var noForm = await client.PutAsync($"/api/v1/media/{Guid.NewGuid()}/file", null);
+        Check.True(noForm.StatusCode == HttpStatusCode.UnsupportedMediaType && await CodeOf(noForm) == "request.unsupported_media_type",
+            $"a file route called with no form at all is request.unsupported_media_type, not a fault ({(int)noForm.StatusCode})");
         var nobody = await app.CreateClient().GetAsync("/api/v1/portfolios");
         Check.True(nobody.StatusCode == HttpStatusCode.Unauthorized && await CodeOf(nobody) == "auth.required",
             $"and an owner route asked by nobody is auth.required, with its sentence ({(int)nobody.StatusCode})");

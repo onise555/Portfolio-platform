@@ -144,6 +144,15 @@ public static class OpenGraphCard
 /// </summary>
 public abstract class OpenGraphCardWriter : IOutboxMessageHandler
 {
+    /// <summary>How a drawn card names itself in the library; the cleanup reads it to tell a card from a photograph.</summary>
+    public const string AltPrefix = "Open Graph card for ";
+
+    /// <summary>A card this writer drew - its words, its kind and its exact size - rather than a picture somebody chose.</summary>
+    public static bool IsDrawn(MediaAsset asset) =>
+        asset.Kind == MediaKind.Image
+        && asset.Width == OpenGraphCard.Width && asset.Height == OpenGraphCard.Height
+        && asset.AltText is { } alt && alt.StartsWith(AltPrefix, StringComparison.Ordinal);
+
     private readonly IMediaStorage _storage;
     private readonly ILogger _logger;
 
@@ -181,7 +190,7 @@ public abstract class OpenGraphCardWriter : IOutboxMessageHandler
 
         var asset = MediaAsset.Create(
             portfolio.OwnerId, MediaKind.Image, stored.Value.StorageKey,
-            altText: $"Open Graph card for {title}",
+            altText: AltPrefix + title,
             width: OpenGraphCard.Width, height: OpenGraphCard.Height,
             bytes: stored.Value.Length, contentType: stored.Value.ContentType);
 
