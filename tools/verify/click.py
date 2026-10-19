@@ -77,7 +77,7 @@ LIST = r"""(() => {
     if (/^(mailto|tel):|^https?:\/\/(?!localhost)/.test(href)) continue;
     // A skip link is there for the keyboard and shows only when focused; a button that has just
     // done its job ("Email copied") is the same button a moment after it was pressed.
-    if (/(^|\s)(skip|folio-skip)/.test(el.className || '') || /^skip to/i.test(words(el)) || /copied$/i.test(words(el))) continue;
+    if (/(^|\s)(skip|folio-skip)/.test(el.className || '') || /^skip to/i.test(words(el)) || /copied$|დაკოპირდა$/i.test(words(el))) continue;
     const w = words(el);
     const tag = el.tagName.toLowerCase();
     let sig = tag + '|' + (el.getAttribute('role') || '') + '|' + w + '|' + href + '|' + (el.name || '') + '|' + (el.type || '');

@@ -80,7 +80,9 @@ const WIDTHS = { phone: 375, desktop: 1280 } as const;
       </div>
 
       <div class="sp__viewport" #viewport>
-        <div class="sp__frame" data-folio-preview [style.inline-size.px]="frameWidth()" [style.zoom]="scale()" (click)="inert($event)">
+        <!-- inert: a picture of the reader's page, not a page - nothing in it is reached by Tab,
+             pressed, or read out as a link that leads anywhere; the viewport around it scrolls. -->
+        <div class="sp__frame" data-folio-preview inert [style.inline-size.px]="frameWidth()" [style.zoom]="scale()">
           <article class="share">
             @if (settings().introMessage; as letter) {
               <section class="share__letter" aria-label="A note for you">
@@ -252,11 +254,6 @@ export class SharePreview {
       });
       inject(DestroyRef).onDestroy(() => observer.disconnect());
     }
-  }
-
-  /** Nothing in the preview leads anywhere: the cards' links would leave the admin. */
-  inert(e: Event): void {
-    if ((e.target as Element | null)?.closest?.('a')) e.preventDefault();
   }
 
   section(kind: SectionKind): PortfolioSection {

@@ -14,7 +14,7 @@ public sealed class ModelOptions
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Endpoint { get; set; } = "https://api.anthropic.com/v1/messages";
-    public string Model { get; set; } = "claude-sonnet-4-5";
+    public string Model { get; set; } = "claude-sonnet-5-5";
     public int MaxTokens { get; set; } = 800;
 
     /// <summary>Tokens per day before the assistant answers from retrieval alone. Zero means no cap.</summary>

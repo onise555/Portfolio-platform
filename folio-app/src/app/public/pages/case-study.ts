@@ -369,7 +369,14 @@ interface Stage { id: string; title: string; detail: string | null }
     @media (min-width: 901px) {
       .study__body { grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'story rail'; column-gap: 64px; }
       .study__story { grid-area: story; }
+      /* Held under the header, and ended above the assistant's launcher in the corner (24 from the
+         bottom, 42 high, room to breathe): the rail ran to the window's foot, and its last lines -
+         "On this page" - sat under the launcher at every scroll. A rail longer than that scrolls. */
       .study__rail { grid-area: rail; position: sticky; inset-block-start: calc(var(--folio-header-height, 64px) + 24px); }
+      .study__rail .rail__content {
+        max-block-size: calc(100dvh - var(--folio-header-height, 64px) - 24px - 96px);
+        overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      }
     }
     .study__story { display: grid; gap: 40px; align-content: start; min-inline-size: 0; }
     .study__blocks { scroll-margin-block-start: calc(var(--folio-header-height, 64px) + 16px); }
