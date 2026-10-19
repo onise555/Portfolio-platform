@@ -22,8 +22,12 @@ window.__folioAudit = (label) => {
     const cs = getComputedStyle(el);
     if (!el.getClientRects().length || cs.visibility === 'hidden' || cs.opacity === '0') return false;
     if (srOnly(el)) return false;
-    const d = el.closest('details:not([open])');  // a closed disclosure's content is laid out, never seen
-    if (d && el !== d && !el.closest('summary')) return false;
+    // Inside a closed <details> only its own summary shows - at every level: a summary is hidden
+    // too when the details it opens sits inside another one that is closed.
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+      const own = d.querySelector(':scope > summary');
+      if (el !== d && !(own && own.contains(el))) return false;
+    }
     const r = el.getBoundingClientRect();
     return !(r.right < -500 || r.left > innerWidth + 500 || r.bottom < -500);
   };

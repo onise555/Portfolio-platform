@@ -53,8 +53,12 @@ window.__deepAudit = (label) => {
     if (srOnly(el)) return false;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.opacity === '0' || cs.display === 'contents') return false;
-    const d = el.closest('details:not([open])');
-    if (d && el !== d && !el.closest('summary')) return false;
+    // Inside a closed <details> only its own summary shows - at every level: a summary is hidden
+    // too when the details it opens sits inside another one that is closed.
+    for (let d = el.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+      const own = d.querySelector(':scope > summary');
+      if (el !== d && !(own && own.contains(el))) return false;
+    }
     if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;

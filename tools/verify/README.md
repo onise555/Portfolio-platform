@@ -33,6 +33,16 @@ ignored by git.
 | `auth-states.py state:width:theme ...` | The signed-out screens in each state (code, recovery, refused, forgot, reset) |
 | `element.py /route "selector" out.png [width] [--login] [--theme dark]` | One element of the live app as a picture - a panel checked without the page around it |
 | `email-flow.py` | The address confirmation walked in a browser: Account & security asks, the mail sink catches the link, it is opened, the box says Verified |
+| `flows.py [name ...]` | The things a person does, end to end, through `ui.py` (find by words, fill by label): sign-in, forgotten password, two-factor with real codes, a passkey on a virtual authenticator, a new device, a piece from nothing to the site and gone, a share link, a reference from a piece, the CV by email, users (suspend, reactivate, delete), a test on every channel, Ctrl K, taxonomy, a page, a photo -> `audits/flows.md`. Each makes what it needs and removes it |
+| `click.py [--shard i/n] [--width w] [--only /a,/b]` | Every control on every route pressed: what happened, console errors, failed requests, CSP refusals, a press that lands on something else -> `audits/click-<w>-<i>of<n>.md` |
+| `api-sweep.py [--only text]` | Every route of the OpenAPI document as anonymous, administrator, a throwaway Owner, a Collaborator and a stranger, with valid and hostile bodies: no 5xx, every refusal coded and catalogued, roles as docs/ROLES.md says -> `audits/api-sweep.md` |
+| `contract.py` | Static: every typed call in folio-app against the success response its route declares in `core/api/schema.ts` (an id read as an object, a 204 read as a value, a route that does not exist) -> `audits/contract.md` |
+| `csp.py [base]` | The content security policy against every page in the build it ships as (`http://localhost:4300`, the production build behind one origin): anything refused, the stylesheet stuck at print -> `audits/csp.md` |
+| `deep-sweep.py [--themes] [--widths] [--paths]` then `deep-groups.py [tag]` | The finer audit (`deep-audit.js`) on every route, both themes, three widths - hit areas, contrast, spills, cuts, Georgian typography, widows - grouped by the element they are on, worst first -> `audits/deep-groups.md` |
+| `leftovers.py [--remove]` | What a tool that died part-way left on the verify instance, found by the names tools give things |
+
+A dev-server rebuild reloads every page it serves: do not build or edit the app while a sweep
+runs, or the sweep stops with "Inspected target navigated or closed".
 
 The rule the tools serve: a page is done when it is measured against its frame, not when it
 looks close.
