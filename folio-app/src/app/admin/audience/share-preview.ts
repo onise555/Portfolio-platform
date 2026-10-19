@@ -92,7 +92,9 @@ const WIDTHS = { phone: 375, desktop: 1280 } as const;
             <header class="share__head">
               <div class="share__who">
                 @if (portrait(); as a) { <folio-media class="share__portrait" [ref]="a" sizes="72px" crop="1 / 1" /> }
-                <h1 class="share__name">{{ name() }}</h1>
+                <!-- The reader's page title, drawn as it will look; not a heading here, where the
+                     admin screen has its own h1 and this is a picture of another page. -->
+                <p class="share__name">{{ name() }}</p>
               </div>
               @if (profile()?.headline || settings().headline; as line) { <p class="share__headline">{{ line }}</p> }
               @if (profile(); as p) {
@@ -167,7 +169,9 @@ const WIDTHS = { phone: 375, desktop: 1280 } as const;
     .share__head { display: grid; gap: var(--folio-space-3); padding-block: var(--folio-space-5) var(--folio-space-5); max-inline-size: 60ch; }
     .share__who { display: flex; align-items: center; gap: var(--folio-space-3); }
     .share__portrait { inline-size: 72px; border-radius: 50%; box-shadow: 0 0 0 1px var(--folio-border); flex-shrink: 0; }
-    .share__name { font-size: var(--folio-step-4); }
+    .share__who { min-inline-size: 0; }
+    .share__name { margin: 0; min-inline-size: 0; font-family: var(--folio-font-display); font-size: var(--folio-step-4); font-weight: 600; line-height: 1.1;
+      letter-spacing: var(--folio-tracking-title); color: var(--folio-text-title); text-wrap: balance; overflow-wrap: anywhere; }
     .share__headline { margin: 0; font-size: var(--folio-step-1); line-height: 1.45; color: var(--folio-text-muted); }
     .share__facts { display: flex; flex-wrap: wrap; gap: var(--folio-space-4); margin: 0; font-size: var(--folio-step--1); color: var(--folio-text-muted); }
     .share__work { padding-block: var(--folio-space-5); border-block-start: 1px solid var(--folio-border); }

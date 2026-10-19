@@ -320,7 +320,7 @@ const sameId = (id: string) => id.replace(/-/g, '').toLowerCase();
     .piece b { font-weight: 600; overflow-wrap: anywhere; }
     .piece span { font-size: 12.5px; color: var(--folio-text-faint); overflow-wrap: anywhere; }
     .ibtn { position: relative; display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 9px; color: var(--folio-text-muted); font-size: 18px; text-decoration: none; transition: background var(--folio-duration-small) var(--folio-ease); }
-    .ibtn::after { content: ""; position: absolute; inset: -6px; }
+    .ibtn::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .ibtn:hover { background: var(--folio-raised); color: var(--folio-text-title); }
     .ibtn:focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }
     @container admin-screen (max-width: 600px) { .table--bare { padding: 0; } }
@@ -455,7 +455,7 @@ export class AdminOverview {
     }
     for (const m of (this.parked()?.items ?? []).slice(0, 2)) {
       out.push({
-        key: 'm' + m.messageId, icon: 'bell', title: `${eventName(m.type)} did not go out`,
+        key: 'm' + m.messageId, icon: 'bell', title: `The notice “${eventName(m.type)}” did not go out`,
         sub: m.lastError ? `${this.firstLine(m.lastError)} · ${this.tries(m.attempts)}` : `It stopped after ${this.tries(m.attempts)}`,
         action: { label: 'Retry', run: () => void this.retry(m) }
       });
@@ -635,9 +635,15 @@ export class AdminOverview {
     return spaced.charAt(0).toUpperCase() + spaced.slice(1);
   }
 
-  /** The error's first line, whole - the row wraps it rather than cutting it. */
+  /**
+   * The error's first line, whole - the row wraps it rather than cutting it - as a person reads it:
+   * the catalogue code the server put before the sentence ("email.send_failed - ") is for the log,
+   * and an id is shortened to the part that tells two apart.
+   */
   private firstLine(text: string): string {
-    return text.split('\n')[0].trim();
+    return text.split('\n')[0].trim()
+      .replace(/\b[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\s+-\s+/g, '')
+      .replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '$1…');
   }
 
   /** Every calendar day of a summary's window, oldest first, a day with no row counted as nought. */

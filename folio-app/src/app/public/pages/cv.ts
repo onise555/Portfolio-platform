@@ -241,23 +241,23 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     .sheet__who { display: grid; gap: 4px; min-inline-size: 0; }
     .sheet__name { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.05; letter-spacing: -0.025em; color: #0B0C0F; overflow-wrap: anywhere; }
     .sheet__headline { font-size: 14.5px; color: #575C68; }
-    .sheet__availability { font-size: 12.5px; color: #80858F; }
+    .sheet__availability { font-size: 12.5px; color: #6B707C; }
     .sheet__contact { display: grid; justify-items: end; gap: 2px; font-size: 12.5px; color: #575C68; text-align: end; overflow-wrap: anywhere; }
     .sheet__summary { line-height: 1.6; }
 
     .part { display: grid; gap: 10px; align-content: start; break-inside: avoid-page; }
-    .part__title { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F; }
+    .part__title { margin: 0; font-family: var(--folio-font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #6B707C; }
     /* Georgian has no capitals and no mono face: the labels read in the text face, a size up. */
     .sheet:lang(ka) .part__title, .sheet:lang(ka) .sheet__foot { font-family: var(--folio-font-text); font-size: 12.5px; }
     .part__text { line-height: 1.55; }
 
     .entry { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: 2px 16px; break-inside: avoid; }
-    .entry__when { padding-block-start: 1px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F; font-variant-numeric: tabular-nums; }
+    .entry__when { padding-block-start: 1px; font-family: var(--folio-font-mono); font-size: 12px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #6B707C; font-variant-numeric: tabular-nums; }
     .entry__body { display: grid; gap: 2px; min-inline-size: 0; }
     .entry__body b { font-weight: 600; color: #0B0C0F; }
-    .entry__kind { margin-inline-start: 8px; font-size: 12.5px; color: #80858F; }
+    .entry__kind { margin-inline-start: 8px; font-size: 12.5px; color: #6B707C; }
     .entry__sub { font-size: 12.5px; color: #575C68; }
-    .entry__stack { margin-inline-start: 0.35em; color: #80858F; }
+    .entry__stack { margin-inline-start: 0.35em; color: #6B707C; }
     .entry__when { white-space: nowrap; }
     .entry__text { color: #23252B; }
     .entry__list { margin: 2px 0 0; padding-inline-start: 1.1em; }
@@ -265,7 +265,7 @@ const LENSES: readonly { lens: AudienceLens; name: string }[] = [
     .sheet__foot {
       display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
       margin-block-start: auto; padding-block-start: 16px; border-block-start: 1px solid #E2E4E9;
-      font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #80858F;
+      font-family: var(--folio-font-mono); font-size: 11px; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); color: #6B707C;
     }
 
     @media (max-width: 599px) {

@@ -239,6 +239,27 @@
     scale var(--folio-duration-press) var(--folio-ease-out);
 }
 .folio-icon-button::after { content: ''; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
+
+/*
+ * The same 44 for the controls the components draw themselves at 36 or less - the header's
+ * theme, menu, face and language switches, the island, the work index's views, the copy buttons,
+ * the admin's search, tabs, crumbs and rail - found by the deep sweep (tools/verify/deep-audit.js)
+ * on every page. An invisible ::before over the control's own box, grown each way it falls short
+ * of 44; a control already 44 grows nothing. ::before because some of these draw an underline
+ * with ::after. :where() so a component's own position (absolute, sticky) still wins.
+ */
+:where(.header__theme, .header__menu, .faces__link, .langs__link, .island__link, .index__view, .footer__copy, .ways__copy,
+  .footer__email, .footer__links a, .thread__title a, .intro__faces .folio-chip,
+  button.search, .tabs__tab, .crumb a, .nav__a, .foot__site, .auth__col .mark) {
+  position: relative;
+}
+:where(.header__theme, .header__menu, .faces__link, .langs__link, .island__link, .index__view, .footer__copy, .ways__copy,
+  .footer__email, .footer__links a, .thread__title a, .intro__faces .folio-chip,
+  button.search, .tabs__tab, .crumb a, .nav__a, .foot__site, .auth__col .mark)::before {
+  content: '';
+  position: absolute;
+  inset: var(--folio-hit-block) var(--folio-hit-inline);
+}
 .folio-icon-button folio-icon { inline-size: 18px; block-size: 18px; vertical-align: 0; }
 @media not all and (hover: none) and (pointer: coarse) { .folio-icon-button:hover { background: var(--folio-raised); color: var(--folio-text-title); } }
 .folio-icon-button:active:not(:disabled) { scale: 0.94; background: var(--folio-raised); }

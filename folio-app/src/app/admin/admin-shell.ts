@@ -234,6 +234,11 @@ import { ToastHost } from './shared/ui/toasts';
       .rail .foot__site { block-size: 32px; }
       .rail .who { padding-block-start: 2px; }
     }
+    /* A finger needs 44 a row, and rows 36 apart cannot each give it 44 without taking the next
+       one's: on a touch screen the rail's rows are 44 high, and the rail scrolls if it must. */
+    @media (pointer: coarse) {
+      .rail .nav__a, .rail .foot__site { block-size: 44px; }
+    }
     .nav__g { display: grid; gap: 2px; }
     .nav__h {
       margin: 0; padding: 6px 10px 4px;
@@ -274,7 +279,7 @@ import { ToastHost } from './shared/ui/toasts';
       font-size: 18px; cursor: pointer; text-decoration: none;
       transition: background var(--folio-duration-small) var(--folio-ease), transform 120ms var(--folio-ease);
     }
-    .ibtn::after { content: ""; position: absolute; inset: -4px; }
+    .ibtn::after { content: ""; position: absolute; inset: var(--folio-hit-block) var(--folio-hit-inline); }
     .ibtn:hover { background: var(--folio-raised); }
     .ibtn:active { transform: scale(0.94); }
     :is(.ibtn, .brand, .nav__a, .foot__site, .search, .crumb a):focus-visible { outline: 2px solid var(--folio-accent); outline-offset: 2px; }

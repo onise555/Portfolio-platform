@@ -66,7 +66,7 @@ interface Stage { id: string; title: string; detail: string | null }
         <!-- The opening: the work in the dark band, the way a film's title card sits on black. -->
         <div class="study__band">
           <div class="folio-container study__open">
-            <header class="study__head" [attr.lang]="w.language ?? w.primaryLanguage">
+            <header class="study__head">
               <p class="study__meta">
                 <a class="study__crumb" routerLink="/work" [queryParams]="site.carried()">Work</a><span class="study__slash" aria-hidden="true">/</span>
                 <a class="study__kind" routerLink="/work" [queryParams]="withCarried({ facet: leadKind() ?? '' })">{{ kindWord(w) }}</a>
@@ -77,8 +77,9 @@ interface Stage { id: string; title: string; detail: string | null }
                   <span class="study__dot">{{ years(w) }}</span>
                 }
               </p>
-              <h1 class="study__title">{{ w.title }}</h1>
-              <p class="study__lead">{{ w.summary }}</p>
+              <!-- The piece's own words carry their language; the line above is the interface's. -->
+              <h1 class="study__title" [attr.lang]="w.language ?? w.primaryLanguage">{{ w.title }}</h1>
+              <p class="study__lead" [attr.lang]="w.language ?? w.primaryLanguage">{{ w.summary }}</p>
             </header>
 
             @if (film(); as f) {

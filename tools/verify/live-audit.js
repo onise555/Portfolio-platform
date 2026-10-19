@@ -13,9 +13,15 @@ window.__folioAudit = (label) => {
   const txt = el => (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
   const cls = el => (typeof el.className === 'string' ? el.className : '').split(' ').filter(Boolean).slice(0, 2).join('.');
   const name = el => el.tagName.toLowerCase() + (cls(el) ? '.' + cls(el) : '') + (txt(el) ? '"' + txt(el) + '"' : '');
+  // Hidden for the eye, kept for a screen reader: the visually-hidden pattern (clip-path inset(50%),
+  // clip rect(0 0 0 0), or a 1px box with its overflow cut), on the element or an ancestor.
+  const srOnly = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e);
+    if (s.clipPath === 'inset(50%)' || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(s.clip)) return true;
+    const b = e.getBoundingClientRect(); if (b.width <= 1 && b.height <= 1 && s.overflow === 'hidden') return true; } return false; };
   const visible = el => {
     const cs = getComputedStyle(el);
     if (!el.getClientRects().length || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+    if (srOnly(el)) return false;
     const d = el.closest('details:not([open])');  // a closed disclosure's content is laid out, never seen
     if (d && el !== d && !el.closest('summary')) return false;
     const r = el.getBoundingClientRect();

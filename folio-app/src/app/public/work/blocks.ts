@@ -639,9 +639,11 @@ export class BlockDecision {
       margin: 0;
       font-weight: 500; font-size: 2.5rem;
       font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.035em; color: var(--folio-text-title);
+      /* A long unit ("postings/day") goes under the number rather than out of the card on a phone. */
+      overflow-wrap: anywhere;
     }
     @media (max-width: 600px) { .metric { padding: 16px; } .metric dd { font-size: 2rem; } }
-    .metric dd small { font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
+    .metric dd small { display: inline-block; font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--folio-text-muted); margin-inline-start: 0.2em; }
     .metric dt { font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.4; color: var(--folio-text-faint); }
   `
 })

@@ -43,8 +43,14 @@ window.__deepAudit = (label) => {
   };
   const words = el => (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const add = (kind, el, detail) => out.push({ kind, sel: el ? sel(el) : '', host: el ? host(el) : '', text: el ? words(el) : '', detail: detail || '' });
+  // Hidden for the eye, kept for a screen reader: the visually-hidden pattern (clip-path inset(50%),
+  // clip rect(0 0 0 0), or a 1px box with its overflow cut), on the element or an ancestor.
+  const srOnly = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e);
+    if (s.clipPath === 'inset(50%)' || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(s.clip)) return true;
+    const b = e.getBoundingClientRect(); if (b.width <= 1 && b.height <= 1 && s.overflow === 'hidden') return true; } return false; };
   const visible = el => {
     if (!el.getClientRects().length) return false;
+    if (srOnly(el)) return false;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.opacity === '0' || cs.display === 'contents') return false;
     const d = el.closest('details:not([open])');
@@ -241,6 +247,9 @@ window.__deepAudit = (label) => {
   // ---- headings: a lone short word on the last line
   for (const h of document.querySelectorAll('h1, h2, h3')) {
     if (!visible(h)) continue;
+    // A heading laid out as a row (a name and its state badge side by side) has items, not lines:
+    // a badge that sits lower than the name is not a word left alone on a line.
+    if (/flex|grid/.test(getComputedStyle(h).display)) continue;
     const range = document.createRange(); range.selectNodeContents(h);
     const lines = [...range.getClientRects()].filter(x => x.width > 2);
     const tops = [...new Set(lines.map(x => Math.round(x.top)))];

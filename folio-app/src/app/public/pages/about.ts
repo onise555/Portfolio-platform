@@ -274,7 +274,7 @@ function month(iso: string | null | undefined): string {
     }
     /* The sheet: the label in the faint ink beside the fact; on a phone the label in mono over it. */
     .facts dt { color: var(--folio-text-faint); }
-    @media (max-width: 599.98px) { .facts dt { font-family: var(--folio-font-mono); font-size: 0.71875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); } }
+    @media (max-width: 599.98px) { .facts dt { font-family: var(--folio-font-mono); font-size: 0.71875rem; letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); } }
     .facts dd { margin: 0; color: var(--folio-text-title); font-weight: 500; }
     .facts__status { display: flex; align-items: baseline; gap: 8px; }
     .facts__status .dot { flex: none; transform: translateY(-1px); }
@@ -307,7 +307,7 @@ function month(iso: string | null | undefined): string {
     .tl__row:first-child { border-block-start: 0; padding-block-start: 0; }
     .tl__row:last-child { padding-block-end: 0; }
     @media (min-width: 601px) { .tl__row { grid-template-columns: 104px 36px minmax(0, 1fr); gap: 16px; padding: 16px 0; } }
-    .tl__date { grid-column: 2; grid-row: 1; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: 0.02em; color: var(--folio-text-faint); white-space: nowrap; }
+    .tl__date { grid-column: 2; grid-row: 1; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: calc(var(--folio-tracking-meta) / 3); color: var(--folio-text-faint); white-space: nowrap; }
     @media (min-width: 601px) { .tl__date { grid-column: 1; padding-block-start: 9px; } }
     .tile { grid-column: 1; grid-row: 1 / span 2; display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--folio-edge); border-radius: 9px; background: var(--folio-surface); color: var(--folio-text-title); overflow: hidden; --brand-size: 36px; --brand-radius: 9px; }
     @media (min-width: 601px) { .tile { grid-column: 2; grid-row: 1; } }
@@ -344,7 +344,7 @@ function month(iso: string | null | undefined): string {
     .skill folio-brand { flex: none; }
     .skill__words { display: grid; min-inline-size: 0; }
     .skill__words b { font-size: 0.90625rem; font-weight: 600; line-height: 1.3; color: var(--folio-text-title); }
-    .skill__meta { display: block; margin-block-start: 3px; font-family: var(--folio-font-mono); font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: var(--folio-caps); line-height: 1.35; color: var(--folio-text-faint); overflow-wrap: anywhere; }
+    .skill__meta { display: block; margin-block-start: 3px; font-family: var(--folio-font-mono); font-size: var(--folio-text-meta); letter-spacing: var(--folio-tracking-meta); text-transform: var(--folio-caps); line-height: 1.35; color: var(--folio-text-faint); overflow-wrap: anywhere; }
     .skill__meta a { color: inherit; text-decoration: none; transition: color var(--folio-duration-small) var(--folio-ease); }
     .skill__meta a:hover { color: var(--folio-accent); }
 
